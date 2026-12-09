@@ -9,13 +9,13 @@ profile.
 
 ## Tasks
 
-- [ ] 1. Generate the fixtures
-  - [ ] 1.1 Write `generate_fixtures` in `jobs/src/ceap_jobs/data` for the
+- [x] 1. Generate the fixtures
+  - [x] 1.1 Write `generate_fixtures` in `jobs/src/ceap_jobs/data` for the
     retail, Olist and PaySim shapes with seed 42
-  - [ ] 1.2 Plant about 2% empty descriptions in `online_retail.csv`
-  - [ ] 1.3 Test row counts, column shapes and byte-identical reruns, then
+  - [x] 1.2 Plant about 2% empty descriptions in `online_retail.csv`
+  - [x] 1.3 Test row counts, column shapes and byte-identical reruns, then
     commit the files to `fixtures/`
-  - [ ] 1.4 Turn on the 80% coverage gate for `jobs/src`
+  - [x] 1.4 Turn on the 80% coverage gate for `jobs/src`
   - _Requirements: 5.1, 5.2, 5.3, 6.5_
 
 - [ ] 2. Write the ingest job

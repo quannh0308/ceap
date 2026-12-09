@@ -13,7 +13,7 @@ REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas generate smoke
+.PHONY: fixtures setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas generate smoke
 
 setup:
 	mise install
@@ -30,6 +30,9 @@ build-lambdas:
 generate:
 	cd services/internal/api/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
 	cd services/internal/client/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
+
+fixtures:
+	cd jobs && $(RUN) uv run --frozen python -m ceap_jobs.data fixtures ../fixtures
 
 test-go:
 	cd services && $(RUN) ./scripts/check-generated.sh

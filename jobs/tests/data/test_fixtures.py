@@ -1,0 +1,90 @@
+import csv
+from pathlib import Path
+
+import pytest
+
+from ceap_jobs.data.__main__ import main
+from ceap_jobs.data.fixtures import (
+    OLIST_HEADER,
+    PAYSIM_HEADER,
+    RETAIL_HEADER,
+    generate_fixtures,
+)
+
+FIXTURES = Path(__file__).parent.parent.parent.parent / "fixtures"
+
+
+def read_rows(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+@pytest.fixture(scope="module")
+def generated(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    out = tmp_path_factory.mktemp("fixtures")
+    return {path.name: path for path in generate_fixtures(out)}
+
+
+@pytest.mark.parametrize(
+    ("name", "header", "rows"),
+    [
+        ("online_retail.csv", RETAIL_HEADER, 3000),
+        ("olist_orders.csv", OLIST_HEADER, 2000),
+        ("paysim.csv", PAYSIM_HEADER, 5000),
+    ],
+)
+def test_fixture_shape(generated: dict[str, Path], name: str, header: list[str], rows: int) -> None:
+    with generated[name].open(encoding="utf-8", newline="") as handle:
+        assert next(csv.reader(handle)) == header
+    assert len(read_rows(generated[name])) == rows
+
+
+def test_rerun_is_byte_identical(generated: dict[str, Path], tmp_path: Path) -> None:
+    for path in generate_fixtures(tmp_path, seed=42):
+        assert path.read_bytes() == generated[path.name].read_bytes()
+
+
+def test_other_seed_differs(generated: dict[str, Path], tmp_path: Path) -> None:
+    for path in generate_fixtures(tmp_path, seed=7):
+        assert path.read_bytes() != generated[path.name].read_bytes()
+
+
+def test_about_two_percent_empty_descriptions(generated: dict[str, Path]) -> None:
+    rows = read_rows(generated["online_retail.csv"])
+    empty = sum(1 for row in rows if row["Description"] == "")
+    assert 0.015 <= empty / len(rows) <= 0.025
+
+
+def test_stock_code_has_one_description(generated: dict[str, Path]) -> None:
+    seen: dict[str, set[str]] = {}
+    for row in read_rows(generated["online_retail.csv"]):
+        if row["Description"]:
+            seen.setdefault(row["StockCode"], set()).add(row["Description"])
+    assert all(len(names) == 1 for names in seen.values())
+
+
+def test_paysim_has_fraud_only_on_transfer_and_cash_out(generated: dict[str, Path]) -> None:
+    frauds = [row for row in read_rows(generated["paysim.csv"]) if row["isFraud"] == "1"]
+    assert frauds
+    assert {row["type"] for row in frauds} <= {"TRANSFER", "CASH_OUT"}
+
+
+def test_olist_has_missing_reviews(generated: dict[str, Path]) -> None:
+    rows = read_rows(generated["olist_orders.csv"])
+    assert any(row["review_score"] == "" for row in rows)
+    assert all(row["review_score"] in {"", "1", "2", "3", "4", "5"} for row in rows)
+
+
+def test_committed_fixtures_match_generator(generated: dict[str, Path]) -> None:
+    for name, path in generated.items():
+        assert (FIXTURES / name).read_bytes() == path.read_bytes(), f"run make fixtures: {name}"
+
+
+def test_main_writes_fixtures(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    main(["fixtures", str(tmp_path)])
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "olist_orders.csv",
+        "online_retail.csv",
+        "paysim.csv",
+    ]
+    assert "online_retail.csv" in capsys.readouterr().out
