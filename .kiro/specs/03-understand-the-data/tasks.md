@@ -9,10 +9,10 @@ call in the smoke scenario.
 
 ## Tasks
 
-- [ ] 1. Detect key and time candidates
-  - [ ] 1.1 Write `DetectKeyCandidates` and `DetectTimeCandidates` in
+- [x] 1. Detect key and time candidates
+  - [x] 1.1 Write `DetectKeyCandidates` and `DetectTimeCandidates` in
     `services/internal/dataset`
-  - [ ] 1.2 Table tests on profiles shaped like the retail, Olist and
+  - [x] 1.2 Table tests on profiles shaped like the retail, Olist and
     PaySim fixtures, including the no-candidate case
   - _Requirements: 1.2, 1.3, 1.4, 1.5_
 

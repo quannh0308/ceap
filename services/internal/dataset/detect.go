@@ -1,0 +1,109 @@
+package dataset
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+)
+
+const (
+	maxNullShare     = 0.01
+	minDistinctRatio = 0.001
+)
+
+var keyNameParts = []string{"id", "code", "key", "number", "no"}
+
+type Candidate struct {
+	Column        string
+	Type          string
+	DistinctRatio float64
+	Named         bool
+	PII           bool
+}
+
+func DetectKeyCandidates(cols []ColumnProfile, pii []string) []Candidate {
+	var out []Candidate
+	for _, c := range cols {
+		if c.Type != "string" && c.Type != "bigint" {
+			continue
+		}
+		if nullShare(c) > maxNullShare || distinctRatio(c) < minDistinctRatio {
+			continue
+		}
+		out = append(out, Candidate{
+			Column: c.Name, Type: c.Type, DistinctRatio: distinctRatio(c),
+			Named: hasNamePart(c.Name, keyNameParts), PII: slices.Contains(pii, c.Name),
+		})
+	}
+	slices.SortStableFunc(out, compareKeyCandidates)
+	return out
+}
+
+func compareKeyCandidates(a, b Candidate) int {
+	if a.Named != b.Named {
+		return compareFlag(b.Named, a.Named)
+	}
+	if a.PII != b.PII {
+		return compareFlag(a.PII, b.PII)
+	}
+	return cmp.Compare(b.DistinctRatio, a.DistinctRatio)
+}
+
+func compareFlag(a, b bool) int {
+	if a == b {
+		return 0
+	}
+	if a {
+		return 1
+	}
+	return -1
+}
+
+func DetectTimeCandidates(cols []ColumnProfile) []Candidate {
+	var out []Candidate
+	for _, c := range cols {
+		if c.Type != "timestamp" && c.Type != "date" {
+			continue
+		}
+		if nullShare(c) > maxNullShare {
+			continue
+		}
+		out = append(out, Candidate{Column: c.Name, Type: c.Type, DistinctRatio: distinctRatio(c)})
+	}
+	return out
+}
+
+func SuggestKeyPair(cols []ColumnProfile) []string {
+	sorted := slices.Clone(cols)
+	slices.SortStableFunc(sorted, func(a, b ColumnProfile) int {
+		return cmp.Compare(distinctRatio(b), distinctRatio(a))
+	})
+	var pair []string
+	for _, c := range sorted[:min(2, len(sorted))] {
+		pair = append(pair, c.Name)
+	}
+	return pair
+}
+
+func nullShare(c ColumnProfile) float64 {
+	if c.RowCount == 0 {
+		return 0
+	}
+	return float64(c.NullCount) / float64(c.RowCount)
+}
+
+func distinctRatio(c ColumnProfile) float64 {
+	if c.RowCount == 0 {
+		return 0
+	}
+	return float64(c.DistinctCount) / float64(c.RowCount)
+}
+
+func hasNamePart(name string, parts []string) bool {
+	for part := range strings.SplitSeq(strings.ToLower(name), "_") {
+		if slices.Contains(parts, part) {
+			return true
+		}
+	}
+	return false
+}

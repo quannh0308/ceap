@@ -71,8 +71,9 @@ type ProposeDeps struct {
     Labeler  Labeler
 }
 
-func DetectKeyCandidates(cols []ColumnProfile) []Candidate
+func DetectKeyCandidates(cols []ColumnProfile, pii []string) []Candidate
 func DetectTimeCandidates(cols []ColumnProfile) []Candidate
+func SuggestKeyPair(cols []ColumnProfile) []string
 func DetectPIIColumns(cols []ColumnProfile, s Sample) []PIIHit
 func ProposeSchema(ctx context.Context, d ProposeDeps, id string, version int) (Schema, error)
 func MergeProposal(rules RuleProposal, labels llm.SchemaLabels, ok bool) Schema
