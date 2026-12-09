@@ -40,12 +40,12 @@ call in the smoke scenario.
     columns, throttling then success, timeout
   - _Requirements: 4.1, 4.4, 4.5, 8.3_
 
-- [ ] 6. Merge and store the proposal
-  - [ ] 6.1 Write `MergeProposal` and `ReuseSchema`, with table tests for
+- [x] 6. Merge and store the proposal
+  - [x] 6.1 Write `MergeProposal` and `ReuseSchema`, with table tests for
     rule overrides, the PII union and changed columns
-  - [ ] 6.2 Add `GetDatasetVersion`, `PutSchema` and the Athena
+  - [x] 6.2 Add `GetDatasetVersion`, `PutSchema` and the Athena
     `RowSampler` to `services/internal/store`, with fake-client tests
-  - [ ] 6.3 Write `ProposeSchema`, with tests that raw rows never reach the
+  - [x] 6.3 Write `ProposeSchema`, with tests that raw rows never reach the
     repository or the logger
   - _Requirements: 2.3, 2.4, 4.2, 4.3, 4.5, 7.1, 7.2_
 

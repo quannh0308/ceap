@@ -92,27 +92,32 @@ func (r *AthenaProfileReader) waitForQuery(ctx context.Context, queryID string) 
 }
 
 func (r *AthenaProfileReader) collectProfile(ctx context.Context, queryID string) ([]ColumnProfile, error) {
-	var columns []ColumnProfile
-	var token *string
-	header := true
-	for {
-		out, err := r.client.GetQueryResults(ctx, &athena.GetQueryResultsInput{QueryExecutionId: aws.String(queryID), NextToken: token})
+	rows, err := collectRows(ctx, r.client, queryID)
+	if err != nil {
+		return nil, err
+	}
+	columns := make([]ColumnProfile, 0, len(rows))
+	for _, row := range rows[min(1, len(rows)):] {
+		column, err := parseProfileRow(row)
 		if err != nil {
-			return nil, fmt.Errorf("profile query %s results: %w: %w", queryID, ErrQueryFailed, err)
+			return nil, fmt.Errorf("profile query %s: %w: %w", queryID, ErrQueryFailed, err)
 		}
-		for _, row := range out.ResultSet.Rows {
-			if header {
-				header = false
-				continue
-			}
-			column, err := parseProfileRow(row)
-			if err != nil {
-				return nil, fmt.Errorf("profile query %s: %w: %w", queryID, ErrQueryFailed, err)
-			}
-			columns = append(columns, column)
+		columns = append(columns, column)
+	}
+	return columns, nil
+}
+
+func collectRows(ctx context.Context, client AthenaAPI, queryID string) ([]types.Row, error) {
+	var rows []types.Row
+	var token *string
+	for {
+		out, err := client.GetQueryResults(ctx, &athena.GetQueryResultsInput{QueryExecutionId: aws.String(queryID), NextToken: token})
+		if err != nil {
+			return nil, fmt.Errorf("query %s results: %w: %w", queryID, ErrQueryFailed, err)
 		}
+		rows = append(rows, out.ResultSet.Rows...)
 		if token = out.NextToken; token == nil {
-			return columns, nil
+			return rows, nil
 		}
 	}
 }

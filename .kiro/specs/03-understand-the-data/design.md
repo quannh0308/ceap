@@ -57,7 +57,7 @@ type Schema struct {
 }
 
 type RowSampler interface {
-    SampleRows(ctx context.Context, table string, version, n int) (Sample, error)
+    SampleRows(ctx context.Context, d Dataset, n int) (Sample, error)
 }
 
 type Labeler interface {
@@ -69,12 +69,14 @@ type ProposeDeps struct {
     Profiles ProfileReader
     Sampler  RowSampler
     Labeler  Labeler
+    Logger   *slog.Logger
 }
 
 func DetectKeyCandidates(cols []ColumnProfile, pii []string) []Candidate
 func DetectTimeCandidates(cols []ColumnProfile) []Candidate
 func SuggestKeyPair(cols []ColumnProfile) []string
 func DetectPIIColumns(cols []ColumnProfile, s Sample) []PIIHit
+func BuildRuleProposal(cols []ColumnProfile, s Sample) RuleProposal
 func ProposeSchema(ctx context.Context, d ProposeDeps, id string, version int) (Schema, error)
 func MergeProposal(rules RuleProposal, labels llm.SchemaLabels, ok bool) Schema
 func ReuseSchema(prev Schema, prevCols, cols []ColumnProfile) (Schema, []string)
@@ -128,10 +130,13 @@ build an unmasked prompt. `IsSafe` re-checks the categorical-safe rule
 unmask a column. The prompt asks Bedrock to answer through one
 tool, `propose_schema`, whose input schema is `SchemaLabels`.
 
-### `services/internal/store`
+### `services/internal/store` and the Athena sampler
 
-Adds `GetDatasetVersion` and `PutSchema` on the dataset version item, and an
-Athena `RowSampler`:
+`store` adds `GetDatasetVersion` and `PutSchema` on the dataset version
+item. The Athena `RowSampler` is `dataset.AthenaRowSampler` in
+`services/internal/dataset/sample.go`, next to the milestone 2
+`AthenaProfileReader`, so both share one Athena poll loop. It takes the
+`Dataset` because the sample percent needs the row count:
 
 ```sql
 SELECT * FROM ceap.ds_<id> TABLESAMPLE BERNOULLI(<pct>)

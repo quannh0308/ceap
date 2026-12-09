@@ -1,0 +1,154 @@
+package dataset
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/llm"
+)
+
+type RowSampler interface {
+	SampleRows(ctx context.Context, d Dataset, n int) (Sample, error)
+}
+
+type Labeler interface {
+	LabelSchema(ctx context.Context, p llm.Prompt) (llm.SchemaLabels, error)
+}
+
+type ProposeDeps struct {
+	Repo     Repository
+	Profiles ProfileReader
+	Sampler  RowSampler
+	Labeler  Labeler
+	Logger   *slog.Logger
+}
+
+func ProposeSchema(ctx context.Context, d ProposeDeps, id string, version int) (Schema, error) {
+	v, err := d.Repo.GetDatasetVersion(ctx, id, version)
+	if err != nil {
+		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
+	}
+	if v.Status != StatusReady {
+		return Schema{}, &StatusError{ID: id, Version: version, Status: v.Status, Err: ErrNotReady}
+	}
+	cols, err := d.Profiles.ReadProfile(ctx, id, version)
+	if err != nil {
+		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
+	}
+	schema, changed, err := reusePreviousSchema(ctx, d, id, version, cols)
+	if err != nil {
+		return Schema{}, err
+	}
+	if schema.Status == "" {
+		if schema, err = proposeFreshSchema(ctx, d, v, cols); err != nil {
+			return Schema{}, err
+		}
+	}
+	if len(changed) > 0 {
+		schema.Reasons = append(schema.Reasons, "changed since the confirmed schema: "+strings.Join(changed, ", "))
+	}
+	if err := d.Repo.PutSchema(ctx, id, version, schema); err != nil {
+		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
+	}
+	d.Logger.InfoContext(ctx, "schema proposed", "dataset", id, "version", version,
+		"schemaStatus", schema.Status, "source", schema.Source, "piiColumns", len(schema.PIIColumns))
+	return schema, nil
+}
+
+func reusePreviousSchema(ctx context.Context, d ProposeDeps, id string, version int, cols []ColumnProfile) (Schema, []string, error) {
+	if version <= 1 {
+		return Schema{}, nil, nil
+	}
+	prev, err := d.Repo.GetDatasetVersion(ctx, id, version-1)
+	if errors.Is(err, ErrNotFound) {
+		return Schema{}, nil, nil
+	}
+	if err != nil {
+		return Schema{}, nil, fmt.Errorf("propose schema %s: read version %d: %w", id, version-1, err)
+	}
+	if prev.Schema.Status != SchemaConfirmed {
+		return Schema{}, nil, nil
+	}
+	prevCols, err := d.Profiles.ReadProfile(ctx, id, version-1)
+	if err != nil {
+		return Schema{}, nil, fmt.Errorf("propose schema %s: read profile %d: %w", id, version-1, err)
+	}
+	schema, changed := ReuseSchema(prev.Schema, prevCols, cols)
+	return schema, changed, nil
+}
+
+func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []ColumnProfile) (Schema, error) {
+	sample, err := d.Sampler.SampleRows(ctx, v, llm.MaxSampleRows)
+	if err != nil {
+		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", v.ID, v.Version, err)
+	}
+	rules := BuildRuleProposal(cols, sample)
+	labels, reason := askLabeler(ctx, d, buildPromptInput(cols, sample, rules))
+	schema := MergeProposal(rules, labels, reason == "")
+	if reason != "" {
+		schema.Reasons = append(schema.Reasons, reason)
+	}
+	return schema, nil
+}
+
+func askLabeler(ctx context.Context, d ProposeDeps, in llm.PromptInput) (labels llm.SchemaLabels, reason string) {
+	p, err := llm.BuildSchemaPrompt(in)
+	if err != nil {
+		return llm.SchemaLabels{}, "the prompt was not sent: it is over the row or size limit"
+	}
+	labels, err = d.Labeler.LabelSchema(ctx, p)
+	switch {
+	case err == nil:
+		return labels, ""
+	case errors.Is(err, llm.ErrBadOutput):
+		return llm.SchemaLabels{}, "the llm answer did not match the tool schema; used the rules"
+	case errors.Is(err, context.DeadlineExceeded):
+		return llm.SchemaLabels{}, "the llm call timed out; used the rules"
+	default:
+		d.Logger.WarnContext(ctx, "schema labeling failed", "error", err)
+		return llm.SchemaLabels{}, "the llm call failed; used the rules"
+	}
+}
+
+func buildPromptInput(cols []ColumnProfile, s Sample, rules RuleProposal) llm.PromptInput {
+	pii := func(name string) bool {
+		return slices.ContainsFunc(rules.PII, func(h PIIHit) bool { return h.Column == name })
+	}
+	in := llm.PromptInput{Columns: make([]llm.Column, len(cols))}
+	order := make([]int, len(cols))
+	for i, c := range cols {
+		order[i] = slices.Index(s.Columns, c.Name)
+		in.Columns[i] = convertColumn(c, pii(c.Name))
+	}
+	for _, row := range s.Rows {
+		aligned := make([]string, len(cols))
+		for i, j := range order {
+			if j >= 0 && j < len(row) {
+				aligned[i] = row[j]
+			}
+		}
+		in.Rows = append(in.Rows, aligned)
+	}
+	return in
+}
+
+func convertColumn(c ColumnProfile, pii bool) llm.Column {
+	out := llm.Column{
+		Name: c.Name, Type: c.Type, RowCount: c.RowCount, NullCount: c.NullCount, DistinctCount: c.DistinctCount,
+		Min: c.Min, Max: c.Max, PII: pii,
+		Safe: !pii && (c.Type == "string" || c.Type == "boolean") && c.DistinctCount <= llm.MaxSafeDistinct,
+	}
+	if c.Mean != nil {
+		mean := strconv.FormatFloat(*c.Mean, 'g', 6, 64)
+		out.Mean = &mean
+	}
+	for _, t := range c.TopValues {
+		out.TopValues = append(out.TopValues, t.Value)
+	}
+	return out
+}

@@ -1,0 +1,161 @@
+package dataset
+
+import (
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/llm"
+)
+
+type SchemaStatus string
+
+const (
+	SchemaNone       SchemaStatus = "NONE"
+	SchemaProposed   SchemaStatus = "PROPOSED"
+	SchemaNeedsInput SchemaStatus = "NEEDS_INPUT"
+	SchemaConfirmed  SchemaStatus = "CONFIRMED"
+)
+
+const (
+	SourceLLM      = "llm"
+	SourceRules    = "rules"
+	SourcePrevious = "previous"
+	SourceUser     = "user"
+	MaxKeyColumns  = 2
+)
+
+type Schema struct {
+	Status       SchemaStatus
+	Source       string
+	EntityKey    []string
+	TimeColumn   string
+	PIIColumns   []string
+	Meanings     map[string]string
+	Reasons      []string
+	SuggestedKey []string
+	ConfirmedBy  string
+	ConfirmedAt  time.Time
+}
+
+type RuleProposal struct {
+	Columns      []ColumnProfile
+	Keys         []Candidate
+	Times        []Candidate
+	PII          []PIIHit
+	SuggestedKey []string
+}
+
+func BuildRuleProposal(cols []ColumnProfile, s Sample) RuleProposal {
+	hits := DetectPIIColumns(cols, s)
+	pii := make([]string, len(hits))
+	for i, h := range hits {
+		pii[i] = h.Column
+	}
+	r := RuleProposal{Columns: cols, Keys: DetectKeyCandidates(cols, pii), Times: DetectTimeCandidates(cols), PII: hits}
+	if len(r.Keys) == 0 {
+		r.SuggestedKey = SuggestKeyPair(cols)
+	}
+	return r
+}
+
+func (r RuleProposal) hasColumn(name string) bool {
+	return slices.ContainsFunc(r.Columns, func(c ColumnProfile) bool { return c.Name == name })
+}
+
+func MergeProposal(rules RuleProposal, labels llm.SchemaLabels, ok bool) Schema {
+	s := Schema{Status: SchemaProposed, Source: SourceRules, Meanings: map[string]string{}}
+	for _, h := range rules.PII {
+		s.PIIColumns = appendUnique(s.PIIColumns, h.Column)
+	}
+	if ok {
+		s.Source = SourceLLM
+		s.Reasons = slices.Clone(labels.Reasons)
+		mergeLabels(&s, rules, labels)
+	}
+	s.EntityKey = chooseEntityKey(rules, labels.EntityKey, &s)
+	s.TimeColumn = chooseTimeColumn(rules, labels.TimeColumn, &s)
+	if len(rules.Keys) == 0 {
+		s.Status, s.EntityKey, s.SuggestedKey = SchemaNeedsInput, nil, slices.Clone(rules.SuggestedKey)
+		s.Reasons = append(s.Reasons, "no column is a key candidate; confirm a key")
+	}
+	return s
+}
+
+func mergeLabels(s *Schema, rules RuleProposal, labels llm.SchemaLabels) {
+	for _, name := range labels.PIIColumns {
+		if rules.hasColumn(name) {
+			s.PIIColumns = appendUnique(s.PIIColumns, name)
+		}
+	}
+	for name, meaning := range labels.Meanings {
+		if text := llm.CleanText(meaning, llm.MaxMeaningLength); rules.hasColumn(name) && text != "" {
+			s.Meanings[name] = text
+		}
+	}
+}
+
+func chooseEntityKey(rules RuleProposal, proposed []string, s *Schema) []string {
+	isKey := func(name string) bool {
+		return slices.ContainsFunc(rules.Keys, func(c Candidate) bool { return c.Column == name })
+	}
+	valid := len(proposed) >= 1 && len(proposed) <= MaxKeyColumns && !slices.ContainsFunc(proposed, func(n string) bool { return !isKey(n) })
+	if valid && s.Source == SourceLLM {
+		return slices.Clone(proposed)
+	}
+	if len(rules.Keys) == 0 {
+		return nil
+	}
+	if s.Source == SourceLLM {
+		s.Reasons = append(s.Reasons, "the proposed entity key failed the key rules; used "+rules.Keys[0].Column)
+	}
+	return []string{rules.Keys[0].Column}
+}
+
+func chooseTimeColumn(rules RuleProposal, proposed string, s *Schema) string {
+	isTime := slices.ContainsFunc(rules.Times, func(c Candidate) bool { return c.Column == proposed })
+	if isTime && s.Source == SourceLLM {
+		return proposed
+	}
+	if len(rules.Times) == 0 {
+		return ""
+	}
+	if s.Source == SourceLLM {
+		s.Reasons = append(s.Reasons, "the proposed time column failed the time rules; used "+rules.Times[0].Column)
+	}
+	return rules.Times[0].Column
+}
+
+func ReuseSchema(prev Schema, prevCols, cols []ColumnProfile) (next Schema, changed []string) {
+	types := func(cs []ColumnProfile) map[string]string {
+		m := map[string]string{}
+		for _, c := range cs {
+			m[c.Name] = c.Type
+		}
+		return m
+	}
+	before, after := types(prevCols), types(cols)
+	used := slices.Concat(prev.EntityKey, prev.PIIColumns, slices.Collect(maps.Keys(prev.Meanings)))
+	if prev.TimeColumn != "" {
+		used = append(used, prev.TimeColumn)
+	}
+	for _, name := range used {
+		if kind, ok := after[name]; !ok || kind != before[name] {
+			changed = appendUnique(changed, name)
+		}
+	}
+	if len(changed) > 0 {
+		slices.Sort(changed)
+		return Schema{}, changed
+	}
+	next = prev
+	next.Status, next.Source, next.ConfirmedBy, next.ConfirmedAt = SchemaProposed, SourcePrevious, "", time.Time{}
+	return next, nil
+}
+
+func appendUnique(list []string, name string) []string {
+	if slices.Contains(list, name) {
+		return list
+	}
+	return append(list, name)
+}

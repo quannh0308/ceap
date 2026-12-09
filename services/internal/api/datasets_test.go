@@ -18,9 +18,11 @@ import (
 )
 
 type fakeDatasets struct {
-	latest *dataset.Dataset
-	err    error
-	put    error
+	latest    *dataset.Dataset
+	err       error
+	put       error
+	schemas   []dataset.Schema
+	schemaErr error
 }
 
 func (f *fakeDatasets) GetLatestDataset(context.Context, string) (dataset.Dataset, error) {
@@ -34,6 +36,15 @@ func (f *fakeDatasets) GetLatestDataset(context.Context, string) (dataset.Datase
 }
 
 func (f *fakeDatasets) PutDatasetVersion(context.Context, dataset.Dataset) error { return f.put }
+
+func (f *fakeDatasets) GetDatasetVersion(ctx context.Context, id string, _ int) (dataset.Dataset, error) {
+	return f.GetLatestDataset(ctx, id)
+}
+
+func (f *fakeDatasets) PutSchema(_ context.Context, _ string, _ int, s dataset.Schema) error {
+	f.schemas = append(f.schemas, s)
+	return f.schemaErr
+}
 
 type fakePresigner struct{}
 

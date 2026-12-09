@@ -17,6 +17,8 @@ import (
 type DynamoAPI interface {
 	Query(ctx context.Context, in *dynamodb.QueryInput, opts ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error)
 	PutItem(ctx context.Context, in *dynamodb.PutItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error)
+	GetItem(ctx context.Context, in *dynamodb.GetItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error)
+	UpdateItem(ctx context.Context, in *dynamodb.UpdateItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error)
 }
 
 type Datasets struct {
@@ -36,6 +38,21 @@ type datasetItem struct {
 	ColumnCount int    `dynamodbav:"columnCount,omitempty"`
 	CreatedAt   string `dynamodbav:"createdAt"`
 	UpdatedAt   string `dynamodbav:"updatedAt"`
+
+	SchemaStatus string      `dynamodbav:"schemaStatus,omitempty"`
+	Schema       *schemaItem `dynamodbav:"schema,omitempty"`
+	ConfirmedBy  string      `dynamodbav:"confirmedBy,omitempty"`
+	ConfirmedAt  string      `dynamodbav:"confirmedAt,omitempty"`
+}
+
+type schemaItem struct {
+	Source       string            `dynamodbav:"source,omitempty"`
+	EntityKey    []string          `dynamodbav:"entityKey,omitempty"`
+	TimeColumn   string            `dynamodbav:"timeColumn,omitempty"`
+	PIIColumns   []string          `dynamodbav:"piiColumns,omitempty"`
+	Meanings     map[string]string `dynamodbav:"meanings,omitempty"`
+	Reasons      []string          `dynamodbav:"reasons,omitempty"`
+	SuggestedKey []string          `dynamodbav:"suggestedKey,omitempty"`
 }
 
 func NewDatasets(client DynamoAPI, table string) *Datasets {
@@ -109,9 +126,13 @@ func convertItem(id string, item datasetItem) (dataset.Dataset, error) {
 	if err != nil {
 		return dataset.Dataset{}, fmt.Errorf("decode dataset %s updatedAt: %w", id, err)
 	}
+	schema, err := convertSchema(item)
+	if err != nil {
+		return dataset.Dataset{}, fmt.Errorf("decode dataset %s: %w", id, err)
+	}
 	return dataset.Dataset{
 		ID: id, Version: version, Format: dataset.Format(item.Format), FileName: item.FileName,
 		Status: dataset.Status(item.Status), Table: item.Table, RowCount: item.RowCount,
-		ColumnCount: item.ColumnCount, Reason: item.Reason, CreatedAt: created, UpdatedAt: updated,
+		ColumnCount: item.ColumnCount, Reason: item.Reason, CreatedAt: created, UpdatedAt: updated, Schema: schema,
 	}, nil
 }

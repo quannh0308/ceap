@@ -78,6 +78,7 @@ type Dataset struct {
 	Reason      string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Schema      Schema
 }
 
 type Registration struct {
@@ -113,6 +114,8 @@ type ColumnProfile struct {
 type Repository interface {
 	GetLatestDataset(ctx context.Context, id string) (Dataset, error)
 	PutDatasetVersion(ctx context.Context, d Dataset) error
+	GetDatasetVersion(ctx context.Context, id string, version int) (Dataset, error)
+	PutSchema(ctx context.Context, id string, version int, s Schema) error
 }
 
 type Presigner interface {

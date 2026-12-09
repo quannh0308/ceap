@@ -15,11 +15,25 @@ import (
 )
 
 type fakeDynamo struct {
-	items    []map[string]types.AttributeValue
-	err      error
-	query    *dynamodb.QueryInput
-	put      *dynamodb.PutItemInput
-	putError error
+	items     []map[string]types.AttributeValue
+	err       error
+	query     *dynamodb.QueryInput
+	put       *dynamodb.PutItemInput
+	putError  error
+	get       *dynamodb.GetItemInput
+	item      map[string]types.AttributeValue
+	update    *dynamodb.UpdateItemInput
+	updateErr error
+}
+
+func (f *fakeDynamo) GetItem(_ context.Context, in *dynamodb.GetItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error) {
+	f.get = in
+	return &dynamodb.GetItemOutput{Item: f.item}, f.err
+}
+
+func (f *fakeDynamo) UpdateItem(_ context.Context, in *dynamodb.UpdateItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error) {
+	f.update = in
+	return &dynamodb.UpdateItemOutput{}, f.updateErr
 }
 
 func (f *fakeDynamo) Query(_ context.Context, in *dynamodb.QueryInput, _ ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
@@ -38,7 +52,7 @@ func sample() dataset.Dataset {
 	return dataset.Dataset{
 		ID: "online_retail", Version: 12, Format: dataset.FormatCSV, FileName: "online_retail.csv",
 		Status: dataset.StatusReady, Table: "ceap.ds_online_retail", RowCount: 3000, ColumnCount: 8,
-		CreatedAt: created, UpdatedAt: created.Add(time.Minute),
+		CreatedAt: created, UpdatedAt: created.Add(time.Minute), Schema: dataset.Schema{Status: dataset.SchemaNone},
 	}
 }
 

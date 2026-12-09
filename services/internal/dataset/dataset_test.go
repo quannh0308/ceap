@@ -11,10 +11,29 @@ import (
 )
 
 type fakeRepo struct {
-	latest  *Dataset
-	getErr  error
-	putErr  error
-	written []Dataset
+	latest    *Dataset
+	getErr    error
+	putErr    error
+	written   []Dataset
+	versions  map[int]Dataset
+	schemas   []Schema
+	schemaErr error
+}
+
+func (f *fakeRepo) GetDatasetVersion(_ context.Context, _ string, version int) (Dataset, error) {
+	if f.getErr != nil {
+		return Dataset{}, f.getErr
+	}
+	d, ok := f.versions[version]
+	if !ok {
+		return Dataset{}, ErrNotFound
+	}
+	return d, nil
+}
+
+func (f *fakeRepo) PutSchema(_ context.Context, _ string, _ int, s Schema) error {
+	f.schemas = append(f.schemas, s)
+	return f.schemaErr
 }
 
 func (f *fakeRepo) GetLatestDataset(context.Context, string) (Dataset, error) {
@@ -131,7 +150,7 @@ func TestRegisterDatasetVersions(t *testing.T) {
 			if diff := cmp.Diff([]Dataset{want}, repo.written); diff != "" {
 				t.Fatalf("written mismatch (-want +got):\n%s", diff)
 			}
-			if d != want || !upload.ExpiresAt.Equal(now.Add(15*time.Minute)) {
+			if !cmp.Equal(d, want) || !upload.ExpiresAt.Equal(now.Add(15*time.Minute)) {
 				t.Fatalf("got %+v, %+v", d, upload)
 			}
 		})
