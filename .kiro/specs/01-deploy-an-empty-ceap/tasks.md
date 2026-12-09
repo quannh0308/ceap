@@ -28,10 +28,10 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
     kept under `testdata/`
   - _Requirements: 7.4, 7.5, 7.6_
 
-- [ ] 3. Add CI
-  - [ ] 3.1 Add `.github/workflows/check.yml` that runs `mise install` and
+- [x] 3. Add CI
+  - [x] 3.1 Add `.github/workflows/check.yml` that runs `mise install` and
     `make check` on push and pull request
-  - [ ] 3.2 Cache Go, uv and npm downloads keyed on lock files
+  - [x] 3.2 Cache Go, uv and npm downloads keyed on lock files
   - _Requirements: 1.4_
 
 - [ ] 4. Checkpoint: make check green
