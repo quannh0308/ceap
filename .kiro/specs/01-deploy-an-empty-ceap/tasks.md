@@ -64,12 +64,12 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
 - [x] 8. Checkpoint: make check green
 
 - [ ] 9. Serve the health endpoint
-  - [ ] 9.1 Add `GET /health` to `api/openapi.yaml` and generate
+  - [x] 9.1 Add `GET /health` to `api/openapi.yaml` and generate
     `services/internal/api/gen`
-  - [ ] 9.2 Implement `GetHealth` in `services/internal/api` and wire
+  - [x] 9.2 Implement `GetHealth` in `services/internal/api` and wire
     `services/cmd/api`, with table tests on the strict server
   - [ ] 9.3 Run `make deploy STAGE=dev` and check `make destroy STAGE=dev`
-    removes the stacks
+    removes the stacks (not run: no AWS account in this environment)
   - _Requirements: 3.1, 3.6, 5.1, 5.2, 5.3, 5.5_
 
 - [ ] 10. Sign in from the CLI

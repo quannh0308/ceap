@@ -13,7 +13,7 @@ REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas
+.PHONY: setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas generate
 
 setup:
 	mise install
@@ -27,7 +27,12 @@ build-lambdas:
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/api/bootstrap ./cmd/api
 
+generate:
+	cd services/internal/api/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
+	cd services/internal/client/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
+
 test-go:
+	cd services && $(RUN) ./scripts/check-generated.sh
 	cd services && $(RUN) golangci-lint run ./...
 	cd services && $(RUN) ./scripts/lint-selftest.sh
 	cd services && $(RUN) ./scripts/coverage.sh
