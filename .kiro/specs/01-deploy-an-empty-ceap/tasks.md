@@ -34,7 +34,7 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
   - [x] 3.2 Cache Go, uv and npm downloads keyed on lock files
   - _Requirements: 1.4_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [ ] 5. Load and validate config
   - [ ] 5.1 Write `services/internal/config` with `LoadConfig` and
