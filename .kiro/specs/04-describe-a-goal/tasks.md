@@ -27,11 +27,11 @@ Each task ships with its tests and keeps `make check` green.
   - [x] 2.4 Property test: validation is deterministic
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10_
 
-- [ ] 3. Add gap SQL and schema checks
-  - [ ] 3.1 Add the SQL token scan for one statement and banned keywords
-  - [ ] 3.2 Check the `{{dataset}}` placeholder and exclude identifiers
-  - [ ] 3.3 Add `ValidateAgainstSchema` for dataset and subject
-  - [ ] 3.4 Table tests, and a property test that a banned keyword outside
+- [x] 3. Add gap SQL and schema checks
+  - [x] 3.1 Add the SQL token scan for one statement and banned keywords
+  - [x] 3.2 Check the `{{dataset}}` placeholder and exclude identifiers
+  - [x] 3.3 Add `ValidateAgainstSchema` for dataset and subject
+  - [x] 3.4 Table tests, and a property test that a banned keyword outside
     comments and literals is always reported
   - _Requirements: 3.1, 3.3, 3.4, 3.5, 3.6_
 

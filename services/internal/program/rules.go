@@ -46,6 +46,8 @@ func ValidateRules(b Bundle) ([]Problem, []Warning) {
 	checkHeader(&r, s)
 	checkActions(&r, s.Actions)
 	checkArbitration(&r, s.Arbitration)
+	checkExclude(&r, s.Eligibility.Exclude)
+	checkGapsSQL(&r, b.GapsSQL)
 	sort.SliceStable(r.problems, func(i, j int) bool { return r.problems[i].Path < r.problems[j].Path })
 	sort.SliceStable(r.warnings, func(i, j int) bool { return r.warnings[i].Path < r.warnings[j].Path })
 	return r.problems, r.warnings
