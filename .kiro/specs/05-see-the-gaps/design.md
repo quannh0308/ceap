@@ -116,7 +116,16 @@ type Proposal struct {
 }
 
 func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []Gap, est map[string]Estimator) ([]Proposal, error)
-func SummarizePreview(spec program.Spec, gaps []Gap, props []Proposal, cost Cost) Preview
+type PreviewInput struct {
+    Spec      program.Spec
+    Counts    Counts
+    Eligible  []Gap
+    Proposals []Proposal
+    Sample    []Gap
+    Cost      Cost
+}
+
+func SummarizePreview(in PreviewInput) Preview
 ```
 
 `ProposeActions` calls each action's estimator once per run with all
@@ -124,8 +133,17 @@ eligible gaps still open, in spec order, so a later action sees only the
 gaps an earlier one did not take. A kind with no registered estimator gets
 `Applies = true` and `Note = "executor_missing"` and no confidence, so the
 `actions` row stores a null confidence. A gap an estimator leaves out of its
-map does not apply. `SummarizePreview` is pure
-and owns all preview totals.
+map does not apply.
+
+`SummarizePreview` is pure and owns all preview totals. It takes `Counts`
+(dataset rows, gaps, subjects and not-eligible gaps per reason) rather than
+every gap, so the chooser never loads not-eligible gaps; `Sample` is the
+first 20 gaps of the run by gap id. Budget lines appear for
+`asks_per_owner_per_day` and `asks_per_person_per_day` (ask),
+`holds_per_day` (hold) and `job_reruns_per_day` (fix) when the spec has that
+kind. Days needed is the proposed count over the cap, rounded up; for a
+per-person key it is the largest count for one subject over the cap. Cost
+uses $0.44 per Glue DPU-hour and $5 per TB that Athena scans.
 
 ### `services/cmd/arbiter`
 
