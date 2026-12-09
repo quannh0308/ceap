@@ -23,6 +23,9 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/datasets/{id}', apigw.HttpMethod.GET],
   ['/datasets/{id}/profile', apigw.HttpMethod.GET],
   ['/datasets/{id}/schema', apigw.HttpMethod.PATCH],
+  ['/programs', apigw.HttpMethod.POST],
+  ['/programs/draft', apigw.HttpMethod.POST],
+  ['/programs/{id}', apigw.HttpMethod.GET],
 ];
 
 export interface ControlStackProps extends StackProps {

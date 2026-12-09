@@ -80,10 +80,10 @@ Each task ships with its tests and keeps `make check` green.
   - [x] 10.3 Tests against a temp folder and a test HTTP server
   - _Requirements: 6.1, 6.2, 6.3_
 
-- [ ] 11. Grant access in CDK
-  - [ ] 11.1 Grant the API Lambda `PutItem` and `Query` on the state table and
+- [x] 11. Grant access in CDK
+  - [x] 11.1 Grant the API Lambda `PutItem` and `Query` on the state table and
     `InvokeModel` on one Bedrock model in `ceap-<stage>-control`
-  - [ ] 11.2 Assertion tests for the grants; stack passes `cdk-nag`
+  - [x] 11.2 Assertion tests for the grants; stack passes `cdk-nag`
   - _Requirements: 7.1_
 
 - [ ] 12. Final checkpoint

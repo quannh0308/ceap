@@ -66,6 +66,7 @@ export function buildApiStatements(props: ApiAccessProps): iam.PolicyStatement[]
       actions: ['s3:PutObject'],
       resources: [props.landing.arnForObjects(`${UPLOADS_PREFIX}*`)],
     }),
+    new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config)] }),
     ...buildQueryStatements(props),
   ];
 }
