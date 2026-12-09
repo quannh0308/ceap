@@ -210,7 +210,19 @@ by `gaps`, runs `ParseBundle` and `ValidateRules`, and prints problems.
 
 `programs/catalog-fill/` and `programs/review-request/` hold the first two
 templates. The catalog-fill `gaps.sql` returns rows where `description` is
-null or blank, with a `discontinued` flag column.
+null or blank, with a `discontinued` flag column. The review-request
+`gaps.sql` returns orders with no `review_score`, with `not_delivered` and
+`too_recent` flag columns.
+
+`programs/` is a small Go module (`github.com/quannh0308/ceap/programs`)
+with one `embed.go`, because `go:embed` cannot reach above the `services`
+module. `services/go.mod` requires it through a `replace` to `../programs`,
+and `cmd/api` passes `programs.Templates` to the draft helper.
+
+A template's `gaps.sql` names the subject column as `{{subject}}`. The
+template draft replaces it with the entity key; a stored bundle may use
+only `{{dataset}}` and `{{run_day}}`, so `ValidateRules` reports any other
+placeholder at `gaps`.
 
 ## Data Models
 

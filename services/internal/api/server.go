@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"io/fs"
 	"maps"
 	"net/http"
 	"time"
@@ -20,6 +21,7 @@ type Deps struct {
 	Profiles  dataset.ProfileReader
 	Sampler   dataset.RowSampler
 	Programs  program.Store
+	Templates fs.FS
 	Now       func() time.Time
 	Actor     func(context.Context) string
 }

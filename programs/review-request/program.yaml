@@ -1,0 +1,18 @@
+program: review-request
+dataset: olist_orders
+gaps: gaps.sql
+subject: order_id
+eligibility:
+  exclude: [not_delivered, too_recent]
+  cooldown_days: 30
+actions:
+  - kind: ask
+    who: customer
+    channel: email
+choose: best_value_minus_cost
+arbitration:
+  priority: 30
+  budget:
+    asks_per_person_per_day: 1
+holdout: 0.10
+success: answered

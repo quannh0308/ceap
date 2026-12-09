@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 
+	"github.com/quannh0308/ceap/programs"
 	"github.com/quannh0308/ceap/services/internal/api"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -33,6 +34,7 @@ func main() {
 		Presigner: dataset.NewS3Presigner(s3.NewPresignClient(s3.NewFromConfig(awsCfg)), cfg.LandingBucket),
 		Profiles:  dataset.NewAthenaProfileReader(athena.NewFromConfig(awsCfg), cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Programs:  store.NewPrograms(dynamodb.NewFromConfig(awsCfg), cfg.TableName),
+		Templates: programs.Templates,
 	}
 	lambda.Start(httpadapter.NewV2(api.NewHandler(cfg, deps)).ProxyWithContext)
 }

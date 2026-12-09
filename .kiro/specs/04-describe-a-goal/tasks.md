@@ -55,11 +55,11 @@ Each task ships with its tests and keeps `make check` green.
   - [x] 6.4 Handler tests with a fake store and a fake dataset reader
   - _Requirements: 3.2, 4.1, 4.2, 4.3, 4.4, 4.5_
 
-- [ ] 7. Add the templates
-  - [ ] 7.1 Add `programs/catalog-fill/` and `programs/review-request/` with
+- [x] 7. Add the templates
+  - [x] 7.1 Add `programs/catalog-fill/` and `programs/review-request/` with
     `program.yaml` and `gaps.sql`
-  - [ ] 7.2 Embed `programs/` in the API binary
-  - [ ] 7.3 Test that each template passes `ValidateRules`
+  - [x] 7.2 Embed `programs/` in the API binary
+  - [x] 7.3 Test that each template passes `ValidateRules`
   - _Requirements: 5.1_
 
 - [ ] 8. Checkpoint: make check green
