@@ -1,0 +1,146 @@
+package program
+
+import (
+	"math"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"pgregory.net/rapid"
+)
+
+const validGapsSQL = "SELECT stock_code AS subject, 'description' AS field, FALSE AS discontinued FROM {{dataset}}"
+
+func validBundle(t *testing.T) Bundle {
+	t.Helper()
+	b, problems := ParseBundle([]byte(catalogFillYAML), []byte(validGapsSQL))
+	if len(problems) > 0 {
+		t.Fatalf("problems = %v", problems)
+	}
+	return b
+}
+
+func TestValidateRulesAcceptsTheCatalogFillExample(t *testing.T) {
+	problems, warnings := ValidateRules(validBundle(t))
+	if len(problems) > 0 {
+		t.Fatalf("problems = %v", problems)
+	}
+	want := []Warning{
+		{"actions[0].kind", "auto_fill has no executor yet; runs skip this action until one ships"},
+		{"actions[1].kind", "ask has no executor yet; runs skip this action until one ships"},
+	}
+	if diff := cmp.Diff(want, warnings); diff != "" {
+		t.Fatalf("warnings mismatch (-want +got):\n%s", diff)
+	}
+}
+
+type ruleCase struct {
+	name   string
+	change func(*Spec)
+	want   Problem
+}
+
+func listRuleCases() []ruleCase {
+	low, high := -0.1, 1.5
+	return []ruleCase{
+		{"program name", func(s *Spec) { s.Program = "Catalog" }, Problem{"program", "must match " + ProgramRule}},
+		{"short name", func(s *Spec) { s.Program = "ab" }, Problem{"program", "must match " + ProgramRule}},
+		{"dataset id", func(s *Spec) { s.Dataset = "" }, Problem{"dataset", "must match ^[a-z][a-z0-9_]{1,39}$"}},
+		{"gaps file", func(s *Spec) { s.Gaps = "../x.sql" }, Problem{"gaps", "must name a .sql file that matches " + GapsFileRule}},
+		{"subject", func(s *Spec) { s.Subject = "" }, Problem{"subject", "is required"}},
+		{"cooldown", func(s *Spec) { s.Eligibility.CooldownDays = -1 }, Problem{"eligibility.cooldown_days", "must be 0 or more"}},
+		{"choose", func(s *Spec) { s.Choose = "random" }, Problem{"choose", "must be one of best_value_minus_cost"}},
+		{"no actions", func(s *Spec) { s.Actions = nil }, Problem{"actions", "must list at least one action"}},
+		{"duplicate action", func(s *Spec) { s.Actions = append(s.Actions, s.Actions[1]) }, Problem{"actions", "actions[2] repeats the kind and method of actions[1]"}},
+		{"kind", func(s *Spec) { s.Actions[0].Kind = "email" }, Problem{"actions[0].kind", "must be one of ask, auto_fill, enrich, fix, hold, route"}},
+		{"method", func(s *Spec) { s.Actions[0].Method = "" }, Problem{"actions[0].method", "must be one of lookup_same_key"}},
+		{"confidence low", func(s *Spec) { s.Actions[0].MinConfidence = &low }, Problem{"actions[0].min_confidence", "must be between 0 and 1"}},
+		{"confidence high", func(s *Spec) { s.Actions[0].MinConfidence = &high }, Problem{"actions[0].min_confidence", "must be between 0 and 1"}},
+		{"who", func(s *Spec) { s.Actions[1].Who = "" }, Problem{"actions[1].who", "is required for an ask action"}},
+		{"channel", func(s *Spec) { s.Actions[1].Channel = "fax" }, Problem{"actions[1].channel", "must be one of email, sms, push, webhook"}},
+		{"holdout low", func(s *Spec) { s.Holdout = 0 }, Problem{"holdout", "must be between 0.01 and 0.5"}},
+		{"holdout high", func(s *Spec) { s.Holdout = 0.6 }, Problem{"holdout", "must be between 0.01 and 0.5"}},
+		{"priority", func(s *Spec) { s.Arbitration.Priority = 101 }, Problem{"arbitration.priority", "must be between 0 and 100"}},
+		{"negative priority", func(s *Spec) { s.Arbitration.Priority = -1 }, Problem{"arbitration.priority", "must be between 0 and 100"}},
+		{"budget key", func(s *Spec) { s.Arbitration.Budget["emails"] = 1 }, Problem{"arbitration.budget.emails", "is not a budget key; use one of asks_per_owner_per_day, asks_per_person_per_day, api_spend_usd_per_day, holds_per_day, job_reruns_concurrent, job_reruns_per_day"}},
+		{"budget value", func(s *Spec) { s.Arbitration.Budget["asks_per_owner_per_day"] = 0 }, Problem{"arbitration.budget.asks_per_owner_per_day", "must be a positive number"}},
+		{"budget nan", func(s *Spec) { s.Arbitration.Budget["asks_per_owner_per_day"] = math.NaN() }, Problem{"arbitration.budget.asks_per_owner_per_day", "must be a positive number"}},
+		{"success", func(s *Spec) { s.Success = "clicks" }, Problem{"success", "must be one of description_present_and_correct, answered, loss_vs_holdout, time_to_fix"}},
+		{"rank", func(s *Spec) { s.Rank = &Rank{} }, Problem{"rank.model", "is required when rank is set"}},
+	}
+}
+
+func TestValidateRulesReportsEachRule(t *testing.T) {
+	for _, tt := range listRuleCases() {
+		t.Run(tt.name, func(t *testing.T) {
+			b := validBundle(t)
+			tt.change(&b.Spec)
+			problems, _ := ValidateRules(b)
+			if diff := cmp.Diff([]Problem{tt.want}, problems); diff != "" {
+				t.Fatalf("problems mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestValidateRulesWarnsAndSkipsAnUnknownKind(t *testing.T) {
+	b := validBundle(t)
+	b.Spec.Actions = []Action{{Kind: "hold"}, {Kind: "teleport"}}
+	problems, warnings := ValidateRules(b)
+	if len(problems) != 1 || problems[0].Path != "actions[1].kind" {
+		t.Fatalf("problems = %v", problems)
+	}
+	if len(warnings) != 1 || warnings[0].Path != "actions[0].kind" {
+		t.Fatalf("warnings = %v", warnings)
+	}
+}
+
+func TestValidateRulesSortsProblemsByPath(t *testing.T) {
+	b := validBundle(t)
+	b.Spec.Success, b.Spec.Program, b.Spec.Holdout, b.Spec.Actions[1].Channel = "x", "X", 1, "x"
+	problems, _ := ValidateRules(b)
+	var paths []string
+	for _, p := range problems {
+		paths = append(paths, p.Path)
+	}
+	want := []string{"actions[1].channel", "holdout", "program", "success"}
+	if diff := cmp.Diff(want, paths); diff != "" {
+		t.Fatalf("paths mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func drawAnySpec(t *rapid.T) Spec {
+	s := drawValidSpec(t)
+	s.Program = rapid.StringMatching(`[A-Za-z0-9-]{0,8}`).Draw(t, "program")
+	s.Holdout = rapid.Float64Range(-1, 1).Draw(t, "holdout")
+	s.Arbitration.Priority = rapid.IntRange(-10, 120).Draw(t, "priority")
+	s.Success = rapid.SampledFrom(append([]string{"x"}, SuccessMetrics...)).Draw(t, "success")
+	for i := range s.Actions {
+		s.Actions[i].Channel = rapid.SampledFrom(append([]string{"fax", ""}, AskChannels...)).Draw(t, "channel")
+	}
+	s.Arbitration.Budget[rapid.StringMatching(`[a-z]{1,4}`).Draw(t, "budgetKey")] = rapid.Float64Range(-5, 5).Draw(t, "budgetValue")
+	return s
+}
+
+func TestValidateRulesAcceptsGeneratedValidSpecs(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		if problems, _ := ValidateRules(Bundle{Spec: drawValidSpec(t), GapsSQL: validGapsSQL}); len(problems) > 0 {
+			t.Fatalf("problems = %v", problems)
+		}
+	})
+}
+
+func TestValidateRulesIsDeterministic(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		b := Bundle{Spec: drawAnySpec(t), GapsSQL: validGapsSQL}
+		first, firstWarnings := ValidateRules(b)
+		for range 3 {
+			again, againWarnings := ValidateRules(b)
+			if diff := cmp.Diff(first, again); diff != "" {
+				t.Fatalf("problems changed between calls:\n%s", diff)
+			}
+			if diff := cmp.Diff(firstWarnings, againWarnings); diff != "" {
+				t.Fatalf("warnings changed between calls:\n%s", diff)
+			}
+		}
+	})
+}

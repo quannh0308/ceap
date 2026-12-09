@@ -18,13 +18,13 @@ Each task ships with its tests and keeps `make check` green.
   - [x] 1.4 Property test: a valid spec survives a round trip
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 7.2_
 
-- [ ] 2. Add field rules
-  - [ ] 2.1 Add `ValidateRules` for name, actions, kinds, methods, channels,
+- [x] 2. Add field rules
+  - [x] 2.1 Add `ValidateRules` for name, actions, kinds, methods, channels,
     holdout, priority, budget keys and success metrics
-  - [ ] 2.2 Return warnings for kinds with no executor yet
-  - [ ] 2.3 Table tests, one row per rule, and a test that problems are
+  - [x] 2.2 Return warnings for kinds with no executor yet
+  - [x] 2.3 Table tests, one row per rule, and a test that problems are
     sorted by path
-  - [ ] 2.4 Property test: validation is deterministic
+  - [x] 2.4 Property test: validation is deterministic
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10_
 
 - [ ] 3. Add gap SQL and schema checks

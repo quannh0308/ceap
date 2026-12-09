@@ -1,0 +1,138 @@
+package program
+
+import (
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/dataset"
+)
+
+const (
+	ProgramRule  = "^[a-z][a-z0-9-]{2,39}$"
+	GapsFileRule = `^[a-z0-9][a-z0-9_-]{0,63}\.sql$`
+	MinHoldout   = 0.01
+	MaxHoldout   = 0.5
+	MaxPriority  = 100
+)
+
+var (
+	programPattern  = regexp.MustCompile(ProgramRule)
+	gapsFilePattern = regexp.MustCompile(GapsFileRule)
+	datasetPattern  = regexp.MustCompile(dataset.IDRule)
+)
+
+var kindsWithExecutor []string
+
+type report struct {
+	problems []Problem
+	warnings []Warning
+}
+
+func (r *report) addProblem(path, format string, args ...any) {
+	r.problems = append(r.problems, Problem{Path: path, Message: fmt.Sprintf(format, args...)})
+}
+
+func (r *report) addWarning(path, message string) {
+	r.warnings = append(r.warnings, Warning{Path: path, Message: message})
+}
+
+func ValidateRules(b Bundle) ([]Problem, []Warning) {
+	var r report
+	s := b.Spec
+	checkHeader(&r, s)
+	checkActions(&r, s.Actions)
+	checkArbitration(&r, s.Arbitration)
+	sort.SliceStable(r.problems, func(i, j int) bool { return r.problems[i].Path < r.problems[j].Path })
+	sort.SliceStable(r.warnings, func(i, j int) bool { return r.warnings[i].Path < r.warnings[j].Path })
+	return r.problems, r.warnings
+}
+
+func checkHeader(r *report, s Spec) {
+	if !programPattern.MatchString(s.Program) {
+		r.addProblem("program", "must match %s", ProgramRule)
+	}
+	if !datasetPattern.MatchString(s.Dataset) {
+		r.addProblem("dataset", "must match %s", dataset.IDRule)
+	}
+	if !gapsFilePattern.MatchString(s.Gaps) {
+		r.addProblem("gaps", "must name a .sql file that matches %s", GapsFileRule)
+	}
+	if s.Subject == "" {
+		r.addProblem("subject", "is required")
+	}
+	if s.Eligibility.CooldownDays < 0 {
+		r.addProblem("eligibility.cooldown_days", "must be 0 or more")
+	}
+	if !slices.Contains(ChooseRules, s.Choose) {
+		r.addProblem("choose", "must be one of %s", strings.Join(ChooseRules, ", "))
+	}
+	if s.Holdout < MinHoldout || s.Holdout > MaxHoldout {
+		r.addProblem("holdout", "must be between %g and %g", MinHoldout, MaxHoldout)
+	}
+	if !slices.Contains(SuccessMetrics, s.Success) {
+		r.addProblem("success", "must be one of %s", strings.Join(SuccessMetrics, ", "))
+	}
+	if s.Rank != nil && s.Rank.Model == "" {
+		r.addProblem("rank.model", "is required when rank is set")
+	}
+}
+
+func checkActions(r *report, actions []Action) {
+	if len(actions) == 0 {
+		r.addProblem("actions", "must list at least one action")
+	}
+	seen := map[[2]string]int{}
+	for i, a := range actions {
+		path := fmt.Sprintf("actions[%d]", i)
+		if first, ok := seen[[2]string{a.Kind, a.Method}]; ok {
+			r.addProblem("actions", "%s repeats the kind and method of actions[%d]", path, first)
+		} else {
+			seen[[2]string{a.Kind, a.Method}] = i
+		}
+		checkAction(r, path, a)
+	}
+}
+
+func checkAction(r *report, path string, a Action) {
+	if !slices.Contains(ActionKinds, a.Kind) {
+		r.addProblem(path+".kind", "must be one of %s", strings.Join(ActionKinds, ", "))
+		return
+	}
+	if !slices.Contains(kindsWithExecutor, a.Kind) {
+		r.addWarning(path+".kind", a.Kind+" has no executor yet; runs skip this action until one ships")
+	}
+	switch a.Kind {
+	case "auto_fill":
+		if !slices.Contains(AutoFillMethods, a.Method) {
+			r.addProblem(path+".method", "must be one of %s", strings.Join(AutoFillMethods, ", "))
+		}
+		if c := a.MinConfidence; c != nil && (*c < 0 || *c > 1) {
+			r.addProblem(path+".min_confidence", "must be between 0 and 1")
+		}
+	case "ask":
+		if a.Who == "" {
+			r.addProblem(path+".who", "is required for an ask action")
+		}
+		if !slices.Contains(AskChannels, a.Channel) {
+			r.addProblem(path+".channel", "must be one of %s", strings.Join(AskChannels, ", "))
+		}
+	}
+}
+
+func checkArbitration(r *report, a Arbitration) {
+	if a.Priority < 0 || a.Priority > MaxPriority {
+		r.addProblem("arbitration.priority", "must be between 0 and %d", MaxPriority)
+	}
+	for _, key := range slices.Sorted(maps.Keys(a.Budget)) {
+		path := "arbitration.budget." + key
+		if !slices.Contains(BudgetKeys, key) {
+			r.addProblem(path, "is not a budget key; use one of %s", strings.Join(BudgetKeys, ", "))
+		} else if !(a.Budget[key] > 0) {
+			r.addProblem(path, "must be a positive number")
+		}
+	}
+}
