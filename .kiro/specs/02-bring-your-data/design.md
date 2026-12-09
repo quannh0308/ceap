@@ -124,12 +124,21 @@ def normalize_column_names(names: list[str]) -> list[str]: ...
 def infer_column_types(df: DataFrame) -> dict[str, str]: ...
 def add_ingest_columns(df: DataFrame, version: int, ingest_day: date, source_file: str) -> DataFrame: ...
 def write_dataset(df: DataFrame, table: str, version: int) -> int: ...
-def main(argv: list[str]) -> None: ...
+def main(argv: list[str]) -> int: ...
 ```
 
 Job arguments: `--dataset_id`, `--dataset_version`, `--source_uri`,
-`--format`. `write_dataset` deletes rows of that version, then appends, so
-a rerun replaces the version.
+`--format`, plus `--catalog` (Spark catalog name, default
+`s3tablescatalog`), `--catalog_id` (`<account>:s3tablescatalog/<table
+bucket>`) and `--warehouse` for the Glue Iceberg catalog. `write_dataset`
+deletes rows of that version, then appends, so a rerun replaces the
+version; `main` returns the version's row count.
+
+A CSV has no header row when the file is empty or when a name on the first
+line is empty or numeric. A CSV is not valid UTF-8 when a decoded value
+holds the replacement character U+FFFD. CSV values are read as strings,
+typed with `try_cast` in the order of requirement 2.4, and empty values
+become null.
 
 ### `jobs/src/ceap_jobs/profile`
 

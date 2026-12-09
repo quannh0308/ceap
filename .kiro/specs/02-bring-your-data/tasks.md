@@ -18,12 +18,12 @@ profile.
   - [x] 1.4 Turn on the 80% coverage gate for `jobs/src`
   - _Requirements: 5.1, 5.2, 5.3, 6.5_
 
-- [ ] 2. Write the ingest job
-  - [ ] 2.1 Write `read_source`, `normalize_column_names` and
+- [x] 2. Write the ingest job
+  - [x] 2.1 Write `read_source`, `normalize_column_names` and
     `infer_column_types`, with pytest tests on `local[2]`
-  - [ ] 2.2 Write `add_ingest_columns` and `write_dataset`, with a rerun
+  - [x] 2.2 Write `add_ingest_columns` and `write_dataset`, with a rerun
     test against a local Iceberg catalog
-  - [ ] 2.3 Write `main` with argument parsing and the failure reasons for
+  - [x] 2.3 Write `main` with argument parsing and the failure reasons for
     no header, bad encoding and no rows
   - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.6, 6.2_
 
