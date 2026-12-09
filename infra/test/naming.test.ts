@@ -17,7 +17,7 @@ const NAME_KEYS = [
   'AuthorizerName',
 ];
 
-function namesIn(template: Template): string[] {
+function collectNames(template: Template): string[] {
   const resources = Object.values(template.toJSON().Resources) as { Properties?: Record<string, unknown> }[];
   const budgets = resources.map((r) => (r.Properties?.Budget ?? {}) as Record<string, unknown>);
   return [...resources.map((r) => r.Properties ?? {}), ...budgets]
@@ -27,7 +27,7 @@ function namesIn(template: Template): string[] {
 
 test('every named resource carries the ceap-<stage> prefix', () => {
   const stacks = buildStacks(new App());
-  const names = Object.values(stacks).flatMap((stack) => namesIn(Template.fromStack(stack)));
+  const names = Object.values(stacks).flatMap((stack) => collectNames(Template.fromStack(stack)));
   expect(names.length).toBeGreaterThan(10);
   for (const name of names) {
     expect(name).toMatch(/(^|\/)ceap-test(-|$)/);

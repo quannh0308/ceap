@@ -11,7 +11,7 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
-import { removalOf } from './foundation-stack';
+import { pickRemovalPolicy } from './foundation-stack';
 import { StageConfig } from './stage-config';
 
 export interface ControlStackProps extends StackProps {
@@ -38,7 +38,7 @@ export class ControlStack extends Stack {
       billing: dynamodb.Billing.onDemand(),
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
       encryption: dynamodb.TableEncryptionV2.customerManagedKey(props.key),
-      removalPolicy: removalOf(config),
+      removalPolicy: pickRemovalPolicy(config),
     });
     this.bus = new events.EventBus(this, 'Bus', { eventBusName: `ceap-${config.stage}` });
     const handler = this.createApiFunction(props);
@@ -52,7 +52,7 @@ export class ControlStack extends Stack {
     return new logs.LogGroup(this, id, {
       logGroupName: name,
       retention: logs.RetentionDays.ONE_MONTH,
-      removalPolicy: removalOf(config),
+      removalPolicy: pickRemovalPolicy(config),
     });
   }
 

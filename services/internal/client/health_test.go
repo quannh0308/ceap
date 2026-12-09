@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func healthServer(t *testing.T) *httptest.Server {
+func startHealthServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/health" || r.Header.Get("Authorization") != "Bearer good" {
@@ -25,7 +25,7 @@ func healthServer(t *testing.T) *httptest.Server {
 }
 
 func TestFetchHealth(t *testing.T) {
-	srv := healthServer(t)
+	srv := startHealthServer(t)
 	got, err := FetchHealth(context.Background(), srv.Client(), srv.URL, "good")
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestFetchHealth(t *testing.T) {
 }
 
 func TestFetchHealthFailures(t *testing.T) {
-	srv := healthServer(t)
+	srv := startHealthServer(t)
 	tests := []struct {
 		name  string
 		url   string
@@ -57,7 +57,7 @@ func TestFetchHealthFailures(t *testing.T) {
 }
 
 func TestFetchHealthReportsTheStatus(t *testing.T) {
-	srv := healthServer(t)
+	srv := startHealthServer(t)
 	_, err := FetchHealth(context.Background(), srv.Client(), srv.URL, "bad")
 	if !errors.Is(err, ErrUnexpectedStatus) {
 		t.Fatalf("err = %v, want ErrUnexpectedStatus", err)

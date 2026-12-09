@@ -144,3 +144,18 @@ and the full GUI. See the [implementation plan](docs/04-implementation-plan.md).
   from deploy to a first preview and a first result, from the GUI, the API
   or an AI agent.
 
+
+## Develop
+
+Tools come from [mise](https://mise.jdx.dev) (`mise.toml`).
+
+```text
+make setup                                  install toolchains and dependencies
+make check                                  lint and unit tests, the same as CI
+cp infra/stages/example.json infra/stages/dev.json   then set account, region, alarm email
+make deploy STAGE=dev                       deploy foundation, data and control
+make admin STAGE=dev EMAIL=you@example.com  create the first user
+cd services && go run ./cmd/ceap login --stage dev
+cd services && go run ./cmd/ceap health --stage dev
+make destroy STAGE=dev
+```

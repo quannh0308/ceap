@@ -88,9 +88,9 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
   - _Requirements: 7.7_
 
 - [ ] 12. Final checkpoint
-  - [ ] 12.1 `make check` green with coverage at or above 80%
-  - [ ] 12.2 `make smoke STAGE=dev` green: 200 with a token, 401 without
-  - [ ] 12.3 Self-review against `.kiro/steering/code-standards.md`
+  - [x] 12.1 `make check` green with coverage at or above 80%
+  - [ ] 12.2 `make smoke STAGE=dev` green: 200 with a token, 401 without (not run: no AWS account in this environment)
+  - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 7.1-7.8_
 
 ## Notes

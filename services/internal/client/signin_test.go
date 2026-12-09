@@ -14,7 +14,7 @@ import (
 )
 
 func TestSignInWithPassword(t *testing.T) {
-	auth := &fakeAuth{initOut: &cip.InitiateAuthOutput{AuthenticationResult: authResult("id-1")}}
+	auth := &fakeAuth{initOut: &cip.InitiateAuthOutput{AuthenticationResult: makeAuthResult("id-1")}}
 	p := &fakePrompter{lines: []string{"admin@example.com"}, secrets: []string{"Secret-Pass-1!"}}
 	before := time.Now()
 	got, err := SignIn(context.Background(), auth, p, "client-1")
@@ -41,7 +41,7 @@ func TestSignInAnswersTheNewPasswordChallenge(t *testing.T) {
 			ChallengeName: types.ChallengeNameTypeNewPasswordRequired,
 			Session:       aws.String("session-1"),
 		},
-		respondOut: &cip.RespondToAuthChallengeOutput{AuthenticationResult: authResult("id-2")},
+		respondOut: &cip.RespondToAuthChallengeOutput{AuthenticationResult: makeAuthResult("id-2")},
 	}
 	p := &fakePrompter{lines: []string{"admin@example.com"}, secrets: []string{"Temp-Pass-1!", "New-Pass-12345!"}}
 	got, err := SignIn(context.Background(), auth, p, "client-1")
@@ -86,10 +86,10 @@ func TestSignInFailures(t *testing.T) {
 	}{
 		{"no email", &fakeAuth{}, &fakePrompter{}, "SignInError"},
 		{"no password", &fakeAuth{}, &fakePrompter{lines: []string{"a@example.com"}}, "SignInError"},
-		{"other challenge", &fakeAuth{initOut: &cip.InitiateAuthOutput{ChallengeName: types.ChallengeNameTypeSmsMfa}}, signInPrompter(), "UnexpectedChallenge"},
-		{"no new password", &fakeAuth{initOut: newPassword}, signInPrompter(), "SignInError"},
-		{"challenge rejected", &fakeAuth{initOut: newPassword, respondErr: &smithy.GenericAPIError{Code: "InvalidPasswordException"}}, signInPrompter("short"), "InvalidPasswordException"},
-		{"challenge without result", &fakeAuth{initOut: newPassword, respondOut: &cip.RespondToAuthChallengeOutput{}}, signInPrompter("New-Pass-12345!"), "UnexpectedChallenge"},
+		{"other challenge", &fakeAuth{initOut: &cip.InitiateAuthOutput{ChallengeName: types.ChallengeNameTypeSmsMfa}}, newSignInPrompter(), "UnexpectedChallenge"},
+		{"no new password", &fakeAuth{initOut: newPassword}, newSignInPrompter(), "SignInError"},
+		{"challenge rejected", &fakeAuth{initOut: newPassword, respondErr: &smithy.GenericAPIError{Code: "InvalidPasswordException"}}, newSignInPrompter("short"), "InvalidPasswordException"},
+		{"challenge without result", &fakeAuth{initOut: newPassword, respondOut: &cip.RespondToAuthChallengeOutput{}}, newSignInPrompter("New-Pass-12345!"), "UnexpectedChallenge"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -104,7 +104,7 @@ func TestSignInFailures(t *testing.T) {
 	}
 }
 
-func signInPrompter(extraSecrets ...string) *fakePrompter {
+func newSignInPrompter(extraSecrets ...string) *fakePrompter {
 	return &fakePrompter{lines: []string{"a@example.com"}, secrets: append([]string{"Temp-Pass-1!"}, extraSecrets...)}
 }
 

@@ -42,7 +42,7 @@ func SignIn(ctx context.Context, auth Authenticator, p Prompter, clientID string
 		return Tokens{}, fmt.Errorf("sign in: %w", err)
 	}
 	if out.AuthenticationResult != nil {
-		return tokensFrom(out.AuthenticationResult, time.Now()), nil
+		return buildTokens(out.AuthenticationResult, time.Now()), nil
 	}
 	if out.ChallengeName != types.ChallengeNameTypeNewPasswordRequired {
 		return Tokens{}, fmt.Errorf("sign in: %w %q", ErrUnexpectedChallenge, out.ChallengeName)
@@ -67,10 +67,10 @@ func answerNewPassword(ctx context.Context, auth Authenticator, p Prompter, clie
 	if out.AuthenticationResult == nil {
 		return Tokens{}, fmt.Errorf("sign in: %w %q", ErrUnexpectedChallenge, out.ChallengeName)
 	}
-	return tokensFrom(out.AuthenticationResult, time.Now()), nil
+	return buildTokens(out.AuthenticationResult, time.Now()), nil
 }
 
-func tokensFrom(result *types.AuthenticationResultType, now time.Time) Tokens {
+func buildTokens(result *types.AuthenticationResultType, now time.Time) Tokens {
 	return Tokens{
 		IDToken:      aws.ToString(result.IdToken),
 		RefreshToken: aws.ToString(result.RefreshToken),

@@ -37,11 +37,11 @@ func TestValidateStage(t *testing.T) {
 	}
 }
 
-func envOf(values map[string]string) func(string) string {
+func makeGetenv(values map[string]string) func(string) string {
 	return func(key string) string { return values[key] }
 }
 
-func fullEnv() map[string]string {
+func makeFullEnv() map[string]string {
 	return map[string]string{
 		"CEAP_STAGE":      "dev",
 		"CEAP_TABLE_NAME": "ceap-dev-state",
@@ -51,7 +51,7 @@ func fullEnv() map[string]string {
 }
 
 func TestLoadConfigReadsEveryVariable(t *testing.T) {
-	got, err := LoadConfig(envOf(fullEnv()))
+	got, err := LoadConfig(makeGetenv(makeFullEnv()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,11 +62,11 @@ func TestLoadConfigReadsEveryVariable(t *testing.T) {
 }
 
 func TestLoadConfigNamesTheMissingVariable(t *testing.T) {
-	for key := range fullEnv() {
+	for key := range makeFullEnv() {
 		t.Run(key, func(t *testing.T) {
-			env := fullEnv()
+			env := makeFullEnv()
 			env[key] = ""
-			_, err := LoadConfig(envOf(env))
+			_, err := LoadConfig(makeGetenv(env))
 			if err == nil || !strings.Contains(err.Error(), key) {
 				t.Fatalf("LoadConfig error = %v, want it to name %s", err, key)
 			}
@@ -75,9 +75,9 @@ func TestLoadConfigNamesTheMissingVariable(t *testing.T) {
 }
 
 func TestLoadConfigRejectsBadStage(t *testing.T) {
-	env := fullEnv()
+	env := makeFullEnv()
 	env["CEAP_STAGE"] = "Prod-1"
-	_, err := LoadConfig(envOf(env))
+	_, err := LoadConfig(makeGetenv(env))
 	if !errors.Is(err, ErrInvalidStage) {
 		t.Fatalf("LoadConfig error = %v, want ErrInvalidStage", err)
 	}

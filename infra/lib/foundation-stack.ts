@@ -11,7 +11,7 @@ export interface FoundationStackProps extends StackProps {
   config: StageConfig;
 }
 
-export function removalOf(config: StageConfig): RemovalPolicy {
+export function pickRemovalPolicy(config: StageConfig): RemovalPolicy {
   return config.removal === 'destroy' ? RemovalPolicy.DESTROY : RemovalPolicy.RETAIN;
 }
 
@@ -47,7 +47,7 @@ export class FoundationStack extends Stack {
       alias: `ceap-${config.stage}`,
       description: `ceap-${config.stage} data key`,
       enableKeyRotation: true,
-      removalPolicy: removalOf(config),
+      removalPolicy: pickRemovalPolicy(config),
     });
     key.addToResourcePolicy(
       new iam.PolicyStatement({
@@ -74,7 +74,7 @@ export class FoundationStack extends Stack {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       enforceSSL: true,
       versioned: true,
-      removalPolicy: removalOf(config),
+      removalPolicy: pickRemovalPolicy(config),
       autoDeleteObjects: config.removal === 'destroy',
     });
     Validations.of(bucket).acknowledge({
@@ -99,7 +99,7 @@ export class FoundationStack extends Stack {
         requireSymbols: true,
       },
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
-      removalPolicy: removalOf(config),
+      removalPolicy: pickRemovalPolicy(config),
     });
     Validations.of(pool).acknowledge({
       id: 'AwsSolutions-COG2',

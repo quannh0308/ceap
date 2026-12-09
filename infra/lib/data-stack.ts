@@ -4,7 +4,7 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import { Construct } from 'constructs';
-import { removalOf } from './foundation-stack';
+import { pickRemovalPolicy } from './foundation-stack';
 import { StageConfig } from './stage-config';
 
 export const NAMESPACE = 'ceap';
@@ -27,7 +27,7 @@ export class DataStack extends Stack {
       tableBucketName: `ceap-${config.stage}-tables`,
       encryptionConfiguration: { sseAlgorithm: 'aws:kms', kmsKeyArn: key.keyArn },
     });
-    tableBucket.applyRemovalPolicy(removalOf(config));
+    tableBucket.applyRemovalPolicy(pickRemovalPolicy(config));
     new s3tables.CfnNamespace(this, 'Namespace', {
       namespace: NAMESPACE,
       tableBucketArn: tableBucket.attrTableBucketArn,

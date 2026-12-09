@@ -57,7 +57,7 @@ func (f *fakeAuth) RespondToAuthChallenge(_ context.Context, in *cip.RespondToAu
 	return f.respondOut, f.respondErr
 }
 
-func authResult(idToken string) *types.AuthenticationResultType {
+func makeAuthResult(idToken string) *types.AuthenticationResultType {
 	return &types.AuthenticationResultType{
 		IdToken:      aws.String(idToken),
 		RefreshToken: aws.String("refresh-" + idToken),
