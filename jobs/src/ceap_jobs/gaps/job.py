@@ -55,7 +55,8 @@ def build_gap_id(program: str) -> Column:
 
 
 def read_first_line(err: Exception) -> str:
-    return next((line.strip() for line in str(err).splitlines() if line.strip()), type(err).__name__)
+    lines = [line.strip() for line in str(err).splitlines() if line.strip()]
+    return lines[0] if lines else type(err).__name__
 
 
 def run_gap_sql(spark: SparkSession, sql: str) -> DataFrame:

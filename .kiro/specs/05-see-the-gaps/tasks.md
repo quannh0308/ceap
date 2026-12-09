@@ -31,7 +31,7 @@ its tests and keeps `make check` green.
     same gaps
   - _Requirements: 2.4, 2.5, 3.1, 3.2, 3.3, 7.2_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [ ] 5. Add the chooser
   - [ ] 5.1 Add `Gap`, `Estimate`, `Estimator`, `Proposal` and
