@@ -8,12 +8,12 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
 
 ## Tasks
 
-- [ ] 1. Set up the repository and toolchains
-  - [ ] 1.1 Add `mise.toml`, `.gitignore` and the top-level `Makefile` with
+- [x] 1. Set up the repository and toolchains
+  - [x] 1.1 Add `mise.toml`, `.gitignore` and the top-level `Makefile` with
     `setup`, `check`, `test-go`, `test-py`, `test-infra`
-  - [ ] 1.2 Create the Go module in `services/`, the uv project in `jobs/`
+  - [x] 1.2 Create the Go module in `services/`, the uv project in `jobs/`
     and the npm workspace in `infra/`
-  - [ ] 1.3 Check that `make setup` and `make check` pass on a clean clone
+  - [x] 1.3 Check that `make setup` and `make check` pass on a clean clone
   - _Requirements: 1.1, 1.2, 1.3, 1.5_
 
 - [ ] 2. Add lint rules and the coverage gate

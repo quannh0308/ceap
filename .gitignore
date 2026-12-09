@@ -1,2 +1,16 @@
 __pycache__/
 *.html
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+node_modules/
+cdk.out/
+infra/stages/*.json
+!infra/stages/example.json
+services/build/
+services/coverage.out
+infra/coverage/
+*.js.map

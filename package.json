@@ -1,0 +1,7 @@
+{
+  "name": "ceap",
+  "private": true,
+  "workspaces": [
+    "infra"
+  ]
+}
