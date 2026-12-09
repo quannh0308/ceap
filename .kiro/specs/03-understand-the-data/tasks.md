@@ -59,7 +59,7 @@ call in the smoke scenario.
     state; keep `cdk-nag` clean
   - _Requirements: 1.1, 4.1, 8.4_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Confirm the schema
   - [ ] 9.1 Add `PATCH /datasets/{id}/schema` to `api/openapi.yaml`, add the
