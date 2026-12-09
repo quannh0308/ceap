@@ -151,6 +151,35 @@ paths:
           $ref: "#/components/responses/TooLarge"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /programs/draft:
+    post:
+      operationId: postProgramDraft
+      summary: Draft a program for a dataset from a template or a goal sentence; nothing is stored
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramDraftRequest"
+      responses:
+        "200":
+          description: The draft with its validation problems and warnings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramDraft"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /programs/{id}:
     parameters:
       - name: id

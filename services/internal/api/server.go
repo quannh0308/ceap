@@ -22,6 +22,7 @@ type Deps struct {
 	Sampler   dataset.RowSampler
 	Programs  program.Store
 	Templates fs.FS
+	Drafter   program.Drafter
 	Now       func() time.Time
 	Actor     func(context.Context) string
 }

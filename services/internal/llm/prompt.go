@@ -115,7 +115,7 @@ func maskPointer(v *string) *string {
 	return &masked
 }
 
-type promptColumn struct {
+type PromptColumn struct {
 	Name          string   `json:"name"`
 	Type          string   `json:"type"`
 	RowCount      int64    `json:"rowCount"`
@@ -128,22 +128,29 @@ type promptColumn struct {
 	Masked        bool     `json:"masked"`
 }
 
+func DescribeColumns(masked []Column) []PromptColumn {
+	out := make([]PromptColumn, len(masked))
+	for i, c := range masked {
+		out[i] = PromptColumn{
+			Name: c.Name, Type: c.Type, RowCount: c.RowCount, NullCount: c.NullCount, DistinctCount: c.DistinctCount,
+			Min: c.Min, Max: c.Max, Mean: c.Mean, TopValues: c.TopValues, Masked: !IsSafe(c),
+		}
+	}
+	return out
+}
+
 func BuildSchemaPrompt(in PromptInput) (Prompt, error) {
 	if len(in.Rows) > MaxSampleRows {
 		return Prompt{}, fmt.Errorf("build schema prompt: %d rows: %w", len(in.Rows), ErrTooManyRows)
 	}
 	masked := MaskColumns(in)
 	body := struct {
-		Columns []promptColumn `json:"columns"`
+		Columns []PromptColumn `json:"columns"`
 		Rows    [][]string     `json:"rows"`
-	}{Rows: masked.Rows}
+	}{Columns: DescribeColumns(masked.Columns), Rows: masked.Rows}
 	names := make([]string, len(masked.Columns))
 	for i, c := range masked.Columns {
 		names[i] = c.Name
-		body.Columns = append(body.Columns, promptColumn{
-			Name: c.Name, Type: c.Type, RowCount: c.RowCount, NullCount: c.NullCount, DistinctCount: c.DistinctCount,
-			Min: c.Min, Max: c.Max, Mean: c.Mean, TopValues: c.TopValues, Masked: !IsSafe(c),
-		})
 	}
 	user, err := json.Marshal(body)
 	if err != nil {

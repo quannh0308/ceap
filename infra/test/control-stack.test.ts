@@ -43,6 +43,7 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
         CEAP_LANDING_BUCKET: Match.anyValue(),
         CEAP_ATHENA_WORKGROUP: Match.anyValue(),
         CEAP_TABLE_CATALOG: 's3tablescatalog/ceap-test-tables',
+        CEAP_BEDROCK_MODEL_ID: 'anthropic.claude-3-haiku-20240307-v1:0',
       },
     },
   });

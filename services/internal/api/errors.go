@@ -8,6 +8,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
@@ -32,6 +33,12 @@ func mapProgramError(err error, body gen.Error) (int, gen.Error, bool) {
 	case errors.Is(err, program.ErrProgramNotFound):
 		body.Code = "program_not_found"
 		return http.StatusNotFound, body, true
+	case errors.Is(err, program.ErrDraftFailed):
+		body.Code = "draft_failed"
+		return http.StatusBadGateway, body, true
+	case errors.Is(err, llm.ErrUnavailable):
+		body.Code, body.Message = "llm_unavailable", "the model is throttled or unavailable; try again later"
+		return http.StatusServiceUnavailable, body, true
 	}
 	return 0, body, false
 }

@@ -191,6 +191,25 @@ type ProgramCreated struct {
 	Warnings []ProgramIssue `json:"warnings"`
 }
 
+// ProgramDraft defines model for ProgramDraft.
+type ProgramDraft struct {
+	GapsSql  string         `json:"gapsSql"`
+	Problems []ProgramIssue `json:"problems"`
+	SpecYaml string         `json:"specYaml"`
+	Warnings []ProgramIssue `json:"warnings"`
+}
+
+// ProgramDraftRequest defines model for ProgramDraftRequest.
+type ProgramDraftRequest struct {
+	DatasetId string `json:"datasetId"`
+
+	// Goal One sentence of at most 500 characters; set template or goal, not both
+	Goal *string `json:"goal,omitempty"`
+
+	// Template A template under programs/, for example catalog-fill
+	Template *string `json:"template,omitempty"`
+}
+
 // ProgramIssue defines model for ProgramIssue.
 type ProgramIssue struct {
 	Message string `json:"message"`
@@ -267,6 +286,9 @@ type Conflict = Error
 // NotFound defines model for NotFound.
 type NotFound = Error
 
+// ServiceUnavailable defines model for ServiceUnavailable.
+type ServiceUnavailable = Error
+
 // TooLarge defines model for TooLarge.
 type TooLarge = Error
 
@@ -286,6 +308,9 @@ type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
 
 // PostProgramsJSONRequestBody defines body for PostPrograms for application/json ContentType.
 type PostProgramsJSONRequestBody = ProgramSubmission
+
+// PostProgramDraftJSONRequestBody defines body for PostProgramDraft for application/json ContentType.
+type PostProgramDraftJSONRequestBody = ProgramDraftRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -307,6 +332,9 @@ type ServerInterface interface {
 	// PostPrograms Validate a program spec and its gap SQL and store them as the next version
 	// (POST /programs)
 	PostPrograms(w http.ResponseWriter, r *http.Request)
+	// PostProgramDraft Draft a program for a dataset from a template or a goal sentence; nothing is stored
+	// (POST /programs/draft)
+	PostProgramDraft(w http.ResponseWriter, r *http.Request)
 	// GetProgram Read the latest version of a program, or the version named by the query
 	// (GET /programs/{id})
 	GetProgram(w http.ResponseWriter, r *http.Request, id string, params GetProgramParams)
@@ -432,6 +460,20 @@ func (siw *ServerInterfaceWrapper) PostPrograms(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PostPrograms(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostProgramDraft operation middleware
+func (siw *ServerInterfaceWrapper) PostProgramDraft(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostProgramDraft(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -609,6 +651,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/profile", wrapper.GetDatasetProfile)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/datasets/{id}/schema", wrapper.PatchDatasetSchema)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs", wrapper.PostPrograms)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/draft", wrapper.PostProgramDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}", wrapper.GetProgram)
 
 	return m
@@ -621,6 +664,8 @@ type BadRequestJSONResponse Error
 type ConflictJSONResponse Error
 
 type NotFoundJSONResponse Error
+
+type ServiceUnavailableJSONResponse Error
 
 type TooLargeJSONResponse Error
 
@@ -1080,6 +1125,112 @@ func (response PostPrograms502JSONResponse) VisitPostProgramsResponse(w http.Res
 	return err
 }
 
+type PostProgramDraftRequestObject struct {
+	Body *PostProgramDraftJSONRequestBody
+}
+
+type PostProgramDraftResponseObject interface {
+	VisitPostProgramDraftResponse(w http.ResponseWriter) error
+}
+
+type PostProgramDraft200JSONResponse ProgramDraft
+
+func (response PostProgramDraft200JSONResponse) VisitPostProgramDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramDraft400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PostProgramDraft400JSONResponse) VisitPostProgramDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramDraft401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostProgramDraft401JSONResponse) VisitPostProgramDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramDraft404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PostProgramDraft404JSONResponse) VisitPostProgramDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramDraft409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PostProgramDraft409JSONResponse) VisitPostProgramDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramDraft502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response PostProgramDraft502JSONResponse) VisitPostProgramDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramDraft503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response PostProgramDraft503JSONResponse) VisitPostProgramDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetProgramRequestObject struct {
 	Id     string `json:"id"`
 	Params GetProgramParams
@@ -1165,6 +1316,9 @@ type StrictServerInterface interface {
 	// PostPrograms Validate a program spec and its gap SQL and store them as the next version
 	// (POST /programs)
 	PostPrograms(ctx context.Context, request PostProgramsRequestObject) (PostProgramsResponseObject, error)
+	// PostProgramDraft Draft a program for a dataset from a template or a goal sentence; nothing is stored
+	// (POST /programs/draft)
+	PostProgramDraft(ctx context.Context, request PostProgramDraftRequestObject) (PostProgramDraftResponseObject, error)
 	// GetProgram Read the latest version of a program, or the version named by the query
 	// (GET /programs/{id})
 	GetProgram(ctx context.Context, request GetProgramRequestObject) (GetProgramResponseObject, error)
@@ -1376,6 +1530,37 @@ func (sh *strictHandler) PostPrograms(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PostProgramsResponseObject); ok {
 		if err := validResponse.VisitPostProgramsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostProgramDraft operation middleware
+func (sh *strictHandler) PostProgramDraft(w http.ResponseWriter, r *http.Request) {
+	var request PostProgramDraftRequestObject
+
+	var body PostProgramDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostProgramDraft(ctx, request.(PostProgramDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostProgramDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostProgramDraftResponseObject); ok {
+		if err := validResponse.VisitPostProgramDraftResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

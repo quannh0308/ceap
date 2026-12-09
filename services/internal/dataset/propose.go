@@ -88,7 +88,11 @@ func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []Co
 		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", v.ID, v.Version, err)
 	}
 	rules := BuildRuleProposal(cols, sample)
-	labels, reason := askLabeler(ctx, d, buildPromptInput(cols, sample, rules))
+	pii := make([]string, len(rules.PII))
+	for i, h := range rules.PII {
+		pii[i] = h.Column
+	}
+	labels, reason := askLabeler(ctx, d, BuildPromptInput(cols, sample, pii))
 	schema := MergeProposal(rules, labels, reason == "")
 	if reason != "" {
 		schema.Reasons = append(schema.Reasons, reason)
@@ -115,15 +119,12 @@ func askLabeler(ctx context.Context, d ProposeDeps, in llm.PromptInput) (labels 
 	}
 }
 
-func buildPromptInput(cols []ColumnProfile, s Sample, rules RuleProposal) llm.PromptInput {
-	isPII := func(name string) bool {
-		return slices.ContainsFunc(rules.PII, func(h PIIHit) bool { return h.Column == name })
-	}
+func BuildPromptInput(cols []ColumnProfile, s Sample, pii []string) llm.PromptInput {
 	in := llm.PromptInput{Columns: make([]llm.Column, len(cols))}
 	order := make([]int, len(cols))
 	for i, c := range cols {
 		order[i] = slices.Index(s.Columns, c.Name)
-		in.Columns[i] = convertColumn(c, isPII(c.Name))
+		in.Columns[i] = convertColumn(c, c.Masked || slices.Contains(pii, c.Name))
 	}
 	for _, row := range s.Rows {
 		aligned := make([]string, len(cols))

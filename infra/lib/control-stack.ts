@@ -107,6 +107,7 @@ export class ControlStack extends Stack {
         CEAP_LANDING_BUCKET: props.landing.bucketName,
         CEAP_ATHENA_WORKGROUP: props.workgroup,
         CEAP_TABLE_CATALOG: props.tableCatalog,
+        CEAP_BEDROCK_MODEL_ID: config.bedrockModelId,
       },
     });
   }

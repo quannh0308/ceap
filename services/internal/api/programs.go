@@ -51,6 +51,35 @@ func (s *Server) GetProgram(ctx context.Context, req gen.GetProgramRequestObject
 	}, nil
 }
 
+func (s *Server) PostProgramDraft(ctx context.Context, req gen.PostProgramDraftRequestObject) (gen.PostProgramDraftResponseObject, error) {
+	if req.Body == nil {
+		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
+	}
+	in := program.DraftRequest{DatasetID: req.Body.DatasetId}
+	if req.Body.Template != nil {
+		in.Template = *req.Body.Template
+	}
+	if req.Body.Goal != nil {
+		in.Goal = *req.Body.Goal
+	}
+	draft, err := program.DraftProgram(ctx, in, s.datasetReader(), s.deps.Drafter, s.deps.Templates)
+	if err != nil {
+		return nil, err
+	}
+	return gen.PostProgramDraft200JSONResponse{
+		SpecYaml: draft.SpecYAML, GapsSql: draft.GapsSQL,
+		Problems: convertProblems(draft.Problems), Warnings: convertWarnings(draft.Warnings),
+	}, nil
+}
+
+func convertProblems(problems []program.Problem) []gen.ProgramIssue {
+	out := make([]gen.ProgramIssue, len(problems))
+	for i, p := range problems {
+		out[i] = gen.ProgramIssue{Path: p.Path, Message: p.Message}
+	}
+	return out
+}
+
 func convertWarnings(warnings []program.Warning) []gen.ProgramIssue {
 	out := make([]gen.ProgramIssue, len(warnings))
 	for i, w := range warnings {

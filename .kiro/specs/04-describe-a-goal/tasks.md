@@ -64,12 +64,12 @@ Each task ships with its tests and keeps `make check` green.
 
 - [x] 8. Checkpoint: make check green
 
-- [ ] 9. Add `POST /programs/draft`
-  - [ ] 9.1 Add `DraftProgram` with the template path and the goal path
-  - [ ] 9.2 Add `BuildDraftPrompt` over profile, schema and at most 20
+- [x] 9. Add `POST /programs/draft`
+  - [x] 9.1 Add `DraftProgram` with the template path and the goal path
+  - [x] 9.2 Add `BuildDraftPrompt` over profile, schema and at most 20
     masked rows; retry once on a parse failure
-  - [ ] 9.3 Add the route, the handler and the 502 and 503 paths
-  - [ ] 9.4 Tests with a fake `Drafter`, including a test that the prompt
+  - [x] 9.3 Add the route, the handler and the 502 and 503 paths
+  - [x] 9.4 Tests with a fake `Drafter`, including a test that the prompt
     holds no unmasked PII value and that nothing is stored
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
 

@@ -10,7 +10,9 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/quannh0308/ceap/programs"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
@@ -174,5 +176,73 @@ func TestGetProgram(t *testing.T) {
 	}
 	if code, body := serve(t, programDeps(&memPrograms{}, nil), http.MethodGet, "/programs/none", ""); code != 404 || body["code"] != "program_not_found" {
 		t.Fatalf("status %d, body %v", code, body)
+	}
+}
+
+type fakeDrafter struct {
+	text string
+	err  error
+}
+
+func (f fakeDrafter) DraftSpec(context.Context, llm.Prompt) (llm.DraftReply, error) {
+	return llm.DraftReply{Text: f.text}, f.err
+}
+
+type fakeSampler struct{}
+
+func (fakeSampler) SampleRows(context.Context, dataset.Dataset, int) (dataset.Sample, error) {
+	return dataset.Sample{Columns: []string{"stock_code"}, Rows: [][]string{{"85123A"}}}, nil
+}
+
+func draftDeps(st *memPrograms, ds *fakeDatasets, d fakeDrafter) Deps {
+	deps := programDeps(st, ds)
+	deps.Sampler, deps.Drafter, deps.Templates = fakeSampler{}, d, programs.Templates
+	return deps
+}
+
+func TestPostProgramDraftFromTemplate(t *testing.T) {
+	st := &memPrograms{}
+	code, body := serve(t, draftDeps(st, confirmedDatasets(), fakeDrafter{}), http.MethodPost, "/programs/draft", `{"datasetId":"online_retail","template":"catalog-fill"}`)
+	if code != http.StatusOK || len(st.versions) > 0 {
+		t.Fatalf("status %d, stored %d, body %v", code, len(st.versions), body)
+	}
+	if !strings.Contains(body["specYaml"].(string), "subject: stock_code") || len(body["problems"].([]any)) != 0 || len(body["warnings"].([]any)) != 2 {
+		t.Fatalf("body %v", body)
+	}
+}
+
+func TestPostProgramDraftFromGoal(t *testing.T) {
+	text := "```yaml\n" + specYAML + "```\n```sql\n" + gapsSQL + "\n```"
+	code, body := serve(t, draftDeps(&memPrograms{}, confirmedDatasets(), fakeDrafter{text: text}), http.MethodPost, "/programs/draft", `{"datasetId":"online_retail","goal":"fill descriptions"}`)
+	if code != http.StatusOK || body["gapsSql"] != gapsSQL+"\n" {
+		t.Fatalf("status %d, body %v", code, body)
+	}
+}
+
+func TestPostProgramDraftErrors(t *testing.T) {
+	goal := `{"datasetId":"online_retail","goal":"fill descriptions"}`
+	unconfirmed := &fakeDatasets{latest: &dataset.Dataset{Version: 1, Status: dataset.StatusReady}}
+	tests := []struct {
+		name string
+		ds   *fakeDatasets
+		d    fakeDrafter
+		body string
+		code int
+		want string
+	}{
+		{"both", confirmedDatasets(), fakeDrafter{}, `{"datasetId":"online_retail","template":"catalog-fill","goal":"x"}`, 400, "invalid_request"},
+		{"no body", confirmedDatasets(), fakeDrafter{}, ``, 400, "invalid_request"},
+		{"missing dataset", &fakeDatasets{}, fakeDrafter{}, goal, 404, "not_found"},
+		{"not confirmed", unconfirmed, fakeDrafter{}, goal, 409, "schema_not_confirmed"},
+		{"unparseable", confirmedDatasets(), fakeDrafter{text: "sorry"}, goal, 502, "draft_failed"},
+		{"llm down", confirmedDatasets(), fakeDrafter{err: llm.ErrUnavailable}, goal, 503, "llm_unavailable"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, body := serve(t, draftDeps(&memPrograms{}, tt.ds, tt.d), http.MethodPost, "/programs/draft", tt.body)
+			if code != tt.code || body["code"] != tt.want {
+				t.Fatalf("status %d, body %v", code, body)
+			}
+		})
 	}
 }

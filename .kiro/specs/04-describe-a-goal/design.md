@@ -120,10 +120,24 @@ type Draft struct {
 type Drafter interface {
     DraftSpec(ctx context.Context, p llm.Prompt) (llm.DraftReply, error)
 }
+type DatasetReader struct {
+    Repo     dataset.Repository
+    Profiles dataset.ProfileReader
+    Sampler  dataset.RowSampler
+}
 
-func BuildDraftPrompt(in llm.PromptInput, goal string) (llm.Prompt, error)
+func ReadConfirmedDataset(ctx context.Context, ds DatasetReader, id string) (ConfirmedDataset, error)
+func BuildDraftPrompt(in llm.PromptInput, d dataset.Dataset, goal string) (llm.Prompt, error)
 func DraftProgram(ctx context.Context, req DraftRequest, ds DatasetReader, d Drafter, tpl fs.FS) (Draft, error)
 ```
+
+`ReadConfirmedDataset` starts at the latest dataset version and walks back
+to the newest version whose schema is `CONFIRMED`, then reads that
+version's profile with PII masked. `BuildDraftPrompt` takes the dataset so
+the prompt holds its id and confirmed schema. `llm.BedrockDrafter`
+implements `Drafter` with one Converse call of at most 12 seconds and
+wraps every Bedrock error in `llm.ErrUnavailable`. The draft always sets
+`dataset` to the requested id, whatever the reply says.
 
 A template draft reads `programs/<template>/program.yaml` and `gaps.sql`
 from an embedded `fs.FS`, sets `dataset` and `subject` to the dataset id and
