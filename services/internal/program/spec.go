@@ -1,0 +1,178 @@
+package program
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+
+	"go.yaml.in/yaml/v4"
+)
+
+const (
+	MaxSpecBytes    = 64 << 10
+	MaxGapsSQLBytes = 32 << 10
+	DefaultChoose   = "best_value_minus_cost"
+	DefaultPriority = 50
+	specPath        = "spec"
+	gapsPath        = "gaps"
+)
+
+type Spec struct {
+	Program     string      `yaml:"program"`
+	Dataset     string      `yaml:"dataset"`
+	Gaps        string      `yaml:"gaps"`
+	Subject     string      `yaml:"subject"`
+	Eligibility Eligibility `yaml:"eligibility"`
+	Actions     []Action    `yaml:"actions"`
+	Choose      string      `yaml:"choose"`
+	Arbitration Arbitration `yaml:"arbitration"`
+	Holdout     float64     `yaml:"holdout"`
+	Success     string      `yaml:"success"`
+	Rank        *Rank       `yaml:"rank,omitempty"`
+}
+
+type Eligibility struct {
+	Exclude      []string `yaml:"exclude"`
+	CooldownDays int      `yaml:"cooldown_days"`
+}
+
+type Action struct {
+	Kind          string   `yaml:"kind"`
+	Method        string   `yaml:"method,omitempty"`
+	MinConfidence *float64 `yaml:"min_confidence,omitempty"`
+	Who           string   `yaml:"who,omitempty"`
+	Channel       string   `yaml:"channel,omitempty"`
+}
+
+type Arbitration struct {
+	Priority int                `yaml:"priority"`
+	Budget   map[string]float64 `yaml:"budget"`
+}
+
+type Rank struct {
+	Model string `yaml:"model"`
+}
+
+type Problem struct {
+	Path    string
+	Message string
+}
+
+type Warning struct {
+	Path    string
+	Message string
+}
+
+type Bundle struct {
+	Spec    Spec
+	GapsSQL string
+}
+
+func defaultSpec() Spec {
+	return Spec{Choose: DefaultChoose, Arbitration: Arbitration{Priority: DefaultPriority}}
+}
+
+func ParseBundle(specYAML, gapsSQL []byte) (Bundle, []Problem) {
+	var problems []Problem
+	if len(specYAML) > MaxSpecBytes {
+		problems = append(problems, Problem{Path: specPath, Message: "is larger than 64 KB"})
+	}
+	if len(gapsSQL) > MaxGapsSQLBytes {
+		problems = append(problems, Problem{Path: gapsPath, Message: "is larger than 32 KB"})
+	}
+	if len(problems) > 0 {
+		return Bundle{}, problems
+	}
+	spec, problems := parseSpec(specYAML)
+	return Bundle{Spec: spec, GapsSQL: string(gapsSQL)}, problems
+}
+
+func parseSpec(data []byte) (Spec, []Problem) {
+	spec := defaultSpec()
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	err := dec.Decode(&spec)
+	var many *yaml.LoadErrors
+	var one *yaml.LoadError
+	switch {
+	case errors.Is(err, io.EOF):
+		return spec, []Problem{{Path: specPath, Message: "is empty"}}
+	case errors.As(err, &many):
+		return spec, locateProblems(data, many.Errors)
+	case errors.As(err, &one):
+		return spec, []Problem{{Path: specPath, Message: formatLoadError(one)}}
+	case err != nil:
+		return spec, []Problem{{Path: specPath, Message: err.Error()}}
+	}
+	if err := dec.Decode(new(yaml.Node)); !errors.Is(err, io.EOF) {
+		return spec, []Problem{{Path: specPath, Message: "must hold exactly one YAML document"}}
+	}
+	return spec, nil
+}
+
+func locateProblems(data []byte, errs []*yaml.LoadError) []Problem {
+	var root yaml.Node
+	paths := map[[2]int]string{}
+	if yaml.Unmarshal(data, &root) == nil {
+		indexPaths(&root, "", paths)
+	}
+	problems := make([]Problem, len(errs))
+	for i, e := range errs {
+		path := paths[[2]int{e.Mark.Line, e.Mark.Column}]
+		if path == "" {
+			path = specPath
+		}
+		problems[i] = Problem{Path: path, Message: formatLoadError(e)}
+	}
+	return problems
+}
+
+func indexPaths(n *yaml.Node, path string, out map[[2]int]string) {
+	out[[2]int{n.Line, n.Column}] = path
+	switch n.Kind {
+	case yaml.DocumentNode:
+		for _, c := range n.Content {
+			indexPaths(c, path, out)
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			key := joinPath(path, n.Content[i].Value)
+			indexPaths(n.Content[i+1], key, out)
+			out[[2]int{n.Content[i].Line, n.Content[i].Column}] = key
+		}
+	case yaml.SequenceNode:
+		for i, c := range n.Content {
+			indexPaths(c, fmt.Sprintf("%s[%d]", path, i), out)
+		}
+	}
+}
+
+func joinPath(parent, key string) string {
+	if parent == "" {
+		return key
+	}
+	return parent + "." + key
+}
+
+func formatLoadError(e *yaml.LoadError) string {
+	message := e.Message
+	var field, kind string
+	if _, err := fmt.Sscanf(message, "field %s not found in type %s", &field, &kind); err == nil {
+		message = "is not a known key"
+	}
+	return fmt.Sprintf("%s (line %d, column %d)", message, e.Mark.Line, e.Mark.Column)
+}
+
+func MarshalSpec(s Spec) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(s); err != nil {
+		return nil, fmt.Errorf("marshal spec %s: %w", s.Program, err)
+	}
+	if err := enc.Close(); err != nil {
+		return nil, fmt.Errorf("marshal spec %s: %w", s.Program, err)
+	}
+	return buf.Bytes(), nil
+}

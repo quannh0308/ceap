@@ -1,0 +1,73 @@
+package program
+
+import (
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
+	"pgregory.net/rapid"
+)
+
+var (
+	genName    = rapid.StringMatching(`[a-z][a-z0-9_]{2,15}`)
+	genProgram = rapid.StringMatching(`[a-z][a-z0-9-]{2,20}`)
+)
+
+func drawAction(t *rapid.T, kind string) Action {
+	a := Action{Kind: kind}
+	switch kind {
+	case "auto_fill":
+		a.Method = "lookup_same_key"
+		if rapid.Bool().Draw(t, "hasConfidence") {
+			c := rapid.Float64Range(0, 1).Draw(t, "confidence")
+			a.MinConfidence = &c
+		}
+	case "ask":
+		a.Who = genName.Draw(t, "who")
+		a.Channel = rapid.SampledFrom(AskChannels).Draw(t, "channel")
+	}
+	return a
+}
+
+func drawValidSpec(t *rapid.T) Spec {
+	kinds := rapid.SliceOfNDistinct(rapid.SampledFrom(ActionKinds), 1, len(ActionKinds), rapid.ID[string]).Draw(t, "kinds")
+	actions := make([]Action, len(kinds))
+	for i, k := range kinds {
+		actions[i] = drawAction(t, k)
+	}
+	budget := map[string]float64{}
+	for _, key := range rapid.SliceOfDistinct(rapid.SampledFrom(BudgetKeys), rapid.ID[string]).Draw(t, "budgetKeys") {
+		budget[key] = rapid.Float64Range(0.5, 1000).Draw(t, "budget")
+	}
+	s := Spec{
+		Program: genProgram.Draw(t, "program"), Dataset: genName.Draw(t, "dataset"), Gaps: "gaps.sql",
+		Subject:     genName.Draw(t, "subject"),
+		Eligibility: Eligibility{Exclude: rapid.SliceOfN(genName, 0, 3).Draw(t, "exclude"), CooldownDays: rapid.IntRange(0, 90).Draw(t, "cooldown")},
+		Actions:     actions,
+		Choose:      DefaultChoose,
+		Arbitration: Arbitration{Priority: rapid.IntRange(0, 100).Draw(t, "priority"), Budget: budget},
+		Holdout:     rapid.Float64Range(0.01, 0.5).Draw(t, "holdout"),
+		Success:     rapid.SampledFrom(SuccessMetrics).Draw(t, "success"),
+	}
+	if rapid.Bool().Draw(t, "hasRank") {
+		s.Rank = &Rank{Model: genName.Draw(t, "model")}
+	}
+	return s
+}
+
+func TestValidSpecSurvivesARoundTrip(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		spec := drawValidSpec(t)
+		out, err := MarshalSpec(spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, problems := parseSpec(out)
+		if len(problems) > 0 {
+			t.Fatalf("problems = %v in\n%s", problems, out)
+		}
+		if diff := cmp.Diff(spec, got, cmpopts.EquateEmpty()); diff != "" {
+			t.Fatalf("round trip mismatch (-want +got):\n%s\n%s", diff, out)
+		}
+	})
+}

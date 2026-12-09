@@ -8,14 +8,14 @@ Each task ships with its tests and keeps `make check` green.
 
 ## Tasks
 
-- [ ] 1. Add the spec model and parser
-  - [ ] 1.1 Add `Spec`, `Action`, `Eligibility`, `Arbitration`, `Rank` and
+- [x] 1. Add the spec model and parser
+  - [x] 1.1 Add `Spec`, `Action`, `Eligibility`, `Arbitration`, `Rank` and
     `Problem` in `services/internal/program`
-  - [ ] 1.2 Add `parseSpec` and `ParseBundle` with strict keys, defaults and
+  - [x] 1.2 Add `parseSpec` and `ParseBundle` with strict keys, defaults and
     size limits
-  - [ ] 1.3 Add `MarshalSpec`, and table tests for well-formed, malformed and
+  - [x] 1.3 Add `MarshalSpec`, and table tests for well-formed, malformed and
     unknown-key input with line and column
-  - [ ] 1.4 Property test: a valid spec survives a round trip
+  - [x] 1.4 Property test: a valid spec survives a round trip
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 7.2_
 
 - [ ] 2. Add field rules
