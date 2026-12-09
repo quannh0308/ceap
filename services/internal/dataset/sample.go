@@ -26,7 +26,7 @@ func NewAthenaRowSampler(client AthenaAPI, workgroup, catalog string, sleep func
 	return &AthenaRowSampler{reader: NewAthenaProfileReader(client, workgroup, catalog, sleep)}
 }
 
-func SamplePercent(rowCount int64) float64 {
+func ChooseSamplePercent(rowCount int64) float64 {
 	if rowCount <= 0 {
 		return 100
 	}
@@ -37,7 +37,7 @@ func (s *AthenaRowSampler) SampleRows(ctx context.Context, d Dataset, n int) (Sa
 	if err := ValidateDatasetID(d.ID); err != nil {
 		return Sample{}, err
 	}
-	pct := strconv.FormatFloat(SamplePercent(d.RowCount), 'f', 4, 64)
+	pct := strconv.FormatFloat(ChooseSamplePercent(d.RowCount), 'f', 4, 64)
 	start, err := s.reader.client.StartQueryExecution(ctx, &athena.StartQueryExecutionInput{
 		QueryString:         aws.String(fmt.Sprintf(sampleQuery, s.reader.catalog, d.ID, pct, n)),
 		WorkGroup:           aws.String(s.reader.workgroup),

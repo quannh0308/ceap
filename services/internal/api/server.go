@@ -138,17 +138,17 @@ func convertDataset(d dataset.Dataset) gen.Dataset {
 }
 
 func convertSchema(s dataset.Schema) gen.Schema {
-	text := func(v string) *string {
+	toPointer := func(v string) *string {
 		if v == "" {
 			return nil
 		}
 		return &v
 	}
-	list := func(v []string) []string { return append([]string{}, v...) }
+	copyList := func(v []string) []string { return append([]string{}, v...) }
 	out := gen.Schema{
-		Status: gen.SchemaStatus(s.Status), Source: text(s.Source), EntityKey: list(s.EntityKey), TimeColumn: text(s.TimeColumn),
-		PiiColumns: list(s.PIIColumns), Meanings: map[string]string{}, Reasons: list(s.Reasons),
-		SuggestedKey: list(s.SuggestedKey), ConfirmedBy: text(s.ConfirmedBy),
+		Status: gen.SchemaStatus(s.Status), Source: toPointer(s.Source), EntityKey: copyList(s.EntityKey), TimeColumn: toPointer(s.TimeColumn),
+		PiiColumns: copyList(s.PIIColumns), Meanings: map[string]string{}, Reasons: copyList(s.Reasons),
+		SuggestedKey: copyList(s.SuggestedKey), ConfirmedBy: toPointer(s.ConfirmedBy),
 	}
 	maps.Copy(out.Meanings, s.Meanings)
 	if s.Status == "" {

@@ -127,14 +127,14 @@ func chooseTimeColumn(rules RuleProposal, proposed string, s *Schema) string {
 }
 
 func ReuseSchema(prev Schema, prevCols, cols []ColumnProfile) (next Schema, changed []string) {
-	types := func(cs []ColumnProfile) map[string]string {
+	mapTypes := func(cs []ColumnProfile) map[string]string {
 		m := map[string]string{}
 		for _, c := range cs {
 			m[c.Name] = c.Type
 		}
 		return m
 	}
-	before, after := types(prevCols), types(cols)
+	before, after := mapTypes(prevCols), mapTypes(cols)
 	used := slices.Concat(prev.EntityKey, prev.PIIColumns, slices.Collect(maps.Keys(prev.Meanings)))
 	if prev.TimeColumn != "" {
 		used = append(used, prev.TimeColumn)

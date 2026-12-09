@@ -116,14 +116,14 @@ func askLabeler(ctx context.Context, d ProposeDeps, in llm.PromptInput) (labels 
 }
 
 func buildPromptInput(cols []ColumnProfile, s Sample, rules RuleProposal) llm.PromptInput {
-	pii := func(name string) bool {
+	isPII := func(name string) bool {
 		return slices.ContainsFunc(rules.PII, func(h PIIHit) bool { return h.Column == name })
 	}
 	in := llm.PromptInput{Columns: make([]llm.Column, len(cols))}
 	order := make([]int, len(cols))
 	for i, c := range cols {
 		order[i] = slices.Index(s.Columns, c.Name)
-		in.Columns[i] = convertColumn(c, pii(c.Name))
+		in.Columns[i] = convertColumn(c, isPII(c.Name))
 	}
 	for _, row := range s.Rows {
 		aligned := make([]string, len(cols))

@@ -83,12 +83,12 @@ call in the smoke scenario.
     in PII and the masked profile, then confirm and expect `CONFIRMED`
   - _Requirements: 8.6_
 
-- [ ] 12. Final checkpoint
-  - [ ] 12.1 `make check` green with coverage at or above 80% for
+- [x] 12. Final checkpoint
+  - [x] 12.1 `make check` green with coverage at or above 80% for
     `services/internal` and `jobs/src`
   - [ ] 12.2 `make smoke STAGE=dev` green for milestones 1-3, with Bedrock
-    model access turned on in the account
-  - [ ] 12.3 Self-review against `.kiro/steering/code-standards.md`
+    model access turned on in the account (not run: no AWS account in this environment)
+  - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 8.1-8.6_
 
 ## Notes

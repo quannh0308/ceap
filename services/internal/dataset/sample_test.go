@@ -41,10 +41,10 @@ func TestAthenaRowSamplerReadsVisibleColumns(t *testing.T) {
 	}
 }
 
-func TestSamplePercent(t *testing.T) {
+func TestChooseSamplePercent(t *testing.T) {
 	for rows, want := range map[int64]float64{0: 100, 1000: 100, 2000: 100, 4000: 50, 1_000_000: 0.2} {
-		if got := SamplePercent(rows); got != want {
-			t.Fatalf("SamplePercent(%d) = %v, want %v", rows, got, want)
+		if got := ChooseSamplePercent(rows); got != want {
+			t.Fatalf("ChooseSamplePercent(%d) = %v, want %v", rows, got, want)
 		}
 	}
 }

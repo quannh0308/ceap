@@ -145,7 +145,7 @@ SELECT * FROM ceap.ds_<id> TABLESAMPLE BERNOULLI(<pct>)
 WHERE _dataset_version = <version> LIMIT 20
 ```
 
-`pct` is `min(100, 2000 * 100 / rowCount)`. Rows stay in Lambda memory.
+`pct` is `min(100, 2000 * 100 / rowCount)` (`ChooseSamplePercent`). Rows stay in Lambda memory.
 
 ### REST routes
 

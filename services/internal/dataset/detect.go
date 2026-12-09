@@ -27,11 +27,11 @@ func DetectKeyCandidates(cols []ColumnProfile, pii []string) []Candidate {
 		if c.Type != "string" && c.Type != "bigint" {
 			continue
 		}
-		if nullShare(c) > maxNullShare || distinctRatio(c) < minDistinctRatio {
+		if measureNullShare(c) > maxNullShare || measureDistinctRatio(c) < minDistinctRatio {
 			continue
 		}
 		out = append(out, Candidate{
-			Column: c.Name, Type: c.Type, DistinctRatio: distinctRatio(c),
+			Column: c.Name, Type: c.Type, DistinctRatio: measureDistinctRatio(c),
 			Named: hasNamePart(c.Name, keyNameParts), PII: slices.Contains(pii, c.Name),
 		})
 	}
@@ -65,10 +65,10 @@ func DetectTimeCandidates(cols []ColumnProfile) []Candidate {
 		if c.Type != "timestamp" && c.Type != "date" {
 			continue
 		}
-		if nullShare(c) > maxNullShare {
+		if measureNullShare(c) > maxNullShare {
 			continue
 		}
-		out = append(out, Candidate{Column: c.Name, Type: c.Type, DistinctRatio: distinctRatio(c)})
+		out = append(out, Candidate{Column: c.Name, Type: c.Type, DistinctRatio: measureDistinctRatio(c)})
 	}
 	return out
 }
@@ -76,7 +76,7 @@ func DetectTimeCandidates(cols []ColumnProfile) []Candidate {
 func SuggestKeyPair(cols []ColumnProfile) []string {
 	sorted := slices.Clone(cols)
 	slices.SortStableFunc(sorted, func(a, b ColumnProfile) int {
-		return cmp.Compare(distinctRatio(b), distinctRatio(a))
+		return cmp.Compare(measureDistinctRatio(b), measureDistinctRatio(a))
 	})
 	var pair []string
 	for _, c := range sorted[:min(2, len(sorted))] {
@@ -85,14 +85,14 @@ func SuggestKeyPair(cols []ColumnProfile) []string {
 	return pair
 }
 
-func nullShare(c ColumnProfile) float64 {
+func measureNullShare(c ColumnProfile) float64 {
 	if c.RowCount == 0 {
 		return 0
 	}
 	return float64(c.NullCount) / float64(c.RowCount)
 }
 
-func distinctRatio(c ColumnProfile) float64 {
+func measureDistinctRatio(c ColumnProfile) float64 {
 	if c.RowCount == 0 {
 		return 0
 	}

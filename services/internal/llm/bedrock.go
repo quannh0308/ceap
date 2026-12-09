@@ -98,14 +98,14 @@ func buildConverseInput(modelID string, p Prompt) *bedrockruntime.ConverseInput 
 			Tools: []types.Tool{&types.ToolMemberToolSpec{Value: types.ToolSpecification{
 				Name:        aws.String(SchemaToolName),
 				Description: aws.String("Propose the entity key, time column, PII columns and column meanings."),
-				InputSchema: &types.ToolInputSchemaMemberJson{Value: document.NewLazyDocument(schemaToolInput())},
+				InputSchema: &types.ToolInputSchemaMemberJson{Value: document.NewLazyDocument(buildToolInputSchema())},
 			}}},
 			ToolChoice: &types.ToolChoiceMemberTool{Value: types.SpecificToolChoice{Name: aws.String(SchemaToolName)}},
 		},
 	}
 }
 
-func schemaToolInput() map[string]any {
+func buildToolInputSchema() map[string]any {
 	list := map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
 	return map[string]any{
 		"type": "object",
@@ -144,17 +144,17 @@ func readToolOutput(out *bedrockruntime.ConverseOutput) (SchemaLabels, error) {
 }
 
 func cleanLabels(in SchemaLabels, columns []string) SchemaLabels {
-	known := func(name string) bool { return slices.Contains(columns, name) }
+	isKnown := func(name string) bool { return slices.Contains(columns, name) }
 	out := SchemaLabels{
-		EntityKey:  slices.DeleteFunc(slices.Clone(in.EntityKey), func(n string) bool { return !known(n) }),
-		PIIColumns: slices.DeleteFunc(slices.Clone(in.PIIColumns), func(n string) bool { return !known(n) }),
+		EntityKey:  slices.DeleteFunc(slices.Clone(in.EntityKey), func(n string) bool { return !isKnown(n) }),
+		PIIColumns: slices.DeleteFunc(slices.Clone(in.PIIColumns), func(n string) bool { return !isKnown(n) }),
 		Meanings:   map[string]string{},
 	}
-	if known(in.TimeColumn) {
+	if isKnown(in.TimeColumn) {
 		out.TimeColumn = in.TimeColumn
 	}
 	for name, meaning := range in.Meanings {
-		if text := CleanText(meaning, MaxMeaningLength); known(name) && text != "" {
+		if text := CleanText(meaning, MaxMeaningLength); isKnown(name) && text != "" {
 			out.Meanings[name] = text
 		}
 	}

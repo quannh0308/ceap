@@ -67,7 +67,7 @@ func ValidateConfirmation(req Confirmation, cols []ColumnProfile) error {
 	for _, c := range cols {
 		types[c.Name] = c.Type
 	}
-	unknown := func(names []string) string {
+	findUnknown := func(names []string) string {
 		i := slices.IndexFunc(names, func(n string) bool { _, ok := types[n]; return !ok })
 		if i < 0 {
 			return ""
@@ -77,12 +77,12 @@ func ValidateConfirmation(req Confirmation, cols []ColumnProfile) error {
 	switch {
 	case len(req.EntityKey) == 0 || len(req.EntityKey) > MaxKeyColumns:
 		return &FieldError{Field: "entityKey", Reason: "must name 1 or 2 columns"}
-	case unknown(req.EntityKey) != "":
-		return &FieldError{Field: "entityKey", Reason: "unknown column " + unknown(req.EntityKey)}
+	case findUnknown(req.EntityKey) != "":
+		return &FieldError{Field: "entityKey", Reason: "unknown column " + findUnknown(req.EntityKey)}
 	case !slices.Contains(timeColumnTypes, types[req.TimeColumn]):
 		return &FieldError{Field: "timeColumn", Reason: "must name a timestamp, date or bigint column"}
-	case unknown(req.PIIColumns) != "":
-		return &FieldError{Field: "piiColumns", Reason: "unknown column " + unknown(req.PIIColumns)}
+	case findUnknown(req.PIIColumns) != "":
+		return &FieldError{Field: "piiColumns", Reason: "unknown column " + findUnknown(req.PIIColumns)}
 	}
 	for name, meaning := range req.Meanings {
 		if _, ok := types[name]; !ok {
