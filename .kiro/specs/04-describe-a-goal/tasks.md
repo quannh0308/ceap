@@ -35,7 +35,7 @@ Each task ships with its tests and keeps `make check` green.
     comments and literals is always reported
   - _Requirements: 3.1, 3.3, 3.4, 3.5, 3.6_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [ ] 5. Store program versions
   - [ ] 5.1 Add `ProgramStore` with `PutProgramVersion`,
