@@ -101,7 +101,7 @@ def test_find_gaps_casts_subjects_and_allows_no_detail(spark: SparkSession) -> N
         ("SELECT 'a' AS subject", [], "bad_gap_output", "no field column"),
         ("SELECT 'a' AS subject, 'f' AS field, 1 AS flag", ["flag"], "bad_gap_output", "flag"),
         ("SELECT 'a' AS subject, 'f' AS field", ["flag"], "bad_gap_output", "flag"),
-        ("SELECT FROM WHERE", [], "gap_sql_error", "PARSE_SYNTAX_ERROR"),
+        ("SELEC 1", [], "gap_sql_error", "PARSE_SYNTAX_ERROR"),
         ("SELECT * FROM no_such_table", [], "gap_sql_error", "no_such_table"),
     ],
 )

@@ -29,6 +29,7 @@ export class IngestJobs extends Construct {
   readonly role: iam.Role;
   readonly ingestJobName: string;
   readonly profileJobName: string;
+  readonly gapsJobName: string;
 
   constructor(scope: Construct, id: string, props: IngestJobsProps) {
     super(scope, id);
@@ -51,6 +52,8 @@ export class IngestJobs extends Construct {
     };
     this.ingestJobName = this.createJob(config, 'ingest', args, security).ref;
     this.profileJobName = this.createJob(config, 'profile', args, security).ref;
+    const gapsArgs = { ...args, '--state_table': stateTableName(config), '--bus_name': busName(config) };
+    this.gapsJobName = this.createJob(config, 'gaps', gapsArgs, security).ref;
   }
 
   private createJob(config: StageConfig, name: string, args: Record<string, string>, security: string): glue.CfnJob {
@@ -90,7 +93,7 @@ export class IngestJobs extends Construct {
       roleName: `ceap-${config.stage}-glue-${config.region}`,
       assumedBy: new iam.ServicePrincipal('glue.amazonaws.com'),
     });
-    for (const statement of [...buildStorageStatements(props), ...buildCatalogStatements(props)]) {
+    for (const statement of [...buildStorageStatements(props), ...buildCatalogStatements(props), ...buildRunStatements(config)]) {
       role.addToPolicy(statement);
     }
     Validations.of(role).acknowledge({
@@ -152,5 +155,21 @@ export function buildCatalogStatements(props: IngestJobsProps): iam.PolicyStatem
       resources: ['*'],
       conditions: { StringEquals: { 'cloudwatch:namespace': 'Glue' } },
     }),
+  ];
+}
+
+export function stateTableName(config: StageConfig): string {
+  return `ceap-${config.stage}-state`;
+}
+
+export function busName(config: StageConfig): string {
+  return `ceap-${config.stage}`;
+}
+
+export function buildRunStatements(config: StageConfig): iam.PolicyStatement[] {
+  const arn = (service: string, resource: string) => `arn:aws:${service}:${config.region}:${config.account}:${resource}`;
+  return [
+    new iam.PolicyStatement({ actions: ['dynamodb:GetItem'], resources: [arn('dynamodb', `table/${stateTableName(config)}`)] }),
+    new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [arn('events', `event-bus/${busName(config)}`)] }),
   ];
 }

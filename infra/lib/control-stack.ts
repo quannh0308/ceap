@@ -14,6 +14,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { buildApiStatements, buildProposerStatements } from './api-access';
 import { pickRemovalPolicy } from './foundation-stack';
+import { busName, stateTableName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { StageConfig } from './stage-config';
 
@@ -56,7 +57,7 @@ export class ControlStack extends Stack {
     super(scope, id, props);
     const { config } = props;
     this.table = new dynamodb.TableV2(this, 'State', {
-      tableName: `ceap-${config.stage}-state`,
+      tableName: stateTableName(config),
       partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
       billing: dynamodb.Billing.onDemand(),
@@ -64,7 +65,7 @@ export class ControlStack extends Stack {
       encryption: dynamodb.TableEncryptionV2.customerManagedKey(props.key),
       removalPolicy: pickRemovalPolicy(config),
     });
-    this.bus = new events.EventBus(this, 'Bus', { eventBusName: `ceap-${config.stage}` });
+    this.bus = new events.EventBus(this, 'Bus', { eventBusName: busName(config) });
     const handler = this.createApiFunction(props);
     this.api = this.createHttpApi(props, handler);
     this.proposer = this.createProposerFunction(props);

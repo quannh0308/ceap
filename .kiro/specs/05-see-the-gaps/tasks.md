@@ -22,12 +22,12 @@ its tests and keeps `make check` green.
   - [x] 2.3 Unit tests on the catalog fixture with a local Spark session
   - _Requirements: 2.1, 2.2, 2.3_
 
-- [ ] 3. Apply eligibility and write gaps
-  - [ ] 3.1 Add `apply_eligibility` for exclude flags and cooldown
-  - [ ] 3.2 Add `write_gaps` with overwrite by run id, the summary and
+- [x] 3. Apply eligibility and write gaps
+  - [x] 3.1 Add `apply_eligibility` for exclude flags and cooldown
+  - [x] 3.2 Add `write_gaps` with overwrite by run id, the summary and
     `GapsFound`
-  - [ ] 3.3 Add `main` and the Glue job `ceap-<stage>-gaps` in CDK
-  - [ ] 3.4 Unit tests with `moto`; property test: the same day gives the
+  - [x] 3.3 Add `run` (the job entry point) and the Glue job `ceap-<stage>-gaps` in CDK
+  - [x] 3.4 Unit tests with `moto`; property test: the same day gives the
     same gaps
   - _Requirements: 2.4, 2.5, 3.1, 3.2, 3.3, 7.2_
 

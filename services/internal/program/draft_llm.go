@@ -29,7 +29,8 @@ func buildDraftSystemText() string {
 		strings.Join(SuccessMetrics, ", ") + ").\n" +
 		"The SQL is one SELECT or WITH statement. It reads the table {{dataset}}, may use {{run_day}} as a yyyy-mm-dd date, " +
 		"never writes data, and returns one row per gap with the columns subject, field, an optional detail of at most " +
-		"200 characters, and one boolean column for each eligibility.exclude name.\n" +
+		"200 characters, and one boolean column for each eligibility.exclude name. It runs in Spark SQL and Athena, so " +
+		"use only functions both accept and write date arithmetic as date '{{run_day}}' - INTERVAL '30' DAY.\n" +
 		"Answer with exactly two fenced blocks, first ```yaml and then ```sql, and nothing else."
 }
 

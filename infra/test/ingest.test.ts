@@ -24,7 +24,7 @@ function readDefinition(): { States: Record<string, State>; QueryLanguage: strin
 
 const definition = readDefinition();
 
-test.each(['ingest', 'profile'])('the %s Glue job runs Glue 5.0 on 2 G.1X workers for at most 30 minutes', (name) => {
+test.each(['ingest', 'profile', 'gaps'])('the %s Glue job runs Glue 5.0 on 2 G.1X workers for at most 30 minutes', (name) => {
   data.hasResourceProperties('AWS::Glue::Job', {
     Name: `ceap-test-${name}`,
     GlueVersion: '5.0',
@@ -155,4 +155,16 @@ test.each([
   const parse = (text: string) => JSON.parse(text);
   const got = await jsonata(expression).evaluate({}, { states: { input }, parse });
   expect(got).toBe(want);
+});
+
+test('the gaps Glue job reads the state table and sends to the stage bus', () => {
+  data.hasResourceProperties('AWS::Glue::Job', {
+    Name: 'ceap-test-gaps',
+    DefaultArguments: Match.objectLike({ '--state_table': 'ceap-test-state', '--bus_name': 'ceap-test' }),
+  });
+  const statements = collectStatements(data, 'ceap-test-glue-eu-west-1');
+  const read = statements.find((s) => s.Action === 'dynamodb:GetItem');
+  expect(read?.Resource).toBe('arn:aws:dynamodb:eu-west-1:123456789012:table/ceap-test-state');
+  const send = statements.find((s) => s.Action === 'events:PutEvents');
+  expect(send?.Resource).toBe('arn:aws:events:eu-west-1:123456789012:event-bus/ceap-test');
 });

@@ -142,13 +142,16 @@ def snapshot_dataset(spark: SparkSession, dataset: str, version: int, run_day: d
 def find_gaps(spark: SparkSession, sql: str, program: str, exclude: list[str]) -> DataFrame: ...
 def compute_gap_id(program: str, subject: str, field: str) -> str: ...
 def apply_eligibility(gaps: DataFrame, exclude: list[str], cooldown_days: int,
-                      actions: DataFrame, run_day: date) -> DataFrame: ...
-def write_gaps(gaps: DataFrame, run_id: str) -> GapSummary: ...
-def main(argv: list[str]) -> None: ...
+                      actions: DataFrame | None, run_day: date) -> DataFrame: ...
+def write_gaps(gaps: DataFrame, table: str, meta: RunMeta) -> GapSummary: ...
+def emit_gaps_found(events: EventSender, bus: str, meta: RunMeta, summary: GapSummary) -> None: ...
+def run(argv: list[str], db: ItemReader, events: EventSender) -> GapSummary: ...
 ```
 
-Job arguments: `--run-id`, `--program`, `--version`, `--dataset-version`,
-`--run-day`. The job
+Job arguments: `--run_id`, `--program`, `--version`, `--dataset_version`,
+`--run_day`, `--mode`, plus the defaults `--state_table` and `--bus_name`
+(underscores, like the ingest jobs). `jobs/glue/gaps.py` calls `run` with
+boto3 clients. The job
 reads the Program item from DynamoDB to get the spec and SQL.
 `snapshot_dataset` creates a temp view over `ceap.ds_<dataset>` with
 `_ingest_day <= run_day` and `_dataset_version` set to the run's dataset
@@ -163,8 +166,12 @@ use only forms both engines accept: date arithmetic is
 description, so the gaps are the ones `lookup_same_key` can fill. The fixture
 generator writes `fixtures/known_gaps.json` with the gap count of each
 template on its fixture; the Spark tests and the smoke test compare against
-it. `write_gaps` overwrites rows where `run_id` matches, emits
-`GapsFound` and returns the counts.
+it.
+
+`write_gaps` overwrites rows where `run_id` matches and returns the counts;
+`run` then emits `GapsFound`. A Spark error while the SQL runs fails the job
+with `gap_sql_error`. Cooldown counts actions executed on the run day or in
+the N days before it.
 
 ### State machine `ceap-<stage>-run`
 
