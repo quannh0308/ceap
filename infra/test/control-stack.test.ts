@@ -22,6 +22,21 @@ test('the state table is on demand, KMS encrypted, with pk and sk', () => {
   });
 });
 
+test('the state table has gsi1 to find a run by id', () => {
+  template.hasResourceProperties('AWS::DynamoDB::GlobalTable', {
+    GlobalSecondaryIndexes: [
+      {
+        IndexName: 'gsi1',
+        KeySchema: [
+          { AttributeName: 'gsi1pk', KeyType: 'HASH' },
+          { AttributeName: 'gsi1sk', KeyType: 'RANGE' },
+        ],
+        Projection: { ProjectionType: 'ALL' },
+      },
+    ],
+  });
+});
+
 test('creates the event bus', () => {
   template.hasResourceProperties('AWS::Events::EventBus', { Name: 'ceap-test' });
 });

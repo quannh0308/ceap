@@ -78,7 +78,7 @@ flowchart LR
 ```go
 type Run struct {
     RunID, ProgramID, Mode, Status, RunDay, ErrorCode, ErrorMessage string
-    ProgramVersion, DatasetVersion int
+    ProgramVersion, DatasetVersion, DatasetRows int
     StartedAt, FinishedAt time.Time
     Preview               *Preview
 }
@@ -90,7 +90,9 @@ type RunStore interface {
 }
 ```
 
-Run ids are ULIDs. `GetRun` uses the new GSI `gsi1` (`gsi1pk =
+Run ids are ULIDs. `DatasetRows` is the row count of the dataset version,
+copied from the Dataset item when the run starts. `UpdateRunStatus` finds
+the run through `gsi1` and then updates the item under the program's key. `GetRun` uses the new GSI `gsi1` (`gsi1pk =
 RUN#<runId>`, `gsi1sk = RUN`), because the Run item sits under the program's
 `pk`.
 
