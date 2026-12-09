@@ -76,10 +76,10 @@ call in the smoke scenario.
     edit
   - _Requirements: 5.4_
 
-- [ ] 11. Add the smoke scenario
-  - [ ] 11.1 Extend `services/smoke` to upload the retail fixture as
+- [x] 11. Add the smoke scenario
+  - [x] 11.1 Extend `services/smoke` to upload the retail fixture as
     `smoke_schema_<yyyymmddhhmm>` and wait for `PROPOSED`
-  - [ ] 11.2 Check source `llm`, `stock_code`, `invoice_date`, `customer_id`
+  - [x] 11.2 Check source `llm`, `stock_code`, `invoice_date`, `customer_id`
     in PII and the masked profile, then confirm and expect `CONFIRMED`
   - _Requirements: 8.6_
 

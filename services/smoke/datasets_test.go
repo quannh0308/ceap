@@ -20,6 +20,8 @@ import (
 
 const smokeDataset = "smoke_retail"
 
+var retailFixture = filepath.Join("..", "..", "fixtures", "online_retail.csv")
+
 type wallClock struct{}
 
 func (wallClock) Now() time.Time { return time.Now() }
@@ -56,7 +58,7 @@ func signInAPI(ctx context.Context, t *testing.T) *client.API {
 	return api
 }
 
-func uploadFixture(ctx context.Context, t *testing.T, api *client.API, path string) gen.Dataset {
+func uploadFixture(ctx context.Context, t *testing.T, api *client.API, id, path string) gen.Dataset {
 	t.Helper()
 	file, err := os.Open(path)
 	if err != nil {
@@ -67,7 +69,7 @@ func uploadFixture(ctx context.Context, t *testing.T, api *client.API, path stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg := gen.DatasetRegistration{Id: smokeDataset, Format: gen.Csv, FileName: filepath.Base(path)}
+	reg := gen.DatasetRegistration{Id: id, Format: gen.Csv, FileName: filepath.Base(path)}
 	registered, err := api.RegisterDataset(ctx, reg)
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +77,7 @@ func uploadFixture(ctx context.Context, t *testing.T, api *client.API, path stri
 	if err := client.UploadFile(ctx, http.DefaultClient, registered.Upload, reg.FileName, file, info.Size()); err != nil {
 		t.Fatal(err)
 	}
-	fetch := func(ctx context.Context) (gen.Dataset, error) { return api.FetchDataset(ctx, smokeDataset) }
+	fetch := func(ctx context.Context) (gen.Dataset, error) { return api.FetchDataset(ctx, id) }
 	d, err := client.WaitForDataset(ctx, fetch, wallClock{}, client.WaitLimit)
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +88,7 @@ func uploadFixture(ctx context.Context, t *testing.T, api *client.API, path stri
 func TestUploadRetailFixture(t *testing.T) {
 	ctx := context.Background()
 	api := signInAPI(ctx, t)
-	d := uploadFixture(ctx, t, api, filepath.Join("..", "..", "fixtures", "online_retail.csv"))
+	d := uploadFixture(ctx, t, api, smokeDataset, retailFixture)
 	if d.Status != gen.READY || d.RowCount != 3000 || d.ColumnCount != 8 {
 		t.Fatalf("dataset = %+v, want READY with 3000 rows and 8 columns", d)
 	}
