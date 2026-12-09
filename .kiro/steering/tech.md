@@ -27,7 +27,7 @@
 | Python | `pytest`, local Spark session (`local[2]`) | `hypothesis` | `moto` for S3 and DynamoDB |
 | TypeScript CDK | `jest` with `aws-cdk-lib/assertions` | | `cdk-nag` AwsSolutions pack, no suppressions without a reason |
 | Web | `vitest`, Testing Library | | `msw` for API mocks |
-| End to end | `make smoke STAGE=dev` against a deployed stage | | runs the sample programs on fixtures |
+| End to end | `make smoke STAGE=dev` against a deployed stage | | runs the sample programs on fixtures; Playwright for the GUI from milestone 13 |
 
 ## Commands
 

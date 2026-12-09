@@ -28,7 +28,7 @@ code. Everything is in one GitHub repo and one CDK app.
 
 ```yaml
 program: catalog-fill
-gaps: sql/missing_description.sql
+gaps: gaps.sql
 subject: stock_code
 eligibility: { exclude: [discontinued] }
 actions:

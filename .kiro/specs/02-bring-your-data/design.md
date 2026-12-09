@@ -1,0 +1,260 @@
+# Design Document: Bring your data
+
+## Overview
+
+A user registers a dataset with `POST /datasets` and gets a presigned POST
+to the landing bucket. The upload fires an S3 event that starts the ingest
+workflow, a Step Functions state machine that runs two Glue jobs: ingest
+writes the file to `ceap.ds_<id>`, and profile writes one row per column to
+`ceap.profiles`. The workflow updates the dataset version item in DynamoDB
+at each step. `GET /datasets/{id}` and `GET /datasets/{id}/profile` read
+the result. This milestone builds on the stacks, config and client from
+milestone 1 and adds no new stack.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  CLI[ceap dataset upload] -->|POST /datasets| API[cmd/api]
+  API -->|put VERSION item| T[(ceap-stage-state)]
+  API -->|presigned POST| CLI
+  CLI -->|upload file| LB[landing bucket uploads/]
+  LB -->|Object Created| EB[default event bus rule]
+  EB --> SF[ceap-stage-ingest state machine]
+  SF -->|status INGESTING| T
+  SF --> GI[Glue job ceap-stage-ingest]
+  GI --> DS[(ceap.ds_id)]
+  SF -->|status PROFILING| T
+  SF --> GP[Glue job ceap-stage-profile]
+  GP --> PR[(ceap.profiles)]
+  SF -->|status READY, counts| T
+  CLI -->|GET /datasets/id/profile| API
+  API -->|Athena query| PR
+```
+
+## Components and Interfaces
+
+### REST routes
+
+```text
+POST /datasets
+```
+
+```json
+{ "id": "online_retail", "format": "csv", "fileName": "online_retail.csv" }
+```
+
+```json
+{ "id": "online_retail", "version": 1, "status": "PENDING_UPLOAD",
+  "upload": { "url": "https://...", "fields": { "key": "uploads/online_retail/1/online_retail.csv", "policy": "...", "x-amz-signature": "..." }, "expiresAt": "2026-12-10T10:15:00Z" } }
+```
+
+```text
+GET /datasets/{id}
+```
+
+```json
+{ "id": "online_retail", "version": 1, "status": "READY", "table": "ceap.ds_online_retail", "rowCount": 3000, "columnCount": 8, "reason": null }
+```
+
+```text
+GET /datasets/{id}/profile
+```
+
+```json
+{ "id": "online_retail", "version": 1, "columns": [
+  { "name": "description", "type": "string", "rowCount": 3000, "nullCount": 61, "nonNullCount": 2939, "distinctCount": 412, "min": "ALARM CLOCK", "max": "ZINC HEART", "mean": null, "topValues": [ { "value": "WHITE HANGING HEART T-LIGHT HOLDER", "count": 38 } ] } ] }
+```
+
+### `services/internal/dataset`
+
+```go
+type Status string
+
+type Dataset struct {
+    ID          string
+    Version     int
+    Format      Format
+    FileName    string
+    Status      Status
+    Table       string
+    RowCount    int64
+    ColumnCount int
+    Reason      string
+    CreatedAt   time.Time
+    UpdatedAt   time.Time
+}
+
+type Repository interface {
+    GetLatestDataset(ctx context.Context, id string) (Dataset, error)
+    PutDatasetVersion(ctx context.Context, d Dataset) error
+}
+
+type Presigner interface {
+    PresignUpload(ctx context.Context, key string, maxBytes int64, ttl time.Duration) (Upload, error)
+}
+
+type ProfileReader interface {
+    ReadProfile(ctx context.Context, id string, version int) ([]ColumnProfile, error)
+}
+
+func ValidateDatasetID(id string) error
+func RegisterDataset(ctx context.Context, repo Repository, p Presigner, req Registration, now time.Time) (Dataset, Upload, error)
+func ReadDatasetProfile(ctx context.Context, repo Repository, r ProfileReader, id string) (Dataset, []ColumnProfile, error)
+```
+
+`RegisterDataset` returns `ErrBusy` when the latest version is
+`INGESTING` or `PROFILING`, and writes version `n+1` with a not-exists
+condition. `services/internal/store` implements `Repository`;
+`GetLatestDataset` queries `pk = DATASET#<id>` newest first, `Limit=1`.
+
+### API, client and CLI
+
+`services/internal/api` adds `PostDatasets`, `GetDataset` and
+`GetDatasetProfile`; `NewServer` takes the repository, presigner and
+profile reader; `mapError` maps domain errors to status codes. The CLI
+adds `ceap dataset upload <file> --id <id>`, which polls `GET
+/datasets/{id}` every 10 seconds, and `ceap dataset show <id> [--profile]`.
+
+### `jobs/src/ceap_jobs/ingest`
+
+```python
+def read_source(spark: SparkSession, uri: str, fmt: SourceFormat) -> DataFrame: ...
+def normalize_column_names(names: list[str]) -> list[str]: ...
+def infer_column_types(df: DataFrame) -> dict[str, str]: ...
+def add_ingest_columns(df: DataFrame, version: int, ingest_day: date, source_file: str) -> DataFrame: ...
+def write_dataset(df: DataFrame, table: str, version: int) -> int: ...
+def main(argv: list[str]) -> None: ...
+```
+
+Job arguments: `--dataset_id`, `--dataset_version`, `--source_uri`,
+`--format`. `write_dataset` deletes rows of that version, then appends, so
+a rerun replaces the version.
+
+### `jobs/src/ceap_jobs/profile`
+
+```python
+@dataclass(frozen=True)
+class ColumnProfile:
+    column_name: str
+    data_type: str
+    row_count: int
+    null_count: int
+    non_null_count: int
+    distinct_count: int
+    min_value: str | None
+    max_value: str | None
+    mean: float | None
+    top_values: list[tuple[str, int]]
+
+def profile_columns(df: DataFrame) -> list[ColumnProfile]: ...
+def write_profiles(spark: SparkSession, profiles: list[ColumnProfile], dataset_id: str, version: int) -> None: ...
+def main(argv: list[str]) -> tuple[int, int]: ...
+```
+
+`distinct_count` uses `approx_count_distinct(rsd=0.01)`; other counts
+are exact.
+
+### `jobs/src/ceap_jobs/data`
+
+```python
+def generate_fixtures(out_dir: Path, seed: int = 42) -> list[Path]: ...
+def download_online_retail(dest: Path) -> Path: ...
+def convert_online_retail(xlsx: Path, out_csv: Path) -> int: ...
+```
+
+### Infra
+
+- Data stack: Glue 5.0 jobs `ceap-<stage>-ingest` and
+  `ceap-<stage>-profile` (new), 2 G.1X workers, 30 minute timeout, one role
+  scoped to the landing prefix `uploads/` and the table bucket.
+- Control stack: state machine `ceap-<stage>-ingest` (new), an EventBridge
+  rule on the default bus for `Object Created` on the landing bucket with
+  prefix `uploads/`, and EventBridge notifications on the landing bucket.
+- The API Lambda gets the state table, `s3:PutObject` on `uploads/*` and
+  Athena on the workgroup.
+
+## Data Models
+
+### Dataset version item
+
+| Attribute | Example |
+|---|---|
+| `pk` | `DATASET#online_retail` |
+| `sk` | `VERSION#000001` |
+| `status`, `reason` | `READY`, empty unless `FAILED` |
+| `format`, `fileName`, `table` | `csv`, `online_retail.csv`, `ceap.ds_online_retail` |
+| `rowCount`, `columnCount` | `3000`, `8` |
+| `createdAt`, `updatedAt` | ISO 8601 UTC |
+
+The version in `sk` is zero-padded to 6 digits so that it sorts.
+
+### Iceberg `ceap.ds_<id>`
+
+Source columns after normalization and typing, plus `_ingest_day date`
+(partition), `_dataset_version int` and `_source_file string`.
+
+### Iceberg `ceap.profiles`
+
+`dataset_id string`, `dataset_version int`, `column_name string`,
+`ordinal int`, `data_type string`, `row_count bigint`, `null_count bigint`,
+`non_null_count bigint`, `distinct_count bigint`, `min_value string`,
+`max_value string`, `mean double`,
+`top_values array<struct<value:string,count:bigint>>`,
+`profiled_at timestamp`. Partitioned by `dataset_id`.
+
+### Fixture shapes
+
+| File | Columns |
+|---|---|
+| `online_retail.csv` | Invoice, StockCode, Description, Quantity, InvoiceDate, Price, Customer ID, Country |
+| `olist_orders.csv` | order_id, customer_id, order_status, order_purchase_timestamp, order_delivered_customer_date, review_score |
+| `paysim.csv` | step, type, amount, nameOrig, oldbalanceOrg, newbalanceOrig, nameDest, oldbalanceDest, newbalanceDest, isFraud, isFlaggedFraud |
+
+## Correctness Properties
+
+1. For any generated table, every column profile has
+   `null_count + non_null_count == row_count`, and the sum of top value
+   counts is at most `non_null_count`. (Requirements 3.2, 3.3, 6.3)
+2. For any list of raw column names, `normalize_column_names` returns names
+   that are unique, lower snake case and match `^[a-z_][a-z0-9_]*$`.
+   (Requirement 2.3)
+3. For any column, the inferred type casts every non-empty value without a
+   null. (Requirement 2.4)
+4. For any dataset, ingesting one version twice gives the same rows for
+   that version and leaves other versions unchanged. (Requirement 2.5)
+5. For any seed, running the fixture generator twice gives byte-identical
+   files. (Requirement 5.2)
+
+Property 1 is the owned `hypothesis` test; 2-5 are example tests.
+
+## Error Handling
+
+| Condition | Behaviour | Status or event |
+|---|---|---|
+| Bad id, format or file name | reject, name the field | 400 |
+| Version is ingesting or profiling | no new version | 409 |
+| Upload URL expired | S3 rejects the POST; CLI registers again | 403 from S3 |
+| File over 1 GiB | S3 rejects through the POST policy | 400 from S3 |
+| No header, not UTF-8, no rows | ingest job fails with a reason | status `FAILED` |
+| Glue job fails or times out | state machine catches, writes reason | status `FAILED` |
+| Dataset not found | | 404 |
+| Profile asked before `READY` | return current status | 409 |
+| Athena query fails | log query id, no partial result | 502 |
+
+## Testing Strategy
+
+- **Unit, Go:** table tests for `ValidateDatasetID`, `RegisterDataset`
+  (first version, next version, busy, conditional write lost),
+  `ReadDatasetProfile`, `mapError` and the handlers, on fake AWS clients.
+- **Unit, Python:** pytest with a `local[2]` Spark session for
+  `normalize_column_names`, `infer_column_types`, `add_ingest_columns`,
+  `profile_columns`, the fixture generator and `convert_online_retail` on a
+  tiny workbook; `write_dataset` on a local Iceberg catalog.
+- **Property:** `hypothesis` builds tables of 0-200 rows and 1-6 columns
+  with mixed types and nulls, and checks property 1.
+- **CDK assertions:** Glue runtime, workers, timeout; state machine catch
+  paths; event rule pattern; IAM limited to `uploads/`, the table bucket
+  and the workgroup; `cdk-nag` clean.
+- **Smoke:** upload the retail fixture as `smoke_retail`, wait for
+  `READY`, check 8 columns and 3,000 rows.

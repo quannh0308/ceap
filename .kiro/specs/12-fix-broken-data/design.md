@@ -1,0 +1,244 @@
+# Design Document: Fix broken data
+
+## Overview
+
+This milestone adds the Fix and Route action kinds and the data fix
+program. The gaps job finds missing and short partitions of
+`ds_taxi_trips`. The Fix executor reruns the Glue job
+`ceap-<stage>-taxi-load` for the broken day, once per attempt, guarded by a
+conditional write. An EventBridge rule on the default bus sends Glue job
+state changes to result capture. When the attempts run out, the chooser
+falls through to Route, which posts a signed webhook or calls a tool on
+another MCP server. A dev-only webhook receiver lets the smoke test check
+Route end to end.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  GAPS[ceap_jobs.gaps data-fix] --> CH[internal/chooser]
+  CH --> ARB[internal/arbiter job reruns]
+  ARB --> FIX[internal/executor/fix]
+  FIX --> DDB[(state table Action)]
+  FIX --> GLUE[Glue ceap-stage-taxi-load]
+  GLUE --> TAXI[(ds_taxi_trips)]
+  GLUE --> RULE[default bus rule Glue Job State Change]
+  RULE --> RES[internal/result]
+  RES --> BUS[ResultCaptured]
+  BUS --> CH
+  CH --> ROUTE[internal/executor/route]
+  ROUTE --> HOOK[signed webhook]
+  ROUTE --> MCPT[target MCP server create_issue]
+  SEC[(Secrets Manager)] --> ROUTE
+```
+
+## Components and Interfaces
+
+### `programs/data-fix`
+
+```yaml
+program: data-fix
+dataset: taxi_trips
+subject: partition_day
+gaps: gaps.sql
+actions:
+  - kind: fix
+    job: ceap-dev-taxi-load
+    max_attempts: 2
+    arguments: { "--partition_day": "{{subject}}" }
+  - kind: route
+    mode: mcp
+    server: github
+    tool: create_issue
+    arguments:
+      title: "ds_taxi_trips {{subject}} is {{reason}}"
+      body: "Rows {{rows}}, expected about {{expected_rows}}."
+arbitration: { priority: 60, budget: { job_reruns_concurrent: 2, job_reruns_per_day: 10 } }
+holdout: 0.05
+success: time_to_fix
+```
+
+The stage name in `job` is resolved at load time; the check in
+Requirement 1.4 runs after resolution.
+
+### `jobs/src/ceap_jobs/gaps`
+
+```python
+def find_broken_partitions(spark: SparkSession, table: str, run_day: date, window_days: int = 14) -> DataFrame: ...
+def trailing_median(counts: DataFrame, days: int = 7) -> DataFrame: ...
+```
+
+### `jobs/src/ceap_jobs/ingest` and `jobs/src/ceap_jobs/data`
+
+```python
+def load_taxi_partition(spark: SparkSession, landing_uri: str, partition_day: date) -> int: ...
+def generate_taxi_trips(seed: int, days: int, missing: list[int], short: list[int]) -> pd.DataFrame: ...
+```
+
+`load_taxi_partition` uses Iceberg `overwritePartitions`. The fixture
+generator adds a 14-day taxi-shaped fixture with one missing and one short
+day.
+
+### `services/internal/executor/fix`
+
+```go
+type JobRunner interface {
+    StartJobRun(ctx context.Context, job string, args map[string]string) (string, error)
+    FindRunByAction(ctx context.Context, job, actionID string) (string, bool, error)
+}
+
+func runFix(ctx context.Context, db store.Client, jobs JobRunner, a Action) (string, error)
+```
+
+`runFix` writes the attempt item `FIX#<program>#<subject>` /
+`ATTEMPT#<n>` with `attribute_not_exists`. The key holds the gap, not the
+run, so a later run that finds the same gap reuses the attempt. If the item
+exists with a job run id, `runFix` returns that id. If it is still
+`starting` after 5 minutes, it calls `FindRunByAction` before it starts a
+run.
+
+### `services/internal/executor/route`
+
+```go
+type ToolCaller interface {
+    ListTools(ctx context.Context, server Server) ([]string, error)
+    CallTool(ctx context.Context, server Server, tool string, args map[string]any) (ToolResult, error)
+}
+
+func routeGap(ctx context.Context, cfg RouteConfig, g gap.Gap, http Doer, tools ToolCaller) error
+func renderArguments(tmpl map[string]any, g gap.Gap) (map[string]any, error)
+```
+
+`ToolCaller` wraps the MCP Go SDK client with Streamable HTTP. The bearer
+token for the target server comes from Secrets Manager. `renderArguments`
+inserts gap fields as plain strings and never evaluates them.
+
+### `services/internal/arbiter`
+
+```go
+type BudgetStore interface {
+    Reserve(ctx context.Context, day string, keys []BudgetKey) (ok bool, full string, err error)
+    Release(ctx context.Context, day string, keys []BudgetKey) error
+}
+
+func rerunKeys(p program.Program) []BudgetKey
+```
+
+`Release` is new: an `ADD used :-1` update with condition `used > :zero`.
+Fix reserves both rerun keys; result capture releases only the running key.
+
+### `services/internal/result`
+
+```go
+func captureJobState(ctx context.Context, ev GlueStateChange) (result.Result, error)
+```
+
+### `PUT /programs/{id}/actions`
+
+The milestone 7 body gains `fix` and `route` keys next to `ask`:
+
+```json
+{ "fix": { "job": "ceap-dev-taxi-load" },
+  "route": { "mode": "mcp",
+    "server": { "name": "github", "url": "https://mcp.example.com/mcp", "secret": "..." },
+    "allowedTools": ["create_issue"] } }
+```
+
+The response replaces `secret` with `secretSet: true` and adds `enabled`,
+`reason` and the test result to each key:
+
+```json
+{ "fix": { "job": "ceap-dev-taxi-load", "enabled": true, "reason": null },
+  "route": { "mode": "mcp", "secretSet": true, "enabled": true, "reason": null,
+    "test": { "ok": true, "tools": 14 } } }
+```
+
+### Dev-only route `POST /test/webhook`
+
+Created only in stages whose name is not `prod`. It checks the
+`X-Ceap-Signature` header, returns 401 when it is wrong, and writes the body
+to `s3://<artifacts>/smoke/webhooks/`.
+
+### `infra`
+
+`ceap-<stage>-data` adds the Glue job `ceap-<stage>-taxi-load`.
+`ceap-<stage>-control` adds the rule on the default bus for source
+`aws.glue`, detail type `Glue Job State Change`, job names with prefix
+`ceap-<stage>-`, targeting `cmd/executor`, and the test webhook route.
+
+## Data Models
+
+### DynamoDB
+
+| Item | pk | sk | Fields |
+|---|---|---|---|
+| Fix attempt | `FIX#<program>#<subject>` | `ATTEMPT#<n>` | actionId, runId, job, jobRunId, state (`starting`, `running`, `succeeded`, `failed`), startedAt |
+| Budget, running | `BUDGET#shared#job_reruns_concurrent` | `DAY#<yyyy-mm-dd>` | used, cap, ttl |
+| Budget, per day | `BUDGET#shared#job_reruns_per_day` | `DAY#<yyyy-mm-dd>` | used, cap, ttl |
+| Executor config | `PROGRAM#data-fix` | `EXECUTOR#fix` | job, enabled |
+| Executor config | `PROGRAM#data-fix` | `EXECUTOR#route` | mode, server name and URL, secretArn, allowedTools, enabled |
+
+Action items keep the milestone 7 key and id. The `FIX#` partition key is
+new in this milestone.
+
+### Iceberg
+
+`ds_taxi_trips`: the taxi trip columns plus `partition_day date`
+(partition). `gaps` rows for this program carry `reason`, `rows` and
+`expected_rows`. `outcomes` gains `time_to_fix_hours double` and
+`closed_by string` (`fix`, `route`, `none`).
+
+### Events
+
+`ActionExecuted` with `kind: fix` or `kind: route`; `ResultCaptured` with
+`jobState` for Fix and `delivered` for Route.
+
+## Correctness Properties
+
+1. For any number of executions of one Fix action and attempt, at most one
+   Glue job run starts. (Requirements 3.2, 8.2)
+2. For any partition loaded twice from the same landing file, the table
+   holds the same rows as after one load. (Requirements 3.3, 8.3)
+3. For any day, running reruns never exceed 2 and started reruns never
+   exceed 10. (Requirements 3.4)
+4. For any gap, Route is chosen only after Fix has used `max_attempts`.
+   (Requirements 4.3)
+5. For any day and data, the gaps job returns the same gaps on a rerun.
+   (Requirements 2.3)
+6. For any rendered tool call, every argument value is a string copied from
+   gap fields, and the tool is in `allowedTools`. (Requirements 5.2, 5.3)
+
+## Error Handling
+
+| Condition | Behaviour | Status or event |
+|---|---|---|
+| Job name outside `ceap-<stage>-` | spec rejected | 422 `job_not_allowed` |
+| Rerun budget full | gap waits for the next run | log `rerun_budget_full` |
+| Glue start throttled | retry 3 times, then attempt marked failed | `ResultCaptured` failed |
+| Job ends `FAILED` or `TIMEOUT` | next attempt, else Route | `ResultCaptured` |
+| Tool not allowed | no call | action failed `tool_not_allowed` |
+| Webhook or tool call fails | 3 retries, 1, 4 and 16 s | action failed in readout |
+| Test call fails on connect | executor saved as disabled | 200 with `enabled: false` and reason |
+| Wrong signature on test webhook | body dropped | 401 |
+
+## Testing Strategy
+
+- **Go unit:** `runFix` for new, repeated and stuck attempts;
+  `routeGap` for webhook and MCP; `renderArguments`; `rerunKeys` and
+  `Release`; `captureJobState` for each Glue state; the connect test
+  call and the test webhook handler.
+- **Go property (`rapid`):** random repeats and interleaving of one Fix
+  action start at most one run per attempt; rerun counters never exceed
+  their caps.
+- **MCP client:** an in-memory MCP server from the MCP Go SDK exposes a fake
+  `create_issue` tool; tests assert the rendered arguments.
+- **Python unit and property:** `find_broken_partitions` and
+  `trailing_median` on the taxi fixture; `hypothesis` checks that a double
+  load equals a single load.
+- **CDK assertions:** the taxi load job, the Glue state rule and its job
+  name filter, the executor role allowed to start only `ceap-<stage>-*`
+  jobs, and the test webhook only in non-prod stages; `cdk-nag` clean.
+- **Smoke:** drop one fixture partition, run data-fix, wait for the rerun
+  and the closed gap; remove one landing file, run again, and find the
+  signed body under `smoke/webhooks/`.
+- **Faked:** Glue, DynamoDB, Secrets Manager, HTTP and MCP in unit tests.

@@ -38,7 +38,7 @@ agents, models, Hold, Fix and Route, and the full GUI. Total effort: about
 | 6 | Fill gaps automatically | fill gaps from existing data, with a measured accuracy | 2-3 | 5 |
 | 7 | Ask the right person | send asks within budgets and capture the answers | 3-4 | 5 |
 | 8 | Prove it worked | read a holdout readout per program | 2-3 | 6, 7 |
-| | **Gate A** | catalog fill and review request run end to end and show a readout | | 8 |
+| | **Gate A** | catalog fill shows its masked accuracy, and review request shows a holdout readout | | 8 |
 | 9 | Let agents help | ask an AI agent about data, gaps and results | 1-2 | 8 |
 | 10 | Learn from results | train, compare and promote a model per program | 3-4 | 8 |
 | | **Gate B** | the response model beats the rule at the same ask budget | | 10 |
@@ -46,8 +46,10 @@ agents, models, Hold, Fix and Route, and the full GUI. Total effort: about
 | 12 | Fix broken data | rerun a broken job, or route the gap to its owner | 2-3 | 8 |
 | 13 | Run it from the GUI | do every step in the GUI, and approve from an agent with a token | 3-4 | 9, 11, 12 |
 
-Milestones 6 and 7 can be built in either order. Milestones 9 and 12 do not
-wait for Gate B.
+Milestone 6 owns live runs and approval; milestone 7 adds approvers and
+reject. Milestones 9 and 12 do not wait for Gate B. Linking an existing S3
+prefix and streaming ingest are not in any milestone yet; they come after
+Gate A.
 
 ## 3. What each milestone proves
 

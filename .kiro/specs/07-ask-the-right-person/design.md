@@ -1,0 +1,259 @@
+# Design Document: Ask the right person
+
+## Overview
+
+This milestone turns a preview into real asks. A run goes through the run
+workflow: find gaps, choose one action per gap, wait for approval when
+needed, arbitrate budgets, execute, and capture answers. The chooser ranks
+actions by expected value minus cost. The arbiter is one shared step for all
+programs and enforces budgets with DynamoDB transactions. The Ask executor
+sends email (SES), SMS (SNS) and signed webhooks. Answers come back through a
+token link and `POST /results`. Action and result records stream into the
+Iceberg tables `actions` and `results` for milestone 8.
+
+The run workflow is the Step Functions state machine from milestone 5. This
+milestone adds mode `live`, the approval gate, the arbitrate step and the
+Ask branch of the executor dispatch. Dry runs keep their milestone 5 path and
+skip all three. The chooser keeps the milestone 5 estimator interface and
+replaces "first that applies" with "highest EV" when `choose` is
+`best_value_minus_cost`. Run statuses stay lowercase as in milestone 5:
+`running`, `awaiting_approval`, `succeeded`, `failed`, `rejected`.
+Milestone 6 also adds live runs and approval; whichever of 6 and 7 lands
+first builds both routes. This milestone adds approvers and `reject`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  CLI[ceap run] --> API[cmd/api]
+  API -->|POST /programs/id/runs| SFN[run workflow]
+  SFN --> GJ[Glue ceap_jobs.gaps]
+  GJ --> GT[(gaps)]
+  SFN --> CH[cmd/arbiter choose]
+  CH --> AP{approval needed}
+  AP -->|task token| WAIT[wait for POST /runs/id/approve]
+  AP --> AR[cmd/arbiter arbitrate]
+  WAIT --> AR
+  AR --> DDB[(state table BUDGET items)]
+  AR --> MAP[Map over allowed actions]
+  MAP --> EX[cmd/executor ask]
+  EX --> SES[SES]
+  EX --> SNS[SNS]
+  EX --> WH[webhook]
+  P[person] -->|GET /answer, POST /results| API
+  API --> RES[internal/result]
+  EX --> FHA[Firehose actions]
+  RES --> FHR[Firehose results]
+  FHA --> IA[(actions)]
+  FHR --> IR[(results)]
+  SFN --> BUS[bus ceap-stage]
+```
+
+## Components and Interfaces
+
+### `services/internal/chooser`
+
+```go
+type Option struct {
+    Kind      program.ActionKind
+    PSuccess  float64
+    Cost      float64
+    EV        float64
+    Available bool
+    Reason    string
+}
+
+func expectedValue(g gap.Gap, a program.Action, est Estimate) float64
+func rankGaps(gaps []gap.Gap, actions []program.Action) []gap.Ranked
+func ChooseAction(g gap.Gap, p program.Program, enabled ExecutorSet) Choice
+```
+
+`Estimate` is the milestone 5 estimator output (applies, confidence, cost).
+`Choice` holds the chosen `Option` (or kind `none`) and all considered
+options.
+`ExecutorSet` reports which kinds and channels are enabled.
+
+### `services/internal/arbiter`
+
+```go
+type BudgetStore interface {
+    Reserve(ctx context.Context, day string, keys []BudgetKey) (ok bool, full string, err error)
+}
+
+type BudgetKey struct {
+    PK  string
+    Cap int
+}
+
+func ArbitrateBatch(ctx context.Context, s BudgetStore, day string, actions []Pending) ([]Decision, error)
+func budgetKeys(p program.Program, a Pending) []BudgetKey
+```
+
+`Reserve` is one `TransactWriteItems` call: an `ADD used :1` update per key
+with condition `attribute_not_exists(used) OR used < :cap`. A cancelled
+transaction returns `ok=false` and the first key whose condition failed.
+
+### `services/internal/executor/ask`
+
+```go
+type Sender interface {
+    SendEmail(ctx context.Context, m EmailMessage) (string, error)
+    PublishSMS(ctx context.Context, topicARN, text string) (string, error)
+    PostWebhook(ctx context.Context, url string, secret []byte, body []byte) (int, error)
+}
+
+func ExecuteAsk(ctx context.Context, deps Deps, a store.Action) (store.Action, error)
+func renderAsk(tpl *template.Template, a store.Action, links AnswerLinks) (string, error)
+func signWebhook(secret []byte, ts int64, body []byte) string
+```
+
+`Deps` holds the `Sender`, an `ActionStore`, a `RecordSink` (Firehose) and
+the token signer. `cmd/executor` dispatches by `kind` to `ExecuteAsk`.
+
+### `services/internal/result`
+
+```go
+func SignToken(key []byte, actionID string, expires time.Time) string
+func VerifyToken(key []byte, token string, now time.Time) (Claims, error)
+func CaptureResult(ctx context.Context, deps Deps, in ResultInput) (store.Result, error)
+```
+
+The token is `base64url(actionID|expiryUnix|kid).base64url(hmac)`. The key is
+in Secrets Manager at `ceap/<stage>/answer-token-key`.
+
+### REST routes
+
+`PUT /programs/{id}/actions`
+
+```json
+{ "ask": {
+    "channels": {
+      "email": { "from": "asks@shop.example", "contacts": { "dataset": "olist-customers", "key": "customer_id", "address": "email" } },
+      "webhook": { "url": "https://hooks.example/catalog", "secret": "..." } },
+    "approvers": ["mia"] } }
+```
+
+Response: the same shape with `secret` replaced by `secretSet: true` and each
+channel carrying `enabled` and `reason`.
+
+`POST /programs/{id}/runs` with `{ "version": 3 }` returns
+`201 { "runId": "01JF...", "status": "running" | "awaiting_approval" }`.
+
+`POST /runs/{id}/approve` with `{ "decision": "approve" | "reject", "comment": "" }`
+returns `200 { "runId": "...", "status": "running", "approvedBy": "mia" }`.
+
+`GET /runs/{id}` returns
+`{ "runId", "programId", "version", "status", "approvedBy", "counts": { "gaps", "none", "allowed", "deferred", "executed", "failed", "answered" } }`.
+
+`GET /answer?token=<t>` returns `text/html`. It needs no Cognito token.
+
+`POST /results` with `{ "token": "...", "kind": "answer" | "opt_out", "answer": "5", "scope": "program" | "all" }`
+returns `201 { "resultId": "...", "actionId": "..." }`. It accepts a form
+body from the answer page and JSON from other callers.
+
+### CLI and infra
+
+- `cmd/ceap`: `ceap run start <program> [--version n]`, `ceap run approve <runId> [--reject]`,
+  `ceap run status <runId>`.
+- `ceap-<stage>-control`: the run state machine changes, the arbiter and
+  executor Lambdas, routes above, the SES configuration set
+  `ceap-<stage>-asks`.
+- `ceap-<stage>-data`: the milestone 5 `actions` stream gains the live
+  columns. The `results` stream comes from milestone 6, or is added here
+  as `ceap-<stage>-results` if milestone 6 is not built yet.
+
+## Data Models
+
+### DynamoDB items
+
+| Item | pk | sk | Fields |
+|---|---|---|---|
+| Executor config | `PROGRAM#<id>` | `EXECUTOR#ask` | channels, approvers, enabled, reason, updatedAt |
+| Run | `PROGRAM#<id>` | `RUN#<runId>` | version, status, taskToken, approvedBy, approvedAt, counts |
+| Action | `RUN#<runId>` | `ACTION#<actionId>` | gapId, subject, kind, status, pSuccess, cost, ev, considered, personKey, budgetKeyFull, attempts, executedAt |
+| Result | `RUN#<runId>` | `ACTION#<actionId>#RESULT` | resultId, kind, answer, source, capturedAt |
+| Budget use | `BUDGET#shared#person:<hash>` or `BUDGET#<program>#owner:<key>` | `DAY#<yyyy-mm-dd>` | used, cap, ttl (8 days) |
+| Opt-out | `OPTOUT#<personHash>` | `PROGRAM#<id>` or `ALL` | createdAt, actionId |
+
+`actionId` is `sha256(runId|gapId|kind)` cut to 26 characters, so a retried
+step writes the same item. `personKey` is the SHA-256 of the contact key
+with a per-stage salt; addresses are never stored on Action items. Status
+moves `chosen -> allowed | deferred | no_action`, then `allowed -> executed | failed`. Status `executed` matches milestones 5 and 6, so the
+milestone 5 cooldown also counts sent asks.
+
+### Iceberg
+
+`actions` keeps its milestone 5 columns and gains `p_success`, `cost`,
+`ev` (double) and `person_key` (string), all nullable for dry-run rows.
+
+`results` keeps its milestone 6 columns. An answer row has `kind` `ask`,
+the answer in `value`, `source` `person` and a null `confidence`.
+
+### Events
+
+```json
+{ "source": "ceap", "detail-type": "ActionsArbitrated",
+  "detail": { "runId": "01JF...", "programId": "review-request", "allowed": 412, "deferred": 88 } }
+```
+
+`ActionExecuted` carries `runId`, `actionId`, `kind`, `status`.
+`ResultCaptured` carries `runId`, `actionId`, `resultId`, `kind`.
+
+## Correctness Properties
+
+1. For any caps and any interleaving of concurrent `Reserve` calls, every
+   budget counter stays at or below its cap. (Requirements 3.2, 3.3, 3.5)
+2. For any action, `Reserve` either increments all its keys or none.
+   (Requirements 3.2, 3.3)
+3. For any gap and enabled set, the chosen action has the highest EV among
+   available options, and no action with EV at or below 0 is chosen.
+   (Requirements 2.1, 2.2, 2.3)
+4. For any number of executor invocations for one action id, at most one
+   message is sent. (Requirements 5.2)
+5. For any sequence of results for one action, exactly one result is stored
+   and it is the first. (Requirements 6.2, 6.4)
+6. For any token with one byte changed, `VerifyToken` returns an error.
+   (Requirements 6.3)
+7. For any opted-out person, no action for that person reaches the arbiter.
+   (Requirements 3.6, 6.5)
+
+## Error Handling
+
+| Condition | Behaviour | Status or event |
+|---|---|---|
+| Channel test call fails | channel stored disabled with reason | 200, `enabled: false` |
+| Unknown approver | config not stored | 400 `unknown_approver` |
+| Live run started while one is running for the program | second start refused | 409 `run_in_progress` |
+| Caller is not a pool user | no change | 403 `approval_requires_person` |
+| Approver not in the config list | no change | 403 `not_an_approver` |
+| Run not awaiting approval | no change | 409 `not_awaiting_approval` |
+| Budget key full | action deferred | `ActionsArbitrated` counts |
+| Transaction conflict on reserve | retried up to 3 times, then deferred | `deferred`, reason `contention` |
+| SES throttle, 429 or 5xx | 3 retries with backoff, then failed | `ActionExecuted` `failed` |
+| Webhook 4xx except 429 | failed, no retry | `ActionExecuted` `failed` |
+| Contact not found | failed, no send | `failed`, reason `no_contact` |
+| Bad token signature | no result | 401 `invalid_token` |
+| Expired token | no result | 410 `token_expired` |
+| Second answer | first kept | 409 `already_answered` |
+| Firehose put fails | retried by the SDK, then run step fails | Step Functions retry |
+
+## Testing Strategy
+
+- **Go unit:** table tests for `expectedValue`, `ChooseAction`,
+  `budgetKeys`, `ArbitrateBatch` ordering, `renderAsk`, `signWebhook`,
+  `SignToken` and `VerifyToken`, `CaptureResult`, each handler and each CLI
+  command. Fakes for `BudgetStore`, `Sender`, `ActionStore`, `RecordSink`
+  and the workflow client.
+- **Go property (`rapid`):** properties 1 and 2 run against an in-memory
+  `BudgetStore` that applies the same condition with a mutex and random
+  goroutine interleavings; properties 3 to 7 on generated gaps, actions,
+  invocations and tokens.
+- **CDK assertions:** the state machine has the approval task with
+  `waitForTaskToken`, the Map state, the `results` Firehose stream with the
+  Iceberg destination, `GET /answer` and `POST /results` without the JWT authorizer,
+  least-privilege SES and SNS policies, and `cdk-nag` clean.
+- **Smoke:** `make smoke STAGE=dev SCENARIO=ask` connects review request
+  with contacts at `success@simulator.amazonses.com`, starts and approves a
+  run, waits for `succeeded` (at most 10 minutes), checks `executed` equals
+  `min(gaps, cap)`, posts one answer with a token and queries `results`.
+- **Faked:** every AWS client and HTTP in unit tests; real AWS only in smoke.

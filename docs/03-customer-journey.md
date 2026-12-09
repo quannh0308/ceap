@@ -35,7 +35,7 @@ Times are targets on the sample data, not measurements.
 | 3 | Confirm meaning | checks the column table and fixes anything wrong | proposes the entity key (`stock_code`), the time column (`invoice_date`) and the PII columns (`customer_id`), from the profile and 20 masked rows | about 5 min |
 | 4 | Set a goal | picks the Catalog fill template, or types "every product should have a description" | drafts the YAML program, shown as a form and as YAML side by side | about 5 min |
 | 5 | Preview | reads the dry run | lists the gaps, the chosen action per gap, the budget use and the cost; nothing runs | about 1 min |
-| 6 | Connect actions | verifies her email domain, adds a webhook, sets budgets, the holdout and the approver | checks each executor with a test call and disables any that fail | about 15 min |
+| 6 | Connect actions | verifies her email domain, adds a webhook and names the approvers; budgets and the holdout come from the program spec in stage 4 | checks each executor with a test call and disables any that fail | about 15 min |
 | 7 | Approve | approves the first run | executes the actions within the budgets and logs every one | 1 click |
 | 8 | Results | reads the readout | shows closed gaps, auto-fill accuracy on masked rows, and the lift against the holdout | hours to days |
 

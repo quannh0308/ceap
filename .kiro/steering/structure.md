@@ -7,6 +7,7 @@ Every spec uses these names. Change them here first, then in the specs.
 ```text
 api/openapi.yaml            REST contract, source of truth
 services/                   Go module github.com/quannh0308/ceap/services
+  cmd/proposer              schema proposal Lambda (Bedrock)
   cmd/api                   REST Lambda
   cmd/mcp                   MCP server Lambda and stdio binary
   cmd/arbiter               arbitration Lambda
@@ -26,6 +27,9 @@ services/                   Go module github.com/quannh0308/ceap/services
   internal/store            DynamoDB access
   internal/api              handlers for generated OpenAPI server
   internal/mcp              MCP tools, mapped to internal/api handlers
+  internal/config           stage config loading
+  internal/client           generated REST client, sign-in, token store
+  smoke/                    Go smoke tests, build tag smoke
 jobs/                       Python uv project, package ceap_jobs
   src/ceap_jobs/ingest      file to Iceberg
   src/ceap_jobs/profile     column profiles
@@ -49,11 +53,11 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 
 | Stack | Holds |
 |---|---|
-| `ceap-<stage>-foundation` | Cognito, KMS key, landing and artifacts buckets, Secrets Manager prefix |
+| `ceap-<stage>-foundation` | Cognito, KMS key, landing and artifacts buckets, Secrets Manager prefix, Budgets alarm |
 | `ceap-<stage>-data` | S3 table bucket, namespace `ceap`, Glue jobs, Athena workgroup, Firehose |
 | `ceap-<stage>-control` | HTTP API, Lambdas, DynamoDB table, Step Functions, EventBridge bus |
-| `ceap-<stage>-ml` | SageMaker role, training workflow, Scheduler |
-| `ceap-<stage>-web` | GUI bucket and CloudFront |
+| `ceap-<stage>-ml` | SageMaker role, training workflow, Scheduler (from milestone 10) |
+| `ceap-<stage>-web` | GUI bucket and CloudFront (from milestone 13) |
 
 ## DynamoDB table `ceap-<stage>-state`
 
@@ -61,11 +65,52 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 |---|---|---|
 | Dataset | `DATASET#<id>` | `VERSION#<n>` |
 | Program | `PROGRAM#<id>` | `VERSION#<n>` |
+| Model champion pointer | `MODEL#<name>` | `CHAMPION` |
+| Result | `RUN#<runId>` | `ACTION#<actionId>#RESULT` |
+| Opt-out | `OPTOUT#<personHash>` | `PROGRAM#<id>` or `ALL` |
+| Fix attempt | `FIX#<program>#<subject>` | `ATTEMPT#<n>` |
+| Agent token | `TOKEN#<id>` | `TOKEN` |
 | Run | `PROGRAM#<id>` | `RUN#<runId>` |
 | Action | `RUN#<runId>` | `ACTION#<actionId>` |
 | Budget use | `BUDGET#<program or shared>#<key>` | `DAY#<yyyy-mm-dd>` |
 | Model | `MODEL#<name>` | `VERSION#<n>` |
 | Executor config | `PROGRAM#<id>` | `EXECUTOR#<kind>` |
+
+Rules: version numbers are zero-padded to 6 digits (`VERSION#000001`), so
+they sort. Index `gsi1` (`gsi1pk = RUN#<runId>`, `gsi1sk = RUN`) finds a run
+by id. Budget keys: `BUDGET#shared#person:<hash>`,
+`BUDGET#<program>#owner:<key>`, `BUDGET#<program>#holds`,
+`BUDGET#shared#job_reruns_concurrent`.
+
+## Other AWS names
+
+| Kind | Names |
+|---|---|
+| Step Functions | `ceap-<stage>-ingest`, `ceap-<stage>-run`, `ceap-<stage>-train` |
+| Glue jobs | `ceap-<stage>-ingest`, `-profile`, `-gaps`, `-outcomes`, `-replay`, `-taxi-load` |
+| Firehose | `ceap-<stage>-actions`, `ceap-<stage>-results` |
+| Lambdas | `ceap-<stage>-api`, `-mcp`, `-arbiter`, `-executor`, `-scorer`, `-proposer` |
+| Schedules | `ceap-<stage>-outcomes-daily` |
+| SES | configuration set `ceap-<stage>-asks` |
+| Secrets | `ceap/<stage>/answer-token-key`, `ceap/<stage>/program/<id>/<kind>` |
+| Stage config | `infra/stages/<stage>.json` |
+
+## Shared value lists
+
+- Action kinds: `ask`, `auto_fill`, `enrich`, `fix`, `hold`, `route`.
+- Ask channels: `email`, `sms`, `push`, `webhook`.
+- Budget keys in a program: `asks_per_owner_per_day`,
+  `asks_per_person_per_day`, `api_spend_usd_per_day`, `holds_per_day`,
+  `job_reruns_concurrent`, `job_reruns_per_day`.
+- Success metrics: `description_present_and_correct`, `answered`,
+  `loss_vs_holdout`, `time_to_fix`.
+- Dataset status: `PENDING_UPLOAD`, `INGESTING`, `PROFILING`, `READY`,
+  `FAILED`. Schema status: `NONE`, `PROPOSED`, `NEEDS_INPUT`, `CONFIRMED`.
+- Run mode: `dry_run`, `live`. Run status: `running`, `awaiting_approval`,
+  `rejected`, `succeeded`, `failed`.
+- Action arm: `treated`, `holdout`. Action status: `chosen`, `allowed`,
+  `deferred`, `held_out`, `executed`, `failed`.
+- Error body: `{ "code": "...", "message": "...", "details": [] }`.
 
 ## Iceberg tables, namespace `ceap`
 
@@ -80,7 +125,10 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 `POST /programs/{id}/preview`, `PUT /programs/{id}/actions`,
 `POST /programs/{id}/runs`, `GET /programs/{id}/readout`;
 `GET /runs/{id}`, `POST /runs/{id}/approve`; `POST /results`;
-`GET /models/{name}`.
+`GET /models/{name}`, `POST /models/{name}/train`;
+`GET /answer?token=` (public, answer token); `ANY /mcp`;
+`POST /programs/{id}/check` (scorer, milestone 11); list routes and
+`/tokens` from milestone 13.
 
 ## Events on bus `ceap-<stage>`, source `ceap`
 
@@ -89,9 +137,9 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 
 ## MCP tools
 
-Read: `explain_dataset`, `list_gaps`, `draft_program`, `preview_actions`,
-`explain_action`, `get_readout`. Write (need a person's approval token):
-`start_run`, `approve_run`.
+Read (milestone 9): `explain_dataset`, `list_gaps`, `draft_program`,
+`preview_actions`, `explain_action`, `get_readout`. Write (milestone 13,
+need a person's approval token): `start_run`, `approve_run`.
 
 ## Milestone spec folders
 

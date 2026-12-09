@@ -1,0 +1,98 @@
+# Implementation Plan: Fix broken data
+
+## Overview
+
+Add the taxi fixture and load job, find broken partitions, and add the Fix
+and Route executors with their budgets, result capture and connect checks.
+End with the time-to-fix readout and the smoke scenario. Each task is one
+commit with its tests.
+
+## Tasks
+
+- [ ] 1. Add the taxi fixture and load job
+  - [ ] 1.1 Add `generate_taxi_trips` to `ceap_jobs.data` with one missing
+    and one short day, and commit the fixture
+  - [ ] 1.2 Add `load_taxi_partition` to `ceap_jobs.ingest` with an Iceberg
+    partition overwrite
+  - [ ] 1.3 Unit tests with `local[2]` Spark
+  - [ ] 1.4 `hypothesis` property test: a double load equals a single load
+  - _Requirements: 3.3, 8.3_
+
+- [ ] 2. Find broken partitions
+  - [ ] 2.1 Add `find_broken_partitions` and `trailing_median` to
+    `ceap_jobs.gaps`
+  - [ ] 2.2 Add `programs/data-fix/program.yaml` and `gaps.sql`
+  - [ ] 2.3 Unit tests for `missing` and `short`, and a rerun test that the
+    same day gives the same gaps
+  - _Requirements: 1.1, 2.1, 2.2, 2.3_
+
+- [ ] 3. Validate the fix and route actions
+  - [ ] 3.1 Add `fix` and `route` action fields to `internal/program`
+  - [ ] 3.2 Add the `job_not_allowed` check after stage resolution
+  - [ ] 3.3 Table tests for valid and invalid specs
+  - _Requirements: 1.2, 1.3, 1.4_
+
+- [ ] 4. Checkpoint: make check green
+
+- [ ] 5. Add the Fix executor
+  - [ ] 5.1 Add `runFix` in `internal/executor/fix` with the
+    `FIX#<program>#<subject>` attempt item and the stuck-start recovery
+  - [ ] 5.2 Add the `JobRunner` Glue adapter in `cmd/executor`
+  - [ ] 5.3 Unit tests for new, repeated and stuck attempts
+  - [ ] 5.4 `rapid` property test: one run at most per action and attempt
+  - _Requirements: 3.1, 3.2, 8.2_
+
+- [ ] 6. Add the rerun budgets
+  - [ ] 6.1 Add `rerunKeys` and `BudgetStore.Release` to `internal/arbiter`
+  - [ ] 6.2 Log `rerun_budget_full` and keep the gap for the next run
+  - [ ] 6.3 Table tests; `rapid` property test that counters never exceed
+    2 running and 10 per day
+  - _Requirements: 3.4, 3.5, 4.4_
+
+- [ ] 7. Capture Glue job results
+  - [ ] 7.1 Add `captureJobState` to `internal/result`
+  - [ ] 7.2 Start the next attempt or fall through to Route in
+    `internal/chooser`
+  - [ ] 7.3 Unit tests for each Glue state and for the fall-through
+  - _Requirements: 4.1, 4.2, 4.3_
+
+- [ ] 8. Checkpoint: make check green
+
+- [ ] 9. Add the Route executor
+  - [ ] 9.1 Add `routeGap` with the signed webhook and the 3 retries
+  - [ ] 9.2 Add `ToolCaller` over the MCP Go SDK client and
+    `renderArguments` with the `allowedTools` check
+  - [ ] 9.3 Unit tests with an HTTP test server and an in-memory MCP server
+    that exposes `create_issue`
+  - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
+
+- [ ] 10. Connect Fix and Route
+  - [ ] 10.1 Extend `PUT /programs/{id}/actions` for `fix` and `route`, with
+    the test calls and secrets in Secrets Manager
+  - [ ] 10.2 Save a failed executor as disabled with its reason
+  - [ ] 10.3 Handler tests for success, failure and secret redaction
+  - _Requirements: 6.1, 6.2, 6.3, 6.4_
+
+- [ ] 11. Add the infrastructure and the readout
+  - [ ] 11.1 Add `ceap-<stage>-taxi-load` to the data stack, and the Glue
+    state rule and dev-only `POST /test/webhook` to the control stack
+  - [ ] 11.2 CDK assertion tests and `cdk-nag`
+  - [ ] 11.3 Add time to fix and `closed_by` counts to `internal/readout`,
+    with unit tests
+  - _Requirements: 7.1, 7.2, 8.6_
+
+- [ ] 12. Final checkpoint
+  - [ ] 12.1 `make check` green with coverage at or above 80%
+  - [ ] 12.2 Add the fix and route scenarios to `make smoke STAGE=dev` and
+    run them
+  - [ ] 12.3 Self-review against `code-standards.md`
+  - _Requirements: 8.1, 8.4, 8.5, 8.7_
+
+## Notes
+
+- Depends on milestone 8 for the run flow, holdout and readout, and on
+  milestone 7 for `PUT /programs/{id}/actions`, the chooser fall-through and
+  result capture. It does not wait for Gate B.
+- Route reuses the signed webhook format from the milestone 11 release
+  webhook.
+- Milestone 13 adds GUI forms for the Fix and Route executor configs.

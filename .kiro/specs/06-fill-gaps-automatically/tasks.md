@@ -1,0 +1,107 @@
+# Implementation Plan: Fill gaps automatically
+
+## Overview
+
+Build the scoring math first, then the lookup and the masked check, then
+plug the estimator into the chooser. After that, add approval, the executor
+and the workflow step. Each task ships with its tests and keeps
+`make check` green.
+
+## Tasks
+
+- [ ] 1. Add normalization and scoring
+  - [ ] 1.1 Add `NormalizeValue`, `Candidate` and `ScoreCandidate` in
+    `services/internal/executor/autofill`
+  - [ ] 1.2 Add the top-value pick with ties broken by sort order
+  - [ ] 1.3 Table tests for white space, case, ties and empty input
+  - [ ] 1.4 Property tests: scores are in [0, 1) and stable; normalization
+    is idempotent
+  - _Requirements: 1.2, 1.3, 1.4_
+
+- [ ] 2. Add the lookup query
+  - [ ] 2.1 Add `Querier` and `lookupCandidates` with one query per field
+    and a join on `ceap.gaps` by run id
+  - [ ] 2.2 Check the field against the confirmed schema and quote it
+  - [ ] 2.3 Tests with a fake `Querier`, including `unknown_field`
+  - _Requirements: 1.1, 1.5_
+
+- [ ] 3. Add the masked check
+  - [ ] 3.1 Add `CheckMasked` with the seeded sample of up to 1,000 rows
+  - [ ] 3.2 Subtract the hidden row, score and compare normalized values
+  - [ ] 3.3 Set `small_sample` below 50 rows and `blocked_low_accuracy`
+    below the threshold
+  - [ ] 3.4 Table tests for the count math; property test that
+    `Correct <= Filled <= Masked <= 1000`
+  - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
+
+- [ ] 4. Checkpoint: make check green
+
+- [ ] 5. Plug the estimator into the chooser
+  - [ ] 5.1 Add `Value` and `Source` to `Estimate` and `Proposal`
+  - [ ] 5.2 Add `Estimator.EstimateGaps` and register it for `auto_fill`
+    in the `choose` handler
+  - [ ] 5.3 Write live proposals to `runs/<runId>/proposals/<kind>.jsonl`
+  - [ ] 5.4 Add the `autofill` section to the preview; tests that a dry run
+    writes no fill and that low fills fall through to `ask`
+  - _Requirements: 2.1, 2.2, 6.1, 6.2_
+
+- [ ] 6. Add live runs and approval
+  - [ ] 6.1 Add `POST /programs/{id}/runs` and `POST /runs/{id}/approve` to
+    `api/openapi.yaml` and regenerate
+  - [ ] 6.2 Add the handlers with the approved-version check, the
+    person-only rule and the 201, 403 and 409 paths
+  - [ ] 6.3 Handler tests with fake store and Step Functions; property test
+    that `running` implies an approval
+  - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
+
+- [ ] 7. Add the `results` stream
+  - [ ] 7.1 Define Iceberg `results` and Firehose stream
+    `ceap-<stage>-results` in `ceap-<stage>-data`
+  - [ ] 7.2 Add `result.Row` in `services/internal/result`
+  - [ ] 7.3 CDK assertion tests and `cdk-nag`
+  - _Requirements: 5.2, 7.5_
+
+- [ ] 8. Checkpoint: make check green
+
+- [ ] 9. Add the auto-fill executor
+  - [ ] 9.1 Add `ExecuteFills` and `FillWriter` with the second threshold
+    check and deterministic action ids
+  - [ ] 9.2 Write Action items under a condition, `results` rows and event
+    batches of 100; record `skipped_no_executor` kinds
+  - [ ] 9.3 Add the `auto_fill` dispatch in `services/cmd/executor`
+  - [ ] 9.4 Tests with a fake writer, including a retried step
+  - [ ] 9.5 Property test: a fill below the threshold is never written
+  - _Requirements: 2.3, 2.4, 5.1, 5.2, 5.3, 5.4, 5.5, 7.2_
+
+- [ ] 10. Add the `Execute` step
+  - [ ] 10.1 Add a `Choice` on mode after `Choose` and the `Execute` step in
+    `ceap-<stage>-run`
+  - [ ] 10.2 Grant the executor role the proposals prefix, the state table
+    and the results stream
+  - [ ] 10.3 CDK assertion tests
+  - _Requirements: 5.1, 7.5_
+
+- [ ] 11. Add `ceap run` and `ceap approve`
+  - [ ] 11.1 Add both commands and the `auto_fill` summary line to
+    `ceap preview` and `ceap run`
+  - [ ] 11.2 Tests against a test HTTP server
+  - _Requirements: 6.3_
+
+- [ ] 12. Final checkpoint
+  - [ ] 12.1 `make check` green, with coverage at 80% or more
+  - [ ] 12.2 `make smoke STAGE=dev`: approve and run catalog-fill live on
+    the catalog fixture; masked accuracy at least 0.9, no written fill
+    below 0.9
+  - [ ] 12.3 Self-review against `.kiro/steering/code-standards.md`
+  - _Requirements: 7.1, 7.3, 7.4, 7.6_
+
+## Notes
+
+- Depends on milestone 3 for the confirmed schema, milestone 4 for
+  `min_confidence` and spec order, and milestone 5 for the chooser, the
+  `gaps` and `actions` tables and the run workflow.
+- Milestone 7 adds the `arbitrate` step between `Choose` and `Execute` and
+  the Ask executor, which picks up gaps that fall through. If milestone 7 is
+  built first, it owns the live run and approval routes described here.
+- Milestone 8 reads `results` and the masked check into the readout.
+- Milestone 10 can replace `ScoreCandidate` with a model score.

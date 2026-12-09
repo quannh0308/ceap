@@ -1,0 +1,249 @@
+# Design Document: See the gaps
+
+## Overview
+
+A dry run is the first step of the run workflow, stopped before execution.
+The API creates a Run item and starts the Step Functions state machine. A
+Glue job runs the program's gap SQL over a snapshot of the dataset as of the
+run day, applies eligibility and writes the `gaps` table. The chooser, in
+the arbiter Lambda, proposes one action per eligible gap and writes the
+proposals to the `actions` table with `dry_run = true`. The last step stores
+the preview totals on the Run item. Nothing is executed, so no Action items
+and no budget use are written.
+
+Milestones 6 to 8 reuse the same workflow for live runs and add steps after
+the chooser.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[GUI / CLI / API] -->|POST /programs/id/preview| API[cmd/api]
+  API -->|Run item| DDB[(ceap-stage-state)]
+  API -->|StartExecution| SFN[ceap-stage-run]
+  SFN --> GJ[Glue job ceap-stage-gaps<br/>ceap_jobs.gaps]
+  GJ -->|read| DS[(ceap.ds_dataset)]
+  GJ -->|read cooldown| ACT[(ceap.actions)]
+  GJ -->|write| GAPS[(ceap.gaps)]
+  GJ -->|GapsFound| BUS[bus ceap-stage]
+  SFN --> CH[cmd/arbiter choose<br/>internal/chooser]
+  CH -->|Athena| GAPS
+  CH -->|Firehose ceap-stage-actions| ACT
+  CH -->|preview totals| DDB
+  CH -->|ActionsChosen| BUS
+  SFN -->|RunCompleted| BUS
+  U -->|GET /runs/id| API
+```
+
+## Components and Interfaces
+
+### REST routes, added to `api/openapi.yaml`
+
+`POST /programs/{id}/preview`
+
+```json
+{ "version": 3, "runDay": "2026-12-09" }
+```
+
+202:
+
+```json
+{ "runId": "01JF3Q8M6Y4K2T9W0B5N7C1D2E", "status": "running" }
+```
+
+`GET /runs/{id}` returns 200:
+
+```json
+{
+  "runId": "01JF3Q8M6Y4K2T9W0B5N7C1D2E", "programId": "catalog-fill", "programVersion": 3, "datasetVersion": 1,
+  "mode": "dry_run", "status": "succeeded", "runDay": "2026-12-09",
+  "startedAt": "2026-12-09T10:00:00Z", "finishedAt": "2026-12-09T10:03:12Z",
+  "preview": {
+    "datasetRows": 4000, "gapsFound": 61, "subjects": 61, "eligibleGaps": 50, "eligibleSubjects": 50,
+    "notEligible": { "exclude:discontinued": 11, "cooldown": 0 },
+    "proposed": { "auto_fill": 50, "ask": 0, "none": 0 },
+    "notes": { "executor_missing": 50 },
+    "budget": [ { "key": "asks_per_owner_per_day", "proposed": 0, "cap": 20, "daysNeeded": 0 } ],
+    "holdoutEstimate": 5,
+    "cost": { "usd": 0.04, "glueDpuSeconds": 240, "athenaBytes": 10485760, "paidApiCalls": 0 },
+    "sample": [ { "gapId": "0a1b2c3d4e5f6071", "subject": "85123A", "field": "description",
+                  "eligible": true, "proposed": "auto_fill" } ]
+  },
+  "error": null
+}
+```
+
+### `services/internal/store`
+
+```go
+type Run struct {
+    RunID, ProgramID, Mode, Status, RunDay, ErrorCode, ErrorMessage string
+    ProgramVersion, DatasetVersion int
+    StartedAt, FinishedAt time.Time
+    Preview               *Preview
+}
+type RunStore interface {
+    PutRun(ctx context.Context, r Run) error
+    GetRun(ctx context.Context, runID string) (Run, error)
+    FindRunningRun(ctx context.Context, programID string, version int, mode, runDay string) (Run, bool, error)
+    UpdateRunStatus(ctx context.Context, runID, status string, p *Preview, errCode, errMsg string) error
+}
+```
+
+Run ids are ULIDs. `GetRun` uses the new GSI `gsi1` (`gsi1pk =
+RUN#<runId>`, `gsi1sk = RUN`), because the Run item sits under the program's
+`pk`.
+
+### `services/internal/chooser`
+
+```go
+type Gap struct {
+    GapID, Subject, Field, Detail string
+    Eligible                      bool
+}
+type Estimate struct {
+    Applies    bool
+    Confidence float64
+    Cost       float64
+    Note       string
+}
+type Estimator interface {
+    EstimateGaps(ctx context.Context, run RunRef, a program.Action, gaps []Gap) (map[string]Estimate, error)
+}
+type Proposal struct {
+    GapID, Subject, Kind, Note string
+    Confidence                 float64
+}
+
+func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []Gap, est map[string]Estimator) ([]Proposal, error)
+func SummarizePreview(spec program.Spec, gaps []Gap, props []Proposal, cost Cost) Preview
+```
+
+`ProposeActions` calls each action's estimator once per run with all
+eligible gaps still open, in spec order, so a later action sees only the
+gaps an earlier one did not take. A kind with no registered estimator gets
+`Applies = true` and `Note = "executor_missing"`. `SummarizePreview` is pure
+and owns all preview totals.
+
+### `services/cmd/arbiter`
+
+The arbiter Lambda gets a `choose` handler that the state machine calls with
+`{ "runId": "...", "mode": "dry_run" }`. It reads the run's eligible gaps
+from `gaps` through Athena (workgroup from milestone 2), calls
+`ProposeActions`, sends proposals to Firehose in batches of 500, stores the
+preview and emits `ActionsChosen`. Milestone 7 adds the `arbitrate` handler
+to the same Lambda.
+
+### `jobs/src/ceap_jobs/gaps`
+
+```python
+def render_gap_sql(sql: str, snapshot_view: str, run_day: date) -> str: ...
+def snapshot_dataset(spark: SparkSession, dataset: str, version: int, run_day: date) -> str: ...
+def find_gaps(spark: SparkSession, sql: str, program: str, exclude: list[str]) -> DataFrame: ...
+def compute_gap_id(program: str, subject: str, field: str) -> str: ...
+def apply_eligibility(gaps: DataFrame, exclude: list[str], cooldown_days: int,
+                      actions: DataFrame, run_day: date) -> DataFrame: ...
+def write_gaps(gaps: DataFrame, run_id: str) -> GapSummary: ...
+def main(argv: list[str]) -> None: ...
+```
+
+Job arguments: `--run-id`, `--program`, `--version`, `--dataset-version`,
+`--run-day`. The job
+reads the Program item from DynamoDB to get the spec and SQL.
+`snapshot_dataset` creates a temp view over `ceap.ds_<dataset>` with
+`_ingest_day <= run_day` and `_dataset_version` set to the run's dataset
+version. Duplicate gap ids keep the row with the smallest
+`detail`. `write_gaps` overwrites rows where `run_id` matches, emits
+`GapsFound` and returns the counts.
+
+### State machine `ceap-<stage>-run`
+
+`GapJob` (Glue `startJobRun.sync`) then `Choose` (Lambda) then `Complete`
+(DynamoDB `UpdateItem` and EventBridge `PutEvents`). A `Catch` on every
+step goes to `Fail`, which sets `failed` and emits `RunCompleted`. The state
+machine timeout is 1,800 seconds. A `Choice` after `Choose` ends dry runs;
+live runs continue in milestones 6 and 7.
+
+### CLI
+
+`ceap preview <program> [--day yyyy-mm-dd]` posts the preview, polls
+`GET /runs/{id}` every 5 seconds and prints the text block from doc 03.
+
+## Data Models
+
+Run item: `pk = PROGRAM#<id>`, `sk = RUN#<runId>`, `gsi1pk = RUN#<runId>`,
+`gsi1sk = RUN`, plus the `Run` fields and `preview` as a map.
+
+Iceberg `gaps`, partitioned by `program` and `run_day`:
+
+| Column | Type |
+|---|---|
+| `run_id`, `program`, `gap_id`, `subject`, `field`, `detail` | string |
+| `program_version` | int |
+| `run_day` | date |
+| `eligible` | boolean |
+| `excluded_reason` | string, null when eligible |
+| `found_at` | timestamp |
+
+Iceberg `actions`, partitioned by `program` and day of `chosen_at`:
+
+| Column | Type |
+|---|---|
+| `run_id`, `program`, `gap_id`, `subject`, `kind`, `note`, `status` | string |
+| `action_id` | string, null for dry runs |
+| `confidence` | double, null when unknown |
+| `dry_run` | boolean |
+| `chosen_at`, `executed_at` | timestamp, `executed_at` null until executed |
+
+In dry runs `status` is `proposed`. Cooldown reads rows with `dry_run =
+false` and `status = 'executed'`.
+
+Events, all with `runId`, `programId`, `programVersion`, `mode`, `runDay`:
+`RunStarted`; `GapsFound` adds `gaps`, `subjects`, `eligibleGaps`, `eligibleSubjects`;
+`ActionsChosen` adds `proposed` per kind; `RunCompleted` adds `status` and
+`errorCode`.
+
+## Correctness Properties
+
+1. For any dataset version and run day, two runs of the same program
+   version give the same set of `(gap_id, eligible, excluded_reason)`.
+   (Requirements 1.3, 2.3, 3.1, 7.2)
+2. For any gaps, `gap_id` is unique within a run. (2.3)
+3. For any preview, eligible plus not-eligible gaps equals gaps found, and
+   the sum of `proposed` equals eligible gaps. (4.1, 4.2, 5.1)
+4. For any dry run, no DynamoDB Action item and no Budget use item is
+   written. (4.4)
+5. For any eligible gap, the proposed kind is the first action in spec order
+   whose estimate applies, or `none`. (4.1, 4.2)
+
+## Error Handling
+
+| Condition | Behaviour | Status or event |
+|---|---|---|
+| program or version missing | no run | 404 `program_not_found` |
+| same dry run already running | return its id | 409 `run_in_progress` |
+| SQL output lacks columns | job fails | run `failed`, `bad_gap_output` |
+| SQL fails in Spark | job fails | run `failed`, `gap_sql_error` with the message |
+| more than 100,000 eligible gaps | chooser stops | run `failed`, `too_many_gaps` |
+| estimator error | chooser stops | run `failed`, `estimate_failed` |
+| Firehose partial failure | retry failed records 3 times | then `failed`, `write_failed` |
+| run over 30 minutes | state machine timeout | run `failed`, `timeout` |
+| run id unknown | none | 404 `run_not_found` |
+
+## Testing Strategy
+
+- **Unit (Go):** table tests for `ProposeActions`, `SummarizePreview`, the
+  budget days math, the run store with a fake DynamoDB client, the handlers,
+  the `choose` handler with fake Athena and Firehose clients, and the CLI
+  text output.
+- **Unit (Python):** `render_gap_sql`, `compute_gap_id`, `find_gaps` and
+  `apply_eligibility` on a local Spark session over the catalog fixture,
+  with `moto` for DynamoDB and EventBridge.
+- **Property:** Python `hypothesis` for property 1 on generated fixture rows
+  and run days; Go `rapid` for properties 3 and 5.
+- **CDK assertion:** the state machine has the three steps, a catch and a
+  1,800 second timeout; the Glue job uses Glue 5.0; the Firehose stream
+  targets the `actions` table; GSI `gsi1` exists; `cdk-nag` passes.
+- **Smoke:** a dry run of catalog-fill on the catalog fixture; the gap count
+  equals the count the fixture generator records.
+- **Faked:** Glue, Athena, Firehose, DynamoDB and EventBridge in unit tests.

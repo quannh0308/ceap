@@ -1,0 +1,227 @@
+# Design Document: Stop fraud while checking
+
+## Overview
+
+This milestone adds the Hold action kind and the online fraud scorer. A new
+route, `POST /programs/{id}/check`, goes to the `cmd/scorer` Lambda. The
+scorer loads the `fraud-risk` champion from milestone 10, computes features
+from the request fields only, and predicts with a pure-Go tree ensemble. A
+risky payment gets a Hold action and an Ask to the account holder. The hold
+ends only through a Result: confirm, deny or timeout. A daily batch path
+uses the same program for payments that skipped the online check.
+
+The arbiter gains priority rules, so fraud asks win the shared people
+budget, and a separate `holds_per_day` budget.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  CLIENT[payment system] --> CHECK[POST /programs/id/check]
+  CHECK --> SCORER[cmd/scorer]
+  ART[(artifacts bucket model.json)] --> SCORER
+  SCORER --> ARB[internal/arbiter holds_per_day]
+  ARB --> HOLD[internal/executor/hold]
+  HOLD --> DDB[(state table Action held)]
+  HOLD --> BUS[ActionExecuted]
+  BUS --> ASK[internal/executor/ask]
+  ASK --> HOLDER[account holder]
+  HOLDER --> RES[POST /results]
+  TIMER[Scheduler one-time at max_hold_hours] --> RES
+  RES --> RESULT[internal/result]
+  RESULT --> HOLD
+  HOLD --> HOOK[release webhook signed]
+  BATCH[ceap_jobs.score daily] --> GAPS[gaps job] --> ARB
+```
+
+## Components and Interfaces
+
+### `services/internal/model` (tree scorer)
+
+```go
+type Ensemble struct {
+    Trees    []Tree
+    BaseScore float64
+    Features []string
+}
+
+func LoadEnsemble(r io.Reader) (*Ensemble, error)
+func (e *Ensemble) Predict(row map[string]float64) float64
+```
+
+`LoadEnsemble` reads the XGBoost JSON model format that `ceap_jobs.train`
+writes. `Predict` sums leaf values and applies the logistic function.
+
+### `services/cmd/scorer`
+
+The Lambda keeps the ensemble in memory and reloads it when the `CHAMPION`
+pointer version changes, checked at most once per 60 seconds.
+
+```go
+type Checker struct {
+    Registry model.Registry
+    Loader   ArtifactLoader
+    Holds    hold.Deps
+    Budgets  arbiter.BudgetStore
+    Programs program.Reader
+}
+
+func (c *Checker) checkPayment(ctx context.Context, programID string, p Payment) (Decision, error)
+func buildFraudFeatures(p Payment) map[string]float64
+```
+
+### Route `POST /programs/{id}/check`
+
+This route is new in this milestone. It is defined in `api/openapi.yaml`
+and routed to `cmd/scorer`, not to `cmd/api`.
+
+```json
+{ "transactionId": "T-000184", "nameOrig": "C-55120", "type": "TRANSFER",
+  "amount": 181000.0, "oldbalanceOrg": 181000.0, "newbalanceOrig": 0.0,
+  "oldbalanceDest": 0.0, "newbalanceDest": 0.0, "step": 1 }
+```
+
+```json
+{ "decision": "hold", "score": 0.94, "modelVersion": 2,
+  "actionId": "A-7f3c", "reason": "score_above_threshold" }
+```
+
+`reason` is one of `score_above_threshold`, `score_below_threshold`,
+`holdout`, `program_not_approved`, `hold_budget_exhausted`,
+`scoring_error`.
+
+### `services/internal/executor/hold`
+
+```go
+func ExecuteHold(ctx context.Context, deps Deps, a store.Action) (store.Action, error)
+func ReleaseHold(ctx context.Context, deps Deps, actionID string) (store.Action, error)
+func signPayload(secret []byte, ts int64, body []byte) string
+```
+
+`cmd/executor` dispatches kind `hold` to `ExecuteHold`, as it does `ask` to
+`ExecuteAsk`. `ReleaseHold` reads the Result item first and fails with
+`ErrNoResult` when none exists. `signPayload` uses the milestone 7
+`signWebhook` format. The release webhook URL and secret ARN live in the
+`EXECUTOR#hold` item. Hold status moves `allowed -> held`, then
+`held -> released | kept`.
+
+### `services/internal/arbiter`
+
+```go
+func orderAsks(asks []Pending) []Pending
+func admitAsk(ctx context.Context, s BudgetStore, day string, a Pending, sent []Pending) (Decision, *Pending, error)
+func holdKey(p program.Program) BudgetKey
+```
+
+Holds reserve `BUDGET#<program>#holds` through the milestone 7
+`BudgetStore.Reserve`. `admitAsk` returns the lowest-priority unsent ask it
+drops, if any, and that ask moves to `deferred`.
+
+### `services/internal/result`
+
+`CaptureResult` from milestone 7 accepts `kind: answer` with
+`answer: confirm | deny` for hold actions, through the answer token link.
+The timeout timer invokes `cmd/executor` directly with a timeout event, and
+`CaptureResult` stores `kind: timeout` with `source: executor`. The
+conditional write on the Result item makes a second result return 409.
+
+### `jobs/src/ceap_jobs/score` and `programs/fraud-check`
+
+`score_gaps` from milestone 10 runs for `fraud-check`. `gaps.sql` builds
+`transaction_id` as a SHA-256 of `step`, the origin account and `amount`,
+because PaySim has no id column. It selects payments of the day with
+`score >= :min_score` and no online decision.
+
+```yaml
+program: fraud-check
+dataset: paysim
+subject: transaction_id
+gaps: gaps.sql
+actions:
+  - kind: hold
+    min_score: 0.8
+    max_hold_hours: 24
+    on_timeout: keep_held
+    on_error: allow
+  - kind: ask
+    who: account_holder
+    channel: push
+rank: { model: fraud-risk, label: is_fraud, features: features.sql }
+arbitration: { priority: 90, budget: { asks_per_person_per_day: 3, holds_per_day: 500 } }
+holdout: 0.05
+success: loss_vs_holdout
+```
+
+## Data Models
+
+### DynamoDB
+
+| Item | pk | sk | New fields |
+|---|---|---|---|
+| Action (hold) | `RUN#<runId>` | `ACTION#<actionId>` | kind `hold`, status `held`, `released` or `kept`, score, modelVersion, heldUntil |
+| Result | `RUN#<runId>` | `ACTION#<actionId>#RESULT` | kind (`answer`, `timeout`), answer (`confirm`, `deny`), source (`person`, `executor`), capturedAt |
+| Budget use | `BUDGET#fraud-check#holds` | `DAY#<yyyy-mm-dd>` | used, cap, ttl |
+| Executor config | `PROGRAM#fraud-check` | `EXECUTOR#hold` | releaseWebhook, secretArn |
+
+Online checks use the run id `online-<yyyy-mm-dd>`, one per day. Item keys
+follow milestone 7; only the fields above are new.
+
+### Iceberg
+
+`actions` gains `score double` and `hold_status string`. `outcomes` gains
+`amount double` and `fraud_confirmed boolean` for the fraud program.
+
+### Events
+
+`ActionExecuted` with `kind: hold` and `ResultCaptured` with
+`answer: confirm | deny | timeout`. No new event types.
+
+## Correctness Properties
+
+1. For any sequence of check, result and timer calls, a hold reaches
+   `released` only when a Result item for its action exists.
+   (Requirements 3.3, 8.2)
+2. For any PaySim fixture row, the Go score equals the Python score within
+   0.000001. (Requirements 2.4, 8.3)
+3. For any set of asks to one person on one day, the admitted asks are the
+   highest-priority ones and their count never exceeds the cap.
+   (Requirements 5.1, 5.2)
+4. For any day, holds placed never exceed `holds_per_day`, and holds never
+   change the people budget. (Requirements 5.3, 5.4)
+5. For any action, at most one Result is stored. (Requirements 4.5)
+6. For any large set of payments, the held-out share stays within 1 point
+   of 5%. (Requirements 7.3)
+
+## Error Handling
+
+| Condition | Behaviour | Status or event |
+|---|---|---|
+| Program not approved | allow, no action | 200 `program_not_approved` |
+| No `fraud-risk` champion | apply `on_error` | 200 `scoring_error` |
+| Artifact load fails | keep previous ensemble if loaded, else `on_error` | 200, metric `ScorerLoadFailed` |
+| Request field missing or wrong type | no score | 400 with field name |
+| Hold budget full | allow | 200 `hold_budget_exhausted` |
+| Release webhook fails | retry 3 times with backoff, hold stays `released` in CEAP | `ActionExecuted` with `deliveryFailed: true` |
+| Second result for an action | nothing changes | 409 |
+| Release without a result | refused | `ErrNoResult`, alarm |
+
+## Testing Strategy
+
+- **Go unit:** `LoadEnsemble` and `Predict` on a small model,
+  `buildFraudFeatures`, `checkPayment` for every `reason`, `ExecuteHold`,
+  `ReleaseHold`, `signPayload`, `orderAsks`, `admitAsk`, `holdKey`, and
+  the result handler for confirm, deny, timeout and 409.
+- **Go property (`rapid`):** random sequences of check, result and timer
+  calls never release a hold without a result; admitted asks never exceed
+  the cap and keep priority order.
+- **Parity:** a Python test writes a golden file of scores for the PaySim
+  fixture with `xgboost`; the Go test reads it and compares.
+- **Python unit:** `gaps.sql` on the PaySim fixture with `local[2]`, and the
+  readout loss and friction query.
+- **CDK assertions:** the scorer Lambda (arm64, 512 MB, read access only to
+  the artifacts prefix and the state table), its route with the Cognito
+  authorizer, and the timer schedule group; `cdk-nag` clean.
+- **Smoke:** train `fraud-risk` on the fixture, approve the first run, call
+  `check` with a known fraud row, answer `confirm`, and assert `released`.
+- **Faked:** S3, DynamoDB, SNS, Scheduler and the webhook server in unit
+  tests.

@@ -1,0 +1,215 @@
+# Design Document: Learn from results
+
+## Overview
+
+This milestone adds generic model training and creates the
+`ceap-<stage>-ml` stack. A program declares a `rank` block. A weekly Step
+Functions workflow in that stack builds
+point-in-time features in Glue, trains XGBoost in SageMaker, evaluates the
+candidate against the champion at the same action budget, and writes the
+result to the model registry in DynamoDB. A daily Glue job scores gaps with
+the champion. The chooser and the readout read those scores. The first user
+is the review request program with the `response-propensity` model.
+
+Promotion is decided in the evaluation code, not in the workflow. The
+workflow only moves data and writes the decision.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  SCH[Scheduler weekly] --> SFN[train workflow]
+  API[POST /models/name/train] --> SFN
+  SFN --> FEAT[Glue ceap_jobs.features]
+  FEAT --> FT[(features_program)]
+  SFN --> TRAIN[SageMaker XGBoost ceap_jobs.train]
+  FT --> TRAIN
+  TRAIN --> ART[(artifacts bucket)]
+  TRAIN --> SFN
+  SFN --> DDB[(state table MODEL items)]
+  SFN --> BUS[ModelPromoted on bus]
+  SCH2[Scheduler daily] --> SCORE[Glue ceap_jobs.score]
+  DDB --> SCORE
+  SCORE --> ST[(scores_program)]
+  ST --> GAPS[gaps job]
+  GAPS --> CH[internal/chooser]
+  DDB --> RO[internal/readout]
+```
+
+## Components and Interfaces
+
+### `services/internal/program`
+
+The spec model gains an optional `Rank` field.
+
+```go
+type Rank struct {
+    Model        string  `yaml:"model"`
+    Label        string  `yaml:"label"`
+    Features     string  `yaml:"features"`
+    MinLift      float64 `yaml:"min_lift"`
+    BudgetPerDay int     `yaml:"budget_per_day"`
+}
+
+func validateRank(r *Rank, dir fs.FS, owners ModelOwners) []ValidationError
+```
+
+`ModelOwners` is a small interface over the store that returns the program
+that owns a model name, so the 422 check needs no AWS in tests.
+
+### `services/internal/model`
+
+```go
+type Registry interface {
+    GetChampion(ctx context.Context, name string) (Version, error)
+    ListVersions(ctx context.Context, name string, limit int) ([]Version, error)
+}
+
+func NewRegistry(db store.Client, table string) Registry
+func describeModel(ctx context.Context, r Registry, name string) (ModelView, error)
+```
+
+### `services/internal/api`
+
+`GET /models/{name}` calls `describeModel`. `POST /models/{name}/train`
+starts the workflow through a `WorkflowStarter` interface.
+
+```json
+{ "name": "response-propensity", "program": "review-request",
+  "champion": { "version": 3, "status": "champion",
+    "metrics": { "k": 20, "valueAtBudget": 0.31, "championValue": 0.27,
+      "lift": 0.148, "precisionAtK": 0.31, "auc": 0.71, "replayAuc": 0.78 },
+    "trainedAt": "2026-12-07T03:41:00Z" },
+  "versions": [ { "version": 4, "status": "rejected", "lift": 0.004 } ] }
+```
+
+`POST /models/{name}/train` returns `202 { "executionId": "..." }`.
+
+### `jobs/src/ceap_jobs/features`
+
+```python
+def build_features(spark: SparkSession, program: ProgramSpec, run_day: date) -> DataFrame: ...
+def join_as_of(actions: DataFrame, events: DataFrame, key: str) -> DataFrame: ...
+def attach_labels(features: DataFrame, outcomes: DataFrame, label: str) -> DataFrame: ...
+```
+
+### `jobs/src/ceap_jobs/train`
+
+SageMaker entry point. It reads features from S3, trains, evaluates and
+writes `model.json` and `metrics.json`.
+
+```python
+def split_by_time(rows: pd.DataFrame, validation_days: int) -> tuple[pd.DataFrame, pd.DataFrame]: ...
+def value_at_budget(scores: pd.Series, labels: pd.Series, k: int) -> float: ...
+def evaluate_candidate(candidate: pd.Series, champion: pd.Series, labels: pd.Series, k: int) -> Metrics: ...
+def decide_promotion(metrics: Metrics, min_lift: float) -> Decision: ...
+```
+
+### `jobs/src/ceap_jobs/score`
+
+```python
+def score_gaps(spark: SparkSession, program: ProgramSpec, champion: ChampionRef, run_day: date) -> DataFrame: ...
+```
+
+### `services/internal/chooser` and `services/internal/readout`
+
+The chooser keeps the milestone 7 signatures. When a gap has a `score`,
+`expectedValue` uses it as the chance of success in place of the rule
+estimate, and `rankGaps` orders by that value.
+
+```go
+func expectedValue(g gap.Gap, a program.Action, est Estimate) float64
+func rankGaps(gaps []gap.Gap, actions []program.Action) []gap.Ranked
+func successChance(g gap.Gap, est Estimate) float64
+```
+
+The readout adds a `ModelSection` built from the registry and a holdout
+comparison of model order against rule order at the same K.
+
+### `infra` stack `ceap-<stage>-ml` (new)
+
+State machine `ceap-<stage>-train`: GetItem champion, Glue features job,
+SageMaker `createTrainingJob.sync`, read `metrics.json`, DynamoDB
+`TransactWriteItems` for the version, pointer and old champion, EventBridge
+`PutEvents` for `ModelPromoted`. Two Scheduler schedules: weekly training per
+program and daily scoring.
+
+## Data Models
+
+### DynamoDB
+
+| Item | pk | sk | Fields |
+|---|---|---|---|
+| Model version | `MODEL#<name>` | `VERSION#<n>` | program, status (`candidate`, `champion`, `retired`, `rejected`), metrics, artifactUri, featureCutoff, datasetVersions, trainedAt |
+| Champion pointer | `MODEL#<name>` | `CHAMPION` | version, promotedAt |
+
+The `CHAMPION` sort key is new in this milestone.
+
+### Iceberg
+
+`features_<program>`: `subject string`, `action_id string`,
+`action_time timestamp`, `label int`, feature columns, `day date`
+(partition).
+
+`scores_<program>`: `subject string`, `score double`,
+`model_version int`, `scored_at timestamp`, `day date` (partition).
+
+`gaps` gains two nullable columns: `score double`, `model_version int`.
+
+### Event `ModelPromoted`
+
+```json
+{ "source": "ceap", "detail-type": "ModelPromoted",
+  "detail": { "model": "response-propensity", "program": "review-request",
+    "version": 3, "previousVersion": 2, "lift": 0.148 } }
+```
+
+## Correctness Properties
+
+1. For any set of source events and actions, every feature row uses only
+   events with `event_time < action_time`. (Requirements 2.2, 8.2)
+2. For any metrics with lift below `min_lift`, `decide_promotion` returns
+   `rejected` and the champion pointer does not change. (Requirements 5.3,
+   8.3)
+3. For any candidate and champion scores, both are evaluated on the same
+   rows and the same K. (Requirements 4.1)
+4. For any model name, at most one version has status `champion`, and the
+   `CHAMPION` pointer names it. (Requirements 5.2)
+5. For any feature table, no column marked PII in the dataset schema is
+   present. (Requirements 2.5)
+6. For any program without a model champion, the chooser order equals the
+   milestone 7 rule order. (Requirements 1.5, 6.4)
+
+## Error Handling
+
+| Condition | Behaviour | Status or event |
+|---|---|---|
+| Unknown model name | no workflow start | 404 |
+| Model owned by another program | spec rejected | 422 `model_owned_by_other_program` |
+| Fewer than 500 labels | workflow stops, no version | execution fails with `not_enough_labels` |
+| Training job fails or times out | version saved as `rejected` with reason | no `ModelPromoted` |
+| Champion artifact missing at scoring | scoring skipped, rule order used | CloudWatch metric `ScoringSkipped` |
+| Concurrent training for one model | second start refused | 409 `training_in_progress` |
+| Pointer write conflict | transaction cancelled, workflow retries twice | execution fails after retries |
+
+## Testing Strategy
+
+- **Go unit:** table tests for `validateRank`, `describeModel`,
+  `rankGaps`, `expectedValue` and the readout model section. The registry
+  uses a fake `store.Client`; the workflow starter is a fake.
+- **Go property (`rapid`):** at most one champion per model after any
+  sequence of promotions; rule order is kept when no champion exists.
+- **Python unit (`pytest`, `local[2]`):** `join_as_of`, `attach_labels`,
+  `split_by_time`, `value_at_budget`, `evaluate_candidate`, `score_gaps` on
+  the Olist fixture.
+- **Python property (`hypothesis`):** generated events and actions never
+  produce a feature row with a future event; `decide_promotion` never
+  promotes below `min_lift`.
+- **CDK assertions:** the state machine, the SageMaker role with access only
+  to the artifacts bucket and the features prefix, both schedules, and
+  `cdk-nag` clean.
+- **Smoke:** `make smoke STAGE=dev` starts training for
+  `response-propensity` on the Olist fixture and polls
+  `GET /models/response-propensity` until a version appears, at most 20
+  minutes.
+- **Faked:** SageMaker, Glue, Step Functions and DynamoDB in unit tests.

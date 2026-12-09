@@ -49,7 +49,7 @@ A new use case needs a YAML spec and a SQL file, and no new code:
 
 ```yaml
 program: catalog-fill
-gaps: sql/missing_description.sql
+gaps: gaps.sql
 subject: stock_code
 actions:
   - kind: auto_fill

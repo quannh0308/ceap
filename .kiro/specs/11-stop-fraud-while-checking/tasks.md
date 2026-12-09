@@ -1,0 +1,100 @@
+# Implementation Plan: Stop fraud while checking
+
+## Overview
+
+Add the fraud check program, a pure-Go tree scorer, the online check route,
+the Hold executor and the arbiter priority rules. Then wire the batch path
+and the loss readout. Each task is one commit with its tests.
+
+## Tasks
+
+- [ ] 1. Add the fraud check program
+  - [ ] 1.1 Add `programs/fraud-check/program.yaml`, `gaps.sql` and
+    `features.sql` on dataset `paysim`
+  - [ ] 1.2 Add the `hold` action fields and their 422 checks to
+    `internal/program`
+  - [ ] 1.3 Table tests for valid and invalid hold settings
+  - _Requirements: 1.1, 1.2, 1.3, 1.4_
+
+- [ ] 2. Add the tree scorer to `internal/model`
+  - [ ] 2.1 Add `LoadEnsemble` for the XGBoost JSON format and `Predict`
+  - [ ] 2.2 Unit tests on a two-tree model
+  - [ ] 2.3 Add a Python test that writes a golden score file for the
+    PaySim fixture, and a Go parity test that reads it
+  - _Requirements: 2.2, 2.4, 8.3_
+
+- [ ] 3. Add the Hold executor
+  - [ ] 3.1 Add `ExecuteHold` and `ReleaseHold` in `internal/executor/hold`
+    with `ErrNoResult`, and the `hold` dispatch in `cmd/executor`
+  - [ ] 3.2 Add `signPayload` and the release webhook call with 3 retries
+  - [ ] 3.3 Unit tests with fake DynamoDB and a fake webhook server
+  - [ ] 3.4 `rapid` property test: a hold is never released without a
+    result
+  - _Requirements: 3.1, 3.3, 3.4, 8.2_
+
+- [ ] 4. Checkpoint: make check green
+
+- [ ] 5. Add priority rules and the hold budget to `internal/arbiter`
+  - [ ] 5.1 Add `orderAsks` and `admitAsk` with drop of the lowest-priority
+    unsent ask
+  - [ ] 5.2 Add `holdKey` on `BUDGET#<program>#holds` through
+    `BudgetStore.Reserve`
+  - [ ] 5.3 Table tests; `rapid` property test that admitted asks never
+    exceed the cap and keep priority order
+  - _Requirements: 5.1, 5.2, 5.3, 5.4_
+
+- [ ] 6. Add the online check in `cmd/scorer`
+  - [ ] 6.1 Add `POST /programs/{id}/check` to `api/openapi.yaml` and
+    regenerate
+  - [ ] 6.2 Add `Checker.checkPayment` and `buildFraudFeatures`, with the
+    60-second champion reload
+  - [ ] 6.3 Return every `reason` value, and apply `on_error` on failure
+  - [ ] 6.4 Unit tests for each reason with fakes
+  - _Requirements: 2.1, 2.2, 2.5, 2.6, 3.1, 3.2_
+
+- [ ] 7. Ask the account holder and capture results
+  - [ ] 7.1 Send one Ask through the Ask executor when a hold is written
+  - [ ] 7.2 Accept `confirm`, `deny` and `timeout` in `CaptureResult`, with
+    a conditional write that returns 409 on a second result
+  - [ ] 7.3 Create a one-time Scheduler timer at `max_hold_hours` that
+    invokes `cmd/executor` with a timeout event
+  - [ ] 7.4 Unit tests for each answer and the 409
+  - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
+
+- [ ] 8. Checkpoint: make check green
+
+- [ ] 9. Add the batch path
+  - [ ] 9.1 Run `score_gaps` for `fraud-check` and skip payments with an
+    online decision
+  - [ ] 9.2 Send batch holds through arbitration and execution
+  - [ ] 9.3 Unit tests on the PaySim fixture with `local[2]` Spark
+  - _Requirements: 6.1, 6.2, 6.3_
+
+- [ ] 10. Add loss and friction to the readout
+  - [ ] 10.1 Add treated and held-out loss and friction per 1,000 payments
+    to `internal/readout`
+  - [ ] 10.2 Add the counts of released, kept and timed-out holds
+  - [ ] 10.3 Unit tests; extend the holdout share property test to 5%
+  - _Requirements: 7.1, 7.2, 7.3_
+
+- [ ] 11. Add the scorer to the control stack
+  - [ ] 11.1 Add the scorer Lambda, its route with the Cognito authorizer,
+    and the timer schedule group to `ceap-<stage>-control`
+  - [ ] 11.2 CDK assertion tests and `cdk-nag`
+  - _Requirements: 2.3, 8.6_
+
+- [ ] 12. Final checkpoint
+  - [ ] 12.1 `make check` green with coverage at or above 80%
+  - [ ] 12.2 Add the fraud scenario to `make smoke STAGE=dev`, run it, and
+    check p95 latency of `check` is at most 300 ms
+  - [ ] 12.3 Self-review against `code-standards.md`
+  - _Requirements: 2.3, 8.1, 8.4, 8.5, 8.7_
+
+## Notes
+
+- Depends on milestone 10 for the `fraud-risk` model, the registry and
+  `ceap_jobs.score`, on milestone 7 for the Ask executor, people budgets and
+  result capture, and on milestone 8 for the holdout and readout.
+- Online features use only request fields. Payment history features are a
+  later change.
+- Milestone 13 shows holds and their status in the GUI results page.
