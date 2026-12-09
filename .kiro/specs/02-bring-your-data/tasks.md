@@ -63,7 +63,7 @@ profile.
   - [x] 7.4 Write jest assertion tests and keep `cdk-nag` clean
   - _Requirements: 2.1, 2.6, 3.1, 3.4, 6.4_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Upload from the CLI
   - [ ] 9.1 Add `ceap dataset upload` and `ceap dataset show` to
