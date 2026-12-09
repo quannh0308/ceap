@@ -125,11 +125,10 @@ docs/       design docs and figures
 
 ![Milestones](docs/figures/fig5_timeline.png)
 
-M0 skeleton, M1 lake and specs, M2 Ask and Auto-fill (catalog fill and
-review request), then the training workflow, the fraud check program with
-Hold, and the GUI with MCP tools. Two
-gates: the flow must run end to end, and a model must beat the rule before
-it is used.
+13 milestones, each a feature with its own Kiro spec in
+[.kiro/specs](.kiro/specs). Milestones 1-8 build the core loop for Auto-fill
+and Ask (Gate A). Milestones 9-13 add agents, models, fraud holds, data fixes
+and the full GUI. See the [implementation plan](docs/04-implementation-plan.md).
 
 ## Docs
 
@@ -137,6 +136,8 @@ it is used.
   and the trade-offs.
 - [High-level design](docs/02-hld.md): architecture, program spec, data
   model, datasets, model training, API and MCP, tech stack and plan.
+- [Implementation plan](docs/04-implementation-plan.md): 13 milestones,
+  gates, effort and the test plan per milestone.
 - [Customer journey](docs/03-customer-journey.md): how a new customer goes
   from deploy to a first preview and a first result, from the GUI, the API
   or an AI agent.

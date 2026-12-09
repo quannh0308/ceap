@@ -136,27 +136,39 @@ def training():
 
 
 def timeline():
-    ms = [
-        ("M0 Skeleton", "CDK deploy, CI, fixtures, data download", "3-4 days", None),
-        ("M1 Lake + specs", "Iceberg tables, program spec, profiles", "4-5 days", None),
-        ("M2 Ask + Auto-fill", "review request and catalog fill", "7-9 days", None),
-        ("Gate A", "flow runs end to end, holdout readout", "", "GATE"),
-        ("M3 Training", "trainer workflow, propensity model", "3-5 days", None),
-        ("M4 Fraud check", "Hold + Ask on PaySim, online scorer", "4-6 days", None),
-        ("Gate B", "model beats rules at the same budget", "", "GATE"),
-        ("M5 GUI + MCP", "review screen, MCP tools, demo video", "5-6 days", None),
+    rows_def = [
+        ("Core loop", [
+            ("1 Deploy an empty CEAP", "repo, CI, base stacks, sign-in", "2-3 days", None),
+            ("2 Bring your data", "upload, Iceberg, profiles", "2-3 days", None),
+            ("3 Understand the data", "keys, time, PII, LLM notes", "2 days", None),
+            ("4 Describe a goal", "program YAML, draft from words", "2 days", None),
+            ("5 See the gaps", "gap SQL, dry run, first GUI page", "3 days", None),
+            ("6 Fill gaps automatically", "Auto-fill, masked accuracy", "2-3 days", None),
+            ("7 Ask the right person", "Ask, budgets, results", "3-4 days", None),
+            ("8 Prove it worked", "holdout, readouts", "2-3 days", None),
+            ("Gate A", "catalog fill and review request show a readout", "", "GATE"),
+        ]),
+        ("Expand", [
+            ("9 Let agents help", "read-only MCP tools", "1-2 days", None),
+            ("10 Learn from results", "training workflow, model", "3-4 days", None),
+            ("Gate B", "model beats rule at the same budget", "", "GATE"),
+            ("11 Stop fraud while checking", "Hold, fraud program, scorer", "3 days", None),
+            ("12 Fix broken data", "Fix, Route, MCP client", "2-3 days", None),
+            ("13 Run it from the GUI", "full GUI, MCP write tools", "3-4 days", None),
+        ]),
     ]
-    parts, n = [], -1
-    for i, (t, s, e, b) in enumerate(ms):
-        n += 0 if b else 1
-        parts.append(card(t, s, glyph="gate" if b else "num", num=None if b else n, color="amber" if b else "blue",
-                          badge=b, load=("none", e) if e else None))
-        if i < len(ms) - 1:
-            parts.append(arrow())
-    body = row("Plan", *parts) + legend([("GATE", "go on only if this passes"),
-                                         (None, "Effort = focused build days with AI help, review time included. Total about 26-35 days.")])
-    render("fig5_timeline", "Milestones and gates", body)
-
+    body = ""
+    for label, ms in rows_def:
+        parts = []
+        for i, (t, s, e, b) in enumerate(ms):
+            parts.append(card(t, s, glyph="gate" if b else "check", color="amber" if b else "blue",
+                              badge=b, load=("none", e) if e else None))
+            if i < len(ms) - 1:
+                parts.append(arrow())
+        body += row(label, *parts)
+    body += legend([("GATE", "go on only if this passes"),
+                    (None, "Effort = focused build days with AI help, tests included. Total about 30-39 days.")])
+    render("fig5_timeline", "Implementation plan: 13 milestones, 2 gates", body)
 
 def journey():
     stages = [

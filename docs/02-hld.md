@@ -143,19 +143,9 @@ ceap/
 
 ![Milestones](figures/fig5_timeline.png)
 
-**Total: 26-35 focused days**, review time included. Waiting time is not
-counted.
-
-| Milestone | Exit criteria | Days |
-|---|---|---|
-| M0 Skeleton | `cdk deploy` to a fresh account, CI green, fixtures and `make data` | 3-4 |
-| M1 Lake and specs | Iceberg tables, program spec loader, Athena profiles | 4-5 |
-| M2 Ask and Auto-fill | catalog fill and review request run the full flow, with readouts | 7-9 |
-| Gate A | the flow runs end to end and gives a readout | |
-| M3 Training | trainer workflow, response model registered | 3-5 |
-| M4 Fraud check | Hold then Ask on PaySim, arbitration across 3 programs, Go online scorer | 4-6 |
-| Gate B | the model beats the rule at the same action budget | |
-| M5 GUI and MCP | review screen, MCP tools, 3-minute demo video | 5-6 |
+**Total: about 30-39 focused days**, tests included, in 13 milestones with
+2 gates. The milestones, their dependencies and the test plan are in doc 04,
+implementation plan, and each milestone has its spec in `.kiro/specs/`.
 
 **Risks:**
 
