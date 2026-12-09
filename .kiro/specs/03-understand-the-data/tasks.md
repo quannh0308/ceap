@@ -44,17 +44,18 @@ call in the smoke scenario.
   - [x] 6.1 Write `MergeProposal` and `ReuseSchema`, with table tests for
     rule overrides, the PII union and changed columns
   - [x] 6.2 Add `GetDatasetVersion`, `PutSchema` and the Athena
-    `RowSampler` to `services/internal/store`, with fake-client tests
+    `RowSampler` (in `services/internal/dataset`, beside the profile reader),
+    with fake-client tests
   - [x] 6.3 Write `ProposeSchema`, with tests that raw rows never reach the
     repository or the logger
   - _Requirements: 2.3, 2.4, 4.2, 4.3, 4.5, 7.1, 7.2_
 
-- [ ] 7. Run the proposer after ingest
-  - [ ] 7.1 Add `services/cmd/proposer` and the Lambda
+- [x] 7. Run the proposer after ingest
+  - [x] 7.1 Add `services/cmd/proposer` and the Lambda
     `ceap-<stage>-proposer` to the control stack
-  - [ ] 7.2 Add the `ProposeSchema` state and its catch to
+  - [x] 7.2 Add the `ProposeSchema` state and its catch to
     `ceap-<stage>-ingest`, and `bedrockModelId` to the stage config
-  - [ ] 7.3 Jest assertion tests for the Lambda, its IAM scope and the new
+  - [x] 7.3 Jest assertion tests for the Lambda, its IAM scope and the new
     state; keep `cdk-nag` clean
   - _Requirements: 1.1, 4.1, 8.4_
 

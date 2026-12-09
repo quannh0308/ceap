@@ -3,6 +3,7 @@ import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as kms from 'aws-cdk-lib/aws-kms';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
@@ -25,6 +26,7 @@ export const FAILURE_REASON = [
   " $message := $glue ? $string($glue) : ($states.input.Error & ($cause = '' ? '' : ': ' & $cause));",
   ' $substring($message, 0, 1000)) %}',
 ].join('');
+export const SCHEMA_FAILURE_REASON = "{% 'the schema proposal failed: ' & $states.input.Error %}";
 
 export interface IngestWorkflowProps {
   config: StageConfig;
@@ -34,6 +36,7 @@ export interface IngestWorkflowProps {
   artifacts: s3.IBucket;
   ingestJobName: string;
   profileJobName: string;
+  proposer: lambda.IFunction;
   removalPolicy: RemovalPolicy;
 }
 
@@ -61,7 +64,7 @@ export class IngestWorkflow extends Construct {
     Validations.of(this.stateMachine.role).acknowledge({
       id: 'AwsSolutions-IAM5',
       reason:
-        'CDK grants KMS key actions with wildcards on the stage key only, X-Ray and log delivery need *, and the summary read is limited to the ingest/ prefix.',
+        'CDK grants KMS key actions with wildcards on the stage key only, X-Ray and log delivery need *, the summary read is limited to the ingest/ prefix, and the proposer invoke covers its versions.',
     });
     this.rule = new events.Rule(this, 'UploadRule', {
       ruleName: `ceap-${config.stage}-upload`,
@@ -75,6 +78,7 @@ export class IngestWorkflow extends Construct {
   }
 
   private buildDefinition(props: IngestWorkflowProps): sfn.IChainable {
+    const ready = new sfn.Succeed(this, 'Ready');
     const failed = this.markStatus(props, 'RecordFailure', 'FAILED', { reason: FAILURE_REASON });
     failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: '{% $states.input.Error %}' }));
     const catchInto = (task: sfn.TaskStateBase): sfn.TaskStateBase =>
@@ -90,7 +94,36 @@ export class IngestWorkflow extends Construct {
       .next(catchInto(this.runJob(props.profileJobName, 'RunProfile', { '--summary_uri': buildSummaryUri(props.artifacts) })))
       .next(catchInto(this.readSummary(props)))
       .next(catchInto(this.markStatus(props, 'MarkReady', 'READY', READY_COUNTS)))
-      .next(new sfn.Succeed(this, 'Ready'));
+      .next(this.proposeSchema(props, ready))
+      .next(ready);
+  }
+
+  private proposeSchema(props: IngestWorkflowProps, ready: sfn.IChainable): sfn.TaskStateBase {
+    const propose = tasks.LambdaInvoke.jsonata(this, 'ProposeSchema', {
+      lambdaFunction: props.proposer,
+      payload: sfn.TaskInput.fromObject({ datasetId: '{% $id %}', version: '{% $version %}' }),
+      taskTimeout: sfn.Timeout.duration(Duration.seconds(90)),
+    });
+    const record = tasks.CallAwsService.jsonata(this, 'RecordSchemaFailure', {
+      service: 'dynamodb',
+      action: 'updateItem',
+      iamResources: [props.table.tableArn],
+      iamAction: 'dynamodb:UpdateItem',
+      parameters: {
+        TableName: props.table.tableName,
+        Key: ITEM_KEY,
+        UpdateExpression: 'SET schemaStatus = :ss, #schema = :sc',
+        ConditionExpression: '#s = :ready',
+        ExpressionAttributeNames: { '#s': 'status', '#schema': 'schema' },
+        ExpressionAttributeValues: {
+          ':ss': { S: 'NEEDS_INPUT' },
+          ':ready': { S: 'READY' },
+          ':sc': { M: { source: { S: 'rules' }, reasons: { L: [{ S: SCHEMA_FAILURE_REASON }] } } },
+        },
+      },
+    });
+    record.next(ready);
+    return propose.addCatch(record, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
   }
 
   private parseUpload(): sfn.Pass {

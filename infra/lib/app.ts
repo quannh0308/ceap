@@ -7,6 +7,7 @@ import { FoundationStack } from './foundation-stack';
 import { loadStageConfig } from './stage-config';
 
 export const DEFAULT_API_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'api');
+export const DEFAULT_PROPOSER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'proposer');
 
 export function buildApp(app: App): App {
   const config = loadStageConfig(app);
@@ -27,6 +28,7 @@ export function buildApp(app: App): App {
     userPool: foundation.userPool,
     userPoolClient: foundation.userPoolClient,
     apiCode: lambda.Code.fromAsset(app.node.tryGetContext('apiAsset') ?? DEFAULT_API_ASSET),
+    proposerCode: lambda.Code.fromAsset(app.node.tryGetContext('proposerAsset') ?? DEFAULT_PROPOSER_ASSET),
     version: app.node.tryGetContext('version') ?? 'dev',
     landing: foundation.landing,
     artifacts: foundation.artifacts,

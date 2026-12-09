@@ -16,6 +16,7 @@ export const testConfig: StageConfig = {
   alarmEmail: 'ops@example.com',
   monthlyBudgetUsd: 20,
   removal: 'destroy',
+  bedrockModelId: 'anthropic.claude-3-haiku-20240307-v1:0',
 };
 
 export const env = { account: testConfig.account, region: testConfig.region };
@@ -59,6 +60,7 @@ export function buildStacks(app: App): Stacks {
     userPool: foundation.userPool,
     userPoolClient: foundation.userPoolClient,
     apiCode: lambda.Code.fromAsset(fakeApiAsset()),
+    proposerCode: lambda.Code.fromAsset(fakeApiAsset()),
     version: 'abc1234',
     landing: foundation.landing,
     artifacts: foundation.artifacts,

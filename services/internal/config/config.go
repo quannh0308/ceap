@@ -20,6 +20,8 @@ type Config struct {
 	LandingBucket string
 	Workgroup     string
 	TableCatalog  string
+
+	BedrockModelID string
 }
 
 func ValidateStage(name string) error {
@@ -29,20 +31,26 @@ func ValidateStage(name string) error {
 	return nil
 }
 
-func LoadConfig(getenv func(string) string) (Config, error) {
+func readEnv(getenv func(string) string, keys ...string) (map[string]string, error) {
 	values := map[string]string{}
-	for _, key := range []string{
-		"CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_VERSION",
-		"CEAP_LANDING_BUCKET", "CEAP_ATHENA_WORKGROUP", "CEAP_TABLE_CATALOG",
-	} {
+	for _, key := range keys {
 		value := getenv(key)
 		if value == "" {
-			return Config{}, fmt.Errorf("load config: %s is empty", key)
+			return nil, fmt.Errorf("load config: %s is empty", key)
 		}
 		values[key] = value
 	}
 	if err := ValidateStage(values["CEAP_STAGE"]); err != nil {
-		return Config{}, fmt.Errorf("load config: %w", err)
+		return nil, fmt.Errorf("load config: %w", err)
+	}
+	return values, nil
+}
+
+func LoadConfig(getenv func(string) string) (Config, error) {
+	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_VERSION",
+		"CEAP_LANDING_BUCKET", "CEAP_ATHENA_WORKGROUP", "CEAP_TABLE_CATALOG")
+	if err != nil {
+		return Config{}, err
 	}
 	return Config{
 		Stage:     values["CEAP_STAGE"],
@@ -53,5 +61,20 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		LandingBucket: values["CEAP_LANDING_BUCKET"],
 		Workgroup:     values["CEAP_ATHENA_WORKGROUP"],
 		TableCatalog:  values["CEAP_TABLE_CATALOG"],
+	}, nil
+}
+
+func LoadProposerConfig(getenv func(string) string) (Config, error) {
+	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_ATHENA_WORKGROUP",
+		"CEAP_TABLE_CATALOG", "CEAP_BEDROCK_MODEL_ID")
+	if err != nil {
+		return Config{}, err
+	}
+	return Config{
+		Stage:          values["CEAP_STAGE"],
+		TableName:      values["CEAP_TABLE_NAME"],
+		Workgroup:      values["CEAP_ATHENA_WORKGROUP"],
+		TableCatalog:   values["CEAP_TABLE_CATALOG"],
+		BedrockModelID: values["CEAP_BEDROCK_MODEL_ID"],
 	}, nil
 }

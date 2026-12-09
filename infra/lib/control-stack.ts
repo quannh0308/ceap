@@ -12,7 +12,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
-import { buildApiStatements } from './api-access';
+import { buildApiStatements, buildProposerStatements } from './api-access';
 import { pickRemovalPolicy } from './foundation-stack';
 import { IngestWorkflow } from './ingest-workflow';
 import { StageConfig } from './stage-config';
@@ -30,6 +30,7 @@ export interface ControlStackProps extends StackProps {
   userPool: cognito.IUserPool;
   userPoolClient: cognito.IUserPoolClient;
   apiCode: lambda.Code;
+  proposerCode: lambda.Code;
   version: string;
   landing: s3.IBucket;
   artifacts: s3.IBucket;
@@ -45,6 +46,7 @@ export class ControlStack extends Stack {
   readonly bus: events.IEventBus;
   readonly api: apigw.HttpApi;
   readonly ingest: IngestWorkflow;
+  readonly proposer: lambda.Function;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
@@ -61,9 +63,11 @@ export class ControlStack extends Stack {
     this.bus = new events.EventBus(this, 'Bus', { eventBusName: `ceap-${config.stage}` });
     const handler = this.createApiFunction(props);
     this.api = this.createHttpApi(props, handler);
+    this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', {
       ...props,
       table: this.table,
+      proposer: this.proposer,
       removalPolicy: pickRemovalPolicy(config),
     });
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
@@ -106,10 +110,9 @@ export class ControlStack extends Stack {
     });
   }
 
-  private createApiRole(props: ControlStackProps, name: string, logGroup: logs.ILogGroup): iam.Role {
-    const { config } = props;
-    const role = new iam.Role(this, 'ApiRole', {
-      roleName: `${name}-${config.region}`,
+  private createRole(id: string, name: string, logGroup: logs.ILogGroup, statements: iam.PolicyStatement[]): iam.Role {
+    const role = new iam.Role(this, id, {
+      roleName: `${name}-${this.region}`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
     });
     role.addToPolicy(
@@ -118,7 +121,7 @@ export class ControlStack extends Stack {
         resources: [logGroup.logGroupArn],
       }),
     );
-    for (const statement of buildApiStatements({ ...props, table: this.table })) {
+    for (const statement of statements) {
       role.addToPolicy(statement);
     }
     Validations.of(role).acknowledge({
@@ -126,6 +129,35 @@ export class ControlStack extends Stack {
       reason: 'Wildcards are limited to the uploads/ and athena/ prefixes, the stage table catalog and the stage table bucket tables.',
     });
     return role;
+  }
+
+  private createApiRole(props: ControlStackProps, name: string, logGroup: logs.ILogGroup): iam.Role {
+    return this.createRole('ApiRole', name, logGroup, buildApiStatements({ ...props, table: this.table }));
+  }
+
+  private createProposerFunction(props: ControlStackProps): lambda.Function {
+    const { config } = props;
+    const name = `ceap-${config.stage}-proposer`;
+    const logGroup = this.createLogGroup('ProposerLogs', `/aws/lambda/${name}`, config);
+    const statements = buildProposerStatements({ ...props, table: this.table });
+    return new lambda.Function(this, 'Proposer', {
+      functionName: name,
+      runtime: lambda.Runtime.PROVIDED_AL2023,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'bootstrap',
+      code: props.proposerCode,
+      memorySize: 256,
+      timeout: Duration.seconds(60),
+      role: this.createRole('ProposerRole', name, logGroup, statements),
+      logGroup,
+      environment: {
+        CEAP_STAGE: config.stage,
+        CEAP_TABLE_NAME: this.table.tableName,
+        CEAP_ATHENA_WORKGROUP: props.workgroup,
+        CEAP_TABLE_CATALOG: props.tableCatalog,
+        CEAP_BEDROCK_MODEL_ID: config.bedrockModelId,
+      },
+    });
   }
 
   private createHttpApi(props: ControlStackProps, handler: lambda.IFunction): apigw.HttpApi {

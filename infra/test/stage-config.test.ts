@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { App } from 'aws-cdk-lib';
-import { DEFAULT_BUDGET_USD, loadStageConfig, parseStageConfig, validateStage } from '../lib/stage-config';
+import { DEFAULT_BEDROCK_MODEL_ID, DEFAULT_BUDGET_USD, loadStageConfig, parseStageConfig, validateStage } from '../lib/stage-config';
 
 const base = { account: '123456789012', region: 'eu-west-1', alarmEmail: 'ops@example.com' };
 
@@ -21,11 +21,13 @@ describe('parseStageConfig', () => {
     const config = parseStageConfig('dev', base);
     expect(config.monthlyBudgetUsd).toBe(DEFAULT_BUDGET_USD);
     expect(config.removal).toBe('retain');
+    expect(config.bedrockModelId).toBe(DEFAULT_BEDROCK_MODEL_ID);
   });
 
   test('reads every field', () => {
-    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy' });
-    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy' });
+    const model = 'anthropic.claude-3-5-haiku-20241022-v1:0';
+    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model });
+    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model });
   });
 
   test.each([
@@ -34,6 +36,7 @@ describe('parseStageConfig', () => {
     ['alarmEmail', { ...base, alarmEmail: 'nobody' }],
     ['monthlyBudgetUsd', { ...base, monthlyBudgetUsd: 0 }],
     ['removal', { ...base, removal: 'keep' }],
+    ['bedrockModelId', { ...base, bedrockModelId: 'claude' }],
   ])('rejects a bad %s', (key, raw) => {
     expect(() => parseStageConfig('dev', raw)).toThrow(key);
   });

@@ -16,22 +16,13 @@ export interface ApiAccessProps {
   tableBucketArn: string;
 }
 
-export function buildApiStatements(props: ApiAccessProps): iam.PolicyStatement[] {
-  const { config } = props;
-  const arn = (service: string, resource: string) => `arn:aws:${service}:${config.region}:${config.account}:${resource}`;
+function buildArn(config: StageConfig, service: string, resource: string): string {
+  return `arn:aws:${service}:${config.region}:${config.account}:${resource}`;
+}
+
+export function buildQueryStatements(props: ApiAccessProps): iam.PolicyStatement[] {
+  const arn = (service: string, resource: string) => buildArn(props.config, service, resource);
   return [
-    new iam.PolicyStatement({
-      actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'],
-      resources: [props.table.tableArn],
-    }),
-    new iam.PolicyStatement({
-      actions: ['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey'],
-      resources: [props.key.keyArn],
-    }),
-    new iam.PolicyStatement({
-      actions: ['s3:PutObject'],
-      resources: [props.landing.arnForObjects(`${UPLOADS_PREFIX}*`)],
-    }),
     new iam.PolicyStatement({
       actions: ['athena:StartQueryExecution', 'athena:GetQueryExecution', 'athena:GetQueryResults'],
       resources: [arn('athena', `workgroup/${props.workgroup}`)],
@@ -54,5 +45,43 @@ export function buildApiStatements(props: ApiAccessProps): iam.PolicyStatement[]
       actions: ['s3tables:GetTableMetadataLocation', 's3tables:GetTableData'],
       resources: [`${props.tableBucketArn}/table/*`],
     }),
+  ];
+}
+
+function buildKeyStatement(props: ApiAccessProps): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    actions: ['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey'],
+    resources: [props.key.keyArn],
+  });
+}
+
+export function buildApiStatements(props: ApiAccessProps): iam.PolicyStatement[] {
+  return [
+    new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+      resources: [props.table.tableArn],
+    }),
+    buildKeyStatement(props),
+    new iam.PolicyStatement({
+      actions: ['s3:PutObject'],
+      resources: [props.landing.arnForObjects(`${UPLOADS_PREFIX}*`)],
+    }),
+    ...buildQueryStatements(props),
+  ];
+}
+
+export function buildModelArn(config: StageConfig): string {
+  return `arn:aws:bedrock:${config.region}::foundation-model/${config.bedrockModelId}`;
+}
+
+export function buildProposerStatements(props: ApiAccessProps): iam.PolicyStatement[] {
+  return [
+    new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
+      resources: [props.table.tableArn],
+    }),
+    buildKeyStatement(props),
+    new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config)] }),
+    ...buildQueryStatements(props),
   ];
 }

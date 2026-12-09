@@ -27,6 +27,8 @@ check: test-go test-py test-infra test-make
 build-lambdas:
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/api/bootstrap ./cmd/api
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/proposer/bootstrap ./cmd/proposer
 
 generate:
 	cd services/internal/api/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml

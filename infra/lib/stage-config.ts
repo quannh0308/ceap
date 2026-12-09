@@ -4,6 +4,8 @@ import { App } from 'aws-cdk-lib';
 
 export const STAGE_RULE = /^[a-z][a-z0-9]{1,7}$/;
 export const DEFAULT_BUDGET_USD = 20;
+export const DEFAULT_BEDROCK_MODEL_ID = 'anthropic.claude-3-haiku-20240307-v1:0';
+const MODEL_ID_RULE = /^[a-z0-9-]+\.[A-Za-z0-9.:-]+$/;
 
 export interface StageConfig {
   stage: string;
@@ -12,6 +14,7 @@ export interface StageConfig {
   alarmEmail: string;
   monthlyBudgetUsd: number;
   removal: 'destroy' | 'retain';
+  bedrockModelId: string;
 }
 
 export function validateStage(stage: string | undefined): string {
@@ -45,6 +48,14 @@ function readRemoval(raw: Record<string, unknown>): 'destroy' | 'retain' {
   return value;
 }
 
+function readModelId(raw: Record<string, unknown>): string {
+  const value = raw.bedrockModelId ?? DEFAULT_BEDROCK_MODEL_ID;
+  if (typeof value !== 'string' || !MODEL_ID_RULE.test(value)) {
+    throw new Error(`stage config bedrockModelId must match ${MODEL_ID_RULE.source}`);
+  }
+  return value;
+}
+
 export function parseStageConfig(stage: string, raw: Record<string, unknown>): StageConfig {
   return {
     stage: validateStage(stage),
@@ -53,6 +64,7 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
     alarmEmail: requireText(raw, 'alarmEmail', /^[^@\s]+@[^@\s]+\.[^@\s]+$/),
     monthlyBudgetUsd: readBudget(raw),
     removal: readRemoval(raw),
+    bedrockModelId: readModelId(raw),
   };
 }
 

@@ -188,7 +188,11 @@ the proposed value as the default, and sends the PATCH.
 - Proposer IAM: `bedrock:InvokeModel` on the one model ARN, read and
   conditional update on the state table, Athena and Glue read on namespace
   `ceap`, and read on the table bucket.
-- Stage config `bedrockModelId` is passed as `CEAP_BEDROCK_MODEL_ID`.
+- Stage config `bedrockModelId` (default
+  `anthropic.claude-3-haiku-20240307-v1:0`, an on-demand foundation model, so
+  one model ARN covers the IAM grant) is passed as `CEAP_BEDROCK_MODEL_ID`.
+- The proposer reads `config.LoadProposerConfig`: stage, table, workgroup,
+  table catalog and model id.
 
 ## Data Models
 

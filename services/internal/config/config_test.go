@@ -90,3 +90,29 @@ func TestLoadConfigRejectsBadStage(t *testing.T) {
 		t.Fatalf("LoadConfig error = %v, want ErrInvalidStage", err)
 	}
 }
+
+func TestLoadProposerConfig(t *testing.T) {
+	env := map[string]string{
+		"CEAP_STAGE": "dev", "CEAP_TABLE_NAME": "ceap-dev-state", "CEAP_ATHENA_WORKGROUP": "ceap-dev",
+		"CEAP_TABLE_CATALOG": "s3tablescatalog/ceap-dev-tables", "CEAP_BEDROCK_MODEL_ID": "anthropic.claude-3-haiku-20240307-v1:0",
+	}
+	got, err := LoadProposerConfig(makeGetenv(env))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Config{
+		Stage: "dev", TableName: "ceap-dev-state", Workgroup: "ceap-dev",
+		TableCatalog: "s3tablescatalog/ceap-dev-tables", BedrockModelID: "anthropic.claude-3-haiku-20240307-v1:0",
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Fatalf("config (-want +got):\n%s", diff)
+	}
+	delete(env, "CEAP_BEDROCK_MODEL_ID")
+	if _, err := LoadProposerConfig(makeGetenv(env)); err == nil || !strings.Contains(err.Error(), "CEAP_BEDROCK_MODEL_ID") {
+		t.Fatalf("err = %v", err)
+	}
+	env["CEAP_BEDROCK_MODEL_ID"], env["CEAP_STAGE"] = "m", "Bad"
+	if _, err := LoadProposerConfig(makeGetenv(env)); !errors.Is(err, ErrInvalidStage) {
+		t.Fatalf("err = %v", err)
+	}
+}

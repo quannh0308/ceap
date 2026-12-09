@@ -112,7 +112,17 @@ test('the workflow walks INGESTING, PROFILING and READY in order', () => {
   for (let name: string | undefined = 'ParseUpload'; name; name = definition.States[name].Next) {
     order.push(name);
   }
-  expect(order).toEqual(['ParseUpload', 'MarkIngesting', 'RunIngest', 'MarkProfiling', 'RunProfile', 'ReadSummary', 'MarkReady', 'Ready']);
+  expect(order).toEqual([
+    'ParseUpload',
+    'MarkIngesting',
+    'RunIngest',
+    'MarkProfiling',
+    'RunProfile',
+    'ReadSummary',
+    'MarkReady',
+    'ProposeSchema',
+    'Ready',
+  ]);
 });
 
 test.each(['RunIngest', 'MarkProfiling', 'RunProfile', 'ReadSummary', 'MarkReady'])('%s catches every error into RecordFailure', (name) => {
