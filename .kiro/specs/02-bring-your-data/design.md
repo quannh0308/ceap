@@ -129,6 +129,11 @@ reads `CEAP_LANDING_BUCKET`, `CEAP_ATHENA_WORKGROUP` and
 `CEAP_TABLE_CATALOG` (`s3tablescatalog/<table bucket>`). The CLI
 adds `ceap dataset upload <file> --id <id>`, which polls `GET
 /datasets/{id}` every 10 seconds, and `ceap dataset show <id> [--profile]`.
+`services/internal/client` adds `API` (`RegisterDataset`, `FetchDataset`,
+`FetchDatasetProfile`), `UploadFile` (multipart POST with a fixed
+`Content-Length`, fields first, file last) and `WaitForDataset`, which
+takes a `Clock` so tests run the 15 minute limit without waiting. The
+format comes from the file extension unless `--format` is given.
 
 ### `jobs/src/ceap_jobs/ingest`
 

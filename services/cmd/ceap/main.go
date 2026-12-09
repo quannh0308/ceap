@@ -22,7 +22,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/config"
 )
 
-const usage = "usage: ceap login|health --stage <stage>"
+const usage = "usage: ceap login|health --stage <stage>\n       ceap dataset upload <file> --id <id> --stage <stage>\n       ceap dataset show <id> [--profile] --stage <stage>"
 
 type terminal struct {
 	in  *bufio.Reader
@@ -56,6 +56,9 @@ func run(ctx context.Context, args []string) int {
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
+	}
+	if args[0] == "dataset" {
+		return runDataset(ctx, args[1:])
 	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	stage := fs.String("stage", "", "stage name")
@@ -114,23 +117,28 @@ func login(ctx context.Context, stage string) int {
 	return 0
 }
 
-func health(ctx context.Context, stage string) int {
+func openSession(ctx context.Context, stage string) (client.Endpoint, client.Tokens, error) {
 	dir, err := tokenDir()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+		return client.Endpoint{}, client.Tokens{}, err
 	}
 	tokens, err := client.LoadTokens(dir, stage)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+		return client.Endpoint{}, client.Tokens{}, err
 	}
 	cfg, err := awsconfig.LoadDefaultConfig(ctx)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+		return client.Endpoint{}, client.Tokens{}, fmt.Errorf("load aws config: %w", err)
 	}
 	endpoint, err := client.ResolveEndpoint(ctx, cloudformation.NewFromConfig(cfg), stage)
+	if err != nil {
+		return client.Endpoint{}, client.Tokens{}, err
+	}
+	return endpoint, tokens, nil
+}
+
+func health(ctx context.Context, stage string) int {
+	endpoint, tokens, err := openSession(ctx, stage)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

@@ -65,10 +65,10 @@ profile.
 
 - [x] 8. Checkpoint: make check green
 
-- [ ] 9. Upload from the CLI
-  - [ ] 9.1 Add `ceap dataset upload` and `ceap dataset show` to
+- [x] 9. Upload from the CLI
+  - [x] 9.1 Add `ceap dataset upload` and `ceap dataset show` to
     `services/cmd/ceap` through `services/internal/client`
-  - [ ] 9.2 Test the poll loop with a fake clock: `READY`, `FAILED` and the
+  - [x] 9.2 Test the poll loop with a fake clock: `READY`, `FAILED` and the
     15 minute timeout
   - _Requirements: 4.5_
 
