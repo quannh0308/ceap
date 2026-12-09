@@ -208,6 +208,32 @@ def journey():
     render("fig6_journey", "Onboarding journey: the same 8 stages from the GUI, the API or an agent", body)
 
 
+def entities():
+    body = (
+        row("Define",
+            group("Data", "grey", card("Dataset", "a source, versioned", icon="s3"), arrow(),
+                  card("Column profile", "stats and confirmed roles", glyph="search", color="grey")),
+            arrow("feeds"),
+            group("Intent", "blue", card("Program", "YAML spec, versioned", glyph="doc", color="blue"), arrow(),
+                  stack(card("Action option", "a kind the program allows", glyph="upload", color="blue"),
+                        card("Budget", "caps per day", glyph="gate", color="orange")))) +
+        row("Run",
+            group("Run (a flow, 7 stages)", "purple",
+                  stack(card("Run", "one execution of a program", icon="sfn"),
+                        card("Approval", "a person says yes before execute", glyph="check", color="amber")), arrow(),
+                  card("Gap", "one missing thing on a subject", glyph="search", color="purple"), arrow(),
+                  card("Proposal", "an option scored for a gap", glyph="chart", color="purple"), arrow(),
+                  card("Action", "the chosen proposal, or held out", glyph="upload", color="teal"))) +
+        row("Learn",
+            group("Results", "green", card("Result", "answer, filled value, job status", glyph="doc", color="amber"), arrow(),
+                  card("Outcome", "success metric per gap", glyph="check", color="green"), arrow(),
+                  card("Readout", "lift vs holdout", glyph="chart", color="green")),
+            arrow("trains"),
+            group("Models", "red", card("Model version", "scores proposals once promoted", icon="sagemaker"))) +
+        legend([(None, "Some entities are computed, not stored (Proposal scores, Readout). The doc lists where each one lives.")]))
+    render("fig7_entities", "CEAP entities: define, run, learn", body)
+
+
 if __name__ == "__main__":
     loop()
     architecture()
@@ -215,3 +241,4 @@ if __name__ == "__main__":
     training()
     timeline()
     journey()
+    entities()

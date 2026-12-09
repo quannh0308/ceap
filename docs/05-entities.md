@@ -1,0 +1,128 @@
+# CEAP: entities
+
+**Status:** draft for review, 2026-12-09.
+
+**Summary:** CEAP has 17 entities in three groups: Define (what the
+customer brings and wants), Run (one pass of the flow) and Learn (what came
+back and what it taught). Some entities are flows, such as a Run. Some are
+computed and never stored, such as a Proposal or a Readout. Section 3 says
+where each stored one lives. The shared names are fixed in
+`.kiro/steering/structure.md`.
+
+![CEAP entities](figures/fig7_entities.png)
+
+## 1. Logic entities
+
+A logic entity is a concept the code reasons about. It has a meaning and a
+lifecycle, whether or not it has its own row.
+
+### Define: what the customer brings and wants
+
+| Entity | What it is | Key fields | Example (invented) |
+|---|---|---|---|
+| **Dataset** | one source of customer data, versioned on each load | id, version, source, row count | `orders` v3, 1,067,371 rows |
+| **Column profile** | stats for one column, plus the role the customer confirmed | name, type, null rate, distinct count, role (`key`, `time`, `pii`, `value`), LLM note | `description`: string, 0.4% null, role `value` |
+| **Subject** | the thing a gap is about, named by a key column | dataset, key column, key value | `stock_code` = 85123A |
+| **Program** | one YAML spec: how to find gaps, which actions may close them, budgets, holdout, success | id, version, spec, status (`draft`, `active`, `paused`) | `catalog-fill` v2, active |
+| **Action option** | one action kind a program allows, with its settings | kind, method, threshold, channel, who | `auto_fill`, `lookup_same_key`, min confidence 0.9 |
+| **Budget** | a daily cap that the arbiter enforces | scope (program or shared), key, cap, used | asks per owner per day: 20, used 7 |
+| **Executor config** | how one action kind reaches the outside world for one program | kind, target, secret reference, status (`ok`, `failing`) | `ask` by webhook, status `ok` |
+
+### Run: one pass of the flow
+
+| Entity | What it is | Key fields | Example (invented) |
+|---|---|---|---|
+| **Run** | a flow: one execution of a program through the 7 stages | id, program version, mode (`preview`, `live`), stage, status | run r-0412, live, stage `execute` |
+| **Approval** | a person's yes for a run before anything executes | run, approver, time, scope (`run` or `policy`) | approved by the admin user |
+| **Gap** | one thing missing or wrong on one subject, found in one run | run, subject, gap type, evidence | 85123A has no description in 38 rows |
+| **Proposal** | one action option scored for one gap: value, cost, confidence | gap, kind, value, cost, confidence | auto_fill: confidence 0.97, cost 0 |
+| **Action** | the chosen proposal for a gap, or a holdout marker; it is what executes | id, gap, kind, arm (`treated`, `holdout`), status, alternatives | auto_fill, treated, `done` |
+
+### Learn: what came back and what it taught
+
+| Entity | What it is | Key fields | Example (invented) |
+|---|---|---|---|
+| **Result** | what an executed action returned | action, type (`answer`, `filled_value`, `job_status`), value, time | filled "WHITE HANGING HEART T-LIGHT HOLDER" |
+| **Outcome** | the program's success metric for one gap, treated or held out | gap, arm, success, measured at | success: yes, after 2 days |
+| **Readout** | a flow output: the program's result over a window, treated vs holdout | program, window, rates, lift, confidence interval | answers per 1,000 asks: 212 vs 31 |
+| **Model** | a trained scorer for one program decision | name, target, features | `response-propensity` |
+| **Model version** | one trained copy with its metrics, champion or challenger | version, metrics, status (`candidate`, `champion`, `retired`) | v5, champion |
+
+## 2. Lifecycles
+
+| Entity | States, in order | Who moves it |
+|---|---|---|
+| Program | `draft` -> `active` -> `paused` -> `active` | the customer; a failed readout pauses nothing on its own |
+| Run | `started` -> `gaps_found` -> `actions_chosen` -> `arbitrated` -> `awaiting_approval` -> `executing` -> `capturing` -> `completed`, or `failed` | Step Functions; `awaiting_approval` waits for a person or a policy |
+| Action | `chosen` -> `held_out` or `queued` -> `executed` -> `result_captured`, or `failed` | arbiter, executor, result API |
+| Executor config | `unchecked` -> `ok` or `failing` | a test call when saved, and every failure |
+| Model version | `candidate` -> `champion` -> `retired` | the training workflow, by the promotion rule |
+
+A **preview** run stops after `arbitrated`. Nothing executes and no budget is
+used.
+
+## 3. Data-store entities
+
+Every stored entity has one home. Iceberg tables live in namespace `ceap`.
+
+| Store | Entity | Location and key |
+|---|---|---|
+| S3 landing bucket | raw upload | `landing/<dataset>/<upload-id>/<file>` |
+| Iceberg | Dataset rows | `ds_<dataset>`, partitioned by ingest day |
+| Iceberg | Column profile | `profiles` (dataset, version, column) |
+| DynamoDB `ceap-<stage>-state` | Dataset record, confirmed roles | `DATASET#<id>` / `VERSION#<n>` |
+| DynamoDB | Program, with its action options | `PROGRAM#<id>` / `VERSION#<n>` |
+| DynamoDB | Executor config | `PROGRAM#<id>` / `EXECUTOR#<kind>` |
+| DynamoDB | Budget use | `BUDGET#<scope>#<key>` / `DAY#<yyyy-mm-dd>` |
+| DynamoDB | Run and its Approval | `PROGRAM#<id>` / `RUN#<runId>` |
+| DynamoDB | Action, with the losing proposals in `alternatives` | `RUN#<runId>` / `ACTION#<actionId>` |
+| DynamoDB | Model version record | `MODEL#<name>` / `VERSION#<n>` |
+| Iceberg | Gap | `gaps` (run, subject, gap type) |
+| Iceberg | Action, copied for analytics | `actions` |
+| Iceberg | Result | `results`, written by Firehose |
+| Iceberg | Outcome | `outcomes` |
+| Iceberg | Features and batch scores | `features_<program>`, `scores_<program>` |
+| S3 artifacts bucket | model file | `models/<name>/<version>/model.json` |
+| Secrets Manager | webhook and tool secrets | `ceap/<stage>/<program>/<kind>` |
+| Step Functions | Run execution history | one execution per run, named by run id |
+| EventBridge | stage changes | events on bus `ceap-<stage>`, see structure.md |
+
+**Not stored:**
+
+- **Proposal** is computed by the chooser and kept only as `alternatives` on
+  the chosen Action, so any choice can be explained.
+- **Readout** is computed from `outcomes` by an Athena query when it is asked
+  for, and cached for 1 hour.
+- **Subject** is a key value inside the dataset, not a row of its own.
+
+## 4. Relationships
+
+```mermaid
+erDiagram
+  DATASET ||--o{ COLUMN_PROFILE : has
+  PROGRAM }o--|| DATASET : reads
+  PROGRAM ||--|{ ACTION_OPTION : allows
+  PROGRAM ||--o{ BUDGET : uses
+  PROGRAM ||--o{ EXECUTOR_CONFIG : has
+  PROGRAM ||--o{ RUN : starts
+  RUN ||--o| APPROVAL : needs
+  RUN ||--o{ GAP : finds
+  GAP ||--|{ PROPOSAL : scored_as
+  GAP ||--o| ACTION : closed_by
+  ACTION ||--o| RESULT : returns
+  GAP ||--o| OUTCOME : measured_by
+  PROGRAM ||--o{ MODEL : trains
+  MODEL ||--|{ MODEL_VERSION : has
+```
+
+## 5. Rules the entities keep
+
+- A Gap has at most one Action per Run. A held-out Gap still gets an Action
+  row with arm `holdout`, so the Outcome join is complete.
+- An Action never executes in a Run that has no Approval.
+- A Budget's `used` never exceeds its `cap`. The arbiter writes it with a
+  conditional update.
+- A Run always points to one Program version, so a readout can be traced to
+  the exact spec that produced it.
+- A Model version becomes champion only by beating the current champion, or
+  the rule, at the same budget.

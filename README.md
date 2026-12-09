@@ -138,6 +138,8 @@ and the full GUI. See the [implementation plan](docs/04-implementation-plan.md).
   model, datasets, model training, API and MCP, tech stack and plan.
 - [Implementation plan](docs/04-implementation-plan.md): 13 milestones,
   gates, effort and the test plan per milestone.
+- [Entities](docs/05-entities.md): logic entities, data-store entities,
+  lifecycles and the rules they keep.
 - [Customer journey](docs/03-customer-journey.md): how a new customer goes
   from deploy to a first preview and a first result, from the GUI, the API
   or an AI agent.
