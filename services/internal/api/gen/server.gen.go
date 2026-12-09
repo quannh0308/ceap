@@ -10,9 +10,55 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/oapi-codegen/runtime"
 )
+
+// Defines values for DatasetFormat.
+const (
+	Csv     DatasetFormat = "csv"
+	Parquet DatasetFormat = "parquet"
+)
+
+// Valid indicates whether the value is a known member of the DatasetFormat enum.
+func (e DatasetFormat) Valid() bool {
+	switch e {
+	case Csv:
+		return true
+	case Parquet:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatasetStatus.
+const (
+	FAILED        DatasetStatus = "FAILED"
+	INGESTING     DatasetStatus = "INGESTING"
+	PENDINGUPLOAD DatasetStatus = "PENDING_UPLOAD"
+	PROFILING     DatasetStatus = "PROFILING"
+	READY         DatasetStatus = "READY"
+)
+
+// Valid indicates whether the value is a known member of the DatasetStatus enum.
+func (e DatasetStatus) Valid() bool {
+	switch e {
+	case FAILED:
+		return true
+	case INGESTING:
+		return true
+	case PENDINGUPLOAD:
+		return true
+	case PROFILING:
+		return true
+	case READY:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for HealthStatus.
 const (
@@ -27,6 +73,61 @@ func (e HealthStatus) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// ColumnProfile defines model for ColumnProfile.
+type ColumnProfile struct {
+	DistinctCount int64      `json:"distinctCount"`
+	Max           *string    `json:"max"`
+	Mean          *float64   `json:"mean"`
+	Min           *string    `json:"min"`
+	Name          string     `json:"name"`
+	NonNullCount  int64      `json:"nonNullCount"`
+	NullCount     int64      `json:"nullCount"`
+	RowCount      int64      `json:"rowCount"`
+	TopValues     []TopValue `json:"topValues"`
+	Type          string     `json:"type"`
+}
+
+// Dataset defines model for Dataset.
+type Dataset struct {
+	ColumnCount int           `json:"columnCount"`
+	Id          string        `json:"id"`
+	Reason      *string       `json:"reason"`
+	RowCount    int64         `json:"rowCount"`
+	Status      DatasetStatus `json:"status"`
+	Table       string        `json:"table"`
+	Version     int           `json:"version"`
+}
+
+// DatasetFormat defines model for DatasetFormat.
+type DatasetFormat string
+
+// DatasetProfile defines model for DatasetProfile.
+type DatasetProfile struct {
+	Columns []ColumnProfile `json:"columns"`
+	Id      string          `json:"id"`
+	Version int             `json:"version"`
+}
+
+// DatasetRegistration defines model for DatasetRegistration.
+type DatasetRegistration struct {
+	FileName string        `json:"fileName"`
+	Format   DatasetFormat `json:"format"`
+
+	// Id Must match ^[a-z][a-z0-9_]{1,39}$
+	Id string `json:"id"`
+}
+
+// DatasetStatus defines model for DatasetStatus.
+type DatasetStatus string
+
+// DatasetUpload defines model for DatasetUpload.
+type DatasetUpload struct {
+	Id      string        `json:"id"`
+	Status  DatasetStatus `json:"status"`
+	Upload  PresignedPost `json:"upload"`
+	Version int           `json:"version"`
 }
 
 // Error defines model for Error.
@@ -46,8 +147,51 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// PresignedPost defines model for PresignedPost.
+type PresignedPost struct {
+	ExpiresAt time.Time         `json:"expiresAt"`
+	Fields    map[string]string `json:"fields"`
+	Url       string            `json:"url"`
+}
+
+// TopValue defines model for TopValue.
+type TopValue struct {
+	Count int64  `json:"count"`
+	Value string `json:"value"`
+}
+
+// DatasetId defines model for DatasetId.
+type DatasetId = string
+
+// BadGateway defines model for BadGateway.
+type BadGateway = Error
+
+// BadRequest defines model for BadRequest.
+type BadRequest = Error
+
+// Conflict defines model for Conflict.
+type Conflict = Error
+
+// NotFound defines model for NotFound.
+type NotFound = Error
+
+// Unauthorized defines model for Unauthorized.
+type Unauthorized = Error
+
+// PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
+type PostDatasetsJSONRequestBody = DatasetRegistration
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// PostDatasets Register the next version of a dataset and get a presigned upload
+	// (POST /datasets)
+	PostDatasets(w http.ResponseWriter, r *http.Request)
+	// GetDataset Read the latest version of a dataset
+	// (GET /datasets/{id})
+	GetDataset(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetDatasetProfile Read the column profile of the latest ready version
+	// (GET /datasets/{id}/profile)
+	GetDatasetProfile(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -61,6 +205,72 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// PostDatasets operation middleware
+func (siw *ServerInterfaceWrapper) PostDatasets(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostDatasets(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDataset operation middleware
+func (siw *ServerInterfaceWrapper) GetDataset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDataset(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDatasetProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetDatasetProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDatasetProfile(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
@@ -197,8 +407,241 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets", wrapper.PostDatasets)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}", wrapper.GetDataset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/profile", wrapper.GetDatasetProfile)
 
 	return m
+}
+
+type BadGatewayJSONResponse Error
+
+type BadRequestJSONResponse Error
+
+type ConflictJSONResponse Error
+
+type NotFoundJSONResponse Error
+
+type UnauthorizedJSONResponse Error
+
+type PostDatasetsRequestObject struct {
+	Body *PostDatasetsJSONRequestBody
+}
+
+type PostDatasetsResponseObject interface {
+	VisitPostDatasetsResponse(w http.ResponseWriter) error
+}
+
+type PostDatasets201JSONResponse DatasetUpload
+
+func (response PostDatasets201JSONResponse) VisitPostDatasetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostDatasets400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PostDatasets400JSONResponse) VisitPostDatasetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostDatasets401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostDatasets401JSONResponse) VisitPostDatasetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostDatasets409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PostDatasets409JSONResponse) VisitPostDatasetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetDatasetResponseObject interface {
+	VisitGetDatasetResponse(w http.ResponseWriter) error
+}
+
+type GetDataset200JSONResponse Dataset
+
+func (response GetDataset200JSONResponse) VisitGetDatasetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataset400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetDataset400JSONResponse) VisitGetDatasetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataset401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetDataset401JSONResponse) VisitGetDatasetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataset404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetDataset404JSONResponse) VisitGetDatasetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetProfileRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetDatasetProfileResponseObject interface {
+	VisitGetDatasetProfileResponse(w http.ResponseWriter) error
+}
+
+type GetDatasetProfile200JSONResponse DatasetProfile
+
+func (response GetDatasetProfile200JSONResponse) VisitGetDatasetProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetProfile400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetDatasetProfile400JSONResponse) VisitGetDatasetProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetProfile401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetDatasetProfile401JSONResponse) VisitGetDatasetProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetProfile404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetDatasetProfile404JSONResponse) VisitGetDatasetProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetProfile409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetDatasetProfile409JSONResponse) VisitGetDatasetProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetProfile502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response GetDatasetProfile502JSONResponse) VisitGetDatasetProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetHealthRequestObject struct {
@@ -238,6 +681,15 @@ func (response GetHealth401JSONResponse) VisitGetHealthResponse(w http.ResponseW
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// PostDatasets Register the next version of a dataset and get a presigned upload
+	// (POST /datasets)
+	PostDatasets(ctx context.Context, request PostDatasetsRequestObject) (PostDatasetsResponseObject, error)
+	// GetDataset Read the latest version of a dataset
+	// (GET /datasets/{id})
+	GetDataset(ctx context.Context, request GetDatasetRequestObject) (GetDatasetResponseObject, error)
+	// GetDatasetProfile Read the column profile of the latest ready version
+	// (GET /datasets/{id}/profile)
+	GetDatasetProfile(ctx context.Context, request GetDatasetProfileRequestObject) (GetDatasetProfileResponseObject, error)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -283,6 +735,89 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// PostDatasets operation middleware
+func (sh *strictHandler) PostDatasets(w http.ResponseWriter, r *http.Request) {
+	var request PostDatasetsRequestObject
+
+	var body PostDatasetsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostDatasets(ctx, request.(PostDatasetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostDatasets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostDatasetsResponseObject); ok {
+		if err := validResponse.VisitPostDatasetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDataset operation middleware
+func (sh *strictHandler) GetDataset(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetDatasetRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDataset(ctx, request.(GetDatasetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDataset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDatasetResponseObject); ok {
+		if err := validResponse.VisitGetDatasetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDatasetProfile operation middleware
+func (sh *strictHandler) GetDatasetProfile(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetDatasetProfileRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDatasetProfile(ctx, request.(GetDatasetProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDatasetProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDatasetProfileResponseObject); ok {
+		if err := validResponse.VisitGetDatasetProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetHealth operation middleware

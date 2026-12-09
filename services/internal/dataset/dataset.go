@@ -53,6 +53,19 @@ func (e *FieldError) Error() string { return fmt.Sprintf("%s: %s", e.Field, e.Re
 
 func (e *FieldError) Unwrap() error { return ErrInvalid }
 
+type StatusError struct {
+	ID      string
+	Version int
+	Status  Status
+	Err     error
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("dataset %s version %d is %s: %s", e.ID, e.Version, e.Status, e.Err)
+}
+
+func (e *StatusError) Unwrap() error { return e.Err }
+
 type Dataset struct {
 	ID          string
 	Version     int
@@ -180,7 +193,7 @@ func chooseNextVersion(ctx context.Context, repo Repository, id string) (int, er
 		return 0, fmt.Errorf("register dataset %s: %w", id, err)
 	}
 	if latest.Status.IsBusy() {
-		return 0, fmt.Errorf("register dataset %s version %d is %s: %w", id, latest.Version, latest.Status, ErrBusy)
+		return 0, &StatusError{ID: id, Version: latest.Version, Status: latest.Status, Err: ErrBusy}
 	}
 	return latest.Version + 1, nil
 }
@@ -202,7 +215,7 @@ func ReadDatasetProfile(ctx context.Context, repo Repository, r ProfileReader, i
 		return Dataset{}, nil, err
 	}
 	if d.Status != StatusReady {
-		return d, nil, fmt.Errorf("read profile %s version %d is %s: %w", id, d.Version, d.Status, ErrNotReady)
+		return d, nil, &StatusError{ID: id, Version: d.Version, Status: d.Status, Err: ErrNotReady}
 	}
 	columns, err := r.ReadProfile(ctx, id, d.Version)
 	if err != nil {

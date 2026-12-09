@@ -13,10 +13,13 @@ var stagePattern = regexp.MustCompile(StageRule)
 var ErrInvalidStage = errors.New("invalid stage")
 
 type Config struct {
-	Stage     string
-	TableName string
-	BusName   string
-	Version   string
+	Stage         string
+	TableName     string
+	BusName       string
+	Version       string
+	LandingBucket string
+	Workgroup     string
+	TableCatalog  string
 }
 
 func ValidateStage(name string) error {
@@ -28,7 +31,10 @@ func ValidateStage(name string) error {
 
 func LoadConfig(getenv func(string) string) (Config, error) {
 	values := map[string]string{}
-	for _, key := range []string{"CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_VERSION"} {
+	for _, key := range []string{
+		"CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_VERSION",
+		"CEAP_LANDING_BUCKET", "CEAP_ATHENA_WORKGROUP", "CEAP_TABLE_CATALOG",
+	} {
 		value := getenv(key)
 		if value == "" {
 			return Config{}, fmt.Errorf("load config: %s is empty", key)
@@ -43,5 +49,9 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		TableName: values["CEAP_TABLE_NAME"],
 		BusName:   values["CEAP_BUS_NAME"],
 		Version:   values["CEAP_VERSION"],
+
+		LandingBucket: values["CEAP_LANDING_BUCKET"],
+		Workgroup:     values["CEAP_ATHENA_WORKGROUP"],
+		TableCatalog:  values["CEAP_TABLE_CATALOG"],
 	}, nil
 }

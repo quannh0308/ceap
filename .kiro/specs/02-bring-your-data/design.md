@@ -118,8 +118,15 @@ the id and reads the latest version. `services/internal/store` implements
 ### API, client and CLI
 
 `services/internal/api` adds `PostDatasets`, `GetDataset` and
-`GetDatasetProfile`; `NewServer` takes the repository, presigner and
-profile reader; `mapError` maps domain errors to status codes. The CLI
+`GetDatasetProfile`; `NewServer` takes `Deps` (the repository, presigner,
+profile reader and a clock). Handlers return domain errors, and the strict
+server's error hook calls `mapError`, which maps them to status codes and
+the shared error body: `FieldError` to 400 with `details: [{field,
+reason}]`, `ErrNotFound` to 404, `StatusError` (busy or not ready) to 409
+with `details: [{status, version}]`, `ErrVersionTaken` to 409,
+`ErrQueryFailed` to 502 (logged), anything else to 500. The API Lambda
+reads `CEAP_LANDING_BUCKET`, `CEAP_ATHENA_WORKGROUP` and
+`CEAP_TABLE_CATALOG` (`s3tablescatalog/<table bucket>`). The CLI
 adds `ceap dataset upload <file> --id <id>`, which polls `GET
 /datasets/{id}` every 10 seconds, and `ceap dataset show <id> [--profile]`.
 

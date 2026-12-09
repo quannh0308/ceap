@@ -223,3 +223,12 @@ func TestReadDatasetProfileReadsTheLatestVersion(t *testing.T) {
 		t.Fatalf("version = %d, want 7", reader.version)
 	}
 }
+
+func TestStatusErrorNamesTheStatus(t *testing.T) {
+	repo := &fakeRepo{latest: &Dataset{Version: 3, Status: StatusIngesting}}
+	_, _, err := ReadDatasetProfile(context.Background(), repo, &fakeReader{}, "retail")
+	var se *StatusError
+	if !errors.As(err, &se) || se.Status != StatusIngesting || err.Error() != "dataset retail version 3 is INGESTING: dataset version is not ready" {
+		t.Fatalf("err = %v", err)
+	}
+}

@@ -47,6 +47,10 @@ func makeFullEnv() map[string]string {
 		"CEAP_TABLE_NAME": "ceap-dev-state",
 		"CEAP_BUS_NAME":   "ceap-dev",
 		"CEAP_VERSION":    "3f2c1ab",
+
+		"CEAP_LANDING_BUCKET":   "ceap-dev-landing-123456789012",
+		"CEAP_ATHENA_WORKGROUP": "ceap-dev",
+		"CEAP_TABLE_CATALOG":    "s3tablescatalog/ceap-dev-tables",
 	}
 }
 
@@ -55,7 +59,11 @@ func TestLoadConfigReadsEveryVariable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", Version: "3f2c1ab"}
+	want := Config{
+		Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", Version: "3f2c1ab",
+		LandingBucket: "ceap-dev-landing-123456789012", Workgroup: "ceap-dev",
+		TableCatalog: "s3tablescatalog/ceap-dev-tables",
+	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("config mismatch (-want +got):\n%s", diff)
 	}

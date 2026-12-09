@@ -24,7 +24,110 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /datasets:
+    post:
+      operationId: postDatasets
+      summary: Register the next version of a dataset and get a presigned upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatasetRegistration"
+      responses:
+        "201":
+          description: The version is registered and waits for its upload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetUpload"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /datasets/{id}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getDataset
+      summary: Read the latest version of a dataset
+      responses:
+        "200":
+          description: The latest version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dataset"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /datasets/{id}/profile:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getDatasetProfile
+      summary: Read the column profile of the latest ready version
+      responses:
+        "200":
+          description: One entry per column in table order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
 components:
+  parameters:
+    DatasetId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: The request is not valid; details name the field
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: The dataset does not exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: The dataset is in a state that does not allow this call; details hold the status
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    BadGateway:
+      description: A query behind the call failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   securitySchemes:
     bearerAuth:
       type: http
@@ -42,6 +145,119 @@ components:
           type: string
         version:
           type: string
+    DatasetStatus:
+      type: string
+      enum: [PENDING_UPLOAD, INGESTING, PROFILING, READY, FAILED]
+    DatasetFormat:
+      type: string
+      enum: [csv, parquet]
+    DatasetRegistration:
+      type: object
+      required: [id, format, fileName]
+      properties:
+        id:
+          type: string
+          description: Must match ^[a-z][a-z0-9_]{1,39}$
+        format:
+          $ref: "#/components/schemas/DatasetFormat"
+        fileName:
+          type: string
+    PresignedPost:
+      type: object
+      required: [url, fields, expiresAt]
+      properties:
+        url:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+    DatasetUpload:
+      type: object
+      required: [id, version, status, upload]
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+        status:
+          $ref: "#/components/schemas/DatasetStatus"
+        upload:
+          $ref: "#/components/schemas/PresignedPost"
+    Dataset:
+      type: object
+      required: [id, version, status, table, rowCount, columnCount, reason]
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+        status:
+          $ref: "#/components/schemas/DatasetStatus"
+        table:
+          type: string
+        rowCount:
+          type: integer
+          format: int64
+        columnCount:
+          type: integer
+        reason:
+          type: [string, "null"]
+    TopValue:
+      type: object
+      required: [value, count]
+      properties:
+        value:
+          type: string
+        count:
+          type: integer
+          format: int64
+    ColumnProfile:
+      type: object
+      required: [name, type, rowCount, nullCount, nonNullCount, distinctCount, min, max, mean, topValues]
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        rowCount:
+          type: integer
+          format: int64
+        nullCount:
+          type: integer
+          format: int64
+        nonNullCount:
+          type: integer
+          format: int64
+        distinctCount:
+          type: integer
+          format: int64
+        min:
+          type: [string, "null"]
+        max:
+          type: [string, "null"]
+        mean:
+          type: [number, "null"]
+          format: double
+        topValues:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopValue"
+    DatasetProfile:
+      type: object
+      required: [id, version, columns]
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ColumnProfile"
     Error:
       type: object
       required: [code, message, details]

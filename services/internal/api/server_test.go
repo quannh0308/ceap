@@ -32,7 +32,7 @@ func TestGetHealth(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := NewServer(tt.cfg).GetHealth(context.Background(), gen.GetHealthRequestObject{})
+			got, err := NewServer(tt.cfg, Deps{}).GetHealth(context.Background(), gen.GetHealthRequestObject{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -44,7 +44,7 @@ func TestGetHealth(t *testing.T) {
 }
 
 func TestHandlerServesHealthAsJSON(t *testing.T) {
-	handler := NewHandler(config.Config{Stage: "dev", Version: "3f2c1ab"})
+	handler := NewHandler(config.Config{Stage: "dev", Version: "3f2c1ab"}, Deps{})
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", http.NoBody))
 	if rec.Code != http.StatusOK {
@@ -62,7 +62,7 @@ func TestHandlerServesHealthAsJSON(t *testing.T) {
 
 func TestHandlerRejectsUnknownRoute(t *testing.T) {
 	rec := httptest.NewRecorder()
-	NewHandler(config.Config{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/nope", http.NoBody))
+	NewHandler(config.Config{}, Deps{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/nope", http.NoBody))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}

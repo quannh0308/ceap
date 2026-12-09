@@ -46,12 +46,12 @@ profile.
     their interfaces, with tests on fakes
   - _Requirements: 1.1, 1.3, 1.4, 1.5, 6.1_
 
-- [ ] 6. Serve the dataset routes
-  - [ ] 6.1 Add `POST /datasets`, `GET /datasets/{id}` and
+- [x] 6. Serve the dataset routes
+  - [x] 6.1 Add `POST /datasets`, `GET /datasets/{id}` and
     `GET /datasets/{id}/profile` to `api/openapi.yaml` and regenerate
-  - [ ] 6.2 Implement the handlers and `mapError` in `services/internal/api`,
+  - [x] 6.2 Implement the handlers and `mapError` in `services/internal/api`,
     with tests for 201, 400, 404 and 409
-  - [ ] 6.3 Wire the new clients in `services/cmd/api`
+  - [x] 6.3 Wire the new clients in `services/cmd/api`
   - _Requirements: 1.1, 1.2, 1.3, 1.5, 4.1, 4.2, 4.3, 4.4, 6.1_
 
 - [ ] 7. Add the infra
