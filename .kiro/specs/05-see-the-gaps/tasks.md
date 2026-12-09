@@ -42,11 +42,11 @@ its tests and keeps `make check` green.
   - [x] 5.4 Property test: the proposal is the first action that applies
   - _Requirements: 4.1, 4.2, 4.3, 4.6_
 
-- [ ] 6. Add the preview totals
-  - [ ] 6.1 Add `SummarizePreview` with counts, holdout estimate, budget
+- [x] 6. Add the preview totals
+  - [x] 6.1 Add `SummarizePreview` with counts, holdout estimate, budget
     days and the 20-gap sample
-  - [ ] 6.2 Add the cost from Glue DPU-seconds and Athena bytes
-  - [ ] 6.3 Table tests; property test that the counts add up
+  - [x] 6.2 Add the cost from Glue DPU-seconds and Athena bytes
+  - [x] 6.3 Table tests; property test that the counts add up
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
 
 - [ ] 7. Add the `choose` handler

@@ -1,0 +1,158 @@
+package chooser
+
+import (
+	"maps"
+	"math"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/program"
+)
+
+const (
+	MaxSampleGaps      = 20
+	ReasonCooldown     = "cooldown"
+	ExcludePrefix      = "exclude:"
+	GlueUSDPerDPUHour  = 0.44
+	AthenaUSDPerTB     = 5.0
+	bytesPerTB         = float64(1 << 40)
+	secondsPerHour     = 3600
+	personBudgetSuffix = "_per_person_per_day"
+)
+
+var budgetKinds = map[string]string{
+	"asks_per_owner_per_day":  "ask",
+	"asks_per_person_per_day": "ask",
+	"holds_per_day":           "hold",
+	"job_reruns_per_day":      "fix",
+}
+
+type Counts struct {
+	DatasetRows, Gaps, Subjects int
+	NotEligible                 map[string]int
+}
+
+type Cost struct {
+	GlueDPUSeconds float64
+	AthenaBytes    int64
+	PaidAPICalls   int
+}
+
+type PreviewCost struct {
+	USD float64
+	Cost
+}
+
+type BudgetUse struct {
+	Key                  string
+	Proposed, DaysNeeded int
+	Cap                  float64
+}
+
+type SampleGap struct {
+	GapID, Subject, Field, Proposed string
+	Eligible                        bool
+}
+
+type Preview struct {
+	DatasetRows, GapsFound, Subjects, EligibleGaps, EligibleSubjects, HoldoutEstimate int
+	NotEligible, Proposed, Notes                                                      map[string]int
+	Budget                                                                            []BudgetUse
+	Cost                                                                              PreviewCost
+	Sample                                                                            []SampleGap
+}
+
+type PreviewInput struct {
+	Spec      program.Spec
+	Counts    Counts
+	Eligible  []Gap
+	Proposals []Proposal
+	Sample    []Gap
+	Cost      Cost
+}
+
+func SummarizePreview(in PreviewInput) Preview {
+	subjects := map[string]bool{}
+	for _, g := range in.Eligible {
+		subjects[g.Subject] = true
+	}
+	p := Preview{
+		DatasetRows: in.Counts.DatasetRows, GapsFound: in.Counts.Gaps, Subjects: in.Counts.Subjects,
+		EligibleGaps: len(in.Eligible), EligibleSubjects: len(subjects),
+		HoldoutEstimate: int(math.Round(float64(len(subjects)) * in.Spec.Holdout)),
+		NotEligible:     countReasons(in.Spec, in.Counts.NotEligible),
+		Proposed:        map[string]int{KindNone: 0}, Notes: map[string]int{},
+		Cost: PreviewCost{USD: estimateUSD(in.Cost), Cost: in.Cost},
+	}
+	for _, a := range in.Spec.Actions {
+		p.Proposed[a.Kind] = 0
+	}
+	for _, prop := range in.Proposals {
+		p.Proposed[prop.Kind]++
+		if prop.Note != "" {
+			p.Notes[prop.Note]++
+		}
+	}
+	p.Budget = summarizeBudget(in.Spec, in.Proposals)
+	p.Sample = buildSample(in.Sample, in.Proposals)
+	return p
+}
+
+func countReasons(spec program.Spec, got map[string]int) map[string]int {
+	out := map[string]int{ReasonCooldown: 0}
+	for _, name := range spec.Eligibility.Exclude {
+		out[ExcludePrefix+name] = 0
+	}
+	maps.Copy(out, got)
+	return out
+}
+
+func estimateUSD(c Cost) float64 {
+	glue := c.GlueDPUSeconds / secondsPerHour * GlueUSDPerDPUHour
+	athena := float64(c.AthenaBytes) / bytesPerTB * AthenaUSDPerTB
+	return math.Round((glue+athena)*100) / 100
+}
+
+func summarizeBudget(spec program.Spec, props []Proposal) []BudgetUse {
+	var out []BudgetUse
+	for _, key := range slices.Sorted(maps.Keys(spec.Arbitration.Budget)) {
+		kind, ok := budgetKinds[key]
+		if !ok || !slices.ContainsFunc(spec.Actions, func(a program.Action) bool { return a.Kind == kind }) {
+			continue
+		}
+		out = append(out, countBudgetUse(key, kind, spec.Arbitration.Budget[key], props))
+	}
+	return out
+}
+
+func countBudgetUse(key, kind string, budgetCap float64, props []Proposal) BudgetUse {
+	use := BudgetUse{Key: key, Cap: budgetCap}
+	perSubject := map[string]int{}
+	for _, p := range props {
+		if p.Kind == kind {
+			use.Proposed++
+			perSubject[p.Subject]++
+		}
+	}
+	need := use.Proposed
+	if strings.HasSuffix(key, personBudgetSuffix) {
+		need = slices.Max(append(slices.Collect(maps.Values(perSubject)), 0))
+	}
+	use.DaysNeeded = int(math.Ceil(float64(need) / budgetCap))
+	return use
+}
+
+func buildSample(gaps []Gap, props []Proposal) []SampleGap {
+	kinds := make(map[string]string, len(props))
+	for _, p := range props {
+		kinds[p.GapID] = p.Kind
+	}
+	sorted := slices.Clone(gaps)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].GapID < sorted[j].GapID })
+	out := make([]SampleGap, 0, min(len(sorted), MaxSampleGaps))
+	for _, g := range sorted[:min(len(sorted), MaxSampleGaps)] {
+		out = append(out, SampleGap{GapID: g.GapID, Subject: g.Subject, Field: g.Field, Eligible: g.Eligible, Proposed: kinds[g.GapID]})
+	}
+	return out
+}
