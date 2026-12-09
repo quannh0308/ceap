@@ -37,11 +37,11 @@ Each task ships with its tests and keeps `make check` green.
 
 - [x] 4. Checkpoint: make check green
 
-- [ ] 5. Store program versions
-  - [ ] 5.1 Add `ProgramStore` with `PutProgramVersion`,
+- [x] 5. Store program versions
+  - [x] 5.1 Add `ProgramStore` with `PutProgramVersion`,
     `GetLatestProgram` and `GetProgramVersion` in `services/internal/store`
-  - [ ] 5.2 Use a conditional put and zero-padded version keys
-  - [ ] 5.3 Add `HashBundle`, and tests with a fake DynamoDB client for
+  - [x] 5.2 Use a conditional put and zero-padded version keys
+  - [x] 5.3 Add `HashBundle`, and tests with a fake DynamoDB client for
     create, same hash, conflict and missing version
   - _Requirements: 4.1, 4.2, 4.5, 4.6_
 

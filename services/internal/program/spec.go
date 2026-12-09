@@ -65,8 +65,9 @@ type Warning struct {
 }
 
 type Bundle struct {
-	Spec    Spec
-	GapsSQL string
+	Spec     Spec
+	SpecYAML string
+	GapsSQL  string
 }
 
 func defaultSpec() Spec {
@@ -85,7 +86,7 @@ func ParseBundle(specYAML, gapsSQL []byte) (Bundle, []Problem) {
 		return Bundle{}, problems
 	}
 	spec, problems := parseSpec(specYAML)
-	return Bundle{Spec: spec, GapsSQL: string(gapsSQL)}, problems
+	return Bundle{Spec: spec, SpecYAML: string(specYAML), GapsSQL: string(gapsSQL)}, problems
 }
 
 func parseSpec(data []byte) (Spec, []Problem) {

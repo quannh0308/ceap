@@ -66,8 +66,9 @@ type Problem struct{ Path, Message string }
 type Warning struct{ Path, Message string }
 
 type Bundle struct {
-    Spec    Spec
-    GapsSQL string
+    Spec     Spec
+    SpecYAML string
+    GapsSQL  string
 }
 
 func parseSpec(data []byte) (Spec, []Problem)
@@ -135,22 +136,27 @@ is valid.
 
 ### `services/internal/store`
 
+The domain package `internal/program` owns the type and the interface, so
+`store` imports `program` and not the other way round. `store.Programs`
+implements `program.Store`.
+
 ```go
-type ProgramVersion struct {
-    ID, Hash, SpecYAML, GapsSQL, CreatedBy string
+type Version struct {
+    ID, Hash, SpecYAML, GapsSQL, DatasetID, CreatedBy string
     Version   int
     CreatedAt time.Time
 }
-type ProgramStore interface {
-    PutProgramVersion(ctx context.Context, v ProgramVersion) error
-    GetLatestProgram(ctx context.Context, id string) (ProgramVersion, error)
-    GetProgramVersion(ctx context.Context, id string, version int) (ProgramVersion, error)
+type Store interface {
+    PutProgramVersion(ctx context.Context, v Version) error
+    GetLatestProgram(ctx context.Context, id string) (Version, error)
+    GetProgramVersion(ctx context.Context, id string, version int) (Version, error)
 }
 ```
 
 `PutProgramVersion` uses a condition `attribute_not_exists(sk)`, which gives
-`version_conflict`. `GetLatestProgram` queries `pk` with
-`ScanIndexForward=false`, limit 1. Version numbers in `sk` are zero-padded
+`version_conflict`. `GetLatestProgram` queries `pk` and `begins_with(sk, "VERSION#")` with
+`ScanIndexForward=false`, limit 1, because run and executor items share
+the `PROGRAM#<id>` key. Version numbers in `sk` are zero-padded
 to 6 digits so they sort.
 
 ### REST routes, added to `api/openapi.yaml`
