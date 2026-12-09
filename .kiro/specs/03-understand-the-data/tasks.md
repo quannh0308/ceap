@@ -23,11 +23,11 @@ call in the smoke scenario.
     `invoice` and `description`
   - _Requirements: 2.1, 2.2_
 
-- [ ] 3. Mask values and build the prompt
-  - [ ] 3.1 Write `MaskValue`, `MaskColumns` and `BuildSchemaPrompt` in
+- [x] 3. Mask values and build the prompt
+  - [x] 3.1 Write `MaskValue`, `MaskColumns` and `BuildSchemaPrompt` in
     `services/internal/llm`, with table tests for the masking policy and
     the 20 row and 24,000 character limits
-  - [ ] 3.2 Write the `rapid` property test: no planted PII value appears in
+  - [x] 3.2 Write the `rapid` property test: no planted PII value appears in
     the prompt
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 8.2_
 

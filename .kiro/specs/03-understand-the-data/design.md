@@ -115,6 +115,7 @@ type SchemaLabels struct {
 }
 
 func MaskValue(v string) string
+func IsSafe(c Column) bool
 func MaskColumns(in PromptInput) PromptInput
 func BuildSchemaPrompt(in PromptInput) (Prompt, error)
 func NewBedrockLabeler(c Converser, modelID string) *BedrockLabeler
@@ -122,7 +123,9 @@ func (b *BedrockLabeler) LabelSchema(ctx context.Context, p Prompt) (SchemaLabel
 ```
 
 `BuildSchemaPrompt` always calls `MaskColumns` first, so no caller can
-build an unmasked prompt. The prompt asks Bedrock to answer through one
+build an unmasked prompt. `IsSafe` re-checks the categorical-safe rule
+(type, at most 50 distinct values, not PII), so a wrong `Safe` flag cannot
+unmask a column. The prompt asks Bedrock to answer through one
 tool, `propose_schema`, whose input schema is `SchemaLabels`.
 
 ### `services/internal/store`

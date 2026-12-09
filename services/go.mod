@@ -17,6 +17,7 @@ require (
 	github.com/google/go-cmp v0.7.0
 	github.com/oapi-codegen/runtime v1.10.0
 	golang.org/x/term v0.49.0
+	pgregory.net/rapid v1.3.0
 )
 
 require (
