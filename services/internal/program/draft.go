@@ -20,7 +20,6 @@ const (
 	TemplateRule       = "^[a-z][a-z0-9-]{2,39}$"
 	SubjectPlaceholder = "{{subject}}"
 	draftAttempts      = 2
-	templateSpecFile   = "program.yaml"
 )
 
 var (
@@ -92,7 +91,7 @@ func validateDraftRequest(req DraftRequest) error {
 }
 
 func fillTemplate(tpl fs.FS, name string, c ConfirmedDataset) (draftParts, error) {
-	raw, err := fs.ReadFile(tpl, path.Join(name, templateSpecFile))
+	raw, err := fs.ReadFile(tpl, path.Join(name, SpecFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return draftParts{}, &dataset.FieldError{Field: "template", Reason: "unknown template " + name}
 	}

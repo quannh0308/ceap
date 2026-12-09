@@ -22,7 +22,9 @@ import (
 	"github.com/quannh0308/ceap/services/internal/config"
 )
 
-const usage = "usage: ceap login|health --stage <stage>\n       ceap dataset upload <file> --id <id> --stage <stage>\n       ceap dataset show <id> [--profile] --stage <stage>\n       ceap dataset confirm <id> --stage <stage>"
+const usage = "usage: ceap login|health --stage <stage>\n       ceap dataset upload <file> --id <id> --stage <stage>\n" +
+	"       ceap dataset show <id> [--profile] --stage <stage>\n       ceap dataset confirm <id> --stage <stage>\n" +
+	"       ceap program validate <dir>\n       ceap program create <dir> --stage <stage>"
 
 type terminal struct {
 	in  *bufio.Reader
@@ -57,8 +59,11 @@ func run(ctx context.Context, args []string) int {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	if args[0] == "dataset" {
+	switch args[0] {
+	case "dataset":
 		return runDataset(ctx, args[1:])
+	case "program":
+		return runProgram(ctx, args[1:])
 	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	stage := fs.String("stage", "", "stage name")

@@ -73,11 +73,11 @@ Each task ships with its tests and keeps `make check` green.
     holds no unmasked PII value and that nothing is stored
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
 
-- [ ] 10. Add the CLI commands
-  - [ ] 10.1 Add `LoadDir`, `ceap program validate` and
+- [x] 10. Add the CLI commands
+  - [x] 10.1 Add `LoadDir`, `ceap program validate` and
     `ceap program create`
-  - [ ] 10.2 Print `<path>: <message>` lines and set exit codes
-  - [ ] 10.3 Tests against a temp folder and a test HTTP server
+  - [x] 10.2 Print `<path>: <message>` lines and set exit codes
+  - [x] 10.3 Tests against a temp folder and a test HTTP server
   - _Requirements: 6.1, 6.2, 6.3_
 
 - [ ] 11. Grant access in CDK

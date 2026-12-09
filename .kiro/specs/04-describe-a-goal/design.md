@@ -77,7 +77,7 @@ func ValidateRules(b Bundle) ([]Problem, []Warning)
 func ValidateAgainstSchema(b Bundle, s dataset.Schema, cols []dataset.ColumnProfile) []Problem
 func MarshalSpec(s Spec) ([]byte, error)
 func HashBundle(b Bundle) string
-func LoadDir(dir string) (Bundle, error)
+func LoadDir(dir string) (specYAML, gapsSQL []byte, err error)
 ```
 
 `ParseBundle` decodes with `KnownFields(true)` and applies defaults.
@@ -219,6 +219,9 @@ to 6 digits so they sort.
 `ceap program validate <dir>` reads `<dir>/program.yaml` and the file named
 by `gaps`, runs `ParseBundle` and `ValidateRules`, and prints problems.
 `ceap program create <dir>` posts the bundle with the user's token.
+`LoadDir` returns the raw bytes, not a parsed bundle, because the stored
+hash covers the exact file text. Warnings go to stderr as
+`warning <path>: <message>`.
 
 ### Templates
 
