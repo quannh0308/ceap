@@ -157,5 +157,14 @@ make deploy STAGE=dev                       deploy foundation, data and control
 make admin STAGE=dev EMAIL=you@example.com  create the first user
 cd services && go run ./cmd/ceap login --stage dev
 cd services && go run ./cmd/ceap health --stage dev
+cd services && go run ./cmd/ceap dataset upload ../fixtures/online_retail.csv --id retail --stage dev
+cd services && go run ./cmd/ceap dataset show retail --profile --stage dev
+make fixtures                               rewrite fixtures/ from seed 42
+make data STAGE=dev                         download UCI Online Retail II and upload it as online_retail
+make smoke STAGE=dev                        run the smoke scenarios against a deployed stage
 make destroy STAGE=dev
 ```
+
+Before the first deploy, turn on the S3 Tables integration with AWS analytics
+services for the account and region (S3 console, Table buckets). The Glue jobs
+and Athena reach the table bucket through it.

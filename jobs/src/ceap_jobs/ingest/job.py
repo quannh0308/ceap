@@ -45,7 +45,7 @@ def normalize_column_names(names: list[str]) -> list[str]:
     taken: set[str] = set()
     result = []
     for raw in names:
-        base = snake_case(raw)
+        base = convert_to_snake_case(raw)
         name, n = base, 1
         while name in taken:
             n += 1
@@ -55,7 +55,7 @@ def normalize_column_names(names: list[str]) -> list[str]:
     return result
 
 
-def snake_case(raw: str) -> str:
+def convert_to_snake_case(raw: str) -> str:
     text = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", raw.strip())
     text = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", text).lower()
     text = re.sub(r"[^a-z0-9]+", "_", text).strip("_")

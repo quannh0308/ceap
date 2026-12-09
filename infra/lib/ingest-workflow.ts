@@ -87,7 +87,7 @@ export class IngestWorkflow extends Construct {
       .next(ingesting)
       .next(catchInto(this.runJob(props.ingestJobName, 'RunIngest', {})))
       .next(catchInto(this.markStatus(props, 'MarkProfiling', 'PROFILING', {})))
-      .next(catchInto(this.runJob(props.profileJobName, 'RunProfile', { '--summary_uri': summaryUri(props.artifacts) })))
+      .next(catchInto(this.runJob(props.profileJobName, 'RunProfile', { '--summary_uri': buildSummaryUri(props.artifacts) })))
       .next(catchInto(this.readSummary(props)))
       .next(catchInto(this.markStatus(props, 'MarkReady', 'READY', READY_COUNTS)))
       .next(new sfn.Succeed(this, 'Ready'));
@@ -169,6 +169,6 @@ export class IngestWorkflow extends Construct {
   }
 }
 
-function summaryUri(artifacts: s3.IBucket): string {
+function buildSummaryUri(artifacts: s3.IBucket): string {
   return `{% 's3://${artifacts.bucketName}/ingest/' & $id & '/' & $string($version) & '/summary.json' %}`;
 }

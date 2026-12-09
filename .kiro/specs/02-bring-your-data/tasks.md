@@ -85,10 +85,10 @@ profile.
   - _Requirements: 6.6_
 
 - [ ] 12. Final checkpoint
-  - [ ] 12.1 `make check` green with coverage at or above 80% for
+  - [x] 12.1 `make check` green with coverage at or above 80% for
     `services/internal` and `jobs/src`
-  - [ ] 12.2 `make smoke STAGE=dev` green for milestones 1 and 2
-  - [ ] 12.3 Self-review against `.kiro/steering/code-standards.md`
+  - [ ] 12.2 `make smoke STAGE=dev` green for milestones 1 and 2 (not run: no AWS account in this environment)
+  - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 6.1-6.6_
 
 ## Notes

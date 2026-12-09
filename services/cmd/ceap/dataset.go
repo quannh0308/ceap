@@ -146,7 +146,7 @@ func uploadDataset(ctx context.Context, api *client.API, f datasetFlags, clock c
 	}
 	_ = json.NewEncoder(stdout).Encode(d)
 	if d.Status == gen.FAILED {
-		return fmt.Errorf("dataset %s version %d failed: %s", d.Id, d.Version, valueOf(d.Reason))
+		return fmt.Errorf("dataset %s version %d failed: %s", d.Id, d.Version, readString(d.Reason))
 	}
 	return nil
 }
@@ -167,7 +167,7 @@ func showDataset(ctx context.Context, api *client.API, id string, profile bool, 
 	return encoder.Encode(out)
 }
 
-func valueOf(s *string) string {
+func readString(s *string) string {
 	if s == nil {
 		return ""
 	}
