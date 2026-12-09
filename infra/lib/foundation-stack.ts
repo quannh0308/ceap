@@ -1,6 +1,7 @@
 import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps, Validations } from 'aws-cdk-lib';
 import * as budgets from 'aws-cdk-lib/aws-budgets';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
@@ -42,12 +43,26 @@ export class FoundationStack extends Stack {
   }
 
   private createKey(config: StageConfig): kms.Key {
-    return new kms.Key(this, 'Key', {
+    const key = new kms.Key(this, 'Key', {
       alias: `ceap-${config.stage}`,
       description: `ceap-${config.stage} data key`,
       enableKeyRotation: true,
       removalPolicy: removalOf(config),
     });
+    key.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'AllowS3TablesMaintenance',
+        principals: [new iam.ServicePrincipal('maintenance.s3tables.amazonaws.com')],
+        actions: ['kms:GenerateDataKey', 'kms:Decrypt'],
+        resources: ['*'],
+        conditions: {
+          StringLike: {
+            'kms:EncryptionContext:aws:s3:arn': `arn:aws:s3tables:${config.region}:${config.account}:bucket/ceap-${config.stage}-tables/*`,
+          },
+        },
+      }),
+    );
+    return key;
   }
 
   private createBucket(config: StageConfig, purpose: string): s3.Bucket {

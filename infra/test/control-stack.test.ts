@@ -1,0 +1,92 @@
+import { App } from 'aws-cdk-lib';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
+
+const template = Template.fromStack(buildStacks(new App()).control);
+
+test('the state table is on demand, KMS encrypted, with pk and sk', () => {
+  template.hasResourceProperties('AWS::DynamoDB::GlobalTable', {
+    TableName: 'ceap-test-state',
+    BillingMode: 'PAY_PER_REQUEST',
+    KeySchema: [
+      { AttributeName: 'pk', KeyType: 'HASH' },
+      { AttributeName: 'sk', KeyType: 'RANGE' },
+    ],
+    SSESpecification: { SSEEnabled: true, SSEType: 'KMS' },
+    Replicas: [
+      Match.objectLike({
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true },
+        SSESpecification: { KMSMasterKeyId: Match.anyValue() },
+      }),
+    ],
+  });
+});
+
+test('creates the event bus', () => {
+  template.hasResourceProperties('AWS::Events::EventBus', { Name: 'ceap-test' });
+});
+
+test('the API Lambda is arm64 on provided.al2023 with its config', () => {
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'ceap-test-api',
+    Runtime: 'provided.al2023',
+    Architectures: ['arm64'],
+    Handler: 'bootstrap',
+    MemorySize: 128,
+    Environment: {
+      Variables: {
+        CEAP_STAGE: 'test',
+        CEAP_TABLE_NAME: Match.anyValue(),
+        CEAP_BUS_NAME: Match.anyValue(),
+        CEAP_VERSION: 'abc1234',
+      },
+    },
+  });
+});
+
+test('every log group keeps logs for 30 days', () => {
+  const groups = template.findResources('AWS::Logs::LogGroup');
+  expect(Object.keys(groups)).toHaveLength(2);
+  for (const group of Object.values(groups)) {
+    expect(group.Properties.RetentionInDays).toBe(30);
+  }
+});
+
+test('GET /health sits behind the Cognito JWT authorizer', () => {
+  template.hasResourceProperties('AWS::ApiGatewayV2::Authorizer', {
+    AuthorizerType: 'JWT',
+    IdentitySource: ['$request.header.Authorization'],
+    JwtConfiguration: { Audience: [Match.anyValue()], Issuer: Match.anyValue() },
+  });
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
+    RouteKey: 'GET /health',
+    AuthorizationType: 'JWT',
+    AuthorizerId: Match.anyValue(),
+  });
+});
+
+test('the default stage writes access logs', () => {
+  template.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+    StageName: '$default',
+    AutoDeploy: true,
+    AccessLogSettings: Match.objectLike({ DestinationArn: Match.anyValue() }),
+  });
+});
+
+test('creates no VPC, NAT gateway or VPC endpoint', () => {
+  for (const type of ['AWS::EC2::VPC', 'AWS::EC2::NatGateway', 'AWS::EC2::VPCEndpoint']) {
+    template.resourceCountIs(type, 0);
+  }
+});
+
+test('exports the outputs the CLI reads', () => {
+  for (const key of ['ApiUrl', 'StateTableName', 'BusName']) {
+    template.hasOutput(key, {});
+  }
+});
+
+test('passes cdk-nag AwsSolutions', () => {
+  const app = newCheckedApp();
+  buildStacks(app);
+  expectNagClean(app);
+});

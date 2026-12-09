@@ -113,7 +113,7 @@ holdout. The README reports that lift.
 
 | Layer | Choice |
 |---|---|
-| Languages | **Go** 1.23+ (API, MCP server, action chooser, arbiter, executors, online scorer, CLI); **Python** 3.11 (Glue PySpark jobs, training scripts, data download); **TypeScript** (React GUI, CDK); **SQL** (Athena, Spark SQL); **Rust** optional (online scorer stretch goal) |
+| Languages | **Go** 1.26+ (API, MCP server, action chooser, arbiter, executors, online scorer, CLI); **Python** 3.11 (Glue PySpark jobs, training scripts, data download); **TypeScript** (React GUI, CDK); **SQL** (Athena, Spark SQL); **Rust** optional (online scorer stretch goal) |
 | AWS | Lambda, API Gateway HTTP API, Step Functions, EventBridge and Scheduler, Firehose, S3 Tables (Iceberg), Glue, Athena, SageMaker training jobs, DynamoDB, Bedrock, Cognito, Secrets Manager, SES, SNS, CloudFront, Budgets |
 | Go libraries | aws-sdk-go-v2, aws-lambda-go, oapi-codegen, the official MCP Go SDK, a pure-Go tree-model library for scoring (to be checked) |
 | Python libraries | PySpark, XGBoost, scikit-learn, uv, pytest |

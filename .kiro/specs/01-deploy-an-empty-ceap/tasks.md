@@ -53,12 +53,12 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
   - [x] 6.4 Write jest assertion tests and run `cdk-nag` on the stack
   - _Requirements: 3.2, 3.5, 4.1, 4.2, 7.2, 7.3_
 
-- [ ] 7. Build the data and control stacks
-  - [ ] 7.1 Add the S3 table bucket, namespace `ceap` and the Athena
+- [x] 7. Build the data and control stacks
+  - [x] 7.1 Add the S3 table bucket, namespace `ceap` and the Athena
     workgroup with a 1 GB scan limit
-  - [ ] 7.2 Add the DynamoDB table, the EventBridge bus, the HTTP API with
+  - [x] 7.2 Add the DynamoDB table, the EventBridge bus, the HTTP API with
     the JWT authorizer and the `cmd/api` Lambda (arm64, 30-day logs)
-  - [ ] 7.3 Write jest assertion tests and run `cdk-nag` on both stacks
+  - [x] 7.3 Write jest assertion tests and run `cdk-nag` on both stacks
   - _Requirements: 3.1, 3.3, 3.4, 3.5, 6.1, 6.2, 6.3, 6.4, 7.2, 7.3_
 
 - [ ] 8. Checkpoint: make check green

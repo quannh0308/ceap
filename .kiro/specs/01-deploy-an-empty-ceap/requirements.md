@@ -95,8 +95,8 @@ CLI, so that I get a token for the API without a GUI.
 #### Acceptance Criteria
 
 1. THE System SHALL disable self sign-up on the user pool and require
-   passwords of at least 12 characters with upper case, lower case and
-   digits.
+   passwords of at least 12 characters with upper case, lower case,
+   digits and symbols.
 2. WHEN an operator runs `make admin STAGE=dev EMAIL=<email>`, THE System
    SHALL create the user and Cognito SHALL send a temporary password to that
    email.

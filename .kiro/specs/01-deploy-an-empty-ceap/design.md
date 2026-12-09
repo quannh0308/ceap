@@ -40,7 +40,7 @@ user pool from foundation through stack outputs passed as props.
 
 ### Repository and tooling
 
-- `mise.toml` pins Go 1.23, Python 3.11, Node 22 and uv.
+- `mise.toml` pins Go 1.26, Python 3.11, Node 24, uv, golangci-lint 2 and ruff.
 - `Makefile` targets: `setup`, `check`, `test-go`, `test-py`, `test-infra`,
   `deploy`, `destroy`, `admin`, `smoke`. `make check` runs `test-go`,
   `test-py` and `test-infra`. `test-web` joins it in milestone 13.

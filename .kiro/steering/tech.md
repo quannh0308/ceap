@@ -2,7 +2,7 @@
 
 | Part | Choice |
 |---|---|
-| Control plane | Go 1.23+, AWS Lambda (`provided.al2023`, arm64), aws-sdk-go-v2, aws-lambda-go |
+| Control plane | Go 1.26+, AWS Lambda (`provided.al2023`, arm64), aws-sdk-go-v2, aws-lambda-go |
 | API | API Gateway HTTP API, OpenAPI 3.1 in `api/openapi.yaml`, server code generated with `oapi-codegen` |
 | MCP | official MCP Go SDK, Streamable HTTP behind the same API Gateway, plus stdio for local use |
 | Data plane | Python 3.11, PySpark on AWS Glue 5.0, Athena SQL, `uv` for packaging |

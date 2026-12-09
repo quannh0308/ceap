@@ -1,7 +1,13 @@
 import { App } from 'aws-cdk-lib';
 import { buildApp } from '../lib/app';
+import { fakeApiAsset } from './helpers';
 
-test('the app builds the stage stacks from the stage config', () => {
-  const assembly = buildApp(new App({ context: { stage: 'example' } })).synth();
-  expect(assembly.stacks.map((s) => s.stackName)).toEqual(['ceap-example-foundation']);
+test('the app builds foundation, data and control in that order', () => {
+  const app = new App({ context: { stage: 'example', apiAsset: fakeApiAsset(), version: 'abc1234' } });
+  const assembly = buildApp(app).synth();
+  const names = assembly.stacks.map((s) => s.stackName);
+  expect(names).toEqual(['ceap-example-foundation', 'ceap-example-data', 'ceap-example-control']);
+  expect(assembly.getStackByName('ceap-example-control').dependencies.map((d) => d.id)).toContain(
+    'ceap-example-data',
+  );
 });

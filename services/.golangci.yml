@@ -1,52 +1,69 @@
+version: "2"
 run:
-  timeout: 5m
   tests: true
-
 linters:
   enable:
-    - nestif
-    - gocognit
-    - funlen
-    - gocritic
-    - errorlint
-    - revive
     - depguard
+    - errorlint
+    - funlen
+    - gocognit
+    - gocritic
     - misspell
+    - nestif
+    - revive
     - unconvert
-    - gofmt
-
-linters-settings:
-  nestif:
-    min-complexity: 4
-  gocognit:
-    min-complexity: 15
-  funlen:
-    lines: 40
-    statements: -1
-    ignore-comments: true
-  gocritic:
-    enabled-tags:
-      - diagnostic
-      - style
-      - performance
-    disabled-checks:
-      - hugeParam
-  depguard:
-    rules:
-      domain:
-        list-mode: lax
-        files:
-          - "**/internal/**"
-          - "!**/internal/api/**"
-          - "!**/internal/mcp/**"
-        deny:
-          - pkg: github.com/quannh0308/ceap/services/internal/api
-            desc: domain packages must not import the REST layer
-          - pkg: github.com/quannh0308/ceap/services/internal/mcp
-            desc: domain packages must not import the MCP layer
-          - pkg: github.com/quannh0308/ceap/services/cmd
-            desc: domain packages must not import binaries
-
+  settings:
+    depguard:
+      rules:
+        domain:
+          list-mode: lax
+          files:
+            - '**/internal/**'
+            - '!**/internal/api/**'
+            - '!**/internal/mcp/**'
+          deny:
+            - pkg: github.com/quannh0308/ceap/services/internal/api
+              desc: domain packages must not import the REST layer
+            - pkg: github.com/quannh0308/ceap/services/internal/mcp
+              desc: domain packages must not import the MCP layer
+            - pkg: github.com/quannh0308/ceap/services/cmd
+              desc: domain packages must not import binaries
+    funlen:
+      lines: 40
+      statements: -1
+      ignore-comments: true
+    gocognit:
+      min-complexity: 15
+    gocritic:
+      disabled-checks:
+        - hugeParam
+      enabled-tags:
+        - diagnostic
+        - style
+        - performance
+    nestif:
+      min-complexity: 4
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
+  uniq-by-line: false
+formatters:
+  enable:
+    - gofmt
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

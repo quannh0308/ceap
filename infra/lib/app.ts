@@ -1,10 +1,34 @@
+import * as path from 'path';
 import { App } from 'aws-cdk-lib';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { ControlStack } from './control-stack';
+import { DataStack } from './data-stack';
 import { FoundationStack } from './foundation-stack';
 import { loadStageConfig } from './stage-config';
+
+export const DEFAULT_API_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'api');
 
 export function buildApp(app: App): App {
   const config = loadStageConfig(app);
   const env = { account: config.account, region: config.region };
-  new FoundationStack(app, `ceap-${config.stage}-foundation`, { env, config });
+  const prefix = `ceap-${config.stage}`;
+  const foundation = new FoundationStack(app, `${prefix}-foundation`, { env, config });
+  const data = new DataStack(app, `${prefix}-data`, {
+    env,
+    config,
+    key: foundation.key,
+    artifacts: foundation.artifacts,
+  });
+  const control = new ControlStack(app, `${prefix}-control`, {
+    env,
+    config,
+    key: foundation.key,
+    userPool: foundation.userPool,
+    userPoolClient: foundation.userPoolClient,
+    apiCode: lambda.Code.fromAsset(app.node.tryGetContext('apiAsset') ?? DEFAULT_API_ASSET),
+    version: app.node.tryGetContext('version') ?? 'dev',
+  });
+  data.addStackDependency(foundation);
+  control.addStackDependency(data);
   return app;
 }

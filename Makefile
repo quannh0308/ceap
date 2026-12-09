@@ -6,13 +6,14 @@ RUN := mise exec --
 
 STAGE ?=
 STAGE_RULE := ^[a-z][a-z0-9]{1,7}$$
-CDK := cd infra && $(RUN) npx cdk -c stage=$(STAGE)
+VERSION ?= $(shell git rev-parse --short HEAD)
+CDK := cd infra && $(RUN) npx cdk -c stage=$(STAGE) -c version=$(VERSION)
 STACKS = ceap-$(STAGE)-foundation ceap-$(STAGE)-data ceap-$(STAGE)-control
 REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: setup check test-go test-py test-infra test-make stage-check deploy destroy admin
+.PHONY: setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas
 
 setup:
 	mise install
@@ -21,6 +22,10 @@ setup:
 	$(RUN) npm ci
 
 check: test-go test-py test-infra test-make
+
+build-lambdas:
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/api/bootstrap ./cmd/api
 
 test-go:
 	cd services && $(RUN) golangci-lint run ./...
@@ -33,7 +38,7 @@ test-py:
 	cd jobs && $(RUN) uv run --frozen mypy
 	cd jobs && $(RUN) uv run --frozen pytest -q
 
-test-infra:
+test-infra: build-lambdas
 	cd infra && $(RUN) npx eslint .
 	cd infra && $(RUN) npx tsc --noEmit
 	cd infra && $(RUN) npx jest
@@ -46,7 +51,7 @@ stage-check:
 	@if ! [[ "$(STAGE)" =~ $(STAGE_RULE) ]]; then \
 		echo "STAGE '$(STAGE)' is invalid: it must match $(STAGE_RULE)" >&2; exit 2; fi
 
-deploy: stage-check
+deploy: stage-check build-lambdas
 	$(CDK) deploy --require-approval never $(STACKS)
 
 destroy: stage-check
