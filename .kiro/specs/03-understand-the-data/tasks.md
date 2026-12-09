@@ -31,7 +31,7 @@ call in the smoke scenario.
     the prompt
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 8.2_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [ ] 5. Label with Bedrock
   - [ ] 5.1 Write `BedrockLabeler.LabelSchema` with the `propose_schema`
