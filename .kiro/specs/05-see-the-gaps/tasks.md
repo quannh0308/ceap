@@ -33,13 +33,13 @@ its tests and keeps `make check` green.
 
 - [x] 4. Checkpoint: make check green
 
-- [ ] 5. Add the chooser
-  - [ ] 5.1 Add `Gap`, `Estimate`, `Estimator`, `Proposal` and
+- [x] 5. Add the chooser
+  - [x] 5.1 Add `Gap`, `Estimate`, `Estimator`, `Proposal` and
     `ProposeActions` in `services/internal/chooser`
-  - [ ] 5.2 Mark kinds with no estimator `executor_missing`; propose `none`
+  - [x] 5.2 Mark kinds with no estimator `executor_missing`; propose `none`
     when nothing applies; stop above 100,000 gaps
-  - [ ] 5.3 Table tests for spec order, fall-through and the limit
-  - [ ] 5.4 Property test: the proposal is the first action that applies
+  - [x] 5.3 Table tests for spec order, fall-through and the limit
+  - [x] 5.4 Property test: the proposal is the first action that applies
   - _Requirements: 4.1, 4.2, 4.3, 4.6_
 
 - [ ] 6. Add the preview totals

@@ -112,7 +112,7 @@ type Estimator interface {
 }
 type Proposal struct {
     GapID, Subject, Kind, Note string
-    Confidence                 float64
+    Confidence                 *float64
 }
 
 func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []Gap, est map[string]Estimator) ([]Proposal, error)
@@ -122,7 +122,9 @@ func SummarizePreview(spec program.Spec, gaps []Gap, props []Proposal, cost Cost
 `ProposeActions` calls each action's estimator once per run with all
 eligible gaps still open, in spec order, so a later action sees only the
 gaps an earlier one did not take. A kind with no registered estimator gets
-`Applies = true` and `Note = "executor_missing"`. `SummarizePreview` is pure
+`Applies = true` and `Note = "executor_missing"` and no confidence, so the
+`actions` row stores a null confidence. A gap an estimator leaves out of its
+map does not apply. `SummarizePreview` is pure
 and owns all preview totals.
 
 ### `services/cmd/arbiter`
