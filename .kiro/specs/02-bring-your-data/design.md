@@ -157,12 +157,19 @@ class ColumnProfile:
     top_values: list[tuple[str, int]]
 
 def profile_columns(df: DataFrame) -> list[ColumnProfile]: ...
-def write_profiles(spark: SparkSession, profiles: list[ColumnProfile], dataset_id: str, version: int) -> None: ...
+def write_profiles(spark: SparkSession, profiles: list[ColumnProfile], dataset_id: str, version: int, table: str) -> None: ...
+def write_summary(s3: ObjectWriter, uri: str, rows: int, columns: int) -> None: ...
 def main(argv: list[str]) -> tuple[int, int]: ...
+def run(argv: list[str], s3: ObjectWriter) -> None: ...
 ```
 
 `distinct_count` uses `approx_count_distinct(rsd=0.01)`; other counts
-are exact.
+are exact. Top values for all columns come from one grouped pass, ties
+broken by value. `write_profiles` deletes the rows of that dataset version,
+then appends. The Glue entry script calls `run`, which writes
+`{"rowCount": n, "columnCount": m}` to `--summary_uri`
+(`s3://<artifacts>/ingest/<id>/<version>/summary.json`); the state machine
+reads it to record the counts on the dataset version.
 
 ### `jobs/src/ceap_jobs/data`
 

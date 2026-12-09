@@ -9,6 +9,7 @@ from typing import Literal
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
+from ceap_jobs.names import check_dataset_id
 from ceap_jobs.session import Catalog, build_session
 
 SourceFormat = Literal["csv", "parquet"]
@@ -138,7 +139,7 @@ def write_dataset(df: DataFrame, table: str, version: int) -> int:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-ingest")
-    parser.add_argument("--dataset_id", required=True)
+    parser.add_argument("--dataset_id", type=check_dataset_id, required=True)
     parser.add_argument("--dataset_version", type=int, required=True)
     parser.add_argument("--source_uri", required=True)
     parser.add_argument("--format", choices=["csv", "parquet"], required=True)

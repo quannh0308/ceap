@@ -27,12 +27,12 @@ profile.
     no header, bad encoding and no rows
   - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.6, 6.2_
 
-- [ ] 3. Write the profile job
-  - [ ] 3.1 Write `profile_columns` and `write_profiles`, skipping columns
+- [x] 3. Write the profile job
+  - [x] 3.1 Write `profile_columns` and `write_profiles`, skipping columns
     that start with `_`, with example tests
-  - [ ] 3.2 Write the `hypothesis` property test: profile counts add up to
+  - [x] 3.2 Write the `hypothesis` property test: profile counts add up to
     the row count
-  - [ ] 3.3 Return row and column counts from `main`
+  - [x] 3.3 Return row and column counts from `main`
   - _Requirements: 3.2, 3.3, 3.4, 6.2, 6.3_
 
 - [ ] 4. Checkpoint: make check green
