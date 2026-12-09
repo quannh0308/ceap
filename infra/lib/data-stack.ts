@@ -6,6 +6,7 @@ import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import { Construct } from 'constructs';
 import { pickRemovalPolicy } from './foundation-stack';
 import { IngestJobs, TABLE_CATALOG } from './ingest-jobs';
+import { LakeTables } from './lake-tables';
 import { StageConfig } from './stage-config';
 
 export const NAMESPACE = 'ceap';
@@ -23,6 +24,7 @@ export class DataStack extends Stack {
   readonly workgroup: string;
   readonly tableCatalog: string;
   readonly jobs: IngestJobs;
+  readonly lake: LakeTables;
 
   constructor(scope: Construct, id: string, props: DataStackProps) {
     super(scope, id, props);
@@ -33,7 +35,7 @@ export class DataStack extends Stack {
       encryptionConfiguration: { sseAlgorithm: 'aws:kms', kmsKeyArn: key.keyArn },
     });
     tableBucket.applyRemovalPolicy(pickRemovalPolicy(config));
-    new s3tables.CfnNamespace(this, 'Namespace', {
+    const namespace = new s3tables.CfnNamespace(this, 'Namespace', {
       namespace: NAMESPACE,
       tableBucketArn: tableBucket.attrTableBucketArn,
     });
@@ -49,6 +51,7 @@ export class DataStack extends Stack {
       tableBucketArn: this.tableBucketArn,
       tableBucketName,
     });
+    this.lake = new LakeTables(this, 'Lake', { config, key, artifacts, tableBucketArn: this.tableBucketArn, tableBucketName, namespace });
     new CfnOutput(this, 'TableBucketArn', { key: 'TableBucketArn', value: this.tableBucketArn });
     new CfnOutput(this, 'AthenaWorkgroup', { key: 'AthenaWorkgroup', value: this.workgroup });
   }

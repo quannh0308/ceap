@@ -8,11 +8,11 @@ its tests and keeps `make check` green.
 
 ## Tasks
 
-- [ ] 1. Add the Iceberg tables and the Firehose stream
-  - [ ] 1.1 Define `gaps` and `actions` with their partitions in
+- [x] 1. Add the Iceberg tables and the Firehose stream
+  - [x] 1.1 Define `gaps` and `actions` with their partitions in
     `ceap-<stage>-data`
-  - [ ] 1.2 Add Firehose stream `ceap-<stage>-actions` into `actions`
-  - [ ] 1.3 CDK assertion tests and `cdk-nag`
+  - [x] 1.2 Add Firehose stream `ceap-<stage>-actions` into `actions`
+  - [x] 1.3 CDK assertion tests and `cdk-nag`
   - _Requirements: 2.4, 4.4, 7.5_
 
 - [ ] 2. Find gaps in the Glue job

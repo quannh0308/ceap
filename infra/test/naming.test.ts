@@ -17,8 +17,11 @@ const NAME_KEYS = [
   'AuthorizerName',
 ];
 
+const STAGE_SCOPED_TYPES = ['AWS::S3Tables::Table'];
+
 function collectNames(template: Template): string[] {
-  const resources = Object.values(template.toJSON().Resources) as { Properties?: Record<string, unknown> }[];
+  const all = Object.values(template.toJSON().Resources) as { Type: string; Properties?: Record<string, unknown> }[];
+  const resources = all.filter((r) => !STAGE_SCOPED_TYPES.includes(r.Type));
   const budgets = resources.map((r) => (r.Properties?.Budget ?? {}) as Record<string, unknown>);
   return [...resources.map((r) => r.Properties ?? {}), ...budgets]
     .flatMap((props) => NAME_KEYS.map((key) => props[key]))
@@ -45,5 +48,14 @@ test('every bucket blocks public access and denies requests without TLS', () => 
   for (const policy of policies) {
     const statements = policy.Properties.PolicyDocument.Statement as { Condition?: unknown }[];
     expect(statements.some((s) => JSON.stringify(s.Condition) === '{"Bool":{"aws:SecureTransport":"false"}}')).toBe(true);
+  }
+});
+
+test('the Iceberg tables sit in the stage table bucket', () => {
+  const template = Template.fromStack(buildStacks(new App()).data);
+  const tables = Object.values(template.findResources('AWS::S3Tables::Table'));
+  expect(tables.map((t) => t.Properties.TableName).sort()).toEqual(['actions', 'gaps']);
+  for (const table of tables) {
+    expect(JSON.stringify(table.Properties.TableBucketARN)).toContain('TableBucket');
   }
 });
