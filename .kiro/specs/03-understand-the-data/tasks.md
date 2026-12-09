@@ -16,10 +16,10 @@ call in the smoke scenario.
     PaySim fixtures, including the no-candidate case
   - _Requirements: 1.2, 1.3, 1.4, 1.5_
 
-- [ ] 2. Detect PII columns
-  - [ ] 2.1 Write `DetectPIIColumns` with name parts and value patterns
+- [x] 2. Detect PII columns
+  - [x] 2.1 Write `DetectPIIColumns` with name parts and value patterns
     (email, phone, Luhn, IPv4)
-  - [ ] 2.2 Table tests for each pattern and for no false hit on
+  - [x] 2.2 Table tests for each pattern and for no false hit on
     `invoice` and `description`
   - _Requirements: 2.1, 2.2_
 
