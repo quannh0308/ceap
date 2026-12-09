@@ -81,9 +81,9 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
     token file paths
   - _Requirements: 4.3, 4.4, 4.5, 5.4_
 
-- [ ] 11. Add the smoke scenario
-  - [ ] 11.1 Write `services/smoke` tests behind the `smoke` build tag
-  - [ ] 11.2 Add `make smoke STAGE=<stage>`, reading the smoke user from
+- [x] 11. Add the smoke scenario
+  - [x] 11.1 Write `services/smoke` tests behind the `smoke` build tag
+  - [x] 11.2 Add `make smoke STAGE=<stage>`, reading the smoke user from
     `CEAP_SMOKE_EMAIL` and `CEAP_SMOKE_PASSWORD`
   - _Requirements: 7.7_
 

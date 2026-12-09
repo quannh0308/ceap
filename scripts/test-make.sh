@@ -13,7 +13,7 @@ expect_stage_rejected() {
   fi
 }
 
-for target in deploy destroy admin; do
+for target in deploy destroy admin smoke; do
   for stage in "" "Dev" "1dev" "toolongname" "de-v"; do
     expect_stage_rejected "$target" "$stage"
   done
@@ -28,6 +28,12 @@ fi
 no_email=$(make admin STAGE=dev 2>&1)
 if ! grep -q 'EMAIL is required' <<<"$no_email"; then
   echo "make admin without EMAIL did not stop: $no_email"
+  status=1
+fi
+
+no_user=$(env -u CEAP_SMOKE_EMAIL -u CEAP_SMOKE_PASSWORD make smoke STAGE=dev 2>&1)
+if ! grep -q 'CEAP_SMOKE_EMAIL and CEAP_SMOKE_PASSWORD are required' <<<"$no_user"; then
+  echo "make smoke without the smoke user did not stop: $no_user"
   status=1
 fi
 

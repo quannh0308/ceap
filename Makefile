@@ -13,7 +13,7 @@ REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas generate
+.PHONY: setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas generate smoke
 
 setup:
 	mise install
@@ -34,6 +34,7 @@ generate:
 test-go:
 	cd services && $(RUN) ./scripts/check-generated.sh
 	cd services && $(RUN) golangci-lint run ./...
+	cd services && $(RUN) go vet -tags smoke ./smoke/...
 	cd services && $(RUN) ./scripts/lint-selftest.sh
 	cd services && $(RUN) ./scripts/coverage.sh
 
@@ -61,6 +62,11 @@ deploy: stage-check build-lambdas
 
 destroy: stage-check
 	$(CDK) destroy --force $(STACKS)
+
+smoke: stage-check
+	@if [ -z "$${CEAP_SMOKE_EMAIL:-}" ] || [ -z "$${CEAP_SMOKE_PASSWORD:-}" ]; then \
+		echo "CEAP_SMOKE_EMAIL and CEAP_SMOKE_PASSWORD are required" >&2; exit 2; fi
+	cd services && AWS_REGION=$(REGION) CEAP_SMOKE_STAGE=$(STAGE) $(RUN) go test -tags smoke -count=1 ./smoke/...
 
 admin: stage-check
 	@if [ -z "$(EMAIL)" ]; then echo "EMAIL is required: make admin STAGE=dev EMAIL=you@example.com" >&2; exit 2; fi
