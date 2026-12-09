@@ -8,10 +8,39 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/program"
 )
+
+func mapProgramError(err error, body gen.Error) (int, gen.Error, bool) {
+	var problems *program.ProblemsError
+	switch {
+	case errors.As(err, &problems):
+		body.Code = "invalid_program"
+		for _, p := range problems.Problems {
+			body.Details = append(body.Details, map[string]string{"path": p.Path, "message": p.Message})
+		}
+		return http.StatusBadRequest, body, true
+	case errors.Is(err, program.ErrTooLarge):
+		body.Code = "too_large"
+		return http.StatusRequestEntityTooLarge, body, true
+	case errors.Is(err, program.ErrSchemaNotConfirmed):
+		body.Code = "schema_not_confirmed"
+		return http.StatusConflict, body, true
+	case errors.Is(err, program.ErrVersionConflict):
+		body.Code = "version_conflict"
+		return http.StatusConflict, body, true
+	case errors.Is(err, program.ErrProgramNotFound):
+		body.Code = "program_not_found"
+		return http.StatusNotFound, body, true
+	}
+	return 0, body, false
+}
 
 func mapError(err error) (int, gen.Error) {
 	body := gen.Error{Message: err.Error(), Details: []any{}}
+	if status, out, ok := mapProgramError(err, body); ok {
+		return status, out
+	}
 	var field *dataset.FieldError
 	var state *dataset.StatusError
 	switch {
@@ -52,5 +81,10 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func writeRequestError(w http.ResponseWriter, r *http.Request, err error) {
-	writeError(w, r, &dataset.FieldError{Field: "body", Reason: err.Error()})
+	field := "body"
+	var param *gen.InvalidParamFormatError
+	if errors.As(err, &param) {
+		field = param.ParamName
+	}
+	writeError(w, r, &dataset.FieldError{Field: field, Reason: err.Error()})
 }

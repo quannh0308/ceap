@@ -32,6 +32,7 @@ func main() {
 		Datasets:  store.NewDatasets(dynamodb.NewFromConfig(awsCfg), cfg.TableName),
 		Presigner: dataset.NewS3Presigner(s3.NewPresignClient(s3.NewFromConfig(awsCfg)), cfg.LandingBucket),
 		Profiles:  dataset.NewAthenaProfileReader(athena.NewFromConfig(awsCfg), cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Programs:  store.NewPrograms(dynamodb.NewFromConfig(awsCfg), cfg.TableName),
 	}
 	lambda.Start(httpadapter.NewV2(api.NewHandler(cfg, deps)).ProxyWithContext)
 }

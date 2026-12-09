@@ -11,12 +11,15 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/program"
 )
 
 type Deps struct {
 	Datasets  dataset.Repository
 	Presigner dataset.Presigner
 	Profiles  dataset.ProfileReader
+	Sampler   dataset.RowSampler
+	Programs  program.Store
 	Now       func() time.Time
 	Actor     func(context.Context) string
 }
@@ -41,7 +44,8 @@ func NewHandler(cfg config.Config, deps Deps) http.Handler {
 		RequestErrorHandlerFunc:  writeRequestError,
 		ResponseErrorHandlerFunc: writeError,
 	}
-	return gen.Handler(gen.NewStrictHandlerWithOptions(NewServer(cfg, deps), nil, options))
+	strict := gen.NewStrictHandlerWithOptions(NewServer(cfg, deps), nil, options)
+	return gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{ErrorHandlerFunc: writeRequestError})
 }
 
 func (s *Server) GetHealth(_ context.Context, _ gen.GetHealthRequestObject) (gen.GetHealthResponseObject, error) {

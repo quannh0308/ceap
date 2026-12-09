@@ -25,9 +25,9 @@ type Version struct {
 }
 
 type Store interface {
-	PutVersion(ctx context.Context, v Version) error
+	PutProgramVersion(ctx context.Context, v Version) error
 	GetLatestProgram(ctx context.Context, id string) (Version, error)
-	GetVersion(ctx context.Context, id string, version int) (Version, error)
+	GetProgramVersion(ctx context.Context, id string, version int) (Version, error)
 }
 
 func HashBundle(b Bundle) string {

@@ -8,6 +8,7 @@ package gen
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -182,6 +183,41 @@ type PresignedPost struct {
 	Url       string            `json:"url"`
 }
 
+// ProgramCreated defines model for ProgramCreated.
+type ProgramCreated struct {
+	Hash     string         `json:"hash"`
+	Id       string         `json:"id"`
+	Version  int            `json:"version"`
+	Warnings []ProgramIssue `json:"warnings"`
+}
+
+// ProgramIssue defines model for ProgramIssue.
+type ProgramIssue struct {
+	Message string `json:"message"`
+	Path    string `json:"path"`
+}
+
+// ProgramSubmission defines model for ProgramSubmission.
+type ProgramSubmission struct {
+	// GapsSql gaps.sql, at most 32 KB
+	GapsSql string `json:"gapsSql"`
+
+	// SpecYaml program.yaml, at most 64 KB
+	SpecYaml string `json:"specYaml"`
+}
+
+// ProgramVersion defines model for ProgramVersion.
+type ProgramVersion struct {
+	CreatedAt time.Time `json:"createdAt"`
+	CreatedBy string    `json:"createdBy"`
+	DatasetId string    `json:"datasetId"`
+	GapsSql   string    `json:"gapsSql"`
+	Hash      string    `json:"hash"`
+	Id        string    `json:"id"`
+	SpecYaml  string    `json:"specYaml"`
+	Version   int       `json:"version"`
+}
+
 // Schema defines model for Schema.
 type Schema struct {
 	ConfirmedAt *time.Time        `json:"confirmedAt"`
@@ -231,14 +267,25 @@ type Conflict = Error
 // NotFound defines model for NotFound.
 type NotFound = Error
 
+// TooLarge defines model for TooLarge.
+type TooLarge = Error
+
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
+
+// GetProgramParams defines parameters for GetProgram.
+type GetProgramParams struct {
+	Version *int `form:"version,omitempty" json:"version,omitempty"`
+}
 
 // PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
 type PostDatasetsJSONRequestBody = DatasetRegistration
 
 // PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
 type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
+
+// PostProgramsJSONRequestBody defines body for PostPrograms for application/json ContentType.
+type PostProgramsJSONRequestBody = ProgramSubmission
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -257,6 +304,12 @@ type ServerInterface interface {
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// PostPrograms Validate a program spec and its gap SQL and store them as the next version
+	// (POST /programs)
+	PostPrograms(w http.ResponseWriter, r *http.Request)
+	// GetProgram Read the latest version of a program, or the version named by the query
+	// (GET /programs/{id})
+	GetProgram(w http.ResponseWriter, r *http.Request, id string, params GetProgramParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -365,6 +418,62 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostPrograms operation middleware
+func (siw *ServerInterfaceWrapper) PostPrograms(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostPrograms(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProgram operation middleware
+func (siw *ServerInterfaceWrapper) GetProgram(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetProgramParams
+
+	// ------------- Optional query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProgram(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -499,6 +608,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}", wrapper.GetDataset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/profile", wrapper.GetDatasetProfile)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/datasets/{id}/schema", wrapper.PatchDatasetSchema)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs", wrapper.PostPrograms)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}", wrapper.GetProgram)
 
 	return m
 }
@@ -510,6 +621,8 @@ type BadRequestJSONResponse Error
 type ConflictJSONResponse Error
 
 type NotFoundJSONResponse Error
+
+type TooLargeJSONResponse Error
 
 type UnauthorizedJSONResponse Error
 
@@ -861,6 +974,177 @@ func (response GetHealth401JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	return err
 }
 
+type PostProgramsRequestObject struct {
+	Body *PostProgramsJSONRequestBody
+}
+
+type PostProgramsResponseObject interface {
+	VisitPostProgramsResponse(w http.ResponseWriter) error
+}
+
+type PostPrograms200JSONResponse ProgramCreated
+
+func (response PostPrograms200JSONResponse) VisitPostProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPrograms201JSONResponse ProgramCreated
+
+func (response PostPrograms201JSONResponse) VisitPostProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPrograms400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PostPrograms400JSONResponse) VisitPostProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPrograms401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostPrograms401JSONResponse) VisitPostProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPrograms409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PostPrograms409JSONResponse) VisitPostProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPrograms413JSONResponse struct{ TooLargeJSONResponse }
+
+func (response PostPrograms413JSONResponse) VisitPostProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPrograms502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response PostPrograms502JSONResponse) VisitPostProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProgramRequestObject struct {
+	Id     string `json:"id"`
+	Params GetProgramParams
+}
+
+type GetProgramResponseObject interface {
+	VisitGetProgramResponse(w http.ResponseWriter) error
+}
+
+type GetProgram200JSONResponse ProgramVersion
+
+func (response GetProgram200JSONResponse) VisitGetProgramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProgram400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetProgram400JSONResponse) VisitGetProgramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProgram401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetProgram401JSONResponse) VisitGetProgramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProgram404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetProgram404JSONResponse) VisitGetProgramResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// PostDatasets Register the next version of a dataset and get a presigned upload
@@ -878,6 +1162,12 @@ type StrictServerInterface interface {
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// PostPrograms Validate a program spec and its gap SQL and store them as the next version
+	// (POST /programs)
+	PostPrograms(ctx context.Context, request PostProgramsRequestObject) (PostProgramsResponseObject, error)
+	// GetProgram Read the latest version of a program, or the version named by the query
+	// (GET /programs/{id})
+	GetProgram(ctx context.Context, request GetProgramRequestObject) (GetProgramResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1055,6 +1345,64 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostPrograms operation middleware
+func (sh *strictHandler) PostPrograms(w http.ResponseWriter, r *http.Request) {
+	var request PostProgramsRequestObject
+
+	var body PostProgramsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostPrograms(ctx, request.(PostProgramsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostPrograms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostProgramsResponseObject); ok {
+		if err := validResponse.VisitPostProgramsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProgram operation middleware
+func (sh *strictHandler) GetProgram(w http.ResponseWriter, r *http.Request, id string, params GetProgramParams) {
+	var request GetProgramRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProgram(ctx, request.(GetProgramRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProgram")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProgramResponseObject); ok {
+		if err := validResponse.VisitGetProgramResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

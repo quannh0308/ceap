@@ -118,6 +118,69 @@ paths:
           $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /programs:
+    post:
+      operationId: postPrograms
+      summary: Validate a program spec and its gap SQL and store them as the next version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramSubmission"
+      responses:
+        "200":
+          description: The content equals the latest version; nothing was stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramCreated"
+        "201":
+          description: The content is stored as a new version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramCreated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /programs/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getProgram
+      summary: Read the latest version of a program, or the version named by the query
+      parameters:
+        - name: version
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: The program version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   parameters:
     DatasetId:
@@ -140,7 +203,7 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     NotFound:
-      description: The dataset does not exist
+      description: The dataset or program does not exist
       content:
         application/json:
           schema:
@@ -152,7 +215,19 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     BadGateway:
-      description: A query behind the call failed
+      description: A query or model call behind the call failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TooLarge:
+      description: The spec is over 64 KB or the gap SQL is over 32 KB
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ServiceUnavailable:
+      description: The model behind the call is throttled or down
       content:
         application/json:
           schema:
@@ -351,6 +426,87 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ColumnProfile"
+    ProgramSubmission:
+      type: object
+      required: [specYaml, gapsSql]
+      properties:
+        specYaml:
+          type: string
+          description: program.yaml, at most 64 KB
+        gapsSql:
+          type: string
+          description: gaps.sql, at most 32 KB
+    ProgramIssue:
+      type: object
+      required: [path, message]
+      properties:
+        path:
+          type: string
+        message:
+          type: string
+    ProgramCreated:
+      type: object
+      required: [id, version, hash, warnings]
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+        hash:
+          type: string
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgramIssue"
+    ProgramVersion:
+      type: object
+      required: [id, version, hash, specYaml, gapsSql, datasetId, createdBy, createdAt]
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+        hash:
+          type: string
+        specYaml:
+          type: string
+        gapsSql:
+          type: string
+        datasetId:
+          type: string
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    ProgramDraftRequest:
+      type: object
+      required: [datasetId]
+      properties:
+        datasetId:
+          type: string
+        template:
+          type: string
+          description: A template under programs/, for example catalog-fill
+        goal:
+          type: string
+          description: One sentence of at most 500 characters; set template or goal, not both
+    ProgramDraft:
+      type: object
+      required: [specYaml, gapsSql, problems, warnings]
+      properties:
+        specYaml:
+          type: string
+        gapsSql:
+          type: string
+        problems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgramIssue"
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgramIssue"
     Error:
       type: object
       required: [code, message, details]

@@ -1,0 +1,60 @@
+package api
+
+import (
+	"context"
+
+	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/program"
+)
+
+func (s *Server) datasetReader() program.DatasetReader {
+	return program.DatasetReader{Repo: s.deps.Datasets, Profiles: s.deps.Profiles, Sampler: s.deps.Sampler}
+}
+
+func (s *Server) PostPrograms(ctx context.Context, req gen.PostProgramsRequestObject) (gen.PostProgramsResponseObject, error) {
+	if req.Body == nil {
+		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
+	}
+	sub := program.Submission{SpecYAML: req.Body.SpecYaml, GapsSQL: req.Body.GapsSql, Actor: s.deps.Actor(ctx), Now: s.deps.Now()}
+	created, err := program.CreateProgram(ctx, s.deps.Programs, s.datasetReader(), sub)
+	if err != nil {
+		return nil, err
+	}
+	body := gen.ProgramCreated{
+		Id: created.Version.ID, Version: created.Version.Version, Hash: created.Version.Hash,
+		Warnings: convertWarnings(created.Warnings),
+	}
+	if created.New {
+		return gen.PostPrograms201JSONResponse(body), nil
+	}
+	return gen.PostPrograms200JSONResponse(body), nil
+}
+
+func (s *Server) GetProgram(ctx context.Context, req gen.GetProgramRequestObject) (gen.GetProgramResponseObject, error) {
+	var v program.Version
+	var err error
+	switch {
+	case req.Params.Version == nil:
+		v, err = s.deps.Programs.GetLatestProgram(ctx, req.Id)
+	case *req.Params.Version < 1:
+		return nil, &dataset.FieldError{Field: "version", Reason: "must be 1 or more"}
+	default:
+		v, err = s.deps.Programs.GetProgramVersion(ctx, req.Id, *req.Params.Version)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetProgram200JSONResponse{
+		Id: v.ID, Version: v.Version, Hash: v.Hash, SpecYaml: v.SpecYAML, GapsSql: v.GapsSQL,
+		DatasetId: v.DatasetID, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt.UTC(),
+	}, nil
+}
+
+func convertWarnings(warnings []program.Warning) []gen.ProgramIssue {
+	out := make([]gen.ProgramIssue, len(warnings))
+	for i, w := range warnings {
+		out[i] = gen.ProgramIssue{Path: w.Path, Message: w.Message}
+	}
+	return out
+}

@@ -45,14 +45,14 @@ Each task ships with its tests and keeps `make check` green.
     create, same hash, conflict and missing version
   - _Requirements: 4.1, 4.2, 4.5, 4.6_
 
-- [ ] 6. Add `POST /programs` and `GET /programs/{id}`
-  - [ ] 6.1 Add the routes and schemas to `api/openapi.yaml` and regenerate
+- [x] 6. Add `POST /programs` and `GET /programs/{id}`
+  - [x] 6.1 Add the routes and schemas to `api/openapi.yaml` and regenerate
     the server
-  - [ ] 6.2 Add the handlers in `services/internal/api`, with 201, 200, 400,
+  - [x] 6.2 Add the handlers in `services/internal/api`, with 201, 200, 400,
     404, 409 and 413 paths
-  - [ ] 6.3 Add 409 `schema_not_confirmed` when the dataset has no
+  - [x] 6.3 Add 409 `schema_not_confirmed` when the dataset has no
     confirmed schema
-  - [ ] 6.4 Handler tests with a fake store and a fake dataset reader
+  - [x] 6.4 Handler tests with a fake store and a fake dataset reader
   - _Requirements: 3.2, 4.1, 4.2, 4.3, 4.4, 4.5_
 
 - [ ] 7. Add the templates
