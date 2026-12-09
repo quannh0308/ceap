@@ -36,12 +36,12 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
 
 - [x] 4. Checkpoint: make check green
 
-- [ ] 5. Load and validate config
-  - [ ] 5.1 Write `services/internal/config` with `LoadConfig` and
+- [x] 5. Load and validate config
+  - [x] 5.1 Write `services/internal/config` with `LoadConfig` and
     `ValidateStage`, with table tests for valid, invalid and missing values
-  - [ ] 5.2 Write `infra/lib/stage-config.ts` with `loadStageConfig` and
+  - [x] 5.2 Write `infra/lib/stage-config.ts` with `loadStageConfig` and
     `infra/stages/example.json`, with jest tests for defaults and bad stages
-  - [ ] 5.3 Make `make deploy` and `make destroy` fail fast on a bad `STAGE`
+  - [x] 5.3 Make `make deploy` and `make destroy` fail fast on a bad `STAGE`
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
 - [ ] 6. Build the foundation stack

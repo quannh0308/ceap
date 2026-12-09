@@ -1,0 +1,67 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { App } from 'aws-cdk-lib';
+
+export const STAGE_RULE = /^[a-z][a-z0-9]{1,7}$/;
+export const DEFAULT_BUDGET_USD = 20;
+
+export interface StageConfig {
+  stage: string;
+  account: string;
+  region: string;
+  alarmEmail: string;
+  monthlyBudgetUsd: number;
+  removal: 'destroy' | 'retain';
+}
+
+export function validateStage(stage: string | undefined): string {
+  if (!stage || !STAGE_RULE.test(stage)) {
+    throw new Error(`stage "${stage ?? ''}" must match ${STAGE_RULE.source}`);
+  }
+  return stage;
+}
+
+function requireText(raw: Record<string, unknown>, key: string, rule: RegExp): string {
+  const value = raw[key];
+  if (typeof value !== 'string' || !rule.test(value)) {
+    throw new Error(`stage config ${key} must match ${rule.source}`);
+  }
+  return value;
+}
+
+function readBudget(raw: Record<string, unknown>): number {
+  const value = raw.monthlyBudgetUsd ?? DEFAULT_BUDGET_USD;
+  if (typeof value !== 'number' || !(value > 0)) {
+    throw new Error('stage config monthlyBudgetUsd must be a positive number');
+  }
+  return value;
+}
+
+function readRemoval(raw: Record<string, unknown>): 'destroy' | 'retain' {
+  const value = raw.removal ?? 'retain';
+  if (value !== 'destroy' && value !== 'retain') {
+    throw new Error('stage config removal must be "destroy" or "retain"');
+  }
+  return value;
+}
+
+export function parseStageConfig(stage: string, raw: Record<string, unknown>): StageConfig {
+  return {
+    stage: validateStage(stage),
+    account: requireText(raw, 'account', /^\d{12}$/),
+    region: requireText(raw, 'region', /^[a-z]{2}(-[a-z]+)+-\d$/),
+    alarmEmail: requireText(raw, 'alarmEmail', /^[^@\s]+@[^@\s]+\.[^@\s]+$/),
+    monthlyBudgetUsd: readBudget(raw),
+    removal: readRemoval(raw),
+  };
+}
+
+export function loadStageConfig(app: App): StageConfig {
+  const stage = validateStage(app.node.tryGetContext('stage'));
+  const dir = app.node.tryGetContext('stagesDir') ?? path.join(__dirname, '..', 'stages');
+  const file = path.join(dir, `${stage}.json`);
+  if (!fs.existsSync(file)) {
+    throw new Error(`stage config ${file} not found; copy stages/example.json`);
+  }
+  return parseStageConfig(stage, JSON.parse(fs.readFileSync(file, 'utf8')));
+}

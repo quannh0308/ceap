@@ -1,0 +1,84 @@
+package config
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+)
+
+func TestValidateStage(t *testing.T) {
+	tests := []struct {
+		name  string
+		stage string
+		valid bool
+	}{
+		{"short", "dev", true},
+		{"two chars", "d1", true},
+		{"eight chars", "abcdefg1", true},
+		{"one char", "d", false},
+		{"nine chars", "abcdefgh1", false},
+		{"upper case", "Dev", false},
+		{"leading digit", "1dev", false},
+		{"dash", "de-v", false},
+		{"empty", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateStage(tt.stage)
+			if (err == nil) != tt.valid {
+				t.Fatalf("ValidateStage(%q) = %v, want valid=%v", tt.stage, err, tt.valid)
+			}
+			if err != nil && !errors.Is(err, ErrInvalidStage) {
+				t.Fatalf("error %v is not ErrInvalidStage", err)
+			}
+		})
+	}
+}
+
+func envOf(values map[string]string) func(string) string {
+	return func(key string) string { return values[key] }
+}
+
+func fullEnv() map[string]string {
+	return map[string]string{
+		"CEAP_STAGE":      "dev",
+		"CEAP_TABLE_NAME": "ceap-dev-state",
+		"CEAP_BUS_NAME":   "ceap-dev",
+		"CEAP_VERSION":    "3f2c1ab",
+	}
+}
+
+func TestLoadConfigReadsEveryVariable(t *testing.T) {
+	got, err := LoadConfig(envOf(fullEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Config{Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", Version: "3f2c1ab"}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Fatalf("config mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestLoadConfigNamesTheMissingVariable(t *testing.T) {
+	for key := range fullEnv() {
+		t.Run(key, func(t *testing.T) {
+			env := fullEnv()
+			env[key] = ""
+			_, err := LoadConfig(envOf(env))
+			if err == nil || !strings.Contains(err.Error(), key) {
+				t.Fatalf("LoadConfig error = %v, want it to name %s", err, key)
+			}
+		})
+	}
+}
+
+func TestLoadConfigRejectsBadStage(t *testing.T) {
+	env := fullEnv()
+	env["CEAP_STAGE"] = "Prod-1"
+	_, err := LoadConfig(envOf(env))
+	if !errors.Is(err, ErrInvalidStage) {
+		t.Fatalf("LoadConfig error = %v, want ErrInvalidStage", err)
+	}
+}

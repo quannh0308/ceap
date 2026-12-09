@@ -4,7 +4,12 @@ MAKEFLAGS += --no-print-directory
 
 RUN := mise exec --
 
-.PHONY: setup check test-go test-py test-infra
+STAGE ?=
+STAGE_RULE := ^[a-z][a-z0-9]{1,7}$$
+CDK := cd infra && $(RUN) npx cdk -c stage=$(STAGE)
+STACKS = ceap-$(STAGE)-foundation ceap-$(STAGE)-data ceap-$(STAGE)-control
+
+.PHONY: setup check test-go test-py test-infra test-make stage-check deploy destroy
 
 setup:
 	mise install
@@ -12,7 +17,7 @@ setup:
 	cd jobs && $(RUN) uv sync --frozen
 	$(RUN) npm ci
 
-check: test-go test-py test-infra
+check: test-go test-py test-infra test-make
 
 test-go:
 	cd services && $(RUN) golangci-lint run ./...
@@ -29,3 +34,16 @@ test-infra:
 	cd infra && $(RUN) npx eslint .
 	cd infra && $(RUN) npx tsc --noEmit
 	cd infra && $(RUN) npx jest
+
+test-make:
+	./scripts/test-make.sh
+
+stage-check:
+	@if ! [[ "$(STAGE)" =~ $(STAGE_RULE) ]]; then \
+		echo "STAGE '$(STAGE)' is invalid: it must match $(STAGE_RULE)" >&2; exit 2; fi
+
+deploy: stage-check
+	$(CDK) deploy --require-approval never $(STACKS)
+
+destroy: stage-check
+	$(CDK) destroy --force $(STACKS)

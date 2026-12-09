@@ -1,0 +1,7 @@
+{
+  "account": "123456789012",
+  "region": "eu-west-1",
+  "alarmEmail": "ops@example.com",
+  "monthlyBudgetUsd": 20,
+  "removal": "destroy"
+}
