@@ -62,7 +62,7 @@ Each task ships with its tests and keeps `make check` green.
   - [x] 7.3 Test that each template passes `ValidateRules`
   - _Requirements: 5.1_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Add `POST /programs/draft`
   - [ ] 9.1 Add `DraftProgram` with the template path and the goal path
