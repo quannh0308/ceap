@@ -1,54 +1,74 @@
-# CEAP: a generic solicitation platform on AWS
+# CEAP: close data gaps with the cheapest action that works
 
 **Status:** draft for review, 2026-12-09.
 
-**Recommendation:** Build CEAP as a generic solicitation platform. One
-primitive, the **ask**, covers every case: a request to a person to supply
-something that is missing. Each use case is one YAML program spec on one
-shared flow. The platform runs on AWS, deploys with one `cdk deploy`, and
-measures every program against a holdout.
+**Recommendation:** Build CEAP (Customer Engagement and Action Platform) as a
+gap-to-action platform on AWS. CEAP finds gaps in your data and closes each
+one with the cheapest action that works: fill it, fetch it, fix it, hold it,
+route it, or ask the right person. Every use case is one YAML program on one
+shared flow, and every program is measured against a holdout.
 
 ## 1. What is the problem?
 
-Products ask people for things all the time: a review after delivery, a
-survey answer after a support ticket, "was this you?" after a risky payment,
-a fix from the owner of a broken table. Three things usually go wrong:
+Data has gaps all the time: a product with no description, an order with no
+rating, a payment nobody has confirmed, a partition that never arrived.
+Teams close them in ad hoc ways, and three things go wrong:
 
-- **Each program is built on its own.** A new ask means a new pipeline, so
-  the rules for eligibility, cooldowns and channels are copied each time.
-- **Nobody arbitrates.** Five programs can ask the same person on the same
-  day, and nobody decides which ask matters most.
-- **Nobody measures the answer.** Teams count sends and opens. They rarely
-  check whether the answer filled the gap, compared with people not asked.
+- **One fix per team.** One team writes an imputation script, another sends
+  emails, a third pages an owner. Nothing decides which action fits which gap.
+- **People are asked too often.** Asking is the most expensive action, yet it
+  is often the default, and several programs can ask the same person on the
+  same day.
+- **Nobody measures the result.** Teams count sends and fills. They rarely
+  check whether the gap really closed, or whether an auto-filled value was
+  right.
 
 ## 2. What is the solution?
 
 One flow with seven steps (figure 1). A program spec fills in each step.
 
-![One ask flow, many programs](figures/fig1_flow.png)
+![One flow, many programs](figures/fig1_flow.png)
 
-1. **Candidates.** A Glue job finds who could be asked, and why, from the
-   lake (for example, orders delivered yesterday).
-2. **Eligibility.** Opt-outs, cooldowns and program rules remove people.
-3. **Rank.** Score = value of the answer x chance that the person answers.
-   It starts as a rule and becomes a trained model when the model wins.
-4. **Arbitrate.** One step for all programs. It caps the asks per person per
-   day and picks the highest-value asks first.
-5. **Send.** Email, push, webhook, or a tool on another MCP server.
-6. **Capture.** Answers come back as events and are joined to their ask.
-7. **Measure.** A random holdout per program gives the lift.
+1. **Find gaps.** A Glue job finds what is missing or wrong, and where.
+2. **Eligibility.** Opt-outs, cooldowns and program rules remove gaps that
+   must not be acted on.
+3. **Choose action.** For each gap, pick the action with the best expected
+   value minus cost, given its confidence.
+4. **Arbitrate.** One step for all programs. It enforces budgets: asks per
+   person per day, spend on paid APIs, and concurrent job reruns.
+5. **Execute.** One executor per action kind.
+6. **Capture.** Answers, filled values and job results come back as events.
+7. **Measure.** Did the gap close, and was the filled value right? A holdout
+   per program, and masked known values for auto-fill accuracy.
+
+**Six action kinds:**
+
+| Kind | What it does | Example | Main cost |
+|---|---|---|---|
+| Ask | request the missing thing from a person | ask a buyer for a rating | the person's attention |
+| Auto-fill | derive it from data you already have | copy a description from another row with the same stock code | wrong values |
+| Enrich | fetch it from an outside source | geocode an address | API spend |
+| Fix | repair the process that made the gap | rerun a failed job | compute, load |
+| Hold | stop harm while the gap is open | hold a risky payment | friction for good users |
+| Route | send it to a human work queue | open an issue for the table owner | team time |
 
 **First programs, on free public data:**
 
-| Program | Data | Who is asked | Success metric |
+| Program | Data | Actions | Success metric |
 |---|---|---|---|
-| Review request | [Olist e-commerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), 100K orders with reviews | buyer | answers per 1,000 asks |
-| Fraud check | [PaySim](https://www.kaggle.com/datasets/ealaxi/paysim1), synthetic mobile money | account holder | loss vs holdout |
-| Data fix (later) | [NYC taxi trips](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), monthly Parquet | table owner | time to fix |
+| Catalog fill | [UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) | auto-fill, else ask the owner | accuracy on masked rows |
+| Review request | [Olist e-commerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) | ask | answers per 1,000 asks |
+| Fraud check | [PaySim](https://www.kaggle.com/datasets/ealaxi/paysim1) | hold, then ask | loss vs holdout |
+| Data fix (later) | [NYC taxi trips](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) | fix, else route | time to fix |
 
-**Where AI helps.** A trained model ranks asks. An LLM (Bedrock) drafts a
-program spec from a plain-words goal and drafts the question wording. Code
-decides who is asked, when, and how often. The LLM never sees full tables.
+**Build order:** Ask and Auto-fill first, because the choice between them is
+the core demo. Hold comes with the fraud program, Fix and Route with the
+data fix program, and Enrich last.
+
+**Where AI helps.** Models score each option: the chance a person answers,
+the fraud risk, the confidence of a filled value. An LLM (Bedrock) drafts
+program specs and question wording, and can auto-fill from text. Code
+decides which action runs, and when. The LLM never sees full tables.
 
 **Model training is generic.** Any program can declare a model. A weekly
 workflow trains it and promotes it only when it beats the current one.
@@ -58,33 +78,34 @@ Details are in doc 02, high-level design.
 
 Effort is focused build days with AI help, review time included.
 
-| | A. Generic solicitation platform (preferred) | B. One pipeline per use case | C. Data-quality gap tool | D. MCP server only |
+| | A. Gap-to-action platform (preferred) | B. Solicitation only | C. One pipeline per use case | D. Data-quality gap tool |
 |---|---|---|---|---|
-| What it is | one ask flow, YAML programs, arbitration, holdout | a separate pipeline for each program | find data gaps, file issues | agent tools over a lake |
-| Useful for | any product that asks people for things | one team, one use case | data engineers | agent users |
-| Portfolio signal | high: data, ML, API, MCP, GUI, experiments | low: a common pattern | medium | medium, narrow demo |
-| Market | arbitration and measured lift are rare | crowded | crowded | medium |
-| Effort | 25-34 days | 15-20 days | 10-14 days | 6-9 days |
-| Main risk | scope grows | no new idea | looks like a clone | no visual demo |
+| What it is | six action kinds, chosen per gap, with budgets and holdout | the same flow with Ask as the only action | a separate pipeline for each program | find gaps, file issues |
+| Useful for | any team whose data has gaps | products that ask people for things | one team, one use case | data engineers |
+| Portfolio signal | high: data, ML, decisions, API, MCP, experiments | high, narrower | low: a common pattern | medium |
+| Market | choosing the action per gap is rare | arbitration and measured lift are rare | crowded | crowded |
+| Effort | 26-35 days | 25-34 days | 15-20 days | 10-14 days |
+| Main risk | scope grows | always asks, even when a fill would do | no new idea | looks like a clone |
 
-**Recommendation:** A. It is the only option with a new story (one flow,
-arbitration across programs, measured lift).
+**Recommendation:** A. It costs about one extra day over B, because the
+other action kinds come later, and it answers the question B cannot: should
+we ask at all?
 
 ## 4. What are the trade-offs?
 
-- **Generic flow vs sharp demo.** Gate A in the plan makes the review
-  program run end to end before a second program starts.
+- **Six kinds vs a sharp demo.** All six are in the model, but only Ask and
+  Auto-fill are built before Gate A.
+- **Auto-fill can be wrong.** Each filled value carries a confidence and a
+  source. Values below the program's threshold go to Ask or Route instead.
 - **Simulated holdout.** Every Olist buyer was surveyed, so there is no real
   holdout. A response model learned from the data replays answers. The
   README says so.
-- **Three languages.** Go, Python and TypeScript cost more setup than one.
-  Each is forced by its job: Glue runs Python, CDK and React are best in
-  TypeScript, and Go gives small, fast Lambdas.
-- **AWS only.** No local-first copy, so there is less double work. Unit
-  tests still run offline on synthetic fixtures.
+- **Three languages.** Each is forced by its job: Glue runs Python, CDK and
+  React are best in TypeScript, and Go gives small, fast Lambdas.
 
 ## 5. Open decisions
 
 1. **Option A?** Yes or no.
-2. **Name.** Decided: `ceap`.
-3. **Rust.** Keep it as a stretch goal for the online fraud scorer, or drop it.
+2. **Rust.** Keep it as a stretch goal for the online fraud scorer, or drop it.
+3. **Enrich source.** Which free outside API to use for the first Enrich
+   example, for example a public geocoder.

@@ -5,13 +5,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cards import arrow, card, group, legend, render, row, stack
 
 STEPS = [
-    ("Candidates", "who could be asked, and why", "search", "grey"),
+    ("Find gaps", "what is missing or wrong, and where", "search", "grey"),
     ("Eligibility", "opt-outs, cooldowns, rules", "shield", "purple"),
-    ("Rank", "value of the answer x chance to answer", "chart", "blue"),
-    ("Arbitrate", "caps across all programs", "gate", "orange"),
-    ("Send", "email, push, webhook", "upload", "teal"),
-    ("Capture", "answers back as events", "doc", "amber"),
-    ("Measure", "lift against a holdout", "check", "green"),
+    ("Choose action", "best value minus cost, per gap", "chart", "blue"),
+    ("Arbitrate", "budgets: people, cost, load", "gate", "orange"),
+    ("Execute", "ask, fill, enrich, fix, hold, route", "upload", "teal"),
+    ("Capture", "answers, filled values, results", "doc", "amber"),
+    ("Measure", "did the gap close? vs holdout", "check", "green"),
 ]
 
 
@@ -22,12 +22,15 @@ def loop():
         if i < len(STEPS) - 1:
             head.append(arrow())
     programs = [
-        ("Review request", "teal", ["delivered orders", "no ask in 30 days", "propensity model", "max 1 ask a day",
-                                    "email", "rating, answer time", "answers per 1,000 asks"]),
-        ("Fraud check", "red", ["risky transactions", "card holder reachable", "fraud score", "fraud checks first",
-                                "push", "confirm or deny", "loss vs holdout"]),
-        ("Data fix", "orange", ["broken partitions", "owner on record", "rows affected", "1 issue per table",
-                                "webhook, GitHub", "partition fixed", "time to fix"]),
+        ("Catalog fill", "blue", ["rows with no description", "product still sold", "auto-fill, else ask",
+                                  "fills first, asks capped", "lookup by stock code", "filled value, confidence",
+                                  "accuracy on masked rows"]),
+        ("Review request", "teal", ["orders with no rating", "no ask in 30 days", "ask only",
+                                    "max 1 ask a day", "email", "rating, answer time", "answers per 1,000 asks"]),
+        ("Fraud check", "red", ["risky transactions", "account reachable", "hold, then ask",
+                                "fraud checks first", "hold + push", "confirm or deny", "loss vs holdout"]),
+        ("Data fix", "orange", ["late or broken partitions", "owner on record", "fix, else route",
+                                "max 2 reruns at once", "rerun job, issue", "partition healthy", "time to fix"]),
     ]
     rows = [row("The flow", *head)]
     for name, color, cells in programs:
@@ -37,9 +40,9 @@ def loop():
             if i < len(cells) - 1:
                 parts.append(arrow())
         rows.append(row(name, *parts))
-    body = "".join(rows) + legend([("AI", "a model ranks; an LLM drafts specs and wording, code decides"),
+    body = "".join(rows) + legend([("AI", "models score the options; an LLM drafts specs and wording; code decides"),
                                    (None, "Each program is one YAML spec on the same 7 steps")])
-    render("fig1_flow", "One ask flow, many programs", body)
+    render("fig1_flow", "One flow: find a gap, pick the cheapest action that closes it", body)
 
 
 def architecture():
@@ -53,7 +56,7 @@ def architecture():
             arrow(),
             group("Control plane (Go)", "purple",
                   stack(card("Program catalog", "YAML specs, versions", glyph="doc", color="purple"),
-                        card("Arbiter", "caps across programs", glyph="gate", color="orange")),
+                        card("Arbiter", "budgets across programs", glyph="gate", color="orange")),
                   arrow(),
                   card("Run workflow", "Step Functions, daily or on event", icon="sfn"))) +
         row("Agents",
@@ -63,23 +66,27 @@ def architecture():
             "<div class='gap'></div>",
             group("Stores", "teal",
                   card("Lake", "S3 Tables, Iceberg", icon="s3"), arrow(),
-                  card("State", "DynamoDB: asks, caps, models", icon="ddb"), arrow(),
-                  card("Bedrock", "specs and wording only", icon="bedrock"))) +
+                  card("State", "DynamoDB: actions, budgets, models", icon="ddb"), arrow(),
+                  card("Bedrock", "specs, wording, auto-fill", icon="bedrock"))) +
         row("Data",
             group("Ingest", "grey", stack(card("S3 landing", "file upload", icon="s3"),
-                                          card("Firehose", "answer and trigger events", icon="firehose"))),
+                                          card("Firehose", "result and trigger events", icon="firehose"))),
             arrow(),
             group("Data plane (Python, SQL)", "blue",
-                  card("Glue Spark jobs", "candidates, features, scores", icon="glue"), arrow(),
+                  card("Glue Spark jobs", "gaps, features, scores", icon="glue"), arrow(),
                   card("Athena", "profiles, metrics, readouts", icon="athena"))) +
         row("Act",
-            group("Send", "green",
-                  card("EventBridge", "one bus for every send", icon="eb"), arrow(),
-                  card("SES, SNS push", "channel adapters in Go", glyph="upload", color="green"), arrow(),
-                  card("Webhook, MCP tools", "GitHub, Slack, any URL", glyph="plug", color="green")),
-            arrow("answers"),
-            group("Capture", "amber", card("Answer API", "back to Firehose", glyph="doc", color="amber"))) +
-        legend([(None, "Go runs the control plane; Python and SQL run the data plane")]))
+            group("Execute (one executor per action kind)", "green",
+                  stack(card("Ask", "SES email, SNS push", glyph="upload", color="green"),
+                        card("Hold", "flag on the record", glyph="shield", color="red")),
+                  "<div class='gap'></div>",
+                  stack(card("Auto-fill, enrich", "lookup, model, Bedrock, outside API", icon="bedrock"),
+                        card("Fix", "rerun a Glue job", icon="glue")),
+                  "<div class='gap'></div>",
+                  card("Route", "webhook, GitHub, MCP tools", glyph="plug", color="green")),
+            arrow("results"),
+            group("Capture", "amber", card("Result API", "back to Firehose", glyph="doc", color="amber"))) +
+        legend([(None, "Executors are alternatives: the chosen action kind picks one. Go runs the control plane; Python and SQL run the data plane.")]))
     render("fig2_arch", "Architecture: Go control plane, Python data plane, one AWS account", body)
 
 
@@ -99,11 +106,11 @@ def api_mcp():
             arrow("calls"),
             svc("same checks, same audit log")) +
         row("Platform as client",
-            group("Inside CEAP", "teal", card("Send step", "an ask that is a task", glyph="upload", color="teal")),
+            group("Inside CEAP", "teal", card("Execute step", "a route or fix action", glyph="upload", color="teal")),
             arrow("MCP client"),
             group("Other MCP servers", "green", card("GitHub, Slack, Jira", "no custom connector code", glyph="plug", color="green")),
             arrow("result"),
-            card("Capture", "written as an answer", glyph="doc", color="amber")) +
+            card("Capture", "written as a result", glyph="doc", color="amber")) +
         legend([(None, "API = contract for programs. MCP = thin adapter for agents. Neither has logic of its own.")]))
     render("fig3_api_mcp", "API and MCP: two doors to the same service", body)
 
@@ -116,10 +123,10 @@ def training():
             group("Step Functions workflow", "purple",
                   card("Features", "Glue Spark, point in time", icon="glue"), arrow(),
                   card("Train", "SageMaker job, XGBoost", icon="sagemaker"), arrow(),
-                  card("Evaluate", "offline, vs champion, at a fixed ask budget", glyph="check", color="amber"), arrow("wins"),
+                  card("Evaluate", "offline, vs champion, at a fixed action budget", glyph="check", color="amber"), arrow("wins"),
                   card("Register", "S3 model file, DynamoDB record", icon="ddb"))) +
         row("Score",
-            group("Batch", "blue", card("Glue scoring job", "daily candidates", icon="glue")),
+            group("Batch", "blue", card("Glue scoring job", "daily gaps", icon="glue")),
             "<div class='gap'></div>",
             group("Online, fraud only", "red", card("Go scorer Lambda", "model file in memory, no endpoint", icon="lambda")),
             "<div class='gap'></div>",
@@ -132,11 +139,11 @@ def timeline():
     ms = [
         ("M0 Skeleton", "CDK deploy, CI, fixtures, data download", "3-4 days", None),
         ("M1 Lake + specs", "Iceberg tables, program spec, profiles", "4-5 days", None),
-        ("M2 Review request", "full flow on Olist, rules ranking", "6-8 days", None),
+        ("M2 Ask + Auto-fill", "review request and catalog fill", "7-9 days", None),
         ("Gate A", "flow runs end to end, holdout readout", "", "GATE"),
         ("M3 Training", "trainer workflow, propensity model", "3-5 days", None),
-        ("M4 Fraud check", "PaySim program, online scorer", "4-6 days", None),
-        ("Gate B", "model beats rules at same ask budget", "", "GATE"),
+        ("M4 Fraud check", "Hold + Ask on PaySim, online scorer", "4-6 days", None),
+        ("Gate B", "model beats rules at the same budget", "", "GATE"),
         ("M5 GUI + MCP", "review screen, MCP tools, demo video", "5-6 days", None),
     ]
     parts, n = [], -1
@@ -147,7 +154,7 @@ def timeline():
         if i < len(ms) - 1:
             parts.append(arrow())
     body = row("Plan", *parts) + legend([("GATE", "go on only if this passes"),
-                                         (None, "Effort = focused build days with AI help, review time included. Total about 25-34 days.")])
+                                         (None, "Effort = focused build days with AI help, review time included. Total about 26-35 days.")])
     render("fig5_timeline", "Milestones and gates", body)
 
 
