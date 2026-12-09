@@ -1,0 +1,212 @@
+package dataset
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"time"
+)
+
+type Status string
+
+const (
+	StatusPendingUpload Status = "PENDING_UPLOAD"
+	StatusIngesting     Status = "INGESTING"
+	StatusProfiling     Status = "PROFILING"
+	StatusReady         Status = "READY"
+	StatusFailed        Status = "FAILED"
+)
+
+type Format string
+
+const (
+	FormatCSV     Format = "csv"
+	FormatParquet Format = "parquet"
+)
+
+const (
+	IDRule         = "^[a-z][a-z0-9_]{1,39}$"
+	FileNameRule   = "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$"
+	MaxUploadBytes = int64(1) << 30
+	UploadTTL      = 15 * time.Minute
+)
+
+var (
+	idPattern       = regexp.MustCompile(IDRule)
+	fileNamePattern = regexp.MustCompile(FileNameRule)
+
+	ErrInvalid      = errors.New("invalid request")
+	ErrNotFound     = errors.New("dataset not found")
+	ErrBusy         = errors.New("dataset version is still being ingested")
+	ErrVersionTaken = errors.New("dataset version was registered by another request")
+	ErrNotReady     = errors.New("dataset version is not ready")
+	ErrQueryFailed  = errors.New("profile query failed")
+)
+
+type FieldError struct {
+	Field  string
+	Reason string
+}
+
+func (e *FieldError) Error() string { return fmt.Sprintf("%s: %s", e.Field, e.Reason) }
+
+func (e *FieldError) Unwrap() error { return ErrInvalid }
+
+type Dataset struct {
+	ID          string
+	Version     int
+	Format      Format
+	FileName    string
+	Status      Status
+	Table       string
+	RowCount    int64
+	ColumnCount int
+	Reason      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type Registration struct {
+	ID       string
+	Format   Format
+	FileName string
+}
+
+type Upload struct {
+	URL       string
+	Fields    map[string]string
+	ExpiresAt time.Time
+}
+
+type TopValue struct {
+	Value string
+	Count int64
+}
+
+type ColumnProfile struct {
+	Name          string
+	Type          string
+	RowCount      int64
+	NullCount     int64
+	NonNullCount  int64
+	DistinctCount int64
+	Min           *string
+	Max           *string
+	Mean          *float64
+	TopValues     []TopValue
+}
+
+type Repository interface {
+	GetLatestDataset(ctx context.Context, id string) (Dataset, error)
+	PutDatasetVersion(ctx context.Context, d Dataset) error
+}
+
+type Presigner interface {
+	PresignUpload(ctx context.Context, key string, maxBytes int64, ttl time.Duration) (Upload, error)
+}
+
+type ProfileReader interface {
+	ReadProfile(ctx context.Context, id string, version int) ([]ColumnProfile, error)
+}
+
+func ValidateDatasetID(id string) error {
+	if !idPattern.MatchString(id) {
+		return &FieldError{Field: "id", Reason: "must match " + IDRule}
+	}
+	return nil
+}
+
+func ValidateRegistration(req Registration) error {
+	if err := ValidateDatasetID(req.ID); err != nil {
+		return err
+	}
+	if req.Format != FormatCSV && req.Format != FormatParquet {
+		return &FieldError{Field: "format", Reason: "must be csv or parquet"}
+	}
+	if !fileNamePattern.MatchString(req.FileName) {
+		return &FieldError{Field: "fileName", Reason: "must match " + FileNameRule}
+	}
+	return nil
+}
+
+func UploadKey(id string, version int, fileName string) string {
+	return fmt.Sprintf("uploads/%s/%d/%s", id, version, fileName)
+}
+
+func TableName(id string) string {
+	return "ceap.ds_" + id
+}
+
+func (s Status) IsBusy() bool {
+	return s == StatusIngesting || s == StatusProfiling
+}
+
+func RegisterDataset(ctx context.Context, repo Repository, p Presigner, req Registration, now time.Time) (Dataset, Upload, error) {
+	if err := ValidateRegistration(req); err != nil {
+		return Dataset{}, Upload{}, err
+	}
+	version, err := chooseNextVersion(ctx, repo, req.ID)
+	if err != nil {
+		return Dataset{}, Upload{}, err
+	}
+	upload, err := p.PresignUpload(ctx, UploadKey(req.ID, version, req.FileName), MaxUploadBytes, UploadTTL)
+	if err != nil {
+		return Dataset{}, Upload{}, fmt.Errorf("register dataset %s: %w", req.ID, err)
+	}
+	upload.ExpiresAt = now.Add(UploadTTL).UTC()
+	d := Dataset{
+		ID:        req.ID,
+		Version:   version,
+		Format:    req.Format,
+		FileName:  req.FileName,
+		Status:    StatusPendingUpload,
+		Table:     TableName(req.ID),
+		CreatedAt: now.UTC(),
+		UpdatedAt: now.UTC(),
+	}
+	if err := repo.PutDatasetVersion(ctx, d); err != nil {
+		return Dataset{}, Upload{}, fmt.Errorf("register dataset %s: %w", req.ID, err)
+	}
+	return d, upload, nil
+}
+
+func chooseNextVersion(ctx context.Context, repo Repository, id string) (int, error) {
+	latest, err := repo.GetLatestDataset(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return 1, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("register dataset %s: %w", id, err)
+	}
+	if latest.Status.IsBusy() {
+		return 0, fmt.Errorf("register dataset %s version %d is %s: %w", id, latest.Version, latest.Status, ErrBusy)
+	}
+	return latest.Version + 1, nil
+}
+
+func ReadDataset(ctx context.Context, repo Repository, id string) (Dataset, error) {
+	if err := ValidateDatasetID(id); err != nil {
+		return Dataset{}, err
+	}
+	d, err := repo.GetLatestDataset(ctx, id)
+	if err != nil {
+		return Dataset{}, fmt.Errorf("read dataset %s: %w", id, err)
+	}
+	return d, nil
+}
+
+func ReadDatasetProfile(ctx context.Context, repo Repository, r ProfileReader, id string) (Dataset, []ColumnProfile, error) {
+	d, err := ReadDataset(ctx, repo, id)
+	if err != nil {
+		return Dataset{}, nil, err
+	}
+	if d.Status != StatusReady {
+		return d, nil, fmt.Errorf("read profile %s version %d is %s: %w", id, d.Version, d.Status, ErrNotReady)
+	}
+	columns, err := r.ReadProfile(ctx, id, d.Version)
+	if err != nil {
+		return d, nil, fmt.Errorf("read profile %s version %d: %w", id, d.Version, err)
+	}
+	return d, columns, nil
+}

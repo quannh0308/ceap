@@ -105,8 +105,15 @@ func ReadDatasetProfile(ctx context.Context, repo Repository, r ProfileReader, i
 
 `RegisterDataset` returns `ErrBusy` when the latest version is
 `INGESTING` or `PROFILING`, and writes version `n+1` with a not-exists
-condition. `services/internal/store` implements `Repository`;
-`GetLatestDataset` queries `pk = DATASET#<id>` newest first, `Limit=1`.
+condition; a lost write returns `ErrVersionTaken`. `ReadDataset` validates
+the id and reads the latest version. `services/internal/store` implements
+`Repository`; `GetLatestDataset` queries `pk = DATASET#<id>` newest first,
+`Limit=1`. The adapters `S3Presigner` (S3 presigned POST with a
+`content-length-range` of 1 byte to 1 GiB and an exact `key`) and
+`AthenaProfileReader` (parameterized query on
+`"<catalog>"."ceap"."profiles"`, top values as JSON) live in
+`services/internal/dataset` behind small SDK interfaces. File names match
+`^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$`.
 
 ### API, client and CLI
 

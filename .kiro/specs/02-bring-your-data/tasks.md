@@ -37,12 +37,12 @@ profile.
 
 - [x] 4. Checkpoint: make check green
 
-- [ ] 5. Build the dataset domain
-  - [ ] 5.1 Write `ValidateDatasetID`, `RegisterDataset` and
+- [x] 5. Build the dataset domain
+  - [x] 5.1 Write `ValidateDatasetID`, `RegisterDataset` and
     `ReadDatasetProfile` in `services/internal/dataset`, with table tests
-  - [ ] 5.2 Implement `dataset.Repository` in `services/internal/store`,
+  - [x] 5.2 Implement `dataset.Repository` in `services/internal/store`,
     with tests on a fake DynamoDB client
-  - [ ] 5.3 Write the S3 presigner and the Athena profile reader behind
+  - [x] 5.3 Write the S3 presigner and the Athena profile reader behind
     their interfaces, with tests on fakes
   - _Requirements: 1.1, 1.3, 1.4, 1.5, 6.1_
 

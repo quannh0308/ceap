@@ -1,0 +1,117 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+
+	"github.com/quannh0308/ceap/services/internal/dataset"
+)
+
+type DynamoAPI interface {
+	Query(ctx context.Context, in *dynamodb.QueryInput, opts ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error)
+	PutItem(ctx context.Context, in *dynamodb.PutItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error)
+}
+
+type Datasets struct {
+	client DynamoAPI
+	table  string
+}
+
+type datasetItem struct {
+	PK          string `dynamodbav:"pk"`
+	SK          string `dynamodbav:"sk"`
+	Status      string `dynamodbav:"status"`
+	Reason      string `dynamodbav:"reason,omitempty"`
+	Format      string `dynamodbav:"format"`
+	FileName    string `dynamodbav:"fileName"`
+	Table       string `dynamodbav:"table"`
+	RowCount    int64  `dynamodbav:"rowCount,omitempty"`
+	ColumnCount int    `dynamodbav:"columnCount,omitempty"`
+	CreatedAt   string `dynamodbav:"createdAt"`
+	UpdatedAt   string `dynamodbav:"updatedAt"`
+}
+
+func NewDatasets(client DynamoAPI, table string) *Datasets {
+	return &Datasets{client: client, table: table}
+}
+
+func DatasetKey(id string) string { return "DATASET#" + id }
+
+func VersionKey(version int) string { return fmt.Sprintf("VERSION#%06d", version) }
+
+func (s *Datasets) GetLatestDataset(ctx context.Context, id string) (dataset.Dataset, error) {
+	out, err := s.client.Query(ctx, &dynamodb.QueryInput{
+		TableName:              aws.String(s.table),
+		KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :version)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk":      &types.AttributeValueMemberS{Value: DatasetKey(id)},
+			":version": &types.AttributeValueMemberS{Value: "VERSION#"},
+		},
+		ScanIndexForward: aws.Bool(false),
+		Limit:            aws.Int32(1),
+		ConsistentRead:   aws.Bool(true),
+	})
+	if err != nil {
+		return dataset.Dataset{}, fmt.Errorf("query dataset %s: %w", id, err)
+	}
+	if len(out.Items) == 0 {
+		return dataset.Dataset{}, fmt.Errorf("dataset %s: %w", id, dataset.ErrNotFound)
+	}
+	var item datasetItem
+	if err := attributevalue.UnmarshalMap(out.Items[0], &item); err != nil {
+		return dataset.Dataset{}, fmt.Errorf("decode dataset %s: %w", id, err)
+	}
+	return convertItem(id, item)
+}
+
+func (s *Datasets) PutDatasetVersion(ctx context.Context, d dataset.Dataset) error {
+	av, err := attributevalue.MarshalMap(datasetItem{
+		PK: DatasetKey(d.ID), SK: VersionKey(d.Version), Status: string(d.Status), Reason: d.Reason,
+		Format: string(d.Format), FileName: d.FileName, Table: d.Table, RowCount: d.RowCount,
+		ColumnCount: d.ColumnCount, CreatedAt: d.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt: d.UpdatedAt.UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		return fmt.Errorf("encode dataset %s: %w", d.ID, err)
+	}
+	_, err = s.client.PutItem(ctx, &dynamodb.PutItemInput{
+		TableName:           aws.String(s.table),
+		Item:                av,
+		ConditionExpression: aws.String("attribute_not_exists(pk)"),
+	})
+	var conflict *types.ConditionalCheckFailedException
+	if errors.As(err, &conflict) {
+		return fmt.Errorf("put dataset %s version %d: %w", d.ID, d.Version, dataset.ErrVersionTaken)
+	}
+	if err != nil {
+		return fmt.Errorf("put dataset %s version %d: %w", d.ID, d.Version, err)
+	}
+	return nil
+}
+
+func convertItem(id string, item datasetItem) (dataset.Dataset, error) {
+	var version int
+	if _, err := fmt.Sscanf(item.SK, "VERSION#%d", &version); err != nil {
+		return dataset.Dataset{}, fmt.Errorf("decode dataset %s sort key %q: %w", id, item.SK, err)
+	}
+	created, err := time.Parse(time.RFC3339, item.CreatedAt)
+	if err != nil {
+		return dataset.Dataset{}, fmt.Errorf("decode dataset %s createdAt: %w", id, err)
+	}
+	updated, err := time.Parse(time.RFC3339, item.UpdatedAt)
+	if err != nil {
+		return dataset.Dataset{}, fmt.Errorf("decode dataset %s updatedAt: %w", id, err)
+	}
+	return dataset.Dataset{
+		ID: id, Version: version, Format: dataset.Format(item.Format), FileName: item.FileName,
+		Status: dataset.Status(item.Status), Table: item.Table, RowCount: item.RowCount,
+		ColumnCount: item.ColumnCount, Reason: item.Reason, CreatedAt: created, UpdatedAt: updated,
+	}, nil
+}
