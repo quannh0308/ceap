@@ -61,7 +61,7 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
   - [x] 7.3 Write jest assertion tests and run `cdk-nag` on both stacks
   - _Requirements: 3.1, 3.3, 3.4, 3.5, 6.1, 6.2, 6.3, 6.4, 7.2, 7.3_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Serve the health endpoint
   - [ ] 9.1 Add `GET /health` to `api/openapi.yaml` and generate
