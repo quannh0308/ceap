@@ -153,7 +153,17 @@ reads the Program item from DynamoDB to get the spec and SQL.
 `snapshot_dataset` creates a temp view over `ceap.ds_<dataset>` with
 `_ingest_day <= run_day` and `_dataset_version` set to the run's dataset
 version. Duplicate gap ids keep the row with the smallest
-`detail`. `write_gaps` overwrites rows where `run_id` matches, emits
+`detail`. A null exclude flag counts as false, and rows with a null `subject`
+or `field` are dropped.
+
+The gap SQL runs in Spark, and Athena reads the same tables, so the templates
+use only forms both engines accept: date arithmetic is
+`date '{{run_day}}' - INTERVAL '365' DAY`, never Athena's 3-argument
+`date_add`. Catalog fill flags a stock code when any of its rows has a blank
+description, so the gaps are the ones `lookup_same_key` can fill. The fixture
+generator writes `fixtures/known_gaps.json` with the gap count of each
+template on its fixture; the Spark tests and the smoke test compare against
+it. `write_gaps` overwrites rows where `run_id` matches, emits
 `GapsFound` and returns the counts.
 
 ### State machine `ceap-<stage>-run`

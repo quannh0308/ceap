@@ -1,4 +1,5 @@
 import csv
+import json
 import random
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
@@ -8,6 +9,7 @@ RETAIL_ROWS = 3000
 OLIST_ROWS = 2000
 PAYSIM_ROWS = 5000
 EMPTY_DESCRIPTION_SHARE = 0.02
+KNOWN_GAPS_NAME = "known_gaps.json"
 
 RETAIL_HEADER = [
     "Invoice",
@@ -65,7 +67,28 @@ def generate_fixtures(out_dir: Path, seed: int = 42) -> list[Path]:
         path = out_dir / name
         write_csv(path, header, build(random.Random(f"{seed}:{name}")))
         paths.append(path)
+    paths.append(write_known_gaps(out_dir))
     return paths
+
+
+def write_known_gaps(out_dir: Path) -> Path:
+    path = out_dir / KNOWN_GAPS_NAME
+    counts = {
+        "catalog-fill": count_blank_subjects(out_dir / "online_retail.csv"),
+        "review-request": count_unreviewed_orders(out_dir / "olist_orders.csv"),
+    }
+    path.write_text(json.dumps(counts, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return path
+
+
+def count_blank_subjects(path: Path) -> int:
+    with path.open(encoding="utf-8", newline="") as handle:
+        return len({row["StockCode"] for row in csv.DictReader(handle) if not row["Description"]})
+
+
+def count_unreviewed_orders(path: Path) -> int:
+    with path.open(encoding="utf-8", newline="") as handle:
+        return len({row["order_id"] for row in csv.DictReader(handle) if not row["review_score"]})
 
 
 def write_csv(path: Path, header: Row, rows: Iterator[Row]) -> None:

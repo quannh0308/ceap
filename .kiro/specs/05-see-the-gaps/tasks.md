@@ -15,11 +15,11 @@ its tests and keeps `make check` green.
   - [x] 1.3 CDK assertion tests and `cdk-nag`
   - _Requirements: 2.4, 4.4, 7.5_
 
-- [ ] 2. Find gaps in the Glue job
-  - [ ] 2.1 Add `snapshot_dataset`, `render_gap_sql` and `compute_gap_id` in
+- [x] 2. Find gaps in the Glue job
+  - [x] 2.1 Add `snapshot_dataset`, `render_gap_sql` and `compute_gap_id` in
     `jobs/src/ceap_jobs/gaps`
-  - [ ] 2.2 Add `find_gaps` with the output column check and dedup by gap id
-  - [ ] 2.3 Unit tests on the catalog fixture with a local Spark session
+  - [x] 2.2 Add `find_gaps` with the output column check and dedup by gap id
+  - [x] 2.3 Unit tests on the catalog fixture with a local Spark session
   - _Requirements: 2.1, 2.2, 2.3_
 
 - [ ] 3. Apply eligibility and write gaps
