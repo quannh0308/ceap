@@ -70,8 +70,8 @@ call in the smoke scenario.
     that no PII column has `min`, `max` or `topValues`
   - _Requirements: 5.1, 5.2, 5.3, 6.1, 6.2_
 
-- [ ] 10. Confirm from the CLI
-  - [ ] 10.1 Add `ceap dataset confirm <id>` through
+- [x] 10. Confirm from the CLI
+  - [x] 10.1 Add `ceap dataset confirm <id>` through
     `services/internal/client`, with a fake `Prompter` test for accept and
     edit
   - _Requirements: 5.4_

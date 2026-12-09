@@ -159,6 +159,7 @@ cd services && go run ./cmd/ceap login --stage dev
 cd services && go run ./cmd/ceap health --stage dev
 cd services && go run ./cmd/ceap dataset upload ../fixtures/online_retail.csv --id retail --stage dev
 cd services && go run ./cmd/ceap dataset show retail --profile --stage dev
+cd services && go run ./cmd/ceap dataset confirm retail --stage dev   accept or edit the schema proposal
 make fixtures                               rewrite fixtures/ from seed 42
 make data STAGE=dev                         download UCI Online Retail II and upload it as online_retail
 make smoke STAGE=dev                        run the smoke scenarios against a deployed stage
@@ -167,4 +168,6 @@ make destroy STAGE=dev
 
 Before the first deploy, turn on the S3 Tables integration with AWS analytics
 services for the account and region (S3 console, Table buckets). The Glue jobs
-and Athena reach the table bucket through it.
+and Athena reach the table bucket through it. The schema proposal calls the
+Bedrock model in the stage config `bedrockModelId`; turn on access to that
+model in the Bedrock console for the region.

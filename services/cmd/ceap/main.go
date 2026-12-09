@@ -22,7 +22,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/config"
 )
 
-const usage = "usage: ceap login|health --stage <stage>\n       ceap dataset upload <file> --id <id> --stage <stage>\n       ceap dataset show <id> [--profile] --stage <stage>"
+const usage = "usage: ceap login|health --stage <stage>\n       ceap dataset upload <file> --id <id> --stage <stage>\n       ceap dataset show <id> [--profile] --stage <stage>\n       ceap dataset confirm <id> --stage <stage>"
 
 type terminal struct {
 	in  *bufio.Reader

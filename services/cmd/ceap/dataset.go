@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"flag"
@@ -92,6 +93,8 @@ func dispatchDataset(ctx context.Context, api *client.API, command string, f dat
 		err = uploadDataset(ctx, api, f, systemClock{}, os.Stdout, os.Stderr)
 	case "show":
 		err = showDataset(ctx, api, f.args[0], f.profile, os.Stdout)
+	case "confirm":
+		err = confirmDataset(ctx, api, f.args[0], terminal{in: bufio.NewReader(os.Stdin), out: os.Stderr}, os.Stdout)
 	default:
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
@@ -165,6 +168,16 @@ func showDataset(ctx context.Context, api *client.API, id string, profile bool, 
 	encoder := json.NewEncoder(stdout)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(out)
+}
+
+func confirmDataset(ctx context.Context, api *client.API, id string, p client.Prompter, stdout io.Writer) error {
+	schema, err := client.ConfirmDataset(ctx, api, id, p, stdout)
+	if err != nil {
+		return err
+	}
+	encoder := json.NewEncoder(stdout)
+	encoder.SetIndent("", "  ")
+	return encoder.Encode(schema)
 }
 
 func readString(s *string) string {
