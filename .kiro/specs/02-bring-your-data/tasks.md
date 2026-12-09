@@ -78,10 +78,10 @@ profile.
   - [x] 10.2 Add `make data STAGE=<stage>` and git-ignore the raw folder
   - _Requirements: 5.4, 5.5_
 
-- [ ] 11. Add the smoke scenario
-  - [ ] 11.1 Extend `services/smoke` to upload `fixtures/online_retail.csv`
+- [x] 11. Add the smoke scenario
+  - [x] 11.1 Extend `services/smoke` to upload `fixtures/online_retail.csv`
     as `smoke_retail` and wait for `READY`
-  - [ ] 11.2 Check 8 columns and 3,000 rows in the profile
+  - [x] 11.2 Check 8 columns and 3,000 rows in the profile
   - _Requirements: 6.6_
 
 - [ ] 12. Final checkpoint
