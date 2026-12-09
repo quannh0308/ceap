@@ -19,3 +19,31 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ceap_jobs"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["tests/lint_cases"]
+
+[tool.ruff.lint]
+preview = true
+explicit-preview-rules = true
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "C901", "PLR0915", "PLR1702"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pylint]
+max-nested-blocks = 4
+max-statements = 40
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+mypy_path = "src"
+packages = ["ceap_jobs", "tests"]
+exclude = ["tests/lint_cases/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=ceap_jobs --cov-report=term"

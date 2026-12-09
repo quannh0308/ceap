@@ -16,14 +16,14 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
   - [x] 1.3 Check that `make setup` and `make check` pass on a clean clone
   - _Requirements: 1.1, 1.2, 1.3, 1.5_
 
-- [ ] 2. Add lint rules and the coverage gate
-  - [ ] 2.1 Add `services/.golangci.yml` with `nestif`, `gocognit`, `funlen`,
+- [x] 2. Add lint rules and the coverage gate
+  - [x] 2.1 Add `services/.golangci.yml` with `nestif`, `gocognit`, `funlen`,
     `gocritic`, `errorlint`, `revive` and `depguard` for import direction
-  - [ ] 2.2 Add ruff (`C901`, `PLR1702`, `PLR0915`) and `mypy --strict` to
+  - [x] 2.2 Add ruff (`C901`, `PLR1702`, `PLR0915`) and `mypy --strict` to
     `jobs/pyproject.toml`
-  - [ ] 2.3 Add eslint with `max-depth: 4`, `max-lines-per-function: 40`,
+  - [x] 2.3 Add eslint with `max-depth: 4`, `max-lines-per-function: 40`,
     `complexity: 8` to `infra/`
-  - [ ] 2.4 Fail `make test-go` below 80% line coverage for
+  - [x] 2.4 Fail `make test-go` below 80% line coverage for
     `services/internal`, and test that each lint rule trips on a sample file
     kept under `testdata/`
   - _Requirements: 7.4, 7.5, 7.6_
