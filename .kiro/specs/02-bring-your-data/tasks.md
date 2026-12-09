@@ -35,7 +35,7 @@ profile.
   - [x] 3.3 Return row and column counts from `main`
   - _Requirements: 3.2, 3.3, 3.4, 6.2, 6.3_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [ ] 5. Build the dataset domain
   - [ ] 5.1 Write `ValidateDatasetID`, `RegisterDataset` and
