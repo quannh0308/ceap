@@ -72,12 +72,12 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
     removes the stacks (not run: no AWS account in this environment)
   - _Requirements: 3.1, 3.6, 5.1, 5.2, 5.3, 5.5_
 
-- [ ] 10. Sign in from the CLI
-  - [ ] 10.1 Write `SignIn`, `SaveTokens` and `LoadTokens` in
+- [x] 10. Sign in from the CLI
+  - [x] 10.1 Write `SignIn`, `SaveTokens` and `LoadTokens` in
     `services/internal/client`, with tests using a fake `Authenticator` and
     `Prompter`
-  - [ ] 10.2 Add `ceap login` and `ceap health` to `services/cmd/ceap`
-  - [ ] 10.3 Test the new password challenge, wrong password and missing
+  - [x] 10.2 Add `ceap login` and `ceap health` to `services/cmd/ceap`
+  - [x] 10.3 Test the new password challenge, wrong password and missing
     token file paths
   - _Requirements: 4.3, 4.4, 4.5, 5.4_
 
