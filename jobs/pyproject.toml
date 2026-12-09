@@ -3,7 +3,9 @@ name = "ceap-jobs"
 version = "0.1.0"
 description = "CEAP data plane jobs"
 requires-python = ">=3.11,<3.12"
-dependencies = []
+dependencies = [
+    "openpyxl>=3.1",
+]
 
 [dependency-groups]
 dev = [
@@ -13,6 +15,7 @@ dev = [
     "pytest>=8.3",
     "pytest-cov>=6.0",
     "ruff>=0.8",
+    "types-openpyxl>=3.1.5.20261204",
 ]
 
 [build-system]

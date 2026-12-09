@@ -194,9 +194,15 @@ reads it to record the counts on the dataset version.
 
 ```python
 def generate_fixtures(out_dir: Path, seed: int = 42) -> list[Path]: ...
-def download_online_retail(dest: Path) -> Path: ...
+def download_online_retail(dest: Path, fetch: Callable[[str], bytes] = fetch_url) -> Path: ...
 def convert_online_retail(xlsx: Path, out_csv: Path) -> int: ...
 ```
+
+`make data STAGE=<stage>` runs `python -m ceap_jobs.data online-retail
+data/raw` (download the UCI zip, extract the workbook, write both sheets to
+`data/raw/online_retail.csv`), then `ceap dataset upload` with id
+`online_retail`, so it needs `ceap login` first. `data/raw/` is
+git-ignored. `make fixtures` rewrites `fixtures/` from seed 42.
 
 ### Infra
 

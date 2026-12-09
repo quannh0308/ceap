@@ -72,10 +72,10 @@ profile.
     15 minute timeout
   - _Requirements: 4.5_
 
-- [ ] 10. Download the public data
-  - [ ] 10.1 Write `download_online_retail` and `convert_online_retail`,
+- [x] 10. Download the public data
+  - [x] 10.1 Write `download_online_retail` and `convert_online_retail`,
     with a test on a tiny workbook
-  - [ ] 10.2 Add `make data STAGE=<stage>` and git-ignore the raw folder
+  - [x] 10.2 Add `make data STAGE=<stage>` and git-ignore the raw folder
   - _Requirements: 5.4, 5.5_
 
 - [ ] 11. Add the smoke scenario

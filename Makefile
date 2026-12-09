@@ -3,6 +3,7 @@ SHELL := /bin/bash
 MAKEFLAGS += --no-print-directory
 
 RUN := mise exec --
+RAW_DIR := data/raw
 
 STAGE ?=
 STAGE_RULE := ^[a-z][a-z0-9]{1,7}$$
@@ -13,7 +14,7 @@ REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: fixtures setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas generate smoke
+.PHONY: data fixtures setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas generate smoke
 
 setup:
 	mise install
@@ -33,6 +34,10 @@ generate:
 
 fixtures:
 	cd jobs && $(RUN) uv run --frozen python -m ceap_jobs.data fixtures ../fixtures
+
+data: stage-check
+	cd jobs && $(RUN) uv run --frozen python -m ceap_jobs.data online-retail ../$(RAW_DIR)
+	cd services && $(RUN) go run ./cmd/ceap dataset upload ../$(RAW_DIR)/online_retail.csv --id online_retail --stage $(STAGE)
 
 test-go:
 	cd services && $(RUN) ./scripts/check-generated.sh
