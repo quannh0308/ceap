@@ -44,13 +44,13 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
   - [x] 5.3 Make `make deploy` and `make destroy` fail fast on a bad `STAGE`
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
-- [ ] 6. Build the foundation stack
-  - [ ] 6.1 Add the KMS key, landing and artifacts buckets with TLS-only
+- [x] 6. Build the foundation stack
+  - [x] 6.1 Add the KMS key, landing and artifacts buckets with TLS-only
     policies and public access blocked
-  - [ ] 6.2 Add the Cognito user pool and app client, self sign-up off,
+  - [x] 6.2 Add the Cognito user pool and app client, self sign-up off,
     password policy, and the `make admin` target
-  - [ ] 6.3 Add the monthly budget with 80% and 100% email notifications
-  - [ ] 6.4 Write jest assertion tests and run `cdk-nag` on the stack
+  - [x] 6.3 Add the monthly budget with 80% and 100% email notifications
+  - [x] 6.4 Write jest assertion tests and run `cdk-nag` on the stack
   - _Requirements: 3.2, 3.5, 4.1, 4.2, 7.2, 7.3_
 
 - [ ] 7. Build the data and control stacks

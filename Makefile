@@ -8,8 +8,11 @@ STAGE ?=
 STAGE_RULE := ^[a-z][a-z0-9]{1,7}$$
 CDK := cd infra && $(RUN) npx cdk -c stage=$(STAGE)
 STACKS = ceap-$(STAGE)-foundation ceap-$(STAGE)-data ceap-$(STAGE)-control
+REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
+POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
+	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: setup check test-go test-py test-infra test-make stage-check deploy destroy
+.PHONY: setup check test-go test-py test-infra test-make stage-check deploy destroy admin
 
 setup:
 	mise install
@@ -34,6 +37,7 @@ test-infra:
 	cd infra && $(RUN) npx eslint .
 	cd infra && $(RUN) npx tsc --noEmit
 	cd infra && $(RUN) npx jest
+	cd infra && $(RUN) npx cdk synth -q -c stage=example > /dev/null
 
 test-make:
 	./scripts/test-make.sh
@@ -47,3 +51,9 @@ deploy: stage-check
 
 destroy: stage-check
 	$(CDK) destroy --force $(STACKS)
+
+admin: stage-check
+	@if [ -z "$(EMAIL)" ]; then echo "EMAIL is required: make admin STAGE=dev EMAIL=you@example.com" >&2; exit 2; fi
+	aws cognito-idp admin-create-user --region $(REGION) --user-pool-id $(POOL_ID) --username "$(EMAIL)" \
+		--user-attributes Name=email,Value="$(EMAIL)" Name=email_verified,Value=true \
+		--desired-delivery-mediums EMAIL

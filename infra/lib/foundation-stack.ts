@@ -1,0 +1,131 @@
+import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps, Validations } from 'aws-cdk-lib';
+import * as budgets from 'aws-cdk-lib/aws-budgets';
+import * as cognito from 'aws-cdk-lib/aws-cognito';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import { Construct } from 'constructs';
+import { StageConfig } from './stage-config';
+
+export interface FoundationStackProps extends StackProps {
+  config: StageConfig;
+}
+
+export function removalOf(config: StageConfig): RemovalPolicy {
+  return config.removal === 'destroy' ? RemovalPolicy.DESTROY : RemovalPolicy.RETAIN;
+}
+
+export class FoundationStack extends Stack {
+  readonly key: kms.IKey;
+  readonly userPool: cognito.IUserPool;
+  readonly userPoolClient: cognito.IUserPoolClient;
+  readonly landing: s3.IBucket;
+  readonly artifacts: s3.IBucket;
+
+  constructor(scope: Construct, id: string, props: FoundationStackProps) {
+    super(scope, id, props);
+    const { config } = props;
+    this.key = this.createKey(config);
+    this.landing = this.createBucket(config, 'landing');
+    this.artifacts = this.createBucket(config, 'artifacts');
+    const pool = this.createUserPool(config);
+    this.userPool = pool;
+    this.userPoolClient = pool.addClient('CliClient', {
+      userPoolClientName: `ceap-${config.stage}-cli`,
+      authFlows: { userPassword: true },
+      generateSecret: false,
+      preventUserExistenceErrors: true,
+      idTokenValidity: Duration.hours(1),
+      refreshTokenValidity: Duration.days(30),
+    });
+    this.createBudget(config);
+    this.createOutputs();
+  }
+
+  private createKey(config: StageConfig): kms.Key {
+    return new kms.Key(this, 'Key', {
+      alias: `ceap-${config.stage}`,
+      description: `ceap-${config.stage} data key`,
+      enableKeyRotation: true,
+      removalPolicy: removalOf(config),
+    });
+  }
+
+  private createBucket(config: StageConfig, purpose: string): s3.Bucket {
+    const bucket = new s3.Bucket(this, `${purpose}Bucket`, {
+      bucketName: `ceap-${config.stage}-${purpose}-${config.account}`,
+      encryption: s3.BucketEncryption.KMS,
+      encryptionKey: this.key,
+      bucketKeyEnabled: true,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      versioned: true,
+      removalPolicy: removalOf(config),
+      autoDeleteObjects: config.removal === 'destroy',
+    });
+    Validations.of(bucket).acknowledge({
+      id: 'AwsSolutions-S1',
+      reason:
+        'Server access logs need a log bucket that cannot use the stage KMS key; CloudTrail data events cover audit when a stage needs it.',
+    });
+    return bucket;
+  }
+
+  private createUserPool(config: StageConfig): cognito.UserPool {
+    const pool = new cognito.UserPool(this, 'UserPool', {
+      userPoolName: `ceap-${config.stage}-users`,
+      selfSignUpEnabled: false,
+      signInAliases: { email: true },
+      autoVerify: { email: true },
+      passwordPolicy: {
+        minLength: 12,
+        requireLowercase: true,
+        requireUppercase: true,
+        requireDigits: true,
+        requireSymbols: true,
+      },
+      accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
+      removalPolicy: removalOf(config),
+    });
+    Validations.of(pool).acknowledge({
+      id: 'AwsSolutions-COG2',
+      reason: 'MFA arrives with the web GUI in milestone 13; admins are created by hand.',
+    });
+    Validations.of(pool).acknowledge({
+      id: 'AwsSolutions-COG3',
+      reason: 'Advanced security needs a paid feature plan; an idle stage must cost near zero.',
+    });
+    Validations.of(pool).acknowledge({
+      id: 'AwsSolutions-COG8',
+      reason: 'The plus feature plan is paid; an idle stage must cost near zero.',
+    });
+    return pool;
+  }
+
+  private createBudget(config: StageConfig): void {
+    const notify = (threshold: number): budgets.CfnBudget.NotificationWithSubscribersProperty => ({
+      notification: {
+        notificationType: 'ACTUAL',
+        comparisonOperator: 'GREATER_THAN',
+        threshold,
+        thresholdType: 'PERCENTAGE',
+      },
+      subscribers: [{ subscriptionType: 'EMAIL', address: config.alarmEmail }],
+    });
+    new budgets.CfnBudget(this, 'Budget', {
+      budget: {
+        budgetName: `ceap-${config.stage}-monthly`,
+        budgetType: 'COST',
+        timeUnit: 'MONTHLY',
+        budgetLimit: { amount: config.monthlyBudgetUsd, unit: 'USD' },
+      },
+      notificationsWithSubscribers: [notify(80), notify(100)],
+    });
+  }
+
+  private createOutputs(): void {
+    new CfnOutput(this, 'UserPoolId', { key: 'UserPoolId', value: this.userPool.userPoolId });
+    new CfnOutput(this, 'UserPoolClientId', { key: 'UserPoolClientId', value: this.userPoolClient.userPoolClientId });
+    new CfnOutput(this, 'LandingBucket', { key: 'LandingBucket', value: this.landing.bucketName });
+    new CfnOutput(this, 'ArtifactsBucket', { key: 'ArtifactsBucket', value: this.artifacts.bucketName });
+  }
+}
