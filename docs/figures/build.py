@@ -158,9 +158,48 @@ def timeline():
     render("fig5_timeline", "Milestones and gates", body)
 
 
+def journey():
+    stages = [
+        ("Deploy", "one cdk deploy, admin user", "server", "grey", "about 20 min"),
+        ("Connect data", "upload a file or link S3", "plug", "grey", "about 2 min"),
+        ("Confirm meaning", "keys, time, PII columns", "search", "purple", "about 5 min"),
+        ("Set a goal", "template or plain words", "doc", "blue", "about 5 min"),
+        ("Preview", "gaps, actions, cost; nothing runs", "chart", "blue", "about 1 min"),
+        ("Connect actions", "email, webhook, MCP tool, budgets", "upload", "teal", "about 15 min"),
+        ("Approve", "first run by hand", "check", "amber", "1 click"),
+        ("Results", "closed gaps, accuracy, lift", "gate", "green", "hours to days"),
+    ]
+    head = []
+    for i, (t, s, _, c, e) in enumerate(stages):
+        head.append(card(t, s, num=i + 1, color=c, badge="AI" if i in (2, 3) else None, load=("none", e)))
+        if i < len(stages) - 1:
+            head.append(arrow())
+    paths = [
+        ("API, CLI", "blue", ["cdk deploy", "POST /datasets", "PATCH /datasets/{id}/schema", "POST /programs",
+                              "POST /programs/{id}/preview", "PUT /programs/{id}/actions", "POST /runs/{id}/approve",
+                              "GET /programs/{id}/readout"]),
+        ("AI agent (MCP)", "purple", ["not by an agent", "not by an agent", "explain_dataset", "draft_program",
+                                      "preview_actions", "not by an agent", "needs a person's token", "get_readout"]),
+    ]
+    rows = [row("GUI", *head)]
+    for name, color, cells in paths:
+        parts = []
+        for i, txt in enumerate(cells):
+            human = txt.startswith("not ") or txt.startswith("needs ")
+            title, sub = (txt.split(" ", 1) + [""])[:2] if txt.split(" ", 1)[0] in ("GET", "POST", "PUT", "PATCH") else (txt, "")
+            parts.append(card(title, sub, glyph="shield" if human else stages[i][2], color="grey" if human else color))
+            if i < len(cells) - 1:
+                parts.append(arrow())
+        rows.append(row(name, *parts))
+    body = "".join(rows) + legend([("AI", "an LLM proposes, the person confirms"),
+                                   (None, "Times are targets on the sample data. Grey cards: a person must do this step.")])
+    render("fig6_journey", "Onboarding journey: the same 8 stages from the GUI, the API or an agent", body)
+
+
 if __name__ == "__main__":
     loop()
     architecture()
     api_mcp()
     training()
     timeline()
+    journey()

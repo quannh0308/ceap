@@ -103,7 +103,7 @@ small seeded synthetic fixtures.
 | Data | Amazon S3 Tables (Apache Iceberg), AWS Glue, Amazon Athena, Amazon Data Firehose |
 | State | Amazon DynamoDB |
 | ML and AI | Amazon SageMaker training jobs (XGBoost), Amazon Bedrock |
-| API and access | Amazon API Gateway (HTTP API), Amazon Cognito, Model Context Protocol (MCP) |
+| API and access | Amazon API Gateway (HTTP API), Amazon Cognito, AWS Secrets Manager, Model Context Protocol (MCP) |
 | Delivery | Amazon SES, Amazon SNS, webhooks |
 | Web | React, Vite, TanStack Query, CloudFront |
 | Libraries | aws-sdk-go-v2, aws-lambda-go, oapi-codegen, MCP Go SDK, PySpark, XGBoost, scikit-learn |
@@ -137,4 +137,7 @@ it is used.
   and the trade-offs.
 - [High-level design](docs/02-hld.md): architecture, program spec, data
   model, datasets, model training, API and MCP, tech stack and plan.
+- [Customer journey](docs/03-customer-journey.md): how a new customer goes
+  from deploy to a first preview and a first result, from the GUI, the API
+  or an AI agent.
 
