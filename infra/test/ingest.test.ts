@@ -77,6 +77,8 @@ test('the API role can put only under uploads/ and query only the stage workgrou
   expect(JSON.stringify(put?.Resource)).toContain('/uploads/*');
   const athena = statements.find((s) => [s.Action].flat().includes('athena:StartQueryExecution'));
   expect(JSON.stringify(athena?.Resource)).toContain('workgroup/ceap-test');
+  const dynamo = statements.find((s) => [s.Action].flat().includes('dynamodb:UpdateItem'));
+  expect(dynamo?.Action).toEqual(['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem']);
 });
 
 test('the landing bucket sends events to EventBridge without a custom resource', () => {

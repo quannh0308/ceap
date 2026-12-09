@@ -2,8 +2,11 @@ package api
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"time"
+
+	"github.com/awslabs/aws-lambda-go-api-proxy/core"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/config"
@@ -15,6 +18,7 @@ type Deps struct {
 	Presigner dataset.Presigner
 	Profiles  dataset.ProfileReader
 	Now       func() time.Time
+	Actor     func(context.Context) string
 }
 
 type Server struct {
@@ -25,6 +29,9 @@ type Server struct {
 func NewServer(cfg config.Config, deps Deps) *Server {
 	if deps.Now == nil {
 		deps.Now = time.Now
+	}
+	if deps.Actor == nil {
+		deps.Actor = readTokenSubject
 	}
 	return &Server{cfg: cfg, deps: deps}
 }
@@ -77,17 +84,46 @@ func (s *Server) GetDatasetProfile(ctx context.Context, req gen.GetDatasetProfil
 	}
 	out := make([]gen.ColumnProfile, len(columns))
 	for i, c := range columns {
-		top := make([]gen.TopValue, len(c.TopValues))
-		for j, v := range c.TopValues {
-			top[j] = gen.TopValue{Value: v.Value, Count: v.Count}
-		}
 		out[i] = gen.ColumnProfile{
 			Name: c.Name, Type: c.Type, RowCount: c.RowCount, NullCount: c.NullCount,
 			NonNullCount: c.NonNullCount, DistinctCount: c.DistinctCount,
-			Min: c.Min, Max: c.Max, Mean: c.Mean, TopValues: top,
+			Min: c.Min, Max: c.Max, Mean: c.Mean, Masked: c.Masked,
+		}
+		if !c.Masked {
+			top := make([]gen.TopValue, len(c.TopValues))
+			for j, v := range c.TopValues {
+				top[j] = gen.TopValue{Value: v.Value, Count: v.Count}
+			}
+			out[i].TopValues = &top
 		}
 	}
 	return gen.GetDatasetProfile200JSONResponse{Id: d.ID, Version: d.Version, Columns: out}, nil
+}
+
+func (s *Server) PatchDatasetSchema(ctx context.Context, req gen.PatchDatasetSchemaRequestObject) (gen.PatchDatasetSchemaResponseObject, error) {
+	if req.Body == nil {
+		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
+	}
+	c := dataset.Confirmation{
+		ID: req.Id, Version: req.Body.Version, EntityKey: req.Body.EntityKey, TimeColumn: req.Body.TimeColumn,
+		PIIColumns: req.Body.PiiColumns, Meanings: map[string]string{},
+	}
+	if req.Body.Meanings != nil {
+		c.Meanings = *req.Body.Meanings
+	}
+	schema, err := dataset.ConfirmSchema(ctx, s.deps.Datasets, s.deps.Profiles, c, s.deps.Actor(ctx), s.deps.Now())
+	if err != nil {
+		return nil, err
+	}
+	return gen.PatchDatasetSchema200JSONResponse(convertSchema(schema)), nil
+}
+
+func readTokenSubject(ctx context.Context) string {
+	rc, ok := core.GetAPIGatewayV2ContextFromContext(ctx)
+	if !ok || rc.Authorizer == nil || rc.Authorizer.JWT == nil {
+		return ""
+	}
+	return rc.Authorizer.JWT.Claims["sub"]
 }
 
 func convertDataset(d dataset.Dataset) gen.Dataset {
@@ -97,6 +133,30 @@ func convertDataset(d dataset.Dataset) gen.Dataset {
 	}
 	return gen.Dataset{
 		Id: d.ID, Version: d.Version, Status: gen.DatasetStatus(d.Status), Table: d.Table,
-		RowCount: d.RowCount, ColumnCount: d.ColumnCount, Reason: reason,
+		RowCount: d.RowCount, ColumnCount: d.ColumnCount, Reason: reason, Schema: convertSchema(d.Schema),
 	}
+}
+
+func convertSchema(s dataset.Schema) gen.Schema {
+	text := func(v string) *string {
+		if v == "" {
+			return nil
+		}
+		return &v
+	}
+	list := func(v []string) []string { return append([]string{}, v...) }
+	out := gen.Schema{
+		Status: gen.SchemaStatus(s.Status), Source: text(s.Source), EntityKey: list(s.EntityKey), TimeColumn: text(s.TimeColumn),
+		PiiColumns: list(s.PIIColumns), Meanings: map[string]string{}, Reasons: list(s.Reasons),
+		SuggestedKey: list(s.SuggestedKey), ConfirmedBy: text(s.ConfirmedBy),
+	}
+	maps.Copy(out.Meanings, s.Meanings)
+	if s.Status == "" {
+		out.Status = gen.SchemaStatus(dataset.SchemaNone)
+	}
+	if !s.ConfirmedAt.IsZero() {
+		at := s.ConfirmedAt.UTC()
+		out.ConfirmedAt = &at
+	}
+	return out
 }

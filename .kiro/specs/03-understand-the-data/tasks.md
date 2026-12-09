@@ -61,12 +61,12 @@ call in the smoke scenario.
 
 - [x] 8. Checkpoint: make check green
 
-- [ ] 9. Confirm the schema
-  - [ ] 9.1 Add `PATCH /datasets/{id}/schema` to `api/openapi.yaml`, add the
+- [x] 9. Confirm the schema
+  - [x] 9.1 Add `PATCH /datasets/{id}/schema` to `api/openapi.yaml`, add the
     schema block to `GET /datasets/{id}`, and regenerate
-  - [ ] 9.2 Write `ConfirmSchema` and the handler, with tests for 200, 400
+  - [x] 9.2 Write `ConfirmSchema` and the handler, with tests for 200, 400
     per field, 404 and 409
-  - [ ] 9.3 Mask PII columns in `GET /datasets/{id}/profile`, with a test
+  - [x] 9.3 Mask PII columns in `GET /datasets/{id}/profile`, with a test
     that no PII column has `min`, `max` or `topValues`
   - _Requirements: 5.1, 5.2, 5.3, 6.1, 6.2_
 

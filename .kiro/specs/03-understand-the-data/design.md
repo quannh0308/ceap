@@ -80,7 +80,9 @@ func BuildRuleProposal(cols []ColumnProfile, s Sample) RuleProposal
 func ProposeSchema(ctx context.Context, d ProposeDeps, id string, version int) (Schema, error)
 func MergeProposal(rules RuleProposal, labels llm.SchemaLabels, ok bool) Schema
 func ReuseSchema(prev Schema, prevCols, cols []ColumnProfile) (Schema, []string)
-func ConfirmSchema(ctx context.Context, repo Repository, req Confirmation, actor string, now time.Time) (Schema, error)
+func ConfirmSchema(ctx context.Context, repo Repository, profiles ProfileReader, req Confirmation, actor string, now time.Time) (Schema, error)
+func ValidateConfirmation(req Confirmation, cols []ColumnProfile) error
+func MaskProfile(cols []ColumnProfile, s Schema) []ColumnProfile
 ```
 
 `Dataset` from milestone 2 gains a `Schema` field. `Repository` gains
@@ -174,6 +176,11 @@ PATCH /datasets/{id}/schema
 ```
 
 The response is the schema block with `"status": "CONFIRMED"`.
+`ConfirmSchema` reads the version's profile to check that each named
+column exists, so it takes the `ProfileReader`. The actor is the JWT `sub`
+claim from the API Gateway request context; a request without one gets 401.
+A confirmed schema keeps the proposal's source, or `user` when there was
+no proposal.
 `GET /datasets/{id}/profile` keeps its milestone 2 shape and adds
 `"masked": true|false` per column.
 

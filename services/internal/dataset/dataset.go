@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"time"
 )
 
@@ -109,6 +110,7 @@ type ColumnProfile struct {
 	Max           *string
 	Mean          *float64
 	TopValues     []TopValue
+	Masked        bool
 }
 
 type Repository interface {
@@ -224,5 +226,16 @@ func ReadDatasetProfile(ctx context.Context, repo Repository, r ProfileReader, i
 	if err != nil {
 		return d, nil, fmt.Errorf("read profile %s version %d: %w", id, d.Version, err)
 	}
-	return d, columns, nil
+	return d, MaskProfile(columns, d.Schema), nil
+}
+
+func MaskProfile(cols []ColumnProfile, s Schema) []ColumnProfile {
+	out := make([]ColumnProfile, len(cols))
+	for i, c := range cols {
+		if slices.Contains(s.PIIColumns, c.Name) {
+			c.Min, c.Max, c.Mean, c.TopValues, c.Masked = nil, nil, nil, nil, true
+		}
+		out[i] = c
+	}
+	return out
 }

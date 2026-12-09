@@ -75,18 +75,45 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for SchemaStatus.
+const (
+	CONFIRMED  SchemaStatus = "CONFIRMED"
+	NEEDSINPUT SchemaStatus = "NEEDS_INPUT"
+	NONE       SchemaStatus = "NONE"
+	PROPOSED   SchemaStatus = "PROPOSED"
+)
+
+// Valid indicates whether the value is a known member of the SchemaStatus enum.
+func (e SchemaStatus) Valid() bool {
+	switch e {
+	case CONFIRMED:
+		return true
+	case NEEDSINPUT:
+		return true
+	case NONE:
+		return true
+	case PROPOSED:
+		return true
+	default:
+		return false
+	}
+}
+
 // ColumnProfile defines model for ColumnProfile.
 type ColumnProfile struct {
-	DistinctCount int64      `json:"distinctCount"`
-	Max           *string    `json:"max"`
-	Mean          *float64   `json:"mean"`
-	Min           *string    `json:"min"`
-	Name          string     `json:"name"`
-	NonNullCount  int64      `json:"nonNullCount"`
-	NullCount     int64      `json:"nullCount"`
-	RowCount      int64      `json:"rowCount"`
-	TopValues     []TopValue `json:"topValues"`
-	Type          string     `json:"type"`
+	DistinctCount int64 `json:"distinctCount"`
+
+	// Masked True for a PII column; min, max, mean and topValues are then null
+	Masked       bool        `json:"masked"`
+	Max          *string     `json:"max"`
+	Mean         *float64    `json:"mean"`
+	Min          *string     `json:"min"`
+	Name         string      `json:"name"`
+	NonNullCount int64       `json:"nonNullCount"`
+	NullCount    int64       `json:"nullCount"`
+	RowCount     int64       `json:"rowCount"`
+	TopValues    *[]TopValue `json:"topValues"`
+	Type         string      `json:"type"`
 }
 
 // Dataset defines model for Dataset.
@@ -95,6 +122,7 @@ type Dataset struct {
 	Id          string        `json:"id"`
 	Reason      *string       `json:"reason"`
 	RowCount    int64         `json:"rowCount"`
+	Schema      Schema        `json:"schema"`
 	Status      DatasetStatus `json:"status"`
 	Table       string        `json:"table"`
 	Version     int           `json:"version"`
@@ -154,6 +182,34 @@ type PresignedPost struct {
 	Url       string            `json:"url"`
 }
 
+// Schema defines model for Schema.
+type Schema struct {
+	ConfirmedAt *time.Time        `json:"confirmedAt"`
+	ConfirmedBy *string           `json:"confirmedBy"`
+	EntityKey   []string          `json:"entityKey"`
+	Meanings    map[string]string `json:"meanings"`
+	PiiColumns  []string          `json:"piiColumns"`
+	Reasons     []string          `json:"reasons"`
+
+	// Source llm, rules, previous or user
+	Source       *string      `json:"source"`
+	Status       SchemaStatus `json:"status"`
+	SuggestedKey []string     `json:"suggestedKey"`
+	TimeColumn   *string      `json:"timeColumn"`
+}
+
+// SchemaConfirmation defines model for SchemaConfirmation.
+type SchemaConfirmation struct {
+	EntityKey  []string           `json:"entityKey"`
+	Meanings   *map[string]string `json:"meanings,omitempty"`
+	PiiColumns []string           `json:"piiColumns"`
+	TimeColumn string             `json:"timeColumn"`
+	Version    int                `json:"version"`
+}
+
+// SchemaStatus defines model for SchemaStatus.
+type SchemaStatus string
+
 // TopValue defines model for TopValue.
 type TopValue struct {
 	Count int64  `json:"count"`
@@ -180,6 +236,9 @@ type Unauthorized = Error
 
 // PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
 type PostDatasetsJSONRequestBody = DatasetRegistration
+
+// PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
+type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -279,6 +338,20 @@ type ClientInterface interface {
 	// Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
 	GetDatasetProfile(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PatchDatasetSchemaWithBody Confirm or correct the schema of the latest ready version
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /datasets/{id}/schema (the `PatchDatasetSchema` operationId).
+	PatchDatasetSchemaWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PatchDatasetSchema Confirm or correct the schema of the latest ready version
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /datasets/{id}/schema (the `PatchDatasetSchema` operationId).
+	PatchDatasetSchema(ctx context.Context, id DatasetId, body PatchDatasetSchemaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetHealth Check that the stage is up and the token works
 	//
 	// Corresponds with GET /health (the `GetHealth` operationId).
@@ -339,6 +412,40 @@ func (c *Client) GetDataset(ctx context.Context, id DatasetId, reqEditors ...Req
 // Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
 func (c *Client) GetDatasetProfile(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDatasetProfileRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PatchDatasetSchemaWithBody Confirm or correct the schema of the latest ready version
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /datasets/{id}/schema (the `PatchDatasetSchema` operationId).
+func (c *Client) PatchDatasetSchemaWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPatchDatasetSchemaRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PatchDatasetSchema Confirm or correct the schema of the latest ready version
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /datasets/{id}/schema (the `PatchDatasetSchema` operationId).
+func (c *Client) PatchDatasetSchema(ctx context.Context, id DatasetId, body PatchDatasetSchemaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPatchDatasetSchemaRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -472,6 +579,53 @@ func NewGetDatasetProfileRequest(server string, id DatasetId) (*http.Request, er
 	return req, nil
 }
 
+// NewPatchDatasetSchemaRequest calls the generic PatchDatasetSchema builder with application/json body
+func NewPatchDatasetSchemaRequest(server string, id DatasetId, body PatchDatasetSchemaJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPatchDatasetSchemaRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPatchDatasetSchemaRequestWithBody constructs an http.Request for the PatchDatasetSchema method, with any body, and a specified content type
+func NewPatchDatasetSchemaRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/schema"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetHealthRequest constructs an http.Request for the GetHealth method
 func NewGetHealthRequest(server string) (*http.Request, error) {
 	var err error
@@ -570,6 +724,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
 	GetDatasetProfileWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetProfileResponse, error)
+
+	// PatchDatasetSchemaWithBodyWithResponse Confirm or correct the schema of the latest ready version
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /datasets/{id}/schema (the `PatchDatasetSchema` operationId).
+	PatchDatasetSchemaWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PatchDatasetSchemaResponse, error)
+
+	// PatchDatasetSchemaWithResponse Confirm or correct the schema of the latest ready version
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /datasets/{id}/schema (the `PatchDatasetSchema` operationId).
+	PatchDatasetSchemaWithResponse(ctx context.Context, id DatasetId, body PatchDatasetSchemaJSONRequestBody, reqEditors ...RequestEditorFn) (*PatchDatasetSchemaResponse, error)
 
 	// GetHealthWithResponse Check that the stage is up and the token works
 	//
@@ -779,6 +947,82 @@ func (r GetDatasetProfileResponse) ContentType() string {
 	return ""
 }
 
+type PatchDatasetSchemaResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Schema
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PatchDatasetSchemaResponse) GetJSON200() *Schema {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PatchDatasetSchemaResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PatchDatasetSchemaResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PatchDatasetSchemaResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PatchDatasetSchemaResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r PatchDatasetSchemaResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r PatchDatasetSchemaResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PatchDatasetSchemaResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PatchDatasetSchemaResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PatchDatasetSchemaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetHealthResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -877,6 +1121,32 @@ func (c *ClientWithResponses) GetDatasetProfileWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseGetDatasetProfileResponse(rsp)
+}
+
+// PatchDatasetSchemaWithBodyWithResponse Confirm or correct the schema of the latest ready version
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /datasets/{id}/schema (the `PatchDatasetSchema` operationId).
+func (c *ClientWithResponses) PatchDatasetSchemaWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PatchDatasetSchemaResponse, error) {
+	rsp, err := c.PatchDatasetSchemaWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePatchDatasetSchemaResponse(rsp)
+}
+
+// PatchDatasetSchemaWithResponse Confirm or correct the schema of the latest ready version
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /datasets/{id}/schema (the `PatchDatasetSchema` operationId).
+func (c *ClientWithResponses) PatchDatasetSchemaWithResponse(ctx context.Context, id DatasetId, body PatchDatasetSchemaJSONRequestBody, reqEditors ...RequestEditorFn) (*PatchDatasetSchemaResponse, error) {
+	rsp, err := c.PatchDatasetSchema(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePatchDatasetSchemaResponse(rsp)
 }
 
 // GetHealthWithResponse Check that the stage is up and the token works
@@ -1002,6 +1272,67 @@ func ParseGetDatasetProfileResponse(rsp *http.Response) (*GetDatasetProfileRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest DatasetProfile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePatchDatasetSchemaResponse parses an HTTP response from a PatchDatasetSchemaWithResponse call
+func ParsePatchDatasetSchemaResponse(rsp *http.Response) (*PatchDatasetSchemaResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PatchDatasetSchemaResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Schema
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

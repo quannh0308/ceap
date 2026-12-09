@@ -75,18 +75,45 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for SchemaStatus.
+const (
+	CONFIRMED  SchemaStatus = "CONFIRMED"
+	NEEDSINPUT SchemaStatus = "NEEDS_INPUT"
+	NONE       SchemaStatus = "NONE"
+	PROPOSED   SchemaStatus = "PROPOSED"
+)
+
+// Valid indicates whether the value is a known member of the SchemaStatus enum.
+func (e SchemaStatus) Valid() bool {
+	switch e {
+	case CONFIRMED:
+		return true
+	case NEEDSINPUT:
+		return true
+	case NONE:
+		return true
+	case PROPOSED:
+		return true
+	default:
+		return false
+	}
+}
+
 // ColumnProfile defines model for ColumnProfile.
 type ColumnProfile struct {
-	DistinctCount int64      `json:"distinctCount"`
-	Max           *string    `json:"max"`
-	Mean          *float64   `json:"mean"`
-	Min           *string    `json:"min"`
-	Name          string     `json:"name"`
-	NonNullCount  int64      `json:"nonNullCount"`
-	NullCount     int64      `json:"nullCount"`
-	RowCount      int64      `json:"rowCount"`
-	TopValues     []TopValue `json:"topValues"`
-	Type          string     `json:"type"`
+	DistinctCount int64 `json:"distinctCount"`
+
+	// Masked True for a PII column; min, max, mean and topValues are then null
+	Masked       bool        `json:"masked"`
+	Max          *string     `json:"max"`
+	Mean         *float64    `json:"mean"`
+	Min          *string     `json:"min"`
+	Name         string      `json:"name"`
+	NonNullCount int64       `json:"nonNullCount"`
+	NullCount    int64       `json:"nullCount"`
+	RowCount     int64       `json:"rowCount"`
+	TopValues    *[]TopValue `json:"topValues"`
+	Type         string      `json:"type"`
 }
 
 // Dataset defines model for Dataset.
@@ -95,6 +122,7 @@ type Dataset struct {
 	Id          string        `json:"id"`
 	Reason      *string       `json:"reason"`
 	RowCount    int64         `json:"rowCount"`
+	Schema      Schema        `json:"schema"`
 	Status      DatasetStatus `json:"status"`
 	Table       string        `json:"table"`
 	Version     int           `json:"version"`
@@ -154,6 +182,34 @@ type PresignedPost struct {
 	Url       string            `json:"url"`
 }
 
+// Schema defines model for Schema.
+type Schema struct {
+	ConfirmedAt *time.Time        `json:"confirmedAt"`
+	ConfirmedBy *string           `json:"confirmedBy"`
+	EntityKey   []string          `json:"entityKey"`
+	Meanings    map[string]string `json:"meanings"`
+	PiiColumns  []string          `json:"piiColumns"`
+	Reasons     []string          `json:"reasons"`
+
+	// Source llm, rules, previous or user
+	Source       *string      `json:"source"`
+	Status       SchemaStatus `json:"status"`
+	SuggestedKey []string     `json:"suggestedKey"`
+	TimeColumn   *string      `json:"timeColumn"`
+}
+
+// SchemaConfirmation defines model for SchemaConfirmation.
+type SchemaConfirmation struct {
+	EntityKey  []string           `json:"entityKey"`
+	Meanings   *map[string]string `json:"meanings,omitempty"`
+	PiiColumns []string           `json:"piiColumns"`
+	TimeColumn string             `json:"timeColumn"`
+	Version    int                `json:"version"`
+}
+
+// SchemaStatus defines model for SchemaStatus.
+type SchemaStatus string
+
 // TopValue defines model for TopValue.
 type TopValue struct {
 	Count int64  `json:"count"`
@@ -181,6 +237,9 @@ type Unauthorized = Error
 // PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
 type PostDatasetsJSONRequestBody = DatasetRegistration
 
+// PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
+type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// PostDatasets Register the next version of a dataset and get a presigned upload
@@ -192,6 +251,9 @@ type ServerInterface interface {
 	// GetDatasetProfile Read the column profile of the latest ready version
 	// (GET /datasets/{id}/profile)
 	GetDatasetProfile(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// PatchDatasetSchema Confirm or correct the schema of the latest ready version
+	// (PATCH /datasets/{id}/schema)
+	PatchDatasetSchema(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -263,6 +325,32 @@ func (siw *ServerInterfaceWrapper) GetDatasetProfile(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDatasetProfile(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PatchDatasetSchema operation middleware
+func (siw *ServerInterfaceWrapper) PatchDatasetSchema(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PatchDatasetSchema(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -410,6 +498,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets", wrapper.PostDatasets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}", wrapper.GetDataset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/profile", wrapper.GetDatasetProfile)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/datasets/{id}/schema", wrapper.PatchDatasetSchema)
 
 	return m
 }
@@ -644,6 +733,99 @@ func (response GetDatasetProfile502JSONResponse) VisitGetDatasetProfileResponse(
 	return err
 }
 
+type PatchDatasetSchemaRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *PatchDatasetSchemaJSONRequestBody
+}
+
+type PatchDatasetSchemaResponseObject interface {
+	VisitPatchDatasetSchemaResponse(w http.ResponseWriter) error
+}
+
+type PatchDatasetSchema200JSONResponse Schema
+
+func (response PatchDatasetSchema200JSONResponse) VisitPatchDatasetSchemaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchDatasetSchema400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PatchDatasetSchema400JSONResponse) VisitPatchDatasetSchemaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchDatasetSchema401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PatchDatasetSchema401JSONResponse) VisitPatchDatasetSchemaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchDatasetSchema404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PatchDatasetSchema404JSONResponse) VisitPatchDatasetSchemaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchDatasetSchema409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PatchDatasetSchema409JSONResponse) VisitPatchDatasetSchemaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchDatasetSchema502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response PatchDatasetSchema502JSONResponse) VisitPatchDatasetSchemaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHealthRequestObject struct {
 }
 
@@ -690,6 +872,9 @@ type StrictServerInterface interface {
 	// GetDatasetProfile Read the column profile of the latest ready version
 	// (GET /datasets/{id}/profile)
 	GetDatasetProfile(ctx context.Context, request GetDatasetProfileRequestObject) (GetDatasetProfileResponseObject, error)
+	// PatchDatasetSchema Confirm or correct the schema of the latest ready version
+	// (PATCH /datasets/{id}/schema)
+	PatchDatasetSchema(ctx context.Context, request PatchDatasetSchemaRequestObject) (PatchDatasetSchemaResponseObject, error)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -813,6 +998,39 @@ func (sh *strictHandler) GetDatasetProfile(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDatasetProfileResponseObject); ok {
 		if err := validResponse.VisitGetDatasetProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PatchDatasetSchema operation middleware
+func (sh *strictHandler) PatchDatasetSchema(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request PatchDatasetSchemaRequestObject
+
+	request.Id = id
+
+	var body PatchDatasetSchemaJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PatchDatasetSchema(ctx, request.(PatchDatasetSchemaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PatchDatasetSchema")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PatchDatasetSchemaResponseObject); ok {
+		if err := validResponse.VisitPatchDatasetSchemaResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

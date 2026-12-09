@@ -63,6 +63,13 @@ func (f fakeProfiles) ReadProfile(context.Context, string, int) ([]dataset.Colum
 
 var fixedNow = time.Date(2026, 12, 10, 10, 0, 0, 0, time.UTC)
 
+func noneSchema() map[string]any {
+	return map[string]any{
+		"status": "NONE", "source": nil, "entityKey": []any{}, "timeColumn": nil, "piiColumns": []any{},
+		"meanings": map[string]any{}, "reasons": []any{}, "suggestedKey": []any{}, "confirmedBy": nil, "confirmedAt": nil,
+	}
+}
+
 func serve(t *testing.T, deps Deps, method, path, body string) (code int, out map[string]any) {
 	t.Helper()
 	deps.Now = func() time.Time { return fixedNow }
@@ -141,9 +148,11 @@ func TestGetDataset(t *testing.T) {
 	}{
 		{"ready", &fakeDatasets{latest: ready}, "/datasets/retail", 200, map[string]any{
 			"id": "retail", "version": 1.0, "status": "READY", "table": "ceap.ds_retail", "rowCount": 3000.0, "columnCount": 8.0, "reason": nil,
+			"schema": noneSchema(),
 		}},
 		{"failed", &fakeDatasets{latest: failed}, "/datasets/retail", 200, map[string]any{
 			"id": "retail", "version": 2.0, "status": "FAILED", "table": "ceap.ds_retail", "rowCount": 0.0, "columnCount": 0.0, "reason": "no data rows",
+			"schema": noneSchema(),
 		}},
 	}
 	for _, tt := range tests {
@@ -191,7 +200,7 @@ func TestGetDatasetProfile(t *testing.T) {
 	code, body := serve(t, deps, http.MethodGet, "/datasets/retail/profile", "")
 	want := map[string]any{"id": "retail", "version": 1.0, "columns": []any{map[string]any{
 		"name": "price", "type": "double", "rowCount": 3000.0, "nullCount": 0.0, "nonNullCount": 3000.0,
-		"distinctCount": 400.0, "min": nil, "max": nil, "mean": 3.5,
+		"distinctCount": 400.0, "min": nil, "max": nil, "mean": 3.5, "masked": false,
 		"topValues": []any{map[string]any{"value": "2.10", "count": 40.0}},
 	}}}
 	if code != http.StatusOK {

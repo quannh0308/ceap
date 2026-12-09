@@ -89,6 +89,35 @@ paths:
           $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/schema:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    patch:
+      operationId: patchDatasetSchema
+      summary: Confirm or correct the schema of the latest ready version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchemaConfirmation"
+      responses:
+        "200":
+          description: The confirmed schema
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schema"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
 components:
   parameters:
     DatasetId:
@@ -187,9 +216,68 @@ components:
           $ref: "#/components/schemas/DatasetStatus"
         upload:
           $ref: "#/components/schemas/PresignedPost"
+    SchemaStatus:
+      type: string
+      enum: [NONE, PROPOSED, NEEDS_INPUT, CONFIRMED]
+    Schema:
+      type: object
+      required: [status, source, entityKey, timeColumn, piiColumns, meanings, reasons, suggestedKey, confirmedBy, confirmedAt]
+      properties:
+        status:
+          $ref: "#/components/schemas/SchemaStatus"
+        source:
+          type: [string, "null"]
+          description: llm, rules, previous or user
+        entityKey:
+          type: array
+          items:
+            type: string
+        timeColumn:
+          type: [string, "null"]
+        piiColumns:
+          type: array
+          items:
+            type: string
+        meanings:
+          type: object
+          additionalProperties:
+            type: string
+        reasons:
+          type: array
+          items:
+            type: string
+        suggestedKey:
+          type: array
+          items:
+            type: string
+        confirmedBy:
+          type: [string, "null"]
+        confirmedAt:
+          type: [string, "null"]
+          format: date-time
+    SchemaConfirmation:
+      type: object
+      required: [version, entityKey, timeColumn, piiColumns]
+      properties:
+        version:
+          type: integer
+        entityKey:
+          type: array
+          items:
+            type: string
+        timeColumn:
+          type: string
+        piiColumns:
+          type: array
+          items:
+            type: string
+        meanings:
+          type: object
+          additionalProperties:
+            type: string
     Dataset:
       type: object
-      required: [id, version, status, table, rowCount, columnCount, reason]
+      required: [id, version, status, table, rowCount, columnCount, reason, schema]
       properties:
         id:
           type: string
@@ -206,6 +294,8 @@ components:
           type: integer
         reason:
           type: [string, "null"]
+        schema:
+          $ref: "#/components/schemas/Schema"
     TopValue:
       type: object
       required: [value, count]
@@ -217,7 +307,7 @@ components:
           format: int64
     ColumnProfile:
       type: object
-      required: [name, type, rowCount, nullCount, nonNullCount, distinctCount, min, max, mean, topValues]
+      required: [name, type, rowCount, nullCount, nonNullCount, distinctCount, min, max, mean, topValues, masked]
       properties:
         name:
           type: string
@@ -243,9 +333,12 @@ components:
           type: [number, "null"]
           format: double
         topValues:
-          type: array
+          type: [array, "null"]
           items:
             $ref: "#/components/schemas/TopValue"
+        masked:
+          type: boolean
+          description: True for a PII column; min, max, mean and topValues are then null
     DatasetProfile:
       type: object
       required: [id, version, columns]
