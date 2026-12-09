@@ -8,6 +8,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/config v1.33.29
 	github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue v1.21.28
 	github.com/aws/aws-sdk-go-v2/service/athena v1.70.0
+	github.com/aws/aws-sdk-go-v2/service/bedrockruntime v1.65.0
 	github.com/aws/aws-sdk-go-v2/service/cloudformation v1.88.0
 	github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider v1.81.0
 	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.75.0

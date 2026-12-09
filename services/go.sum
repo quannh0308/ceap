@@ -23,6 +23,8 @@ github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.16 h1:LEhELbIU8qL81hDd0XZDVkD+VxF
 github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.16/go.mod h1:RYdbHbRBE+qDn85t+mNcuwXWXHC7WGisD8j078jnQ6Y=
 github.com/aws/aws-sdk-go-v2/service/athena v1.70.0 h1:14CQVHtQ2dfKBaKe812UrRwV9p6FySMHX4Nns21Mhp8=
 github.com/aws/aws-sdk-go-v2/service/athena v1.70.0/go.mod h1:3sEr7dDWbepyTi6xFO8e148PJ8530hUxICR9kix6wbA=
+github.com/aws/aws-sdk-go-v2/service/bedrockruntime v1.65.0 h1:nW8KQxV2bHVnrH5wHz+GH/lR4Il5Vk8XVP1EP7eQn54=
+github.com/aws/aws-sdk-go-v2/service/bedrockruntime v1.65.0/go.mod h1:hXwfheG7PoG2R1AEHXR5pser5gflS4inHRKoHKzPp9Y=
 github.com/aws/aws-sdk-go-v2/service/cloudformation v1.88.0 h1:ekDrXRqMxHnTRfNyiBdVUsf98VpSQwC3tINc8jgyz+U=
 github.com/aws/aws-sdk-go-v2/service/cloudformation v1.88.0/go.mod h1:VoXL15D+wY2rGsOyop/hmdR+bkAj2BWiJh2gVIJkEo0=
 github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider v1.81.0 h1:Mo6vlYl0pR983drTYKKzXqn/0NUVLxaqgo5tIJNfM2s=

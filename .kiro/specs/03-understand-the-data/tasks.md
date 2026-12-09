@@ -33,10 +33,10 @@ call in the smoke scenario.
 
 - [x] 4. Checkpoint: make check green
 
-- [ ] 5. Label with Bedrock
-  - [ ] 5.1 Write `BedrockLabeler.LabelSchema` with the `propose_schema`
+- [x] 5. Label with Bedrock
+  - [x] 5.1 Write `BedrockLabeler.LabelSchema` with the `propose_schema`
     tool, temperature 0, 20 second timeout and one retry on throttling
-  - [ ] 5.2 Tests with a fake `Converser`: good output, bad JSON, unknown
+  - [x] 5.2 Tests with a fake `Converser`: good output, bad JSON, unknown
     columns, throttling then success, timeout
   - _Requirements: 4.1, 4.4, 4.5, 8.3_
 
