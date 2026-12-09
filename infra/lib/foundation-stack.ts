@@ -26,8 +26,8 @@ export class FoundationStack extends Stack {
     super(scope, id, props);
     const { config } = props;
     this.key = this.createKey(config);
-    this.landing = this.createBucket(config, 'landing');
-    this.artifacts = this.createBucket(config, 'artifacts');
+    this.landing = this.createBucket(config, 'landing', true);
+    this.artifacts = this.createBucket(config, 'artifacts', false);
     const pool = this.createUserPool(config);
     this.userPool = pool;
     this.userPoolClient = pool.addClient('CliClient', {
@@ -62,10 +62,23 @@ export class FoundationStack extends Stack {
         },
       }),
     );
+    key.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'AllowGlueLogEncryption',
+        principals: [new iam.ServicePrincipal(`logs.${config.region}.amazonaws.com`)],
+        actions: ['kms:Encrypt', 'kms:Decrypt', 'kms:ReEncrypt*', 'kms:GenerateDataKey*', 'kms:Describe*'],
+        resources: ['*'],
+        conditions: {
+          ArnLike: {
+            'kms:EncryptionContext:aws:logs:arn': `arn:aws:logs:${config.region}:${config.account}:log-group:/aws-glue/*`,
+          },
+        },
+      }),
+    );
     return key;
   }
 
-  private createBucket(config: StageConfig, purpose: string): s3.Bucket {
+  private createBucket(config: StageConfig, purpose: string, eventBridgeEnabled: boolean): s3.Bucket {
     const bucket = new s3.Bucket(this, `${purpose}Bucket`, {
       bucketName: `ceap-${config.stage}-${purpose}-${config.account}`,
       encryption: s3.BucketEncryption.KMS,
@@ -77,6 +90,10 @@ export class FoundationStack extends Stack {
       removalPolicy: pickRemovalPolicy(config),
       autoDeleteObjects: config.removal === 'destroy',
     });
+    if (eventBridgeEnabled) {
+      const cfn = bucket.node.defaultChild as s3.CfnBucket;
+      cfn.notificationConfiguration = { eventBridgeConfiguration: { eventBridgeEnabled: true } };
+    }
     Validations.of(bucket).acknowledge({
       id: 'AwsSolutions-S1',
       reason:

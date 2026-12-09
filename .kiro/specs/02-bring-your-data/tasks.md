@@ -54,13 +54,13 @@ profile.
   - [x] 6.3 Wire the new clients in `services/cmd/api`
   - _Requirements: 1.1, 1.2, 1.3, 1.5, 4.1, 4.2, 4.3, 4.4, 6.1_
 
-- [ ] 7. Add the infra
-  - [ ] 7.1 Add the Glue jobs `ceap-<stage>-ingest` and
+- [x] 7. Add the infra
+  - [x] 7.1 Add the Glue jobs `ceap-<stage>-ingest` and
     `ceap-<stage>-profile` to the data stack
-  - [ ] 7.2 Add the `ceap-<stage>-ingest` state machine and the S3 event
+  - [x] 7.2 Add the `ceap-<stage>-ingest` state machine and the S3 event
     rule to the control stack, with status updates and catch paths
-  - [ ] 7.3 Scope IAM for the API Lambda and the Glue role
-  - [ ] 7.4 Write jest assertion tests and keep `cdk-nag` clean
+  - [x] 7.3 Scope IAM for the API Lambda and the Glue role
+  - [x] 7.4 Write jest assertion tests and keep `cdk-nag` clean
   - _Requirements: 2.1, 2.6, 3.1, 3.4, 6.4_
 
 - [ ] 8. Checkpoint: make check green

@@ -5,6 +5,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import { Construct } from 'constructs';
 import { pickRemovalPolicy } from './foundation-stack';
+import { IngestJobs, TABLE_CATALOG } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
 export const NAMESPACE = 'ceap';
@@ -13,18 +14,22 @@ export const SCAN_LIMIT_BYTES = 1024 * 1024 * 1024;
 export interface DataStackProps extends StackProps {
   config: StageConfig;
   key: kms.IKey;
+  landing: s3.IBucket;
   artifacts: s3.IBucket;
 }
 
 export class DataStack extends Stack {
   readonly tableBucketArn: string;
   readonly workgroup: string;
+  readonly tableCatalog: string;
+  readonly jobs: IngestJobs;
 
   constructor(scope: Construct, id: string, props: DataStackProps) {
     super(scope, id, props);
     const { config, key, artifacts } = props;
+    const tableBucketName = `ceap-${config.stage}-tables`;
     const tableBucket = new s3tables.CfnTableBucket(this, 'TableBucket', {
-      tableBucketName: `ceap-${config.stage}-tables`,
+      tableBucketName,
       encryptionConfiguration: { sseAlgorithm: 'aws:kms', kmsKeyArn: key.keyArn },
     });
     tableBucket.applyRemovalPolicy(pickRemovalPolicy(config));
@@ -32,7 +37,24 @@ export class DataStack extends Stack {
       namespace: NAMESPACE,
       tableBucketArn: tableBucket.attrTableBucketArn,
     });
-    const workgroup = new athena.CfnWorkGroup(this, 'Workgroup', {
+    const workgroup = this.createWorkgroup(config, key, artifacts);
+    this.tableBucketArn = tableBucket.attrTableBucketArn;
+    this.workgroup = workgroup.name;
+    this.tableCatalog = `${TABLE_CATALOG}/${tableBucketName}`;
+    this.jobs = new IngestJobs(this, 'IngestJobs', {
+      config,
+      key,
+      landing: props.landing,
+      artifacts,
+      tableBucketArn: this.tableBucketArn,
+      tableBucketName,
+    });
+    new CfnOutput(this, 'TableBucketArn', { key: 'TableBucketArn', value: this.tableBucketArn });
+    new CfnOutput(this, 'AthenaWorkgroup', { key: 'AthenaWorkgroup', value: this.workgroup });
+  }
+
+  private createWorkgroup(config: StageConfig, key: kms.IKey, artifacts: s3.IBucket): athena.CfnWorkGroup {
+    return new athena.CfnWorkGroup(this, 'Workgroup', {
       name: `ceap-${config.stage}`,
       state: 'ENABLED',
       recursiveDeleteOption: config.removal === 'destroy',
@@ -46,9 +68,5 @@ export class DataStack extends Stack {
         },
       },
     });
-    this.tableBucketArn = tableBucket.attrTableBucketArn;
-    this.workgroup = workgroup.name;
-    new CfnOutput(this, 'TableBucketArn', { key: 'TableBucketArn', value: this.tableBucketArn });
-    new CfnOutput(this, 'AthenaWorkgroup', { key: 'AthenaWorkgroup', value: this.workgroup });
   }
 }

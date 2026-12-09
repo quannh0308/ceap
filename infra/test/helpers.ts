@@ -49,6 +49,7 @@ export function buildStacks(app: App): Stacks {
     env,
     config,
     key: foundation.key,
+    landing: foundation.landing,
     artifacts: foundation.artifacts,
   });
   const control = new ControlStack(app, 'ceap-test-control', {
@@ -59,6 +60,13 @@ export function buildStacks(app: App): Stacks {
     userPoolClient: foundation.userPoolClient,
     apiCode: lambda.Code.fromAsset(fakeApiAsset()),
     version: 'abc1234',
+    landing: foundation.landing,
+    artifacts: foundation.artifacts,
+    ingestJobName: data.jobs.ingestJobName,
+    profileJobName: data.jobs.profileJobName,
+    workgroup: data.workgroup,
+    tableCatalog: data.tableCatalog,
+    tableBucketArn: data.tableBucketArn,
   });
   return { foundation, data, control };
 }

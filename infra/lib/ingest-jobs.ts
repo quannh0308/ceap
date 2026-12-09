@@ -1,0 +1,156 @@
+import * as path from 'path';
+import { Validations } from 'aws-cdk-lib';
+import * as glue from 'aws-cdk-lib/aws-glue';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as assets from 'aws-cdk-lib/aws-s3-assets';
+import { Construct } from 'constructs';
+import { StageConfig } from './stage-config';
+
+export const JOBS_DIR = path.join(__dirname, '..', '..', 'jobs');
+export const GLUE_VERSION = '5.0';
+export const GLUE_WORKERS = 2;
+export const GLUE_TIMEOUT_MINUTES = 30;
+export const UPLOADS_PREFIX = 'uploads/';
+export const SUMMARY_PREFIX = 'ingest/';
+export const TABLE_CATALOG = 's3tablescatalog';
+
+export interface IngestJobsProps {
+  config: StageConfig;
+  key: kms.IKey;
+  landing: s3.IBucket;
+  artifacts: s3.IBucket;
+  tableBucketArn: string;
+  tableBucketName: string;
+}
+
+export class IngestJobs extends Construct {
+  readonly role: iam.Role;
+  readonly ingestJobName: string;
+  readonly profileJobName: string;
+
+  constructor(scope: Construct, id: string, props: IngestJobsProps) {
+    super(scope, id);
+    const { config } = props;
+    this.role = this.createRole(props);
+    const security = this.createSecurityConfiguration(props);
+    const library = new assets.Asset(this, 'Library', {
+      path: path.join(JOBS_DIR, 'src'),
+      exclude: ['**/__pycache__', '**/*.pyc'],
+    });
+    library.grantRead(this.role);
+    const args = {
+      '--datalake-formats': 'iceberg',
+      '--extra-py-files': library.s3ObjectUrl,
+      '--catalog': TABLE_CATALOG,
+      '--catalog_id': `${config.account}:${TABLE_CATALOG}/${props.tableBucketName}`,
+      '--warehouse': props.artifacts.s3UrlForObject('warehouse/'),
+      '--enable-metrics': 'true',
+      '--enable-continuous-cloudwatch-log': 'true',
+    };
+    this.ingestJobName = this.createJob(config, 'ingest', args, security).ref;
+    this.profileJobName = this.createJob(config, 'profile', args, security).ref;
+  }
+
+  private createJob(config: StageConfig, name: string, args: Record<string, string>, security: string): glue.CfnJob {
+    const script = new assets.Asset(this, `${name}Script`, { path: path.join(JOBS_DIR, 'glue', `${name}.py`) });
+    script.grantRead(this.role);
+    return new glue.CfnJob(this, `${name}Job`, {
+      name: `ceap-${config.stage}-${name}`,
+      role: this.role.roleArn,
+      glueVersion: GLUE_VERSION,
+      command: { name: 'glueetl', pythonVersion: '3', scriptLocation: script.s3ObjectUrl },
+      workerType: 'G.1X',
+      numberOfWorkers: GLUE_WORKERS,
+      timeout: GLUE_TIMEOUT_MINUTES,
+      maxRetries: 0,
+      executionProperty: { maxConcurrentRuns: 10 },
+      securityConfiguration: security,
+      defaultArguments: args,
+    });
+  }
+
+  private createSecurityConfiguration(props: IngestJobsProps): string {
+    const name = `ceap-${props.config.stage}-glue`;
+    new glue.CfnSecurityConfiguration(this, 'Security', {
+      name,
+      encryptionConfiguration: {
+        s3Encryptions: [{ s3EncryptionMode: 'SSE-KMS', kmsKeyArn: props.key.keyArn }],
+        cloudWatchEncryption: { cloudWatchEncryptionMode: 'SSE-KMS', kmsKeyArn: props.key.keyArn },
+        jobBookmarksEncryption: { jobBookmarksEncryptionMode: 'CSE-KMS', kmsKeyArn: props.key.keyArn },
+      },
+    });
+    return name;
+  }
+
+  private createRole(props: IngestJobsProps): iam.Role {
+    const { config } = props;
+    const role = new iam.Role(this, 'Role', {
+      roleName: `ceap-${config.stage}-glue-${config.region}`,
+      assumedBy: new iam.ServicePrincipal('glue.amazonaws.com'),
+    });
+    for (const statement of [...buildStorageStatements(props), ...buildCatalogStatements(props)]) {
+      role.addToPolicy(statement);
+    }
+    Validations.of(role).acknowledge({
+      id: 'AwsSolutions-IAM5',
+      reason:
+        'Wildcards are limited to the uploads/ prefix, the summary prefix, the stage table bucket tables, the Glue log groups and the asset objects CDK grants.',
+    });
+    return role;
+  }
+}
+
+export function buildStorageStatements(props: IngestJobsProps): iam.PolicyStatement[] {
+  return [
+    new iam.PolicyStatement({
+      actions: ['s3:GetObject'],
+      resources: [props.landing.arnForObjects(`${UPLOADS_PREFIX}*`)],
+    }),
+    new iam.PolicyStatement({
+      actions: ['s3:ListBucket'],
+      resources: [props.landing.bucketArn],
+      conditions: { StringLike: { 's3:prefix': [`${UPLOADS_PREFIX}*`] } },
+    }),
+    new iam.PolicyStatement({
+      actions: ['s3:PutObject'],
+      resources: [props.artifacts.arnForObjects(`${SUMMARY_PREFIX}*`)],
+    }),
+    new iam.PolicyStatement({
+      actions: ['s3tables:*'],
+      resources: [props.tableBucketArn, `${props.tableBucketArn}/table/*`],
+    }),
+    new iam.PolicyStatement({
+      actions: ['kms:Decrypt', 'kms:GenerateDataKey', 'kms:Encrypt'],
+      resources: [props.key.keyArn],
+    }),
+  ];
+}
+
+export function buildCatalogStatements(props: IngestJobsProps): iam.PolicyStatement[] {
+  const { config } = props;
+  const arn = (service: string, resource: string) => `arn:aws:${service}:${config.region}:${config.account}:${resource}`;
+  const catalog = `${TABLE_CATALOG}/${props.tableBucketName}`;
+  return [
+    new iam.PolicyStatement({
+      actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable', 'glue:GetTables', 'glue:CreateTable', 'glue:UpdateTable'],
+      resources: [
+        arn('glue', 'catalog'),
+        arn('glue', `catalog/${catalog}`),
+        arn('glue', `database/${catalog}/*`),
+        arn('glue', `table/${catalog}/*`),
+      ],
+    }),
+    new iam.PolicyStatement({ actions: ['lakeformation:GetDataAccess'], resources: ['*'] }),
+    new iam.PolicyStatement({
+      actions: ['logs:CreateLogGroup', 'logs:CreateLogStream', 'logs:PutLogEvents', 'logs:AssociateKmsKey'],
+      resources: [arn('logs', 'log-group:/aws-glue/*')],
+    }),
+    new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: { StringEquals: { 'cloudwatch:namespace': 'Glue' } },
+    }),
+  ];
+}

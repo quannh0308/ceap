@@ -1,0 +1,146 @@
+import { App } from 'aws-cdk-lib';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import jsonata from 'jsonata';
+import { FAILURE_REASON } from '../lib/ingest-workflow';
+import { buildStacks } from './helpers';
+
+const stacks = buildStacks(new App());
+const data = Template.fromStack(stacks.data);
+const control = Template.fromStack(stacks.control);
+const foundation = Template.fromStack(stacks.foundation);
+
+interface State {
+  Type: string;
+  Next?: string;
+  Catch?: { ErrorEquals: string[]; Next: string }[];
+  Arguments?: Record<string, unknown>;
+}
+
+function readDefinition(): { States: Record<string, State>; QueryLanguage: string } {
+  const machines = control.findResources('AWS::StepFunctions::StateMachine');
+  const parts = Object.values(machines)[0].Properties.DefinitionString['Fn::Join'][1] as unknown[];
+  return JSON.parse(parts.map((p) => (typeof p === 'string' ? p : 'REF')).join(''));
+}
+
+const definition = readDefinition();
+
+test.each(['ingest', 'profile'])('the %s Glue job runs Glue 5.0 on 2 G.1X workers for at most 30 minutes', (name) => {
+  data.hasResourceProperties('AWS::Glue::Job', {
+    Name: `ceap-test-${name}`,
+    GlueVersion: '5.0',
+    WorkerType: 'G.1X',
+    NumberOfWorkers: 2,
+    Timeout: 30,
+    MaxRetries: 0,
+    SecurityConfiguration: 'ceap-test-glue',
+    Command: Match.objectLike({ Name: 'glueetl', PythonVersion: '3' }),
+    DefaultArguments: Match.objectLike({
+      '--datalake-formats': 'iceberg',
+      '--catalog': 's3tablescatalog',
+      '--catalog_id': '123456789012:s3tablescatalog/ceap-test-tables',
+    }),
+  });
+});
+
+test('the Glue security configuration encrypts logs, bookmarks and S3 with the stage key', () => {
+  data.hasResourceProperties('AWS::Glue::SecurityConfiguration', {
+    EncryptionConfiguration: {
+      S3Encryptions: [Match.objectLike({ S3EncryptionMode: 'SSE-KMS' })],
+      CloudWatchEncryption: Match.objectLike({ CloudWatchEncryptionMode: 'SSE-KMS' }),
+      JobBookmarksEncryption: Match.objectLike({ JobBookmarksEncryptionMode: 'CSE-KMS' }),
+    },
+  });
+});
+
+function collectStatements(template: Template, roleName: string): { Action: string | string[]; Resource: unknown }[] {
+  const roles = template.findResources('AWS::IAM::Role', { Properties: { RoleName: roleName } });
+  const roleId = Object.keys(roles)[0];
+  const policies = template.findResources('AWS::IAM::Policy');
+  return Object.values(policies)
+    .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
+    .flatMap((p) => p.Properties.PolicyDocument.Statement);
+}
+
+test('the Glue role reads only uploads/ from the landing bucket and writes only ingest/ summaries', () => {
+  const statements = collectStatements(data, 'ceap-test-glue-eu-west-1');
+  const s3Writes = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('s3:Put')));
+  const landingReads = statements.filter((s) => [s.Action].flat().includes('s3:GetObject') && JSON.stringify(s.Resource).includes('landing'));
+  expect(s3Writes.map((s) => JSON.stringify(s.Resource))).toEqual([expect.stringContaining('/ingest/*')]);
+  expect(landingReads.map((s) => JSON.stringify(s.Resource))).toEqual([expect.stringContaining('/uploads/*')]);
+  const tables = statements.find((s) => s.Action === 's3tables:*');
+  expect(JSON.stringify(tables?.Resource)).toContain('/table/*');
+});
+
+test('the API role can put only under uploads/ and query only the stage workgroup', () => {
+  const statements = collectStatements(control, 'ceap-test-api-eu-west-1');
+  const put = statements.find((s) => s.Action === 's3:PutObject');
+  expect(JSON.stringify(put?.Resource)).toContain('/uploads/*');
+  const athena = statements.find((s) => [s.Action].flat().includes('athena:StartQueryExecution'));
+  expect(JSON.stringify(athena?.Resource)).toContain('workgroup/ceap-test');
+});
+
+test('the landing bucket sends events to EventBridge without a custom resource', () => {
+  foundation.hasResourceProperties('AWS::S3::Bucket', {
+    NotificationConfiguration: { EventBridgeConfiguration: { EventBridgeEnabled: true } },
+  });
+  foundation.resourceCountIs('Custom::S3BucketNotifications', 0);
+});
+
+test('the upload rule starts the ingest workflow for uploads/ on the landing bucket', () => {
+  control.hasResourceProperties('AWS::Events::Rule', {
+    Name: 'ceap-test-upload',
+    EventPattern: {
+      source: ['aws.s3'],
+      'detail-type': ['Object Created'],
+      detail: { bucket: { name: [Match.anyValue()] }, object: { key: [{ prefix: 'uploads/' }] } },
+    },
+    Targets: [Match.objectLike({ Arn: Match.anyValue(), RoleArn: Match.anyValue() })],
+  });
+});
+
+test('the ingest state machine is JSONata with logs and tracing', () => {
+  control.hasResourceProperties('AWS::StepFunctions::StateMachine', {
+    StateMachineName: 'ceap-test-ingest',
+    TracingConfiguration: { Enabled: true },
+    LoggingConfiguration: Match.objectLike({ Level: 'ALL' }),
+  });
+  expect(definition.QueryLanguage).toBe('JSONata');
+});
+
+test('the workflow walks INGESTING, PROFILING and READY in order', () => {
+  const order: string[] = [];
+  for (let name: string | undefined = 'ParseUpload'; name; name = definition.States[name].Next) {
+    order.push(name);
+  }
+  expect(order).toEqual(['ParseUpload', 'MarkIngesting', 'RunIngest', 'MarkProfiling', 'RunProfile', 'ReadSummary', 'MarkReady', 'Ready']);
+});
+
+test.each(['RunIngest', 'MarkProfiling', 'RunProfile', 'ReadSummary', 'MarkReady'])('%s catches every error into RecordFailure', (name) => {
+  expect(definition.States[name].Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'RecordFailure' })]);
+});
+
+test('an upload with no pending version stops without writing', () => {
+  const marking = definition.States.MarkIngesting;
+  expect(marking.Arguments?.ConditionExpression).toBe('#s = :pending');
+  expect(marking.Catch).toEqual([{ ErrorEquals: ['DynamoDb.ConditionalCheckFailedException'], Next: 'NotPending' }]);
+  expect(definition.States.NotPending.Type).toBe('Fail');
+  expect(definition.States.RecordFailure.Next).toBe('IngestFailed');
+});
+
+test('the Glue tasks keep the 30 minute job timeout', () => {
+  expect(definition.States.RunIngest.Arguments?.Timeout).toBe(30);
+  expect(definition.States.RunProfile.Arguments?.Timeout).toBe(30);
+});
+
+const glueCause = JSON.stringify({ JobRunState: 'FAILED', ErrorMessage: 'IngestError: the file has no data rows' });
+
+test.each([
+  [{ Error: 'States.TaskFailed', Cause: glueCause }, 'IngestError: the file has no data rows'],
+  [{ Error: 'States.Timeout' }, 'States.Timeout'],
+  [{ Error: 'S3.NoSuchKey', Cause: 'The key does not exist' }, 'S3.NoSuchKey: The key does not exist'],
+])('the failure reason reads the Glue error message', async (input, want) => {
+  const expression = FAILURE_REASON.replace(/^\{%/, '').replace(/%\}$/, '');
+  const parse = (text: string) => JSON.parse(text);
+  const got = await jsonata(expression).evaluate({}, { states: { input }, parse });
+  expect(got).toBe(want);
+});

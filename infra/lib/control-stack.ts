@@ -1,4 +1,4 @@
-import { CfnOutput, Duration, Stack, StackProps } from 'aws-cdk-lib';
+import { CfnOutput, Duration, Stack, StackProps, Validations } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
@@ -10,9 +10,19 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
+import { buildApiStatements } from './api-access';
 import { pickRemovalPolicy } from './foundation-stack';
+import { IngestWorkflow } from './ingest-workflow';
 import { StageConfig } from './stage-config';
+
+export const ROUTES: [string, apigw.HttpMethod][] = [
+  ['/health', apigw.HttpMethod.GET],
+  ['/datasets', apigw.HttpMethod.POST],
+  ['/datasets/{id}', apigw.HttpMethod.GET],
+  ['/datasets/{id}/profile', apigw.HttpMethod.GET],
+];
 
 export interface ControlStackProps extends StackProps {
   config: StageConfig;
@@ -21,12 +31,20 @@ export interface ControlStackProps extends StackProps {
   userPoolClient: cognito.IUserPoolClient;
   apiCode: lambda.Code;
   version: string;
+  landing: s3.IBucket;
+  artifacts: s3.IBucket;
+  ingestJobName: string;
+  profileJobName: string;
+  workgroup: string;
+  tableCatalog: string;
+  tableBucketArn: string;
 }
 
 export class ControlStack extends Stack {
   readonly table: dynamodb.ITableV2;
   readonly bus: events.IEventBus;
   readonly api: apigw.HttpApi;
+  readonly ingest: IngestWorkflow;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
@@ -43,6 +61,11 @@ export class ControlStack extends Stack {
     this.bus = new events.EventBus(this, 'Bus', { eventBusName: `ceap-${config.stage}` });
     const handler = this.createApiFunction(props);
     this.api = this.createHttpApi(props, handler);
+    this.ingest = new IngestWorkflow(this, 'Ingest', {
+      ...props,
+      table: this.table,
+      removalPolicy: pickRemovalPolicy(config),
+    });
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
     new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
     new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });
@@ -60,6 +83,31 @@ export class ControlStack extends Stack {
     const { config } = props;
     const name = `ceap-${config.stage}-api`;
     const logGroup = this.createLogGroup('ApiLogs', `/aws/lambda/${name}`, config);
+    const role = this.createApiRole(props, name, logGroup);
+    return new lambda.Function(this, 'Api', {
+      functionName: name,
+      runtime: lambda.Runtime.PROVIDED_AL2023,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'bootstrap',
+      code: props.apiCode,
+      memorySize: 256,
+      timeout: Duration.seconds(29),
+      role,
+      logGroup,
+      environment: {
+        CEAP_STAGE: config.stage,
+        CEAP_TABLE_NAME: this.table.tableName,
+        CEAP_BUS_NAME: this.bus.eventBusName,
+        CEAP_VERSION: props.version,
+        CEAP_LANDING_BUCKET: props.landing.bucketName,
+        CEAP_ATHENA_WORKGROUP: props.workgroup,
+        CEAP_TABLE_CATALOG: props.tableCatalog,
+      },
+    });
+  }
+
+  private createApiRole(props: ControlStackProps, name: string, logGroup: logs.ILogGroup): iam.Role {
+    const { config } = props;
     const role = new iam.Role(this, 'ApiRole', {
       roleName: `${name}-${config.region}`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -70,23 +118,14 @@ export class ControlStack extends Stack {
         resources: [logGroup.logGroupArn],
       }),
     );
-    return new lambda.Function(this, 'Api', {
-      functionName: name,
-      runtime: lambda.Runtime.PROVIDED_AL2023,
-      architecture: lambda.Architecture.ARM_64,
-      handler: 'bootstrap',
-      code: props.apiCode,
-      memorySize: 128,
-      timeout: Duration.seconds(10),
-      role,
-      logGroup,
-      environment: {
-        CEAP_STAGE: config.stage,
-        CEAP_TABLE_NAME: this.table.tableName,
-        CEAP_BUS_NAME: this.bus.eventBusName,
-        CEAP_VERSION: props.version,
-      },
+    for (const statement of buildApiStatements({ ...props, table: this.table })) {
+      role.addToPolicy(statement);
+    }
+    Validations.of(role).acknowledge({
+      id: 'AwsSolutions-IAM5',
+      reason: 'Wildcards are limited to the uploads/ and athena/ prefixes, the stage table catalog and the stage table bucket tables.',
     });
+    return role;
   }
 
   private createHttpApi(props: ControlStackProps, handler: lambda.IFunction): apigw.HttpApi {
@@ -111,11 +150,10 @@ export class ControlStack extends Stack {
         format: AccessLogFormat.jsonWithStandardFields(),
       },
     });
-    api.addRoutes({
-      path: '/health',
-      methods: [apigw.HttpMethod.GET],
-      integration: new HttpLambdaIntegration('Health', handler),
-    });
+    const integration = new HttpLambdaIntegration('Api', handler);
+    for (const [path, method] of ROUTES) {
+      api.addRoutes({ path, methods: [method], integration });
+    }
     return api;
   }
 }

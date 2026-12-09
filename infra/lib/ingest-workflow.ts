@@ -1,0 +1,174 @@
+import { Duration, RemovalPolicy, Validations } from 'aws-cdk-lib';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
+import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
+import { Construct } from 'constructs';
+import { GLUE_TIMEOUT_MINUTES, SUMMARY_PREFIX, UPLOADS_PREFIX } from './ingest-jobs';
+import { StageConfig } from './stage-config';
+
+
+const ITEM_KEY =
+  "{% {'pk': {'S': 'DATASET#' & $id}, 'sk': {'S': 'VERSION#' & $formatNumber($version, '000000')}} %}";
+const READY_COUNTS = {
+  rowCount: { N: '{% $string($summary.rowCount) %}' },
+  columnCount: { N: '{% $string($summary.columnCount) %}' },
+};
+const NOW = '{% $states.context.State.EnteredTime %}';
+export const FAILURE_REASON = [
+  "{% ($cause := $exists($states.input.Cause) ? $string($states.input.Cause) : '';",
+  " $glue := $contains($cause, '\"ErrorMessage\"') ? $parse($cause).ErrorMessage : '';",
+  " $message := $glue ? $string($glue) : ($states.input.Error & ($cause = '' ? '' : ': ' & $cause));",
+  ' $substring($message, 0, 1000)) %}',
+].join('');
+
+export interface IngestWorkflowProps {
+  config: StageConfig;
+  key: kms.IKey;
+  table: dynamodb.ITableV2;
+  landing: s3.IBucket;
+  artifacts: s3.IBucket;
+  ingestJobName: string;
+  profileJobName: string;
+  removalPolicy: RemovalPolicy;
+}
+
+export class IngestWorkflow extends Construct {
+  readonly stateMachine: sfn.StateMachine;
+  readonly rule: events.Rule;
+
+  constructor(scope: Construct, id: string, props: IngestWorkflowProps) {
+    super(scope, id);
+    const { config } = props;
+    const logGroup = new logs.LogGroup(this, 'Logs', {
+      logGroupName: `/aws/vendedlogs/states/ceap-${config.stage}-ingest`,
+      retention: logs.RetentionDays.ONE_MONTH,
+      removalPolicy: props.removalPolicy,
+    });
+    this.stateMachine = new sfn.StateMachine(this, 'StateMachine', {
+      stateMachineName: `ceap-${config.stage}-ingest`,
+      queryLanguage: sfn.QueryLanguage.JSONATA,
+      definitionBody: sfn.DefinitionBody.fromChainable(this.buildDefinition(props)),
+      timeout: Duration.minutes(80),
+      tracingEnabled: true,
+      logs: { destination: logGroup, level: sfn.LogLevel.ALL, includeExecutionData: true },
+    });
+    props.key.grantEncryptDecrypt(this.stateMachine);
+    Validations.of(this.stateMachine.role).acknowledge({
+      id: 'AwsSolutions-IAM5',
+      reason:
+        'CDK grants KMS key actions with wildcards on the stage key only, X-Ray and log delivery need *, and the summary read is limited to the ingest/ prefix.',
+    });
+    this.rule = new events.Rule(this, 'UploadRule', {
+      ruleName: `ceap-${config.stage}-upload`,
+      eventPattern: {
+        source: ['aws.s3'],
+        detailType: ['Object Created'],
+        detail: { bucket: { name: [props.landing.bucketName] }, object: { key: [{ prefix: UPLOADS_PREFIX }] } },
+      },
+      targets: [new targets.SfnStateMachine(this.stateMachine)],
+    });
+  }
+
+  private buildDefinition(props: IngestWorkflowProps): sfn.IChainable {
+    const failed = this.markStatus(props, 'RecordFailure', 'FAILED', { reason: FAILURE_REASON });
+    failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: '{% $states.input.Error %}' }));
+    const catchInto = (task: sfn.TaskStateBase): sfn.TaskStateBase =>
+      task.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    const ingesting = this.markStatus(props, 'MarkIngesting', 'INGESTING', {}, "#s = :pending");
+    ingesting.addCatch(sfn.Fail.jsonata(this, 'NotPending', { error: 'NotPending' }), {
+      errors: ['DynamoDb.ConditionalCheckFailedException'],
+    });
+    return this.parseUpload()
+      .next(ingesting)
+      .next(catchInto(this.runJob(props.ingestJobName, 'RunIngest', {})))
+      .next(catchInto(this.markStatus(props, 'MarkProfiling', 'PROFILING', {})))
+      .next(catchInto(this.runJob(props.profileJobName, 'RunProfile', { '--summary_uri': summaryUri(props.artifacts) })))
+      .next(catchInto(this.readSummary(props)))
+      .next(catchInto(this.markStatus(props, 'MarkReady', 'READY', READY_COUNTS)))
+      .next(new sfn.Succeed(this, 'Ready'));
+  }
+
+  private parseUpload(): sfn.Pass {
+    const key = '$states.input.detail.object.key';
+    return sfn.Pass.jsonata(this, 'ParseUpload', {
+      assign: {
+        id: `{% $split(${key}, '/')[1] %}`,
+        version: `{% $number($split(${key}, '/')[2]) %}`,
+        sourceUri: `{% 's3://' & $states.input.detail.bucket.name & '/' & ${key} %}`,
+      },
+    });
+  }
+
+  private markStatus(
+    props: IngestWorkflowProps,
+    id: string,
+    status: string,
+    extra: Record<string, unknown>,
+    condition?: string,
+  ): sfn.TaskStateBase {
+    const values: Record<string, unknown> = { ':s': { S: status }, ':t': { S: NOW } };
+    let update = 'SET #s = :s, updatedAt = :t';
+    for (const [name, value] of Object.entries(extra)) {
+      values[`:${name}`] = typeof value === 'string' ? { S: value } : value;
+      update += `, ${name} = :${name}`;
+    }
+    if (condition) {
+      values[':pending'] = { S: 'PENDING_UPLOAD' };
+    }
+    const task = tasks.CallAwsService.jsonata(this, id, {
+      service: 'dynamodb',
+      action: 'updateItem',
+      iamResources: [props.table.tableArn],
+      iamAction: 'dynamodb:UpdateItem',
+      parameters: {
+        TableName: props.table.tableName,
+        Key: ITEM_KEY,
+        UpdateExpression: status === 'READY' ? `${update} REMOVE reason` : update,
+        ConditionExpression: condition ?? 'attribute_exists(pk)',
+        ExpressionAttributeNames: { '#s': 'status' },
+        ExpressionAttributeValues: values,
+        ReturnValues: 'ALL_NEW',
+      },
+      assign: { format: '{% $states.result.Attributes.format.S %}' },
+    });
+    return task.addRetry({ errors: ['DynamoDb.ProvisionedThroughputExceededException', 'DynamoDb.InternalServerErrorException'] });
+  }
+
+  private runJob(jobName: string, id: string, extra: Record<string, string>): tasks.GlueStartJobRun {
+    return tasks.GlueStartJobRun.jsonata(this, id, {
+      glueJobName: jobName,
+      integrationPattern: sfn.IntegrationPattern.RUN_JOB,
+      taskTimeout: sfn.Timeout.duration(Duration.minutes(GLUE_TIMEOUT_MINUTES)),
+      arguments: sfn.TaskInput.fromObject({
+        '--dataset_id': '{% $id %}',
+        '--dataset_version': '{% $string($version) %}',
+        '--source_uri': '{% $sourceUri %}',
+        '--format': '{% $format %}',
+        ...extra,
+      }),
+    });
+  }
+
+  private readSummary(props: IngestWorkflowProps): tasks.CallAwsService {
+    return tasks.CallAwsService.jsonata(this, 'ReadSummary', {
+      service: 's3',
+      action: 'getObject',
+      iamResources: [props.artifacts.arnForObjects(`${SUMMARY_PREFIX}*`)],
+      iamAction: 's3:GetObject',
+      parameters: {
+        Bucket: props.artifacts.bucketName,
+        Key: "{% 'ingest/' & $id & '/' & $string($version) & '/summary.json' %}",
+      },
+      assign: { summary: '{% $parse($states.result.Body) %}' },
+    });
+  }
+}
+
+function summaryUri(artifacts: s3.IBucket): string {
+  return `{% 's3://${artifacts.bucketName}/ingest/' & $id & '/' & $string($version) & '/summary.json' %}`;
+}

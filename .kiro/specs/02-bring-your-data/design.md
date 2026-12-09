@@ -197,12 +197,27 @@ def convert_online_retail(xlsx: Path, out_csv: Path) -> int: ...
 
 - Data stack: Glue 5.0 jobs `ceap-<stage>-ingest` and
   `ceap-<stage>-profile` (new), 2 G.1X workers, 30 minute timeout, one role
-  scoped to the landing prefix `uploads/` and the table bucket.
-- Control stack: state machine `ceap-<stage>-ingest` (new), an EventBridge
-  rule on the default bus for `Object Created` on the landing bucket with
-  prefix `uploads/`, and EventBridge notifications on the landing bucket.
-- The API Lambda gets the state table, `s3:PutObject` on `uploads/*` and
-  Athena on the workgroup.
+  scoped to the landing prefix `uploads/`, the artifacts prefix `ingest/`
+  (run summaries) and the table bucket, and a Glue security configuration
+  that encrypts logs, bookmarks and S3 with the stage key. The entry scripts
+  are `jobs/glue/<job>.py`; `jobs/src` ships as a zip asset in
+  `--extra-py-files`. The jobs reach the table bucket through the Glue
+  Iceberg catalog `s3tablescatalog/<table bucket>`, which needs the S3
+  Tables analytics integration turned on once per account and region.
+- Foundation stack: the landing bucket turns on EventBridge notifications
+  with the native `NotificationConfiguration`, so no custom resource; the
+  key policy lets CloudWatch Logs use the key for `/aws-glue/*`.
+- Control stack: state machine `ceap-<stage>-ingest` (new, JSONata) and an
+  EventBridge rule `ceap-<stage>-upload` on the default bus for `Object
+  Created` on the landing bucket with prefix `uploads/`. The workflow:
+  parse `uploads/<id>/<version>/<file>`, set `INGESTING` only if the version
+  is `PENDING_UPLOAD` (else stop with no write), run ingest, set
+  `PROFILING`, run profile, read the run summary, set `READY` with the
+  counts. Every step after the first catches into `RecordFailure`, which
+  sets `FAILED` with the Glue `ErrorMessage` (or the error name) as reason.
+- The API Lambda (256 MB, 29 s) gets the state table, `s3:PutObject` on
+  `uploads/*`, Athena on the workgroup, `athena/*` results, and read access
+  to the table catalog.
 
 ## Data Models
 

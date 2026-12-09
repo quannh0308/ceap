@@ -32,13 +32,17 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
     Runtime: 'provided.al2023',
     Architectures: ['arm64'],
     Handler: 'bootstrap',
-    MemorySize: 128,
+    MemorySize: 256,
+    Timeout: 29,
     Environment: {
       Variables: {
         CEAP_STAGE: 'test',
         CEAP_TABLE_NAME: Match.anyValue(),
         CEAP_BUS_NAME: Match.anyValue(),
         CEAP_VERSION: 'abc1234',
+        CEAP_LANDING_BUCKET: Match.anyValue(),
+        CEAP_ATHENA_WORKGROUP: Match.anyValue(),
+        CEAP_TABLE_CATALOG: 's3tablescatalog/ceap-test-tables',
       },
     },
   });
@@ -46,7 +50,7 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
 
 test('every log group keeps logs for 30 days', () => {
   const groups = template.findResources('AWS::Logs::LogGroup');
-  expect(Object.keys(groups)).toHaveLength(2);
+  expect(Object.keys(groups)).toHaveLength(3);
   for (const group of Object.values(groups)) {
     expect(group.Properties.RetentionInDays).toBe(30);
   }
@@ -63,6 +67,12 @@ test('GET /health sits behind the Cognito JWT authorizer', () => {
     AuthorizationType: 'JWT',
     AuthorizerId: Match.anyValue(),
   });
+});
+
+test('every dataset route sits behind the JWT authorizer', () => {
+  for (const key of ['POST /datasets', 'GET /datasets/{id}', 'GET /datasets/{id}/profile']) {
+    template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
+  }
 });
 
 test('the default stage writes access logs', () => {

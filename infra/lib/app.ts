@@ -17,6 +17,7 @@ export function buildApp(app: App): App {
     env,
     config,
     key: foundation.key,
+    landing: foundation.landing,
     artifacts: foundation.artifacts,
   });
   const control = new ControlStack(app, `${prefix}-control`, {
@@ -27,6 +28,13 @@ export function buildApp(app: App): App {
     userPoolClient: foundation.userPoolClient,
     apiCode: lambda.Code.fromAsset(app.node.tryGetContext('apiAsset') ?? DEFAULT_API_ASSET),
     version: app.node.tryGetContext('version') ?? 'dev',
+    landing: foundation.landing,
+    artifacts: foundation.artifacts,
+    ingestJobName: data.jobs.ingestJobName,
+    profileJobName: data.jobs.profileJobName,
+    workgroup: data.workgroup,
+    tableCatalog: data.tableCatalog,
+    tableBucketArn: data.tableBucketArn,
   });
   data.addStackDependency(foundation);
   control.addStackDependency(data);
