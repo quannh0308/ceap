@@ -70,7 +70,7 @@ type Bundle struct {
 	GapsSQL  string
 }
 
-func defaultSpec() Spec {
+func buildDefaultSpec() Spec {
 	return Spec{Choose: DefaultChoose, Arbitration: Arbitration{Priority: DefaultPriority}}
 }
 
@@ -90,7 +90,7 @@ func ParseBundle(specYAML, gapsSQL []byte) (Bundle, []Problem) {
 }
 
 func parseSpec(data []byte) (Spec, []Problem) {
-	spec := defaultSpec()
+	spec := buildDefaultSpec()
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	err := dec.Decode(&spec)

@@ -8,7 +8,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
-func (s *Server) datasetReader() program.DatasetReader {
+func (s *Server) buildDatasetReader() program.DatasetReader {
 	return program.DatasetReader{Repo: s.deps.Datasets, Profiles: s.deps.Profiles, Sampler: s.deps.Sampler}
 }
 
@@ -17,7 +17,7 @@ func (s *Server) PostPrograms(ctx context.Context, req gen.PostProgramsRequestOb
 		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
 	}
 	sub := program.Submission{SpecYAML: req.Body.SpecYaml, GapsSQL: req.Body.GapsSql, Actor: s.deps.Actor(ctx), Now: s.deps.Now()}
-	created, err := program.CreateProgram(ctx, s.deps.Programs, s.datasetReader(), sub)
+	created, err := program.CreateProgram(ctx, s.deps.Programs, s.buildDatasetReader(), sub)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (s *Server) PostProgramDraft(ctx context.Context, req gen.PostProgramDraftR
 	if req.Body.Goal != nil {
 		in.Goal = *req.Body.Goal
 	}
-	draft, err := program.DraftProgram(ctx, in, s.datasetReader(), s.deps.Drafter, s.deps.Templates)
+	draft, err := program.DraftProgram(ctx, in, s.buildDatasetReader(), s.deps.Drafter, s.deps.Templates)
 	if err != nil {
 		return nil, err
 	}
