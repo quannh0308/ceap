@@ -368,6 +368,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /programs/{id}/check:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: postProgramCheck
+      summary: Score one payment online and hold it when it is risky; served by the scorer Lambda
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Payment"
+      responses:
+        "200":
+          description: The decision for the payment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckDecision"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /runs/{id}/approve:
     parameters:
       - name: id
@@ -1598,6 +1627,57 @@ components:
       properties:
         executionId:
           type: string
+    Payment:
+      type: object
+      required: [transactionId, nameOrig, type, amount, oldbalanceOrg, newbalanceOrig, oldbalanceDest, newbalanceDest, step]
+      properties:
+        transactionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        nameOrig:
+          type: string
+          minLength: 1
+          maxLength: 64
+        type:
+          type: string
+          enum: [PAYMENT, TRANSFER, CASH_OUT, DEBIT, CASH_IN]
+        amount:
+          type: number
+          format: double
+          minimum: 0
+        oldbalanceOrg:
+          type: number
+          format: double
+        newbalanceOrig:
+          type: number
+          format: double
+        oldbalanceDest:
+          type: number
+          format: double
+        newbalanceDest:
+          type: number
+          format: double
+        step:
+          type: integer
+          minimum: 0
+    CheckDecision:
+      type: object
+      required: [decision, score, modelVersion, reason]
+      properties:
+        decision:
+          type: string
+          enum: [hold, allow]
+        score:
+          type: number
+          format: double
+        modelVersion:
+          type: integer
+        actionId:
+          type: string
+        reason:
+          type: string
+          enum: [score_above_threshold, score_below_threshold, holdout, program_not_approved, hold_budget_exhausted, scoring_error]
     Error:
       type: object
       required: [code, message, details]

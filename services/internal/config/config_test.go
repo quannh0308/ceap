@@ -170,3 +170,17 @@ func TestLoadExecutorConfig(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestLoadScorerConfig(t *testing.T) {
+	env := makeFullEnv()
+	env["CEAP_ARTIFACTS_BUCKET"] = "ceap-dev-artifacts"
+	got, err := LoadScorerConfig(makeGetenv(env))
+	want := Config{Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", ArtifactsBucket: "ceap-dev-artifacts"}
+	if diff := cmp.Diff(want, got); err != nil || diff != "" {
+		t.Fatalf("err %v, config (-want +got):\n%s", err, diff)
+	}
+	delete(env, "CEAP_ARTIFACTS_BUCKET")
+	if _, err := LoadScorerConfig(makeGetenv(env)); err == nil {
+		t.Fatal("want an error")
+	}
+}

@@ -46,13 +46,13 @@ and the loss readout. Each task is one commit with its tests.
     exceed the cap and keep priority order
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 6. Add the online check in `cmd/scorer`
-  - [ ] 6.1 Add `POST /programs/{id}/check` to `api/openapi.yaml` and
+- [x] 6. Add the online check in `cmd/scorer`
+  - [x] 6.1 Add `POST /programs/{id}/check` to `api/openapi.yaml` and
     regenerate
-  - [ ] 6.2 Add `Checker.checkPayment` and `buildFraudFeatures`, with the
+  - [x] 6.2 Add `Checker.checkPayment` and `buildFraudFeatures`, with the
     60-second champion reload
-  - [ ] 6.3 Return every `reason` value, and apply `on_error` on failure
-  - [ ] 6.4 Unit tests for each reason with fakes
+  - [x] 6.3 Return every `reason` value, and apply `on_error` on failure
+  - [x] 6.4 Unit tests for each reason with fakes
   - _Requirements: 2.1, 2.2, 2.5, 2.6, 3.1, 3.2_
 
 - [ ] 7. Ask the account holder and capture results

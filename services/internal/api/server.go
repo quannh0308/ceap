@@ -39,6 +39,7 @@ type Deps struct {
 	Readouts        ReadoutDeps
 	ActionDetails   ActionDetailReader
 	Models          ModelDeps
+	Checker         PaymentChecker
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

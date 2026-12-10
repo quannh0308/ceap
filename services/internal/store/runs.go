@@ -195,3 +195,30 @@ func parseOptionalTime(v string) (time.Time, error) {
 	}
 	return time.Parse(time.RFC3339, v)
 }
+
+func (s *Runs) HasApprovedRun(ctx context.Context, programID string) (bool, error) {
+	in := &dynamodb.QueryInput{
+		TableName:                aws.String(s.table),
+		KeyConditionExpression:   aws.String("pk = :pk AND begins_with(sk, :run)"),
+		FilterExpression:         aws.String("attribute_exists(approvedBy) AND #m = :live"),
+		ExpressionAttributeNames: map[string]string{"#m": "mode"},
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk": &types.AttributeValueMemberS{Value: ProgramKey(programID)}, ":run": &types.AttributeValueMemberS{Value: "RUN#"},
+			":live": &types.AttributeValueMemberS{Value: ModeLive},
+		},
+		ProjectionExpression: aws.String("sk"),
+	}
+	for {
+		out, err := s.client.Query(ctx, in)
+		if err != nil {
+			return false, fmt.Errorf("find an approved run of %s: %w", programID, err)
+		}
+		if len(out.Items) > 0 {
+			return true, nil
+		}
+		if len(out.LastEvaluatedKey) == 0 {
+			return false, nil
+		}
+		in.ExclusiveStartKey = out.LastEvaluatedKey
+	}
+}

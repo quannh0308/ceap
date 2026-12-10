@@ -175,3 +175,28 @@ func TestListDatasetVersionsReadsEveryPageNewestFirst(t *testing.T) {
 		}
 	}
 }
+
+func TestHasApprovedRunPagesUntilAMatch(t *testing.T) {
+	match := map[string]types.AttributeValue{"sk": &types.AttributeValueMemberS{Value: "RUN#r2"}}
+	tests := []struct {
+		name  string
+		pages [][]map[string]types.AttributeValue
+		want  bool
+	}{
+		{"second page", [][]map[string]types.AttributeValue{nil, {match}}, true},
+		{"none", [][]map[string]types.AttributeValue{nil, nil}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := &pagedDynamo{pages: tt.pages}
+			got, err := NewRuns(fake, "t").HasApprovedRun(context.Background(), "fraud-check")
+			if err != nil || got != tt.want || *fake.queries[0].FilterExpression != "attribute_exists(approvedBy) AND #m = :live" {
+				t.Fatalf("got %v err %v", got, err)
+			}
+		})
+	}
+	failing := &pagedDynamo{fakeDynamo: fakeDynamo{err: errors.New("boom")}}
+	if _, err := NewRuns(failing, "t").HasApprovedRun(context.Background(), "fraud-check"); err == nil {
+		t.Fatal("want an error")
+	}
+}

@@ -140,3 +140,14 @@ func LoadExecutorConfig(getenv func(string) string) (Config, error) {
 		TableCatalog:    values["CEAP_TABLE_CATALOG"],
 	}, nil
 }
+
+func LoadScorerConfig(getenv func(string) string) (Config, error) {
+	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_ARTIFACTS_BUCKET")
+	if err != nil {
+		return Config{}, err
+	}
+	return Config{
+		Stage: values["CEAP_STAGE"], TableName: values["CEAP_TABLE_NAME"], BusName: values["CEAP_BUS_NAME"],
+		ArtifactsBucket: values["CEAP_ARTIFACTS_BUCKET"],
+	}, nil
+}

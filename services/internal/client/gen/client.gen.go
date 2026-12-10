@@ -16,6 +16,54 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for CheckDecisionDecision.
+const (
+	Allow CheckDecisionDecision = "allow"
+	Hold  CheckDecisionDecision = "hold"
+)
+
+// Valid indicates whether the value is a known member of the CheckDecisionDecision enum.
+func (e CheckDecisionDecision) Valid() bool {
+	switch e {
+	case Allow:
+		return true
+	case Hold:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CheckDecisionReason.
+const (
+	HoldBudgetExhausted CheckDecisionReason = "hold_budget_exhausted"
+	Holdout             CheckDecisionReason = "holdout"
+	ProgramNotApproved  CheckDecisionReason = "program_not_approved"
+	ScoreAboveThreshold CheckDecisionReason = "score_above_threshold"
+	ScoreBelowThreshold CheckDecisionReason = "score_below_threshold"
+	ScoringError        CheckDecisionReason = "scoring_error"
+)
+
+// Valid indicates whether the value is a known member of the CheckDecisionReason enum.
+func (e CheckDecisionReason) Valid() bool {
+	switch e {
+	case HoldBudgetExhausted:
+		return true
+	case Holdout:
+		return true
+	case ProgramNotApproved:
+		return true
+	case ScoreAboveThreshold:
+		return true
+	case ScoreBelowThreshold:
+		return true
+	case ScoringError:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatasetFormat.
 const (
 	Csv     DatasetFormat = "csv"
@@ -94,6 +142,33 @@ func (e ModelVersionStatus) Valid() bool {
 	case ModelVersionStatusRejected:
 		return true
 	case ModelVersionStatusRetired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaymentType.
+const (
+	CASHIN   PaymentType = "CASH_IN"
+	CASHOUT  PaymentType = "CASH_OUT"
+	DEBIT    PaymentType = "DEBIT"
+	PAYMENT  PaymentType = "PAYMENT"
+	TRANSFER PaymentType = "TRANSFER"
+)
+
+// Valid indicates whether the value is a known member of the PaymentType enum.
+func (e PaymentType) Valid() bool {
+	switch e {
+	case CASHIN:
+		return true
+	case CASHOUT:
+		return true
+	case DEBIT:
+		return true
+	case PAYMENT:
+		return true
+	case TRANSFER:
 		return true
 	default:
 		return false
@@ -398,6 +473,21 @@ type BudgetUse struct {
 	Proposed   int     `json:"proposed"`
 }
 
+// CheckDecision defines model for CheckDecision.
+type CheckDecision struct {
+	ActionId     *string               `json:"actionId,omitempty"`
+	Decision     CheckDecisionDecision `json:"decision"`
+	ModelVersion int                   `json:"modelVersion"`
+	Reason       CheckDecisionReason   `json:"reason"`
+	Score        float64               `json:"score"`
+}
+
+// CheckDecisionDecision defines model for CheckDecision.Decision.
+type CheckDecisionDecision string
+
+// CheckDecisionReason defines model for CheckDecision.Reason.
+type CheckDecisionReason string
+
 // ColumnProfile defines model for ColumnProfile.
 type ColumnProfile struct {
 	DistinctCount int64 `json:"distinctCount"`
@@ -571,6 +661,22 @@ type ModelVersion struct {
 
 // ModelVersionStatus defines model for ModelVersion.Status.
 type ModelVersionStatus string
+
+// Payment defines model for Payment.
+type Payment struct {
+	Amount         float64     `json:"amount"`
+	NameOrig       string      `json:"nameOrig"`
+	NewbalanceDest float64     `json:"newbalanceDest"`
+	NewbalanceOrig float64     `json:"newbalanceOrig"`
+	OldbalanceDest float64     `json:"oldbalanceDest"`
+	OldbalanceOrg  float64     `json:"oldbalanceOrg"`
+	Step           int         `json:"step"`
+	TransactionId  string      `json:"transactionId"`
+	Type           PaymentType `json:"type"`
+}
+
+// PaymentType defines model for Payment.Type.
+type PaymentType string
 
 // PresignedPost defines model for PresignedPost.
 type PresignedPost struct {
@@ -948,6 +1054,9 @@ type PostProgramDraftJSONRequestBody = ProgramDraftRequest
 // PutProgramActionsJSONRequestBody defines body for PutProgramActions for application/json ContentType.
 type PutProgramActionsJSONRequestBody = ExecutorConfigRequest
 
+// PostProgramCheckJSONRequestBody defines body for PostProgramCheck for application/json ContentType.
+type PostProgramCheckJSONRequestBody = Payment
+
 // PostProgramPreviewJSONRequestBody defines body for PostProgramPreview for application/json ContentType.
 type PostProgramPreviewJSONRequestBody = PreviewRequest
 
@@ -1141,6 +1250,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
 	PutProgramActions(ctx context.Context, id string, body PutProgramActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostProgramCheckWithBody Score one payment online and hold it when it is risky; served by the scorer Lambda
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /programs/{id}/check (the `PostProgramCheck` operationId).
+	PostProgramCheckWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostProgramCheck Score one payment online and hold it when it is risky; served by the scorer Lambda
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /programs/{id}/check (the `PostProgramCheck` operationId).
+	PostProgramCheck(ctx context.Context, id string, body PostProgramCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostProgramPreviewWithBody Start a dry run of a stored program and return its run id
 	//
@@ -1486,6 +1609,40 @@ func (c *Client) PutProgramActionsWithBody(ctx context.Context, id string, conte
 // Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
 func (c *Client) PutProgramActions(ctx context.Context, id string, body PutProgramActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutProgramActionsRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostProgramCheckWithBody Score one payment online and hold it when it is risky; served by the scorer Lambda
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /programs/{id}/check (the `PostProgramCheck` operationId).
+func (c *Client) PostProgramCheckWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostProgramCheckRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostProgramCheck Score one payment online and hold it when it is risky; served by the scorer Lambda
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /programs/{id}/check (the `PostProgramCheck` operationId).
+func (c *Client) PostProgramCheck(ctx context.Context, id string, body PostProgramCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostProgramCheckRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2209,6 +2366,53 @@ func NewPutProgramActionsRequestWithBody(server string, id string, contentType s
 	return req, nil
 }
 
+// NewPostProgramCheckRequest calls the generic PostProgramCheck builder with application/json body
+func NewPostProgramCheckRequest(server string, id string, body PostProgramCheckJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostProgramCheckRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPostProgramCheckRequestWithBody constructs an http.Request for the PostProgramCheck method, with any body, and a specified content type
+func NewPostProgramCheckRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/check"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostProgramPreviewRequest calls the generic PostProgramPreview builder with application/json body
 func NewPostProgramPreviewRequest(server string, id string, body PostProgramPreviewJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -2774,6 +2978,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
 	PutProgramActionsWithResponse(ctx context.Context, id string, body PutProgramActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutProgramActionsResponse, error)
+
+	// PostProgramCheckWithBodyWithResponse Score one payment online and hold it when it is risky; served by the scorer Lambda
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /programs/{id}/check (the `PostProgramCheck` operationId).
+	PostProgramCheckWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostProgramCheckResponse, error)
+
+	// PostProgramCheckWithResponse Score one payment online and hold it when it is risky; served by the scorer Lambda
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /programs/{id}/check (the `PostProgramCheck` operationId).
+	PostProgramCheckWithResponse(ctx context.Context, id string, body PostProgramCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramCheckResponse, error)
 
 	// PostProgramPreviewWithBodyWithResponse Start a dry run of a stored program and return its run id
 	//
@@ -3639,6 +3857,68 @@ func (r PutProgramActionsResponse) ContentType() string {
 	return ""
 }
 
+type PostProgramCheckResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CheckDecision
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostProgramCheckResponse) GetJSON200() *CheckDecision {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostProgramCheckResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostProgramCheckResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostProgramCheckResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PostProgramCheckResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostProgramCheckResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostProgramCheckResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostProgramCheckResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostProgramPreviewResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -4341,6 +4621,32 @@ func (c *ClientWithResponses) PutProgramActionsWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParsePutProgramActionsResponse(rsp)
+}
+
+// PostProgramCheckWithBodyWithResponse Score one payment online and hold it when it is risky; served by the scorer Lambda
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /programs/{id}/check (the `PostProgramCheck` operationId).
+func (c *ClientWithResponses) PostProgramCheckWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostProgramCheckResponse, error) {
+	rsp, err := c.PostProgramCheckWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostProgramCheckResponse(rsp)
+}
+
+// PostProgramCheckWithResponse Score one payment online and hold it when it is risky; served by the scorer Lambda
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /programs/{id}/check (the `PostProgramCheck` operationId).
+func (c *ClientWithResponses) PostProgramCheckWithResponse(ctx context.Context, id string, body PostProgramCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramCheckResponse, error) {
+	rsp, err := c.PostProgramCheck(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostProgramCheckResponse(rsp)
 }
 
 // PostProgramPreviewWithBodyWithResponse Start a dry run of a stored program and return its run id
@@ -5067,6 +5373,53 @@ func ParsePutProgramActionsResponse(rsp *http.Response) (*PutProgramActionsRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ExecutorConfig
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostProgramCheckResponse parses an HTTP response from a PostProgramCheckWithResponse call
+func ParsePostProgramCheckResponse(rsp *http.Response) (*PostProgramCheckResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostProgramCheckResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CheckDecision
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
