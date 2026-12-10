@@ -25,6 +25,7 @@ services/                   Go module github.com/quannh0308/ceap/services
   internal/model            model registry
   internal/llm              Bedrock client, masking, prompts
   internal/store            DynamoDB access
+  internal/bus              EventBridge publisher for the ceap events
   internal/api              handlers for generated OpenAPI server
   internal/mcp              MCP tools, mapped to internal/api handlers
   internal/config           stage config loading

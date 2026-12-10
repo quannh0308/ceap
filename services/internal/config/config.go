@@ -20,6 +20,8 @@ type Config struct {
 	LandingBucket string
 	Workgroup     string
 	TableCatalog  string
+	ActionsStream string
+	RunMachine    string
 
 	BedrockModelID string
 }
@@ -78,5 +80,21 @@ func LoadProposerConfig(getenv func(string) string) (Config, error) {
 		Workgroup:      values["CEAP_ATHENA_WORKGROUP"],
 		TableCatalog:   values["CEAP_TABLE_CATALOG"],
 		BedrockModelID: values["CEAP_BEDROCK_MODEL_ID"],
+	}, nil
+}
+
+func LoadArbiterConfig(getenv func(string) string) (Config, error) {
+	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_ATHENA_WORKGROUP",
+		"CEAP_TABLE_CATALOG", "CEAP_ACTIONS_STREAM")
+	if err != nil {
+		return Config{}, err
+	}
+	return Config{
+		Stage:         values["CEAP_STAGE"],
+		TableName:     values["CEAP_TABLE_NAME"],
+		BusName:       values["CEAP_BUS_NAME"],
+		Workgroup:     values["CEAP_ATHENA_WORKGROUP"],
+		TableCatalog:  values["CEAP_TABLE_CATALOG"],
+		ActionsStream: values["CEAP_ACTIONS_STREAM"],
 	}, nil
 }

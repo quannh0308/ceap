@@ -49,11 +49,11 @@ its tests and keeps `make check` green.
   - [x] 6.3 Table tests; property test that the counts add up
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
 
-- [ ] 7. Add the `choose` handler
-  - [ ] 7.1 Read eligible gaps through Athena in `services/cmd/arbiter`
-  - [ ] 7.2 Send proposals to Firehose in batches of 500 with 3 retries
-  - [ ] 7.3 Store the preview and emit `ActionsChosen`
-  - [ ] 7.4 Tests with fake Athena, Firehose, DynamoDB and EventBridge,
+- [x] 7. Add the `choose` handler
+  - [x] 7.1 Read eligible gaps through Athena in `services/cmd/arbiter`
+  - [x] 7.2 Send proposals to Firehose in batches of 500 with 3 retries
+  - [x] 7.3 Store the preview and emit `ActionsChosen`
+  - [x] 7.4 Tests with fake Athena, Firehose, DynamoDB and EventBridge,
     including a check that no Action item is written
   - _Requirements: 4.4, 4.5_
 

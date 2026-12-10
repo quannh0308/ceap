@@ -33,6 +33,10 @@ github.com/aws/aws-sdk-go-v2/service/dynamodb v1.75.0 h1:tF3QV1zyRByWBEMndDdMmPv
 github.com/aws/aws-sdk-go-v2/service/dynamodb v1.75.0/go.mod h1:/omLxzzkaD6Q7LnGe97ThS8uORN3A9xIt7KNMgxHiaQ=
 github.com/aws/aws-sdk-go-v2/service/dynamodbstreams v1.49.0 h1:2LAQNe9lPPw9pW65RhiC3n00H6T3reUQ5PBiBLTjv6I=
 github.com/aws/aws-sdk-go-v2/service/dynamodbstreams v1.49.0/go.mod h1:1N+eCB/grdKoIq1tRq2i/vMp/c0/85NAk+b8TcGB4oY=
+github.com/aws/aws-sdk-go-v2/service/eventbridge v1.56.0 h1:iz+bn4J9hHkyBbceCNVDD7xEYsAMZmz9fjYL3V8TDNs=
+github.com/aws/aws-sdk-go-v2/service/eventbridge v1.56.0/go.mod h1:+bQiAKSrJ8PrfuYVcPCu/qRQYpz5SEF7225TM588zS4=
+github.com/aws/aws-sdk-go-v2/service/firehose v1.53.0 h1:7t+6ke3GvGAQjdbRUTGMAwT1RUv29GMeTYE7bzrgzbk=
+github.com/aws/aws-sdk-go-v2/service/firehose v1.53.0/go.mod h1:X3gAv8Yhhdz/YeG6CnklpU95wr3Mj0JDpZwVtDNxGa4=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.28 h1:Bqcy3mjd+odq9I2eupgD+ICrIPVY3v4q+n6pulp4Ds0=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.28/go.mod h1:buocnz+pLwGovtCwIB8EMt8Rw1InFc7eyl9XlcYN+po=
 github.com/aws/aws-sdk-go-v2/service/internal/checksum v1.11.17 h1:UC3RTm5SoUh4V9zTglVKTP5dJw2MMUuF3t1Bfb0YTGQ=

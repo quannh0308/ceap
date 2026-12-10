@@ -117,3 +117,23 @@ func TestLoadProposerConfig(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestLoadArbiterConfig(t *testing.T) {
+	env := makeFullEnv()
+	env["CEAP_ACTIONS_STREAM"] = "ceap-dev-actions"
+	got, err := LoadArbiterConfig(makeGetenv(env))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Config{
+		Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", Workgroup: "ceap-dev",
+		TableCatalog: "s3tablescatalog/ceap-dev-tables", ActionsStream: "ceap-dev-actions",
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Fatalf("config (-want +got):\n%s", diff)
+	}
+	delete(env, "CEAP_ACTIONS_STREAM")
+	if _, err := LoadArbiterConfig(makeGetenv(env)); err == nil || !strings.Contains(err.Error(), "CEAP_ACTIONS_STREAM") {
+		t.Fatalf("err = %v", err)
+	}
+}

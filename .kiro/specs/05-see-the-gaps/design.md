@@ -150,10 +150,17 @@ uses $0.44 per Glue DPU-hour and $5 per TB that Athena scans.
 ### `services/cmd/arbiter`
 
 The arbiter Lambda gets a `choose` handler that the state machine calls with
-`{ "runId": "...", "mode": "dry_run" }`. It reads the run's eligible gaps
-from `gaps` through Athena (workgroup from milestone 2), calls
-`ProposeActions`, sends proposals to Firehose in batches of 500, stores the
-preview and emits `ActionsChosen`. Milestone 7 adds the `arbitrate` handler
+`{ "runId": "...", "mode": "dry_run", "glue": { "executionTime", "workers",
+"dpuSeconds" } }`, the last part read from the Glue task result. It reads
+three things from `gaps` through Athena (workgroup from milestone 2): the
+counts per reason, the eligible gaps (at most 100,001, so the limit check
+needs no full read) and the first 20 gaps by id. It calls `ProposeActions`,
+sends proposals to Firehose in batches of 500, stores the preview on the
+Run item (status stays `running`) and emits `ActionsChosen` through
+`internal/bus`. Glue DPU-seconds are `dpuSeconds` when Glue reports it,
+otherwise execution time times workers (G.1X is 1 DPU). Failures return an
+error whose message carries the error code, for the state machine's `Fail`
+step. Firehose records carry `chosen_at` as `yyyy-MM-ddTHH:mm:ss.SSSZ`. Milestone 7 adds the `arbitrate` handler
 to the same Lambda.
 
 ### `jobs/src/ceap_jobs/gaps`

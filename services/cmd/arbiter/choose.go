@@ -1,0 +1,141 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/store"
+)
+
+const dpuPerWorker = 1
+
+type glueStats struct {
+	ExecutionTime float64 `json:"executionTime"`
+	Workers       float64 `json:"workers"`
+	DPUSeconds    float64 `json:"dpuSeconds"`
+}
+
+type chooseInput struct {
+	RunID string    `json:"runId"`
+	Mode  string    `json:"mode"`
+	Glue  glueStats `json:"glue"`
+}
+
+type chooseOutput struct {
+	RunID    string         `json:"runId"`
+	Mode     string         `json:"mode"`
+	Proposed map[string]int `json:"proposed"`
+}
+
+type runState interface {
+	GetRun(ctx context.Context, runID string) (store.Run, error)
+	UpdateRunStatus(ctx context.Context, runID, status string, p *chooser.Preview, errCode, errMsg string) error
+}
+
+type gapReader interface {
+	ReadCounts(ctx context.Context, run chooser.RunRef) (chooser.Counts, int64, error)
+	ReadEligibleGaps(ctx context.Context, run chooser.RunRef) ([]chooser.Gap, int64, error)
+	ReadSample(ctx context.Context, run chooser.RunRef) ([]chooser.Gap, int64, error)
+}
+
+type proposalWriter interface {
+	WriteProposals(ctx context.Context, run chooser.RunRef, props []chooser.Proposal, chosenAt time.Time) error
+}
+
+type publisher interface {
+	Publish(ctx context.Context, detailType string, detail any) error
+}
+
+type chooseDeps struct {
+	runs       runState
+	programs   program.Store
+	gaps       gapReader
+	writer     proposalWriter
+	events     publisher
+	estimators map[string]chooser.Estimator
+	now        func() time.Time
+}
+
+type actionsChosen struct {
+	RunID          string         `json:"runId"`
+	ProgramID      string         `json:"programId"`
+	ProgramVersion int            `json:"programVersion"`
+	Mode           string         `json:"mode"`
+	RunDay         string         `json:"runDay"`
+	Proposed       map[string]int `json:"proposed"`
+}
+
+func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (chooseOutput, error) {
+	run, spec, rows, err := loadRun(ctx, deps, in)
+	if err != nil {
+		return chooseOutput{}, err
+	}
+	input, err := readGaps(ctx, deps.gaps, run)
+	if err != nil {
+		return chooseOutput{}, err
+	}
+	input.Spec, input.Counts.DatasetRows, input.Cost.GlueDPUSeconds = spec, rows, countDPUSeconds(in.Glue)
+	if input.Proposals, err = chooser.ProposeActions(ctx, run, spec, input.Eligible, deps.estimators); err != nil {
+		return chooseOutput{}, err
+	}
+	if err := deps.writer.WriteProposals(ctx, run, input.Proposals, deps.now()); err != nil {
+		return chooseOutput{}, err
+	}
+	preview := chooser.SummarizePreview(input)
+	if err := deps.runs.UpdateRunStatus(ctx, run.RunID, store.StatusRunning, &preview, "", ""); err != nil {
+		return chooseOutput{}, fmt.Errorf("store the preview of run %s: %w", run.RunID, err)
+	}
+	event := actionsChosen{run.RunID, run.ProgramID, run.ProgramVersion, run.Mode, run.RunDay, preview.Proposed}
+	if err := deps.events.Publish(ctx, "ActionsChosen", event); err != nil {
+		return chooseOutput{}, err
+	}
+	return chooseOutput{RunID: run.RunID, Mode: run.Mode, Proposed: preview.Proposed}, nil
+}
+
+func loadRun(ctx context.Context, deps chooseDeps, in chooseInput) (chooser.RunRef, program.Spec, int, error) {
+	if in.Mode != store.ModeDryRun {
+		return chooser.RunRef{}, program.Spec{}, 0, fmt.Errorf("run %s: mode %q is not supported yet", in.RunID, in.Mode)
+	}
+	r, err := deps.runs.GetRun(ctx, in.RunID)
+	if err != nil {
+		return chooser.RunRef{}, program.Spec{}, 0, err
+	}
+	v, err := deps.programs.GetProgramVersion(ctx, r.ProgramID, r.ProgramVersion)
+	if err != nil {
+		return chooser.RunRef{}, program.Spec{}, 0, err
+	}
+	b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
+	if len(problems) > 0 {
+		return chooser.RunRef{}, program.Spec{}, 0, fmt.Errorf("program %s version %d: %w", r.ProgramID, r.ProgramVersion, &program.ProblemsError{Problems: problems})
+	}
+	ref := chooser.RunRef{RunID: r.RunID, ProgramID: r.ProgramID, Mode: r.Mode, RunDay: r.RunDay, ProgramVersion: r.ProgramVersion}
+	return ref, b.Spec, r.DatasetRows, nil
+}
+
+func readGaps(ctx context.Context, gaps gapReader, run chooser.RunRef) (chooser.PreviewInput, error) {
+	var in chooser.PreviewInput
+	counts, a, err := gaps.ReadCounts(ctx, run)
+	if err != nil {
+		return in, err
+	}
+	eligible, b, err := gaps.ReadEligibleGaps(ctx, run)
+	if err != nil {
+		return in, err
+	}
+	sample, c, err := gaps.ReadSample(ctx, run)
+	if err != nil {
+		return in, err
+	}
+	in.Counts, in.Eligible, in.Sample, in.Cost.AthenaBytes = counts, eligible, sample, a+b+c
+	return in, nil
+}
+
+func countDPUSeconds(g glueStats) float64 {
+	if g.DPUSeconds > 0 {
+		return g.DPUSeconds
+	}
+	return g.ExecutionTime * g.Workers * dpuPerWorker
+}
