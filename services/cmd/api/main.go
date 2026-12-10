@@ -32,6 +32,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/llm"
+	"github.com/quannh0308/ceap/services/internal/readout"
 	"github.com/quannh0308/ceap/services/internal/result"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -92,6 +93,13 @@ func main() {
 		Ask:             buildAskDeps(awsCfg, cfg, db),
 		Results:         buildResultDeps(ctx, awsCfg, cfg, db),
 		Counts:          store.NewActions(db, cfg.TableName),
+		Readouts: api.ReadoutDeps{
+			Queries: readout.NewAthenaRunner(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+			Extras: readout.ExtrasReader{
+				Runs: store.NewRuns(db, cfg.TableName), Configs: store.NewExecutors(db, cfg.TableName),
+				Objects: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket,
+			},
+		},
 	}
 	lambda.Start(httpadapter.NewV2(api.NewHandler(cfg, deps)).ProxyWithContext)
 }

@@ -80,6 +80,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		KeyID:           values["CEAP_KEY_ID"],
 		AnswerKeySecret: values["CEAP_ANSWER_KEY_SECRET"],
 		ResultsStream:   values["CEAP_RESULTS_STREAM"],
+		ArtifactsBucket: getenv("CEAP_ARTIFACTS_BUCKET"),
 	}, nil
 }
 

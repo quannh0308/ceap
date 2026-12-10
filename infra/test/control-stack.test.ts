@@ -173,3 +173,14 @@ test('passes cdk-nag AwsSolutions', () => {
   buildStacks(app);
   expectNagClean(app);
 });
+
+test('GET /programs/{id}/readout sits behind the JWT authorizer and the API reads the replay model', () => {
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'GET /programs/{id}/readout', AuthorizationType: 'JWT' });
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    Environment: { Variables: Match.objectLike({ CEAP_ARTIFACTS_BUCKET: Match.anyValue(), CEAP_ATHENA_WORKGROUP: Match.anyValue() }) },
+  });
+  const statements = Object.values(template.findResources('AWS::IAM::Policy'))
+    .flatMap((p) => p.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[])
+    .filter((s) => s.Action === 's3:GetObject' && JSON.stringify(s.Resource).includes('/replay/*'));
+  expect(statements.length).toBeGreaterThan(0);
+});

@@ -301,6 +301,58 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /programs/{id}/readout:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getProgramReadout
+      summary: Read the holdout readout of a program over a window of run days
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: version
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The readout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readout"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          description: The readout query is still running; retry later
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /runs/{id}/approve:
     parameters:
       - name: id
@@ -1113,6 +1165,134 @@ components:
           type: boolean
         proposed:
           type: string
+    Readout:
+      type: object
+      required: [programId, window, metric, status, arms, lift, kinds, autofill, budget, holdoutShare, replayed, replayAuc, organicFactor, warnings]
+      properties:
+        programId:
+          type: string
+        window:
+          $ref: "#/components/schemas/ReadoutWindow"
+        metric:
+          type: string
+        status:
+          type: string
+          enum: [ok, insufficient_data]
+        arms:
+          type: object
+          required: [treated, holdout]
+          properties:
+            treated:
+              $ref: "#/components/schemas/ArmStats"
+            holdout:
+              $ref: "#/components/schemas/ArmStats"
+        lift:
+          oneOf:
+            - $ref: "#/components/schemas/Lift"
+            - type: "null"
+        kinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/KindStats"
+        autofill:
+          oneOf:
+            - $ref: "#/components/schemas/ReadoutAutofill"
+            - type: "null"
+        budget:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetSpend"
+        holdoutShare:
+          type: object
+          required: [target, actual]
+          properties:
+            target:
+              type: number
+              format: double
+            actual:
+              type: number
+              format: double
+        replayed:
+          type: boolean
+        replayAuc:
+          type: [number, "null"]
+          format: double
+        organicFactor:
+          type: [number, "null"]
+          format: double
+        warnings:
+          type: array
+          items:
+            type: string
+    ReadoutWindow:
+      type: object
+      required: [from, to]
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+    ArmStats:
+      type: object
+      required: [outcomes, successes, rate]
+      properties:
+        outcomes:
+          type: integer
+        successes:
+          type: integer
+        rate:
+          type: number
+          format: double
+    Lift:
+      type: object
+      required: [abs, ci95]
+      properties:
+        abs:
+          type: number
+          format: double
+        ci95:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: number
+            format: double
+    KindStats:
+      type: object
+      required: [kind, executed, successRate]
+      properties:
+        kind:
+          type: string
+        executed:
+          type: integer
+        successRate:
+          type: number
+          format: double
+        answersPer1000:
+          type: [number, "null"]
+          format: double
+    ReadoutAutofill:
+      type: object
+      required: [maskedAccuracy, checked, expectedCorrectRate]
+      properties:
+        maskedAccuracy:
+          type: number
+          format: double
+        checked:
+          type: integer
+        expectedCorrectRate:
+          type: number
+          format: double
+    BudgetSpend:
+      type: object
+      required: [key, used, deferred]
+      properties:
+        key:
+          type: string
+        used:
+          type: integer
+        deferred:
+          type: integer
     Error:
       type: object
       required: [code, message, details]

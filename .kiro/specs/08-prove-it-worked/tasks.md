@@ -74,10 +74,10 @@ with the Gate A smoke scenario for catalog fill and review request.
   - [x] 9.4 Table tests with a fake `QueryRunner`, and the lift property
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.6, 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 10. Serve `GET /programs/{id}/readout`
-  - [ ] 10.1 Add the route to `api/openapi.yaml` and regenerate the server
-  - [ ] 10.2 Implement the handler with 404, 400 and 503 cases and tests
-  - [ ] 10.3 CDK assertion for the route and the read-only grants
+- [x] 10. Serve `GET /programs/{id}/readout`
+  - [x] 10.1 Add the route to `api/openapi.yaml` and regenerate the server
+  - [x] 10.2 Implement the handler with 404, 400 and 503 cases and tests
+  - [x] 10.3 CDK assertion for the route and the read-only grants
   - _Requirements: 4.1, 4.5, 7.1_
 
 - [ ] 11. Add `ceap readout` to the CLI

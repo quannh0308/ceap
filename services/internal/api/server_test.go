@@ -22,12 +22,12 @@ func TestGetHealth(t *testing.T) {
 		{
 			name: "dev stage",
 			cfg:  config.Config{Stage: "dev", Version: "3f2c1ab"},
-			want: gen.GetHealth200JSONResponse{Status: gen.Ok, Stage: "dev", Version: "3f2c1ab"},
+			want: gen.GetHealth200JSONResponse{Status: gen.HealthStatusOk, Stage: "dev", Version: "3f2c1ab"},
 		},
 		{
 			name: "prod stage",
 			cfg:  config.Config{Stage: "prod", Version: "v1"},
-			want: gen.GetHealth200JSONResponse{Status: gen.Ok, Stage: "prod", Version: "v1"},
+			want: gen.GetHealth200JSONResponse{Status: gen.HealthStatusOk, Stage: "prod", Version: "v1"},
 		},
 	}
 	for _, tt := range tests {

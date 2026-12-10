@@ -34,6 +34,7 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/programs/{id}/preview', apigw.HttpMethod.POST],
   ['/programs/{id}/actions', apigw.HttpMethod.PUT],
   ['/programs/{id}/runs', apigw.HttpMethod.POST],
+  ['/programs/{id}/readout', apigw.HttpMethod.GET],
   ['/runs/{id}', apigw.HttpMethod.GET],
   ['/runs/{id}/approve', apigw.HttpMethod.POST],
 ];
@@ -150,6 +151,7 @@ export class ControlStack extends Stack {
         CEAP_KEY_ID: props.key.keyArn,
         CEAP_ANSWER_KEY_SECRET: answerKeyName(config),
         CEAP_RESULTS_STREAM: props.resultsStreamName,
+        CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
       },
     });
   }
