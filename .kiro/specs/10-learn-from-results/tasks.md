@@ -29,19 +29,19 @@ with its tests.
     after its action time
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 8.2_
 
-- [ ] 3. Train and evaluate in `ceap_jobs.train`
-  - [ ] 3.1 Add `split_by_time` with 28 validation days and the 500-label
+- [x] 3. Train and evaluate in `ceap_jobs.train`
+  - [x] 3.1 Add `split_by_time` with 28 validation days and the 500-label
     minimum
-  - [ ] 3.2 Add `value_at_budget` and `evaluate_candidate`, with the rule
+  - [x] 3.2 Add `value_at_budget` and `evaluate_candidate`, with the rule
     order as champion when none exists
-  - [ ] 3.3 Write `model.json` and `metrics.json`, including `replayAuc`
-  - [ ] 3.4 Unit tests for each function on a small frame
+  - [x] 3.3 Write `model.json` and `metrics.json`, including `replayAuc`
+  - [x] 3.4 Unit tests for each function on a small frame
   - _Requirements: 3.3, 3.4, 3.5, 4.1, 4.2, 4.3, 4.4_
 
-- [ ] 4. Decide promotion
-  - [ ] 4.1 Add `decide_promotion` returning `champion` or `rejected`
-  - [ ] 4.2 Unit tests at, above and below `min_lift`
-  - [ ] 4.3 `hypothesis` property test: lift below `min_lift` is never
+- [x] 4. Decide promotion
+  - [x] 4.1 Add `decide_promotion` returning `champion` or `rejected`
+  - [x] 4.2 Unit tests at, above and below `min_lift`
+  - [x] 4.3 `hypothesis` property test: lift below `min_lift` is never
     promoted
   - _Requirements: 5.2, 5.3, 8.3_
 
