@@ -11,6 +11,7 @@ from py4j.protocol import Py4JJavaError  # type: ignore[import-untyped]
 from pyspark.errors import AnalysisException, ParseException, PySparkException
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as sf
+from pyspark.sql.window import Window
 
 from ceap_jobs.names import check_dataset_id
 from ceap_jobs.session import Catalog, build_session
@@ -22,6 +23,7 @@ NAMESPACE = "ceap"
 RUN_ID = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
 PROGRAM_ID = re.compile(r"^[a-z][a-z0-9-]{2,39}$")
 GAP_COLUMNS = ["gap_id", "subject", "field", "detail", "eligible", "excluded_reason"]
+SCORE_COLUMNS = ["score", "model_version"]
 
 
 class GapError(Exception):
@@ -183,6 +185,7 @@ def write_gaps(gaps: DataFrame, table: str, meta: RunMeta) -> GapSummary:
         sf.lit(meta.program_version).cast("int").alias("program_version"),
         sf.lit(meta.run_day).cast("date").alias("run_day"),
         *GAP_COLUMNS,
+        *SCORE_COLUMNS,
         sf.lit(datetime.now(UTC).replace(tzinfo=None)).cast("timestamp").alias("found_at"),
     )
     if not spark.catalog.tableExists(table):
@@ -256,6 +259,32 @@ def read_actions(spark: SparkSession, table: str, program: str) -> DataFrame | N
     return spark.table(table).where(sf.col("program") == program)
 
 
+def attach_scores(gaps: DataFrame, scores: DataFrame | None) -> DataFrame:
+    if scores is None:
+        return gaps.select(
+            "*",
+            sf.lit(None).cast("double").alias("score"),
+            sf.lit(None).cast("int").alias("model_version"),
+        )
+    newest = Window.partitionBy("subject").orderBy(sf.col("scored_at").desc())
+    latest = (
+        scores.withColumn("_n", sf.row_number().over(newest))
+        .where(sf.col("_n") == 1)
+        .select(
+            sf.col("subject").alias("_scored"),
+            sf.col("score").cast("double").alias("score"),
+            sf.col("model_version").cast("int").alias("model_version"),
+        )
+    )
+    joined = gaps.join(latest, gaps["subject"] == latest["_scored"], "left")
+    return joined.select(*GAP_COLUMNS, *SCORE_COLUMNS)
+
+
+def read_scores(spark: SparkSession, catalog: str, program: str) -> DataFrame | None:
+    table = f"{catalog}.{NAMESPACE}.scores_{program.replace('-', '_')}"
+    return spark.table(table) if spark.catalog.tableExists(table) else None
+
+
 def find_eligible_gaps(
     spark: SparkSession, args: argparse.Namespace, stored: StoredProgram
 ) -> DataFrame:
@@ -266,7 +295,8 @@ def find_eligible_gaps(
     actions = None
     if stored.cooldown_days > 0:
         actions = read_actions(spark, f"{args.catalog}.{NAMESPACE}.actions", args.program)
-    return apply_eligibility(gaps, stored.exclude, stored.cooldown_days, actions, args.run_day)
+    eligible = apply_eligibility(gaps, stored.exclude, stored.cooldown_days, actions, args.run_day)
+    return attach_scores(eligible, read_scores(spark, args.catalog, args.program))
 
 
 def run(argv: list[str], db: ItemReader, events: EventSender) -> GapSummary:

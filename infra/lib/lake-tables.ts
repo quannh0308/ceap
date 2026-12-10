@@ -27,6 +27,8 @@ export const GAPS_COLUMNS: Column[] = [
   ['detail', 'string', false],
   ['eligible', 'boolean', true],
   ['excluded_reason', 'string', false],
+  ['score', 'double', false],
+  ['model_version', 'int', false],
   ['found_at', 'timestamp', true],
 ];
 

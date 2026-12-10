@@ -34,7 +34,7 @@ export class MlSchedules extends Construct {
       });
     }
     this.addSchedule('Score', `ceap-${config.stage}-score-daily`, SCORE_CRON, {
-      arn: 'arn:aws:scheduler:::aws-sdk:glue:startJobRun', roleArn: role.roleArn, input: JSON.stringify({ JobName: props.scoreJobName }),
+      arn: 'arn:aws:scheduler:::aws-sdk:glue:startJobRun', roleArn: role.roleArn, input: JSON.stringify({ JobName: props.scoreJobName, Arguments: { '--programs_json': JSON.stringify(props.programs) } }),
     });
   }
 

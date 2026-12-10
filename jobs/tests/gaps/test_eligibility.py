@@ -9,6 +9,7 @@ from pyspark.sql import DataFrame, SparkSession
 from ceap_jobs.gaps.job import (
     RunMeta,
     apply_eligibility,
+    attach_scores,
     find_gaps,
     render_gap_sql,
     snapshot_dataset,
@@ -83,7 +84,7 @@ def test_exclude_wins_over_cooldown(spark: SparkSession) -> None:
 def test_write_gaps_replaces_the_rows_of_the_same_run(spark: SparkSession) -> None:
     table = "local.ceap.gaps_write"
     meta = RunMeta(RUN_ID, "catalog-fill", 3, RUN_DAY)
-    marked = apply_eligibility(build_gaps(spark), ["x", "y"], 0, None, RUN_DAY)
+    marked = attach_scores(apply_eligibility(build_gaps(spark), ["x", "y"], 0, None, RUN_DAY), None)
     first = write_gaps(marked, table, meta)
     again = write_gaps(marked.where("gap_id != 'g4'"), table, meta)
     other = write_gaps(marked, table, RunMeta("01JF3Q8M6Y4K2T9W0B5N7C1D2F", "p-x", 1, RUN_DAY))
@@ -102,7 +103,7 @@ def test_write_gaps_replaces_the_rows_of_the_same_run(spark: SparkSession) -> No
 
 
 def test_write_gaps_refuses_a_run_id_that_is_not_a_ulid(spark: SparkSession) -> None:
-    marked = apply_eligibility(build_gaps(spark), [], 0, None, RUN_DAY)
+    marked = attach_scores(apply_eligibility(build_gaps(spark), [], 0, None, RUN_DAY), None)
     with pytest.raises(ValueError, match="ULID"):
         write_gaps(marked, "local.ceap.gaps_write", RunMeta("x' OR '1'='1", "p-x", 1, RUN_DAY))
 
@@ -153,3 +154,21 @@ def test_the_same_day_gives_the_same_gaps(
     assert find_reasons(spark, table, run_day) == first
     assert len({gap_id for gap_id, _, _ in first}) == len(first)
     assert len(first) == len({code for code, blank, _ in rows if blank})
+
+
+def test_attach_scores_takes_the_newest_score_per_subject(spark: SparkSession) -> None:
+    marked = apply_eligibility(build_gaps(spark), [], 0, None, RUN_DAY)
+    subject = marked.first()["subject"]  # type: ignore[index]
+    scores = spark.createDataFrame(
+        [(subject, 0.2, 1, datetime(2026, 1, 1)), (subject, 0.7, 2, datetime(2026, 1, 2))],
+        "subject string, score double, model_version int, scored_at timestamp",
+    )
+    rows = {r["subject"]: r for r in attach_scores(marked, scores).collect()}
+    assert (rows[subject]["score"], rows[subject]["model_version"]) == (0.7, 2)
+    assert sum(r["score"] is None for r in rows.values()) == len(rows) - 1
+
+
+def test_attach_scores_without_a_scores_table_leaves_them_empty(spark: SparkSession) -> None:
+    marked = apply_eligibility(build_gaps(spark), [], 0, None, RUN_DAY)
+    rows = attach_scores(marked, None).collect()
+    assert all(r["score"] is None and r["model_version"] is None for r in rows)
