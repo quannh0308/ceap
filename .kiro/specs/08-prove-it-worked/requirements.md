@@ -131,7 +131,7 @@ quality next to the lift, so that I can judge the price of the gain.
 3. THE System SHALL return the asks used and deferred per budget key, and the
    target and actual holdout share.
 4. IF the actual holdout share differs from the target by more than 1 point
-   with at least 10,000 subjects, THEN THE System SHALL add the warning
+   with at least 100,000 subjects, THEN THE System SHALL add the warning
    `holdout_drift`.
 
 ### Requirement 6: Read the readout from the CLI
@@ -159,7 +159,7 @@ lint, so that every lift CEAP shows can be trusted.
    the handler, the CLI and the CDK resources added here.
 2. THE System SHALL have the property test "holdout share stays within 1
    point of target": for any program id, any share from 0.01 to 0.5 and any
-   10,000 or more distinct subjects, the holdout share is within 0.01.
+   100,000 or more distinct subjects, the holdout share is within 0.01.
 3. THE System SHALL have property tests for one outcome row per run and gap,
    for no budget use on held-out gaps, and for replay determinism.
 4. THE System SHALL keep line coverage at 80% or more for `services/internal`

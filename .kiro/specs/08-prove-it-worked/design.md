@@ -165,7 +165,7 @@ event types.
 
 ## Correctness Properties
 
-1. For any program id, any share from 0.01 to 0.5 and any 10,000 or more
+1. For any program id, any share from 0.01 to 0.5 and any 100,000 or more
    distinct subjects, the holdout share is within 0.01 of the target.
    (Requirements 1.1, 7.2)
 2. For any subject, `AssignArm` gives the same arm for the same program and

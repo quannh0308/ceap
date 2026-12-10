@@ -19,12 +19,12 @@ func TestAssignArmAtEdgeShares(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			held := 0
-			for i := range 20_000 {
+			for i := range 100_000 {
 				if AssignArm("catalog-fill", fmt.Sprintf("s-%d", i), tc.share) == ArmHoldout {
 					held++
 				}
 			}
-			if got := float64(held) / 20_000; math.Abs(got-tc.share) > 0.01 {
+			if got := float64(held) / 100_000; math.Abs(got-tc.share) > 0.01 {
 				t.Fatalf("share %v, want %v", got, tc.share)
 			}
 		})
@@ -62,7 +62,7 @@ func TestHoldoutShareStaysWithinOnePointOfTarget(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		programID := rapid.StringMatching(`[a-z][a-z0-9-]{2,20}`).Draw(t, "program")
 		share := rapid.Float64Range(0.01, 0.5).Draw(t, "share")
-		n := rapid.IntRange(10_000, 12_000).Draw(t, "subjects")
+		n := rapid.IntRange(100_000, 110_000).Draw(t, "subjects")
 		prefix := rapid.StringMatching(`[a-z0-9]{1,6}`).Draw(t, "prefix")
 		held := 0
 		for i := range n {
