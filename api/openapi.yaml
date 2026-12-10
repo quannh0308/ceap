@@ -347,6 +347,57 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /answer:
+    get:
+      operationId: getAnswerPage
+      summary: The page a person opens from an ask; it needs no sign-in, only the answer token
+      security: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One form that posts the answer, and one that opts out
+          content:
+            text/html:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "410":
+          $ref: "#/components/responses/Gone"
+  /results:
+    post:
+      operationId: postResults
+      summary: Capture the answer to an ask, or an opt-out; the answer token is the only credential
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResultSubmission"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/ResultSubmission"
+      responses:
+        "201":
+          description: The result or opt-out is stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResultCaptured"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Gone"
 components:
   parameters:
     DatasetId:
@@ -382,6 +433,12 @@ components:
             $ref: "#/components/schemas/Error"
     Conflict:
       description: The dataset is in a state that does not allow this call; details hold the status
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Gone:
+      description: The answer token has expired
       content:
         application/json:
           schema:
@@ -785,6 +842,30 @@ components:
         subject:
           type: string
         body:
+          type: string
+    ResultSubmission:
+      type: object
+      required: [token, kind]
+      properties:
+        token:
+          type: string
+        kind:
+          type: string
+          enum: [answer, opt_out]
+        answer:
+          type: string
+          maxLength: 1000
+        scope:
+          type: string
+          enum: [program, all]
+          description: For an opt-out, this program only or every program; program when not set
+    ResultCaptured:
+      type: object
+      required: [resultId, actionId]
+      properties:
+        resultId:
+          type: string
+        actionId:
           type: string
     PreviewRequest:
       type: object

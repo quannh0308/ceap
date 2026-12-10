@@ -176,7 +176,7 @@ func TestPropertyAFillBelowTheThresholdIsNeverWritten(t *testing.T) {
 			}
 		}
 		for _, r := range w.results {
-			if r.Confidence < threshold {
+			if r.Confidence == nil || *r.Confidence < threshold {
 				t.Fatalf("result %s has confidence %v below %v", r.ResultID, r.Confidence, threshold)
 			}
 		}

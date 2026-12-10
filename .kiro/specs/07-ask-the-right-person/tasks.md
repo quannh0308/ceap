@@ -55,13 +55,13 @@ fixture against the SES mailbox simulator.
   - [x] 6.4 Property test "one send per action id" over repeated invocations
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 7.3_
 
-- [ ] 7. Capture answers in `internal/result`
-  - [ ] 7.1 Implement `SignToken` and `VerifyToken` with expiry, plus the
+- [x] 7. Capture answers in `internal/result`
+  - [x] 7.1 Implement `SignToken` and `VerifyToken` with expiry, plus the
     tamper property test
-  - [ ] 7.2 Implement `GET /answer` and `POST /results` for `answer` and
+  - [x] 7.2 Implement `GET /answer` and `POST /results` for `answer` and
     `opt_out`, with a conditional put of the `#RESULT` item
-  - [ ] 7.3 Write results to Firehose and emit `ResultCaptured`
-  - [ ] 7.4 Property test "first answer wins" and handler table tests
+  - [x] 7.3 Write results to Firehose and emit `ResultCaptured`
+  - [x] 7.4 Property test "first answer wins" and handler table tests
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 7.3_
 
 - [ ] 8. Checkpoint: make check green

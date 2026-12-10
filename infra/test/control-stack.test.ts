@@ -62,6 +62,8 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
         CEAP_RUN_STATE_MACHINE: Match.anyValue(),
         CEAP_USER_POOL_ID: Match.anyValue(),
         CEAP_KEY_ID: Match.anyValue(),
+        CEAP_ANSWER_KEY_SECRET: 'ceap/test/answer-token-key',
+        CEAP_RESULTS_STREAM: Match.anyValue(),
       },
     },
   });
@@ -126,6 +128,24 @@ test('the API role may store program secrets, read the pool and run the channel 
       ]),
     },
   });
+});
+
+test('GET /answer and POST /results take the answer token instead of the JWT', () => {
+  for (const key of ['GET /answer', 'POST /results']) {
+    template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'NONE' });
+  }
+  const routes = Object.values(template.findResources('AWS::ApiGatewayV2::Route'));
+  const open = routes.filter((r) => r.Properties.AuthorizationType === 'NONE').map((r) => r.Properties.RouteKey);
+  expect(open.sort()).toEqual(['GET /answer', 'POST /results']);
+});
+
+test('the answer token key is a KMS encrypted secret and the asks have an SES configuration set', () => {
+  template.hasResourceProperties('AWS::SecretsManager::Secret', {
+    Name: 'ceap/test/answer-token-key',
+    KmsKeyId: Match.anyValue(),
+    GenerateSecretString: Match.objectLike({ PasswordLength: 64 }),
+  });
+  template.hasResourceProperties('AWS::SES::ConfigurationSet', { Name: 'ceap-test-asks' });
 });
 
 test('the default stage writes access logs', () => {

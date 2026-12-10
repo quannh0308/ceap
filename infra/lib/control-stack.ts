@@ -12,6 +12,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
+import { AskResources, PUBLIC_ROUTES, answerKeyName } from './ask-resources';
 import { buildApiStatements, buildArbiterStatements, buildExecutorStatements, buildProposerStatements } from './api-access';
 import { pickRemovalPolicy } from './foundation-stack';
 import { busName, stateTableName } from './ingest-jobs';
@@ -70,6 +71,7 @@ export class ControlStack extends Stack {
   readonly arbiter: lambda.Function;
   readonly executor: lambda.Function;
   readonly run: RunWorkflow;
+  readonly ask: AskResources;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
@@ -77,6 +79,7 @@ export class ControlStack extends Stack {
     this.table = this.createTable(config, props.key);
     this.bus = new events.EventBus(this, 'Bus', { eventBusName: busName(config) });
     const removalPolicy = pickRemovalPolicy(config);
+    this.ask = new AskResources(this, 'Ask', { config, key: props.key, removalPolicy });
     this.arbiter = this.createArbiterFunction(props);
     this.executor = this.createExecutorFunction(props);
     const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, removalPolicy };
@@ -144,6 +147,8 @@ export class ControlStack extends Stack {
         CEAP_RUN_STATE_MACHINE: this.run.stateMachine.stateMachineArn,
         CEAP_USER_POOL_ID: props.userPool.userPoolId,
         CEAP_KEY_ID: props.key.keyArn,
+        CEAP_ANSWER_KEY_SECRET: answerKeyName(config),
+        CEAP_RESULTS_STREAM: props.resultsStreamName,
       },
     });
   }
@@ -176,6 +181,7 @@ export class ControlStack extends Stack {
       bus: this.bus,
       runMachineArn: this.run.stateMachine.stateMachineArn,
       userPoolArn: props.userPool.userPoolArn,
+      answerKeyArn: this.ask.answerKey.secretArn,
     });
     return this.createRole('ApiRole', name, logGroup, statements);
   }
@@ -283,6 +289,11 @@ export class ControlStack extends Stack {
     const integration = new HttpLambdaIntegration('Api', handler);
     for (const [path, method] of ROUTES) {
       api.addRoutes({ path, methods: [method], integration });
+    }
+    for (const [path, method] of PUBLIC_ROUTES) {
+      for (const route of api.addRoutes({ path, methods: [method], integration, authorizer: new apigw.HttpNoneAuthorizer() })) {
+        Validations.of(route).acknowledge({ id: 'AwsSolutions-APIG4', reason: 'A person answers an ask without an account; the signed, expiring answer token is the credential.' });
+      }
     }
     return api;
   }

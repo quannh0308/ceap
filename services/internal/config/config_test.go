@@ -56,6 +56,8 @@ func makeFullEnv() map[string]string {
 		"CEAP_RUN_STATE_MACHINE": "arn:aws:states:eu-west-1:123456789012:stateMachine:ceap-dev-run",
 		"CEAP_USER_POOL_ID":      "eu-west-1_example",
 		"CEAP_KEY_ID":            "arn:aws:kms:eu-west-1:123456789012:key/example",
+		"CEAP_ANSWER_KEY_SECRET": "ceap/dev/answer-token-key",
+		"CEAP_RESULTS_STREAM":    "ceap-dev-results",
 	}
 }
 
@@ -70,6 +72,7 @@ func TestLoadConfigReadsEveryVariable(t *testing.T) {
 		TableCatalog: "s3tablescatalog/ceap-dev-tables", BedrockModelID: "anthropic.claude-3-haiku-20240307-v1:0",
 		RunMachine: "arn:aws:states:eu-west-1:123456789012:stateMachine:ceap-dev-run",
 		UserPoolID: "eu-west-1_example", KeyID: "arn:aws:kms:eu-west-1:123456789012:key/example",
+		AnswerKeySecret: "ceap/dev/answer-token-key", ResultsStream: "ceap-dev-results",
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("config mismatch (-want +got):\n%s", diff)
