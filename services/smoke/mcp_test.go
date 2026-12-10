@@ -11,12 +11,7 @@ import (
 	"testing"
 	"time"
 
-	awsconfig "github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/service/cloudformation"
-	cip "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/quannh0308/ceap/services/internal/client"
 )
 
 type bearer struct{ token string }
@@ -29,20 +24,7 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func connectMCP(ctx context.Context, t *testing.T) *sdk.ClientSession {
 	t.Helper()
-	stage := requireEnv(t, "CEAP_SMOKE_STAGE")
-	user := smokeUser{email: requireEnv(t, "CEAP_SMOKE_EMAIL"), password: requireEnv(t, "CEAP_SMOKE_PASSWORD")}
-	cfg, err := awsconfig.LoadDefaultConfig(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	endpoint, err := client.ResolveEndpoint(ctx, cloudformation.NewFromConfig(cfg), stage)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tokens, err := client.SignIn(ctx, cip.NewFromConfig(cfg), user, endpoint.ClientID)
-	if err != nil {
-		t.Fatalf("sign in: %s", client.ErrorType(err))
-	}
+	endpoint, tokens := signInSmoke(ctx, t)
 	transport := &sdk.StreamableClientTransport{
 		Endpoint: strings.TrimRight(endpoint.APIURL, "/") + "/mcp", HTTPClient: &http.Client{Transport: bearer{token: tokens.IDToken}},
 	}
@@ -98,7 +80,7 @@ func TestMCPToolsOverHTTP(t *testing.T) {
 	cs := connectMCP(ctx, t)
 	defer cs.Close()
 	listed, err := cs.ListTools(ctx, nil)
-	if err != nil || len(listed.Tools) != 6 {
+	if err != nil || len(listed.Tools) != 8 {
 		t.Fatalf("tools = %+v err = %v", listed, err)
 	}
 	results := []string{
