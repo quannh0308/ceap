@@ -51,7 +51,7 @@ const (
 )
 
 func AssignArm(programID, subject string, share float64) Arm
-func splitArms(programID string, share float64, gaps []Gap) (treated, holdout []Gap)
+func SplitArms(programID string, share float64, gaps []Gap) (treated, holdout []Gap)
 ```
 
 `AssignArm` hashes `holdout|<programID>|<subject>` with SHA-256, reads the
