@@ -81,10 +81,10 @@ and the workflow step. Each task ships with its tests and keeps
   - [x] 10.3 CDK assertion tests
   - _Requirements: 5.1, 7.5_
 
-- [ ] 11. Add `ceap run` and `ceap approve`
-  - [ ] 11.1 Add both commands and the `auto_fill` summary line to
+- [x] 11. Add `ceap run` and `ceap approve`
+  - [x] 11.1 Add both commands and the `auto_fill` summary line to
     `ceap preview` and `ceap run`
-  - [ ] 11.2 Tests against a test HTTP server
+  - [x] 11.2 Tests against a test HTTP server
   - _Requirements: 6.3_
 
 - [ ] 12. Final checkpoint

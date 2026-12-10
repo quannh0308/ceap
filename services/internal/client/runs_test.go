@@ -35,3 +35,29 @@ func TestFetchRun(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestStartRun(t *testing.T) {
+	api, seen := serveJSON(t, http.StatusCreated, gen.RunAccepted{RunId: "R1", Status: "awaiting_approval"})
+	got, err := api.StartRun(context.Background(), "catalog-fill", gen.PreviewRequest{})
+	if err != nil || got.Status != "awaiting_approval" || seen.URL.Path != "/programs/catalog-fill/runs" || seen.Method != http.MethodPost {
+		t.Fatalf("got %+v, err %v, %s %s", got, err, seen.Method, seen.URL.Path)
+	}
+	busy, _ := serveJSON(t, http.StatusConflict, gen.Error{Code: "run_in_progress"})
+	var apiErr *APIError
+	if _, err := busy.StartRun(context.Background(), "catalog-fill", gen.PreviewRequest{}); !errors.As(err, &apiErr) || apiErr.Body.Code != "run_in_progress" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestApproveRun(t *testing.T) {
+	api, seen := serveJSON(t, http.StatusOK, gen.RunApproval{RunId: "R1", Status: "running", ApprovedBy: "user-sub"})
+	got, err := api.ApproveRun(context.Background(), "R1")
+	if err != nil || got.ApprovedBy != "user-sub" || seen.URL.Path != "/runs/R1/approve" || seen.Method != http.MethodPost {
+		t.Fatalf("got %+v, err %v, %s %s", got, err, seen.Method, seen.URL.Path)
+	}
+	refused, _ := serveJSON(t, http.StatusForbidden, gen.Error{Code: "approval_requires_person"})
+	var apiErr *APIError
+	if _, err := refused.ApproveRun(context.Background(), "R1"); !errors.As(err, &apiErr) || apiErr.Body.Code != "approval_requires_person" {
+		t.Fatalf("err = %v", err)
+	}
+}
