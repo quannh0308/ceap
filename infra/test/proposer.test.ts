@@ -82,3 +82,9 @@ test('the schema failure reason names the error type', async () => {
   const got = await jsonata(expression).evaluate({}, { states: { input: { Error: 'Lambda.Unknown', Cause: 'x' } } });
   expect(got).toBe('the schema proposal failed: Lambda.Unknown');
 });
+
+test('the proposer may read table metadata, which Glue checks on every federated GetTable of an S3 table', () => {
+  const statements = collectStatements('ceap-test-proposer-eu-west-1');
+  const tables = statements.find((s) => [s.Action].flat().includes('s3tables:GetTableData'));
+  expect([tables?.Action].flat()).toContain('s3tables:GetTable');
+});
