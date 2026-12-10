@@ -54,11 +54,12 @@ with the Gate A smoke scenario for catalog fill and review request.
     Olist fixture
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 7.3_
 
-- [ ] 7. Schedule the daily jobs
-  - [ ] 7.1 Add Glue jobs `ceap-<stage>-outcomes` and `ceap-<stage>-replay`
-    and the schedule `ceap-<stage>-outcomes-daily` at 02:00 UTC
-  - [ ] 7.2 Select programs with a live run in the last 30 days
-  - [ ] 7.3 CDK assertion tests for jobs, schedule and roles, `cdk-nag` clean
+- [x] 7. Schedule the daily jobs
+  - [x] 7.1 Add Glue jobs `ceap-<stage>-outcomes` and `ceap-<stage>-replay`
+    and the schedules `ceap-<stage>-replay-daily` at 01:30 UTC and
+    `ceap-<stage>-outcomes-daily` at 02:00 UTC
+  - [x] 7.2 Select programs with a live run in the last 30 days
+  - [x] 7.3 CDK assertion tests for jobs, schedule and roles, `cdk-nag` clean
   - _Requirements: 2.5, 7.1_
 
 - [ ] 8. Checkpoint: make check green

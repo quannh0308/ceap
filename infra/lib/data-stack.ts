@@ -7,6 +7,7 @@ import { Construct } from 'constructs';
 import { pickRemovalPolicy } from './foundation-stack';
 import { IngestJobs, TABLE_CATALOG } from './ingest-jobs';
 import { LakeTables } from './lake-tables';
+import { OutcomeSchedules } from './outcome-schedules';
 import { StageConfig } from './stage-config';
 
 export const NAMESPACE = 'ceap';
@@ -52,6 +53,10 @@ export class DataStack extends Stack {
       tableBucketName,
     });
     this.lake = new LakeTables(this, 'Lake', { config, key, artifacts, tableBucketArn: this.tableBucketArn, tableBucketName, namespace });
+    new OutcomeSchedules(this, 'OutcomeSchedules', {
+      config,
+      jobNames: [this.jobs.replayJobName, this.jobs.outcomesJobName],
+    });
     new CfnOutput(this, 'TableBucketArn', { key: 'TableBucketArn', value: this.tableBucketArn });
     new CfnOutput(this, 'AthenaWorkgroup', { key: 'AthenaWorkgroup', value: this.workgroup });
   }

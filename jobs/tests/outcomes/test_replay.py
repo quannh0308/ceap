@@ -13,6 +13,7 @@ from ceap_jobs.outcomes.replay import (
     ReplayModel,
     draw_answer,
     fit_replay_model,
+    read_replay,
     score_auc,
     store_model,
 )
@@ -101,3 +102,21 @@ def test_store_model_writes_the_auc_next_to_the_weights() -> None:
     store_model(s3, "artifacts", "review-request", MODEL)
     assert s3.puts[0]["Key"] == "replay/review-request/model.json"
     assert b'"auc": 0.7' in s3.puts[0]["Body"]
+
+
+class FakeConfig:
+    def __init__(self, item: dict[str, Any]) -> None:
+        self.item = item
+
+    def get_item(self, **kwargs: Any) -> Any:
+        return {"Item": self.item}
+
+    def query(self, **kwargs: Any) -> Any:
+        return {"Items": []}
+
+
+def test_read_replay_returns_the_organic_factor_only_when_enabled() -> None:
+    on = {"enabled": {"BOOL": True}, "organicFactor": {"N": "0.2"}}
+    assert read_replay(FakeConfig({"replay": {"M": on}}), "state", "review-request") == 0.2
+    assert read_replay(FakeConfig({"replay": {"M": {"enabled": {"BOOL": True}}}}), "s", "p") == 0.1
+    assert read_replay(FakeConfig({}), "state", "review-request") is None

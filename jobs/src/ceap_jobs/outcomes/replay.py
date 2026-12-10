@@ -19,6 +19,7 @@ from ceap_jobs.outcomes.job import (
     REPLAY_SOURCE,
     ItemQuerier,
     OutcomeError,
+    pick_programs,
     read_program,
 )
 from ceap_jobs.session import Catalog, build_session
@@ -35,6 +36,10 @@ RESULT_SCHEMA = (
     "subject string, field string, kind string, value string, source string, "
     "confidence double, captured_at timestamp"
 )
+
+
+class ConfigStore(ItemQuerier, Protocol):
+    def get_item(self, **kwargs: Any) -> Any: ...
 
 
 class ObjectWriter(Protocol):
@@ -230,11 +235,10 @@ def store_model(s3: ObjectWriter, bucket: str, program: str, model: ReplayModel)
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-replay")
-    parser.add_argument("--program", type=check_program_id, required=True)
+    parser.add_argument("--program", type=check_program_id)
     parser.add_argument("--as_of", type=date.fromisoformat, default=datetime.now(UTC).date())
     parser.add_argument("--state_table", required=True)
     parser.add_argument("--artifacts_bucket", required=True)
-    parser.add_argument("--organic_factor", type=float, default=ORGANIC_FACTOR)
     parser.add_argument("--catalog", default="s3tablescatalog")
     parser.add_argument("--catalog_id")
     parser.add_argument("--warehouse")
@@ -252,18 +256,32 @@ def fit_checked_model(spark: SparkSession, program: ReplayProgram) -> ReplayMode
     return model
 
 
-def run(argv: list[str], db: ItemQuerier, s3: ObjectWriter) -> int:
-    args = parse_args(argv)
-    stored = read_program(db, args.state_table, args.program, args.catalog)
+def read_replay(db: ConfigStore, table: str, program: str) -> float | None:
+    key = {"pk": {"S": f"PROGRAM#{program}"}, "sk": {"S": "EXECUTOR#ask"}}
+    item = db.get_item(TableName=table, Key=key, ConsistentRead=True).get("Item") or {}
+    replay = item.get("replay", {}).get("M", {})
+    if not replay.get("enabled", {}).get("BOOL"):
+        return None
+    return float(replay.get("organicFactor", {}).get("N") or ORGANIC_FACTOR)
+
+
+def replay_program(
+    spark: SparkSession, db: ConfigStore, s3: ObjectWriter, args: argparse.Namespace, pid: str
+) -> int:
+    factor = read_replay(db, args.state_table, pid)
+    if factor is None:
+        return 0
+    stored = read_program(db, args.state_table, pid, args.catalog)
     program = ReplayProgram(
-        stored.program,
-        stored.dataset,
-        stored.subject,
-        catalog=args.catalog,
-        organic_factor=args.organic_factor,
+        stored.program, stored.dataset, stored.subject, catalog=args.catalog, organic_factor=factor
     )
-    spark = build_session("ceap-replay", Catalog(args.catalog, args.catalog_id, args.warehouse))
     model = fit_checked_model(spark, program)
     store_model(s3, args.artifacts_bucket, program.program, model)
     results = replay_results(spark, program, model, args.as_of)
     return write_results(spark, results, program.table("results"))
+
+
+def run(argv: list[str], db: ConfigStore, s3: ObjectWriter) -> int:
+    args = parse_args(argv)
+    spark = build_session("ceap-replay", Catalog(args.catalog, args.catalog_id, args.warehouse))
+    return sum(replay_program(spark, db, s3, args, pid) for pid in pick_programs(spark, args))

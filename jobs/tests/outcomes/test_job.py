@@ -14,9 +14,11 @@ from ceap_jobs.outcomes.job import (
     measure_outcomes,
     read_program,
     run,
+    select_programs,
     write_outcomes,
 )
 from tests.outcomes.conftest import (
+    ACTION_SCHEMA,
     CHOSEN,
     RUN,
     SNAPSHOT_SCHEMA,
@@ -129,7 +131,9 @@ def test_read_program_takes_the_latest_version() -> None:
         read_program(FakeQuerier([]), "state", "x-1", "local")
 
 
-def test_run_skips_a_metric_without_a_measure(caplog: pytest.LogCaptureFixture) -> None:
+def test_run_skips_a_metric_without_a_measure(
+    spark: SparkSession, caplog: pytest.LogCaptureFixture
+) -> None:
     db = FakeQuerier([{"specYaml": {"S": "success: time_to_fix\n"}}])
     assert run(["--program", "fix-it", "--state_table", "state"], db) == 0
     assert "metric_not_supported" in caplog.text
@@ -174,3 +178,17 @@ def test_final_outcomes_do_not_change(
     second = collect_by_gap(measure_answered(*frames, AS_OF + timedelta(days=later)))
     for gap, row in first.items():
         assert not row["final"] or second[gap]["success"] == row["success"]
+
+
+def test_select_programs_keeps_live_runs_of_the_last_30_days(spark: SparkSession) -> None:
+    old = (
+        *build_action("a")[:1],
+        "old-one",
+        *build_action("a")[2:7],
+        datetime(2026, 10, 1),
+        None,
+        None,
+    )
+    dry = (*build_action("b")[:1], "dry-one", *build_action("b")[2:6], True, *build_action("b")[7:])
+    frame = spark.createDataFrame([build_action("c"), old, dry], ACTION_SCHEMA)
+    assert select_programs(frame, AS_OF) == ["review-request"]
