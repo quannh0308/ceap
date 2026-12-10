@@ -25,9 +25,9 @@ function Decision({ runId }: { runId: string }) {
   });
   const disabled = forbidden !== null || decide.isPending;
   return (
-    <div>
+    <div className="toolbar">
       <button disabled={disabled} onClick={() => decide.mutate('approve')}>Approve</button>
-      <button disabled={disabled} onClick={() => decide.mutate('reject')}>Reject</button>
+      <button className="secondary" disabled={disabled} onClick={() => decide.mutate('reject')}>Reject</button>
       {forbidden && <p role="alert">You cannot approve this run: {forbidden}</p>}
       {decide.isError && !forbidden && <p role="alert">{decide.error.message}</p>}
       {decide.data && <p role="status">Run is now {decide.data.status}</p>}
@@ -46,12 +46,12 @@ export function RunPage() {
       {run.isError && <p role="alert">{run.error.message}</p>}
       {r && (
         <>
-          <p>
-            {r.programId} version {r.programVersion}, {r.mode}: <strong>{r.status}</strong>
+          <p className="card">
+            {r.programId} version {r.programVersion}, {r.mode}: <strong className={`pill pill-${r.status}`}>{r.status}</strong>
           </p>
           {r.preview && <PreviewTotals preview={r.preview} />}
           {r.status === 'awaiting_approval' && <Decision runId={id} />}
-          <Link to={`/programs/${r.programId}/results`}>Results</Link>
+          <Link className="button secondary" to={`/programs/${r.programId}/results`}>Results</Link>
         </>
       )}
     </section>
