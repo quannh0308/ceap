@@ -1,0 +1,195 @@
+package readout
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"regexp"
+	"strconv"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/program"
+)
+
+const (
+	MinArmOutcomes     = 30
+	MaxWindowDays      = 365
+	DefaultWindowDays  = 28
+	StatusOK           = "ok"
+	StatusInsufficient = "insufficient_data"
+	WarnHoldoutDrift   = "holdout_drift"
+	driftSubjects      = 100_000
+	driftTolerance     = 0.01
+	z95                = 1.96
+	dayLayout          = "2006-01-02"
+	armTreated         = "treated"
+	armHoldout         = "holdout"
+	kindAsk            = "ask"
+	kindAutoFill       = "auto_fill"
+	filter             = `program = ? AND run_day BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)`
+	armsSQL            = `SELECT arm, count(*), count_if(success), bool_or(replayed) FROM outcomes WHERE ` + filter + ` AND final%s GROUP BY arm`
+	kindsSQL           = `SELECT kind, count(*), count_if(success) FROM outcomes WHERE ` + filter + ` AND final AND arm = 'treated' AND status = 'executed'%s GROUP BY kind`
+	subjectsSQL        = `SELECT arm, count(DISTINCT subject) FROM outcomes WHERE ` + filter + `%s GROUP BY arm`
+	budgetSQL          = `SELECT count_if(status = 'executed'), count_if(status = 'deferred') FROM actions WHERE program = ? AND NOT dry_run AND kind = 'ask' AND CAST(chosen_at AS DATE) BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)`
+	versionFilter      = ` AND program_version = ?`
+)
+
+var (
+	ErrInvalidWindow = errors.New("invalid_window")
+	ErrBadRow        = errors.New("bad readout row")
+	programPattern   = regexp.MustCompile(`^[a-z][a-z0-9-]{2,39}$`)
+)
+
+type Row []string
+
+type QueryRunner interface {
+	RunQuery(ctx context.Context, sql string, params []string) ([]Row, error)
+}
+
+type Window struct {
+	From, To string
+	Version  int
+}
+
+type Extras struct {
+	Masked        []chooser.MaskedCheck
+	OrganicFactor float64
+	ReplayAUC     *float64
+}
+
+type ArmStats struct {
+	Outcomes, Successes int
+	Rate                float64
+}
+
+type Lift struct {
+	Abs  float64
+	CI95 [2]float64
+}
+
+type KindStats struct {
+	Kind           string
+	Executed       int
+	SuccessRate    float64
+	AnswersPer1000 *float64
+}
+
+type Autofill struct {
+	MaskedAccuracy, ExpectedCorrectRate float64
+	Checked                             int
+}
+
+type BudgetUse struct {
+	Key            string
+	Used, Deferred int
+}
+
+type HoldoutShare struct {
+	Target, Actual float64
+}
+
+type Readout struct {
+	ProgramID, Metric, Status string
+	Window                    Window
+	Arms                      map[string]ArmStats
+	Lift                      *Lift
+	Kinds                     []KindStats
+	Autofill                  *Autofill
+	Budget                    []BudgetUse
+	HoldoutShare              HoldoutShare
+	Replayed                  bool
+	ReplayAUC, OrganicFactor  *float64
+	Warnings                  []string
+}
+
+func ResolveWindow(from, to string, version int, today time.Time) (Window, error) {
+	end, start := today.UTC(), today.UTC().AddDate(0, 0, -DefaultWindowDays)
+	var err error
+	if to != "" {
+		if end, err = time.Parse(dayLayout, to); err != nil {
+			return Window{}, fmt.Errorf("to %q: %w", to, ErrInvalidWindow)
+		}
+	}
+	if from != "" {
+		if start, err = time.Parse(dayLayout, from); err != nil {
+			return Window{}, fmt.Errorf("from %q: %w", from, ErrInvalidWindow)
+		}
+	}
+	if start.After(end) || end.Sub(start) > MaxWindowDays*24*time.Hour {
+		return Window{}, fmt.Errorf("from %s to %s: %w", start.Format(dayLayout), end.Format(dayLayout), ErrInvalidWindow)
+	}
+	return Window{From: start.Format(dayLayout), To: end.Format(dayLayout), Version: version}, nil
+}
+
+func buildParams(programID string, w Window) (params []string, extra string, err error) {
+	if !programPattern.MatchString(programID) {
+		return nil, "", fmt.Errorf("program %q: %w", programID, ErrInvalidWindow)
+	}
+	params = []string{quote(programID), quote(w.From), quote(w.To)}
+	if w.Version > 0 {
+		return append(params, strconv.Itoa(w.Version)), versionFilter, nil
+	}
+	return params, "", nil
+}
+
+func quote(v string) string { return "'" + v + "'" }
+
+func computeLift(t, h ArmStats) (Lift, bool) {
+	if t.Outcomes < MinArmOutcomes || h.Outcomes < MinArmOutcomes {
+		return Lift{}, false
+	}
+	d := t.Rate - h.Rate
+	se := math.Sqrt(t.Rate*(1-t.Rate)/float64(t.Outcomes) + h.Rate*(1-h.Rate)/float64(h.Outcomes))
+	return Lift{Abs: round(d), CI95: [2]float64{round(d - z95*se), round(d + z95*se)}}, true
+}
+
+func checkHoldoutShare(target float64, treated, holdout int) []string {
+	total := treated + holdout
+	if total < driftSubjects {
+		return nil
+	}
+	if math.Abs(float64(holdout)/float64(total)-target) > driftTolerance {
+		return []string{WarnHoldoutDrift}
+	}
+	return nil
+}
+
+func round(v float64) float64 { return math.Round(v*1000) / 1000 }
+
+func rate(k, n int) float64 {
+	if n == 0 {
+		return 0
+	}
+	return round(float64(k) / float64(n))
+}
+
+func BuildReadout(ctx context.Context, q QueryRunner, p program.Spec, w Window, x Extras) (Readout, error) {
+	params, extra, err := buildParams(p.Program, w)
+	if err != nil {
+		return Readout{}, err
+	}
+	r := Readout{ProgramID: p.Program, Metric: p.Success, Window: w, Status: StatusInsufficient, Warnings: []string{}}
+	if err := readArms(ctx, q, params, extra, &r); err != nil {
+		return Readout{}, err
+	}
+	if r.Kinds, err = readKinds(ctx, q, params, extra); err != nil {
+		return Readout{}, err
+	}
+	if err := readShare(ctx, q, params, extra, p.Holdout, &r); err != nil {
+		return Readout{}, err
+	}
+	if r.Budget, err = readBudget(ctx, q, params[:3], p); err != nil {
+		return Readout{}, err
+	}
+	if lift, ok := computeLift(r.Arms[armTreated], r.Arms[armHoldout]); ok {
+		r.Lift, r.Status = &lift, StatusOK
+	}
+	r.Autofill = buildAutofill(p, x.Masked, r.Arms[armTreated], r.Kinds)
+	if r.Replayed {
+		factor := x.OrganicFactor
+		r.ReplayAUC, r.OrganicFactor = x.ReplayAUC, &factor
+	}
+	return r, nil
+}
