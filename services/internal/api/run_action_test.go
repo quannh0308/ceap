@@ -17,7 +17,7 @@ func TestGetRunActionReportsAMissingAction(t *testing.T) {
 	if !errors.Is(err, store.ErrActionNotFound) {
 		t.Fatalf("error = %v", err)
 	}
-	status, body := mapError(err)
+	status, body := MapError(err)
 	if status != http.StatusNotFound || body.Code != "action_not_found" {
 		t.Fatalf("got %d %s", status, body.Code)
 	}

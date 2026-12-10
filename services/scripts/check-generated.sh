@@ -14,5 +14,10 @@ for dir in internal/api/gen internal/client/gen; do
     status=1
   fi
 done
+go run ./internal/mcp/gen "$spec" "$tmp/tools_gen.go"
+if ! diff -q "$tmp/tools_gen.go" internal/mcp/tools_gen.go >/dev/null; then
+  echo "internal/mcp/tools_gen.go is stale: run make generate"
+  status=1
+fi
 [ "$status" -eq 0 ] && echo "generated code matches api/openapi.yaml"
 exit "$status"

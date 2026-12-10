@@ -86,7 +86,7 @@ func mapAskError(err error, body gen.Error) (int, gen.Error, bool) {
 	return 0, body, false
 }
 
-func mapError(err error) (int, gen.Error) {
+func MapError(err error) (int, gen.Error) {
 	body := gen.Error{Message: err.Error(), Details: []any{}}
 	for _, mapper := range []func(error, gen.Error) (int, gen.Error, bool){mapProgramError, mapRunError, mapAskError, mapResultError} {
 		if status, out, ok := mapper(err, body); ok {
@@ -123,7 +123,7 @@ func mapError(err error) (int, gen.Error) {
 }
 
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
-	status, body := mapError(err)
+	status, body := MapError(err)
 	if status >= http.StatusInternalServerError {
 		slog.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "status", status, "error", err)
 	}
