@@ -15,3 +15,4 @@ services/coverage.out
 infra/coverage/
 *.js.map
 data/raw/
+/services/api
