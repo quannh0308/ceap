@@ -1,35 +1,72 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAppConfig } from '../api/context';
 import { useSession } from '../auth/session';
+import { findStage, STAGES } from '../lib/stages';
 
 const LINKS: [string, string][] = [
-  ['/', 'Deploy'],
   ['/datasets', 'Data'],
   ['/programs', 'Programs'],
   ['/tokens', 'Agent tokens'],
 ];
 
-export function Layout() {
+function TopBar() {
   const config = useAppConfig();
   const { idToken, signOut } = useSession();
   return (
-    <div>
+    <header className="topbar">
+      <Link to="/" className="brand">CEAP</Link>
       {config.demo && (
         <p role="status" className="demo-banner">
           Demo data
         </p>
       )}
-      <nav aria-label="Stages">
+      <nav aria-label="Main" className="topnav">
         {LINKS.map(([to, label]) => (
-          <NavLink key={to} to={to} end={to === '/'}>
+          <NavLink key={to} to={to}>
             {label}
           </NavLink>
         ))}
-        {idToken && !config.demo && <button onClick={signOut}>Sign out</button>}
       </nav>
-      <main>
-        <Outlet />
-      </main>
+      {idToken && !config.demo && <button className="secondary" onClick={signOut}>Sign out</button>}
+    </header>
+  );
+}
+
+function stepState(stage: number, current: number | null): string {
+  if (current === null || stage > current) return 'todo';
+  return stage === current ? 'current' : 'done';
+}
+
+function Stepper() {
+  const current = findStage(useLocation().pathname);
+  return (
+    <aside className="sidebar">
+      <ol aria-label="Onboarding stages" className="stepper">
+        {STAGES.map((name, i) => {
+          const stage = i + 1;
+          const state = stepState(stage, current);
+          return (
+            <li key={name} className={`step step-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+              <span className="step-number" aria-hidden="true">{stage}</span>
+              {name}
+            </li>
+          );
+        })}
+      </ol>
+    </aside>
+  );
+}
+
+export function Layout() {
+  return (
+    <div className="app">
+      <TopBar />
+      <div className="body">
+        <Stepper />
+        <main className="content">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
