@@ -1,6 +1,6 @@
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { ACTIONS_COLUMNS, GAPS_COLUMNS } from '../lib/lake-tables';
+import { ACTIONS_COLUMNS, GAPS_COLUMNS, RESULTS_COLUMNS } from '../lib/lake-tables';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
 
 const template = Template.fromStack(buildStacks(new App()).data);
@@ -13,6 +13,7 @@ function findTable(name: string): Record<string, unknown> {
 test.each([
   ['gaps', GAPS_COLUMNS.length, [['program', 'identity'], ['run_day', 'identity']]],
   ['actions', ACTIONS_COLUMNS.length, [['program', 'identity'], ['chosen_at', 'day']]],
+  ['results', RESULTS_COLUMNS.length, [['program', 'identity'], ['captured_at', 'day']]],
 ])('the %s table is Iceberg in the ceap namespace with its partitions', (name, width, parts) => {
   const props = findTable(name) as {
     Namespace: string;
@@ -33,28 +34,33 @@ test('the gaps table keeps the eligibility and the reason', () => {
   expect(names).toEqual(expect.arrayContaining(['eligible:boolean', 'excluded_reason:string', 'run_day:date', 'found_at:timestamp']));
 });
 
-test('the actions stream delivers into the actions Iceberg table with the stage key', () => {
+test('the results table holds the fill, its source and its confidence', () => {
+  const names = RESULTS_COLUMNS.map(([name, type]) => `${name}:${type}`);
+  expect(names).toEqual(expect.arrayContaining(['result_id:string', 'value:string', 'source:string', 'confidence:double', 'captured_at:timestamp']));
+});
+
+test.each(['actions', 'results'])('the %s stream delivers into its Iceberg table with the stage key', (table) => {
   template.hasResourceProperties('AWS::KinesisFirehose::DeliveryStream', {
-    DeliveryStreamName: 'ceap-test-actions',
+    DeliveryStreamName: `ceap-test-${table}`,
     DeliveryStreamType: 'DirectPut',
     DeliveryStreamEncryptionConfigurationInput: { KeyType: 'CUSTOMER_MANAGED_CMK', KeyARN: Match.anyValue() },
     IcebergDestinationConfiguration: Match.objectLike({
       CatalogConfiguration: { CatalogArn: 'arn:aws:glue:eu-west-1:123456789012:catalog/s3tablescatalog/ceap-test-tables' },
-      DestinationTableConfigurationList: [{ DestinationDatabaseName: 'ceap', DestinationTableName: 'actions' }],
+      DestinationTableConfigurationList: [{ DestinationDatabaseName: 'ceap', DestinationTableName: table }],
       s3BackupMode: 'FailedDataOnly',
-      S3Configuration: Match.objectLike({ ErrorOutputPrefix: 'firehose/actions-errors/' }),
+      S3Configuration: Match.objectLike({ ErrorOutputPrefix: `firehose/${table}-errors/` }),
     }),
   });
 });
 
-test('the stream role writes only failed records under the error prefix', () => {
-  const roles = template.findResources('AWS::IAM::Role', { Properties: { RoleName: 'ceap-test-actions-firehose-eu-west-1' } });
+test.each(['actions', 'results'])('the %s stream role writes only failed records under its error prefix', (table) => {
+  const roles = template.findResources('AWS::IAM::Role', { Properties: { RoleName: `ceap-test-${table}-firehose-eu-west-1` } });
   const roleId = Object.keys(roles)[0];
   const statements = Object.values(template.findResources('AWS::IAM::Policy'))
     .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
     .flatMap((p) => p.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[]);
   const put = statements.find((s) => [s.Action].flat().includes('s3:PutObject'));
-  expect(JSON.stringify(put?.Resource)).toContain('/firehose/actions-errors/*');
+  expect(JSON.stringify(put?.Resource)).toContain(`/firehose/${table}-errors/*`);
 });
 
 test('the data stack with the lake tables passes cdk-nag', () => {

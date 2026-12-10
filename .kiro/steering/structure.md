@@ -72,6 +72,7 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | Fix attempt | `FIX#<program>#<subject>` | `ATTEMPT#<n>` |
 | Agent token | `TOKEN#<id>` | `TOKEN` |
 | Run | `PROGRAM#<id>` | `RUN#<runId>` |
+| Run lock (one active run per version, mode and day) | `PROGRAM#<id>` | `ACTIVE#<mode>#<version>#<runDay>` |
 | Action | `RUN#<runId>` | `ACTION#<actionId>` |
 | Budget use | `BUDGET#<program or shared>#<key>` | `DAY#<yyyy-mm-dd>` |
 | Model | `MODEL#<name>` | `VERSION#<n>` |
