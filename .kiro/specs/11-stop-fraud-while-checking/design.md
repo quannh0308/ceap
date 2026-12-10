@@ -215,7 +215,11 @@ follow milestone 7; only the fields above are new.
   calls never release a hold without a result; admitted asks never exceed
   the cap and keep priority order.
 - **Parity:** a Python test writes a golden file of scores for the PaySim
-  fixture with `xgboost`; the Go test reads it and compares.
+  fixture (`fixtures/fraud_scores.json`) from the fixture model
+  `fixtures/fraud_model.json`, with `ceap_jobs.train.trees`, a pure-Python
+  reader of the XGBoost JSON trees; the Go test reads it and compares.
+  `ceap_jobs.train.trees.export_trees` writes a trained booster in that
+  JSON format, so a real `fraud-risk` artifact uses the same reader.
 - **Python unit:** `gaps.sql` on the PaySim fixture with `local[2]`, and the
   readout loss and friction query.
 - **CDK assertions:** the scorer Lambda (arm64, 512 MB, read access only to

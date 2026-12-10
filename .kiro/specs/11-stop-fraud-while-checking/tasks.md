@@ -16,11 +16,14 @@ and the loss readout. Each task is one commit with its tests.
   - [x] 1.3 Table tests for valid and invalid hold settings
   - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-- [ ] 2. Add the tree scorer to `internal/model`
-  - [ ] 2.1 Add `LoadEnsemble` for the XGBoost JSON format and `Predict`
-  - [ ] 2.2 Unit tests on a two-tree model
-  - [ ] 2.3 Add a Python test that writes a golden score file for the
-    PaySim fixture, and a Go parity test that reads it
+- [x] 2. Add the tree scorer to `internal/model`
+  - [x] 2.1 Add `LoadEnsemble` for the XGBoost JSON format and `Predict`
+  - [x] 2.2 Unit tests on a two-tree model
+  - [x] 2.3 Add a Python test that writes a golden score file for the
+    PaySim fixture, and a Go parity test that reads it. The Python side
+    is `ceap_jobs.train.trees`, a pure-Python reader of the same XGBoost
+    JSON trees (the jobs image has no `xgboost`); `export_trees` turns a
+    trained booster into that JSON
   - _Requirements: 2.2, 2.4, 8.3_
 
 - [ ] 3. Add the Hold executor
