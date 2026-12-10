@@ -32,7 +32,7 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
   - [x] 3.3 Handler tests with a fake store
   - _Requirements: 2.2, 3.4, 6.4_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [ ] 5. Build the data pages
   - [ ] 5.1 Add the dataset list and upload pages with status polling
