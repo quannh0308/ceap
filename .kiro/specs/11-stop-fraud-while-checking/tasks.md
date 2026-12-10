@@ -37,12 +37,12 @@ and the loss readout. Each task is one commit with its tests.
 
 - [x] 4. Checkpoint: make check green
 
-- [ ] 5. Add priority rules and the hold budget to `internal/arbiter`
-  - [ ] 5.1 Add `orderAsks` and `admitAsk` with drop of the lowest-priority
+- [x] 5. Add priority rules and the hold budget to `internal/arbiter`
+  - [x] 5.1 Add `orderAsks` and `admitAsk` with drop of the lowest-priority
     unsent ask
-  - [ ] 5.2 Add `holdKey` on `BUDGET#<program>#holds` through
+  - [x] 5.2 Add `holdKey` on `BUDGET#<program>#holds` through
     `BudgetStore.Reserve`
-  - [ ] 5.3 Table tests; `rapid` property test that admitted asks never
+  - [x] 5.3 Table tests; `rapid` property test that admitted asks never
     exceed the cap and keep priority order
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
 

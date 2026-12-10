@@ -119,7 +119,9 @@ func holdKey(p program.Program) BudgetKey
 
 Holds reserve `BUDGET#<program>#holds` through the milestone 7
 `BudgetStore.Reserve`. `admitAsk` returns the lowest-priority unsent ask it
-drops, if any, and that ask moves to `deferred`.
+drops, if any, and that ask moves to `deferred` with reason `preempted`
+through the new `BudgetStore.Preempt`, which gives back its budget in the
+same transaction. `holdKey` takes the program `Spec`.
 
 ### `services/internal/result`
 

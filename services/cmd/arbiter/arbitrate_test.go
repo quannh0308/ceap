@@ -102,6 +102,10 @@ func (c *countingBudgets) Reserve(_ context.Context, r arbiter.Reservation) (arb
 	return arbiter.Outcome{OK: true}, nil
 }
 
+func (c *countingBudgets) Preempt(context.Context, string, []arbiter.BudgetKey, store.Action) (bool, error) {
+	return false, nil
+}
+
 func (c *countingBudgets) Defer(_ context.Context, a store.Action) (arbiter.Outcome, error) {
 	c.stored[a.ActionID] = a
 	return arbiter.Outcome{OK: true}, nil

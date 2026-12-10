@@ -133,3 +133,45 @@ func (d *DynamoBudgets) readExisting(ctx context.Context, a store.Action) (Outco
 	}
 	return Outcome{Exists: true, Status: stored.Status}, nil
 }
+
+func (d *DynamoBudgets) buildDecrement(k BudgetKey, day string) types.TransactWriteItem {
+	return types.TransactWriteItem{Update: &types.Update{
+		TableName: aws.String(d.table),
+		Key: map[string]types.AttributeValue{
+			"pk": &types.AttributeValueMemberS{Value: k.PK}, "sk": &types.AttributeValueMemberS{Value: "DAY#" + day},
+		},
+		UpdateExpression:          aws.String("ADD #used :minus"),
+		ConditionExpression:       aws.String("#used > :zero"),
+		ExpressionAttributeNames:  map[string]string{"#used": "used"},
+		ExpressionAttributeValues: map[string]types.AttributeValue{":minus": &types.AttributeValueMemberN{Value: "-1"}, ":zero": &types.AttributeValueMemberN{Value: "0"}},
+	}}
+}
+
+func (d *DynamoBudgets) Preempt(ctx context.Context, day string, keys []BudgetKey, a store.Action) (bool, error) {
+	writes := make([]types.TransactWriteItem, 0, len(keys)+1)
+	for _, k := range keys {
+		writes = append(writes, d.buildDecrement(k, day))
+	}
+	writes = append(writes, types.TransactWriteItem{Update: &types.Update{
+		TableName: aws.String(d.table),
+		Key: map[string]types.AttributeValue{
+			"pk": &types.AttributeValueMemberS{Value: store.RunKey(a.RunID)}, "sk": &types.AttributeValueMemberS{Value: store.ActionKey(a.ActionID)},
+		},
+		UpdateExpression:         aws.String("SET #s = :to, reason = :r"),
+		ConditionExpression:      aws.String("#s = :from"),
+		ExpressionAttributeNames: map[string]string{"#s": "status"},
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":to": &types.AttributeValueMemberS{Value: store.StatusDeferred}, ":from": &types.AttributeValueMemberS{Value: store.StatusAllowed},
+			":r": &types.AttributeValueMemberS{Value: ReasonPreempted},
+		},
+	}})
+	_, err := d.client.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: writes})
+	var cancelled *types.TransactionCanceledException
+	if errors.As(err, &cancelled) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("drop action %s: %w", a.ActionID, err)
+	}
+	return true, nil
+}
