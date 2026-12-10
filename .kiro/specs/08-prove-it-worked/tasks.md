@@ -16,12 +16,12 @@ with the Gate A smoke scenario for catalog fill and review request.
     the stable-arm property
   - _Requirements: 1.1, 1.2, 7.2_
 
-- [ ] 2. Keep held-out gaps out of the live path
-  - [ ] 2.1 Call `SplitArms` in the arbiter `choose` handler for live runs
+- [x] 2. Keep held-out gaps out of the live path
+  - [x] 2.1 Call `SplitArms` in the arbiter `choose` handler for live runs
     and write `held_out` rows with arm `holdout` to `actions`
-  - [ ] 2.2 Write arm `treated` on all other live rows and add `treated` and
+  - [x] 2.2 Write arm `treated` on all other live rows and add `treated` and
     `holdout` counts to `ActionsChosen`
-  - [ ] 2.3 Property test "no budget use and no send for held-out gaps" with
+  - [x] 2.3 Property test "no budget use and no send for held-out gaps" with
     fake budget and executor stores
   - _Requirements: 1.3, 1.4, 1.5, 7.3_
 

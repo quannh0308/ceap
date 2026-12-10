@@ -86,6 +86,7 @@ type Proposal struct {
 	GapID, Subject, Field, Kind, Note, Value, Source string
 	Confidence                                       *float64
 	Choice                                           *Choice
+	Arm                                              Arm
 }
 
 func expectedValue(a program.Action, est Estimate, estimated bool) (pSuccess, ev float64) {
@@ -162,6 +163,14 @@ func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []G
 		out[i] = buildProposal(g, ChooseAction(options), estimates)
 	}
 	return out, nil
+}
+
+func HoldOut(gaps []Gap) []Proposal {
+	out := make([]Proposal, len(gaps))
+	for i, g := range gaps {
+		out[i] = Proposal{GapID: g.GapID, Subject: g.Subject, Field: g.Field, Kind: KindNone, Arm: ArmHoldout}
+	}
+	return out
 }
 
 func rankGaps(gaps []Gap) []Gap {

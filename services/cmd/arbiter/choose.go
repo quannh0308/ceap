@@ -78,6 +78,8 @@ type actionsChosen struct {
 	Mode           string         `json:"mode"`
 	RunDay         string         `json:"runDay"`
 	Proposed       map[string]int `json:"proposed"`
+	Treated        *int           `json:"treated,omitempty"`
+	Holdout        *int           `json:"holdout,omitempty"`
 }
 
 func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (chooseOutput, error) {
@@ -96,11 +98,12 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 	}
 	fill := deps.newAutofill()
 	estimators := map[string]chooser.Estimator{"auto_fill": fill}
-	if input.Proposals, err = chooser.ProposeActions(ctx, run, spec, input.Eligible, estimators, enabled); err != nil {
+	held, err := proposeArms(ctx, run, spec, &input, estimators, enabled)
+	if err != nil {
 		return chooseOutput{}, err
 	}
 	input.Autofill = fill.Summarize(input.Proposals)
-	if err := writeProposals(ctx, deps, run, input.Proposals); err != nil {
+	if err := writeProposals(ctx, deps, run, input.Proposals, held); err != nil {
 		return chooseOutput{}, err
 	}
 	if err := publishGapsFound(ctx, deps.events, run, input.Counts); err != nil {
@@ -110,11 +113,31 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 	if err := deps.runs.UpdateRunStatus(ctx, run.RunID, store.StatusRunning, &preview, "", ""); err != nil {
 		return chooseOutput{}, fmt.Errorf("store the preview of run %s: %w", run.RunID, err)
 	}
-	event := actionsChosen{run.RunID, run.ProgramID, run.ProgramVersion, run.Mode, run.RunDay, preview.Proposed}
+	event := buildActionsChosen(run, preview.Proposed, len(input.Proposals), len(held))
 	if err := deps.events.Publish(ctx, "ActionsChosen", event); err != nil {
 		return chooseOutput{}, err
 	}
 	return chooseOutput{RunID: run.RunID, Mode: run.Mode, Proposed: preview.Proposed}, nil
+}
+
+func proposeArms(ctx context.Context, run chooser.RunRef, spec program.Spec, input *chooser.PreviewInput, est map[string]chooser.Estimator, enabled chooser.ExecutorSet) ([]chooser.Proposal, error) {
+	treated, holdout := input.Eligible, []chooser.Gap(nil)
+	if run.Mode == store.ModeLive {
+		treated, holdout = chooser.SplitArms(run.ProgramID, spec.Holdout, input.Eligible)
+	}
+	var err error
+	if input.Proposals, err = chooser.ProposeActions(ctx, run, spec, treated, est, enabled); err != nil {
+		return nil, err
+	}
+	return chooser.HoldOut(holdout), nil
+}
+
+func buildActionsChosen(run chooser.RunRef, proposed map[string]int, treated, holdout int) actionsChosen {
+	e := actionsChosen{run.RunID, run.ProgramID, run.ProgramVersion, run.Mode, run.RunDay, proposed, nil, nil}
+	if run.Mode == store.ModeLive {
+		e.Treated, e.Holdout = &treated, &holdout
+	}
+	return e
 }
 
 type gapsFound struct {
@@ -130,12 +153,12 @@ func publishGapsFound(ctx context.Context, events publisher, run chooser.RunRef,
 	return events.Publish(ctx, "GapsFound", gapsFound{run.RunID, run.ProgramID, run.Mode, c.Gaps, c.Subjects, c.NotEligible})
 }
 
-func writeProposals(ctx context.Context, deps chooseDeps, run chooser.RunRef, props []chooser.Proposal) error {
+func writeProposals(ctx context.Context, deps chooseDeps, run chooser.RunRef, props, held []chooser.Proposal) error {
 	if run.Mode != store.ModeLive {
 		return deps.writer.WriteProposals(ctx, run, props, deps.now())
 	}
 	byKind := map[string][]chooser.Proposal{}
-	var skipped []chooser.Proposal
+	skipped := held
 	for i := range props {
 		p := &props[i]
 		if !program.HasExecutor(p.Kind) {

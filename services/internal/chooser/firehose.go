@@ -17,6 +17,7 @@ const (
 	FirehoseRetries   = 3
 	StatusProposed    = "proposed"
 	StatusSkipped     = "skipped_no_executor"
+	StatusHeldOut     = "held_out"
 	ModeLive          = "live"
 	firehoseTimestamp = "2006-01-02T15:04:05.000Z"
 	retryBackoff      = 200 * time.Millisecond
@@ -51,6 +52,7 @@ type ActionRecord struct {
 	Cost       *float64 `json:"cost"`
 	EV         *float64 `json:"ev"`
 	PersonKey  *string  `json:"person_key"`
+	Arm        *string  `json:"arm"`
 }
 
 func NewProposalWriter(client FirehoseAPI, stream string, sleep func(context.Context, time.Duration) error) *ProposalWriter {
@@ -93,7 +95,10 @@ func BuildActionRecord(run RunRef, p Proposal, chosenAt time.Time) ActionRecord 
 		Status: StatusProposed, Confidence: p.Confidence, DryRun: run.Mode != ModeLive, ChosenAt: FormatTimestamp(chosenAt),
 	}
 	if !rec.DryRun {
-		rec.Status = StatusSkipped
+		rec.Status, rec.Arm = StatusSkipped, aws.String(string(ArmTreated))
+	}
+	if !rec.DryRun && p.Arm == ArmHoldout {
+		rec.Status, rec.Arm = StatusHeldOut, aws.String(string(ArmHoldout))
 	}
 	if p.Note != "" {
 		rec.Note = aws.String(p.Note)

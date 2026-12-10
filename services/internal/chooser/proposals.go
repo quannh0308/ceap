@@ -38,6 +38,7 @@ type proposalLine struct {
 	Source     string   `json:"source,omitempty"`
 	Confidence *float64 `json:"confidence"`
 	Choice     *Choice  `json:"choice,omitempty"`
+	Arm        Arm      `json:"arm,omitempty"`
 }
 
 func NewProposalFiles(client ObjectAPI, bucket string) *ProposalFiles {

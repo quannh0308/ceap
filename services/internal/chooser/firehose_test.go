@@ -70,7 +70,7 @@ func TestWriteProposalsSendsBatchesOf500(t *testing.T) {
 	want := map[string]any{
 		"run_id": testRun.RunID, "program": "catalog-fill", "gap_id": "g0000", "subject": "s", "kind": "auto_fill",
 		"note": "executor_missing", "status": "proposed", "action_id": nil, "confidence": nil, "dry_run": true,
-		"chosen_at": "2026-12-09T10:03:12.000Z", "executed_at": nil, "p_success": nil, "cost": nil, "ev": nil, "person_key": nil,
+		"chosen_at": "2026-12-09T10:03:12.000Z", "executed_at": nil, "p_success": nil, "cost": nil, "ev": nil, "person_key": nil, "arm": nil,
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("record (-want +got):\n%s", diff)
@@ -163,5 +163,27 @@ func TestBuildActionRecordCarriesTheChosenValue(t *testing.T) {
 	p.Choice.Index = -1
 	if rec := BuildActionRecord(testRun, p, time.Unix(0, 0)); rec.EV != nil {
 		t.Fatalf("a gap with kind none has no value: %+v", rec)
+	}
+}
+
+func TestBuildActionRecordWritesTheArmOfLiveRuns(t *testing.T) {
+	live := testRun
+	live.Mode = ModeLive
+	cases := []struct {
+		name       string
+		arm        Arm
+		wantStatus string
+		wantArm    string
+	}{
+		{"treated", "", StatusSkipped, "treated"},
+		{"holdout", ArmHoldout, StatusHeldOut, "holdout"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := BuildActionRecord(live, Proposal{GapID: "g", Kind: KindNone, Arm: tc.arm}, time.Unix(0, 0))
+			if rec.Status != tc.wantStatus || rec.Arm == nil || *rec.Arm != tc.wantArm {
+				t.Fatalf("record %+v", rec)
+			}
+		})
 	}
 }

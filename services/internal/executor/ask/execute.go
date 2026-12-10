@@ -314,10 +314,10 @@ const eventBatchSize = 100
 
 func buildRecord(a *store.Action) chooser.ActionRecord {
 	at := chooser.FormatTimestamp(a.ExecutedAt)
-	id := a.ActionID
+	id, arm := a.ActionID, string(chooser.ArmTreated)
 	rec := chooser.ActionRecord{
 		RunID: a.RunID, Program: a.ProgramID, GapID: a.GapID, Subject: a.Subject, Kind: a.Kind, Status: a.Status,
-		ActionID: &id, ChosenAt: at, ExecutedAt: &at, PSuccess: &a.PSuccess, Cost: &a.Cost, EV: &a.EV, PersonKey: &a.PersonKey,
+		ActionID: &id, ChosenAt: at, ExecutedAt: &at, PSuccess: &a.PSuccess, Cost: &a.Cost, EV: &a.EV, PersonKey: &a.PersonKey, Arm: &arm,
 	}
 	if a.Reason != "" {
 		reason := a.Reason
