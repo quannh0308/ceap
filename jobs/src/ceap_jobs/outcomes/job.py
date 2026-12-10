@@ -3,7 +3,7 @@ import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol
 
 import yaml
@@ -17,6 +17,7 @@ from ceap_jobs.session import Catalog, build_session
 NAMESPACE = "ceap"
 ANSWER_DAYS = 14
 DESCRIPTION_DAYS = 7
+LIVE_DAYS = 30
 ANSWER_KIND = "ask"
 FILL_KIND = "auto_fill"
 REPLAY_SOURCE = "replay"
@@ -238,7 +239,7 @@ def read_program(db: ItemQuerier, table: str, program: str, catalog: str) -> Out
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-outcomes")
-    parser.add_argument("--program", type=check_program_id, required=True)
+    parser.add_argument("--program", type=check_program_id)
     parser.add_argument("--as_of", type=date.fromisoformat, default=datetime.now(UTC).date())
     parser.add_argument("--state_table", required=True)
     parser.add_argument("--catalog", default="s3tablescatalog")
@@ -248,12 +249,30 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
-def run(argv: list[str], db: ItemQuerier) -> int:
-    args = parse_args(argv)
-    program = read_program(db, args.state_table, args.program, args.catalog)
+def select_programs(actions: DataFrame, as_of: date, days: int = LIVE_DAYS) -> list[str]:
+    since = sf.lit(as_of - timedelta(days=days)).cast("date")
+    live = actions.where(~sf.col("dry_run") & (sf.to_date("chosen_at") >= since))
+    return [r["program"] for r in live.select("program").distinct().orderBy("program").collect()]
+
+
+def pick_programs(spark: SparkSession, args: argparse.Namespace) -> list[str]:
+    if args.program:
+        return [args.program]
+    return select_programs(spark.table(f"{args.catalog}.{NAMESPACE}.actions"), args.as_of)
+
+
+def measure_program(
+    spark: SparkSession, db: ItemQuerier, args: argparse.Namespace, pid: str
+) -> int:
+    program = read_program(db, args.state_table, pid, args.catalog)
     if program.success not in METRICS:
         log.warning(json.dumps({"event": "metric_not_supported", "metric": program.success}))
         return 0
-    spark = build_session("ceap-outcomes", Catalog(args.catalog, args.catalog_id, args.warehouse))
     outcomes = measure_outcomes(spark, program, args.as_of)
     return write_outcomes(spark, outcomes, program.table("outcomes"))
+
+
+def run(argv: list[str], db: ItemQuerier) -> int:
+    args = parse_args(argv)
+    spark = build_session("ceap-outcomes", Catalog(args.catalog, args.catalog_id, args.warehouse))
+    return sum(measure_program(spark, db, args, pid) for pid in pick_programs(spark, args))

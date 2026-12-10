@@ -65,11 +65,11 @@ function collectStatements(template: Template, roleName: string): { Action: stri
     .flatMap((p) => p.Properties.PolicyDocument.Statement);
 }
 
-test('the Glue role reads only uploads/ from the landing bucket and writes only ingest/ summaries', () => {
+test('the Glue role reads only uploads/ from the landing bucket and writes only ingest/ summaries and replay models', () => {
   const statements = collectStatements(data, 'ceap-test-glue-eu-west-1');
   const s3Writes = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('s3:Put')));
   const landingReads = statements.filter((s) => [s.Action].flat().includes('s3:GetObject') && JSON.stringify(s.Resource).includes('landing'));
-  expect(s3Writes.map((s) => JSON.stringify(s.Resource))).toEqual([expect.stringContaining('/ingest/*')]);
+  expect(s3Writes.map((s) => JSON.stringify(s.Resource))).toEqual([expect.stringContaining('/ingest/*'), expect.stringContaining('/replay/*')]);
   expect(landingReads.map((s) => JSON.stringify(s.Resource))).toEqual([expect.stringContaining('/uploads/*')]);
   const tables = statements.find((s) => s.Action === 's3tables:*');
   expect(JSON.stringify(tables?.Resource)).toContain('/table/*');
@@ -167,7 +167,7 @@ test('the gaps Glue job reads the state table and sends to the stage bus', () =>
     DefaultArguments: Match.objectLike({ '--state_table': 'ceap-test-state', '--bus_name': 'ceap-test' }),
   });
   const statements = collectStatements(data, 'ceap-test-glue-eu-west-1');
-  const read = statements.find((s) => s.Action === 'dynamodb:GetItem');
+  const read = statements.find((s) => [s.Action].flat().includes('dynamodb:GetItem'));
   expect(read?.Resource).toBe('arn:aws:dynamodb:eu-west-1:123456789012:table/ceap-test-state');
   const send = statements.find((s) => s.Action === 'events:PutEvents');
   expect(send?.Resource).toBe('arn:aws:events:eu-west-1:123456789012:event-bus/ceap-test');

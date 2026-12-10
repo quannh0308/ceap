@@ -16,6 +16,7 @@ export const GAPS_TIMEOUT_MINUTES = 25;
 export const UPLOADS_PREFIX = 'uploads/';
 export const SUMMARY_PREFIX = 'ingest/';
 export const TABLE_CATALOG = 's3tablescatalog';
+export const REPLAY_PREFIX = 'replay/';
 
 export interface IngestJobsProps {
   config: StageConfig;
@@ -31,6 +32,8 @@ export class IngestJobs extends Construct {
   readonly ingestJobName: string;
   readonly profileJobName: string;
   readonly gapsJobName: string;
+  readonly outcomesJobName: string;
+  readonly replayJobName: string;
 
   constructor(scope: Construct, id: string, props: IngestJobsProps) {
     super(scope, id);
@@ -55,6 +58,9 @@ export class IngestJobs extends Construct {
     this.profileJobName = this.createJob(config, 'profile', args, security).ref;
     const gapsArgs = { ...args, '--state_table': stateTableName(config), '--bus_name': busName(config) };
     this.gapsJobName = this.createJob(config, 'gaps', gapsArgs, security, GAPS_TIMEOUT_MINUTES).ref;
+    this.outcomesJobName = this.createJob(config, 'outcomes', gapsArgs, security).ref;
+    const replayArgs = { ...gapsArgs, '--artifacts_bucket': props.artifacts.bucketName };
+    this.replayJobName = this.createJob(config, 'replay', replayArgs, security).ref;
   }
 
   private createJob(config: StageConfig, name: string, args: Record<string, string>, security: string, timeout = GLUE_TIMEOUT_MINUTES): glue.CfnJob {
@@ -100,7 +106,7 @@ export class IngestJobs extends Construct {
     Validations.of(role).acknowledge({
       id: 'AwsSolutions-IAM5',
       reason:
-        'Wildcards are limited to the uploads/ prefix, the summary prefix, the stage table bucket tables, the Glue log groups and the asset objects CDK grants.',
+        'Wildcards are limited to the uploads/ prefix, the summary and replay prefixes, the stage table bucket tables, the Glue log groups and the asset objects CDK grants.',
     });
     return role;
   }
@@ -120,6 +126,10 @@ export function buildStorageStatements(props: IngestJobsProps): iam.PolicyStatem
     new iam.PolicyStatement({
       actions: ['s3:PutObject'],
       resources: [props.artifacts.arnForObjects(`${SUMMARY_PREFIX}*`)],
+    }),
+    new iam.PolicyStatement({
+      actions: ['s3:PutObject'],
+      resources: [props.artifacts.arnForObjects(`${REPLAY_PREFIX}*`)],
     }),
     new iam.PolicyStatement({
       actions: ['s3tables:*'],
@@ -170,7 +180,7 @@ export function busName(config: StageConfig): string {
 export function buildRunStatements(config: StageConfig): iam.PolicyStatement[] {
   const arn = (service: string, resource: string) => `arn:aws:${service}:${config.region}:${config.account}:${resource}`;
   return [
-    new iam.PolicyStatement({ actions: ['dynamodb:GetItem'], resources: [arn('dynamodb', `table/${stateTableName(config)}`)] }),
+    new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:Query'], resources: [arn('dynamodb', `table/${stateTableName(config)}`)] }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [arn('events', `event-bus/${busName(config)}`)] }),
   ];
 }

@@ -89,7 +89,7 @@ def main(argv: list[str]) -> None: ...
 
 `METRICS: dict[str, Callable[..., DataFrame]]` maps `answered` and
 `description_present_and_correct` to their functions. Job arguments:
-`--program`, `--as-of`. `write_outcomes` uses Iceberg `MERGE` on
+`--program` (optional), `--as_of`, `--state_table`. `write_outcomes` uses Iceberg `MERGE` on
 `(run_id, gap_id)`.
 
 ### `jobs/src/ceap_jobs/outcomes/replay.py`
@@ -138,8 +138,12 @@ For catalog fill `autofill` is
 
 - `cmd/ceap`: `ceap readout <program> [--from d] [--to d] [--json]`.
 - `ceap-<stage>-data`: Glue jobs `ceap-<stage>-outcomes` and
-  `ceap-<stage>-replay`, the Iceberg table `outcomes`, and one Scheduler
-  schedule `ceap-<stage>-outcomes-daily` that starts both per program.
+  `ceap-<stage>-replay`, the Iceberg table `outcomes`, and two Scheduler
+  schedules: `ceap-<stage>-replay-daily` at 01:30 UTC and
+  `ceap-<stage>-outcomes-daily` at 02:00 UTC, so replayed answers land
+  first. Without `--program`, each job selects the programs with a live
+  `actions` row in the last 30 days; the replay job then keeps those whose
+  `EXECUTOR#ask` has `replay.enabled`.
 - `ceap-<stage>-control`: the readout route on `cmd/api`, with Athena and
   Glue Data Catalog read grants only.
 
