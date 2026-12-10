@@ -18,12 +18,12 @@ task ships with its tests.
   - [x] 1.3 Regenerate the server and client; contract lint passes
   - _Requirements: 3.1, 4.1, 5.3, 6.1_
 
-- [ ] 2. Generate tools in `internal/mcp/gen`
-  - [ ] 2.1 Implement `LoadTaggedOperations`, `CheckOperations` and
+- [x] 2. Generate tools in `internal/mcp/gen`
+  - [x] 2.1 Implement `LoadTaggedOperations`, `CheckOperations` and
     `RenderTools`, and wire `go generate`
-  - [ ] 2.2 Table tests for duplicate names, a missing access tag and a write
+  - [x] 2.2 Table tests for duplicate names, a missing access tag and a write
     access value
-  - [ ] 2.3 Property test "generation fails for any tagged operation without
+  - [x] 2.3 Property test "generation fails for any tagged operation without
     read access"
   - _Requirements: 3.1, 3.2, 3.3, 7.1_
 
