@@ -183,8 +183,24 @@ returns 201:
 ```
 
 The handler accepts only a Cognito user pool token whose `token_use` is
-`id` or `access` and that has a `username`; a machine client token gets
-403. Milestone 13 adds agent approval tokens.
+`id` or `access` and that has a `username` (or `cognito:username` on an id
+token); a machine client token gets 403. `approvedBy` is the token's `sub`.
+Milestone 13 adds agent approval tokens.
+
+A run that waits for approval has no Step Functions execution yet. The
+approve route moves it to `running` with a conditional update
+(`status = awaiting_approval`) and then publishes `RunStarted` and starts
+the execution, so a task token is not needed.
+
+Two concurrent starts of the same program version, mode and day used to
+both pass the milestone 5 `FindRunningRun` check. `store.Runs.ClaimRun`
+replaces that check: one `TransactWriteItems` writes the Run item and a
+lock item `pk = PROGRAM#<id>`, `sk = ACTIVE#<mode>#<version>#<runDay>` that
+holds the run id, under `attribute_not_exists(sk)`. When the lock exists,
+the store reads its run with a consistent read; if that run is still
+`running` or `awaiting_approval` the start gets 409 `run_in_progress` with
+its id, otherwise the lock is taken over with the condition
+`runId = <old run id>`. Only one of many concurrent starts can win.
 
 `GET /runs/{id}` gains:
 

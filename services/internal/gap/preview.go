@@ -14,7 +14,7 @@ import (
 const dayLayout = "2006-01-02"
 
 var (
-	ErrRunInProgress = errors.New("a dry run of this program version and day is already running")
+	ErrRunInProgress = errors.New("a run of this program version, mode and day is already active")
 	ErrBadRunDay     = errors.New("the run day is not a date")
 )
 
@@ -64,6 +64,20 @@ type PreviewRequest struct {
 }
 
 func StartPreview(ctx context.Context, deps Deps, req PreviewRequest) (store.Run, error) {
+	r, err := buildRun(ctx, deps, req, store.ModeDryRun)
+	if err != nil {
+		return store.Run{}, err
+	}
+	if err := claimRun(ctx, deps, r); err != nil {
+		return store.Run{}, err
+	}
+	if err := startWorkflow(ctx, deps, r); err != nil {
+		return store.Run{}, err
+	}
+	return r, nil
+}
+
+func buildRun(ctx context.Context, deps Deps, req PreviewRequest, mode string) (store.Run, error) {
 	v, err := readProgram(ctx, deps.Programs, req)
 	if err != nil {
 		return store.Run{}, err
@@ -76,22 +90,20 @@ func StartPreview(ctx context.Context, deps Deps, req PreviewRequest) (store.Run
 	if err != nil {
 		return store.Run{}, err
 	}
-	running, found, err := deps.Runs.FindRunningRun(ctx, v.ID, v.Version, store.ModeDryRun, day)
-	if err != nil {
-		return store.Run{}, err
-	}
-	if found {
-		return store.Run{}, &InProgressError{RunID: running.RunID}
-	}
-	r := store.Run{
-		RunID: deps.NewID(), ProgramID: v.ID, Mode: store.ModeDryRun, Status: store.StatusRunning, RunDay: day,
+	return store.Run{
+		RunID: deps.NewID(), ProgramID: v.ID, Mode: mode, Status: store.StatusRunning, RunDay: day,
 		ProgramVersion: v.Version, DatasetVersion: ds.Version, DatasetRows: int(ds.RowCount),
 		StartedAt: deps.Now().UTC().Truncate(time.Second),
+	}, nil
+}
+
+func claimRun(ctx context.Context, deps Deps, r store.Run) error {
+	err := deps.Runs.ClaimRun(ctx, r)
+	var active *store.ActiveRunError
+	if errors.As(err, &active) {
+		return &InProgressError{RunID: active.RunID}
 	}
-	if err := launchRun(ctx, deps, r); err != nil {
-		return store.Run{}, err
-	}
-	return r, nil
+	return err
 }
 
 func readProgram(ctx context.Context, programs program.Store, req PreviewRequest) (program.Version, error) {
@@ -129,10 +141,7 @@ func pickDatasetVersion(ctx context.Context, versions DatasetVersions, id, day s
 	return dataset.Dataset{}, fmt.Errorf("dataset %s on or before %s: %w", id, day, program.ErrSchemaNotConfirmed)
 }
 
-func launchRun(ctx context.Context, deps Deps, r store.Run) error {
-	if err := deps.Runs.PutRun(ctx, r); err != nil {
-		return err
-	}
+func startWorkflow(ctx context.Context, deps Deps, r store.Run) error {
 	in := RunInput{RunID: r.RunID, ProgramID: r.ProgramID, ProgramVersion: r.ProgramVersion, DatasetVersion: r.DatasetVersion, RunDay: r.RunDay, Mode: r.Mode}
 	err := deps.Events.Publish(ctx, "RunStarted", in)
 	if err == nil {

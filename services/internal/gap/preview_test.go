@@ -55,18 +55,23 @@ type fakeRuns struct {
 	statuses []string
 }
 
-func (f *fakeRuns) PutRun(_ context.Context, r store.Run) error {
+func (f *fakeRuns) ClaimRun(_ context.Context, r store.Run) error {
+	if f.running != nil {
+		return &store.ActiveRunError{RunID: f.running.RunID}
+	}
+	if f.findErr != nil {
+		return f.findErr
+	}
 	f.put = append(f.put, r)
 	return f.putErr
 }
 
 func (f *fakeRuns) GetRun(context.Context, string) (store.Run, error) { return store.Run{}, nil }
 
-func (f *fakeRuns) FindRunningRun(context.Context, string, int, string, string) (store.Run, bool, error) {
-	if f.running != nil {
-		return *f.running, true, f.findErr
-	}
-	return store.Run{}, false, f.findErr
+func (f *fakeRuns) HasApprovedRun(context.Context, string, int) (bool, error) { return false, nil }
+
+func (f *fakeRuns) ApproveRun(context.Context, string, string, time.Time) (store.Run, error) {
+	return store.Run{}, nil
 }
 
 func (f *fakeRuns) UpdateRunStatus(_ context.Context, _, status string, _ *chooser.Preview, code, _ string) error {

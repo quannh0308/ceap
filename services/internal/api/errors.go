@@ -16,7 +16,6 @@ import (
 
 func mapProgramError(err error, body gen.Error) (int, gen.Error, bool) {
 	var problems *program.ProblemsError
-	var busy *gap.InProgressError
 	switch {
 	case errors.As(err, &problems):
 		body.Code = "invalid_program"
@@ -39,13 +38,6 @@ func mapProgramError(err error, body gen.Error) (int, gen.Error, bool) {
 	case errors.Is(err, program.ErrDraftFailed):
 		body.Code = "draft_failed"
 		return http.StatusBadGateway, body, true
-	case errors.As(err, &busy):
-		body.Code = "run_in_progress"
-		body.Details = []any{map[string]string{"runId": busy.RunID}}
-		return http.StatusConflict, body, true
-	case errors.Is(err, store.ErrRunNotFound):
-		body.Code = "run_not_found"
-		return http.StatusNotFound, body, true
 	case errors.Is(err, llm.ErrUnavailable):
 		body.Code, body.Message = "llm_unavailable", "the model is throttled or unavailable; try again later"
 		return http.StatusServiceUnavailable, body, true
@@ -53,9 +45,32 @@ func mapProgramError(err error, body gen.Error) (int, gen.Error, bool) {
 	return 0, body, false
 }
 
+func mapRunError(err error, body gen.Error) (int, gen.Error, bool) {
+	var busy *gap.InProgressError
+	switch {
+	case errors.As(err, &busy):
+		body.Code = "run_in_progress"
+		body.Details = []any{map[string]string{"runId": busy.RunID}}
+		return http.StatusConflict, body, true
+	case errors.Is(err, gap.ErrApprovalRequiresPerson):
+		body.Code, body.Message = "approval_requires_person", "only a person signed in through the user pool may approve a run"
+		return http.StatusForbidden, body, true
+	case errors.Is(err, store.ErrNotAwaitingApproval):
+		body.Code = "not_awaiting_approval"
+		return http.StatusConflict, body, true
+	case errors.Is(err, store.ErrRunNotFound):
+		body.Code = "run_not_found"
+		return http.StatusNotFound, body, true
+	}
+	return 0, body, false
+}
+
 func mapError(err error) (int, gen.Error) {
 	body := gen.Error{Message: err.Error(), Details: []any{}}
 	if status, out, ok := mapProgramError(err, body); ok {
+		return status, out
+	}
+	if status, out, ok := mapRunError(err, body); ok {
 		return status, out
 	}
 	var field *dataset.FieldError

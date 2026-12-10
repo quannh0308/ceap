@@ -32,8 +32,9 @@ type Deps struct {
 	Events          gap.Publisher
 	NewID           func() string
 
-	Now   func() time.Time
-	Actor func(context.Context) string
+	Now    func() time.Time
+	Actor  func(context.Context) string
+	Person func(context.Context) string
 }
 
 type Server struct {
@@ -50,6 +51,9 @@ func NewServer(cfg config.Config, deps Deps) *Server {
 	}
 	if deps.Actor == nil {
 		deps.Actor = readTokenSubject
+	}
+	if deps.Person == nil {
+		deps.Person = readPersonSubject
 	}
 	return &Server{cfg: cfg, deps: deps}
 }
@@ -143,6 +147,25 @@ func readTokenSubject(ctx context.Context) string {
 		return ""
 	}
 	return rc.Authorizer.JWT.Claims["sub"]
+}
+
+func readPersonSubject(ctx context.Context) string {
+	rc, ok := core.GetAPIGatewayV2ContextFromContext(ctx)
+	if !ok || rc.Authorizer == nil || rc.Authorizer.JWT == nil {
+		return ""
+	}
+	return pickPerson(rc.Authorizer.JWT.Claims)
+}
+
+func pickPerson(claims map[string]string) string {
+	use := claims["token_use"]
+	if use != "id" && use != "access" {
+		return ""
+	}
+	if claims["username"] == "" && claims["cognito:username"] == "" {
+		return ""
+	}
+	return claims["sub"]
 }
 
 func convertDataset(d dataset.Dataset) gen.Dataset {

@@ -93,7 +93,7 @@ test('every dataset route sits behind the JWT authorizer', () => {
 });
 
 test('the run routes sit behind the JWT authorizer', () => {
-  for (const key of ['POST /programs/{id}/preview', 'GET /runs/{id}']) {
+  for (const key of ['POST /programs/{id}/preview', 'POST /programs/{id}/runs', 'GET /runs/{id}', 'POST /runs/{id}/approve']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
   }
 });

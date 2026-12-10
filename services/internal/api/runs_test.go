@@ -18,13 +18,32 @@ import (
 const testRunID = "01JF3Q8M6Y4K2T9W0B5N7C1D2E"
 
 type memRuns struct {
-	runs    map[string]store.Run
-	running bool
+	runs     map[string]store.Run
+	running  bool
+	approved bool
 }
 
-func (m *memRuns) PutRun(_ context.Context, r store.Run) error {
+func (m *memRuns) ClaimRun(_ context.Context, r store.Run) error {
+	if m.running {
+		return &store.ActiveRunError{RunID: "01JF3Q8M6Y4K2T9W0B5N7C1D2X"}
+	}
 	m.runs[r.RunID] = r
 	return nil
+}
+
+func (m *memRuns) HasApprovedRun(context.Context, string, int) (bool, error) { return m.approved, nil }
+
+func (m *memRuns) ApproveRun(_ context.Context, id, by string, at time.Time) (store.Run, error) {
+	r, ok := m.runs[id]
+	if !ok {
+		return store.Run{}, store.ErrRunNotFound
+	}
+	if r.Status != store.StatusAwaitingApproval {
+		return store.Run{}, store.ErrNotAwaitingApproval
+	}
+	r.Status, r.ApprovedBy, r.ApprovedAt = store.StatusRunning, by, at
+	m.runs[id] = r
+	return r, nil
 }
 
 func (m *memRuns) GetRun(_ context.Context, id string) (store.Run, error) {
@@ -33,10 +52,6 @@ func (m *memRuns) GetRun(_ context.Context, id string) (store.Run, error) {
 		return store.Run{}, store.ErrRunNotFound
 	}
 	return r, nil
-}
-
-func (m *memRuns) FindRunningRun(context.Context, string, int, string, string) (store.Run, bool, error) {
-	return store.Run{RunID: "01JF3Q8M6Y4K2T9W0B5N7C1D2X"}, m.running, nil
 }
 
 func (m *memRuns) UpdateRunStatus(context.Context, string, string, *chooser.Preview, string, string) error {

@@ -45,12 +45,12 @@ and the workflow step. Each task ships with its tests and keeps
     writes no fill and that low fills fall through to `ask`
   - _Requirements: 2.1, 2.2, 6.1, 6.2_
 
-- [ ] 6. Add live runs and approval
-  - [ ] 6.1 Add `POST /programs/{id}/runs` and `POST /runs/{id}/approve` to
+- [x] 6. Add live runs and approval
+  - [x] 6.1 Add `POST /programs/{id}/runs` and `POST /runs/{id}/approve` to
     `api/openapi.yaml` and regenerate
-  - [ ] 6.2 Add the handlers with the approved-version check, the
+  - [x] 6.2 Add the handlers with the approved-version check, the
     person-only rule and the 201, 403 and 409 paths
-  - [ ] 6.3 Handler tests with fake store and Step Functions; property test
+  - [x] 6.3 Handler tests with fake store and Step Functions; property test
     that `running` implies an approval
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
 

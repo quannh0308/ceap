@@ -350,6 +350,9 @@ type ProgramVersion struct {
 
 // Run defines model for Run.
 type Run struct {
+	ApprovedAt *time.Time `json:"approvedAt,omitempty"`
+	ApprovedBy *string    `json:"approvedBy,omitempty"`
+
 	// Autofill What auto-fill wrote, or in a dry run would write
 	Autofill       *AutofillSummary `json:"autofill,omitempty"`
 	DatasetVersion int              `json:"datasetVersion"`
@@ -375,6 +378,14 @@ type RunStatus string
 type RunAccepted struct {
 	RunId  string `json:"runId"`
 	Status string `json:"status"`
+}
+
+// RunApproval defines model for RunApproval.
+type RunApproval struct {
+	ApprovedAt time.Time `json:"approvedAt"`
+	ApprovedBy string    `json:"approvedBy"`
+	RunId      string    `json:"runId"`
+	Status     string    `json:"status"`
 }
 
 // RunError defines model for RunError.
@@ -438,6 +449,9 @@ type BadRequest = Error
 // Conflict defines model for Conflict.
 type Conflict = Error
 
+// Forbidden defines model for Forbidden.
+type Forbidden = Error
+
 // NotFound defines model for NotFound.
 type NotFound = Error
 
@@ -469,6 +483,9 @@ type PostProgramDraftJSONRequestBody = ProgramDraftRequest
 
 // PostProgramPreviewJSONRequestBody defines body for PostProgramPreview for application/json ContentType.
 type PostProgramPreviewJSONRequestBody = PreviewRequest
+
+// PostProgramRunJSONRequestBody defines body for PostProgramRun for application/json ContentType.
+type PostProgramRunJSONRequestBody = PreviewRequest
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -634,10 +651,29 @@ type ClientInterface interface {
 	// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
 	PostProgramPreview(ctx context.Context, id string, body PostProgramPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostProgramRunWithBody Start a live run; the first live run of a program version waits for a person to approve it
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
+	PostProgramRunWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostProgramRun Start a live run; the first live run of a program version waits for a person to approve it
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
+	PostProgramRun(ctx context.Context, id string, body PostProgramRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetRun Read a run and, once a dry run has chosen, its preview
 	//
 	// Corresponds with GET /runs/{id} (the `GetRun` operationId).
 	GetRun(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostRunApproval Approve a live run that waits for approval and start it; only a person may approve
+	//
+	// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
+	PostRunApproval(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // PostDatasetsWithBody Register the next version of a dataset and get a presigned upload
@@ -870,11 +906,60 @@ func (c *Client) PostProgramPreview(ctx context.Context, id string, body PostPro
 	return c.Client.Do(req)
 }
 
+// PostProgramRunWithBody Start a live run; the first live run of a program version waits for a person to approve it
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
+func (c *Client) PostProgramRunWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostProgramRunRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostProgramRun Start a live run; the first live run of a program version waits for a person to approve it
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
+func (c *Client) PostProgramRun(ctx context.Context, id string, body PostProgramRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostProgramRunRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetRun Read a run and, once a dry run has chosen, its preview
 //
 // Corresponds with GET /runs/{id} (the `GetRun` operationId).
 func (c *Client) GetRun(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRunRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostRunApproval Approve a live run that waits for approval and start it; only a person may approve
+//
+// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
+func (c *Client) PostRunApproval(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostRunApprovalRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -1255,6 +1340,53 @@ func NewPostProgramPreviewRequestWithBody(server string, id string, contentType 
 	return req, nil
 }
 
+// NewPostProgramRunRequest calls the generic PostProgramRun builder with application/json body
+func NewPostProgramRunRequest(server string, id string, body PostProgramRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostProgramRunRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPostProgramRunRequestWithBody constructs an http.Request for the PostProgramRun method, with any body, and a specified content type
+func NewPostProgramRunRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetRunRequest constructs an http.Request for the GetRun method
 func NewGetRunRequest(server string, id string) (*http.Request, error) {
 	var err error
@@ -1282,6 +1414,40 @@ func NewGetRunRequest(server string, id string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostRunApprovalRequest constructs an http.Request for the PostRunApproval method
+func NewPostRunApprovalRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/runs/" + pathParam0 + "/approve"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1431,12 +1597,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
 	PostProgramPreviewWithResponse(ctx context.Context, id string, body PostProgramPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramPreviewResponse, error)
 
+	// PostProgramRunWithBodyWithResponse Start a live run; the first live run of a program version waits for a person to approve it
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
+	PostProgramRunWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostProgramRunResponse, error)
+
+	// PostProgramRunWithResponse Start a live run; the first live run of a program version waits for a person to approve it
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
+	PostProgramRunWithResponse(ctx context.Context, id string, body PostProgramRunJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramRunResponse, error)
+
 	// GetRunWithResponse Read a run and, once a dry run has chosen, its preview
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /runs/{id} (the `GetRun` operationId).
 	GetRunWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetRunResponse, error)
+
+	// PostRunApprovalWithResponse Approve a live run that waits for approval and start it; only a person may approve
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
+	PostRunApprovalWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*PostRunApprovalResponse, error)
 }
 
 type PostDatasetsResponse struct {
@@ -2060,6 +2247,75 @@ func (r PostProgramPreviewResponse) ContentType() string {
 	return ""
 }
 
+type PostProgramRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RunAccepted
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostProgramRunResponse) GetJSON201() *RunAccepted {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostProgramRunResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostProgramRunResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostProgramRunResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostProgramRunResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PostProgramRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostProgramRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostProgramRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostProgramRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetRunResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -2109,6 +2365,75 @@ func (r GetRunResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostRunApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RunApproval
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostRunApprovalResponse) GetJSON200() *RunApproval {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostRunApprovalResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostRunApprovalResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostRunApprovalResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostRunApprovalResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PostRunApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostRunApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostRunApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostRunApprovalResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -2297,6 +2622,32 @@ func (c *ClientWithResponses) PostProgramPreviewWithResponse(ctx context.Context
 	return ParsePostProgramPreviewResponse(rsp)
 }
 
+// PostProgramRunWithBodyWithResponse Start a live run; the first live run of a program version waits for a person to approve it
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
+func (c *ClientWithResponses) PostProgramRunWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostProgramRunResponse, error) {
+	rsp, err := c.PostProgramRunWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostProgramRunResponse(rsp)
+}
+
+// PostProgramRunWithResponse Start a live run; the first live run of a program version waits for a person to approve it
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
+func (c *ClientWithResponses) PostProgramRunWithResponse(ctx context.Context, id string, body PostProgramRunJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramRunResponse, error) {
+	rsp, err := c.PostProgramRun(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostProgramRunResponse(rsp)
+}
+
 // GetRunWithResponse Read a run and, once a dry run has chosen, its preview
 //
 // Returns a wrapper object for the known response body format(s).
@@ -2308,6 +2659,19 @@ func (c *ClientWithResponses) GetRunWithResponse(ctx context.Context, id string,
 		return nil, err
 	}
 	return ParseGetRunResponse(rsp)
+}
+
+// PostRunApprovalWithResponse Approve a live run that waits for approval and start it; only a person may approve
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
+func (c *ClientWithResponses) PostRunApprovalWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*PostRunApprovalResponse, error) {
+	rsp, err := c.PostRunApproval(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostRunApprovalResponse(rsp)
 }
 
 // ParsePostDatasetsResponse parses an HTTP response from a PostDatasetsWithResponse call
@@ -2796,6 +3160,60 @@ func ParsePostProgramPreviewResponse(rsp *http.Response) (*PostProgramPreviewRes
 	return response, nil
 }
 
+// ParsePostProgramRunResponse parses an HTTP response from a PostProgramRunWithResponse call
+func ParsePostProgramRunResponse(rsp *http.Response) (*PostProgramRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostProgramRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RunAccepted
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetRunResponse parses an HTTP response from a GetRunWithResponse call
 func ParseGetRunResponse(rsp *http.Response) (*GetRunResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -2830,6 +3248,60 @@ func ParseGetRunResponse(rsp *http.Response) (*GetRunResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostRunApprovalResponse parses an HTTP response from a PostRunApprovalWithResponse call
+func ParsePostRunApprovalResponse(rsp *http.Response) (*PostRunApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostRunApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RunApproval
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
