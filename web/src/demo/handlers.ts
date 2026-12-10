@@ -3,6 +3,7 @@ import type { components } from '../api/schema';
 import { parse } from 'yaml';
 import { buildDemoDatasets, demoColumns } from './fixtures';
 import { demoTemplates } from './programs';
+import { buildRunHandlers } from './runs';
 
 type SchemaConfirmation = components['schemas']['SchemaConfirmation'];
 
@@ -12,6 +13,8 @@ export interface DemoState {
   datasets: ReturnType<typeof buildDemoDatasets>;
   programs: Record<string, ProgramVersion>;
   lastRunStatus?: Record<string, string>;
+  runs: Record<string, components['schemas']['Run']>;
+  nextRun: number;
 }
 
 function buildProgram(id: string, version: number, specYaml: string, gapsSql: string): ProgramVersion {
@@ -21,7 +24,7 @@ function buildProgram(id: string, version: number, specYaml: string, gapsSql: st
 
 export function createDemoState(): DemoState {
   const programs = Object.fromEntries(Object.entries(demoTemplates).map(([id, t]) => [id, buildProgram(id, 1, t.specYaml, t.gapsSql)]));
-  return { datasets: buildDemoDatasets(), programs };
+  return { datasets: buildDemoDatasets(), programs, runs: {}, nextRun: 0 };
 }
 
 function notFound(what: string) {
@@ -90,5 +93,5 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
 }
 
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildDatasetHandlers(base, state), ...buildProgramHandlers(base, state)];
+  return [...buildDatasetHandlers(base, state), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state)];
 }

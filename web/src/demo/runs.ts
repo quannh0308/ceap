@@ -1,0 +1,79 @@
+import { http, HttpResponse, type HttpHandler } from 'msw';
+import type { components } from '../api/schema';
+import type { DemoState } from './handlers';
+
+type Run = components['schemas']['Run'];
+type Preview = components['schemas']['Preview'];
+type ConfigRequest = components['schemas']['ExecutorConfigRequest'];
+
+export function buildDemoPreview(programId: string): Preview {
+  const ask = programId === 'catalog-fill' ? 'asks_per_owner_per_day' : 'asks_per_person_per_day';
+  return {
+    datasetRows: 3000,
+    gapsFound: 412,
+    subjects: 380,
+    eligibleGaps: 351,
+    eligibleSubjects: 330,
+    notEligible: { discontinued: 41, too_recent: 20 },
+    proposed: programId === 'catalog-fill' ? { auto_fill: 220, ask: 98, none: 33 } : { ask: 318, none: 33 },
+    notes: { not_worth_cost: 33, channel_not_connected: 12 },
+    budget: [{ key: ask, proposed: 98, cap: 20, daysNeeded: 5 }],
+    holdoutEstimate: 33,
+    cost: { usd: 0.42, glueDpuSeconds: 180, athenaBytes: 52428800, paidApiCalls: 0 },
+    sample: [{ gapId: 'g-1', subject: '22142', field: 'Description', eligible: true, proposed: 'auto_fill' }],
+  };
+}
+
+function buildRun(state: DemoState, programId: string, mode: Run['mode'], status: Run['status']): Run {
+  state.nextRun += 1;
+  const runId = `r-demo-${String(state.nextRun).padStart(3, '0')}`;
+  const run: Run = {
+    runId, programId, programVersion: state.programs[programId]?.version ?? 1, datasetVersion: 1, mode, status,
+    runDay: '2026-12-10', startedAt: `2026-12-10T09:${String(state.nextRun).padStart(2, '0')}:00Z`,
+    preview: buildDemoPreview(programId), error: null,
+  };
+  state.runs[runId] = run;
+  state.lastRunStatus = { ...state.lastRunStatus, [programId]: status };
+  return run;
+}
+
+function buildConfig(body: ConfigRequest) {
+  const channels = Object.fromEntries(
+    Object.entries(body.ask?.channels ?? {}).map(([name, c]) => [name, { enabled: true, reason: '', secretSet: Boolean(c?.secret), url: c?.url, from: c?.from }]),
+  );
+  return {
+    ...(body.ask ? { ask: { channels, approvers: body.ask.approvers ?? [], updatedAt: '2026-12-10T09:10:00Z' } } : {}),
+    ...(body.fix ? { fix: { job: body.fix.job, enabled: body.fix.job.startsWith('ceap-'), reason: body.fix.job.startsWith('ceap-') ? null : 'job_not_allowed' } } : {}),
+    ...(body.route ? { route: { mode: body.route.mode, url: body.route.url, enabled: true, reason: null, secretSet: Boolean(body.route.secret), test: { ok: true } } } : {}),
+  };
+}
+
+export function buildRunHandlers(base: string, state: DemoState): HttpHandler[] {
+  return [
+    http.post(`${base}/programs/:id/preview`, ({ params }) => {
+      const run = buildRun(state, String(params.id), 'dry_run', 'succeeded');
+      return HttpResponse.json({ runId: run.runId, status: 'running' }, { status: 202 });
+    }),
+    http.post(`${base}/programs/:id/runs`, ({ params }) => {
+      const run = buildRun(state, String(params.id), 'live', 'awaiting_approval');
+      return HttpResponse.json({ runId: run.runId, status: run.status }, { status: 201 });
+    }),
+    http.get(`${base}/programs/:id/runs`, ({ params }) => {
+      const runs = Object.values(state.runs).filter((r) => r.programId === params.id).reverse();
+      return HttpResponse.json({ items: runs.map(({ runId, mode, status, startedAt }) => ({ runId, mode, status, startedAt })) });
+    }),
+    http.get(`${base}/runs/:id`, ({ params }) => {
+      const run = state.runs[String(params.id)];
+      return run ? HttpResponse.json(run) : HttpResponse.json({ code: 'not_found', message: 'run not found', details: [] }, { status: 404 });
+    }),
+    http.post(`${base}/runs/:id/approve`, async ({ params, request }) => {
+      const run = state.runs[String(params.id)];
+      if (!run || run.status !== 'awaiting_approval') return HttpResponse.json({ code: 'run_not_awaiting_approval', message: 'the run is not awaiting approval', details: [] }, { status: 409 });
+      const body = (await request.json().catch(() => ({}))) as { decision?: string };
+      run.status = body.decision === 'reject' ? 'rejected' : 'succeeded';
+      state.lastRunStatus = { ...state.lastRunStatus, [run.programId]: run.status };
+      return HttpResponse.json({ runId: run.runId, status: run.status, approvedBy: 'demo@example.com', approvedAt: '2026-12-10T09:30:00Z' });
+    }),
+    http.put(`${base}/programs/:id/actions`, async ({ request }) => HttpResponse.json(buildConfig((await request.json()) as ConfigRequest))),
+  ];
+}
