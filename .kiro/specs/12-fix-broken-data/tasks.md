@@ -86,10 +86,11 @@ commit with its tests.
     the gap's `reason`, `rows` and `expected_rows` onto the route action, and
     claim `ROUTE#<program>#<subject>` / `DAY#<day>` so a gap is routed at
     most once per day
-  - [ ] 12.1 `make check` green with coverage at or above 80%
+  - [x] 12.1 `make check` green with coverage at or above 80%
   - [ ] 12.2 Add the fix and route scenarios to `make smoke STAGE=dev` and
-    run them
-  - [ ] 12.3 Self-review against `code-standards.md`
+    run them (written: `SCENARIO=fix` and `SCENARIO=route`; not run: no AWS
+    account in this environment)
+  - [x] 12.3 Self-review against `code-standards.md`
   - _Requirements: 8.1, 8.4, 8.5, 8.7_
 
 ## Notes
