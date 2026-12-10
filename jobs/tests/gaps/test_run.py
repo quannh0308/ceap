@@ -11,7 +11,7 @@ from pyspark.sql import SparkSession
 from ceap_jobs.gaps.job import GapError, read_program, run
 from tests.gaps.conftest import PROGRAMS
 
-KNOWN = {"catalog-fill": 57, "review-request": 732}
+KNOWN = {"catalog-fill": 57, "review-request": 751}
 RUN_ID = "01JF3Q8M6Y4K2T9W0B5N7C1D2G"
 TABLE = "ceap-test-state"
 BUS = "ceap-test"

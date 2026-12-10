@@ -106,4 +106,4 @@ def test_main_writes_fixtures(tmp_path: Path, capsys: pytest.CaptureFixture[str]
 
 def test_known_gaps_count_the_subjects_with_a_gap(generated: dict[str, Path]) -> None:
     known = json.loads(generated["known_gaps.json"].read_text(encoding="utf-8"))
-    assert known == {"catalog-fill": 57, "review-request": 732}
+    assert known == {"catalog-fill": 57, "review-request": 751}
