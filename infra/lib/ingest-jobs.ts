@@ -10,6 +10,7 @@ import { StageConfig } from './stage-config';
 
 export const JOBS_DIR = path.join(__dirname, '..', '..', 'jobs');
 export const GLUE_VERSION = '5.0';
+export const PROGRAM_MODULES = 'pyyaml==6.0.4';
 export const GLUE_WORKERS = 2;
 export const GLUE_TIMEOUT_MINUTES = 30;
 export const GAPS_TIMEOUT_MINUTES = 25;
@@ -63,13 +64,18 @@ export class IngestJobs extends Construct {
     };
     this.ingestJobName = this.createJob(config, 'ingest', args, security).ref;
     this.profileJobName = this.createJob(config, 'profile', args, security).ref;
-    const gapsArgs = { ...args, '--state_table': stateTableName(config), '--bus_name': busName(config) };
+    const gapsArgs = {
+      ...args,
+      '--state_table': stateTableName(config),
+      '--bus_name': busName(config),
+      '--additional-python-modules': PROGRAM_MODULES,
+    };
     this.gapsJobName = this.createJob(config, 'gaps', gapsArgs, security, GAPS_TIMEOUT_MINUTES).ref;
     this.outcomesJobName = this.createJob(config, 'outcomes', gapsArgs, security).ref;
     const replayArgs = { ...gapsArgs, '--artifacts_bucket': props.artifacts.bucketName };
     this.replayJobName = this.createJob(config, 'replay', replayArgs, security).ref;
     this.featuresJobName = this.createJob(config, 'features', replayArgs, security).ref;
-    const scoreArgs = { ...replayArgs, '--additional-python-modules': 'xgboost==2.1.3' };
+    const scoreArgs = { ...replayArgs, '--additional-python-modules': `${PROGRAM_MODULES},xgboost==2.1.3` };
     this.trainJobName = this.createJob(config, 'train', scoreArgs, security).ref;
     this.scoreJobName = this.createJob(config, 'score', scoreArgs, security).ref;
     const taxiArgs = { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY) };
