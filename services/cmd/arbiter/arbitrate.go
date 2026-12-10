@@ -16,7 +16,6 @@ import (
 
 const (
 	StepArbitrate = "arbitrate"
-	StatusNoAct   = store.StatusFailed
 )
 
 type proposalReader interface {
@@ -108,7 +107,7 @@ func buildBatch(ctx context.Context, deps arbitrateDeps, run store.Run, spec pro
 			return askBatch{}, err
 		}
 		if address == "" {
-			a.Status, a.Reason = StatusNoAct, ask.ReasonNoContact
+			a.Status, a.Reason = store.StatusFailed, ask.ReasonNoContact
 			batch.noContact = append(batch.noContact, a)
 			continue
 		}

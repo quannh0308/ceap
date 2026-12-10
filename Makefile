@@ -6,6 +6,9 @@ RUN := mise exec --
 RAW_DIR := data/raw
 
 STAGE ?=
+SCENARIO ?=
+SMOKE_TEST_ask := TestLiveRunOfReviewRequestAsksAndCapturesAnAnswer
+SMOKE_RUN = $(if $(SCENARIO),-run '^$(SMOKE_TEST_$(SCENARIO))$$',)
 STAGE_RULE := ^[a-z][a-z0-9]{1,7}$$
 VERSION ?= $(shell git rev-parse --short HEAD)
 CDK := cd infra && $(RUN) npx cdk -c stage=$(STAGE) -c version=$(VERSION)
@@ -80,7 +83,7 @@ destroy: stage-check
 smoke: stage-check
 	@if [ -z "$${CEAP_SMOKE_EMAIL:-}" ] || [ -z "$${CEAP_SMOKE_PASSWORD:-}" ]; then \
 		echo "CEAP_SMOKE_EMAIL and CEAP_SMOKE_PASSWORD are required" >&2; exit 2; fi
-	cd services && AWS_REGION=$(REGION) CEAP_SMOKE_STAGE=$(STAGE) $(RUN) go test -tags smoke -count=1 ./smoke/...
+	cd services && AWS_REGION=$(REGION) CEAP_SMOKE_STAGE=$(STAGE) $(RUN) go test -tags smoke -count=1 $(SMOKE_RUN) ./smoke/...
 
 admin: stage-check
 	@if [ -z "$(EMAIL)" ]; then echo "EMAIL is required: make admin STAGE=dev EMAIL=you@example.com" >&2; exit 2; fi
