@@ -20,7 +20,8 @@ export function buildStatusLines(config: Config): StatusLine[] {
   const asks = Object.entries(config.ask?.channels ?? {}).map(([name, c]) => ({ name: `ask ${name}`, enabled: c.enabled, reason: c.reason, secretSet: c.secretSet }));
   const fix = config.fix ? [{ name: 'fix', enabled: config.fix.enabled, reason: config.fix.reason }] : [];
   const route = config.route ? [{ name: 'route', enabled: config.route.enabled, reason: config.route.reason, secretSet: config.route.secretSet }] : [];
-  return [...asks, ...fix, ...route];
+  const hold = config.hold ? [{ name: 'hold', enabled: config.hold.enabled, reason: config.hold.reason, secretSet: config.hold.secretSet }] : [];
+  return [...asks, ...hold, ...fix, ...route];
 }
 
 function describeLine(line: StatusLine): string {
@@ -85,6 +86,24 @@ function AskForm({ id }: { id: string }) {
       <Field label="Ask webhook URL" value={url} onChange={setUrl} />
       <Field label="Ask webhook secret" value={secret} onChange={setSecret} secret />
       <Field label="Approvers" value={approvers} onChange={setApprovers} />
+      {save.isError && <p role="alert">{save.error.message}</p>}
+      {save.data && <ConfigResult config={save.data} />}
+    </ConfigForm>
+  );
+}
+
+function HoldForm({ id }: { id: string }) {
+  const save = useSaveConfig(id);
+  const [url, setUrl] = useState('');
+  const [secret, setSecret] = useState('');
+  const submit = () => {
+    save.mutate({ hold: secret ? { url, secret } : { url } });
+    setSecret('');
+  };
+  return (
+    <ConfigForm title="hold" onSubmit={submit}>
+      <Field label="Release webhook URL" value={url} onChange={setUrl} />
+      <Field label="Release webhook secret" value={secret} onChange={setSecret} secret />
       {save.isError && <p role="alert">{save.error.message}</p>}
       {save.data && <ConfigResult config={save.data} />}
     </ConfigForm>
@@ -163,6 +182,7 @@ export function ActionsPage() {
     <section>
       <h1>Stage 6: Connect actions for {id}</h1>
       <AskForm id={id} />
+      <HoldForm id={id} />
       <FixForm id={id} />
       <RouteForm id={id} />
       <LimitsForm id={id} />

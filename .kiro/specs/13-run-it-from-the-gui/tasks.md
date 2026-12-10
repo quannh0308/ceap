@@ -56,9 +56,10 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
     disabled executor warnings
   - [x] 7.2 Add the `ask`, `fix` and `route` forms with write-only
     secrets and test results
-  - [ ] 7.5 Add the `hold` form: `PUT /programs/{id}/actions` has no `hold`
-    field yet (milestone 11 stores `EXECUTOR#hold` outside the API), so the
-    route needs that field before the GUI can send it
+  - [x] 7.5 Add the `hold` form: `PUT /programs/{id}/actions` takes a `hold`
+    field (release webhook `url` and write-only `secret`), tests the URL and
+    stores the `webhook` channel of the `EXECUTOR#hold` item milestone 11
+    reads
   - [x] 7.3 Save budget and holdout changes as a new version, and
     approvers in the `ask` config
   - [x] 7.4 Component tests for each form and each warning

@@ -14,6 +14,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
+	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/program"
@@ -38,6 +39,7 @@ type Deps struct {
 	Ask             ask.ConnectDeps
 	Fix             fix.ConnectDeps
 	Route           route.ConnectDeps
+	Hold            hold.ConnectDeps
 	Results         result.Deps
 	Counts          ActionCounter
 	Readouts        ReadoutDeps

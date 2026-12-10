@@ -63,8 +63,8 @@ func convertExecutorConfig(c store.ExecutorConfig) gen.ExecutorConfig {
 }
 
 func (s *Server) PutProgramActions(ctx context.Context, req gen.PutProgramActionsRequestObject) (gen.PutProgramActionsResponseObject, error) {
-	if req.Body == nil || (req.Body.Ask == nil && req.Body.Fix == nil && req.Body.Route == nil) {
-		return nil, &dataset.FieldError{Field: "body", Reason: "must set ask, fix or route"}
+	if req.Body == nil || (req.Body.Ask == nil && req.Body.Fix == nil && req.Body.Route == nil && req.Body.Hold == nil) {
+		return nil, &dataset.FieldError{Field: "body", Reason: "must set ask, hold, fix or route"}
 	}
 	out := gen.ExecutorConfig{}
 	if req.Body.Ask != nil {

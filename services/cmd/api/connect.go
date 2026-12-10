@@ -55,6 +55,14 @@ func buildRouteDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) r
 	}
 }
 
+func buildHoldConnectDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) hold.ConnectDeps {
+	return hold.ConnectDeps{
+		Configs: store.NewExecutors(db, cfg.TableName),
+		Secrets: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg), KeyID: cfg.KeyID},
+		Webhook: &hold.HTTPWebhook{Client: &http.Client{Timeout: ask.WebhookTimeout}, Now: time.Now},
+	}
+}
+
 type s3Putter interface {
 	PutObject(ctx context.Context, in *s3.PutObjectInput, opts ...func(*s3.Options)) (*s3.PutObjectOutput, error)
 }

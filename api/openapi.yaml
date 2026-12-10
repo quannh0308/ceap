@@ -1180,6 +1180,19 @@ components:
           $ref: "#/components/schemas/FixConfigRequest"
         route:
           $ref: "#/components/schemas/RouteConfigRequest"
+        hold:
+          $ref: "#/components/schemas/HoldConfigRequest"
+    HoldConfigRequest:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          description: The https URL the release webhook posts to
+        secret:
+          type: string
+          writeOnly: true
+          description: The release webhook signing secret; stored in Secrets Manager and never returned
     FixConfigRequest:
       type: object
       required: [job]
@@ -1286,6 +1299,21 @@ components:
           $ref: "#/components/schemas/FixConfig"
         route:
           $ref: "#/components/schemas/RouteConfig"
+        hold:
+          $ref: "#/components/schemas/HoldConfig"
+    HoldConfig:
+      type: object
+      required: [url, enabled, reason, secretSet]
+      properties:
+        url:
+          type: string
+        secretSet:
+          type: boolean
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
     FixConfig:
       type: object
       required: [job, enabled, reason]
