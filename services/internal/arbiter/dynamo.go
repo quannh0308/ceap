@@ -175,3 +175,19 @@ func (d *DynamoBudgets) Preempt(ctx context.Context, day string, keys []BudgetKe
 	}
 	return true, nil
 }
+
+func (d *DynamoBudgets) Release(ctx context.Context, day string, keys []BudgetKey) error {
+	writes := make([]types.TransactWriteItem, 0, len(keys))
+	for _, k := range keys {
+		writes = append(writes, d.buildDecrement(k, day))
+	}
+	_, err := d.client.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: writes})
+	var cancelled *types.TransactionCanceledException
+	if errors.As(err, &cancelled) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("release budget for %s: %w", day, err)
+	}
+	return nil
+}

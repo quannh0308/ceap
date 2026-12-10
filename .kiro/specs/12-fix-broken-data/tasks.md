@@ -42,10 +42,10 @@ commit with its tests.
   - [x] 5.4 `rapid` property test: one run at most per action and attempt
   - _Requirements: 3.1, 3.2, 8.2_
 
-- [ ] 6. Add the rerun budgets
-  - [ ] 6.1 Add `rerunKeys` and `BudgetStore.Release` to `internal/arbiter`
-  - [ ] 6.2 Log `rerun_budget_full` and keep the gap for the next run
-  - [ ] 6.3 Table tests; `rapid` property test that counters never exceed
+- [x] 6. Add the rerun budgets
+  - [x] 6.1 Add `rerunKeys` and `BudgetStore.Release` to `internal/arbiter`
+  - [x] 6.2 Log `rerun_budget_full` and keep the gap for the next run
+  - [x] 6.3 Table tests; `rapid` property test that counters never exceed
     2 running and 10 per day
   - _Requirements: 3.4, 3.5, 4.4_
 

@@ -102,6 +102,8 @@ func (c *countingBudgets) Reserve(_ context.Context, r arbiter.Reservation) (arb
 	return arbiter.Outcome{OK: true}, nil
 }
 
+func (c *countingBudgets) Release(context.Context, string, []arbiter.BudgetKey) error { return nil }
+
 func (c *countingBudgets) Preempt(context.Context, string, []arbiter.BudgetKey, store.Action) (bool, error) {
 	return false, nil
 }

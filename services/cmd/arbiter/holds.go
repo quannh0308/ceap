@@ -9,17 +9,25 @@ import (
 )
 
 func arbitrateHolds(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, out arbitrateOutput) (arbitrateOutput, error) {
-	if !hasHoldAction(spec) {
+	out, err := arbitrateBudgeted(ctx, deps, run, spec, out, arbiter.KindHold)
+	if err != nil {
+		return out, err
+	}
+	return arbitrateBudgeted(ctx, deps, run, spec, out, arbiter.KindFix)
+}
+
+func arbitrateBudgeted(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, out arbitrateOutput, kind string) (arbitrateOutput, error) {
+	if !hasAction(spec, kind) {
 		return out, nil
 	}
-	props, err := deps.files.ReadProposalFile(ctx, run.RunID, arbiter.KindHold)
+	props, err := deps.files.ReadProposalFile(ctx, run.RunID, kind)
 	if err != nil {
 		return out, err
 	}
 	var pending []arbiter.Pending
 	for i := range props {
 		p := &props[i]
-		if p.Kind != arbiter.KindHold || p.Choice == nil {
+		if p.Kind != kind || p.Choice == nil {
 			continue
 		}
 		pending = append(pending, arbiter.Pending{Action: buildAction(run, p, ""), Spec: spec, Priority: spec.Arbitration.Priority})
@@ -38,9 +46,9 @@ func arbitrateHolds(ctx context.Context, deps arbitrateDeps, run store.Run, spec
 	return out, nil
 }
 
-func hasHoldAction(spec program.Spec) bool {
+func hasAction(spec program.Spec, kind string) bool {
 	for i := range spec.Actions {
-		if spec.Actions[i].Kind == arbiter.KindHold {
+		if spec.Actions[i].Kind == kind {
 			return true
 		}
 	}
