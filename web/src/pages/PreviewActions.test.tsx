@@ -5,6 +5,7 @@ import { buildDemoHandlers } from '../demo/handlers';
 import { buildDemoPreview } from '../demo/runs';
 import { API, renderApp, server, useMockServer } from '../test/render';
 import { applyLimits, buildStatusLines } from './ActionsPage';
+import { pickLatestPreview } from './PreviewPage';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API)));
@@ -130,4 +131,26 @@ test('status lines and limits helpers', () => {
   expect(buildStatusLines({})).toEqual([]);
   const form = { program: 'p', dataset: 'd', holdout: 0.1 };
   expect(applyLimits(form, '', {})).toBe(form);
+});
+
+test('pickLatestPreview takes the newest dry run and ignores live runs', () => {
+  const items = [
+    { runId: 'old', mode: 'dry_run', status: 'succeeded', startedAt: '2026-12-10T09:00:00Z' },
+    { runId: 'live', mode: 'live', status: 'succeeded', startedAt: '2026-12-10T11:00:00Z' },
+    { runId: 'new', mode: 'dry_run', status: 'succeeded', startedAt: '2026-12-10T10:00:00Z' },
+  ];
+  expect(pickLatestPreview(items)).toBe('new');
+  expect(pickLatestPreview([])).toBeNull();
+});
+
+test('the preview page shows the last finished preview without pressing Preview', async () => {
+  server.use(
+    http.get(`${API}/programs/catalog-fill/runs`, () =>
+      HttpResponse.json({ items: [{ runId: 'r-last', mode: 'dry_run', status: 'succeeded', startedAt: '2026-12-10T09:00:00Z' }] })),
+    http.get(`${API}/runs/r-last`, () =>
+      HttpResponse.json({ runId: 'r-last', programId: 'catalog-fill', programVersion: 1, datasetVersion: 1, mode: 'dry_run', status: 'succeeded', runDay: '2026-12-10', startedAt: '2026-12-10T09:00:00Z', preview: buildDemoPreview('catalog-fill'), error: null })),
+  );
+  renderApp('/programs/catalog-fill/preview');
+  expect(await screen.findByText('Preview r-last: succeeded')).toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Key numbers' })).toBeInTheDocument();
 });
