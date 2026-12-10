@@ -38,7 +38,7 @@ type Run struct {
 type RunStore interface {
 	ClaimRun(ctx context.Context, r Run) error
 	GetRun(ctx context.Context, runID string) (Run, error)
-	HasApprovedRun(ctx context.Context, programID string, version int) (bool, error)
+	FindApproval(ctx context.Context, programID string, version int) (Run, bool, error)
 	ApproveRun(ctx context.Context, runID, by string, at time.Time) (Run, error)
 	UpdateRunStatus(ctx context.Context, runID, status string, p *chooser.Preview, errCode, errMsg string) error
 }

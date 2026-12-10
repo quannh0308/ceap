@@ -104,7 +104,7 @@ func ScoreCandidate(c Candidate) float64
 func NormalizeValue(v string) string
 func (e *Estimator) CheckMasked(ctx context.Context, run chooser.RunRef, field string, minConfidence float64) (MaskedCheck, error)
 func ScoreMasked(field string, hidden []HiddenValue, counts map[string][]ValueCount, minConfidence float64) MaskedCheck
-func ExecuteFills(ctx context.Context, run store.Run, props []chooser.Proposal, minConfidence float64, w FillWriter) (FillSummary, error)
+func ExecuteFills(ctx context.Context, run store.Run, props []chooser.Proposal, minConfidence float64, w FillWriter, now time.Time) (FillSummary, error)
 ```
 
 `ScoreCandidate` returns `TopCount / (Total + 1)` rounded to 4 decimals and
@@ -153,19 +153,28 @@ Otherwise a gap applies when its score is at or above `min_confidence`, with
 
 ### `services/cmd/executor`
 
-The executor Lambda takes `{ "runId": "...", "kind": "auto_fill" }`,
-dispatches to `ExecuteFills`, and returns a `FillSummary`. `ExecuteFills`
-reads the proposals file, checks each confidence again, writes Action items
-with `BatchWriteItem` in groups of 25 under a condition on new ids, sends
-`results` rows to Firehose and emits events in batches of 100.
+The executor Lambda takes `{ "runId": "...", "kind": "auto_fill" }`, reads
+the run, the program's `min_confidence` and the proposals file, dispatches
+to `ExecuteFills`, and returns a `FillSummary`. `ExecuteFills` checks each
+confidence again, writes Action items one `PutItem` each under
+`attribute_not_exists(sk)` (`BatchWriteItem` takes no conditions), sends
+`results` rows and `actions` rows to Firehose and emits events in batches
+of 100. An id that already exists counts as done, so a retried step writes
+no Action item twice. `results` rows and events are sent again on a retry;
+`result_id` equals the action id, so readers drop the repeats.
 
 ```go
 type FillWriter interface {
-    PutActions(ctx context.Context, items []store.Action) error
+    PutActions(ctx context.Context, items []store.Action) (int, error)
     PutResults(ctx context.Context, rows []result.Row) error
+    PutActionRecords(ctx context.Context, records []chooser.ActionRecord) error
     EmitBatch(ctx context.Context, detailType string, ids []string, run store.Run) error
 }
 ```
+
+A fill below the threshold, or with no value, gets an `actions` row with
+status `below_threshold` and no Action item, so no fill below
+`min_confidence` reaches the state table or `results`.
 
 ### REST routes, added to `api/openapi.yaml`
 
@@ -222,15 +231,18 @@ approve route. Both print the line
 
 ## Data Models
 
-Run item gains `approvedBy`, `approvedAt` and an `autofill` map. A program
-version counts as approved when any of its live runs has `approvedBy` set;
-`POST /programs/{id}/runs` checks this with a query on `PROGRAM#<id>`.
+Run item gains `approvedBy`, `approvedAt` and an `autofill` map (inside the
+stored preview). A program version counts as approved when any of its live
+runs has `approvedBy` set; `POST /programs/{id}/runs` checks this with a
+query on `PROGRAM#<id>` (`store.Runs.FindApproval`) and copies that
+approver and time onto the new run, so every Action item names an
+approver.
 
 Action item: `pk = RUN#<runId>`, `sk = ACTION#<actionId>`, where `actionId`
 is the first 26 hex characters of SHA-256 over run id, gap id and kind.
 Attributes: `programId`, `programVersion`, `gapId`, `subject`, `field`,
-`kind`, `status` (`executed`, `below_threshold`), `value`, `confidence`,
-`source`, `approvedBy`, `executedAt`.
+`kind`, `status` (`executed`), `value`, `confidence`, `source`,
+`approvedBy`, `executedAt`.
 
 Iceberg `results`, partitioned by `program` and day of `captured_at`,
 through the new Firehose stream `ceap-<stage>-results`:

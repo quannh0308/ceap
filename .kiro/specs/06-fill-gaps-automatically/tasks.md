@@ -63,14 +63,14 @@ and the workflow step. Each task ships with its tests and keeps
 
 - [x] 8. Checkpoint: make check green
 
-- [ ] 9. Add the auto-fill executor
-  - [ ] 9.1 Add `ExecuteFills` and `FillWriter` with the second threshold
+- [x] 9. Add the auto-fill executor
+  - [x] 9.1 Add `ExecuteFills` and `FillWriter` with the second threshold
     check and deterministic action ids
-  - [ ] 9.2 Write Action items under a condition, `results` rows and event
+  - [x] 9.2 Write Action items under a condition, `results` rows and event
     batches of 100; record `skipped_no_executor` kinds
-  - [ ] 9.3 Add the `auto_fill` dispatch in `services/cmd/executor`
-  - [ ] 9.4 Tests with a fake writer, including a retried step
-  - [ ] 9.5 Property test: a fill below the threshold is never written
+  - [x] 9.3 Add the `auto_fill` dispatch in `services/cmd/executor`
+  - [x] 9.4 Tests with a fake writer, including a retried step
+  - [x] 9.5 Property test: a fill below the threshold is never written
   - _Requirements: 2.3, 2.4, 5.1, 5.2, 5.3, 5.4, 5.5, 7.2_
 
 - [ ] 10. Add the `Execute` step

@@ -34,7 +34,7 @@ type ProposalWriter struct {
 	sleep  func(context.Context, time.Duration) error
 }
 
-type actionRecord struct {
+type ActionRecord struct {
 	RunID      string   `json:"run_id"`
 	Program    string   `json:"program"`
 	GapID      string   `json:"gap_id"`
@@ -54,27 +54,39 @@ func NewProposalWriter(client FirehoseAPI, stream string, sleep func(context.Con
 }
 
 func (w *ProposalWriter) WriteProposals(ctx context.Context, run RunRef, props []Proposal, chosenAt time.Time) error {
-	records := make([]types.Record, len(props))
+	items := make([]any, len(props))
 	for i, p := range props {
-		data, err := json.Marshal(buildActionRecord(run, p, chosenAt))
+		items[i] = BuildActionRecord(run, p, chosenAt)
+	}
+	if err := w.SendRecords(ctx, items); err != nil {
+		return fmt.Errorf("write proposals of run %s: %w", run.RunID, err)
+	}
+	return nil
+}
+
+func (w *ProposalWriter) SendRecords(ctx context.Context, items []any) error {
+	records := make([]types.Record, len(items))
+	for i, item := range items {
+		data, err := json.Marshal(item)
 		if err != nil {
-			return fmt.Errorf("encode proposal %s: %w", p.GapID, err)
+			return fmt.Errorf("encode record %d: %w", i, err)
 		}
 		records[i] = types.Record{Data: append(data, '\n')}
 	}
 	for start := 0; start < len(records); start += FirehoseBatchSize {
-		batch := records[start:min(start+FirehoseBatchSize, len(records))]
-		if err := w.sendBatch(ctx, batch); err != nil {
-			return fmt.Errorf("write proposals of run %s: %w", run.RunID, err)
+		if err := w.sendBatch(ctx, records[start:min(start+FirehoseBatchSize, len(records))]); err != nil {
+			return fmt.Errorf("send to %s: %w", w.stream, err)
 		}
 	}
 	return nil
 }
 
-func buildActionRecord(run RunRef, p Proposal, chosenAt time.Time) actionRecord {
-	rec := actionRecord{
+func FormatTimestamp(t time.Time) string { return t.UTC().Format(firehoseTimestamp) }
+
+func BuildActionRecord(run RunRef, p Proposal, chosenAt time.Time) ActionRecord {
+	rec := ActionRecord{
 		RunID: run.RunID, Program: run.ProgramID, GapID: p.GapID, Subject: p.Subject, Kind: p.Kind,
-		Status: StatusProposed, Confidence: p.Confidence, DryRun: run.Mode != ModeLive, ChosenAt: chosenAt.UTC().Format(firehoseTimestamp),
+		Status: StatusProposed, Confidence: p.Confidence, DryRun: run.Mode != ModeLive, ChosenAt: FormatTimestamp(chosenAt),
 	}
 	if !rec.DryRun {
 		rec.Status = StatusSkipped

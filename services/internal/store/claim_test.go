@@ -163,22 +163,22 @@ func TestLockKeyAndIsActive(t *testing.T) {
 	}
 }
 
-func TestHasApprovedRunReadsEveryPage(t *testing.T) {
+func TestFindApprovalReadsEveryPage(t *testing.T) {
 	approved := sampleRun()
 	approved.Mode, approved.ApprovedBy, approved.ApprovedAt = ModeLive, "user-sub", started
 	fake := &pagedDynamo{pages: [][]map[string]types.AttributeValue{{}, {encodeRun(t, approved)}}}
-	ok, err := NewRuns(fake, "t").HasApprovedRun(context.Background(), "catalog-fill", 3)
-	if err != nil || !ok || len(fake.queries) != 2 {
+	got, ok, err := NewRuns(fake, "t").FindApproval(context.Background(), "catalog-fill", 3)
+	if err != nil || !ok || got.ApprovedBy != "user-sub" || len(fake.queries) != 2 {
 		t.Fatalf("ok %v err %v queries %d", ok, err, len(fake.queries))
 	}
 	if got := aws.ToString(fake.queries[0].FilterExpression); got != "#m = :live AND programVersion = :v AND attribute_exists(approvedBy)" {
 		t.Fatalf("filter = %s", got)
 	}
 	none := &pagedDynamo{pages: [][]map[string]types.AttributeValue{{}}}
-	if ok, err := NewRuns(none, "t").HasApprovedRun(context.Background(), "p", 1); ok || err != nil {
+	if _, ok, err := NewRuns(none, "t").FindApproval(context.Background(), "p", 1); ok || err != nil {
 		t.Fatalf("ok %v err %v", ok, err)
 	}
-	if _, err := NewRuns(&pagedDynamo{fakeDynamo: fakeDynamo{err: errBoom}}, "t").HasApprovedRun(context.Background(), "p", 1); !errors.Is(err, errBoom) {
+	if _, _, err := NewRuns(&pagedDynamo{fakeDynamo: fakeDynamo{err: errBoom}}, "t").FindApproval(context.Background(), "p", 1); !errors.Is(err, errBoom) {
 		t.Fatalf("err %v", err)
 	}
 }

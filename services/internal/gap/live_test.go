@@ -16,12 +16,13 @@ import (
 type memRunStore struct {
 	runs     map[string]store.Run
 	order    []string
-	approved map[int]bool
+	approved map[int]store.Run
+	direct   map[string]bool
 	err      error
 }
 
 func newMemRunStore() *memRunStore {
-	return &memRunStore{runs: map[string]store.Run{}, approved: map[int]bool{}}
+	return &memRunStore{runs: map[string]store.Run{}, approved: map[int]store.Run{}, direct: map[string]bool{}}
 }
 
 func (m *memRunStore) ClaimRun(_ context.Context, r store.Run) error {
@@ -43,8 +44,9 @@ func (m *memRunStore) GetRun(_ context.Context, id string) (store.Run, error) {
 	return r, nil
 }
 
-func (m *memRunStore) HasApprovedRun(_ context.Context, _ string, version int) (bool, error) {
-	return m.approved[version], m.err
+func (m *memRunStore) FindApproval(_ context.Context, _ string, version int) (store.Run, bool, error) {
+	r, ok := m.approved[version]
+	return r, ok, m.err
 }
 
 func (m *memRunStore) ApproveRun(_ context.Context, id, by string, at time.Time) (store.Run, error) {
@@ -56,7 +58,10 @@ func (m *memRunStore) ApproveRun(_ context.Context, id, by string, at time.Time)
 		return store.Run{}, store.ErrNotAwaitingApproval
 	}
 	r.Status, r.ApprovedBy, r.ApprovedAt = store.StatusRunning, by, at
-	m.runs[id], m.approved[r.ProgramVersion] = r, true
+	m.runs[id], m.direct[id] = r, true
+	if _, ok := m.approved[r.ProgramVersion]; !ok {
+		m.approved[r.ProgramVersion] = r
+	}
 	return r, nil
 }
 
@@ -100,7 +105,7 @@ func TestStartLiveRunWaitsForTheFirstApproval(t *testing.T) {
 	}
 	runs.runs[r.RunID] = store.Run{RunID: r.RunID, Mode: store.ModeLive, Status: "succeeded", ProgramVersion: 3}
 	next, err := StartLiveRun(context.Background(), deps, PreviewRequest{ProgramID: "catalog-fill", RunDay: "2026-12-10"})
-	if err != nil || next.Status != store.StatusRunning || len(starter.in) != 2 {
+	if err != nil || next.Status != store.StatusRunning || next.ApprovedBy != "user-sub" || len(starter.in) != 2 {
 		t.Fatalf("an approved version starts at once: %+v, %v", next, err)
 	}
 }
@@ -140,7 +145,7 @@ func TestApproveRunMarksTheRunFailedWhenItCannotStart(t *testing.T) {
 		t.Fatalf("status = %s", runs.runs[r.RunID].Status)
 	}
 	approved := newMemRunStore()
-	approved.approved[3] = true
+	approved.approved[3] = store.Run{ApprovedBy: "a"}
 	deps.Runs = approved
 	if _, err := StartLiveRun(context.Background(), deps, PreviewRequest{ProgramID: "catalog-fill"}); !errors.Is(err, errBoom) {
 		t.Fatalf("err = %v", err)
@@ -171,10 +176,11 @@ func checkRunningLiveRunsHaveApproval(t *rapid.T, runs *memRunStore) {
 	approvedBefore := map[int]bool{}
 	for _, id := range runs.order {
 		r := runs.runs[id]
-		if r.Status == store.StatusRunning && r.ApprovedBy == "" && !approvedBefore[r.ProgramVersion] {
+		approvedHere := runs.direct[id]
+		if r.Status == store.StatusRunning && (r.ApprovedBy == "" || !approvedHere && !approvedBefore[r.ProgramVersion]) {
 			t.Fatalf("run %s of version %d is running without an approval", id, r.ProgramVersion)
 		}
-		if r.ApprovedBy != "" {
+		if approvedHere {
 			approvedBefore[r.ProgramVersion] = true
 		}
 	}

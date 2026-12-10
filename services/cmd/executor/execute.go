@@ -1,0 +1,75 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/store"
+)
+
+var ErrNoExecutor = errors.New("the kind has no executor")
+
+type executeInput struct {
+	RunID string `json:"runId"`
+	Kind  string `json:"kind"`
+}
+
+type runReader interface {
+	GetRun(ctx context.Context, runID string) (store.Run, error)
+}
+
+type proposalReader interface {
+	ReadProposalFile(ctx context.Context, runID, kind string) ([]chooser.Proposal, error)
+}
+
+type executeDeps struct {
+	runs     runReader
+	programs program.Store
+	files    proposalReader
+	writer   autofill.FillWriter
+	now      func() time.Time
+}
+
+func executeKind(ctx context.Context, deps executeDeps, in executeInput) (autofill.FillSummary, error) {
+	if in.Kind != autofill.Kind {
+		return autofill.FillSummary{}, fmt.Errorf("run %s kind %q: %w", in.RunID, in.Kind, ErrNoExecutor)
+	}
+	run, err := deps.runs.GetRun(ctx, in.RunID)
+	if err != nil {
+		return autofill.FillSummary{}, err
+	}
+	if run.Mode != store.ModeLive {
+		return autofill.FillSummary{}, fmt.Errorf("run %s is a %s run; only live runs execute", run.RunID, run.Mode)
+	}
+	minConfidence, err := readMinConfidence(ctx, deps.programs, run)
+	if err != nil {
+		return autofill.FillSummary{}, err
+	}
+	props, err := deps.files.ReadProposalFile(ctx, run.RunID, in.Kind)
+	if err != nil {
+		return autofill.FillSummary{}, err
+	}
+	return autofill.ExecuteFills(ctx, run, props, minConfidence, deps.writer, deps.now())
+}
+
+func readMinConfidence(ctx context.Context, programs program.Store, run store.Run) (float64, error) {
+	v, err := programs.GetProgramVersion(ctx, run.ProgramID, run.ProgramVersion)
+	if err != nil {
+		return 0, err
+	}
+	b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
+	if len(problems) > 0 {
+		return 0, fmt.Errorf("program %s version %d: %w", run.ProgramID, run.ProgramVersion, &program.ProblemsError{Problems: problems})
+	}
+	for _, a := range b.Spec.Actions {
+		if a.Kind == autofill.Kind {
+			return autofill.MinConfidenceOf(a), nil
+		}
+	}
+	return autofill.DefaultMinConfidence, nil
+}
