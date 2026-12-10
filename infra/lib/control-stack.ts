@@ -19,6 +19,7 @@ import { busName, stateTableName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { Scorer } from './scorer';
+import { FixResources } from './fix-resources';
 import { StageConfig } from './stage-config';
 
 export const RUN_INDEX = 'gsi1';
@@ -102,6 +103,7 @@ export class ControlStack extends Stack {
     this.addMcpRoute(this.mcp);
     this.scorer = this.createScorer(props);
     this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
+    new FixResources(this, 'Fix', { config, executor: this.executor });
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, removalPolicy });
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });

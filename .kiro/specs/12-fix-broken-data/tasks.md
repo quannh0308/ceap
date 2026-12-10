@@ -76,6 +76,7 @@ commit with its tests.
 - [ ] 11. Add the infrastructure and the readout
   - [ ] 11.1 Add `ceap-<stage>-taxi-load` to the data stack, and the Glue
     state rule and dev-only `POST /test/webhook` to the control stack
+    (taxi-load job and Glue state rule done; test webhook not done yet)
   - [ ] 11.2 CDK assertion tests and `cdk-nag`
   - [ ] 11.3 Add time to fix and `closed_by` counts to `internal/readout`,
     with unit tests
