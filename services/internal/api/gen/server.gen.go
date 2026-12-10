@@ -79,6 +79,30 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for ModelVersionStatus.
+const (
+	ModelVersionStatusCandidate ModelVersionStatus = "candidate"
+	ModelVersionStatusChampion  ModelVersionStatus = "champion"
+	ModelVersionStatusRejected  ModelVersionStatus = "rejected"
+	ModelVersionStatusRetired   ModelVersionStatus = "retired"
+)
+
+// Valid indicates whether the value is a known member of the ModelVersionStatus enum.
+func (e ModelVersionStatus) Valid() bool {
+	switch e {
+	case ModelVersionStatusCandidate:
+		return true
+	case ModelVersionStatusChampion:
+		return true
+	case ModelVersionStatusRejected:
+		return true
+	case ModelVersionStatusRetired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadoutStatus.
 const (
 	ReadoutStatusInsufficientData ReadoutStatus = "insufficient_data"
@@ -153,25 +177,25 @@ func (e RunMode) Valid() bool {
 
 // Defines values for RunStatus.
 const (
-	AwaitingApproval RunStatus = "awaiting_approval"
-	Failed           RunStatus = "failed"
-	Rejected         RunStatus = "rejected"
-	Running          RunStatus = "running"
-	Succeeded        RunStatus = "succeeded"
+	RunStatusAwaitingApproval RunStatus = "awaiting_approval"
+	RunStatusFailed           RunStatus = "failed"
+	RunStatusRejected         RunStatus = "rejected"
+	RunStatusRunning          RunStatus = "running"
+	RunStatusSucceeded        RunStatus = "succeeded"
 )
 
 // Valid indicates whether the value is a known member of the RunStatus enum.
 func (e RunStatus) Valid() bool {
 	switch e {
-	case AwaitingApproval:
+	case RunStatusAwaitingApproval:
 		return true
-	case Failed:
+	case RunStatusFailed:
 		return true
-	case Rejected:
+	case RunStatusRejected:
 		return true
-	case Running:
+	case RunStatusRunning:
 		return true
-	case Succeeded:
+	case RunStatusSucceeded:
 		return true
 	default:
 		return false
@@ -521,6 +545,36 @@ type MaskedCheck struct {
 	SmallSample        bool    `json:"smallSample"`
 }
 
+// Model defines model for Model.
+type Model struct {
+	Champion *ModelVersion  `json:"champion,omitempty"`
+	Name     string         `json:"name"`
+	Program  string         `json:"program"`
+	Versions []ModelVersion `json:"versions"`
+}
+
+// ModelMetrics defines model for ModelMetrics.
+type ModelMetrics struct {
+	Auc           float64  `json:"auc"`
+	ChampionValue float64  `json:"championValue"`
+	K             int      `json:"k"`
+	Lift          float64  `json:"lift"`
+	PrecisionAtK  float64  `json:"precisionAtK"`
+	ReplayAuc     *float64 `json:"replayAuc,omitempty"`
+	ValueAtBudget float64  `json:"valueAtBudget"`
+}
+
+// ModelVersion defines model for ModelVersion.
+type ModelVersion struct {
+	Metrics   ModelMetrics       `json:"metrics"`
+	Status    ModelVersionStatus `json:"status"`
+	TrainedAt string             `json:"trainedAt"`
+	Version   int                `json:"version"`
+}
+
+// ModelVersionStatus defines model for ModelVersion.Status.
+type ModelVersionStatus string
+
 // PresignedPost defines model for PresignedPost.
 type PresignedPost struct {
 	ExpiresAt time.Time         `json:"expiresAt"`
@@ -799,6 +853,11 @@ type TopValue struct {
 	Value string `json:"value"`
 }
 
+// TrainingStarted defines model for TrainingStarted.
+type TrainingStarted struct {
+	ExecutionId string `json:"executionId"`
+}
+
 // DatasetId defines model for DatasetId.
 type DatasetId = string
 
@@ -914,6 +973,12 @@ type ServerInterface interface {
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// GetModel Read a model's champion, its metrics and the last 10 versions
+	// (GET /models/{name})
+	GetModel(w http.ResponseWriter, r *http.Request, name string)
+	// PostModelTraining Start the training workflow for a model now
+	// (POST /models/{name}/train)
+	PostModelTraining(w http.ResponseWriter, r *http.Request, name string)
 	// PostPrograms Validate a program spec and its gap SQL and store them as the next version
 	// (POST /programs)
 	PostPrograms(w http.ResponseWriter, r *http.Request)
@@ -1104,6 +1169,58 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetModel operation middleware
+func (siw *ServerInterfaceWrapper) GetModel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetModel(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostModelTraining operation middleware
+func (siw *ServerInterfaceWrapper) PostModelTraining(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostModelTraining(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1609,6 +1726,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/runs/{runId}/actions/{actionId}", wrapper.GetRunAction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/answer", wrapper.GetAnswerPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/results", wrapper.PostResults)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models/{name}", wrapper.GetModel)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/models/{name}/train", wrapper.PostModelTraining)
 
 	return m
 }
@@ -2032,6 +2151,120 @@ func (response GetHealth401JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetModelResponseObject interface {
+	VisitGetModelResponse(w http.ResponseWriter) error
+}
+
+type GetModel200JSONResponse Model
+
+func (response GetModel200JSONResponse) VisitGetModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModel401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetModel401JSONResponse) VisitGetModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModel404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetModel404JSONResponse) VisitGetModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostModelTrainingRequestObject struct {
+	Name string `json:"name"`
+}
+
+type PostModelTrainingResponseObject interface {
+	VisitPostModelTrainingResponse(w http.ResponseWriter) error
+}
+
+type PostModelTraining202JSONResponse TrainingStarted
+
+func (response PostModelTraining202JSONResponse) VisitPostModelTrainingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostModelTraining401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostModelTraining401JSONResponse) VisitPostModelTrainingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostModelTraining404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PostModelTraining404JSONResponse) VisitPostModelTrainingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostModelTraining409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PostModelTraining409JSONResponse) VisitPostModelTrainingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2951,6 +3184,12 @@ type StrictServerInterface interface {
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// GetModel Read a model's champion, its metrics and the last 10 versions
+	// (GET /models/{name})
+	GetModel(ctx context.Context, request GetModelRequestObject) (GetModelResponseObject, error)
+	// PostModelTraining Start the training workflow for a model now
+	// (POST /models/{name}/train)
+	PostModelTraining(ctx context.Context, request PostModelTrainingRequestObject) (PostModelTrainingResponseObject, error)
 	// PostPrograms Validate a program spec and its gap SQL and store them as the next version
 	// (POST /programs)
 	PostPrograms(ctx context.Context, request PostProgramsRequestObject) (PostProgramsResponseObject, error)
@@ -3188,6 +3427,58 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetModel operation middleware
+func (sh *strictHandler) GetModel(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetModelRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetModel(ctx, request.(GetModelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetModel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetModelResponseObject); ok {
+		if err := validResponse.VisitGetModelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostModelTraining operation middleware
+func (sh *strictHandler) PostModelTraining(w http.ResponseWriter, r *http.Request, name string) {
+	var request PostModelTrainingRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostModelTraining(ctx, request.(PostModelTrainingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostModelTraining")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostModelTrainingResponseObject); ok {
+		if err := validResponse.VisitPostModelTrainingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

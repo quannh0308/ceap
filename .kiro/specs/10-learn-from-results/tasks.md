@@ -56,12 +56,12 @@ with its tests.
     sequence of promotions
   - _Requirements: 5.1, 5.4, 5.5_
 
-- [ ] 7. Add the model routes
-  - [ ] 7.1 Add `GET /models/{name}` and `POST /models/{name}/train` to
+- [x] 7. Add the model routes
+  - [x] 7.1 Add `GET /models/{name}` and `POST /models/{name}/train` to
     `api/openapi.yaml` and regenerate the server
-  - [ ] 7.2 Add handlers in `services/internal/api` with a `WorkflowStarter`
+  - [x] 7.2 Add handlers in `services/internal/api` with a `WorkflowStarter`
     interface and the 409 for a running training
-  - [ ] 7.3 Handler tests for 200, 202, 404 and 409
+  - [x] 7.3 Handler tests for 200, 202, 404 and 409
   - _Requirements: 3.2, 5.4, 5.5_
 
 - [ ] 8. Create the `ceap-<stage>-ml` stack with the training workflow

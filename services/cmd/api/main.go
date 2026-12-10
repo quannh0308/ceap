@@ -32,6 +32,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/llm"
+	"github.com/quannh0308/ceap/services/internal/model"
 	"github.com/quannh0308/ceap/services/internal/readout"
 	"github.com/quannh0308/ceap/services/internal/result"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -94,6 +95,7 @@ func main() {
 		Results:         buildResultDeps(ctx, awsCfg, cfg, db),
 		Counts:          store.NewActions(db, cfg.TableName),
 		ActionDetails:   actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
+		Models:          api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine)},
 		Readouts: api.ReadoutDeps{
 			Queries: readout.NewAthenaRunner(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 			Extras: readout.ExtrasReader{

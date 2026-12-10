@@ -38,6 +38,7 @@ type Deps struct {
 	Counts          ActionCounter
 	Readouts        ReadoutDeps
 	ActionDetails   ActionDetailReader
+	Models          ModelDeps
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

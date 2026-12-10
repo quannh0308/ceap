@@ -1,0 +1,83 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/quannh0308/ceap/services/internal/config"
+	"github.com/quannh0308/ceap/services/internal/model"
+)
+
+type fakeRegistry map[string][]model.Version
+
+func (f fakeRegistry) GetChampion(_ context.Context, name string) (model.Version, bool, error) {
+	for i := range f[name] {
+		if f[name][i].Status == model.StatusChampion {
+			return f[name][i], true, nil
+		}
+	}
+	return model.Version{}, false, nil
+}
+
+func (f fakeRegistry) ListVersions(_ context.Context, name string, _ int) ([]model.Version, error) {
+	return f[name], nil
+}
+
+type fakeTrainer struct{ busy bool }
+
+func (f fakeTrainer) StartTraining(_ context.Context, name, program string) (string, error) {
+	if f.busy {
+		return "", model.ErrTrainingInProgress
+	}
+	return "exec-" + name + "-" + program, nil
+}
+
+func serveModel(t *testing.T, method, path string, busy bool) (status int, body map[string]any) {
+	t.Helper()
+	reg := fakeRegistry{"response-propensity": {
+		{Version: 2, Program: "review-request", Status: model.StatusRejected, Metrics: model.Metrics{K: 20, Lift: 0.004}},
+		{Version: 1, Program: "review-request", Status: model.StatusChampion, Metrics: model.Metrics{K: 20, Lift: 0.15}},
+	}}
+	deps := Deps{Models: ModelDeps{Registry: reg, Trainer: fakeTrainer{busy: busy}}}
+	rec := httptest.NewRecorder()
+	NewHandler(config.Config{}, deps).ServeHTTP(rec, httptest.NewRequest(method, path, http.NoBody))
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	return rec.Code, body
+}
+
+func TestModelRoutes(t *testing.T) {
+	cases := []struct {
+		name, method, path string
+		busy               bool
+		wantStatus         int
+		wantKey, wantValue string
+	}{
+		{"get", http.MethodGet, "/models/response-propensity", false, http.StatusOK, "program", "review-request"},
+		{"get unknown", http.MethodGet, "/models/ghost", false, http.StatusNotFound, "code", "model_not_found"},
+		{"train", http.MethodPost, "/models/response-propensity/train", false, http.StatusAccepted, "executionId", "exec-response-propensity-review-request"},
+		{"train unknown", http.MethodPost, "/models/ghost/train", false, http.StatusNotFound, "code", "model_not_found"},
+		{"train busy", http.MethodPost, "/models/response-propensity/train", true, http.StatusConflict, "code", "training_in_progress"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			status, body := serveModel(t, tc.method, tc.path, tc.busy)
+			if status != tc.wantStatus || body[tc.wantKey] != tc.wantValue {
+				t.Fatalf("status %d body %v", status, body)
+			}
+		})
+	}
+}
+
+func TestGetModelReturnsTheChampionAndVersions(t *testing.T) {
+	_, body := serveModel(t, http.MethodGet, "/models/response-propensity", false)
+	champion, _ := body["champion"].(map[string]any)
+	versions, _ := body["versions"].([]any)
+	if champion["version"] != 1.0 || len(versions) != 2 {
+		t.Fatalf("body %v", body)
+	}
+}

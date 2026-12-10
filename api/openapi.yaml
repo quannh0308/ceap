@@ -527,6 +527,50 @@ paths:
           $ref: "#/components/responses/Conflict"
         "410":
           $ref: "#/components/responses/Gone"
+  /models/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getModel
+      summary: Read a model's champion, its metrics and the last 10 versions
+      responses:
+        "200":
+          description: The model
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Model"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /models/{name}/train:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: postModelTraining
+      summary: Start the training workflow for a model now
+      responses:
+        "202":
+          description: The training workflow started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrainingStarted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 components:
   parameters:
     DatasetId:
@@ -1470,6 +1514,63 @@ components:
           type: integer
         deferred:
           type: integer
+    ModelMetrics:
+      type: object
+      required: [k, valueAtBudget, championValue, lift, precisionAtK, auc]
+      properties:
+        k:
+          type: integer
+        valueAtBudget:
+          type: number
+          format: double
+        championValue:
+          type: number
+          format: double
+        lift:
+          type: number
+          format: double
+        precisionAtK:
+          type: number
+          format: double
+        auc:
+          type: number
+          format: double
+        replayAuc:
+          type: number
+          format: double
+    ModelVersion:
+      type: object
+      required: [version, status, metrics, trainedAt]
+      properties:
+        version:
+          type: integer
+        status:
+          type: string
+          enum: [candidate, champion, retired, rejected]
+        metrics:
+          $ref: "#/components/schemas/ModelMetrics"
+        trainedAt:
+          type: string
+    Model:
+      type: object
+      required: [name, program, versions]
+      properties:
+        name:
+          type: string
+        program:
+          type: string
+        champion:
+          $ref: "#/components/schemas/ModelVersion"
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelVersion"
+    TrainingStarted:
+      type: object
+      required: [executionId]
+      properties:
+        executionId:
+          type: string
     Error:
       type: object
       required: [code, message, details]

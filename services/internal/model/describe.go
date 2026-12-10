@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -43,4 +44,22 @@ func PlanPromotion(champion *Version, candidate Version, decision string) []Vers
 	retired := *champion
 	retired.Status = StatusRetired
 	return []Version{candidate, retired}
+}
+
+var ErrTrainingInProgress = errors.New("training_in_progress")
+
+type WorkflowStarter interface {
+	StartTraining(ctx context.Context, name, program string) (string, error)
+}
+
+func StartTraining(ctx context.Context, r Registry, w WorkflowStarter, name string) (string, error) {
+	view, err := DescribeModel(ctx, r, name)
+	if err != nil {
+		return "", err
+	}
+	id, err := w.StartTraining(ctx, name, view.Program)
+	if err != nil {
+		return "", fmt.Errorf("start training %s: %w", name, err)
+	}
+	return id, nil
 }
