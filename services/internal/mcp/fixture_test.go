@@ -86,11 +86,11 @@ func (fixtureRuns) FindApproval(context.Context, string, int) (store.Run, bool, 
 	return store.Run{}, false, nil
 }
 
-func (fixtureRuns) ApproveRun(context.Context, string, string, time.Time) (store.Run, error) {
+func (fixtureRuns) ApproveRun(context.Context, string, string, string, time.Time) (store.Run, error) {
 	return store.Run{}, nil
 }
 
-func (fixtureRuns) RejectRun(context.Context, string, string, time.Time) (store.Run, error) {
+func (fixtureRuns) RejectRun(context.Context, string, string, string, time.Time) (store.Run, error) {
 	return store.Run{}, nil
 }
 

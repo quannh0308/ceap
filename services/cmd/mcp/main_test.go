@@ -146,10 +146,24 @@ func TestRunMainInLambdaModeFailsWithoutConfig(t *testing.T) {
 	}
 }
 
-func TestBuildReadDepsHasNoWriteChannels(t *testing.T) {
-	deps := buildReadDeps(awsConfigForTest(), config.Config{TableName: "t"})
-	if deps.Ask.Sender != nil || deps.Results.Results != nil || deps.Presigner != nil || deps.ActionDetails == nil {
-		t.Fatalf("deps = %+v", deps)
+func TestBuildRunDepsHasRunDepsButNoSendChannels(t *testing.T) {
+	deps := buildRunDeps(awsConfigForTest(), config.Config{TableName: "t"})
+	if deps.Ask.Sender != nil || deps.Ask.Secrets != nil || deps.Results.Results != nil || deps.Presigner != nil || deps.ActionDetails == nil {
+		t.Fatalf("send channels in deps = %+v", deps)
+	}
+	if deps.Ask.Configs == nil || deps.Tokens == nil || deps.Approvers == nil || deps.Runs == nil || deps.Starter == nil || deps.Events == nil {
+		t.Fatalf("run deps missing: %+v", deps)
+	}
+}
+
+func TestBuildToolsAddsTheWriteTools(t *testing.T) {
+	tools := buildTools(buildRunDeps(awsConfigForTest(), config.Config{TableName: "t"}))
+	names := map[string]bool{}
+	for _, tool := range tools {
+		names[tool.Name] = true
+	}
+	if len(tools) != len(mcp.Tools)+2 || !names[api.ToolStartRun] || !names[api.ToolApproveRun] {
+		t.Fatalf("tools = %v", names)
 	}
 }
 

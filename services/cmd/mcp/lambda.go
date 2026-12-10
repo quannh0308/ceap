@@ -24,6 +24,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/bus"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/mcp"
@@ -45,7 +46,8 @@ func runLambda(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("start mcp: %w", err)
 	}
-	srv := mcp.NewServer(api.NewServer(cfg, buildReadDeps(awsCfg, cfg)), mcp.Tools, cfg.Version, log)
+	deps := buildRunDeps(awsCfg, cfg)
+	srv := mcp.NewServer(api.NewServer(cfg, deps), buildTools(deps), cfg.Version, log)
 	lambda.StartWithOptions(httpadapter.NewV2(newHTTPHandler(srv)).ProxyWithContext, lambda.WithContext(ctx))
 	return nil
 }
@@ -55,11 +57,18 @@ func newHTTPHandler(srv *sdk.Server) http.Handler {
 		&sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 }
 
-func buildReadDeps(awsCfg aws.Config, cfg config.Config) api.Deps {
+func buildTools(deps api.Deps) []mcp.Tool {
+	tools := append([]mcp.Tool{}, mcp.Tools...)
+	return append(tools, mcp.WriteTools(mcp.WriteDeps{Tokens: deps.Tokens, Approvers: deps.Approvers})...)
+}
+
+func buildRunDeps(awsCfg aws.Config, cfg config.Config) api.Deps {
 	db, athenaClient := dynamodb.NewFromConfig(awsCfg), athena.NewFromConfig(awsCfg)
-	datasets := store.NewDatasets(db, cfg.TableName)
+	datasets, executors := store.NewDatasets(db, cfg.TableName), store.NewExecutors(db, cfg.TableName)
 	runs := store.NewRuns(db, cfg.TableName)
 	return api.Deps{
+		Ask:    ask.ConnectDeps{Configs: executors},
+		Tokens: &api.DynamoTokens{Client: db, Table: cfg.TableName}, Approvers: api.ExecutorApprovers{Configs: executors},
 		Datasets:        datasets,
 		Profiles:        dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:         dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
@@ -75,7 +84,7 @@ func buildReadDeps(awsCfg aws.Config, cfg config.Config) api.Deps {
 		Readouts: api.ReadoutDeps{
 			Queries: readout.NewAthenaRunner(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 			Extras: readout.ExtrasReader{
-				Runs: runs, Configs: store.NewExecutors(db, cfg.TableName),
+				Runs: runs, Configs: executors,
 				Objects: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket,
 			},
 		},

@@ -30,7 +30,7 @@ var (
 type Run struct {
 	RunID, ProgramID, Mode, Status, RunDay, ErrorCode, ErrorMessage string
 	ProgramVersion, DatasetVersion, DatasetRows                     int
-	ApprovedBy                                                      string
+	ApprovedBy, ApprovedVia                                         string
 	StartedAt, FinishedAt, ApprovedAt                               time.Time
 	Preview                                                         *chooser.Preview
 }
@@ -39,8 +39,8 @@ type RunStore interface {
 	ClaimRun(ctx context.Context, r Run) error
 	GetRun(ctx context.Context, runID string) (Run, error)
 	FindApproval(ctx context.Context, programID string, version int) (Run, bool, error)
-	ApproveRun(ctx context.Context, runID, by string, at time.Time) (Run, error)
-	RejectRun(ctx context.Context, runID, by string, at time.Time) (Run, error)
+	ApproveRun(ctx context.Context, runID, by, via string, at time.Time) (Run, error)
+	RejectRun(ctx context.Context, runID, by, via string, at time.Time) (Run, error)
 	UpdateRunStatus(ctx context.Context, runID, status string, p *chooser.Preview, errCode, errMsg string) error
 }
 
@@ -68,6 +68,7 @@ type runItem struct {
 	ErrorMessage   string           `dynamodbav:"errorMessage,omitempty"`
 	ApprovedBy     string           `dynamodbav:"approvedBy,omitempty"`
 	ApprovedAt     string           `dynamodbav:"approvedAt,omitempty"`
+	ApprovedVia    string           `dynamodbav:"approvedVia,omitempty"`
 	Preview        *chooser.Preview `dynamodbav:"preview,omitempty"`
 }
 
@@ -88,6 +89,7 @@ func buildRunItem(r Run) runItem {
 		RunID: r.RunID, ProgramID: r.ProgramID, ProgramVersion: r.ProgramVersion, DatasetVersion: r.DatasetVersion,
 		DatasetRows: r.DatasetRows, Mode: r.Mode, Status: r.Status, RunDay: r.RunDay,
 		StartedAt: r.StartedAt.UTC().Format(time.RFC3339), Preview: r.Preview, ApprovedBy: r.ApprovedBy,
+		ApprovedVia: r.ApprovedVia,
 	}
 	if !r.ApprovedAt.IsZero() {
 		item.ApprovedAt = r.ApprovedAt.UTC().Format(time.RFC3339)
@@ -178,7 +180,7 @@ func convertRunItem(raw map[string]types.AttributeValue) (Run, error) {
 		RunID: item.RunID, ProgramID: item.ProgramID, Mode: item.Mode, Status: item.Status, RunDay: item.RunDay,
 		ErrorCode: item.ErrorCode, ErrorMessage: item.ErrorMessage, ProgramVersion: item.ProgramVersion,
 		DatasetVersion: item.DatasetVersion, DatasetRows: item.DatasetRows, StartedAt: started, Preview: item.Preview,
-		ApprovedBy: item.ApprovedBy,
+		ApprovedBy: item.ApprovedBy, ApprovedVia: item.ApprovedVia,
 	}
 	if r.FinishedAt, err = parseOptionalTime(item.FinishedAt); err != nil {
 		return Run{}, fmt.Errorf("decode run %s finishedAt: %w", item.RunID, err)

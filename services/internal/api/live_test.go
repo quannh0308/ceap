@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -123,5 +125,25 @@ func TestPickPerson(t *testing.T) {
 	}
 	if got := readPersonSubject(context.Background()); got != "" {
 		t.Fatalf("no request context: %q", got)
+	}
+}
+
+func TestPostRunApprovalStoresHowTheRunWasApproved(t *testing.T) {
+	cases := []struct {
+		name, via string
+		ctx       context.Context
+	}{
+		{"signed-in person", ViaPerson, context.Background()},
+		{"approval token", "token:tk_1", WithActingPerson(context.Background(), "user-sub", "token:tk_1")},
+	}
+	for _, tc := range cases {
+		runs := &memRuns{runs: map[string]store.Run{testRunID: {RunID: testRunID, ProgramID: "catalog-fill", Status: store.StatusAwaitingApproval}}}
+		srv := NewServer(config.Config{Stage: "dev"}, personDeps(runs, &recordingStarter{}, "user-sub"))
+		if _, err := srv.PostRunApproval(tc.ctx, gen.PostRunApprovalRequestObject{Id: testRunID}); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got := runs.runs[testRunID].ApprovedVia; got != tc.via {
+			t.Fatalf("%s: approvedVia = %q", tc.name, got)
+		}
 	}
 }

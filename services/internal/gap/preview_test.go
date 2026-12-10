@@ -72,11 +72,11 @@ func (f *fakeRuns) FindApproval(context.Context, string, int) (store.Run, bool, 
 	return store.Run{}, false, nil
 }
 
-func (f *fakeRuns) ApproveRun(context.Context, string, string, time.Time) (store.Run, error) {
+func (f *fakeRuns) ApproveRun(context.Context, string, string, string, time.Time) (store.Run, error) {
 	return store.Run{}, nil
 }
 
-func (f *fakeRuns) RejectRun(context.Context, string, string, time.Time) (store.Run, error) {
+func (f *fakeRuns) RejectRun(context.Context, string, string, string, time.Time) (store.Run, error) {
 	return store.Run{}, nil
 }
 

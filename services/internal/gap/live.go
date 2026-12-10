@@ -35,7 +35,7 @@ func StartLiveRun(ctx context.Context, deps Deps, req PreviewRequest) (store.Run
 	if err != nil {
 		return store.Run{}, err
 	}
-	r.ApprovedBy, r.ApprovedAt = approval.ApprovedBy, approval.ApprovedAt
+	r.ApprovedBy, r.ApprovedVia, r.ApprovedAt = approval.ApprovedBy, approval.ApprovedVia, approval.ApprovedAt
 	if !approved {
 		r.Status = store.StatusAwaitingApproval
 	}
@@ -51,7 +51,7 @@ func StartLiveRun(ctx context.Context, deps Deps, req PreviewRequest) (store.Run
 	return r, nil
 }
 
-func ApproveRun(ctx context.Context, deps Deps, runID, person, decision string) (store.Run, error) {
+func ApproveRun(ctx context.Context, deps Deps, runID, person, via, decision string) (store.Run, error) {
 	if person == "" {
 		return store.Run{}, fmt.Errorf("approve run %s: %w", runID, ErrApprovalRequiresPerson)
 	}
@@ -67,9 +67,9 @@ func ApproveRun(ctx context.Context, deps Deps, runID, person, decision string) 
 	}
 	at := deps.Now().UTC().Truncate(time.Second)
 	if decision == DecisionReject {
-		return rejectRun(ctx, deps, runID, person, at)
+		return rejectRun(ctx, deps, runID, person, via, at)
 	}
-	if r, err = deps.Runs.ApproveRun(ctx, runID, person, at); err != nil {
+	if r, err = deps.Runs.ApproveRun(ctx, runID, person, via, at); err != nil {
 		return store.Run{}, err
 	}
 	if err := startWorkflow(ctx, deps, r); err != nil {
@@ -92,8 +92,8 @@ func checkApprover(ctx context.Context, executors ExecutorConfigs, programID, pe
 	return nil
 }
 
-func rejectRun(ctx context.Context, deps Deps, runID, person string, at time.Time) (store.Run, error) {
-	r, err := deps.Runs.RejectRun(ctx, runID, person, at)
+func rejectRun(ctx context.Context, deps Deps, runID, person, via string, at time.Time) (store.Run, error) {
+	r, err := deps.Runs.RejectRun(ctx, runID, person, via, at)
 	if err != nil {
 		return store.Run{}, err
 	}

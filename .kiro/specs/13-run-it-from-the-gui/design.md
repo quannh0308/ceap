@@ -148,7 +148,7 @@ web stack, which would make a cycle.
 |---|---|---|---|
 | Approval token | `TOKEN#<id>` | `TOKEN` | hash, granter, programId, tools, usesLeft, expiresAt, revoked, label, createdAt, ttl |
 | Token by granter | `GRANTER#<userSub>` | `TOKEN#<id>` | programId, expiresAt, revoked, label |
-| Run (extended) | `PROGRAM#<id>` | `RUN#<runId>` | `approvedVia` (`gui`, `cli`, `token:<id>`) |
+| Run (extended) | `PROGRAM#<id>` | `RUN#<runId>` | `approvedVia` (`person` for a signed-in person in the GUI or CLI, `token:<id>` for an MCP approval token); `rejectedVia` likewise |
 
 The `TOKEN#` and `GRANTER#` partition keys are new in this milestone. The
 `ttl` attribute deletes a token 7 days after it expires.
