@@ -160,6 +160,11 @@ make admin STAGE=dev EMAIL=smoke@example.com
 CEAP_SMOKE_EMAIL=smoke@example.com CEAP_SMOKE_PASSWORD='<its password>' make smoke STAGE=dev
 ```
 
+The `ask`, `readout` and `mcp` scenarios send email, so they also need
+`CEAP_SMOKE_SENDER` set to an address on an SES-verified domain (step 2.4).
+The full run takes longer than Go's default 10-minute test timeout, so
+`make smoke` sets 90 minutes.
+
 To run one scenario, set `SCENARIO` to `ask`, `readout`, `mcp`, `train`,
 `fix` or `route`.
 
