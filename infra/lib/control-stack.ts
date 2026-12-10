@@ -12,11 +12,11 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
-import { buildApiStatements, buildArbiterStatements, buildProposerStatements } from './api-access';
+import { buildApiStatements, buildArbiterStatements, buildExecutorStatements, buildProposerStatements } from './api-access';
 import { pickRemovalPolicy } from './foundation-stack';
 import { busName, stateTableName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
-import { CHOOSE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
+import { CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { StageConfig } from './stage-config';
 
 export const RUN_INDEX = 'gsi1';
@@ -44,6 +44,7 @@ export interface ControlStackProps extends StackProps {
   apiCode: lambda.Code;
   proposerCode: lambda.Code;
   arbiterCode: lambda.Code;
+  executorCode: lambda.Code;
   version: string;
   landing: s3.IBucket;
   artifacts: s3.IBucket;
@@ -52,6 +53,8 @@ export interface ControlStackProps extends StackProps {
   gapsJobName: string;
   actionsStreamName: string;
   actionsStreamArn: string;
+  resultsStreamName: string;
+  resultsStreamArn: string;
   workgroup: string;
   tableCatalog: string;
   tableBucketArn: string;
@@ -64,6 +67,7 @@ export class ControlStack extends Stack {
   readonly ingest: IngestWorkflow;
   readonly proposer: lambda.Function;
   readonly arbiter: lambda.Function;
+  readonly executor: lambda.Function;
   readonly run: RunWorkflow;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
@@ -73,7 +77,9 @@ export class ControlStack extends Stack {
     this.bus = new events.EventBus(this, 'Bus', { eventBusName: busName(config) });
     const removalPolicy = pickRemovalPolicy(config);
     this.arbiter = this.createArbiterFunction(props);
-    this.run = new RunWorkflow(this, 'Run', { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, removalPolicy });
+    this.executor = this.createExecutorFunction(props);
+    const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, removalPolicy };
+    this.run = new RunWorkflow(this, 'Run', runProps);
     const handler = this.createApiFunction(props);
     this.api = this.createHttpApi(props, handler);
     this.proposer = this.createProposerFunction(props);
@@ -213,6 +219,32 @@ export class ControlStack extends Stack {
         CEAP_TABLE_CATALOG: props.tableCatalog,
         CEAP_ACTIONS_STREAM: props.actionsStreamName,
         CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
+      },
+    });
+  }
+
+  private createExecutorFunction(props: ControlStackProps): lambda.Function {
+    const { config } = props;
+    const name = `ceap-${config.stage}-executor`;
+    const logGroup = this.createLogGroup('ExecutorLogs', `/aws/lambda/${name}`, config);
+    const statements = buildExecutorStatements({ ...props, table: this.table, bus: this.bus });
+    return new lambda.Function(this, 'Executor', {
+      functionName: name,
+      runtime: lambda.Runtime.PROVIDED_AL2023,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'bootstrap',
+      code: props.executorCode,
+      memorySize: 512,
+      timeout: Duration.seconds(EXECUTE_TIMEOUT_SECONDS - 5),
+      role: this.createRole('ExecutorRole', name, logGroup, statements),
+      logGroup,
+      environment: {
+        CEAP_STAGE: config.stage,
+        CEAP_TABLE_NAME: this.table.tableName,
+        CEAP_BUS_NAME: this.bus.eventBusName,
+        CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
+        CEAP_ACTIONS_STREAM: props.actionsStreamName,
+        CEAP_RESULTS_STREAM: props.resultsStreamName,
       },
     });
   }
