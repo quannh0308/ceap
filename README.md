@@ -6,7 +6,9 @@ action that works: fill it, fetch it, fix it, hold it, route it, or ask the
 right person. Every use case is one YAML program on one shared flow, and every
 program is measured against a holdout.
 
-> **Status:** design phase. The docs below are drafts. No code yet.
+> **Status:** milestones 1-8 (the core loop, through Gate A) are built and
+> tested locally on synthetic fixtures. They have not been deployed to AWS
+> yet. Milestones 9-13 are specified in `.kiro/specs/` and not built.
 
 ## What problem does it solve?
 
