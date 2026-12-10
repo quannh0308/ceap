@@ -52,7 +52,16 @@ paths:
       - $ref: "#/components/parameters/DatasetId"
     get:
       operationId: getDataset
-      summary: Read the latest version of a dataset
+      summary: Read the latest version of a dataset, with its column profiles when include is profile
+      x-mcp-tool: explain_dataset
+      x-mcp-access: read
+      parameters:
+        - name: include
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [profile]
       responses:
         "200":
           description: The latest version
@@ -155,6 +164,8 @@ paths:
     post:
       operationId: postProgramDraft
       summary: Draft a program for a dataset from a template or a goal sentence; nothing is stored
+      x-mcp-tool: draft_program
+      x-mcp-access: read
       requestBody:
         required: true
         content:
@@ -220,6 +231,8 @@ paths:
     post:
       operationId: postProgramPreview
       summary: Start a dry run of a stored program and return its run id
+      x-mcp-tool: preview_actions
+      x-mcp-access: read
       requestBody:
         required: false
         content:
@@ -311,6 +324,8 @@ paths:
     get:
       operationId: getProgramReadout
       summary: Read the holdout readout of a program over a window of run days
+      x-mcp-tool: get_readout
+      x-mcp-access: read
       parameters:
         - name: from
           in: query
@@ -395,7 +410,29 @@ paths:
           type: string
     get:
       operationId: getRun
-      summary: Read a run and, once a dry run has chosen, its preview
+      summary: Read a run and, once a dry run has chosen, its preview, with one page of gaps when include is gaps
+      x-mcp-tool: list_gaps
+      x-mcp-access: read
+      parameters:
+        - name: include
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [gaps]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: The run
@@ -403,6 +440,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Run"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /runs/{runId}/actions/{actionId}:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: actionId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getRunAction
+      summary: Explain one action of a run, with its EV parts, the options considered, the budget decision and its result
+      x-mcp-tool: explain_action
+      x-mcp-access: read
+      responses:
+        "200":
+          description: The action
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionDetail"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -660,6 +729,11 @@ components:
           type: [string, "null"]
         schema:
           $ref: "#/components/schemas/Schema"
+        columns:
+          type: array
+          description: Column profiles, present when include is profile
+          items:
+            $ref: "#/components/schemas/ColumnProfile"
     TopValue:
       type: object
       required: [value, count]
@@ -989,6 +1063,109 @@ components:
           format: date-time
         counts:
           $ref: "#/components/schemas/RunCounts"
+        gaps:
+          type: array
+          description: One page of gaps, present when include is gaps
+          items:
+            $ref: "#/components/schemas/GapRow"
+        nextCursor:
+          type: string
+          description: The cursor of the next page of gaps; absent on the last page
+    GapRow:
+      type: object
+      required: [gapId, subject, field, eligible]
+      properties:
+        gapId:
+          type: string
+        subject:
+          type: string
+        field:
+          type: string
+        eligible:
+          type: boolean
+        kind:
+          type: string
+        arm:
+          type: string
+        status:
+          type: string
+    ActionDetail:
+      type: object
+      required: [actionId, runId, programId, kind, arm, status, ev, considered, budget]
+      properties:
+        actionId:
+          type: string
+        runId:
+          type: string
+        programId:
+          type: string
+        kind:
+          type: string
+        arm:
+          type: string
+        status:
+          type: string
+        ev:
+          $ref: "#/components/schemas/ActionEv"
+        considered:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConsideredOption"
+        budget:
+          $ref: "#/components/schemas/BudgetDecision"
+        result:
+          $ref: "#/components/schemas/ActionResult"
+    ActionEv:
+      type: object
+      required: [pSuccess, cost, value]
+      properties:
+        pSuccess:
+          type: number
+          format: double
+        cost:
+          type: number
+          format: double
+        value:
+          type: number
+          format: double
+    ConsideredOption:
+      type: object
+      required: [kind, ev, available]
+      properties:
+        kind:
+          type: string
+        ev:
+          oneOf:
+            - $ref: "#/components/schemas/ActionEv"
+            - type: "null"
+        available:
+          type: boolean
+        reason:
+          type: string
+    BudgetDecision:
+      type: object
+      required: [decision, keys]
+      properties:
+        decision:
+          type: string
+        keys:
+          type: array
+          items:
+            type: string
+    ActionResult:
+      type: object
+      required: [kind, source, capturedAt]
+      properties:
+        kind:
+          type: string
+        source:
+          type: string
+        capturedAt:
+          type: string
+          format: date-time
+        answer:
+          type: string
+          description: The captured answer; absent when the field is a PII column
     RunCounts:
       type: object
       description: Gaps found, gaps with kind none, and the Action items of a live run by status, plus the answers captured

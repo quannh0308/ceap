@@ -217,6 +217,66 @@ func (e SchemaStatus) Valid() bool {
 	}
 }
 
+// Defines values for GetDatasetParamsInclude.
+const (
+	Profile GetDatasetParamsInclude = "profile"
+)
+
+// Valid indicates whether the value is a known member of the GetDatasetParamsInclude enum.
+func (e GetDatasetParamsInclude) Valid() bool {
+	switch e {
+	case Profile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRunParamsInclude.
+const (
+	Gaps GetRunParamsInclude = "gaps"
+)
+
+// Valid indicates whether the value is a known member of the GetRunParamsInclude enum.
+func (e GetRunParamsInclude) Valid() bool {
+	switch e {
+	case Gaps:
+		return true
+	default:
+		return false
+	}
+}
+
+// ActionDetail defines model for ActionDetail.
+type ActionDetail struct {
+	ActionId   string             `json:"actionId"`
+	Arm        string             `json:"arm"`
+	Budget     BudgetDecision     `json:"budget"`
+	Considered []ConsideredOption `json:"considered"`
+	Ev         ActionEv           `json:"ev"`
+	Kind       string             `json:"kind"`
+	ProgramId  string             `json:"programId"`
+	Result     *ActionResult      `json:"result,omitempty"`
+	RunId      string             `json:"runId"`
+	Status     string             `json:"status"`
+}
+
+// ActionEv defines model for ActionEv.
+type ActionEv struct {
+	Cost     float64 `json:"cost"`
+	PSuccess float64 `json:"pSuccess"`
+	Value    float64 `json:"value"`
+}
+
+// ActionResult defines model for ActionResult.
+type ActionResult struct {
+	// Answer The captured answer; absent when the field is a PII column
+	Answer     *string   `json:"answer,omitempty"`
+	CapturedAt time.Time `json:"capturedAt"`
+	Kind       string    `json:"kind"`
+	Source     string    `json:"source"`
+}
+
 // ArmStats defines model for ArmStats.
 type ArmStats struct {
 	Outcomes  int     `json:"outcomes"`
@@ -293,6 +353,12 @@ type AutofillSummary struct {
 	MinConfidence  float64        `json:"minConfidence"`
 }
 
+// BudgetDecision defines model for BudgetDecision.
+type BudgetDecision struct {
+	Decision string   `json:"decision"`
+	Keys     []string `json:"keys"`
+}
+
 // BudgetSpend defines model for BudgetSpend.
 type BudgetSpend struct {
 	Deferred int    `json:"deferred"`
@@ -325,6 +391,14 @@ type ColumnProfile struct {
 	Type         string      `json:"type"`
 }
 
+// ConsideredOption defines model for ConsideredOption.
+type ConsideredOption struct {
+	Available bool      `json:"available"`
+	Ev        *ActionEv `json:"ev"`
+	Kind      string    `json:"kind"`
+	Reason    *string   `json:"reason,omitempty"`
+}
+
 // ContactSource defines model for ContactSource.
 type ContactSource struct {
 	// Address The contacts column that holds the email address or phone number
@@ -337,14 +411,17 @@ type ContactSource struct {
 
 // Dataset defines model for Dataset.
 type Dataset struct {
-	ColumnCount int           `json:"columnCount"`
-	Id          string        `json:"id"`
-	Reason      *string       `json:"reason"`
-	RowCount    int64         `json:"rowCount"`
-	Schema      Schema        `json:"schema"`
-	Status      DatasetStatus `json:"status"`
-	Table       string        `json:"table"`
-	Version     int           `json:"version"`
+	ColumnCount int `json:"columnCount"`
+
+	// Columns Column profiles, present when include is profile
+	Columns  *[]ColumnProfile `json:"columns,omitempty"`
+	Id       string           `json:"id"`
+	Reason   *string          `json:"reason"`
+	RowCount int64            `json:"rowCount"`
+	Schema   Schema           `json:"schema"`
+	Status   DatasetStatus    `json:"status"`
+	Table    string           `json:"table"`
+	Version  int              `json:"version"`
 }
 
 // DatasetFormat defines model for DatasetFormat.
@@ -392,6 +469,17 @@ type ExecutorConfig struct {
 // ExecutorConfigRequest defines model for ExecutorConfigRequest.
 type ExecutorConfigRequest struct {
 	Ask AskConfigRequest `json:"ask"`
+}
+
+// GapRow defines model for GapRow.
+type GapRow struct {
+	Arm      *string `json:"arm,omitempty"`
+	Eligible bool    `json:"eligible"`
+	Field    string  `json:"field"`
+	GapId    string  `json:"gapId"`
+	Kind     *string `json:"kind,omitempty"`
+	Status   *string `json:"status,omitempty"`
+	Subject  string  `json:"subject"`
 }
 
 // Health defines model for Health.
@@ -601,14 +689,20 @@ type Run struct {
 	DatasetVersion int        `json:"datasetVersion"`
 	Error          *RunError  `json:"error"`
 	FinishedAt     *time.Time `json:"finishedAt,omitempty"`
-	Mode           RunMode    `json:"mode"`
-	Preview        *Preview   `json:"preview"`
-	ProgramId      string     `json:"programId"`
-	ProgramVersion int        `json:"programVersion"`
-	RunDay         string     `json:"runDay"`
-	RunId          string     `json:"runId"`
-	StartedAt      time.Time  `json:"startedAt"`
-	Status         RunStatus  `json:"status"`
+
+	// Gaps One page of gaps, present when include is gaps
+	Gaps *[]GapRow `json:"gaps,omitempty"`
+	Mode RunMode   `json:"mode"`
+
+	// NextCursor The cursor of the next page of gaps; absent on the last page
+	NextCursor     *string   `json:"nextCursor,omitempty"`
+	Preview        *Preview  `json:"preview"`
+	ProgramId      string    `json:"programId"`
+	ProgramVersion int       `json:"programVersion"`
+	RunDay         string    `json:"runDay"`
+	RunId          string    `json:"runId"`
+	StartedAt      time.Time `json:"startedAt"`
+	Status         RunStatus `json:"status"`
 }
 
 // RunMode defines model for Run.Mode.
@@ -737,6 +831,14 @@ type GetAnswerPageParams struct {
 	Token string `form:"token" json:"token"`
 }
 
+// GetDatasetParams defines parameters for GetDataset.
+type GetDatasetParams struct {
+	Include *GetDatasetParamsInclude `form:"include,omitempty" json:"include,omitempty"`
+}
+
+// GetDatasetParamsInclude defines parameters for GetDataset.
+type GetDatasetParamsInclude string
+
 // GetProgramParams defines parameters for GetProgram.
 type GetProgramParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
@@ -748,6 +850,16 @@ type GetProgramReadoutParams struct {
 	To      *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
 	Version *int                `form:"version,omitempty" json:"version,omitempty"`
 }
+
+// GetRunParams defines parameters for GetRun.
+type GetRunParams struct {
+	Include *GetRunParamsInclude `form:"include,omitempty" json:"include,omitempty"`
+	Limit   *int                 `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor  *string              `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetRunParamsInclude defines parameters for GetRun.
+type GetRunParamsInclude string
 
 // PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
 type PostDatasetsJSONRequestBody = DatasetRegistration
@@ -872,10 +984,10 @@ type ClientInterface interface {
 	// Corresponds with POST /datasets (the `PostDatasets` operationId).
 	PostDatasets(ctx context.Context, body PostDatasetsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetDataset Read the latest version of a dataset
+	// GetDataset Read the latest version of a dataset, with its column profiles when include is profile
 	//
 	// Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
-	GetDataset(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetDataset(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDatasetProfile Read the column profile of the latest ready version
 	//
@@ -1002,10 +1114,10 @@ type ClientInterface interface {
 	// Corresponds with POST /results (the `PostResults` operationId).
 	PostResultsWithFormdataBody(ctx context.Context, body PostResultsFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetRun Read a run and, once a dry run has chosen, its preview
+	// GetRun Read a run and, once a dry run has chosen, its preview, with one page of gaps when include is gaps
 	//
 	// Corresponds with GET /runs/{id} (the `GetRun` operationId).
-	GetRun(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetRun(ctx context.Context, id string, params *GetRunParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostRunApprovalWithBody Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
 	//
@@ -1020,6 +1132,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
 	PostRunApproval(ctx context.Context, id string, body PostRunApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRunAction Explain one action of a run, with its EV parts, the options considered, the budget decision and its result
+	//
+	// Corresponds with GET /runs/{runId}/actions/{actionId} (the `GetRunAction` operationId).
+	GetRunAction(ctx context.Context, runId string, actionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
@@ -1071,11 +1188,11 @@ func (c *Client) PostDatasets(ctx context.Context, body PostDatasetsJSONRequestB
 	return c.Client.Do(req)
 }
 
-// GetDataset Read the latest version of a dataset
+// GetDataset Read the latest version of a dataset, with its column profiles when include is profile
 //
 // Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
-func (c *Client) GetDataset(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetDatasetRequest(c.Server, id)
+func (c *Client) GetDataset(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDatasetRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1401,11 +1518,11 @@ func (c *Client) PostResultsWithFormdataBody(ctx context.Context, body PostResul
 	return c.Client.Do(req)
 }
 
-// GetRun Read a run and, once a dry run has chosen, its preview
+// GetRun Read a run and, once a dry run has chosen, its preview, with one page of gaps when include is gaps
 //
 // Corresponds with GET /runs/{id} (the `GetRun` operationId).
-func (c *Client) GetRun(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetRunRequest(c.Server, id)
+func (c *Client) GetRun(ctx context.Context, id string, params *GetRunParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRunRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1440,6 +1557,21 @@ func (c *Client) PostRunApprovalWithBody(ctx context.Context, id string, content
 // Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
 func (c *Client) PostRunApproval(ctx context.Context, id string, body PostRunApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostRunApprovalRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRunAction Explain one action of a run, with its EV parts, the options considered, the budget decision and its result
+//
+// Corresponds with GET /runs/{runId}/actions/{actionId} (the `GetRunAction` operationId).
+func (c *Client) GetRunAction(ctx context.Context, runId string, actionId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRunActionRequest(c.Server, runId, actionId)
 	if err != nil {
 		return nil, err
 	}
@@ -1541,7 +1673,7 @@ func NewPostDatasetsRequestWithBody(server string, contentType string, body io.R
 }
 
 // NewGetDatasetRequest constructs an http.Request for the GetDataset method
-func NewGetDatasetRequest(server string, id DatasetId) (*http.Request, error) {
+func NewGetDatasetRequest(server string, id DatasetId, params *GetDatasetParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -1564,6 +1696,33 @@ func NewGetDatasetRequest(server string, id DatasetId) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Include != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include", *params.Include, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -2101,7 +2260,7 @@ func NewPostResultsRequestWithBody(server string, contentType string, body io.Re
 }
 
 // NewGetRunRequest constructs an http.Request for the GetRun method
-func NewGetRunRequest(server string, id string) (*http.Request, error) {
+func NewGetRunRequest(server string, id string, params *GetRunParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -2124,6 +2283,57 @@ func NewGetRunRequest(server string, id string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Include != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include", *params.Include, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -2177,6 +2387,47 @@ func NewPostRunApprovalRequestWithBody(server string, id string, contentType str
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetRunActionRequest constructs an http.Request for the GetRunAction method
+func NewGetRunActionRequest(server string, runId string, actionId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "actionId", actionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/runs/" + pathParam0 + "/actions/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -2246,12 +2497,12 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /datasets (the `PostDatasets` operationId).
 	PostDatasetsWithResponse(ctx context.Context, body PostDatasetsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostDatasetsResponse, error)
 
-	// GetDatasetWithResponse Read the latest version of a dataset
+	// GetDatasetWithResponse Read the latest version of a dataset, with its column profiles when include is profile
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
-	GetDatasetWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetResponse, error)
+	GetDatasetWithResponse(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*GetDatasetResponse, error)
 
 	// GetDatasetProfileWithResponse Read the column profile of the latest ready version
 	//
@@ -2386,12 +2637,12 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /results (the `PostResults` operationId).
 	PostResultsWithFormdataBodyWithResponse(ctx context.Context, body PostResultsFormdataRequestBody, reqEditors ...RequestEditorFn) (*PostResultsResponse, error)
 
-	// GetRunWithResponse Read a run and, once a dry run has chosen, its preview
+	// GetRunWithResponse Read a run and, once a dry run has chosen, its preview, with one page of gaps when include is gaps
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /runs/{id} (the `GetRun` operationId).
-	GetRunWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetRunResponse, error)
+	GetRunWithResponse(ctx context.Context, id string, params *GetRunParams, reqEditors ...RequestEditorFn) (*GetRunResponse, error)
 
 	// PostRunApprovalWithBodyWithResponse Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
 	//
@@ -2406,6 +2657,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
 	PostRunApprovalWithResponse(ctx context.Context, id string, body PostRunApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*PostRunApprovalResponse, error)
+
+	// GetRunActionWithResponse Explain one action of a run, with its EV parts, the options considered, the budget decision and its result
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /runs/{runId}/actions/{actionId} (the `GetRunAction` operationId).
+	GetRunActionWithResponse(ctx context.Context, runId string, actionId string, reqEditors ...RequestEditorFn) (*GetRunActionResponse, error)
 }
 
 type GetAnswerPageResponse struct {
@@ -3358,15 +3616,24 @@ type GetRunResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Run
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetRunResponse) GetJSON200() *Run {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetRunResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -3377,6 +3644,11 @@ func (r GetRunResponse) GetJSON401() *Unauthorized {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetRunResponse) GetJSON404() *NotFound {
 	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetRunResponse) GetJSON502() *BadGateway {
+	return r.JSON502
 }
 
 // GetBody returns the raw response body bytes
@@ -3484,6 +3756,61 @@ func (r PostRunApprovalResponse) ContentType() string {
 	return ""
 }
 
+type GetRunActionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ActionDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRunActionResponse) GetJSON200() *ActionDetail {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetRunActionResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetRunActionResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRunActionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRunActionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRunActionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRunActionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetAnswerPageWithResponse The page a person opens from an ask; it needs no sign-in, only the answer token
 //
 // Returns a wrapper object for the known response body format(s).
@@ -3523,13 +3850,13 @@ func (c *ClientWithResponses) PostDatasetsWithResponse(ctx context.Context, body
 	return ParsePostDatasetsResponse(rsp)
 }
 
-// GetDatasetWithResponse Read the latest version of a dataset
+// GetDatasetWithResponse Read the latest version of a dataset, with its column profiles when include is profile
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
-func (c *ClientWithResponses) GetDatasetWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetResponse, error) {
-	rsp, err := c.GetDataset(ctx, id, reqEditors...)
+func (c *ClientWithResponses) GetDatasetWithResponse(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*GetDatasetResponse, error) {
+	rsp, err := c.GetDataset(ctx, id, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -3783,13 +4110,13 @@ func (c *ClientWithResponses) PostResultsWithFormdataBodyWithResponse(ctx contex
 	return ParsePostResultsResponse(rsp)
 }
 
-// GetRunWithResponse Read a run and, once a dry run has chosen, its preview
+// GetRunWithResponse Read a run and, once a dry run has chosen, its preview, with one page of gaps when include is gaps
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /runs/{id} (the `GetRun` operationId).
-func (c *ClientWithResponses) GetRunWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetRunResponse, error) {
-	rsp, err := c.GetRun(ctx, id, reqEditors...)
+func (c *ClientWithResponses) GetRunWithResponse(ctx context.Context, id string, params *GetRunParams, reqEditors ...RequestEditorFn) (*GetRunResponse, error) {
+	rsp, err := c.GetRun(ctx, id, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -3820,6 +4147,19 @@ func (c *ClientWithResponses) PostRunApprovalWithResponse(ctx context.Context, i
 		return nil, err
 	}
 	return ParsePostRunApprovalResponse(rsp)
+}
+
+// GetRunActionWithResponse Explain one action of a run, with its EV parts, the options considered, the budget decision and its result
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /runs/{runId}/actions/{actionId} (the `GetRunAction` operationId).
+func (c *ClientWithResponses) GetRunActionWithResponse(ctx context.Context, runId string, actionId string, reqEditors ...RequestEditorFn) (*GetRunActionResponse, error) {
+	rsp, err := c.GetRunAction(ctx, runId, actionId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRunActionResponse(rsp)
 }
 
 // ParseGetAnswerPageResponse parses an HTTP response from a GetAnswerPageWithResponse call
@@ -4584,6 +4924,13 @@ func ParseGetRunResponse(rsp *http.Response) (*GetRunResponse, error) {
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -4597,6 +4944,13 @@ func ParseGetRunResponse(rsp *http.Response) (*GetRunResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 
@@ -4658,6 +5012,46 @@ func ParsePostRunApprovalResponse(rsp *http.Response) (*PostRunApprovalResponse,
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRunActionResponse parses an HTTP response from a GetRunActionWithResponse call
+func ParseGetRunActionResponse(rsp *http.Response) (*GetRunActionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRunActionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ActionDetail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 
