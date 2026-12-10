@@ -36,7 +36,7 @@ func (m *memRuns) FindApproval(context.Context, string, int) (store.Run, bool, e
 	return store.Run{ApprovedBy: "user-sub", ApprovedAt: fixedNow}, m.approved, nil
 }
 
-func (m *memRuns) RejectRun(_ context.Context, id, _ string, at time.Time) (store.Run, error) {
+func (m *memRuns) RejectRun(_ context.Context, id, _, _ string, at time.Time) (store.Run, error) {
 	r, ok := m.runs[id]
 	if !ok {
 		return store.Run{}, store.ErrRunNotFound
@@ -49,7 +49,7 @@ func (m *memRuns) RejectRun(_ context.Context, id, _ string, at time.Time) (stor
 	return r, nil
 }
 
-func (m *memRuns) ApproveRun(_ context.Context, id, by string, at time.Time) (store.Run, error) {
+func (m *memRuns) ApproveRun(_ context.Context, id, by, via string, at time.Time) (store.Run, error) {
 	r, ok := m.runs[id]
 	if !ok {
 		return store.Run{}, store.ErrRunNotFound
@@ -57,7 +57,7 @@ func (m *memRuns) ApproveRun(_ context.Context, id, by string, at time.Time) (st
 	if r.Status != store.StatusAwaitingApproval {
 		return store.Run{}, store.ErrNotAwaitingApproval
 	}
-	r.Status, r.ApprovedBy, r.ApprovedAt = store.StatusRunning, by, at
+	r.Status, r.ApprovedBy, r.ApprovedVia, r.ApprovedAt = store.StatusRunning, by, via, at
 	m.runs[id] = r
 	return r, nil
 }

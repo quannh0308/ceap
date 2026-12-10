@@ -20,6 +20,7 @@ import (
 const (
 	ToolStartRun   = "start_run"
 	ToolApproveRun = "approve_run"
+	ViaPerson      = "person"
 	tokenPrefix    = "ceap_at_"
 )
 

@@ -86,16 +86,16 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
     revocation or its last use
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 10.2_
 
-- [ ] 11. Add the MCP write tools and the tokens page
+- [x] 11. Add the MCP write tools and the tokens page
   - [x] 11.1 Add `start_run` and `approve_run` to `internal/mcp`, with the
     `approval_required` error and `approvedVia` (hand-written in
     `internal/mcp/write_tools.go`, not generated; the acting granter and
     `token:<id>` travel in the context via `api.WithActingPerson`)
   - [x] 11.2 Add the `/tokens` page that shows the secret once
   - [x] 11.3 Tool tests with fake handlers, and page tests
-  - [ ] 11.4 Wire `mcp.WriteTools` into `cmd/mcp` with the full run deps
-    (the MCP Lambda builds read-only deps today) and its IAM, and store
-    `approvedVia` (from `api.ReadActingVia`) on the run item
+  - [x] 11.4 Wire `mcp.WriteTools` into `cmd/mcp` with the full run deps
+    and its IAM (`dynamodb:UpdateItem` on the control table only), and store
+    `approvedVia` (from `api.ReadActingVia`, else `person`) on the run item
   - _Requirements: 8.1, 8.2, 8.3, 8.4_
 
 - [x] 11a. Add demo mode and the GUI guide

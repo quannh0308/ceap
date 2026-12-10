@@ -165,15 +165,15 @@ func (s *Runs) FindApproval(ctx context.Context, programID string, version int) 
 	}
 }
 
-func (s *Runs) ApproveRun(ctx context.Context, runID, by string, at time.Time) (Run, error) {
-	return s.decideRun(ctx, runID, "SET #s = :to, approvedBy = :by, approvedAt = :at", StatusRunning, by, at)
+func (s *Runs) ApproveRun(ctx context.Context, runID, by, via string, at time.Time) (Run, error) {
+	return s.decideRun(ctx, runID, "SET #s = :to, approvedBy = :by, approvedVia = :via, approvedAt = :at", StatusRunning, by, via, at)
 }
 
-func (s *Runs) RejectRun(ctx context.Context, runID, by string, at time.Time) (Run, error) {
-	return s.decideRun(ctx, runID, "SET #s = :to, rejectedBy = :by, finishedAt = :at", StatusRejected, by, at)
+func (s *Runs) RejectRun(ctx context.Context, runID, by, via string, at time.Time) (Run, error) {
+	return s.decideRun(ctx, runID, "SET #s = :to, rejectedBy = :by, rejectedVia = :via, finishedAt = :at", StatusRejected, by, via, at)
 }
 
-func (s *Runs) decideRun(ctx context.Context, runID, update, to, by string, at time.Time) (Run, error) {
+func (s *Runs) decideRun(ctx context.Context, runID, update, to, by, via string, at time.Time) (Run, error) {
 	r, err := s.GetRun(ctx, runID)
 	if err != nil {
 		return Run{}, err
@@ -187,6 +187,7 @@ func (s *Runs) decideRun(ctx context.Context, runID, update, to, by string, at t
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":to": &types.AttributeValueMemberS{Value: to}, ":waiting": &types.AttributeValueMemberS{Value: StatusAwaitingApproval},
 			":by": &types.AttributeValueMemberS{Value: by}, ":at": &types.AttributeValueMemberS{Value: at.UTC().Format(time.RFC3339)},
+			":via": &types.AttributeValueMemberS{Value: via},
 		},
 		ReturnValues: types.ReturnValueAllNew,
 	})

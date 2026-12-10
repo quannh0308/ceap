@@ -41,7 +41,7 @@ func (s *Server) PostRunApproval(ctx context.Context, req gen.PostRunApprovalReq
 	if req.Body != nil && req.Body.Decision != nil {
 		decision = string(*req.Body.Decision)
 	}
-	r, err := gap.ApproveRun(ctx, s.buildGapDeps(), req.Id, s.deps.Person(ctx), decision)
+	r, err := gap.ApproveRun(ctx, s.buildGapDeps(), req.Id, s.deps.Person(ctx), readApprovalVia(ctx), decision)
 	if err != nil {
 		return nil, err
 	}
@@ -147,4 +147,11 @@ func convertPreview(p *chooser.Preview) *gen.Preview {
 		out.Sample = append(out.Sample, sample)
 	}
 	return out
+}
+
+func readApprovalVia(ctx context.Context) string {
+	if via := ReadActingVia(ctx); via != "" {
+		return via
+	}
+	return ViaPerson
 }

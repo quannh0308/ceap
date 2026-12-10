@@ -34,11 +34,18 @@ test('/mcp is throttled at 10 requests per second with a burst of 20', () => {
   });
 });
 
-test('the mcp role reads and starts dry runs but cannot send or read secrets', () => {
+test('the mcp role reads, starts runs and uses approval tokens but cannot send, delete or read secrets', () => {
   const actions = findMcpPolicyActions();
   expect(actions).toEqual(expect.arrayContaining(['dynamodb:GetItem', 'athena:StartQueryExecution', 'bedrock:InvokeModel', 'states:StartExecution']));
-  const forbidden = actions.filter((a) => /^(ses|sns|secretsmanager|firehose):/.test(a) || a === 'dynamodb:UpdateItem' || a === 'dynamodb:DeleteItem');
+  const forbidden = actions.filter((a) => /^(ses|sns|secretsmanager|firehose|cognito-idp):/.test(a) || a === 'dynamodb:DeleteItem');
   expect(forbidden).toEqual([]);
+});
+
+test('the mcp role updates only the control table, for run approvals and token uses', () => {
+  const policies = template.findResources('AWS::IAM::Policy', { Properties: { Roles: [{ Ref: Match.stringLikeRegexp('McpRole') }] } });
+  const statements = Object.values(policies).flatMap((p) => p.Properties.PolicyDocument.Statement as { Action: string[]; Resource: unknown }[]);
+  const updates = statements.filter((st) => [st.Action].flat().includes('dynamodb:UpdateItem'));
+  expect(updates.map((st) => st.Resource)).toEqual([{ 'Fn::GetAtt': [expect.stringMatching(/^State/), 'Arn'] }]);
 });
 
 test('the control stack with the mcp face passes cdk-nag', () => {

@@ -189,11 +189,11 @@ func TestRejectRunEndsTheRunUnderACondition(t *testing.T) {
 	rejected := waiting
 	rejected.Status, rejected.FinishedAt = StatusRejected, started.Add(time.Hour)
 	fake := &fakeDynamo{items: []map[string]types.AttributeValue{encodeRun(t, waiting)}, updateOut: encodeRun(t, rejected)}
-	got, err := NewRuns(fake, "t").RejectRun(context.Background(), waiting.RunID, "user-sub", started.Add(time.Hour))
+	got, err := NewRuns(fake, "t").RejectRun(context.Background(), waiting.RunID, "user-sub", "person", started.Add(time.Hour))
 	if err != nil || got.Status != StatusRejected {
 		t.Fatalf("run %+v, err %v", got, err)
 	}
-	if aws.ToString(fake.update.UpdateExpression) != "SET #s = :to, rejectedBy = :by, finishedAt = :at" || readS(fake.update.ExpressionAttributeValues, ":to") != StatusRejected {
+	if aws.ToString(fake.update.UpdateExpression) != "SET #s = :to, rejectedBy = :by, rejectedVia = :via, finishedAt = :at" || readS(fake.update.ExpressionAttributeValues, ":to") != StatusRejected {
 		t.Fatalf("update = %+v", fake.update)
 	}
 }
@@ -204,25 +204,26 @@ func TestApproveRunSetsTheApproverUnderACondition(t *testing.T) {
 	approved := waiting
 	approved.Status, approved.ApprovedBy, approved.ApprovedAt = StatusRunning, "user-sub", started.Add(time.Hour)
 	fake := &fakeDynamo{items: []map[string]types.AttributeValue{encodeRun(t, waiting)}, updateOut: encodeRun(t, approved)}
-	got, err := NewRuns(fake, "t").ApproveRun(context.Background(), waiting.RunID, "user-sub", started.Add(time.Hour))
+	got, err := NewRuns(fake, "t").ApproveRun(context.Background(), waiting.RunID, "user-sub", "token:tk_1", started.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.ApprovedBy != "user-sub" || !got.ApprovedAt.Equal(started.Add(time.Hour)) || got.Status != StatusRunning {
 		t.Fatalf("run = %+v", got)
 	}
-	if aws.ToString(fake.update.ConditionExpression) != "#s = :waiting" || readS(fake.update.ExpressionAttributeValues, ":at") != "2026-12-09T11:00:00Z" {
+	if aws.ToString(fake.update.ConditionExpression) != "#s = :waiting" || readS(fake.update.ExpressionAttributeValues, ":at") != "2026-12-09T11:00:00Z" ||
+		readS(fake.update.ExpressionAttributeValues, ":via") != "token:tk_1" {
 		t.Fatalf("update = %+v", fake.update)
 	}
 	fake.updateErr = &types.ConditionalCheckFailedException{}
-	if _, err := NewRuns(fake, "t").ApproveRun(context.Background(), waiting.RunID, "u", started); !errors.Is(err, ErrNotAwaitingApproval) {
+	if _, err := NewRuns(fake, "t").ApproveRun(context.Background(), waiting.RunID, "u", "person", started); !errors.Is(err, ErrNotAwaitingApproval) {
 		t.Fatalf("err = %v", err)
 	}
 	fake.updateErr = errBoom
-	if _, err := NewRuns(fake, "t").ApproveRun(context.Background(), waiting.RunID, "u", started); !errors.Is(err, errBoom) {
+	if _, err := NewRuns(fake, "t").ApproveRun(context.Background(), waiting.RunID, "u", "person", started); !errors.Is(err, errBoom) {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := NewRuns(&fakeDynamo{}, "t").ApproveRun(context.Background(), "x", "u", started); !errors.Is(err, ErrRunNotFound) {
+	if _, err := NewRuns(&fakeDynamo{}, "t").ApproveRun(context.Background(), "x", "u", "person", started); !errors.Is(err, ErrRunNotFound) {
 		t.Fatalf("err = %v", err)
 	}
 	bad := encodeRun(t, waiting)
