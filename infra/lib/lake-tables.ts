@@ -43,6 +43,10 @@ export const ACTIONS_COLUMNS: Column[] = [
   ['dry_run', 'boolean', true],
   ['chosen_at', 'timestamp', true],
   ['executed_at', 'timestamp', false],
+  ['p_success', 'double', false],
+  ['cost', 'double', false],
+  ['ev', 'double', false],
+  ['person_key', 'string', false],
 ];
 
 export const RESULTS_COLUMNS: Column[] = [
@@ -56,7 +60,7 @@ export const RESULTS_COLUMNS: Column[] = [
   ['kind', 'string', true],
   ['value', 'string', true],
   ['source', 'string', true],
-  ['confidence', 'double', true],
+  ['confidence', 'double', false],
   ['captured_at', 'timestamp', true],
 ];
 

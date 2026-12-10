@@ -317,7 +317,7 @@ func buildRecord(a *store.Action) chooser.ActionRecord {
 	id := a.ActionID
 	rec := chooser.ActionRecord{
 		RunID: a.RunID, Program: a.ProgramID, GapID: a.GapID, Subject: a.Subject, Kind: a.Kind, Status: a.Status,
-		ActionID: &id, ChosenAt: at, ExecutedAt: &at,
+		ActionID: &id, ChosenAt: at, ExecutedAt: &at, PSuccess: &a.PSuccess, Cost: &a.Cost, EV: &a.EV, PersonKey: &a.PersonKey,
 	}
 	if a.Reason != "" {
 		reason := a.Reason

@@ -70,7 +70,7 @@ func TestWriteProposalsSendsBatchesOf500(t *testing.T) {
 	want := map[string]any{
 		"run_id": testRun.RunID, "program": "catalog-fill", "gap_id": "g0000", "subject": "s", "kind": "auto_fill",
 		"note": "executor_missing", "status": "proposed", "action_id": nil, "confidence": nil, "dry_run": true,
-		"chosen_at": "2026-12-09T10:03:12.000Z", "executed_at": nil,
+		"chosen_at": "2026-12-09T10:03:12.000Z", "executed_at": nil, "p_success": nil, "cost": nil, "ev": nil, "person_key": nil,
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("record (-want +got):\n%s", diff)
@@ -151,5 +151,17 @@ func TestSendRecordsRejectsARecordItCannotEncode(t *testing.T) {
 	}
 	if got := FormatTimestamp(chosenAt); got != chosenAt.UTC().Format("2006-01-02T15:04:05.000Z") {
 		t.Fatalf("timestamp %s", got)
+	}
+}
+
+func TestBuildActionRecordCarriesTheChosenValue(t *testing.T) {
+	p := Proposal{GapID: "g1", Kind: "ask", Choice: &Choice{Index: 0, Chosen: Option{Kind: "ask", PSuccess: 0.2, Cost: 0.1, EV: 0.1}}}
+	rec := BuildActionRecord(testRun, p, time.Unix(0, 0))
+	if rec.PSuccess == nil || *rec.PSuccess != 0.2 || *rec.Cost != 0.1 || *rec.EV != 0.1 || rec.PersonKey != nil {
+		t.Fatalf("record %+v", rec)
+	}
+	p.Choice.Index = -1
+	if rec := BuildActionRecord(testRun, p, time.Unix(0, 0)); rec.EV != nil {
+		t.Fatalf("a gap with kind none has no value: %+v", rec)
 	}
 }

@@ -154,6 +154,9 @@ func TestExecuteAsksSendsOncePerChannel(t *testing.T) {
 	if a := h.actions.items["a1"]; a.Status != store.StatusExecuted || a.Attempts != 1 || !a.ExecutedAt.Equal(fixedNow) {
 		t.Fatalf("email action %+v", a)
 	}
+	if r := h.records.records[0]; r.PersonKey == nil || *r.PersonKey != "pa1" || r.DryRun || r.Status != store.StatusExecuted {
+		t.Fatalf("record %+v", r)
+	}
 	if len(h.records.records) != 4 || h.records.records[3].Note == nil || len(h.events.events) != 2 || h.events.events[1].Status != "failed" {
 		t.Fatalf("records %d, events %+v", len(h.records.records), h.events.events)
 	}
