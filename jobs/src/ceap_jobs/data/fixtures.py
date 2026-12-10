@@ -10,6 +10,9 @@ OLIST_ROWS = 2000
 PAYSIM_ROWS = 5000
 EMPTY_DESCRIPTION_SHARE = 0.02
 KNOWN_GAPS_NAME = "known_gaps.json"
+CONTACTS_NAME = "olist_contacts.csv"
+CONTACTS_HEADER = ["order_id", "customer_id", "email"]
+SIMULATOR_DOMAIN = "simulator.amazonses.com"
 
 RETAIL_HEADER = [
     "Invoice",
@@ -67,8 +70,21 @@ def generate_fixtures(out_dir: Path, seed: int = 42) -> list[Path]:
         path = out_dir / name
         write_csv(path, header, build(random.Random(f"{seed}:{name}")))
         paths.append(path)
+    paths.append(write_contacts(out_dir))
     paths.append(write_known_gaps(out_dir))
     return paths
+
+
+def write_contacts(out_dir: Path) -> Path:
+    path = out_dir / CONTACTS_NAME
+    with (out_dir / "olist_orders.csv").open(encoding="utf-8", newline="") as handle:
+        orders = list(csv.DictReader(handle))
+    rows = (
+        [row["order_id"], row["customer_id"], f"success+{n}@{SIMULATOR_DOMAIN}"]
+        for n, row in enumerate(orders)
+    )
+    write_csv(path, CONTACTS_HEADER, rows)
+    return path
 
 
 def write_known_gaps(out_dir: Path) -> Path:

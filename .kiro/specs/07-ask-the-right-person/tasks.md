@@ -83,10 +83,10 @@ fixture against the SES mailbox simulator.
   - [x] 10.2 CDK assertion tests for the stream, the table schemas and roles
   - _Requirements: 5.6, 6.2_
 
-- [ ] 11. Track runs from the API and the CLI
-  - [ ] 11.1 Implement `GET /runs/{id}` with status counts
-  - [ ] 11.2 Add `ceap run start|approve|status` with table tests
-  - [ ] 11.3 Add the review request program: `programs/review-request/`
+- [x] 11. Track runs from the API and the CLI
+  - [x] 11.1 Implement `GET /runs/{id}` with status counts
+  - [x] 11.2 Add `ceap run start|approve|status` with table tests
+  - [x] 11.3 Add the review request program: `programs/review-request/`
     with `program.yaml`, `gaps.sql` and `templates/`, plus the Olist contacts
     fixture with simulator addresses
   - _Requirements: 4.6, 4.8, 5.1_

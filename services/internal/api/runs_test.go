@@ -102,9 +102,19 @@ func runDeps(runs *memRuns, starter *recordingStarter, events *recordingEvents) 
 	programs := &memPrograms{versions: []program.Version{{ID: "catalog-fill", Version: 1, DatasetID: "online_retail"}}}
 	return Deps{
 		Programs: programs, DatasetVersions: listedVersions{confirmed}, Runs: runs, Starter: starter, Events: events,
-		NewID: func() string { return testRunID },
-		Ask:   ask.ConnectDeps{Configs: &memExecutors{stored: map[string]store.ExecutorConfig{}}},
+		NewID:  func() string { return testRunID },
+		Ask:    ask.ConnectDeps{Configs: &memExecutors{stored: map[string]store.ExecutorConfig{}}},
+		Counts: fixedCounts{counts: store.ActionCounts{Allowed: 3, Deferred: 2, Executed: 7, Failed: 1, Answered: 4}},
 	}
+}
+
+type fixedCounts struct {
+	counts store.ActionCounts
+	err    error
+}
+
+func (f fixedCounts) CountRunActions(context.Context, string) (store.ActionCounts, error) {
+	return f.counts, f.err
 }
 
 func TestPostProgramPreviewStartsADryRun(t *testing.T) {

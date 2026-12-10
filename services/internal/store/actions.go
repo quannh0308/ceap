@@ -180,6 +180,64 @@ func (s *Actions) ListRunActions(ctx context.Context, runID string) ([]Action, e
 	}
 }
 
+type ActionCounts struct {
+	Allowed, Deferred, Executed, Failed, Answered int
+}
+
+func (c *ActionCounts) add(sk, status string) {
+	if strings.HasSuffix(sk, ResultSuffix) {
+		c.Answered++
+		return
+	}
+	switch status {
+	case StatusAllowed, StatusSending:
+		c.Allowed++
+	case StatusDeferred:
+		c.Deferred++
+	case StatusExecuted:
+		c.Executed++
+	case StatusFailed:
+		c.Failed++
+	}
+}
+
+func (s *Actions) CountRunActions(ctx context.Context, runID string) (ActionCounts, error) {
+	in := &dynamodb.QueryInput{
+		TableName:                aws.String(s.table),
+		KeyConditionExpression:   aws.String("pk = :pk AND begins_with(sk, :action)"),
+		ProjectionExpression:     aws.String("sk, #s"),
+		ExpressionAttributeNames: map[string]string{"#s": "status"},
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk": &types.AttributeValueMemberS{Value: RunKey(runID)}, ":action": &types.AttributeValueMemberS{Value: "ACTION#"},
+		},
+	}
+	var c ActionCounts
+	for {
+		out, err := s.client.Query(ctx, in)
+		if err != nil {
+			return c, fmt.Errorf("count actions of run %s: %w", runID, err)
+		}
+		for _, item := range out.Items {
+			sk, _ := item["sk"].(*types.AttributeValueMemberS)
+			status, _ := item["status"].(*types.AttributeValueMemberS)
+			if sk != nil {
+				c.add(sk.Value, readValue(status))
+			}
+		}
+		if len(out.LastEvaluatedKey) == 0 {
+			return c, nil
+		}
+		in.ExclusiveStartKey = out.LastEvaluatedKey
+	}
+}
+
+func readValue(v *types.AttributeValueMemberS) string {
+	if v == nil {
+		return ""
+	}
+	return v.Value
+}
+
 func (s *Actions) MoveAction(ctx context.Context, a *Action, from string) (bool, error) {
 	update := "SET #s = :to, attempts = :n"
 	values := map[string]types.AttributeValue{

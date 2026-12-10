@@ -935,6 +935,27 @@ components:
         approvedAt:
           type: string
           format: date-time
+        counts:
+          $ref: "#/components/schemas/RunCounts"
+    RunCounts:
+      type: object
+      description: Gaps found, gaps with kind none, and the Action items of a live run by status, plus the answers captured
+      required: [gaps, none, allowed, deferred, executed, failed, answered]
+      properties:
+        gaps:
+          type: integer
+        none:
+          type: integer
+        allowed:
+          type: integer
+        deferred:
+          type: integer
+        executed:
+          type: integer
+        failed:
+          type: integer
+        answered:
+          type: integer
     RunDecision:
       type: object
       properties:

@@ -7,6 +7,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/gap"
+	"github.com/quannh0308/ceap/services/internal/store"
 )
 
 func (s *Server) buildGapDeps() gap.Deps {
@@ -83,7 +84,22 @@ func (s *Server) GetRun(ctx context.Context, req gen.GetRunRequestObject) (gen.G
 		at := r.ApprovedAt.UTC()
 		out.ApprovedBy, out.ApprovedAt = &r.ApprovedBy, &at
 	}
+	if r.Mode == store.ModeLive {
+		counts, err := s.deps.Counts.CountRunActions(ctx, r.RunID)
+		if err != nil {
+			return nil, err
+		}
+		out.Counts = convertCounts(r.Preview, counts)
+	}
 	return gen.GetRun200JSONResponse(out), nil
+}
+
+func convertCounts(p *chooser.Preview, c store.ActionCounts) *gen.RunCounts {
+	out := &gen.RunCounts{Allowed: c.Allowed, Deferred: c.Deferred, Executed: c.Executed, Failed: c.Failed, Answered: c.Answered}
+	if p != nil {
+		out.Gaps, out.None = p.GapsFound, p.Proposed[chooser.KindNone]
+	}
+	return out
 }
 
 func convertAutofill(a *chooser.AutofillSummary) *gen.AutofillSummary {

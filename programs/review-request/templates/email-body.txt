@@ -1,0 +1,7 @@
+Hello,
+
+Thank you for your order {{.Subject}}. How would you rate it from 1 to 5?
+
+Give your rating here: {{.AnswerURL}}
+
+To get no more questions from us: {{.OptOutURL}}

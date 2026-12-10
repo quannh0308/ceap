@@ -510,18 +510,21 @@ type Run struct {
 	ApprovedBy *string    `json:"approvedBy,omitempty"`
 
 	// Autofill What auto-fill wrote, or in a dry run would write
-	Autofill       *AutofillSummary `json:"autofill,omitempty"`
-	DatasetVersion int              `json:"datasetVersion"`
-	Error          *RunError        `json:"error"`
-	FinishedAt     *time.Time       `json:"finishedAt,omitempty"`
-	Mode           RunMode          `json:"mode"`
-	Preview        *Preview         `json:"preview"`
-	ProgramId      string           `json:"programId"`
-	ProgramVersion int              `json:"programVersion"`
-	RunDay         string           `json:"runDay"`
-	RunId          string           `json:"runId"`
-	StartedAt      time.Time        `json:"startedAt"`
-	Status         RunStatus        `json:"status"`
+	Autofill *AutofillSummary `json:"autofill,omitempty"`
+
+	// Counts Gaps found, gaps with kind none, and the Action items of a live run by status, plus the answers captured
+	Counts         *RunCounts `json:"counts,omitempty"`
+	DatasetVersion int        `json:"datasetVersion"`
+	Error          *RunError  `json:"error"`
+	FinishedAt     *time.Time `json:"finishedAt,omitempty"`
+	Mode           RunMode    `json:"mode"`
+	Preview        *Preview   `json:"preview"`
+	ProgramId      string     `json:"programId"`
+	ProgramVersion int        `json:"programVersion"`
+	RunDay         string     `json:"runDay"`
+	RunId          string     `json:"runId"`
+	StartedAt      time.Time  `json:"startedAt"`
+	Status         RunStatus  `json:"status"`
 }
 
 // RunMode defines model for Run.Mode.
@@ -542,6 +545,17 @@ type RunApproval struct {
 	ApprovedBy string    `json:"approvedBy"`
 	RunId      string    `json:"runId"`
 	Status     string    `json:"status"`
+}
+
+// RunCounts Gaps found, gaps with kind none, and the Action items of a live run by status, plus the answers captured
+type RunCounts struct {
+	Allowed  int `json:"allowed"`
+	Answered int `json:"answered"`
+	Deferred int `json:"deferred"`
+	Executed int `json:"executed"`
+	Failed   int `json:"failed"`
+	Gaps     int `json:"gaps"`
+	None     int `json:"none"`
 }
 
 // RunDecision defines model for RunDecision.
