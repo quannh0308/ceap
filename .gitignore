@@ -19,3 +19,9 @@ data/raw/
 /services/ceap
 /services/ceap-mcp
 /services/*.bck.yml
+web/node_modules/
+web/dist/
+web/coverage/
+web/test-results/
+web/playwright-report/
+!web/index.html
