@@ -237,7 +237,9 @@ follow milestone 7; only the fields above are new.
 - **Python unit:** `gaps.sql` on the PaySim fixture with `local[2]`, and the
   readout loss and friction query.
 - **CDK assertions:** the scorer Lambda (arm64, 512 MB, read access only to
-  the artifacts prefix and the state table), its route with the Cognito
+  the `models/` artifacts prefix; read and write on the state table, since
+  it writes hold actions and budget use; `scheduler:CreateSchedule` in the
+  `ceap-<stage>-holds` group), its route with the Cognito
   authorizer, and the timer schedule group; `cdk-nag` clean.
 - **Smoke:** train `fraud-risk` on the fixture, approve the first run, call
   `check` with a known fraud row, answer `confirm`, and assert `released`.

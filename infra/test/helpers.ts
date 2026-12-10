@@ -80,6 +80,7 @@ export function buildStacks(app: App): Stacks {
     proposerCode: lambda.Code.fromAsset(fakeApiAsset()),
     arbiterCode: lambda.Code.fromAsset(fakeApiAsset()),
     executorCode: lambda.Code.fromAsset(fakeApiAsset()),
+    scorerCode: lambda.Code.fromAsset(fakeApiAsset()),
     version: 'abc1234',
     landing: foundation.landing,
     artifacts: foundation.artifacts,

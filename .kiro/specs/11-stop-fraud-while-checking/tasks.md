@@ -80,10 +80,10 @@ and the loss readout. Each task is one commit with its tests.
   - [ ] 10.3 Unit tests; extend the holdout share property test to 5%
   - _Requirements: 7.1, 7.2, 7.3_
 
-- [ ] 11. Add the scorer to the control stack
-  - [ ] 11.1 Add the scorer Lambda, its route with the Cognito authorizer,
+- [x] 11. Add the scorer to the control stack
+  - [x] 11.1 Add the scorer Lambda, its route with the Cognito authorizer,
     and the timer schedule group to `ceap-<stage>-control`
-  - [ ] 11.2 CDK assertion tests and `cdk-nag`
+  - [x] 11.2 CDK assertion tests and `cdk-nag`
   - _Requirements: 2.3, 8.6_
 
 - [ ] 12. Final checkpoint
