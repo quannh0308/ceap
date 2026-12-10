@@ -38,11 +38,13 @@ type Eligibility struct {
 }
 
 type Action struct {
-	Kind          string   `yaml:"kind"`
-	Method        string   `yaml:"method,omitempty"`
-	MinConfidence *float64 `yaml:"min_confidence,omitempty"`
-	Who           string   `yaml:"who,omitempty"`
-	Channel       string   `yaml:"channel,omitempty"`
+	Kind             string   `yaml:"kind"`
+	Method           string   `yaml:"method,omitempty"`
+	MinConfidence    *float64 `yaml:"min_confidence,omitempty"`
+	Who              string   `yaml:"who,omitempty"`
+	Channel          string   `yaml:"channel,omitempty"`
+	Cost             *float64 `yaml:"cost,omitempty"`
+	ExpectedResponse *float64 `yaml:"expected_response,omitempty"`
 }
 
 type Arbitration struct {

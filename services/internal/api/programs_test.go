@@ -206,7 +206,7 @@ func TestPostProgramDraftFromTemplate(t *testing.T) {
 	if code != http.StatusOK || len(st.versions) > 0 {
 		t.Fatalf("status %d, stored %d, body %v", code, len(st.versions), body)
 	}
-	if !strings.Contains(body["specYaml"].(string), "subject: stock_code") || len(body["problems"].([]any)) != 0 || len(body["warnings"].([]any)) != 1 {
+	if !strings.Contains(body["specYaml"].(string), "subject: stock_code") || len(body["problems"].([]any)) != 0 || len(body["warnings"].([]any)) != 0 {
 		t.Fatalf("body %v", body)
 	}
 }

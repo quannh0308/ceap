@@ -20,8 +20,8 @@ func validBundle(t *testing.T) Bundle {
 }
 
 func TestHasExecutor(t *testing.T) {
-	if !HasExecutor("auto_fill") || HasExecutor("ask") {
-		t.Fatal("only auto_fill has an executor")
+	if !HasExecutor("auto_fill") || !HasExecutor("ask") || HasExecutor("hold") {
+		t.Fatal("ask and auto_fill have an executor, hold does not")
 	}
 	kinds := KindsWithExecutor()
 	kinds[0] = "changed"
@@ -35,11 +35,8 @@ func TestValidateRulesAcceptsTheCatalogFillExample(t *testing.T) {
 	if len(problems) > 0 {
 		t.Fatalf("problems = %v", problems)
 	}
-	want := []Warning{
-		{"actions[1].kind", "ask has no executor yet; runs skip this action until one ships"},
-	}
-	if diff := cmp.Diff(want, warnings); diff != "" {
-		t.Fatalf("warnings mismatch (-want +got):\n%s", diff)
+	if len(warnings) > 0 {
+		t.Fatalf("warnings = %v", warnings)
 	}
 }
 
@@ -67,6 +64,10 @@ func listRuleCases() []ruleCase {
 		{"confidence high", func(s *Spec) { s.Actions[0].MinConfidence = &high }, Problem{"actions[0].min_confidence", "must be between 0 and 1"}},
 		{"who", func(s *Spec) { s.Actions[1].Who = "" }, Problem{"actions[1].who", "is required for an ask action"}},
 		{"channel", func(s *Spec) { s.Actions[1].Channel = "fax" }, Problem{"actions[1].channel", "must be one of email, sms, push, webhook"}},
+		{"cost low", func(s *Spec) { s.Actions[0].Cost = &low }, Problem{"actions[0].cost", "must be between 0 and 1"}},
+		{"cost high", func(s *Spec) { s.Actions[1].Cost = &high }, Problem{"actions[1].cost", "must be between 0 and 1"}},
+		{"response low", func(s *Spec) { s.Actions[1].ExpectedResponse = &low }, Problem{"actions[1].expected_response", "must be between 0 and 1"}},
+		{"response nan", func(s *Spec) { n := math.NaN(); s.Actions[1].ExpectedResponse = &n }, Problem{"actions[1].expected_response", "must be between 0 and 1"}},
 		{"holdout low", func(s *Spec) { s.Holdout = 0 }, Problem{"holdout", "must be between 0.01 and 0.5"}},
 		{"holdout high", func(s *Spec) { s.Holdout = 0.6 }, Problem{"holdout", "must be between 0.01 and 0.5"}},
 		{"priority", func(s *Spec) { s.Arbitration.Priority = 101 }, Problem{"arbitration.priority", "must be between 0 and 100"}},
@@ -153,4 +154,28 @@ func TestValidateRulesIsDeterministic(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestActionDefaults(t *testing.T) {
+	half := 0.5
+	cases := []struct {
+		name           string
+		action         Action
+		cost, response float64
+	}{
+		{"auto_fill default", Action{Kind: "auto_fill"}, 0.01, DefaultExpectedResponse},
+		{"ask default", Action{Kind: "ask"}, 0.1, DefaultExpectedResponse},
+		{"other kind", Action{Kind: "hold"}, DefaultCost, DefaultExpectedResponse},
+		{"set values", Action{Kind: "ask", Cost: &half, ExpectedResponse: &half}, 0.5, 0.5},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := CostOf(c.action); got != c.cost {
+				t.Fatalf("CostOf = %v, want %v", got, c.cost)
+			}
+			if got := ExpectedResponseOf(c.action); got != c.response {
+				t.Fatalf("ExpectedResponseOf = %v, want %v", got, c.response)
+			}
+		})
+	}
 }

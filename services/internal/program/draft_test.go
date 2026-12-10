@@ -74,7 +74,7 @@ func TestDraftFromTemplateFillsTheEntityKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(draft.Problems) > 0 || len(draft.Warnings) != 1 || len(d.prompts) > 0 {
+	if len(draft.Problems) > 0 || len(draft.Warnings) != 0 || len(d.prompts) > 0 {
 		t.Fatalf("problems %v, warnings %v, llm calls %d", draft.Problems, draft.Warnings, len(d.prompts))
 	}
 	if !strings.Contains(draft.SpecYAML, "subject: stock_code\n") || !strings.Contains(draft.SpecYAML, "dataset: online_retail\n") {

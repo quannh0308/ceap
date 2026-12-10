@@ -107,8 +107,8 @@ func TestChooseLiveRunWritesTheFillFileAndSkipsTheRest(t *testing.T) {
 	if len(fills) != 1 || fills[0].Subject != "0" || fills[0].Source != "lookup_same_key:12 rows" {
 		t.Fatalf("fill file = %+v", fills)
 	}
-	if len(writer.props) != 2 || writer.props[0].Kind != "ask" {
-		t.Fatalf("skipped proposals = %+v", writer.props)
+	if asks := files.written["ask"]; len(asks) != 2 || len(writer.props) != 0 {
+		t.Fatalf("ask file = %+v, skipped proposals = %+v", asks, writer.props)
 	}
 	files.err = chooser.ErrWriteFailed
 	if _, err := chooseActions(context.Background(), deps, chooseInput{RunID: runID, Mode: "live"}); !errors.Is(err, chooser.ErrWriteFailed) {

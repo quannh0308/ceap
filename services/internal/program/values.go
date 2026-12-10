@@ -10,4 +10,27 @@ var (
 	}
 	SuccessMetrics = []string{"description_present_and_correct", "answered", "loss_vs_holdout", "time_to_fix"}
 	ChooseRules    = []string{DefaultChoose}
+	DefaultCosts   = map[string]float64{"auto_fill": 0.01, "ask": 0.1}
 )
+
+const (
+	DefaultExpectedResponse = 0.2
+	DefaultCost             = 0.1
+)
+
+func CostOf(a Action) float64 {
+	if a.Cost != nil {
+		return *a.Cost
+	}
+	if c, ok := DefaultCosts[a.Kind]; ok {
+		return c
+	}
+	return DefaultCost
+}
+
+func ExpectedResponseOf(a Action) float64 {
+	if a.ExpectedResponse != nil {
+		return *a.ExpectedResponse
+	}
+	return DefaultExpectedResponse
+}
