@@ -11,6 +11,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/result"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -150,7 +151,7 @@ func TestExecuteErrors(t *testing.T) {
 		edit func(*executeDeps, *executeInput)
 		want error
 	}{
-		{"kind without an executor", func(_ *executeDeps, in *executeInput) { in.Kind = "hold" }, ErrNoExecutor},
+		{"kind without an executor", func(_ *executeDeps, in *executeInput) { in.Kind = "route" }, ErrNoExecutor},
 		{"unknown run", func(_ *executeDeps, in *executeInput) { in.RunID = "nope" }, store.ErrRunNotFound},
 		{"dry run", func(_ *executeDeps, in *executeInput) { in.RunID = "DRY" }, nil},
 		{"proposals missing", func(d *executeDeps, _ *executeInput) { d.files = fakeFiles{err: chooser.ErrProposalsMissing} }, chooser.ErrProposalsMissing},
@@ -175,5 +176,24 @@ func TestReadMinConfidenceDefaultsWithoutAnAutoFillAction(t *testing.T) {
 	}
 	if _, err := readMinConfidence(context.Background(), fakePrograms{}, store.Run{ProgramID: "other"}); !errors.Is(err, program.ErrProgramNotFound) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+type holdActions struct{ noActions }
+
+func (h *holdActions) GetAction(context.Context, string, string) (store.Action, error) {
+	return store.Action{}, nil
+}
+
+func TestExecuteHoldsListsTheRun(t *testing.T) {
+	deps, _ := buildDeps(t, nil)
+	actions := &holdActions{}
+	deps.hold = hold.Deps{Actions: actions}
+	got, err := executeKind(context.Background(), deps, executeInput{RunID: runID, Kind: "hold"})
+	if err != nil || got.(hold.Summary).Kind != "hold" || actions.listed != 1 {
+		t.Fatalf("got %+v, listed %d, err %v", got, actions.listed, err)
+	}
+	if _, err := executeKind(context.Background(), deps, executeInput{RunID: "DRY", Kind: "hold"}); err == nil {
+		t.Fatal("a dry run must not hold")
 	}
 }

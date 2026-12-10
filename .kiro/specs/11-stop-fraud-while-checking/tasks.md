@@ -26,12 +26,12 @@ and the loss readout. Each task is one commit with its tests.
     trained booster into that JSON
   - _Requirements: 2.2, 2.4, 8.3_
 
-- [ ] 3. Add the Hold executor
-  - [ ] 3.1 Add `ExecuteHold` and `ReleaseHold` in `internal/executor/hold`
+- [x] 3. Add the Hold executor
+  - [x] 3.1 Add `ExecuteHold` and `ReleaseHold` in `internal/executor/hold`
     with `ErrNoResult`, and the `hold` dispatch in `cmd/executor`
-  - [ ] 3.2 Add `signPayload` and the release webhook call with 3 retries
-  - [ ] 3.3 Unit tests with fake DynamoDB and a fake webhook server
-  - [ ] 3.4 `rapid` property test: a hold is never released without a
+  - [x] 3.2 Add `signPayload` and the release webhook call with 3 retries
+  - [x] 3.3 Unit tests with fake DynamoDB and a fake webhook server
+  - [x] 3.4 `rapid` property test: a hold is never released without a
     result
   - _Requirements: 3.1, 3.3, 3.4, 8.2_
 

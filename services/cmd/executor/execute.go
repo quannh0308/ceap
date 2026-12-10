@@ -9,6 +9,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -39,6 +40,7 @@ type executeDeps struct {
 	writer    autofill.FillWriter
 	executors executorReader
 	ask       ask.Deps
+	hold      hold.Deps
 	now       func() time.Time
 }
 
@@ -48,6 +50,8 @@ func executeKind(ctx context.Context, deps executeDeps, in executeInput) (any, e
 		return executeFills(ctx, deps, in)
 	case ask.Kind:
 		return executeAsks(ctx, deps, in)
+	case hold.Kind:
+		return executeHolds(ctx, deps, in)
 	}
 	return nil, fmt.Errorf("run %s kind %q: %w", in.RunID, in.Kind, ErrNoExecutor)
 }
@@ -76,6 +80,14 @@ func executeAsks(ctx context.Context, deps executeDeps, in executeInput) (ask.Su
 		return ask.Summary{}, err
 	}
 	return ask.ExecuteAsks(ctx, deps.ask, run, cfg)
+}
+
+func executeHolds(ctx context.Context, deps executeDeps, in executeInput) (hold.Summary, error) {
+	run, err := readLiveRun(ctx, deps.runs, in.RunID)
+	if err != nil {
+		return hold.Summary{}, err
+	}
+	return hold.ExecuteHolds(ctx, deps.hold, run)
 }
 
 func executeFills(ctx context.Context, deps executeDeps, in executeInput) (autofill.FillSummary, error) {
