@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for DatasetFormat.
@@ -62,13 +63,31 @@ func (e DatasetStatus) Valid() bool {
 
 // Defines values for HealthStatus.
 const (
-	Ok HealthStatus = "ok"
+	HealthStatusOk HealthStatus = "ok"
 )
 
 // Valid indicates whether the value is a known member of the HealthStatus enum.
 func (e HealthStatus) Valid() bool {
 	switch e {
-	case Ok:
+	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReadoutStatus.
+const (
+	ReadoutStatusInsufficientData ReadoutStatus = "insufficient_data"
+	ReadoutStatusOk               ReadoutStatus = "ok"
+)
+
+// Valid indicates whether the value is a known member of the ReadoutStatus enum.
+func (e ReadoutStatus) Valid() bool {
+	switch e {
+	case ReadoutStatusInsufficientData:
+		return true
+	case ReadoutStatusOk:
 		return true
 	default:
 		return false
@@ -198,6 +217,13 @@ func (e SchemaStatus) Valid() bool {
 	}
 }
 
+// ArmStats defines model for ArmStats.
+type ArmStats struct {
+	Outcomes  int     `json:"outcomes"`
+	Rate      float64 `json:"rate"`
+	Successes int     `json:"successes"`
+}
+
 // AskChannel defines model for AskChannel.
 type AskChannel struct {
 	Body      *string        `json:"body,omitempty"`
@@ -265,6 +291,13 @@ type AutofillSummary struct {
 	Masked         []MaskedCheck  `json:"masked"`
 	MeanConfidence float64        `json:"meanConfidence"`
 	MinConfidence  float64        `json:"minConfidence"`
+}
+
+// BudgetSpend defines model for BudgetSpend.
+type BudgetSpend struct {
+	Deferred int    `json:"deferred"`
+	Key      string `json:"key"`
+	Used     int    `json:"used"`
 }
 
 // BudgetUse defines model for BudgetUse.
@@ -370,6 +403,20 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// KindStats defines model for KindStats.
+type KindStats struct {
+	AnswersPer1000 *float64 `json:"answersPer1000"`
+	Executed       int      `json:"executed"`
+	Kind           string   `json:"kind"`
+	SuccessRate    float64  `json:"successRate"`
+}
+
+// Lift defines model for Lift.
+type Lift struct {
+	Abs  float64   `json:"abs"`
+	Ci95 []float64 `json:"ci95"`
+}
 
 // MaskedCheck defines model for MaskedCheck.
 type MaskedCheck struct {
@@ -477,6 +524,46 @@ type ProgramVersion struct {
 	Id        string    `json:"id"`
 	SpecYaml  string    `json:"specYaml"`
 	Version   int       `json:"version"`
+}
+
+// Readout defines model for Readout.
+type Readout struct {
+	Arms struct {
+		Holdout ArmStats `json:"holdout"`
+		Treated ArmStats `json:"treated"`
+	} `json:"arms"`
+	Autofill     *ReadoutAutofill `json:"autofill"`
+	Budget       []BudgetSpend    `json:"budget"`
+	HoldoutShare struct {
+		Actual float64 `json:"actual"`
+		Target float64 `json:"target"`
+	} `json:"holdoutShare"`
+	Kinds         []KindStats   `json:"kinds"`
+	Lift          *Lift         `json:"lift"`
+	Metric        string        `json:"metric"`
+	OrganicFactor *float64      `json:"organicFactor"`
+	ProgramId     string        `json:"programId"`
+	ReplayAuc     *float64      `json:"replayAuc"`
+	Replayed      bool          `json:"replayed"`
+	Status        ReadoutStatus `json:"status"`
+	Warnings      []string      `json:"warnings"`
+	Window        ReadoutWindow `json:"window"`
+}
+
+// ReadoutStatus defines model for Readout.Status.
+type ReadoutStatus string
+
+// ReadoutAutofill defines model for ReadoutAutofill.
+type ReadoutAutofill struct {
+	Checked             int     `json:"checked"`
+	ExpectedCorrectRate float64 `json:"expectedCorrectRate"`
+	MaskedAccuracy      float64 `json:"maskedAccuracy"`
+}
+
+// ReadoutWindow defines model for ReadoutWindow.
+type ReadoutWindow struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // ResultCaptured defines model for ResultCaptured.
@@ -653,6 +740,13 @@ type GetAnswerPageParams struct {
 // GetProgramParams defines parameters for GetProgram.
 type GetProgramParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
+}
+
+// GetProgramReadoutParams defines parameters for GetProgramReadout.
+type GetProgramReadoutParams struct {
+	From    *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+	To      *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
+	Version *int                `form:"version,omitempty" json:"version,omitempty"`
 }
 
 // PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
@@ -867,6 +961,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
 	PostProgramPreview(ctx context.Context, id string, body PostProgramPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProgramReadout Read the holdout readout of a program over a window of run days
+	//
+	// Corresponds with GET /programs/{id}/readout (the `GetProgramReadout` operationId).
+	GetProgramReadout(ctx context.Context, id string, params *GetProgramReadoutParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostProgramRunWithBody Start a live run; the first live run of a program version waits for a person to approve it
 	//
@@ -1192,6 +1291,21 @@ func (c *Client) PostProgramPreviewWithBody(ctx context.Context, id string, cont
 // Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
 func (c *Client) PostProgramPreview(ctx context.Context, id string, body PostProgramPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostProgramPreviewRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProgramReadout Read the holdout readout of a program over a window of run days
+//
+// Corresponds with GET /programs/{id}/readout (the `GetProgramReadout` operationId).
+func (c *Client) GetProgramReadout(ctx context.Context, id string, params *GetProgramReadoutParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProgramReadoutRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1803,6 +1917,91 @@ func NewPostProgramPreviewRequestWithBody(server string, id string, contentType 
 	return req, nil
 }
 
+// NewGetProgramReadoutRequest constructs an http.Request for the GetProgramReadout method
+func NewGetProgramReadoutRequest(server string, id string, params *GetProgramReadoutParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/readout"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", *params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "to", *params.To, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Version != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", *params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPostProgramRunRequest calls the generic PostProgramRun builder with application/json body
 func NewPostProgramRunRequest(server string, id string, body PostProgramRunJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -2144,6 +2343,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
 	PostProgramPreviewWithResponse(ctx context.Context, id string, body PostProgramPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramPreviewResponse, error)
+
+	// GetProgramReadoutWithResponse Read the holdout readout of a program over a window of run days
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /programs/{id}/readout (the `GetProgramReadout` operationId).
+	GetProgramReadoutWithResponse(ctx context.Context, id string, params *GetProgramReadoutParams, reqEditors ...RequestEditorFn) (*GetProgramReadoutResponse, error)
 
 	// PostProgramRunWithBodyWithResponse Start a live run; the first live run of a program version waits for a person to approve it
 	//
@@ -2933,6 +3139,82 @@ func (r PostProgramPreviewResponse) ContentType() string {
 	return ""
 }
 
+// GetProgramReadoutResponse503Headers the declared response headers of an HTTP 503 response for GetProgramReadout
+type GetProgramReadoutResponse503Headers struct {
+	RetryAfter int
+}
+
+type GetProgramReadoutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Readout
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetProgramReadoutResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProgramReadoutResponse) GetJSON200() *Readout {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetProgramReadoutResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetProgramReadoutResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetProgramReadoutResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetProgramReadoutResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProgramReadoutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProgramReadoutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProgramReadoutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProgramReadoutResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostProgramRunResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3421,6 +3703,19 @@ func (c *ClientWithResponses) PostProgramPreviewWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParsePostProgramPreviewResponse(rsp)
+}
+
+// GetProgramReadoutWithResponse Read the holdout readout of a program over a window of run days
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /programs/{id}/readout (the `GetProgramReadout` operationId).
+func (c *ClientWithResponses) GetProgramReadoutWithResponse(ctx context.Context, id string, params *GetProgramReadoutParams, reqEditors ...RequestEditorFn) (*GetProgramReadoutResponse, error) {
+	rsp, err := c.GetProgramReadout(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProgramReadoutResponse(rsp)
 }
 
 // PostProgramRunWithBodyWithResponse Start a live run; the first live run of a program version waits for a person to approve it
@@ -4088,6 +4383,73 @@ func ParsePostProgramPreviewResponse(rsp *http.Response) (*PostProgramPreviewRes
 		}
 		response.JSON409 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetProgramReadoutResponse parses an HTTP response from a GetProgramReadoutWithResponse call
+func ParseGetProgramReadoutResponse(rsp *http.Response) (*GetProgramReadoutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProgramReadoutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Readout
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 503:
+		var headers GetProgramReadoutResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
 	}
 
 	return response, nil

@@ -36,6 +36,7 @@ type Deps struct {
 	Ask             ask.ConnectDeps
 	Results         result.Deps
 	Counts          ActionCounter
+	Readouts        ReadoutDeps
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
@@ -78,7 +79,7 @@ func NewHandler(cfg config.Config, deps Deps) http.Handler {
 
 func (s *Server) GetHealth(_ context.Context, _ gen.GetHealthRequestObject) (gen.GetHealthResponseObject, error) {
 	return gen.GetHealth200JSONResponse{
-		Status:  gen.Ok,
+		Status:  gen.HealthStatusOk,
 		Stage:   s.cfg.Stage,
 		Version: s.cfg.Version,
 	}, nil

@@ -1,0 +1,55 @@
+package api
+
+import (
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/readout"
+)
+
+func resolveReadoutWindow(p gen.GetProgramReadoutParams, now time.Time) (readout.Window, error) {
+	var from, to string
+	version := 0
+	if p.From != nil {
+		from = p.From.Format(time.DateOnly)
+	}
+	if p.To != nil {
+		to = p.To.Format(time.DateOnly)
+	}
+	if p.Version != nil {
+		version = *p.Version
+	}
+	w, err := readout.ResolveWindow(from, to, version, now)
+	if err != nil {
+		return w, &dataset.FieldError{Field: "window", Reason: "invalid_window: from must be on or before to, at most 365 days apart"}
+	}
+	return w, nil
+}
+
+func convertArm(a readout.ArmStats) gen.ArmStats {
+	return gen.ArmStats{Outcomes: a.Outcomes, Successes: a.Successes, Rate: a.Rate}
+}
+
+func convertReadout(r readout.Readout) gen.Readout {
+	out := gen.Readout{
+		ProgramId: r.ProgramID, Metric: r.Metric, Status: gen.ReadoutStatus(r.Status),
+		Window: gen.ReadoutWindow{From: r.Window.From, To: r.Window.To}, Kinds: []gen.KindStats{}, Budget: []gen.BudgetSpend{},
+		Replayed: r.Replayed, ReplayAuc: r.ReplayAUC, OrganicFactor: r.OrganicFactor, Warnings: r.Warnings,
+	}
+	out.Arms.Treated, out.Arms.Holdout = convertArm(r.Arms["treated"]), convertArm(r.Arms["holdout"])
+	out.HoldoutShare.Target, out.HoldoutShare.Actual = r.HoldoutShare.Target, r.HoldoutShare.Actual
+	if r.Lift != nil {
+		out.Lift = &gen.Lift{Abs: r.Lift.Abs, Ci95: r.Lift.CI95[:]}
+	}
+	if a := r.Autofill; a != nil {
+		out.Autofill = &gen.ReadoutAutofill{MaskedAccuracy: a.MaskedAccuracy, Checked: a.Checked, ExpectedCorrectRate: a.ExpectedCorrectRate}
+	}
+	for _, k := range r.Kinds {
+		out.Kinds = append(out.Kinds, gen.KindStats{Kind: k.Kind, Executed: k.Executed, SuccessRate: k.SuccessRate, AnswersPer1000: k.AnswersPer1000})
+	}
+	for _, b := range r.Budget {
+		out.Budget = append(out.Budget, gen.BudgetSpend{Key: b.Key, Used: b.Used, Deferred: b.Deferred})
+	}
+	return out
+}

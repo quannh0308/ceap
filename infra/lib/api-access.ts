@@ -3,7 +3,7 @@ import * as events from 'aws-cdk-lib/aws-events';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
-import { UPLOADS_PREFIX } from './ingest-jobs';
+import { REPLAY_PREFIX, UPLOADS_PREFIX } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
 export interface ApiAccessProps {
@@ -32,6 +32,7 @@ export function buildQueryStatements(props: ApiAccessProps): iam.PolicyStatement
       actions: ['s3:GetObject', 's3:PutObject', 's3:GetBucketLocation', 's3:ListBucket'],
       resources: [props.artifacts.bucketArn, props.artifacts.arnForObjects('athena/*')],
     }),
+    new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.artifacts.arnForObjects(`${REPLAY_PREFIX}*`)] }),
     new iam.PolicyStatement({
       actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable'],
       resources: [
