@@ -20,12 +20,12 @@ with its tests.
     `response-propensity` model and `features.sql`
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
 
-- [ ] 2. Build point-in-time features
-  - [ ] 2.1 Add `join_as_of`, `attach_labels` and `build_features` in
+- [x] 2. Build point-in-time features
+  - [x] 2.1 Add `join_as_of`, `attach_labels` and `build_features` in
     `ceap_jobs.features`, dropping PII columns
-  - [ ] 2.2 Write the cutoff time and dataset versions to the job output
-  - [ ] 2.3 Unit tests on the Olist fixture with `local[2]` Spark
-  - [ ] 2.4 `hypothesis` property test: no feature row uses an event at or
+  - [x] 2.2 Write the cutoff time and dataset versions to the job output
+  - [x] 2.3 Unit tests on the Olist fixture with `local[2]` Spark
+  - [x] 2.4 `hypothesis` property test: no feature row uses an event at or
     after its action time
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 8.2_
 
