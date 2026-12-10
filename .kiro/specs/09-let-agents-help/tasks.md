@@ -60,7 +60,7 @@ task ships with its tests.
     values
   - _Requirements: 1.2, 5.1, 5.2, 6.3, 7.1_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Serve MCP over HTTP from `cmd/mcp`
   - [ ] 9.1 Implement `runLambda` with the stateless Streamable HTTP handler
