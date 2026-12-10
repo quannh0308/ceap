@@ -35,7 +35,7 @@ and the loss readout. Each task is one commit with its tests.
     result
   - _Requirements: 3.1, 3.3, 3.4, 8.2_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [ ] 5. Add priority rules and the hold budget to `internal/arbiter`
   - [ ] 5.1 Add `orderAsks` and `admitAsk` with drop of the lowest-priority
