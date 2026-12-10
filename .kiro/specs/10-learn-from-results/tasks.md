@@ -45,7 +45,7 @@ with its tests.
     promoted
   - _Requirements: 5.2, 5.3, 8.3_
 
-- [ ] 5. Checkpoint: make check green
+- [x] 5. Checkpoint: make check green
 
 - [ ] 6. Add the model registry in `services/internal/model`
   - [ ] 6.1 Add `Registry` with `GetChampion` and `ListVersions` over the
