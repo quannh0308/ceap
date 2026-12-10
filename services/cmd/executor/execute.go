@@ -21,6 +21,7 @@ var ErrNoExecutor = errors.New("the kind has no executor")
 
 const (
 	eventTimeout    = "timeout"
+	eventJobState   = "job_state"
 	onlineRunPrefix = "online-"
 )
 
@@ -30,6 +31,9 @@ type executeInput struct {
 	ActionID  string `json:"actionId,omitempty"`
 	Event     string `json:"event,omitempty"`
 	ProgramID string `json:"programId,omitempty"`
+	JobName   string `json:"jobName,omitempty"`
+	JobRunID  string `json:"jobRunId,omitempty"`
+	State     string `json:"state,omitempty"`
 }
 
 type runReader interface {
@@ -54,6 +58,7 @@ type executeDeps struct {
 	hold      hold.Deps
 	fix       fix.Deps
 	results   result.Deps
+	jobs      result.JobDeps
 	now       func() time.Time
 }
 
@@ -150,6 +155,11 @@ func readMinConfidence(ctx context.Context, programs program.Store, run store.Ru
 }
 
 func executeFixes(ctx context.Context, deps executeDeps, in executeInput) (fix.Summary, error) {
+	if in.Event == eventJobState {
+		ev := result.GlueStateChange{JobName: in.JobName, JobRunID: in.JobRunID, State: in.State}
+		_, err := result.CaptureJobState(ctx, deps.jobs, ev)
+		return fix.Summary{RunID: in.RunID, Kind: fix.Kind}, err
+	}
 	run, err := readLiveRun(ctx, deps.runs, in.RunID)
 	if err != nil {
 		return fix.Summary{}, err

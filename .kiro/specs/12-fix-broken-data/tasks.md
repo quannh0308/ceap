@@ -49,11 +49,11 @@ commit with its tests.
     2 running and 10 per day
   - _Requirements: 3.4, 3.5, 4.4_
 
-- [ ] 7. Capture Glue job results
-  - [ ] 7.1 Add `captureJobState` to `internal/result`
-  - [ ] 7.2 Start the next attempt or fall through to Route in
+- [x] 7. Capture Glue job results
+  - [x] 7.1 Add `captureJobState` to `internal/result`
+  - [x] 7.2 Start the next attempt or fall through to Route in
     `internal/chooser`
-  - [ ] 7.3 Unit tests for each Glue state and for the fall-through
+  - [x] 7.3 Unit tests for each Glue state and for the fall-through
   - _Requirements: 4.1, 4.2, 4.3_
 
 - [ ] 8. Checkpoint: make check green

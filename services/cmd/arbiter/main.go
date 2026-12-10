@@ -94,8 +94,9 @@ func main() {
 		newAutofill: func() autofillEstimator {
 			return autofill.NewEstimator(gaps, profiles, cfg.TableCatalog)
 		},
-		executors: readConnected(store.NewExecutors(db, cfg.TableName)),
-		now:       time.Now,
+		executors:   readConnected(store.NewExecutors(db, cfg.TableName)),
+		fixAttempts: store.NewFixes(db, cfg.TableName),
+		now:         time.Now,
 	}
 	lambda.Start(newHandler(deps, buildArbitrateDeps(ctx, awsCfg, cfg, deps, gaps)))
 }

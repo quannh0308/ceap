@@ -21,6 +21,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
 
+	"github.com/quannh0308/ceap/services/internal/arbiter"
 	"github.com/quannh0308/ceap/services/internal/bus"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/config"
@@ -77,6 +78,14 @@ func buildHoldDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) ho
 	}
 }
 
+func buildFixDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) fix.Deps {
+	return fix.Deps{
+		Actions: store.NewActions(db, cfg.TableName), Attempts: store.NewFixes(db, cfg.TableName),
+		Jobs:   glueJobs{client: glue.NewFromConfig(awsCfg)},
+		Events: bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName), Stage: cfg.Stage, Now: time.Now,
+	}
+}
+
 func addJitter(d time.Duration) time.Duration { return rand.N(d/4 + 1) }
 
 func main() {
@@ -105,11 +114,7 @@ func main() {
 		executors: store.NewExecutors(db, cfg.TableName),
 		ask:       buildAskDeps(ctx, awsCfg, cfg, db, writer),
 		hold:      holdDeps,
-		fix: fix.Deps{
-			Actions: store.NewActions(db, cfg.TableName), Attempts: store.NewFixes(db, cfg.TableName),
-			Jobs:   glueJobs{client: glue.NewFromConfig(awsCfg)},
-			Events: bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName), Stage: cfg.Stage, Now: time.Now,
-		},
+		fix:       buildFixDeps(awsCfg, cfg, db),
 		results: result.Deps{
 			Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName), Holds: holdDeps,
 			Rows:   chooser.NewProposalWriter(fh, cfg.ResultsStream, dataset.SleepContext),
@@ -117,5 +122,7 @@ func main() {
 		},
 		now: time.Now,
 	}
+	deps.jobs = result.JobDeps{Deps: deps.results, Jobs: deps.fix.Jobs.(glueJobs), Attempts: store.NewFixes(db, cfg.TableName),
+		Slots: runningSlots{budgets: arbiter.NewDynamoBudgets(db, cfg.TableName)}}
 	lambda.Start(newHandler(deps))
 }
