@@ -76,6 +76,30 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for ModelVersionStatus.
+const (
+	ModelVersionStatusCandidate ModelVersionStatus = "candidate"
+	ModelVersionStatusChampion  ModelVersionStatus = "champion"
+	ModelVersionStatusRejected  ModelVersionStatus = "rejected"
+	ModelVersionStatusRetired   ModelVersionStatus = "retired"
+)
+
+// Valid indicates whether the value is a known member of the ModelVersionStatus enum.
+func (e ModelVersionStatus) Valid() bool {
+	switch e {
+	case ModelVersionStatusCandidate:
+		return true
+	case ModelVersionStatusChampion:
+		return true
+	case ModelVersionStatusRejected:
+		return true
+	case ModelVersionStatusRetired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadoutStatus.
 const (
 	ReadoutStatusInsufficientData ReadoutStatus = "insufficient_data"
@@ -150,25 +174,25 @@ func (e RunMode) Valid() bool {
 
 // Defines values for RunStatus.
 const (
-	AwaitingApproval RunStatus = "awaiting_approval"
-	Failed           RunStatus = "failed"
-	Rejected         RunStatus = "rejected"
-	Running          RunStatus = "running"
-	Succeeded        RunStatus = "succeeded"
+	RunStatusAwaitingApproval RunStatus = "awaiting_approval"
+	RunStatusFailed           RunStatus = "failed"
+	RunStatusRejected         RunStatus = "rejected"
+	RunStatusRunning          RunStatus = "running"
+	RunStatusSucceeded        RunStatus = "succeeded"
 )
 
 // Valid indicates whether the value is a known member of the RunStatus enum.
 func (e RunStatus) Valid() bool {
 	switch e {
-	case AwaitingApproval:
+	case RunStatusAwaitingApproval:
 		return true
-	case Failed:
+	case RunStatusFailed:
 		return true
-	case Rejected:
+	case RunStatusRejected:
 		return true
-	case Running:
+	case RunStatusRunning:
 		return true
-	case Succeeded:
+	case RunStatusSucceeded:
 		return true
 	default:
 		return false
@@ -518,6 +542,36 @@ type MaskedCheck struct {
 	SmallSample        bool    `json:"smallSample"`
 }
 
+// Model defines model for Model.
+type Model struct {
+	Champion *ModelVersion  `json:"champion,omitempty"`
+	Name     string         `json:"name"`
+	Program  string         `json:"program"`
+	Versions []ModelVersion `json:"versions"`
+}
+
+// ModelMetrics defines model for ModelMetrics.
+type ModelMetrics struct {
+	Auc           float64  `json:"auc"`
+	ChampionValue float64  `json:"championValue"`
+	K             int      `json:"k"`
+	Lift          float64  `json:"lift"`
+	PrecisionAtK  float64  `json:"precisionAtK"`
+	ReplayAuc     *float64 `json:"replayAuc,omitempty"`
+	ValueAtBudget float64  `json:"valueAtBudget"`
+}
+
+// ModelVersion defines model for ModelVersion.
+type ModelVersion struct {
+	Metrics   ModelMetrics       `json:"metrics"`
+	Status    ModelVersionStatus `json:"status"`
+	TrainedAt string             `json:"trainedAt"`
+	Version   int                `json:"version"`
+}
+
+// ModelVersionStatus defines model for ModelVersion.Status.
+type ModelVersionStatus string
+
 // PresignedPost defines model for PresignedPost.
 type PresignedPost struct {
 	ExpiresAt time.Time         `json:"expiresAt"`
@@ -796,6 +850,11 @@ type TopValue struct {
 	Value string `json:"value"`
 }
 
+// TrainingStarted defines model for TrainingStarted.
+type TrainingStarted struct {
+	ExecutionId string `json:"executionId"`
+}
+
 // DatasetId defines model for DatasetId.
 type DatasetId = string
 
@@ -1012,6 +1071,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /health (the `GetHealth` operationId).
 	GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetModel Read a model's champion, its metrics and the last 10 versions
+	//
+	// Corresponds with GET /models/{name} (the `GetModel` operationId).
+	GetModel(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostModelTraining Start the training workflow for a model now
+	//
+	// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
+	PostModelTraining(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostProgramsWithBody Validate a program spec and its gap SQL and store them as the next version
 	//
@@ -1257,6 +1326,36 @@ func (c *Client) PatchDatasetSchema(ctx context.Context, id DatasetId, body Patc
 // Corresponds with GET /health (the `GetHealth` operationId).
 func (c *Client) GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHealthRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetModel Read a model's champion, its metrics and the last 10 versions
+//
+// Corresponds with GET /models/{name} (the `GetModel` operationId).
+func (c *Client) GetModel(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetModelRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostModelTraining Start the training workflow for a model now
+//
+// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
+func (c *Client) PostModelTraining(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostModelTrainingRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -1834,6 +1933,74 @@ func NewGetHealthRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetModelRequest constructs an http.Request for the GetModel method
+func NewGetModelRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostModelTrainingRequest constructs an http.Request for the PostModelTraining method
+func NewPostModelTrainingRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models/" + pathParam0 + "/train"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -2532,6 +2699,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /health (the `GetHealth` operationId).
 	GetHealthWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHealthResponse, error)
 
+	// GetModelWithResponse Read a model's champion, its metrics and the last 10 versions
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /models/{name} (the `GetModel` operationId).
+	GetModelWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelResponse, error)
+
+	// PostModelTrainingWithResponse Start the training workflow for a model now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
+	PostModelTrainingWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*PostModelTrainingResponse, error)
+
 	// PostProgramsWithBodyWithResponse Validate a program spec and its gap SQL and store them as the next version
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -3032,6 +3213,123 @@ func (r GetHealthResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetHealthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetModelResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Model
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetModelResponse) GetJSON200() *Model {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetModelResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetModelResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetModelResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetModelResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetModelResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetModelResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostModelTrainingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *TrainingStarted
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r PostModelTrainingResponse) GetJSON202() *TrainingStarted {
+	return r.JSON202
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostModelTrainingResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostModelTrainingResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostModelTrainingResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PostModelTrainingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostModelTrainingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostModelTrainingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostModelTrainingResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3915,6 +4213,32 @@ func (c *ClientWithResponses) GetHealthWithResponse(ctx context.Context, reqEdit
 	return ParseGetHealthResponse(rsp)
 }
 
+// GetModelWithResponse Read a model's champion, its metrics and the last 10 versions
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /models/{name} (the `GetModel` operationId).
+func (c *ClientWithResponses) GetModelWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelResponse, error) {
+	rsp, err := c.GetModel(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetModelResponse(rsp)
+}
+
+// PostModelTrainingWithResponse Start the training workflow for a model now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
+func (c *ClientWithResponses) PostModelTrainingWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*PostModelTrainingResponse, error) {
+	rsp, err := c.PostModelTraining(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostModelTrainingResponse(rsp)
+}
+
 // PostProgramsWithBodyWithResponse Validate a program spec and its gap SQL and store them as the next version
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4438,6 +4762,93 @@ func ParseGetHealthResponse(rsp *http.Response) (*GetHealthResponse, error) {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetModelResponse parses an HTTP response from a GetModelWithResponse call
+func ParseGetModelResponse(rsp *http.Response) (*GetModelResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetModelResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Model
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostModelTrainingResponse parses an HTTP response from a PostModelTrainingWithResponse call
+func ParsePostModelTrainingResponse(rsp *http.Response) (*PostModelTrainingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostModelTrainingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest TrainingStarted
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

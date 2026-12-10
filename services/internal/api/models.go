@@ -1,0 +1,62 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/model"
+)
+
+type ModelDeps struct {
+	Registry model.Registry
+	Trainer  model.WorkflowStarter
+}
+
+func (s *Server) GetModel(ctx context.Context, req gen.GetModelRequestObject) (gen.GetModelResponseObject, error) {
+	view, err := model.DescribeModel(ctx, s.deps.Models.Registry, req.Name)
+	if err != nil {
+		return nil, err
+	}
+	out := gen.Model{Name: view.Name, Program: view.Program, Versions: make([]gen.ModelVersion, len(view.Versions))}
+	for i := range view.Versions {
+		out.Versions[i] = convertModelVersion(&view.Versions[i])
+	}
+	if view.Champion != nil {
+		champion := convertModelVersion(view.Champion)
+		out.Champion = &champion
+	}
+	return gen.GetModel200JSONResponse(out), nil
+}
+
+func (s *Server) PostModelTraining(ctx context.Context, req gen.PostModelTrainingRequestObject) (gen.PostModelTrainingResponseObject, error) {
+	id, err := model.StartTraining(ctx, s.deps.Models.Registry, s.deps.Models.Trainer, req.Name)
+	if err != nil {
+		return nil, err
+	}
+	return gen.PostModelTraining202JSONResponse{ExecutionId: id}, nil
+}
+
+func convertModelVersion(v *model.Version) gen.ModelVersion {
+	m := v.Metrics
+	return gen.ModelVersion{
+		Version: v.Version, Status: gen.ModelVersionStatus(v.Status), TrainedAt: v.TrainedAt,
+		Metrics: gen.ModelMetrics{
+			K: m.K, ValueAtBudget: m.ValueAtBudget, ChampionValue: m.ChampionValue, Lift: m.Lift,
+			PrecisionAtK: m.PrecisionAtK, Auc: m.AUC, ReplayAuc: m.ReplayAUC,
+		},
+	}
+}
+
+func mapModelError(err error, body gen.Error) (int, gen.Error, bool) {
+	switch {
+	case errors.Is(err, model.ErrModelNotFound):
+		body.Code = "model_not_found"
+		return http.StatusNotFound, body, true
+	case errors.Is(err, model.ErrTrainingInProgress):
+		body.Code = "training_in_progress"
+		return http.StatusConflict, body, true
+	}
+	return 0, body, false
+}

@@ -22,6 +22,7 @@ type Config struct {
 	TableCatalog  string
 	ActionsStream string
 	RunMachine    string
+	TrainMachine  string
 
 	ArtifactsBucket string
 	ResultsStream   string
@@ -81,6 +82,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		AnswerKeySecret: values["CEAP_ANSWER_KEY_SECRET"],
 		ResultsStream:   values["CEAP_RESULTS_STREAM"],
 		ArtifactsBucket: getenv("CEAP_ARTIFACTS_BUCKET"),
+		TrainMachine:    getenv("CEAP_TRAIN_STATE_MACHINE"),
 	}, nil
 }
 
