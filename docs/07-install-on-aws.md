@@ -1,8 +1,9 @@
 # CEAP: install on your AWS account
 
-**Status:** draft, 2026-12-10. The steps follow the code in this repo. They
-have not yet been run end to end on a live account, so treat the first
-install as a test and report what breaks.
+**Status:** 2026-12-10. The steps were run end to end on a live account in
+us-east-1: deploy, sign-in, upload of `fixtures/online_retail.csv`, schema
+proposal and confirmation, the catalog-fill template, a dry run, a live run
+with auto_fill and a webhook ask, the outcomes job and the readout.
 
 **Summary:** CEAP installs into one AWS account and one region with
 `make deploy`. Plan about 45 minutes the first time: 15 for the one-time
@@ -131,9 +132,17 @@ aws cloudformation describe-stacks --stack-name ceap-dev-web \
 Open it, sign in with your email and the temporary password, and set a new
 password. Then follow the [GUI guide](06-gui-guide.md) from stage 2, Connect
 data. To try it on sample data first, upload `fixtures/online_retail.csv`
-from this repo.
+from this repo. On that sample, confirm `stock_code` as the entity key and
+`invoice_date` as the time column, then create catalog-fill from its
+template. A dry run finds 57 gaps: about 15 auto fills and 42 asks.
 
-The CLI works too:
+To try the Ask action without a real receiver on a non-prod stage, point the
+webhook channel at `<ApiUrl>/test/webhook`. That endpoint checks signatures
+with the secret `ceap/<stage>/program/data-fix/route`, so give the channel
+the same secret value. The endpoint stores each message under
+`smoke/webhooks/` in the artifacts bucket.
+
+The CLI works too. `ceap login` reads the password from a terminal:
 
 ```text
 cd services
@@ -196,5 +205,8 @@ hand afterwards.
 | A dataset stays in `INGESTING` or fails with an access error | the S3 Tables integration is off | do step 2.1, then upload again |
 | The schema goes to `NEEDS_INPUT` with "the schema proposal failed" | Bedrock model access is off | do step 2.2; you can also confirm the columns by hand |
 | The Ask action is disabled with an SES message | the sender is not verified, or SES is in the sandbox | do step 2.4 |
+| The schema goes to `NEEDS_INPUT` and the proposer log shows `TABLE_NOT_FOUND` for `ceap.profiles` | a build before 2026-12-10 lacks `s3tables:GetTable` on the query roles | deploy the current code, then upload again |
+| A dry run fails with `No module named 'yaml'` | a build before 2026-12-10 does not install PyYAML in the Glue jobs | deploy the current code |
+| A live run fails with "has no fix action" | a build before 2026-12-10 runs the fix kind for every program | deploy the current code |
 | `make` says the stage is invalid | the stage name breaks the rule in section 3 | use 2-8 lowercase letters or digits |
 | The budget alarm email never arrives | the subscription was not confirmed | confirm the email AWS Budgets sent to `alarmEmail` |
