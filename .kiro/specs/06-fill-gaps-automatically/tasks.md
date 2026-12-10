@@ -25,12 +25,12 @@ and the workflow step. Each task ships with its tests and keeps
   - [x] 2.3 Tests with a fake `Querier`, including `unknown_field`
   - _Requirements: 1.1, 1.5_
 
-- [ ] 3. Add the masked check
-  - [ ] 3.1 Add `CheckMasked` with the seeded sample of up to 1,000 rows
-  - [ ] 3.2 Subtract the hidden row, score and compare normalized values
-  - [ ] 3.3 Set `small_sample` below 50 rows and `blocked_low_accuracy`
+- [x] 3. Add the masked check
+  - [x] 3.1 Add `CheckMasked` with the seeded sample of up to 1,000 rows
+  - [x] 3.2 Subtract the hidden row, score and compare normalized values
+  - [x] 3.3 Set `small_sample` below 50 rows and `blocked_low_accuracy`
     below the threshold
-  - [ ] 3.4 Table tests for the count math; property test that
+  - [x] 3.4 Table tests for the count math; property test that
     `Correct <= Filled <= Masked <= 1000`
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
 
