@@ -16,3 +16,6 @@ infra/coverage/
 *.js.map
 data/raw/
 /services/api
+/services/ceap
+/services/ceap-mcp
+/services/*.bck.yml
