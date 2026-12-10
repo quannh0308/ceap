@@ -58,7 +58,7 @@ test('a live run arbitrates, then executes each kind in a Map after the choice o
   expect(walk(1)).toEqual(['ReadRun', 'GapJob', 'Choose', 'ByMode', 'Arbitrate', 'Execute', 'Complete', 'EmitCompleted', 'Done']);
   expect(states.Arbitrate.Arguments?.Payload).toEqual({ runId: '{% $runId %}', mode: '{% $mode %}', step: 'arbitrate' });
   expect(states.Execute.Type).toBe('Map');
-  expect(states.Execute.Items).toEqual(['auto_fill', 'ask', 'hold', 'fix']);
+  expect(states.Execute.Items).toEqual(['auto_fill', 'ask', 'hold', 'fix', 'route']);
   expect(states.Execute.ItemSelector).toEqual({ runId: '{% $runId %}', kind: '{% $states.context.Map.Item.Value %}' });
   const inner = states.Execute.ItemProcessor?.States.ExecuteKind;
   expect(inner?.Arguments?.Payload).toEqual({ runId: '{% $states.input.runId %}', kind: '{% $states.input.kind %}' });

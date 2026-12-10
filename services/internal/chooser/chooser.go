@@ -23,6 +23,7 @@ const (
 	kindAutoFill     = "auto_fill"
 	kindHold         = "hold"
 	kindFix          = "fix"
+	kindRoute        = "route"
 	valueOfSuccess   = 1.0
 )
 
@@ -67,7 +68,7 @@ func (c Connected) CheckEnabled(a program.Action) (ok bool, reason string) {
 	switch {
 	case !program.HasExecutor(a.Kind):
 		return false, NoteNoExecutor
-	case a.Kind == kindAutoFill, a.Kind == kindHold, a.Kind == kindFix, a.Kind == kindAsk && c.AskChannels[a.Channel]:
+	case a.Kind == kindAutoFill, a.Kind == kindHold, a.Kind == kindFix, a.Kind == kindRoute, a.Kind == kindAsk && c.AskChannels[a.Channel]:
 		return true, ""
 	}
 	return false, ReasonNoChannel
@@ -224,6 +225,9 @@ func buildProposal(g Gap, c Choice, estimates []map[string]Estimate) Proposal {
 			}
 		}
 		return p
+	}
+	if c.Chosen.Kind == kindRoute {
+		p.Value = g.Detail
 	}
 	if estimates[c.Index] != nil {
 		est := estimates[c.Index][g.GapID]

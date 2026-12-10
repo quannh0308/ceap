@@ -42,3 +42,29 @@ func TestArbitrateSendsFixesThroughTheRerunBudget(t *testing.T) {
 		t.Fatalf("reasons %v", reasons)
 	}
 }
+
+func TestArbitrateAllowsRoutesWithTheGapDetail(t *testing.T) {
+	deps, budgets, _, _ := stubArbitrateDeps(t)
+	spec, err := fs.ReadFile(programs.Templates, "data-fix/program.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps.programs = specPrograms{spec: string(spec)}
+	deps.runs = memRunState{runID: {RunID: runID, ProgramID: "data-fix", Mode: "live", ApprovedBy: "sub-mia"}}
+	route := chooser.Proposal{GapID: "g1", Subject: "2026-01-10", Field: "partition", Kind: "route", Value: `{"reason":"missing"}`,
+		Choice: &chooser.Choice{Index: 1, Chosen: chooser.Option{Kind: "route", Available: true}}}
+	deps.files = stubFiles{props: []chooser.Proposal{route}}
+	deps.executors = stubExecutors{err: store.ErrExecutorNotConnected}
+	out, err := arbitrateRun(context.Background(), deps, chooseInput{RunID: runID, Mode: "live"})
+	if err != nil || out.Allowed != 1 {
+		t.Fatalf("out %+v, err %v", out, err)
+	}
+	for _, a := range budgets.stored {
+		if a.Value != `{"reason":"missing"}` || a.Status != store.StatusAllowed {
+			t.Fatalf("stored %+v", a)
+		}
+	}
+	if len(budgets.stored) != 1 {
+		t.Fatalf("stored %d", len(budgets.stored))
+	}
+}

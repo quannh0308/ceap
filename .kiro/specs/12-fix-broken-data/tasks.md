@@ -81,8 +81,11 @@ commit with its tests.
     with unit tests (not done: stopped at the 50-minute limit)
   - _Requirements: 7.1, 7.2, 8.6_
 
-- [ ] 12. Final checkpoint (open: the Route executor dispatch in
-  `cmd/executor` and the smoke scenarios are not written yet)
+- [ ] 12. Final checkpoint
+  - [x] 12.0 Dispatch `route` in `cmd/executor` and the run workflow, carry
+    the gap's `reason`, `rows` and `expected_rows` onto the route action, and
+    claim `ROUTE#<program>#<subject>` / `DAY#<day>` so a gap is routed at
+    most once per day
   - [ ] 12.1 `make check` green with coverage at or above 80%
   - [ ] 12.2 Add the fix and route scenarios to `make smoke STAGE=dev` and
     run them

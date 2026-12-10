@@ -18,7 +18,11 @@ SELECT
   CASE WHEN rows = 0 THEN 'missing' ELSE 'short' END AS reason,
   rows,
   expected_rows,
-  CASE WHEN rows = 0 THEN 'missing' ELSE 'short' END AS detail
+  to_json(named_struct(
+    'reason', CASE WHEN rows = 0 THEN 'missing' ELSE 'short' END,
+    'rows', CAST(rows AS STRING),
+    'expected_rows', CAST(expected_rows AS STRING)
+  )) AS detail
 FROM medians
 WHERE partition_day >= date '{{run_day}}' - 13
   AND (rows = 0 OR rows < expected_rows * 0.5)

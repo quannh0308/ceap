@@ -26,6 +26,7 @@ const (
 	keyOwnerPerDay     = "asks_per_owner_per_day"
 	sharedBudgetPrefix = "BUDGET#shared#person:"
 	KindFix            = "fix"
+	KindRoute          = "route"
 	keyRerunsRunning   = "job_reruns_concurrent"
 	keyRerunsPerDay    = "job_reruns_per_day"
 	DefaultRerunsCap   = 2
@@ -107,6 +108,8 @@ func budgetKeys(p *Pending) []BudgetKey {
 		return []BudgetKey{holdKey(p.Spec)}
 	case KindFix:
 		return RerunKeys(p.Spec)
+	case KindRoute:
+		return nil
 	}
 	var keys []BudgetKey
 	person := p.Action.PersonKey
@@ -166,7 +169,7 @@ func markDropped(out []Decision, sent []Pending, actionID string) {
 }
 
 func admitAsk(ctx context.Context, s BudgetStore, day string, a Pending, sent []Pending) (Decision, *Pending, error) {
-	if a.Action.PersonKey == "" && a.Action.Kind != KindHold && a.Action.Kind != KindFix {
+	if a.Action.PersonKey == "" && a.Action.Kind != KindHold && a.Action.Kind != KindFix && a.Action.Kind != KindRoute {
 		return Decision{}, nil, fmt.Errorf("arbitrate action %s: %w", a.Action.ActionID, errNoPersonKey)
 	}
 	r := Reservation{Day: day, Keys: budgetKeys(&a), Action: a.Action}

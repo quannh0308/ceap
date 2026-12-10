@@ -207,6 +207,7 @@ func TestConnectedEnablesKinds(t *testing.T) {
 		{program.Action{Kind: "ask", Channel: "email"}, true, ""},
 		{program.Action{Kind: "ask", Channel: "sms"}, false, ReasonNoChannel},
 		{program.Action{Kind: "hold"}, true, ""},
+		{program.Action{Kind: "route"}, true, ""},
 		{program.Action{Kind: "ticket"}, false, NoteNoExecutor},
 	}
 	for _, c := range cases {
@@ -230,5 +231,18 @@ func TestHoldAppliesOnlyAtOrAboveTheMinScore(t *testing.T) {
 	}
 	if none := buildOption(Gap{GapID: "c"}, a, Estimate{}, false, allEnabled); none.Available {
 		t.Fatalf("no score %+v", none)
+	}
+}
+
+func TestRouteProposalCarriesTheGapDetail(t *testing.T) {
+	detail := `{"reason":"short","rows":"8","expected_rows":"40"}`
+	g := Gap{GapID: "g", Subject: "2026-01-05", Field: "partition", Detail: detail, Eligible: true}
+	c := Choice{Index: 0, Chosen: Option{Kind: "route", Available: true}}
+	if p := buildProposal(g, c, []map[string]Estimate{nil}); p.Value != detail {
+		t.Fatalf("value %q", p.Value)
+	}
+	c.Chosen.Kind = "fix"
+	if p := buildProposal(g, c, []map[string]Estimate{nil}); p.Value != "" {
+		t.Fatalf("fix value %q", p.Value)
 	}
 }

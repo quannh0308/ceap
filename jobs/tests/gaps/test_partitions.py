@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from pathlib import Path
 
@@ -57,3 +58,11 @@ def test_trailing_median_uses_the_previous_days(spark: SparkSession) -> None:
     )
     medians = {r.partition_day.day: r.expected_rows for r in trailing_median(counts, 2).collect()}
     assert medians == {1: None, 2: 10, 3: 10, 4: 20}
+
+
+def test_program_sql_puts_the_route_fields_in_detail(spark: SparkSession, taxi: str) -> None:
+    sql = (ROOT / "programs" / "data-fix" / "gaps.sql").read_text(encoding="utf-8")
+    rows = spark.sql(render_gap_sql(sql, taxi, RUN_DAY)).orderBy("subject").collect()
+    details = [json.loads(r.detail) for r in rows]
+    assert details[0] == {"reason": "short", "rows": "8", "expected_rows": str(rows[0].expected_rows)}
+    assert details[1]["reason"] == "missing" and details[1]["rows"] == "0"

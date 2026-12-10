@@ -13,7 +13,10 @@ func arbitrateHolds(ctx context.Context, deps arbitrateDeps, run store.Run, spec
 	if err != nil {
 		return out, err
 	}
-	return arbitrateBudgeted(ctx, deps, run, spec, out, arbiter.KindFix)
+	if out, err = arbitrateBudgeted(ctx, deps, run, spec, out, arbiter.KindFix); err != nil {
+		return out, err
+	}
+	return arbitrateBudgeted(ctx, deps, run, spec, out, arbiter.KindRoute)
 }
 
 func arbitrateBudgeted(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, out arbitrateOutput, kind string) (arbitrateOutput, error) {
