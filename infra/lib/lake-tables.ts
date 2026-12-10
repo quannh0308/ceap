@@ -47,12 +47,13 @@ export const ACTIONS_COLUMNS: Column[] = [
   ['cost', 'double', false],
   ['ev', 'double', false],
   ['person_key', 'string', false],
+  ['arm', 'string', false],
 ];
 
 export const RESULTS_COLUMNS: Column[] = [
   ['result_id', 'string', true],
   ['run_id', 'string', true],
-  ['action_id', 'string', true],
+  ['action_id', 'string', false],
   ['program', 'string', true],
   ['gap_id', 'string', true],
   ['subject', 'string', true],
@@ -62,6 +63,24 @@ export const RESULTS_COLUMNS: Column[] = [
   ['source', 'string', true],
   ['confidence', 'double', false],
   ['captured_at', 'timestamp', true],
+];
+
+export const OUTCOMES_COLUMNS: Column[] = [
+  ['run_id', 'string', true],
+  ['program', 'string', true],
+  ['program_version', 'int', true],
+  ['run_day', 'date', true],
+  ['gap_id', 'string', true],
+  ['subject', 'string', true],
+  ['arm', 'string', true],
+  ['kind', 'string', true],
+  ['status', 'string', true],
+  ['success', 'boolean', true],
+  ['final', 'boolean', true],
+  ['replayed', 'boolean', true],
+  ['closed_by', 'string', false],
+  ['window_end', 'date', true],
+  ['measured_at', 'timestamp', true],
 ];
 
 interface StreamSpec {
@@ -104,6 +123,7 @@ export class LakeTables extends Construct {
     resultsStream.addResourceDependency(results);
     this.resultsStreamName = resultsStream.ref;
     this.resultsStreamArn = resultsStream.attrArn;
+    this.createTable(props, 'Outcomes', 'outcomes', OUTCOMES_COLUMNS, [['program', 'identity'], ['run_day', 'identity']]);
   }
 
   private createTable(props: LakeTablesProps, id: string, name: string, columns: Column[], parts: Partition[]): s3tables.CfnTable {
