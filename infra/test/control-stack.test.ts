@@ -184,3 +184,10 @@ test('GET /programs/{id}/readout sits behind the JWT authorizer and the API read
     .filter((s) => s.Action === 's3:GetObject' && JSON.stringify(s.Resource).includes('/replay/*'));
   expect(statements.length).toBeGreaterThan(0);
 });
+
+test('every control Lambda role can read every lake table through Lake Formation', () => {
+  const grants = template.findResources('AWS::LakeFormation::PrincipalPermissions', {
+    Properties: { Permissions: ['SELECT', 'DESCRIBE'], Resource: { Table: Match.objectLike({ DatabaseName: 'ceap', TableWildcard: {} }) } },
+  });
+  expect(Object.keys(grants)).toHaveLength(5);
+});

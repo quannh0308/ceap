@@ -14,9 +14,11 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { AskResources, answerKeyName, listPublicRoutes } from './ask-resources';
 import { buildApiStatements, buildTrainArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
+import { NAMESPACE } from './data-stack';
 import { pickRemovalPolicy } from './foundation-stack';
 import { busName, stateTableName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
+import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { Scorer } from './scorer';
 import { FixResources } from './fix-resources';
@@ -93,6 +95,8 @@ export class ControlStack extends Stack {
   readonly api: apigw.HttpApi;
   readonly mcp: lambda.Function;
   private httpStage?: apigw.HttpStage;
+  private readonly config: StageConfig;
+  private readonly tableBucketName: string;
   readonly ingest: IngestWorkflow;
   readonly proposer: lambda.Function;
   readonly arbiter: lambda.Function;
@@ -104,6 +108,8 @@ export class ControlStack extends Stack {
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
     const { config } = props;
+    this.config = config;
+    this.tableBucketName = props.tableCatalog.split('/')[1];
     this.table = this.createTable(config, props.key);
     this.bus = new events.EventBus(this, 'Bus', { eventBusName: busName(config) });
     const removalPolicy = pickRemovalPolicy(config);
@@ -247,6 +253,13 @@ export class ControlStack extends Stack {
     for (const statement of statements) {
       role.addToPolicy(statement);
     }
+    grantTables(this, `${id}Lake`, {
+      config: this.config,
+      tableBucketName: this.tableBucketName,
+      database: NAMESPACE,
+      roleArn: role.roleArn,
+      permissions: READER_TABLE_PERMISSIONS,
+    });
     Validations.of(role).acknowledge({
       id: 'AwsSolutions-IAM5',
       reason: 'Wildcards are limited to the uploads/ and athena/ prefixes, the stage table catalog and the stage table bucket tables.',

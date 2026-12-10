@@ -1,4 +1,4 @@
-import { Validations } from 'aws-cdk-lib';
+import { CfnResource, Validations } from 'aws-cdk-lib';
 import * as firehose from 'aws-cdk-lib/aws-kinesisfirehose';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
@@ -8,6 +8,7 @@ import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import { Construct } from 'constructs';
 import { pickRemovalPolicy } from './foundation-stack';
 import { TABLE_CATALOG } from './ingest-jobs';
+import { STREAM_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { StageConfig } from './stage-config';
 
 export const ACTIONS_ERRORS_PREFIX = 'firehose/actions-errors/';
@@ -94,6 +95,7 @@ interface StreamSpec {
   id: string;
   table: string;
   errorPrefix: string;
+  resource: s3tables.CfnTable;
 }
 
 export interface LakeTablesProps {
@@ -118,16 +120,14 @@ export class LakeTables extends Construct {
       ['program', 'identity'],
       ['chosen_at', 'day'],
     ]);
-    const actionsStream = this.createStream(props, { id: 'Actions', table: 'actions', errorPrefix: ACTIONS_ERRORS_PREFIX });
-    actionsStream.addResourceDependency(actions);
+    const actionsStream = this.createStream(props, { id: 'Actions', table: 'actions', errorPrefix: ACTIONS_ERRORS_PREFIX, resource: actions });
     this.actionsStreamName = actionsStream.ref;
     this.actionsStreamArn = actionsStream.attrArn;
     const results = this.createTable(props, 'Results', 'results', RESULTS_COLUMNS, [
       ['program', 'identity'],
       ['captured_at', 'day'],
     ]);
-    const resultsStream = this.createStream(props, { id: 'Results', table: 'results', errorPrefix: RESULTS_ERRORS_PREFIX });
-    resultsStream.addResourceDependency(results);
+    const resultsStream = this.createStream(props, { id: 'Results', table: 'results', errorPrefix: RESULTS_ERRORS_PREFIX, resource: results });
     this.resultsStreamName = resultsStream.ref;
     this.resultsStreamArn = resultsStream.attrArn;
     this.createTable(props, 'Outcomes', 'outcomes', OUTCOMES_COLUMNS, [['program', 'identity'], ['run_day', 'identity']]);
@@ -192,7 +192,21 @@ export class LakeTables extends Construct {
       },
     });
     delivery.node.addDependency(role);
+    delivery.addResourceDependency(this.grantStreamTable(props, spec, role));
     return delivery;
+  }
+
+  private grantStreamTable(props: LakeTablesProps, spec: StreamSpec, role: iam.IRole): CfnResource {
+    const grant = grantTables(this, `${spec.id}Grant`, {
+      config: props.config,
+      tableBucketName: props.tableBucketName,
+      database: props.namespace.namespace,
+      roleArn: role.roleArn,
+      permissions: STREAM_TABLE_PERMISSIONS,
+      table: spec.table,
+    });
+    grant.addResourceDependency(spec.resource);
+    return grant;
   }
 
   private createStreamRole(props: LakeTablesProps, spec: StreamSpec, name: string, logGroup: logs.ILogGroup): iam.Role {
