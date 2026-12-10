@@ -5,11 +5,15 @@ WITH products AS (
     max(invoice_date) AS last_sold
   FROM {{dataset}}
   GROUP BY {{subject}}
+),
+horizon AS (
+  SELECT max(last_sold) AS latest_sale FROM products
 )
 SELECT
-  subject,
+  p.subject,
   'description' AS field,
   'the description is missing or blank on at least one row' AS detail,
-  last_sold < date '{{run_day}}' - INTERVAL '365' DAY AS discontinued
-FROM products
-WHERE has_blank = 1
+  p.last_sold < h.latest_sale - INTERVAL '365' DAY AS discontinued
+FROM products p
+CROSS JOIN horizon h
+WHERE p.has_blank = 1
