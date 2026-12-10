@@ -1,15 +1,41 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { ApiProvider } from './api/context';
+import { SessionProvider } from './auth/session';
+import type { PkceDeps } from './auth/pkce';
+import { Layout } from './components/Layout';
+import type { AppConfig } from './config';
+import { HomePage } from './pages/HomePage';
 
-export function App() {
-  const queryClient = new QueryClient();
+export interface AppProps {
+  config: AppConfig;
+  initialToken?: string | null;
+  initialPath?: string;
+  deps?: PkceDeps;
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="*" element={<HomePage />} />
+      </Route>
+    </Routes>
+  );
+}
+
+export function App({ config, initialToken, initialPath, deps }: AppProps) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const token = config.demo ? 'demo' : initialToken;
+  const routes = <AppRoutes />;
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="*" element={<h1>CEAP</h1>} />
-        </Routes>
-      </BrowserRouter>
+      <SessionProvider config={config} initialToken={token} deps={deps}>
+        <ApiProvider config={config}>
+          {initialPath ? <MemoryRouter initialEntries={[initialPath]}>{routes}</MemoryRouter> : <BrowserRouter>{routes}</BrowserRouter>}
+        </ApiProvider>
+      </SessionProvider>
     </QueryClientProvider>
   );
 }

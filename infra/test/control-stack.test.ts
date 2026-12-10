@@ -81,7 +81,7 @@ test('GET /health sits behind the Cognito JWT authorizer', () => {
   template.hasResourceProperties('AWS::ApiGatewayV2::Authorizer', {
     AuthorizerType: 'JWT',
     IdentitySource: ['$request.header.Authorization'],
-    JwtConfiguration: { Audience: [Match.anyValue()], Issuer: Match.anyValue() },
+    JwtConfiguration: { Audience: [Match.anyValue(), Match.anyValue()], Issuer: Match.anyValue() },
   });
   template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
     RouteKey: 'GET /health',

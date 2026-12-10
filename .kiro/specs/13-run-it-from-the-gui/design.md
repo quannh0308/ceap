@@ -131,7 +131,12 @@ CloudFront with origin access control, a response headers policy with the
 headers in Requirement 1.4, and a `BucketDeployment` of `web/dist`.
 `ceap-<stage>-foundation` gains the user pool client `ceap-<stage>-web` with
 the code flow, PKCE, no client secret and the CloudFront callback URL, and a
-hosted UI domain. `ceap-<stage>-control` sets CORS to the CloudFront domain.
+hosted UI domain. `ceap-<stage>-control` sets CORS to the CloudFront domain,
+adds the web client to the JWT audience, and writes `config.json` (API URL,
+client id, hosted UI domain) into the GUI bucket. The web stack deploys
+first, so the CloudFront domain is known to the user pool client and CORS;
+that is why `config.json` is written by the control stack and not by the
+web stack, which would make a cycle.
 
 ## Data Models
 

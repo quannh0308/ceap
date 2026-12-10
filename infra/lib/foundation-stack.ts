@@ -9,6 +9,7 @@ import { StageConfig } from './stage-config';
 
 export interface FoundationStackProps extends StackProps {
   config: StageConfig;
+  webUrl?: string;
 }
 
 export function pickRemovalPolicy(config: StageConfig): RemovalPolicy {
@@ -19,6 +20,8 @@ export class FoundationStack extends Stack {
   readonly key: kms.IKey;
   readonly userPool: cognito.IUserPool;
   readonly userPoolClient: cognito.IUserPoolClient;
+  readonly webClient?: cognito.IUserPoolClient;
+  readonly hostedUiDomain?: string;
   readonly landing: s3.IBucket;
   readonly artifacts: s3.IBucket;
 
@@ -38,6 +41,10 @@ export class FoundationStack extends Stack {
       idTokenValidity: Duration.hours(1),
       refreshTokenValidity: Duration.days(30),
     });
+    if (props.webUrl) {
+      this.webClient = this.createWebClient(pool, config, props.webUrl);
+      this.hostedUiDomain = this.createHostedUi(pool, config);
+    }
     this.createBudget(config);
     this.createOutputs();
   }
@@ -131,6 +138,31 @@ export class FoundationStack extends Stack {
       reason: 'The plus feature plan is paid; an idle stage must cost near zero.',
     });
     return pool;
+  }
+
+  private createWebClient(pool: cognito.UserPool, config: StageConfig, webUrl: string): cognito.UserPoolClient {
+    return pool.addClient('WebClient', {
+      userPoolClientName: `ceap-${config.stage}-web`,
+      generateSecret: false,
+      preventUserExistenceErrors: true,
+      authFlows: {},
+      oAuth: {
+        flows: { authorizationCodeGrant: true },
+        scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL],
+        callbackUrls: [`${webUrl}/callback`],
+        logoutUrls: [`${webUrl}/`],
+      },
+      idTokenValidity: Duration.hours(1),
+      refreshTokenValidity: Duration.days(1),
+    });
+  }
+
+  private createHostedUi(pool: cognito.UserPool, config: StageConfig): string {
+    const domain = pool.addDomain('HostedUi', {
+      cognitoDomain: { domainPrefix: `ceap-${config.stage}-${config.account}` },
+    });
+    new CfnOutput(this, 'HostedUiDomain', { key: 'HostedUiDomain', value: domain.baseUrl() });
+    return domain.baseUrl();
   }
 
   private createBudget(config: StageConfig): void {

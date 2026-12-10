@@ -21,6 +21,7 @@ import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECO
 import { Scorer } from './scorer';
 import { FixResources } from './fix-resources';
 import { StageConfig } from './stage-config';
+import { buildCors, publishWebConfig } from './web-config';
 
 export const RUN_INDEX = 'gsi1';
 
@@ -70,6 +71,14 @@ export interface ControlStackProps extends StackProps {
   workgroup: string;
   tableCatalog: string;
   tableBucketArn: string;
+  web?: WebAccess;
+}
+
+export interface WebAccess {
+  url: string;
+  bucket: s3.IBucket;
+  clientId: string;
+  hostedUiDomain: string;
 }
 
 export class ControlStack extends Stack {
@@ -104,6 +113,7 @@ export class ControlStack extends Stack {
     this.scorer = this.createScorer(props);
     this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
     new FixResources(this, 'Fix', { config, executor: this.executor });
+    if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config);
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, removalPolicy });
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
@@ -347,8 +357,9 @@ export class ControlStack extends Stack {
       createDefaultStage: false,
       defaultAuthorizer: new HttpJwtAuthorizer('CognitoJwt', issuer, {
         authorizerName: `ceap-${config.stage}-jwt`,
-        jwtAudience: [props.userPoolClient.userPoolClientId],
+        jwtAudience: [props.userPoolClient.userPoolClientId, ...(props.web ? [props.web.clientId] : [])],
       }),
+      corsPreflight: props.web ? buildCors(props.web.url) : undefined,
     });
     const accessLogs = this.createLogGroup('AccessLogs', `/aws/apigateway/ceap-${config.stage}-api`, config);
     this.httpStage = new apigw.HttpStage(this, 'DefaultStage', {

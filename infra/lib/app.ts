@@ -1,18 +1,20 @@
 import * as path from 'path';
 import { App } from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
-import { ControlStack } from './control-stack';
+import { ControlStack, WebAccess } from './control-stack';
 import { DataStack } from './data-stack';
 import { FoundationStack } from './foundation-stack';
 import { listRankedPrograms } from './ml-programs';
 import { MlStack } from './ml-stack';
 import { loadStageConfig } from './stage-config';
+import { WebStack } from './web-stack';
 
 export const DEFAULT_API_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'api');
 export const DEFAULT_MCP_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'mcp');
 export const DEFAULT_PROPOSER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'proposer');
 export const DEFAULT_ARBITER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'arbiter');
 export const DEFAULT_EXECUTOR_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'executor');
+export const DEFAULT_WEB_DIST = path.join(__dirname, '..', '..', 'web', 'dist');
 export const DEFAULT_SCORER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'scorer');
 
 function loadCode(app: App, key: string, fallback: string): lambda.Code {
@@ -44,11 +46,30 @@ export function buildMlStack(app: App, id: string, foundation: FoundationStack, 
   });
 }
 
+export function buildWebAccess(web: WebStack, foundation: FoundationStack): WebAccess {
+  return {
+    url: web.url,
+    bucket: web.bucket,
+    clientId: foundation.webClient?.userPoolClientId ?? '',
+    hostedUiDomain: foundation.hostedUiDomain ?? '',
+  };
+}
+
+export function buildEdgeStacks(app: App, prefix: string): { web: WebStack; foundation: FoundationStack } {
+  const config = loadStageConfig(app);
+  const env = { account: config.account, region: config.region };
+  const distDir = app.node.tryGetContext('webDist') ?? DEFAULT_WEB_DIST;
+  const web = new WebStack(app, `${prefix}-web`, { env, config, distDir });
+  const foundation = new FoundationStack(app, `${prefix}-foundation`, { env, config, webUrl: web.url });
+  foundation.addStackDependency(web);
+  return { web, foundation };
+}
+
 export function buildApp(app: App): App {
   const config = loadStageConfig(app);
   const env = { account: config.account, region: config.region };
   const prefix = `ceap-${config.stage}`;
-  const foundation = new FoundationStack(app, `${prefix}-foundation`, { env, config });
+  const { web, foundation } = buildEdgeStacks(app, prefix);
   const data = new DataStack(app, `${prefix}-data`, {
     env,
     config,
@@ -76,6 +97,7 @@ export function buildApp(app: App): App {
     workgroup: data.workgroup,
     tableCatalog: data.tableCatalog,
     tableBucketArn: data.tableBucketArn,
+    web: buildWebAccess(web, foundation),
   });
   const ml = buildMlStack(app, `${prefix}-ml`, foundation, data);
   data.addStackDependency(foundation);

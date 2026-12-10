@@ -10,6 +10,8 @@ import { FoundationStack } from '../lib/foundation-stack';
 import { listRankedPrograms } from '../lib/ml-programs';
 import { MlStack } from '../lib/ml-stack';
 import { StageConfig } from '../lib/stage-config';
+import { WebStack } from '../lib/web-stack';
+import { buildWebAccess } from '../lib/app';
 
 export const testConfig: StageConfig = {
   stage: 'test',
@@ -39,7 +41,13 @@ export function fakeApiAsset(): string {
   return dir;
 }
 
+function fakeCodes() {
+  const code = () => lambda.Code.fromAsset(fakeApiAsset());
+  return { apiCode: code(), mcpCode: code(), proposerCode: code(), arbiterCode: code(), executorCode: code(), scorerCode: code() };
+}
+
 export interface Stacks {
+  web: WebStack;
   foundation: FoundationStack;
   data: DataStack;
   control: ControlStack;
@@ -61,7 +69,8 @@ function buildTestMl(app: App, foundation: FoundationStack, data: DataStack): Ml
 
 export function buildStacks(app: App): Stacks {
   const config = testConfig;
-  const foundation = new FoundationStack(app, 'ceap-test-foundation', { env, config });
+  const web = new WebStack(app, 'ceap-test-web', { env, config, distDir: fakeApiAsset() });
+  const foundation = new FoundationStack(app, 'ceap-test-foundation', { env, config, webUrl: web.url });
   const data = new DataStack(app, 'ceap-test-data', {
     env,
     config,
@@ -75,12 +84,7 @@ export function buildStacks(app: App): Stacks {
     key: foundation.key,
     userPool: foundation.userPool,
     userPoolClient: foundation.userPoolClient,
-    apiCode: lambda.Code.fromAsset(fakeApiAsset()),
-    mcpCode: lambda.Code.fromAsset(fakeApiAsset()),
-    proposerCode: lambda.Code.fromAsset(fakeApiAsset()),
-    arbiterCode: lambda.Code.fromAsset(fakeApiAsset()),
-    executorCode: lambda.Code.fromAsset(fakeApiAsset()),
-    scorerCode: lambda.Code.fromAsset(fakeApiAsset()),
+    ...fakeCodes(),
     version: 'abc1234',
     landing: foundation.landing,
     artifacts: foundation.artifacts,
@@ -94,7 +98,8 @@ export function buildStacks(app: App): Stacks {
     workgroup: data.workgroup,
     tableCatalog: data.tableCatalog,
     tableBucketArn: data.tableBucketArn,
+    web: buildWebAccess(web, foundation),
   });
   const ml = buildTestMl(app, foundation, data);
-  return { foundation, data, control, ml };
+  return { web, foundation, data, control, ml };
 }
