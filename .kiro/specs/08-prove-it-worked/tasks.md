@@ -30,7 +30,7 @@ with the Gate A smoke scenario for catalog fill and review request.
   - [x] 3.2 CDK assertion tests for the table schemas and partitions
   - _Requirements: 2.1, 7.1_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [x] 5. Measure outcomes in `ceap_jobs.outcomes`
   - [x] 5.1 Implement `measure_answered` with the 14-day window and the

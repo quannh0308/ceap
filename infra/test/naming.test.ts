@@ -54,7 +54,7 @@ test('every bucket blocks public access and denies requests without TLS', () => 
 test('the Iceberg tables sit in the stage table bucket', () => {
   const template = Template.fromStack(buildStacks(new App()).data);
   const tables = Object.values(template.findResources('AWS::S3Tables::Table'));
-  expect(tables.map((t) => t.Properties.TableName).sort()).toEqual(['actions', 'gaps', 'results']);
+  expect(tables.map((t) => t.Properties.TableName).sort()).toEqual(['actions', 'gaps', 'outcomes', 'results']);
   for (const table of tables) {
     expect(JSON.stringify(table.Properties.TableBucketARN)).toContain('TableBucket');
   }
