@@ -15,14 +15,14 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
   - [x] 1.3 Add `make test-web` to `make check` with an 80% coverage floor
   - _Requirements: 10.3, 10.4_
 
-- [ ] 2. Add the web stack and sign-in
-  - [ ] 2.1 Create `ceap-<stage>-web` with the private bucket, origin access
+- [x] 2. Add the web stack and sign-in
+  - [x] 2.1 Create `ceap-<stage>-web` with the private bucket, origin access
     control, the headers policy and the deployment of `web/dist`
-  - [ ] 2.2 Add the `ceap-<stage>-web` user pool client with PKCE and the
+  - [x] 2.2 Add the `ceap-<stage>-web` user pool client with PKCE and the
     hosted UI domain, and set API CORS to the CloudFront domain
-  - [ ] 2.3 Add `startPkceSignIn`, `finishPkceSignIn` and `useSession` with
+  - [x] 2.3 Add `startPkceSignIn`, `finishPkceSignIn` and `useSession` with
     in-memory tokens, and the home page with `GET /health`
-  - [ ] 2.4 CDK assertion tests, `cdk-nag`, and unit tests for the helpers
+  - [x] 2.4 CDK assertion tests, `cdk-nag`, and unit tests for the helpers
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 10.5_
 
 - [ ] 3. Add the list routes
