@@ -8,11 +8,11 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
 
 ## Tasks
 
-- [ ] 1. Scaffold the GUI and `make test-web`
-  - [ ] 1.1 Create `web/` with Vite, React 18, TypeScript, TanStack Query,
+- [x] 1. Scaffold the GUI and `make test-web`
+  - [x] 1.1 Create `web/` with Vite, React 18, TypeScript, TanStack Query,
     `eslint` rules from `code-standards.md` and `vitest`
-  - [ ] 1.2 Generate the client in `web/src/api/` from `api/openapi.yaml`
-  - [ ] 1.3 Add `make test-web` to `make check` with an 80% coverage floor
+  - [x] 1.2 Generate the client in `web/src/api/` from `api/openapi.yaml`
+  - [x] 1.3 Add `make test-web` to `make check` with an 80% coverage floor
   - _Requirements: 10.3, 10.4_
 
 - [ ] 2. Add the web stack and sign-in

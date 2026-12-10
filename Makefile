@@ -22,15 +22,16 @@ REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: data fixtures setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas generate smoke mcp-local
+.PHONY: data fixtures setup check test-go test-py test-infra test-make test-web stage-check deploy destroy admin build-lambdas generate smoke mcp-local
 
 setup:
 	mise install
 	cd services && $(RUN) go mod download
 	cd jobs && $(RUN) uv sync --frozen
 	$(RUN) npm ci
+	cd web && $(RUN) npm ci
 
-check: test-go test-py test-infra test-make
+check: test-go test-py test-infra test-make test-web
 
 build-lambdas:
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
@@ -54,6 +55,7 @@ generate:
 	cd services/internal/api/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
 	cd services/internal/client/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
 	cd services/internal/mcp && $(RUN) go generate .
+	cd web && $(RUN) npm run --silent generate
 
 fixtures:
 	cd jobs && $(RUN) uv run --frozen python -m ceap_jobs.data fixtures ../fixtures
@@ -80,6 +82,13 @@ test-infra: build-lambdas
 	cd infra && $(RUN) npx tsc --noEmit
 	cd infra && $(RUN) npx jest
 	cd infra && $(RUN) npx cdk synth -q -c stage=example > /dev/null
+
+test-web:
+	cd web && $(RUN) npx openapi-typescript ../api/openapi.yaml -o node_modules/.ceap-schema.ts --silent
+	cd web && diff -q node_modules/.ceap-schema.ts src/api/schema.ts || { echo "web/src/api/schema.ts is stale: run make generate" >&2; exit 1; }
+	cd web && $(RUN) npx eslint .
+	cd web && $(RUN) npx tsc --noEmit
+	cd web && $(RUN) npx vitest run --coverage
 
 test-make:
 	./scripts/test-make.sh
