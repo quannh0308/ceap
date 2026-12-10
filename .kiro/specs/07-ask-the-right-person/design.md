@@ -86,7 +86,8 @@ or kind `none`. Each `Proposal` carries its `Choice`.
 
 ```go
 type BudgetStore interface {
-    Reserve(ctx context.Context, day string, keys []BudgetKey) (ok bool, full string, err error)
+    Reserve(ctx context.Context, r Reservation) (Outcome, error)
+    Defer(ctx context.Context, a store.Action) (Outcome, error)
 }
 
 type BudgetKey struct {
@@ -94,13 +95,32 @@ type BudgetKey struct {
     Cap int
 }
 
+type Reservation struct {
+    Day    string
+    Keys   []BudgetKey
+    Action store.Action
+}
+
 func ArbitrateBatch(ctx context.Context, s BudgetStore, day string, actions []Pending) ([]Decision, error)
-func budgetKeys(p program.Program, a Pending) []BudgetKey
+func DropOptedOut(actions []Pending, optedOut map[string]bool) (kept []Pending, dropped int)
+func budgetKeys(p *Pending) []BudgetKey
 ```
 
 `Reserve` is one `TransactWriteItems` call: an `ADD used :1` update per key
-with condition `attribute_not_exists(used) OR used < :cap`. A cancelled
-transaction returns `ok=false` and the first key whose condition failed.
+with condition `attribute_not_exists(used) OR used < :cap`, plus a put of
+the Action item with status `allowed` under `attribute_not_exists(sk)`. So a
+rerun of the step for the same action changes no counter. A cancelled
+transaction returns the first key whose condition failed, or `Exists` with
+the stored status when the Action item is already there. A
+`TransactionConflict` is retried 3 times; then, or when a key is full,
+`Defer` puts the Action item with status `deferred` and the full key.
+
+The shared person key `BUDGET#shared#person:<personKey>` applies to asks
+on `email`, `sms` and `push`. A webhook reaches a system owner, not a
+person, so it counts only against the per-program owner key
+`BUDGET#<program>#owner:<personKey>`, which applies when the program
+declares `asks_per_owner_per_day`. Caps are the declared numbers rounded
+down.
 
 ### `services/internal/executor/ask`
 
