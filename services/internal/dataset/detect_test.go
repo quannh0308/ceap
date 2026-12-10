@@ -30,7 +30,7 @@ func olistProfile() []ColumnProfile {
 		col("order_status", "string", 2000, 0, 3),
 		col("order_purchase_timestamp", "timestamp", 2000, 0, 2000),
 		col("order_delivered_customer_date", "timestamp", 2000, 209, 1792),
-		col("review_score", "bigint", 2000, 732, 6),
+		col("review_score", "bigint", 2000, 751, 6),
 	}
 }
 

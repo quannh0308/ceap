@@ -149,9 +149,10 @@ def build_olist_rows(rng: random.Random) -> Iterator[Row]:
     for _ in range(OLIST_ROWS):
         bought = OLIST_START + timedelta(seconds=rng.randint(0, 600 * 86400))
         status = rng.choice(OLIST_STATUSES)
-        delivered = bought + timedelta(hours=rng.randint(48, 600))
+        hours = rng.randint(48, 600)
+        delivered = bought + timedelta(hours=hours)
         score = str(rng.choices([1, 2, 3, 4, 5], weights=[10, 3, 8, 19, 60])[0])
-        reviewed = status == "delivered" and rng.random() < 0.7
+        reviewed = status == "delivered" and rng.random() < 0.95 - 0.5 * (hours - 48) / 552
         yield [
             rng.randbytes(16).hex(),
             rng.randbytes(16).hex(),
