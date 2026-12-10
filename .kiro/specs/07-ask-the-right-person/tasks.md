@@ -64,7 +64,7 @@ fixture against the SES mailbox simulator.
   - [x] 7.4 Property test "first answer wins" and handler table tests
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 7.3_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Live runs with an approval gate in the run workflow
   - [ ] 9.1 Extend the milestone 5 state machine with mode `live`: approval
