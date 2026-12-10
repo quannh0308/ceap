@@ -1,3 +1,4 @@
+import { formatCell } from '../lib/format';
 import { maskPiiCells, type Row } from '../lib/mask';
 
 interface DataTableProps {
@@ -11,6 +12,7 @@ interface DataTableProps {
 export function DataTable({ caption, columns, rows, pii, rowHeader }: DataTableProps) {
   const safe = maskPiiCells(rows, pii);
   return (
+    <div className="table-scroll">
     <table>
       <caption>{caption}</caption>
       <thead>
@@ -26,11 +28,12 @@ export function DataTable({ caption, columns, rows, pii, rowHeader }: DataTableP
           <tr key={i}>
             {rowHeader !== undefined && <th>{String(row[rowHeader] ?? '')}</th>}
             {columns.map((c) => (
-              <td key={c}>{row[c] === null || row[c] === undefined ? '' : String(row[c])}</td>
+              <td key={c} className={typeof row[c] === 'number' ? 'num' : undefined}>{formatCell(row[c])}</td>
             ))}
           </tr>
         ))}
       </tbody>
     </table>
+    </div>
   );
 }

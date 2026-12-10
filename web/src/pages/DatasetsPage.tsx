@@ -9,16 +9,19 @@ export function DatasetsPage() {
   return (
     <section>
       <h1>Stage 2: Connect data</h1>
-      <Link to="/datasets/new">Upload a file</Link>
+      <div className="toolbar">
+        <Link className="button" to="/datasets/new">Upload a file</Link>
+      </div>
       {list.isError && <p role="alert">{list.error.message}</p>}
-      <ul>
+      {list.isPending && <p className="loading">Loading datasets…</p>}
+      <ul className="row-list">
         {list.data?.items.map((d) => (
           <li key={d.id}>
             <Link to={`/datasets/${d.id}`}>{d.id}</Link> version {d.version}: {d.status}, {d.rowCount} rows
           </li>
         ))}
       </ul>
-      {list.data?.items.length === 0 && <p>No datasets yet.</p>}
+      {list.data?.items.length === 0 && <p className="empty">No datasets yet.</p>}
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
+import { StatusPill } from '../components/StatusPill';
 
 export function ProgramsPage() {
   const api = useApi();
@@ -9,8 +10,12 @@ export function ProgramsPage() {
   return (
     <section>
       <h1>Stage 4: Programs</h1>
-      <Link to="/programs/new">Set a goal</Link>
+      <div className="toolbar">
+        <Link className="button" to="/programs/new">Set a goal</Link>
+      </div>
       {list.isError && <p role="alert">{list.error.message}</p>}
+      {list.isPending && <p className="loading">Loading programs…</p>}
+      <div className="table-scroll">
       <table>
         <caption>Programs</caption>
         <thead>
@@ -20,10 +25,10 @@ export function ProgramsPage() {
           {list.data?.items.map((p) => (
             <tr key={p.id}>
               <th>{p.id}</th>
-              <td>{p.version}</td>
+              <td className="num">{p.version}</td>
               <td>{p.dataset}</td>
-              <td>{p.lastRunStatus ?? 'none'}</td>
-              <td>
+              <td>{p.lastRunStatus ? <StatusPill status={p.lastRunStatus} /> : 'none'}</td>
+              <td className="links">
                 <Link to={`/programs/${p.id}/preview`}>Preview</Link> <Link to={`/programs/${p.id}/actions`}>Actions</Link>{' '}
                 <Link to={`/programs/${p.id}/results`}>Results</Link>
               </td>
@@ -31,6 +36,7 @@ export function ProgramsPage() {
           ))}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }

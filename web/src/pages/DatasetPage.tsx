@@ -40,6 +40,7 @@ function ColumnForm({ id, version, columns, initial }: { id: string; version: nu
     <>
       <DataTable caption="Column profile" columns={names} rows={rows.shape} pii={[]} rowHeader="stat" />
       <DataTable caption="Column values" columns={names} rows={rows.values} pii={draft.piiColumns} rowHeader="stat" />
+      <div className="table-scroll">
       <table>
         <caption>Column meaning</caption>
         <thead>
@@ -49,6 +50,7 @@ function ColumnForm({ id, version, columns, initial }: { id: string; version: nu
           {names.map((c) => <ColumnRow key={c} column={c} draft={draft} onChange={setDraft} />)}
         </tbody>
       </table>
+      </div>
       <button onClick={() => save.mutate()} disabled={save.isPending}>Save the column table</button>
       {save.isError && <p role="alert">{save.error.message}</p>}
       {save.data && <p role="status">Schema: {save.data.status}</p>}

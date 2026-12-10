@@ -13,7 +13,7 @@ export function HomePage() {
   });
   if (!idToken) {
     return (
-      <section>
+      <section className="card narrow">
         <h1>Sign in to CEAP</h1>
         {error && <p role="alert">{error}</p>}
         <button onClick={signIn}>Sign in</button>
@@ -24,14 +24,12 @@ export function HomePage() {
     <section>
       <h1>Stage 1: Deploy</h1>
       {health.isError && <p role="alert">{health.error.message}</p>}
+      {health.isPending && <p className="loading">Checking the deployment…</p>}
       {health.data && (
-        <dl>
-          <dt>Stage</dt>
-          <dd>{health.data.stage}</dd>
-          <dt>Version</dt>
-          <dd>{health.data.version}</dd>
-          <dt>Status</dt>
-          <dd>{health.data.status}</dd>
+        <dl aria-label="Deployment" className="count-tiles">
+          <div><dt>Stage</dt><dd>{health.data.stage}</dd></div>
+          <div><dt>Version</dt><dd>{health.data.version}</dd></div>
+          <div><dt>Status</dt><dd>{health.data.status}</dd></div>
         </dl>
       )}
     </section>
