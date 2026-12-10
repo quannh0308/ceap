@@ -64,7 +64,7 @@ and the loss readout. Each task is one commit with its tests.
   - [x] 7.4 Unit tests for each answer and the 409
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Add the batch path
   - [ ] 9.1 Run `score_gaps` for `fraud-check` and skip payments with an
