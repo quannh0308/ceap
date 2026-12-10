@@ -33,6 +33,7 @@ class FeatureProgram:
     dataset: str
     features_sql: str
     label: str = "success"
+    dataset_label: str = ""
     pii: frozenset[str] = field(default_factory=frozenset)
     dataset_version: int = 0
     catalog: str = "s3tablescatalog"
@@ -106,11 +107,25 @@ def render_features(spark: SparkSession, p: FeatureProgram, run_day: date) -> Da
 
 def build_features(spark: SparkSession, p: FeatureProgram, run_day: date) -> DataFrame:
     cutoff = sf.lit(run_day).cast("timestamp")
-    actions = read_actions(spark, p).where(sf.col("action_time") < cutoff)
     events = drop_pii(render_features(spark, p, run_day), p.pii)
+    if p.dataset_label and p.dataset_label in events.columns:
+        return label_from_dataset(events.where(sf.col(EVENT_TIME) < cutoff), p.dataset_label)
+    actions = read_actions(spark, p).where(sf.col("action_time") < cutoff)
     features = join_as_of(actions, events.where(sf.col(EVENT_TIME) < cutoff))
     labelled = attach_labels(features, spark.table(p.table("outcomes")), p.label)
     return labelled.withColumn("day", sf.to_date("action_time"))
+
+
+def label_from_dataset(events: DataFrame, label: str) -> DataFrame:
+    rows = events.select(
+        sf.col(EVENT_KEY).alias("action_id"),
+        sf.lit(None).cast("string").alias("run_id"),
+        sf.col(EVENT_KEY).alias("gap_id"),
+        sf.col(EVENT_TIME).alias("action_time"),
+        *[sf.col(c) for c in events.columns if c != label],
+        sf.col(label).cast("int").alias("label"),
+    )
+    return rows.withColumn("day", sf.to_date("action_time"))
 
 
 def describe_output(p: FeatureProgram, features: DataFrame, run_day: date) -> FeatureManifest:
@@ -155,6 +170,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--dataset_version", type=int, default=0)
     parser.add_argument("--features_sql", required=True)
     parser.add_argument("--pii", default="")
+    parser.add_argument("--label", default="")
     parser.add_argument("--run_day", type=date.fromisoformat, default=datetime.now(UTC).date())
     parser.add_argument("--artifacts_bucket", required=True)
     parser.add_argument("--catalog", default="s3tablescatalog")
@@ -172,6 +188,7 @@ def run(argv: list[str], s3: ObjectWriter) -> FeatureManifest:
         dataset=args.dataset,
         features_sql=args.features_sql,
         pii=frozenset(c for c in args.pii.split(",") if c),
+        dataset_label=args.label,
         dataset_version=args.dataset_version,
         catalog=args.catalog,
     )

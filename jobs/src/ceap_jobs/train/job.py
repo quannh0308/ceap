@@ -1,9 +1,14 @@
 import argparse
+import io
 import json
-from collections.abc import Mapping, Sequence
+import tarfile
+import tempfile
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
+
+from ceap_jobs.train.trees import export_trees
 
 VALIDATION_DAYS = 28
 MIN_LABELS = 500
@@ -131,6 +136,36 @@ def read_text(s3: ObjectStore, bucket: str, key: str) -> str:
     return body.decode()
 
 
+def list_model_features(columns: Sequence[str]) -> list[str]:
+    return [c for c in columns if c == "n_events" or c.startswith(("avg_", "days_"))]
+
+
+def load_booster(archive: bytes) -> Any:
+    import xgboost  # type: ignore[import-not-found]
+
+    booster = xgboost.Booster()
+    with (
+        tempfile.TemporaryDirectory() as tmp,
+        tarfile.open(fileobj=io.BytesIO(archive)) as tar,
+    ):
+        tar.extract("xgboost-model", tmp, filter="data")
+        booster.load_model(f"{tmp}/xgboost-model")
+    return booster
+
+
+def write_trees(
+    s3: ObjectStore,
+    bucket: str,
+    args: argparse.Namespace,
+    load: Callable[[bytes], Any] = load_booster,
+) -> None:
+    manifest = json.loads(read_text(s3, bucket, f"{args.prefix}/manifest.json"))
+    model_bucket, _, key = args.model_artifact.removeprefix("s3://").partition("/")
+    archive: bytes = s3.get_object(Bucket=model_bucket, Key=key)["Body"].read()
+    trees = export_trees(load(archive), list_model_features(manifest["columns"]))
+    s3.put_object(Bucket=bucket, Key=args.trees_key, Body=trees.encode())
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-evaluate")
     parser.add_argument("--artifacts_bucket", required=True)
@@ -139,11 +174,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--min_lift", type=float, default=0.02)
     parser.add_argument("--champion_scores")
     parser.add_argument("--replay_auc", type=float)
+    parser.add_argument("--model_artifact")
+    parser.add_argument("--trees_key")
     args, _ = parser.parse_known_args(argv)
     return args
 
 
-def run(argv: list[str], s3: ObjectStore) -> Decision:
+def run(argv: list[str], s3: ObjectStore, load: Callable[[bytes], Any] = load_booster) -> Decision:
     args = parse_args(argv)
     bucket, prefix = args.artifacts_bucket, args.prefix
     labels = [int(x) for x in read_predictions(read_text(s3, bucket, f"{prefix}/validation.csv"))]
@@ -156,4 +193,6 @@ def run(argv: list[str], s3: ObjectStore) -> Decision:
     metrics = evaluate_candidate(candidate, champion, labels, args.k, args.replay_auc)
     decision = decide_promotion(metrics, args.min_lift)
     write_outputs(s3, bucket, prefix, {**asdict(decision), "lift": metrics.lift}, metrics)
+    if args.model_artifact and args.trees_key:
+        write_trees(s3, bucket, args, load)
     return decision

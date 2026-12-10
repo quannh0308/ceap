@@ -38,6 +38,7 @@ export function readRankedProgram(dir: string): RankedProgram | undefined {
     model: rank.model,
     dataset: top.dataset,
     featuresSql: sql.replaceAll('{{subject}}', top.subject),
+    label: rank.label ?? '',
     budgetPerDay: Number(rank.budget_per_day ?? DEFAULT_BUDGET),
     minLift: Number(rank.min_lift ?? DEFAULT_MIN_LIFT),
   };

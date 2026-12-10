@@ -7,5 +7,6 @@ SELECT
   CAST(oldbalance_dest AS DOUBLE) AS avg_old_balance_dest,
   CAST(newbalance_dest AS DOUBLE) AS avg_new_balance_dest,
   CASE WHEN type = 'TRANSFER' THEN 1.0 ELSE 0.0 END AS avg_is_transfer,
-  CASE WHEN type = 'CASH_OUT' THEN 1.0 ELSE 0.0 END AS avg_is_cash_out
+  CASE WHEN type = 'CASH_OUT' THEN 1.0 ELSE 0.0 END AS avg_is_cash_out,
+  CAST(is_fraud AS INT) AS is_fraud
 FROM {{dataset}}

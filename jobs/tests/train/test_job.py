@@ -119,3 +119,40 @@ def test_run_writes_model_and_metrics() -> None:
     metrics = json.loads(files["p/metrics.json"])
     assert metrics["value_at_budget"] == 1.0
     assert json.loads(files["p/model.json"])["status"] == "champion"
+
+
+class FakeBooster:
+    feature_names: list[str] = []
+
+    def save_raw(self, raw_format: str) -> bytes:
+        return json.dumps({"format": raw_format, "names": self.feature_names}).encode()
+
+
+def test_run_writes_the_trees_the_go_scorer_reads() -> None:
+    files = {
+        "p/validation.csv": "1,0.1\n0,0.2\n1,0.3\n",
+        "p/predictions/validation.csv.out": "0.9\n0.1\n0.8\n",
+        "p/manifest.json": json.dumps({"columns": ["subject", "avg_amount", "label", "n_events"]}),
+        "models/fraud-risk/job/output/model.tar.gz": "archive",
+    }
+    argv = [
+        "--artifacts_bucket",
+        "b",
+        "--prefix",
+        "p",
+        "--k",
+        "2",
+        "--trees_key",
+        "models/fraud-risk/3/trees.json",
+    ]
+    argv += ["--model_artifact", "s3://b/models/fraud-risk/job/output/model.tar.gz"]
+    seen: list[bytes] = []
+
+    def load(archive: bytes) -> Any:
+        seen.append(archive)
+        return FakeBooster()
+
+    run(argv, FakeS3(files), load)
+    assert seen == [b"archive"]
+    trees = json.loads(files["models/fraud-risk/3/trees.json"])
+    assert trees == {"format": "json", "names": ["avg_amount", "n_events"]}
