@@ -80,9 +80,9 @@ with the Gate A smoke scenario for catalog fill and review request.
   - [x] 10.3 CDK assertion for the route and the read-only grants
   - _Requirements: 4.1, 4.5, 7.1_
 
-- [ ] 11. Add `ceap readout` to the CLI
-  - [ ] 11.1 Print arms, lift, kinds and warnings; `--json` prints the body
-  - [ ] 11.2 Exit code 2 on `insufficient_data`, with table tests
+- [x] 11. Add `ceap readout` to the CLI
+  - [x] 11.1 Print arms, lift, kinds and warnings; `--json` prints the body
+  - [x] 11.2 Exit code 2 on `insufficient_data`, with table tests
   - _Requirements: 6.1, 6.2, 6.3_
 
 - [ ] 12. Final checkpoint and Gate A
