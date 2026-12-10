@@ -32,7 +32,7 @@ commit with its tests.
   - [x] 3.3 Table tests for valid and invalid specs
   - _Requirements: 1.2, 1.3, 1.4_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [ ] 5. Add the Fix executor
   - [ ] 5.1 Add `runFix` in `internal/executor/fix` with the
