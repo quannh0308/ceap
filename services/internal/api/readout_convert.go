@@ -51,5 +51,11 @@ func convertReadout(r readout.Readout) gen.Readout {
 	for _, b := range r.Budget {
 		out.Budget = append(out.Budget, gen.BudgetSpend{Key: b.Key, Used: b.Used, Deferred: b.Deferred})
 	}
+	if m := r.Model; m != nil {
+		out.Model = &gen.ReadoutModel{
+			ChampionVersion: m.Version, OfflineLift: m.OfflineLift, K: m.K, ModelValue: m.ModelValue, RuleValue: m.RuleValue,
+			HoldoutLift: m.HoldoutLift, Replayed: m.Replayed, ReplayAuc: m.ReplayAUC,
+		}
+	}
 	return out
 }

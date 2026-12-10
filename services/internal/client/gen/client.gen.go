@@ -683,6 +683,7 @@ type Readout struct {
 	Kinds         []KindStats   `json:"kinds"`
 	Lift          *Lift         `json:"lift"`
 	Metric        string        `json:"metric"`
+	Model         *ReadoutModel `json:"model,omitempty"`
 	OrganicFactor *float64      `json:"organicFactor"`
 	ProgramId     string        `json:"programId"`
 	ReplayAuc     *float64      `json:"replayAuc"`
@@ -700,6 +701,18 @@ type ReadoutAutofill struct {
 	Checked             int     `json:"checked"`
 	ExpectedCorrectRate float64 `json:"expectedCorrectRate"`
 	MaskedAccuracy      float64 `json:"maskedAccuracy"`
+}
+
+// ReadoutModel defines model for ReadoutModel.
+type ReadoutModel struct {
+	ChampionVersion int      `json:"championVersion"`
+	HoldoutLift     *float64 `json:"holdoutLift,omitempty"`
+	K               int      `json:"k"`
+	ModelValue      float64  `json:"modelValue"`
+	OfflineLift     float64  `json:"offlineLift"`
+	ReplayAuc       *float64 `json:"replayAuc,omitempty"`
+	Replayed        bool     `json:"replayed"`
+	RuleValue       float64  `json:"ruleValue"`
 }
 
 // ReadoutWindow defines model for ReadoutWindow.

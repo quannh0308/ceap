@@ -57,6 +57,7 @@ type Extras struct {
 	Masked        []chooser.MaskedCheck
 	OrganicFactor float64
 	ReplayAUC     *float64
+	Champion      *Champion
 }
 
 type ArmStats struct {
@@ -101,6 +102,7 @@ type Readout struct {
 	HoldoutShare              HoldoutShare
 	Replayed                  bool
 	ReplayAUC, OrganicFactor  *float64
+	Model                     *ModelSection
 	Warnings                  []string
 }
 
@@ -187,6 +189,11 @@ func BuildReadout(ctx context.Context, q QueryRunner, p program.Spec, w Window, 
 		r.Lift, r.Status = &lift, StatusOK
 	}
 	r.Autofill = buildAutofill(p, x.Masked, r.Arms[armTreated], r.Kinds)
+	if x.Champion != nil && p.Rank != nil {
+		if r.Model, err = readModel(ctx, q, params[:3], p, *x.Champion, x.ReplayAUC); err != nil {
+			return Readout{}, err
+		}
+	}
 	if r.Replayed {
 		factor := x.OrganicFactor
 		r.ReplayAUC, r.OrganicFactor = x.ReplayAUC, &factor

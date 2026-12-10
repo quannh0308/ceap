@@ -9,6 +9,8 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/model"
+	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/readout"
 )
 
 type fakeRegistry map[string][]model.Version
@@ -28,11 +30,11 @@ func (f fakeRegistry) ListVersions(_ context.Context, name string, _ int) ([]mod
 
 type fakeTrainer struct{ busy bool }
 
-func (f fakeTrainer) StartTraining(_ context.Context, name, program string) (string, error) {
+func (f fakeTrainer) StartTraining(_ context.Context, name, owner string) (string, error) {
 	if f.busy {
 		return "", model.ErrTrainingInProgress
 	}
-	return "exec-" + name + "-" + program, nil
+	return "exec-" + name + "-" + owner, nil
 }
 
 func serveModel(t *testing.T, method, path string, busy bool) (status int, body map[string]any) {
@@ -79,5 +81,22 @@ func TestGetModelReturnsTheChampionAndVersions(t *testing.T) {
 	versions, _ := body["versions"].([]any)
 	if champion["version"] != 1.0 || len(versions) != 2 {
 		t.Fatalf("body %v", body)
+	}
+}
+
+func TestReadChampionForTheReadout(t *testing.T) {
+	reg := fakeRegistry{"response-propensity": {{Version: 4, Status: model.StatusChampion, Metrics: model.Metrics{Lift: 0.15}}}}
+	s := NewServer(config.Config{}, Deps{Models: ModelDeps{Registry: reg}})
+	ranked := program.Spec{Rank: &program.Rank{Model: "response-propensity"}}
+	got, err := s.readChampion(context.Background(), ranked)
+	if err != nil || got == nil || got.Version != 4 || got.OfflineLift != 0.15 {
+		t.Fatalf("champion %+v err %v", got, err)
+	}
+	if got, _ := s.readChampion(context.Background(), program.Spec{}); got != nil {
+		t.Fatalf("champion %+v", got)
+	}
+	r := convertReadout(readout.Readout{Model: &readout.ModelSection{Version: 4, K: 20}})
+	if r.Model == nil || r.Model.ChampionVersion != 4 || r.Model.K != 20 {
+		t.Fatalf("model %+v", r.Model)
 	}
 }
