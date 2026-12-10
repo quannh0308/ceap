@@ -1,0 +1,24 @@
+program: data-fix
+dataset: taxi_trips
+subject: partition_day
+gaps: gaps.sql
+actions:
+  - kind: fix
+    job: ceap-dev-taxi-load
+    max_attempts: 2
+    arguments:
+      --partition_day: "{{subject}}"
+  - kind: route
+    mode: mcp
+    server: github
+    tool: create_issue
+    arguments:
+      title: "ds_taxi_trips {{subject}} is {{reason}}"
+      body: "Rows {{rows}}, expected about {{expected_rows}}."
+arbitration:
+  priority: 60
+  budget:
+    job_reruns_concurrent: 2
+    job_reruns_per_day: 10
+holdout: 0.05
+success: time_to_fix
