@@ -45,12 +45,16 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
   champion
     .next(nextVersion(scope, props))
     .next(runGlue(scope, 'Features', props.featuresJobName, {
-      '--program': '{% $spec.program %}', '--dataset': '{% $spec.dataset %}', '--features_sql': '{% $spec.featuresSql %}', '--run_day': '{% $substring($states.context.Execution.StartTime, 0, 10) %}',
+      '--program': '{% $spec.program %}', '--dataset': '{% $spec.dataset %}', '--features_sql': '{% $spec.featuresSql %}', '--label': '{% $spec.label %}',
+      '--run_day': '{% $substring($states.context.Execution.StartTime, 0, 10) %}',
     }))
     .next(trainJob(scope, props))
     .next(createModel(scope, props))
     .next(transformJob(scope, props))
-    .next(runGlue(scope, 'Evaluate', props.trainJobName, { '--prefix': '{% $prefix %}', '--k': '{% $string($spec.budgetPerDay) %}', '--min_lift': '{% $string($spec.minLift) %}' }))
+    .next(runGlue(scope, 'Evaluate', props.trainJobName, {
+      '--prefix': '{% $prefix %}', '--k': '{% $string($spec.budgetPerDay) %}', '--min_lift': '{% $string($spec.minLift) %}',
+      '--model_artifact': '{% $artifact %}', '--trees_key': "{% 'models/' & $model & '/' & $string($version) & '/trees.json' %}",
+    }))
     .next(readMetrics(scope, props))
     .next(decide);
   return read.next(known);

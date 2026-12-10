@@ -33,6 +33,8 @@ test('the workflow reads the champion, runs the features and evaluate jobs and w
   for (const state of ['ReadChampion', 'NextVersion', 'Features', 'Train', 'ScoreValidation', 'Evaluate', 'ReadMetrics', 'Promote', 'Reject', 'EmitPromoted']) {
     expect(definition).toContain(`\\"${state}\\"`);
   }
+  expect(definition).toContain('--model_artifact');
+  expect(definition).toContain('/trees.json');
 });
 
 test('the SageMaker role reads features and writes models only in the artifacts bucket', () => {

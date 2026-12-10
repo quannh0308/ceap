@@ -67,8 +67,8 @@ export class IngestJobs extends Construct {
     const replayArgs = { ...gapsArgs, '--artifacts_bucket': props.artifacts.bucketName };
     this.replayJobName = this.createJob(config, 'replay', replayArgs, security).ref;
     this.featuresJobName = this.createJob(config, 'features', replayArgs, security).ref;
-    this.trainJobName = this.createJob(config, 'train', replayArgs, security).ref;
     const scoreArgs = { ...replayArgs, '--additional-python-modules': 'xgboost==2.1.3' };
+    this.trainJobName = this.createJob(config, 'train', scoreArgs, security).ref;
     this.scoreJobName = this.createJob(config, 'score', scoreArgs, security).ref;
   }
 

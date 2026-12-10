@@ -19,6 +19,7 @@ export interface RankedProgram {
   model: string;
   dataset: string;
   featuresSql: string;
+  label: string;
   budgetPerDay: number;
   minLift: number;
 }
