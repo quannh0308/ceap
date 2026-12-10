@@ -235,3 +235,17 @@ func TestExecuteHoldTimeoutWritesATimeoutResult(t *testing.T) {
 		t.Fatalf("results %+v err %v", results.got, err)
 	}
 }
+
+func TestExecuteAsksSendsOnlineHoldAsksWithoutARunItem(t *testing.T) {
+	deps, _ := buildDeps(t, nil)
+	actions := &noActions{}
+	deps.executors, deps.ask = fakeExecutors{}, ask.Deps{Actions: actions}
+	in := executeInput{RunID: "online-2026-12-01", Kind: "ask", Event: ask.EventOnline, ProgramID: "fraud-check"}
+	if _, err := executeKind(context.Background(), deps, in); err != nil || actions.listed != 1 {
+		t.Fatalf("listed %d, err %v", actions.listed, err)
+	}
+	in.ProgramID = ""
+	if _, err := executeKind(context.Background(), deps, in); err == nil {
+		t.Fatal("an online ask without a program must read the run item")
+	}
+}

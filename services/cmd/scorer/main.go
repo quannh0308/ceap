@@ -15,6 +15,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
+	awslambda "github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/scheduler"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
@@ -80,6 +81,7 @@ func buildChecker(awsCfg aws.Config, cfg config.Config) *Checker {
 			},
 			Sleep: dataset.SleepContext, Now: time.Now,
 		},
+		Asks:  &ExecutorAsks{Client: awslambda.NewFromConfig(awsCfg), ExecutorARN: cfg.ExecutorARN},
 		NewID: gap.NewRunID, Now: time.Now,
 	}
 }

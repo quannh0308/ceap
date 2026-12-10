@@ -77,6 +77,11 @@ answers the route with 404. The ensemble file is
 subject and the holdout key is the request `transactionId`, assigned with
 `chooser.AssignArm` like the batch path. "Approved" means the program has
 a live run with `approvedBy` (`store.Runs.HasApprovedRun`).
+After a hold is placed, the scorer writes an `ask` action `<holdId>-ask`
+to the account holder (`nameOrig`) on the program's ask channel and
+invokes `cmd/executor` asynchronously with `event: online`. The answer
+link of a `-ask` action signs the hold action id, so the answer settles
+the hold.
 
 ### Route `POST /programs/{id}/check`
 

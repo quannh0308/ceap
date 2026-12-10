@@ -55,8 +55,8 @@ and the loss readout. Each task is one commit with its tests.
   - [x] 6.4 Unit tests for each reason with fakes
   - _Requirements: 2.1, 2.2, 2.5, 2.6, 3.1, 3.2_
 
-- [ ] 7. Ask the account holder and capture results
-  - [ ] 7.1 Send one Ask through the Ask executor when a hold is written
+- [x] 7. Ask the account holder and capture results
+  - [x] 7.1 Send one Ask through the Ask executor when a hold is written
   - [x] 7.2 Accept `confirm`, `deny` and `timeout` in `CaptureResult`, with
     a conditional write that returns 409 on a second result
   - [x] 7.3 Create a one-time Scheduler timer at `max_hold_hours` that

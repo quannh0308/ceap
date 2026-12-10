@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/chooser"
@@ -17,13 +18,17 @@ import (
 
 var ErrNoExecutor = errors.New("the kind has no executor")
 
-const eventTimeout = "timeout"
+const (
+	eventTimeout    = "timeout"
+	onlineRunPrefix = "online-"
+)
 
 type executeInput struct {
-	RunID    string `json:"runId"`
-	Kind     string `json:"kind"`
-	ActionID string `json:"actionId,omitempty"`
-	Event    string `json:"event,omitempty"`
+	RunID     string `json:"runId"`
+	Kind      string `json:"kind"`
+	ActionID  string `json:"actionId,omitempty"`
+	Event     string `json:"event,omitempty"`
+	ProgramID string `json:"programId,omitempty"`
 }
 
 type runReader interface {
@@ -73,8 +78,15 @@ func readLiveRun(ctx context.Context, runs runReader, runID string) (store.Run, 
 	return run, nil
 }
 
+func readAskRun(ctx context.Context, deps executeDeps, in executeInput) (store.Run, error) {
+	if in.Event == ask.EventOnline && strings.HasPrefix(in.RunID, onlineRunPrefix) && in.ProgramID != "" {
+		return store.Run{RunID: in.RunID, ProgramID: in.ProgramID, Mode: store.ModeLive, RunDay: strings.TrimPrefix(in.RunID, onlineRunPrefix)}, nil
+	}
+	return readLiveRun(ctx, deps.runs, in.RunID)
+}
+
 func executeAsks(ctx context.Context, deps executeDeps, in executeInput) (ask.Summary, error) {
-	run, err := readLiveRun(ctx, deps.runs, in.RunID)
+	run, err := readAskRun(ctx, deps, in)
 	if err != nil {
 		return ask.Summary{}, err
 	}

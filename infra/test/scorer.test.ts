@@ -28,4 +28,5 @@ test('the scorer reads only the models prefix of the artifacts bucket', () => {
   expect(text).toContain('/models/*');
   expect(text).not.toContain('s3:PutObject');
   expect(text).toContain('scheduler:CreateSchedule');
+  expect(text).toContain('lambda:InvokeFunction');
 });
