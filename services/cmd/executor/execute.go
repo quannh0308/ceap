@@ -11,14 +11,19 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/result"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
 var ErrNoExecutor = errors.New("the kind has no executor")
 
+const eventTimeout = "timeout"
+
 type executeInput struct {
-	RunID string `json:"runId"`
-	Kind  string `json:"kind"`
+	RunID    string `json:"runId"`
+	Kind     string `json:"kind"`
+	ActionID string `json:"actionId,omitempty"`
+	Event    string `json:"event,omitempty"`
 }
 
 type runReader interface {
@@ -41,6 +46,7 @@ type executeDeps struct {
 	executors executorReader
 	ask       ask.Deps
 	hold      hold.Deps
+	results   result.Deps
 	now       func() time.Time
 }
 
@@ -83,6 +89,9 @@ func executeAsks(ctx context.Context, deps executeDeps, in executeInput) (ask.Su
 }
 
 func executeHolds(ctx context.Context, deps executeDeps, in executeInput) (hold.Summary, error) {
+	if in.Event == eventTimeout {
+		return hold.Summary{RunID: in.RunID, Kind: hold.Kind}, result.CaptureTimeout(ctx, deps.results, in.RunID, in.ActionID)
+	}
 	run, err := readLiveRun(ctx, deps.runs, in.RunID)
 	if err != nil {
 		return hold.Summary{}, err

@@ -240,3 +240,35 @@ func TestExecuteHoldsCountsEachHold(t *testing.T) {
 		t.Fatalf("sum = %+v", sum)
 	}
 }
+
+func TestSettleHold(t *testing.T) {
+	tests := []struct {
+		name    string
+		result  store.Result
+		policy  string
+		want    string
+		timeout bool
+	}{
+		{"confirm releases", store.Result{Answer: AnswerConfirm}, "", StatusReleased, false},
+		{"deny keeps", store.Result{Answer: AnswerDeny}, "", StatusKept, false},
+		{"timeout keeps by default", store.Result{Kind: ResultTimeout, Answer: ResultTimeout}, "", StatusKept, false},
+		{"timeout keep_held", store.Result{Kind: ResultTimeout, Answer: ResultTimeout}, "keep_held", StatusKept, true},
+		{"timeout release", store.Result{Kind: ResultTimeout, Answer: ResultTimeout}, TimeoutRelease, StatusReleased, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := allowedHold("a1")
+			a.Status = StatusHeld
+			actions := &fakeActions{items: map[string]store.Action{"a1": a}}
+			r := tt.result
+			r.RunID, r.ActionID = a.RunID, "a1"
+			deps, _ := buildDeps(actions, fakeResults{"a1": r}, &fakeHook{})
+			if tt.timeout {
+				deps.OnTimeout = func(context.Context, string) (string, error) { return tt.policy, nil }
+			}
+			if err := deps.SettleHold(context.Background(), r); err != nil || actions.items["a1"].Status != tt.want {
+				t.Fatalf("err %v status %s", err, actions.items["a1"].Status)
+			}
+		})
+	}
+}

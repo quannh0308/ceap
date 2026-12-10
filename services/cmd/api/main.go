@@ -30,6 +30,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/model"
@@ -63,6 +64,23 @@ func buildResultDeps(ctx context.Context, awsCfg aws.Config, cfg config.Config, 
 		OptOuts: store.NewOptOuts(db, cfg.TableName),
 		Rows:    chooser.NewProposalWriter(firehose.NewFromConfig(awsCfg), cfg.ResultsStream, dataset.SleepContext),
 		Events:  bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
+		Holds:   buildHoldDeps(awsCfg, cfg, db, secrets),
+	}
+}
+
+func buildHoldDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, secrets *ask.SecretStore) hold.Deps {
+	executors, specs := store.NewExecutors(db, cfg.TableName), store.NewPrograms(db, cfg.TableName)
+	return hold.Deps{
+		Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName),
+		Webhook: &hold.HTTPWebhook{Client: &http.Client{Timeout: ask.WebhookTimeout}, Now: time.Now},
+		Events:  bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
+		Target: func(ctx context.Context, programID string) (hold.Target, error) {
+			return hold.ReadTarget(ctx, executors, secrets, cfg.Stage, programID)
+		},
+		OnTimeout: func(ctx context.Context, programID string) (string, error) {
+			return hold.ReadOnTimeout(ctx, specs, programID)
+		},
+		Sleep: dataset.SleepContext, Now: time.Now,
 	}
 }
 

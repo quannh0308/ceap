@@ -23,6 +23,7 @@ const (
 	AnswerConfirm       = "confirm"
 	AnswerDeny          = "deny"
 	ResultTimeout       = "timeout"
+	TimeoutRelease      = "release"
 	ReleaseRetries      = 3
 	EventActionExecuted = "ActionExecuted"
 	firstBackoff        = time.Second
@@ -58,13 +59,14 @@ type Target struct {
 }
 
 type Deps struct {
-	Actions ActionStore
-	Results ResultReader
-	Webhook Webhook
-	Events  Publisher
-	Target  func(ctx context.Context, programID string) (Target, error)
-	Sleep   func(ctx context.Context, d time.Duration) error
-	Now     func() time.Time
+	Actions   ActionStore
+	Results   ResultReader
+	Webhook   Webhook
+	Events    Publisher
+	Target    func(ctx context.Context, programID string) (Target, error)
+	Sleep     func(ctx context.Context, d time.Duration) error
+	Now       func() time.Time
+	OnTimeout func(ctx context.Context, programID string) (string, error)
 }
 
 type executed struct {
@@ -113,6 +115,28 @@ func ReleaseHold(ctx context.Context, deps Deps, runID, actionID string) (store.
 		return a, fmt.Errorf("release hold %s: %w", actionID, ErrNotReleased)
 	}
 	return moveHold(ctx, deps, a, StatusReleased)
+}
+
+func (d Deps) SettleHold(ctx context.Context, r store.Result) error {
+	release := r.Answer == AnswerConfirm
+	if r.Kind == ResultTimeout && d.OnTimeout != nil {
+		a, err := d.Actions.GetAction(ctx, r.RunID, r.ActionID)
+		if err != nil {
+			return fmt.Errorf("settle hold %s: %w", r.ActionID, err)
+		}
+		policy, err := d.OnTimeout(ctx, a.ProgramID)
+		if err != nil {
+			return fmt.Errorf("settle hold %s: %w", r.ActionID, err)
+		}
+		release = policy == TimeoutRelease
+	}
+	var err error
+	if release {
+		_, err = ReleaseHold(ctx, d, r.RunID, r.ActionID)
+	} else {
+		_, err = KeepHold(ctx, d, r.RunID, r.ActionID)
+	}
+	return err
 }
 
 func KeepHold(ctx context.Context, deps Deps, runID, actionID string) (store.Action, error) {

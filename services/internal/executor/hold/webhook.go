@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -91,4 +92,25 @@ func ReadTarget(ctx context.Context, configs ConfigReader, secrets SecretReader,
 		return Target{}, err
 	}
 	return Target{URL: hook.URL, Secret: secret}, nil
+}
+
+type ProgramReader interface {
+	GetLatestProgram(ctx context.Context, id string) (program.Version, error)
+}
+
+func ReadOnTimeout(ctx context.Context, programs ProgramReader, programID string) (string, error) {
+	v, err := programs.GetLatestProgram(ctx, programID)
+	if err != nil {
+		return "", fmt.Errorf("read on_timeout of %s: %w", programID, err)
+	}
+	b, problems := program.ParseBundle([]byte(v.SpecYAML), nil)
+	if len(problems) > 0 {
+		return "", fmt.Errorf("read on_timeout of %s: %w", programID, &program.ProblemsError{Problems: problems})
+	}
+	for i := range b.Spec.Actions {
+		if b.Spec.Actions[i].Kind == Kind {
+			return b.Spec.Actions[i].OnTimeout, nil
+		}
+	}
+	return "", nil
 }

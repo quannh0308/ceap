@@ -14,6 +14,9 @@ import (
 const (
 	KindAnswer          = "answer"
 	KindOptOut          = "opt_out"
+	KindTimeout         = "timeout"
+	SourceExecutor      = "executor"
+	kindHold            = "hold"
 	ScopeAll            = "all"
 	SourcePerson        = "person"
 	MaxAnswerLength     = 1000
@@ -21,6 +24,11 @@ const (
 )
 
 var ErrBadResult = errors.New("invalid_result")
+
+const (
+	HoldConfirm = "confirm"
+	HoldDeny    = "deny"
+)
 
 type ActionReader interface {
 	GetAction(ctx context.Context, runID, actionID string) (store.Action, error)
@@ -42,7 +50,12 @@ type Publisher interface {
 	Publish(ctx context.Context, detailType string, detail any) error
 }
 
+type HoldSettler interface {
+	SettleHold(ctx context.Context, r store.Result) error
+}
+
 type Deps struct {
+	Holds   HoldSettler
 	Key     []byte
 	Actions ActionReader
 	Results Store
@@ -65,6 +78,7 @@ type capturedEvent struct {
 	ActionID string `json:"actionId"`
 	ResultID string `json:"resultId"`
 	Kind     string `json:"kind"`
+	Answer   string `json:"answer,omitempty"`
 }
 
 func CaptureResult(ctx context.Context, deps Deps, in Input) (Captured, error) {
@@ -95,21 +109,47 @@ func captureAnswer(ctx context.Context, deps Deps, a *store.Action, answer strin
 	if answer == "" || utf8.RuneCountInString(answer) > MaxAnswerLength {
 		return fmt.Errorf("the answer must have 1 to %d characters: %w", MaxAnswerLength, ErrBadResult)
 	}
+	if a.Kind == kindHold && answer != HoldConfirm && answer != HoldDeny {
+		return fmt.Errorf("a hold answer must be %s or %s: %w", HoldConfirm, HoldDeny, ErrBadResult)
+	}
+	return storeResult(ctx, deps, a, KindAnswer, answer, SourcePerson, now)
+}
+
+func CaptureTimeout(ctx context.Context, deps Deps, runID, actionID string) error {
+	a, err := deps.Actions.GetAction(ctx, runID, actionID)
+	if err != nil {
+		return err
+	}
+	if a.Kind != kindHold {
+		return fmt.Errorf("timeout for %s action %s: %w", a.Kind, actionID, ErrBadResult)
+	}
+	return storeResult(ctx, deps, &a, KindTimeout, KindTimeout, SourceExecutor, deps.Now())
+}
+
+func storeResult(ctx context.Context, deps Deps, a *store.Action, kind, answer, source string, now time.Time) error {
 	r := store.Result{
-		RunID: a.RunID, ActionID: a.ActionID, ResultID: a.ActionID, Kind: KindAnswer, Answer: answer, Source: SourcePerson,
+		RunID: a.RunID, ActionID: a.ActionID, ResultID: a.ActionID, Kind: kind, Answer: answer, Source: source,
 		CapturedAt: now.UTC().Truncate(time.Second),
 	}
 	if err := deps.Results.PutResult(ctx, r); err != nil {
 		return err
 	}
+	if a.Kind == kindHold && deps.Holds != nil {
+		if err := deps.Holds.SettleHold(ctx, r); err != nil {
+			return fmt.Errorf("settle hold %s: %w", a.ActionID, err)
+		}
+	}
 	row := Row{
 		ResultID: a.ActionID, RunID: a.RunID, ActionID: a.ActionID, Program: a.ProgramID, GapID: a.GapID, Subject: a.Subject,
-		Field: a.Field, Kind: a.Kind, Value: answer, Source: SourcePerson, CapturedAt: FormatTime(now),
+		Field: a.Field, Kind: a.Kind, Value: answer, Source: source, CapturedAt: FormatTime(now),
 	}
 	if err := deps.Rows.SendRecords(ctx, []any{row}); err != nil {
 		return fmt.Errorf("write result of action %s: %w", a.ActionID, err)
 	}
 	event := capturedEvent{RunID: a.RunID, ActionID: a.ActionID, ResultID: a.ActionID, Kind: a.Kind}
+	if a.Kind == kindHold {
+		event.Answer = answer
+	}
 	if err := deps.Events.Publish(ctx, EventResultCaptured, event); err != nil {
 		return fmt.Errorf("emit %s for action %s: %w", EventResultCaptured, a.ActionID, err)
 	}

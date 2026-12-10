@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -49,5 +50,30 @@ func TestReadTarget(t *testing.T) {
 				t.Fatal("want an error")
 			}
 		})
+	}
+}
+
+type fakePrograms struct {
+	spec string
+	err  error
+}
+
+func (f fakePrograms) GetLatestProgram(context.Context, string) (program.Version, error) {
+	return program.Version{SpecYAML: f.spec}, f.err
+}
+
+func TestReadOnTimeout(t *testing.T) {
+	spec := "program: fraud-check\nactions: [{ kind: ask }, { kind: hold, on_timeout: release }]\n"
+	if got, err := ReadOnTimeout(context.Background(), fakePrograms{spec: spec}, "fraud-check"); err != nil || got != "release" {
+		t.Fatalf("got %q err %v", got, err)
+	}
+	if got, _ := ReadOnTimeout(context.Background(), fakePrograms{spec: "program: x\n"}, "x"); got != "" {
+		t.Fatalf("no hold = %q", got)
+	}
+	if _, err := ReadOnTimeout(context.Background(), fakePrograms{spec: "program: [x"}, "x"); err == nil {
+		t.Fatal("want a parse error")
+	}
+	if _, err := ReadOnTimeout(context.Background(), fakePrograms{err: errors.New("boom")}, "x"); err == nil {
+		t.Fatal("want a read error")
 	}
 }

@@ -197,3 +197,41 @@ func TestExecuteHoldsListsTheRun(t *testing.T) {
 		t.Fatal("a dry run must not hold")
 	}
 }
+
+type timeoutActions map[string]store.Action
+
+func (m timeoutActions) GetAction(_ context.Context, _, id string) (store.Action, error) {
+	a, ok := m[id]
+	if !ok {
+		return store.Action{}, store.ErrActionNotFound
+	}
+	return a, nil
+}
+
+type storedResults struct{ got []store.Result }
+
+func (s *storedResults) PutResult(_ context.Context, r store.Result) error {
+	s.got = append(s.got, r)
+	return nil
+}
+
+type dropSink struct{}
+
+func (dropSink) SendRecords(context.Context, []any) error { return nil }
+
+type dropEvents struct{}
+
+func (dropEvents) Publish(context.Context, string, any) error { return nil }
+
+func TestExecuteHoldTimeoutWritesATimeoutResult(t *testing.T) {
+	deps, _ := buildDeps(t, nil)
+	results := &storedResults{}
+	deps.results = result.Deps{
+		Actions: timeoutActions{"h1": {RunID: "online-2026-12-01", ActionID: "h1", Kind: "hold"}}, Results: results,
+		Rows: dropSink{}, Events: dropEvents{}, Now: func() time.Time { return time.Unix(0, 0) },
+	}
+	in := executeInput{RunID: "online-2026-12-01", Kind: "hold", ActionID: "h1", Event: "timeout"}
+	if _, err := executeKind(context.Background(), deps, in); err != nil || len(results.got) != 1 || results.got[0].Kind != "timeout" {
+		t.Fatalf("results %+v err %v", results.got, err)
+	}
+}
