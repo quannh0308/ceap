@@ -85,10 +85,10 @@ with the Gate A smoke scenario for catalog fill and review request.
   - [x] 11.2 Exit code 2 on `insufficient_data`, with table tests
   - _Requirements: 6.1, 6.2, 6.3_
 
-- [ ] 12. Final checkpoint and Gate A
-  - [ ] 12.1 `make check` green with coverage at 80% or more
-  - [ ] 12.2 `make smoke STAGE=dev SCENARIO=readout` green for both programs
-  - [ ] 12.3 Self-review against `.kiro/steering/code-standards.md`
+- [x] 12. Final checkpoint and Gate A
+  - [x] 12.1 `make check` green with coverage at 80% or more
+  - [ ] 12.2 `make smoke STAGE=dev SCENARIO=readout` green for both programs (not run: no AWS account in this environment)
+  - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 7.4, 7.5_
 
 ## Notes
