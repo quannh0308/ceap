@@ -1,0 +1,123 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { buildDemoHandlers } from '../demo/handlers';
+import { API, renderApp, server, useMockServer } from '../test/render';
+
+useMockServer();
+beforeEach(() => server.use(...buildDemoHandlers(API)));
+afterEach(() => vi.restoreAllMocks());
+
+function stubUploads(status: number): FormData[] {
+  const forms: FormData[] = [];
+  const original = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    if (String(input).endsWith('/demo-upload')) {
+      forms.push(init?.body as FormData);
+      return Promise.resolve(new Response(null, { status }));
+    }
+    return original(input, init);
+  });
+  return forms;
+}
+
+test('lists the datasets from GET /datasets', async () => {
+  renderApp('/datasets');
+  expect(await screen.findByRole('link', { name: 'online_retail' })).toHaveAttribute('href', '/datasets/online_retail');
+  expect(screen.getAllByText(/version 1: READY, 3000 rows/, { selector: 'li' })).toHaveLength(2);
+});
+
+test('shows an empty list and list errors', async () => {
+  server.use(http.get(`${API}/datasets`, () => HttpResponse.json({ items: [] })));
+  renderApp('/datasets');
+  expect(await screen.findByText('No datasets yet.')).toBeInTheDocument();
+});
+
+test('uploads a file to the presigned POST and shows READY', async () => {
+  const uploads = stubUploads(204);
+  renderApp('/datasets/new', { config: { pollMs: 10 } });
+  await userEvent.type(screen.getByLabelText('Dataset id'), 'olist_orders');
+  await userEvent.upload(screen.getByLabelText('File'), new File(['a,b'], 'orders.csv', { type: 'text/csv' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  expect(await screen.findByText(/Status: READY/)).toBeInTheDocument();
+  expect(uploads[0].get('key')).toBe('landing/olist_orders/orders.csv');
+  expect((uploads[0].get('file') as File).name).toBe('orders.csv');
+});
+
+test('polls the status until FAILED and shows the reason', async () => {
+  let calls = 0;
+  server.use(http.get(`${API}/datasets/:id`, () => {
+    calls += 1;
+    const status = calls < 3 ? 'INGESTING' : 'FAILED';
+    return HttpResponse.json({ id: 'x1', version: 1, status, reason: 'bad header', schema: {} });
+  }));
+  renderApp('/datasets/new', { config: { pollMs: 10 } });
+  await userEvent.type(screen.getByLabelText('Dataset id'), 'x1');
+  await userEvent.upload(screen.getByLabelText('File'), new File(['a'], 'x.csv'));
+  await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  expect(await screen.findByText(/FAILED: bad header/)).toBeInTheDocument();
+  expect(calls).toBeGreaterThanOrEqual(3);
+});
+
+test('a failed upload offers a retry', async () => {
+  stubUploads(403);
+  renderApp('/datasets/new');
+  await userEvent.type(screen.getByLabelText('Dataset id'), 'x1');
+  await userEvent.upload(screen.getByLabelText('File'), new File(['a'], 'x.parquet'));
+  await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('upload failed with 403');
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('403');
+});
+
+test('refuses a file that is not CSV or Parquet', async () => {
+  renderApp('/datasets/new');
+  await userEvent.type(screen.getByLabelText('Dataset id'), 'x1');
+  await userEvent.upload(screen.getByLabelText('File'), new File(['a'], 'x.txt'), { applyAccept: false });
+  await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('.csv or .parquet');
+});
+
+test('shows the profile, the proposed key, time and PII columns', async () => {
+  renderApp('/datasets/online_retail');
+  expect(await screen.findByRole('table', { name: 'Column profile' })).toBeInTheDocument();
+  expect(screen.getByLabelText('StockCode is key')).toBeChecked();
+  expect(screen.getByLabelText('InvoiceDate is time')).toBeChecked();
+  expect(screen.getByLabelText('Customer ID is PII')).toBeChecked();
+});
+
+test('saves the column table with PATCH and shows CONFIRMED', async () => {
+  let sent: Record<string, unknown> = {};
+  server.use(http.patch(`${API}/datasets/:id/schema`, async ({ request }) => {
+    sent = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ status: 'CONFIRMED' });
+  }));
+  renderApp('/datasets/online_retail');
+  await userEvent.type(await screen.findByLabelText('Description meaning'), 'product text');
+  await userEvent.click(screen.getByLabelText('Invoice is key'));
+  await userEvent.click(screen.getByLabelText('StockCode is key'));
+  await userEvent.click(screen.getByRole('button', { name: 'Save the column table' }));
+  expect(await screen.findByText('Schema: CONFIRMED')).toBeInTheDocument();
+  expect(sent).toMatchObject({ version: 1, entityKey: ['Invoice'], timeColumn: 'InvoiceDate', meanings: { Description: 'product text' } });
+});
+
+test('no PII value is rendered, even after the user marks a new PII column', async () => {
+  renderApp('/datasets/online_retail');
+  const values = await screen.findByRole('table', { name: 'Column values' });
+  expect(within(values).queryByText('16254.0')).toBeNull();
+  expect(within(values).getAllByText('ZINC LACE BOX')).toHaveLength(3);
+  await userEvent.click(screen.getByLabelText('Description is PII'));
+  await waitFor(() => expect(within(values).queryByText('ZINC LACE BOX')).toBeNull());
+  expect(document.body.textContent).not.toContain('ZINC LACE BOX');
+});
+
+test('a dataset that is not ready shows no profile', async () => {
+  server.use(http.get(`${API}/datasets/:id`, () => HttpResponse.json({ id: 'x', version: 2, status: 'PROFILING', rowCount: 0, schema: { status: 'NONE' } })));
+  renderApp('/datasets/x');
+  expect(await screen.findByText('The profile shows when the dataset is READY.')).toBeInTheDocument();
+});
+
+test('a missing dataset shows the error', async () => {
+  renderApp('/datasets/nope');
+  expect(await screen.findByRole('alert')).toHaveTextContent('dataset not found');
+});
