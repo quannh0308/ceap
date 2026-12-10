@@ -95,6 +95,7 @@ place, so that I can see which ones work before I approve.
 
 1. THE System SHALL show forms for the `ask`, `hold`, `fix` and `route`
    executor configs and send them with `PUT /programs/{id}/actions`.
+   The `hold` form waits for a `hold` field in that route (task 7.5).
 2. WHEN the response arrives, THE System SHALL show `enabled` and `reason`
    per executor, and the test call result.
 3. THE System SHALL show secret fields as write-only and display

@@ -51,14 +51,17 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
   - [x] 6.4 Component tests and a round-trip test for the editors
   - _Requirements: 3.1, 3.2, 3.3_
 
-- [ ] 7. Build the preview and connect pages
-  - [ ] 7.1 Add the preview page with polling every 5 seconds and the
+- [x] 7. Build the preview and connect pages
+  - [x] 7.1 Add the preview page with polling every 5 seconds and the
     disabled executor warnings
-  - [ ] 7.2 Add the `ask`, `hold`, `fix` and `route` forms with write-only
+  - [x] 7.2 Add the `ask`, `fix` and `route` forms with write-only
     secrets and test results
-  - [ ] 7.3 Save budget and holdout changes as a new version, and
+  - [ ] 7.5 Add the `hold` form: `PUT /programs/{id}/actions` has no `hold`
+    field yet (milestone 11 stores `EXECUTOR#hold` outside the API), so the
+    route needs that field before the GUI can send it
+  - [x] 7.3 Save budget and holdout changes as a new version, and
     approvers in the `ask` config
-  - [ ] 7.4 Component tests for each form and each warning
+  - [x] 7.4 Component tests for each form and each warning
   - _Requirements: 4.1, 4.2, 4.3, 5.1, 5.2, 5.3, 5.4, 5.5_
 
 - [ ] 8. Checkpoint: make check green

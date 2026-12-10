@@ -5,10 +5,12 @@ import { SessionProvider } from './auth/session';
 import type { PkceDeps } from './auth/pkce';
 import { Layout } from './components/Layout';
 import type { AppConfig } from './config';
+import { ActionsPage } from './pages/ActionsPage';
 import { DatasetPage } from './pages/DatasetPage';
 import { DatasetsPage } from './pages/DatasetsPage';
 import { HomePage } from './pages/HomePage';
 import { NewProgramPage } from './pages/NewProgramPage';
+import { PreviewPage } from './pages/PreviewPage';
 import { ProgramsPage } from './pages/ProgramsPage';
 import { UploadPage } from './pages/UploadPage';
 
@@ -29,6 +31,8 @@ export function AppRoutes() {
         <Route path="/datasets/:id" element={<DatasetPage />} />
         <Route path="/programs" element={<ProgramsPage />} />
         <Route path="/programs/new" element={<NewProgramPage />} />
+        <Route path="/programs/:id/preview" element={<PreviewPage />} />
+        <Route path="/programs/:id/actions" element={<ActionsPage />} />
         <Route path="*" element={<HomePage />} />
       </Route>
     </Routes>
