@@ -62,7 +62,7 @@ with the Gate A smoke scenario for catalog fill and review request.
   - [x] 7.3 CDK assertion tests for jobs, schedule and roles, `cdk-nag` clean
   - _Requirements: 2.5, 7.1_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Build the readout in `internal/readout`
   - [ ] 9.1 Implement the Athena `QueryRunner` with positional parameters and
