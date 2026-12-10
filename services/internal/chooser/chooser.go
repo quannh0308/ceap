@@ -21,7 +21,8 @@ var (
 
 type RunRef struct {
 	RunID, ProgramID, Mode, RunDay string
-	ProgramVersion                 int
+	DatasetID, SubjectColumn       string
+	ProgramVersion, DatasetVersion int
 }
 
 type Gap struct {
@@ -83,7 +84,7 @@ func proposeAction(ctx context.Context, run RunRef, a program.Action, open []Gap
 	if e != nil {
 		got, err := e.EstimateGaps(ctx, run, a, open)
 		if err != nil {
-			return nil, fmt.Errorf("estimate %s for run %s: %w: %w", a.Kind, run.RunID, ErrEstimateFailed, err)
+			return nil, fmt.Errorf("estimate %s for run %s: %w: %w", a.Kind, run.RunID, err, ErrEstimateFailed)
 		}
 		estimates = got
 	}

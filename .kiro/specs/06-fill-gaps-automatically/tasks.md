@@ -18,11 +18,11 @@ and the workflow step. Each task ships with its tests and keeps
     is idempotent
   - _Requirements: 1.2, 1.3, 1.4_
 
-- [ ] 2. Add the lookup query
-  - [ ] 2.1 Add `Querier` and `lookupCandidates` with one query per field
+- [x] 2. Add the lookup query
+  - [x] 2.1 Add `Querier` and `lookupCandidates` with one query per field
     and a join on `ceap.gaps` by run id
-  - [ ] 2.2 Check the field against the confirmed schema and quote it
-  - [ ] 2.3 Tests with a fake `Querier`, including `unknown_field`
+  - [x] 2.2 Check the field against the confirmed schema and quote it
+  - [x] 2.3 Tests with a fake `Querier`, including `unknown_field`
   - _Requirements: 1.1, 1.5_
 
 - [ ] 3. Add the masked check
