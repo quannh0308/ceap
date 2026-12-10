@@ -63,7 +63,9 @@ that works for each gap, so that people are asked only when a fill will not do.
    reason it was not chosen.
 5. THE System SHALL accept the optional action fields `cost` (0 to 1) and
    `expected_response` (0 to 1) in the program spec, and apply the default
-   costs 0.01 for `auto_fill` and 0.3 for `ask`.
+   costs 0.01 for `auto_fill` and 0.1 for `ask` (with the default
+   `expected_response` of 0.2, a cost of 0.3 would give every ask a negative
+   EV, so no ask would ever be sent).
 
 ### Requirement 3: Arbitrate budgets across programs
 

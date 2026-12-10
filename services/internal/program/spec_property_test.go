@@ -15,6 +15,10 @@ var (
 
 func drawAction(t *rapid.T, kind string) Action {
 	a := Action{Kind: kind}
+	if rapid.Bool().Draw(t, "hasCost") {
+		c := rapid.Float64Range(0, 1).Draw(t, "cost")
+		a.Cost = &c
+	}
 	switch kind {
 	case "auto_fill":
 		a.Method = "lookup_same_key"
@@ -25,6 +29,10 @@ func drawAction(t *rapid.T, kind string) Action {
 	case "ask":
 		a.Who = genName.Draw(t, "who")
 		a.Channel = rapid.SampledFrom(AskChannels).Draw(t, "channel")
+		if rapid.Bool().Draw(t, "hasResponse") {
+			r := rapid.Float64Range(0, 1).Draw(t, "response")
+			a.ExpectedResponse = &r
+		}
 	}
 	return a
 }

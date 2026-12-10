@@ -25,7 +25,7 @@ var (
 	datasetPattern  = regexp.MustCompile(dataset.IDRule)
 )
 
-var kindsWithExecutor = []string{"auto_fill"}
+var kindsWithExecutor = []string{"ask", "auto_fill"}
 
 func HasExecutor(kind string) bool { return slices.Contains(kindsWithExecutor, kind) }
 
@@ -112,6 +112,8 @@ func checkAction(r *report, path string, a Action) {
 		r.addProblem(path+".kind", "must be one of %s", strings.Join(ActionKinds, ", "))
 		return
 	}
+	checkShare(r, path+".cost", a.Cost)
+	checkShare(r, path+".expected_response", a.ExpectedResponse)
 	if !slices.Contains(kindsWithExecutor, a.Kind) {
 		r.addWarning(path+".kind", a.Kind+" has no executor yet; runs skip this action until one ships")
 	}
@@ -130,6 +132,12 @@ func checkAction(r *report, path string, a Action) {
 		if !slices.Contains(AskChannels, a.Channel) {
 			r.addProblem(path+".channel", "must be one of %s", strings.Join(AskChannels, ", "))
 		}
+	}
+}
+
+func checkShare(r *report, path string, v *float64) {
+	if v != nil && !(*v >= 0 && *v <= 1) {
+		r.addProblem(path, "must be between 0 and 1")
 	}
 }
 

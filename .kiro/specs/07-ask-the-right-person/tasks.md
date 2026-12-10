@@ -9,10 +9,10 @@ fixture against the SES mailbox simulator.
 
 ## Tasks
 
-- [ ] 1. Extend the spec model with action cost and expected response
-  - [ ] 1.1 Add optional `cost` and `expected_response` to `program.Action`
+- [x] 1. Extend the spec model with action cost and expected response
+  - [x] 1.1 Add optional `cost` and `expected_response` to `program.Action`
     with range checks and the default costs per kind
-  - [ ] 1.2 Add validation table tests and extend the round-trip property
+  - [x] 1.2 Add validation table tests and extend the round-trip property
     generator with the new fields
   - _Requirements: 2.5, 7.1_
 
