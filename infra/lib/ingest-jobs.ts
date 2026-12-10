@@ -19,6 +19,7 @@ export const TABLE_CATALOG = 's3tablescatalog';
 export const REPLAY_PREFIX = 'replay/';
 export const FEATURES_PREFIX = 'features/';
 export const MODELS_PREFIX = 'models/';
+export const TAXI_LANDING_KEY = 'taxi/taxi_trips.csv';
 
 export interface IngestJobsProps {
   config: StageConfig;
@@ -39,6 +40,7 @@ export class IngestJobs extends Construct {
   readonly featuresJobName: string;
   readonly trainJobName: string;
   readonly scoreJobName: string;
+  readonly taxiLoadJobName: string;
 
   constructor(scope: Construct, id: string, props: IngestJobsProps) {
     super(scope, id);
@@ -70,6 +72,8 @@ export class IngestJobs extends Construct {
     const scoreArgs = { ...replayArgs, '--additional-python-modules': 'xgboost==2.1.3' };
     this.trainJobName = this.createJob(config, 'train', scoreArgs, security).ref;
     this.scoreJobName = this.createJob(config, 'score', scoreArgs, security).ref;
+    const taxiArgs = { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY) };
+    this.taxiLoadJobName = this.createJob(config, 'taxi-load', taxiArgs, security).ref;
   }
 
   private createJob(config: StageConfig, name: string, args: Record<string, string>, security: string, timeout = GLUE_TIMEOUT_MINUTES): glue.CfnJob {
@@ -125,7 +129,7 @@ export function buildStorageStatements(props: IngestJobsProps): iam.PolicyStatem
   return [
     new iam.PolicyStatement({
       actions: ['s3:GetObject'],
-      resources: [props.landing.arnForObjects(`${UPLOADS_PREFIX}*`)],
+      resources: [props.landing.arnForObjects(`${UPLOADS_PREFIX}*`), props.landing.arnForObjects(TAXI_LANDING_KEY)],
     }),
     new iam.PolicyStatement({
       actions: ['s3:ListBucket'],

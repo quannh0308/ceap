@@ -1,0 +1,38 @@
+import { App } from 'aws-cdk-lib';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { buildStacks } from './helpers';
+
+const stacks = buildStacks(new App());
+const data = Template.fromStack(stacks.data);
+const control = Template.fromStack(stacks.control);
+
+test('the data stack has the taxi load job with its landing file', () => {
+  data.hasResourceProperties('AWS::Glue::Job', {
+    Name: 'ceap-test-taxi-load',
+    DefaultArguments: Match.objectLike({ '--landing_uri': Match.anyValue(), '--datalake-formats': 'iceberg' }),
+  });
+});
+
+test('a rule on the default bus sends Glue state changes of stage jobs to the executor', () => {
+  control.hasResourceProperties('AWS::Events::Rule', {
+    Name: 'ceap-test-glue-job-state',
+    EventBusName: Match.absent(),
+    EventPattern: {
+      source: ['aws.glue'],
+      'detail-type': ['Glue Job State Change'],
+      detail: { jobName: [{ prefix: 'ceap-test-' }] },
+    },
+    Targets: [Match.objectLike({ InputTransformer: Match.objectLike({ InputPathsMap: Match.objectLike({ 'detail-jobRunId': '$.detail.jobRunId' }) }) })],
+  });
+});
+
+test('the executor may start and read only stage Glue jobs', () => {
+  const policies = control.findResources('AWS::IAM::Policy');
+  const glue = Object.values(policies)
+    .flatMap((p) => p.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[])
+    .filter((s) => ([] as string[]).concat(s.Action).includes('glue:StartJobRun'));
+  const executor = glue.filter((s) => ([] as string[]).concat(s.Action).includes('glue:GetJob'));
+  expect(executor).toHaveLength(1);
+  expect(JSON.stringify(executor[0].Resource)).toContain(':job/ceap-test-*');
+  expect(glue.every((s) => JSON.stringify(s.Resource).includes(':job/'))).toBe(true);
+});
