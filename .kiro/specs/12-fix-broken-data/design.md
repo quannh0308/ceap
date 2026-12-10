@@ -216,7 +216,14 @@ new in this milestone.
 table has no program columns. The chooser copies `detail` into a route
 proposal's `value`, the arbiter keeps it on the action, and the Route
 executor reads it back into the gap it delivers. `outcomes` gains `time_to_fix_hours double` and
-`closed_by string` (`fix`, `route`, `none`).
+`closed_by string` (`fix`, `route`, `none`; null while the gap is open).
+The outcomes job measures `time_to_fix` over 14 days: a gap closes at the
+first `SUCCEEDED` `job_state` result (`fix`), or on the first later run day
+whose gaps no longer hold its subject (`route` for a routed gap, else
+`none`). The hours run from the action's `executed_at`, or the run day for
+held-out gaps. The readout adds `timeToFix`: per arm the closed count and
+the median and p90 hours, plus the counts closed by Fix, by Route, by
+neither, and still open.
 
 ### Events
 

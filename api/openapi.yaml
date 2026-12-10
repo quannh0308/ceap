@@ -1526,6 +1526,8 @@ components:
           $ref: "#/components/schemas/ReadoutModel"
         fraud:
           $ref: "#/components/schemas/ReadoutFraud"
+        timeToFix:
+          $ref: "#/components/schemas/ReadoutTimeToFix"
         programId:
           type: string
         window:
@@ -1581,6 +1583,34 @@ components:
           type: array
           items:
             type: string
+    ReadoutTimeToFix:
+      type: object
+      required: [treated, holdout, closedByFix, closedByRoute, closedByNone, open]
+      properties:
+        treated:
+          $ref: "#/components/schemas/FixTime"
+        holdout:
+          $ref: "#/components/schemas/FixTime"
+        closedByFix:
+          type: integer
+        closedByRoute:
+          type: integer
+        closedByNone:
+          type: integer
+        open:
+          type: integer
+    FixTime:
+      type: object
+      required: [closed, medianHours, p90Hours]
+      properties:
+        closed:
+          type: integer
+        medianHours:
+          type: [number, "null"]
+          format: double
+        p90Hours:
+          type: [number, "null"]
+          format: double
     ReadoutFraud:
       type: object
       required: [treated, holdout, released, kept, timedOut]

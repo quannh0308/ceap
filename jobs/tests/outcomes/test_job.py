@@ -96,7 +96,7 @@ def test_description_records_what_closed_the_gap(spark: SparkSession) -> None:
 
 def test_measure_outcomes_rejects_a_metric_without_a_measure(spark: SparkSession) -> None:
     with pytest.raises(OutcomeError, match="metric_not_supported"):
-        measure_outcomes(spark, OutcomeProgram("p-1", "time_to_fix"), AS_OF)
+        measure_outcomes(spark, OutcomeProgram("p-1", "clicks"), AS_OF)
 
 
 def test_write_outcomes_replaces_the_rows_of_the_same_run_and_gap(spark: SparkSession) -> None:
@@ -134,7 +134,7 @@ def test_read_program_takes_the_latest_version() -> None:
 def test_run_skips_a_metric_without_a_measure(
     spark: SparkSession, caplog: pytest.LogCaptureFixture
 ) -> None:
-    db = FakeQuerier([{"specYaml": {"S": "success: time_to_fix\n"}}])
+    db = FakeQuerier([{"specYaml": {"S": "success: clicks\n"}}])
     assert run(["--program", "fix-it", "--state_table", "state"], db) == 0
     assert "metric_not_supported" in caplog.text
 

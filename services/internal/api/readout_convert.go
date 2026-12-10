@@ -58,6 +58,7 @@ func convertReadout(r readout.Readout) gen.Readout {
 	if f := r.Fraud; f != nil {
 		out.Fraud = &gen.ReadoutFraud{Treated: convertLoss(f.Treated), Holdout: convertLoss(f.Holdout), Released: f.Released, Kept: f.Kept, TimedOut: f.TimedOut}
 	}
+	out.TimeToFix = convertTimeToFix(r.TimeToFix)
 	if m := r.Model; m != nil {
 		out.Model = &gen.ReadoutModel{
 			ChampionVersion: m.Version, OfflineLift: m.OfflineLift, K: m.K, ModelValue: m.ModelValue, RuleValue: m.RuleValue,
@@ -65,4 +66,17 @@ func convertReadout(r readout.Readout) gen.Readout {
 		}
 	}
 	return out
+}
+
+func convertTimeToFix(f *readout.TimeToFix) *gen.ReadoutTimeToFix {
+	if f == nil {
+		return nil
+	}
+	convert := func(t readout.FixTime) gen.FixTime {
+		return gen.FixTime{Closed: t.Closed, MedianHours: t.MedianHours, P90Hours: t.P90Hours}
+	}
+	return &gen.ReadoutTimeToFix{
+		Treated: convert(f.Treated), Holdout: convert(f.Holdout),
+		ClosedByFix: f.ByFix, ClosedByRoute: f.ByRoute, ClosedByNone: f.ByNone, Open: f.Open,
+	}
 }

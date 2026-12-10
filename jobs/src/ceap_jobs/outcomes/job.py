@@ -17,6 +17,10 @@ from ceap_jobs.session import Catalog, build_session
 NAMESPACE = "ceap"
 ANSWER_DAYS = 14
 DESCRIPTION_DAYS = 7
+FIX_DAYS = 14
+JOB_STATE_KIND = "job_state"
+JOB_SUCCEEDED = "SUCCEEDED"
+ROUTE_KIND = "route"
 LIVE_DAYS = 30
 ANSWER_KIND = "ask"
 FILL_KIND = "auto_fill"
@@ -36,6 +40,7 @@ OUTCOME_COLUMNS = [
     "final",
     "replayed",
     "closed_by",
+    "time_to_fix_hours",
     "window_end",
     "measured_at",
     "amount",
@@ -105,7 +110,13 @@ def score_hits(base: DataFrame, hits: DataFrame, days: int, as_of: date) -> Data
         .withColumn("_n", sf.row_number().over(first))
         .withColumn("_replayed", sf.max(sf.col("source") == REPLAY_SOURCE).over(every))
         .where(sf.col("_n") == 1)
-        .select(*KEY, "closed_by", "_replayed", sf.lit(True).alias("_hit"))
+        .select(
+            *KEY,
+            "closed_by",
+            "_replayed",
+            sf.lit(True).alias("_hit"),
+            sf.col("captured_at").alias("_closed_at"),
+        )
     )
     return finish_outcomes(scored.join(matched, KEY, "left"), as_of)
 
@@ -113,6 +124,14 @@ def score_hits(base: DataFrame, hits: DataFrame, days: int, as_of: date) -> Data
 def pick_optional(rows: DataFrame, name: str, kind: str) -> Column:
     value = sf.col(name) if name in rows.columns else sf.lit(None)
     return value.cast(kind).alias(name)
+
+
+def measure_hours(rows: DataFrame) -> Column:
+    if "_closed_at" not in rows.columns:
+        return sf.lit(None).cast("double").alias("time_to_fix_hours")
+    start = sf.coalesce(sf.col("executed_at"), sf.col("run_day").cast("timestamp"))
+    seconds = sf.unix_timestamp("_closed_at") - sf.unix_timestamp(start)
+    return (seconds / 3600).cast("double").alias("time_to_fix_hours")
 
 
 def finish_outcomes(rows: DataFrame, as_of: date) -> DataFrame:
@@ -131,6 +150,7 @@ def finish_outcomes(rows: DataFrame, as_of: date) -> DataFrame:
         (sf.col("window_end") <= sf.lit(as_of).cast("date")).alias("final"),
         sf.coalesce(sf.col("_replayed"), sf.lit(False)).alias("replayed"),
         sf.col("closed_by").cast("string").alias("closed_by"),
+        measure_hours(rows),
         "window_end",
         measured.alias("measured_at"),
         pick_optional(rows, "amount", "double"),
@@ -189,6 +209,40 @@ def measure_loss(
     return finish_outcomes(rows, as_of)
 
 
+def find_closed_days(gaps: DataFrame, base: DataFrame) -> DataFrame:
+    days = gaps.select(sf.col("run_day").alias("later_day")).distinct()
+    seen = gaps.select("subject", sf.col("run_day").alias("later_day")).distinct()
+    later = base.select("gap_id", "subject", "run_day").join(
+        days, sf.col("later_day") > sf.col("run_day")
+    )
+    return later.join(seen, ["subject", "later_day"], "left_anti").select(
+        "gap_id",
+        sf.col("later_day").cast("timestamp").alias("captured_at"),
+        sf.lit("gaps").alias("source"),
+        sf.lit(None).cast("string").alias("closed_by"),
+        sf.lit(2).alias("rank"),
+    )
+
+
+def measure_time_to_fix(
+    gaps: DataFrame, actions: DataFrame, results: DataFrame, as_of: date
+) -> DataFrame:
+    base = join_live(gaps, actions)
+    succeeded = results.where(sf.col("value") == JOB_SUCCEEDED)
+    hits = pick_results(succeeded, JOB_STATE_KIND, sf.lit("fix"), 1).unionByName(
+        find_closed_days(gaps, base)
+    )
+    scored = score_hits(base, hits, FIX_DAYS, as_of)
+    by_kind = sf.when(sf.col("kind") == ROUTE_KIND, sf.lit(ROUTE_KIND)).otherwise(sf.lit("none"))
+    closed = sf.when(sf.col("success"), sf.coalesce(sf.col("closed_by"), by_kind))
+    return scored.withColumn("closed_by", closed.cast("string"))
+
+
+def read_time_to_fix(spark: SparkSession, p: OutcomeProgram, as_of: date) -> DataFrame:
+    gaps, actions, results = read_sources(spark, p)
+    return measure_time_to_fix(gaps, actions, results, as_of)
+
+
 def read_loss(spark: SparkSession, p: OutcomeProgram, as_of: date) -> DataFrame:
     gaps, actions, _ = read_sources(spark, p)
     payments = spark.table(p.table(f"ds_{check_dataset_id(p.dataset)}")).select(
@@ -230,6 +284,7 @@ METRICS: dict[str, Callable[[SparkSession, OutcomeProgram, date], DataFrame]] = 
     "answered": read_answered,
     "description_present_and_correct": read_description,
     "loss_vs_holdout": read_loss,
+    "time_to_fix": read_time_to_fix,
 }
 
 

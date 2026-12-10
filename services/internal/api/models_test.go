@@ -100,3 +100,18 @@ func TestReadChampionForTheReadout(t *testing.T) {
 		t.Fatalf("model %+v", r.Model)
 	}
 }
+
+func TestConvertReadoutCarriesTheTimeToFix(t *testing.T) {
+	median := 5.5
+	f := &readout.TimeToFix{Treated: readout.FixTime{Closed: 3, MedianHours: &median}, ByFix: 2, ByRoute: 1, Open: 4}
+	r := convertReadout(readout.Readout{TimeToFix: f})
+	if r.TimeToFix == nil || r.TimeToFix.Treated.Closed != 3 || *r.TimeToFix.Treated.MedianHours != 5.5 || r.TimeToFix.ClosedByFix != 2 || r.TimeToFix.Open != 4 {
+		t.Fatalf("time to fix %+v", r.TimeToFix)
+	}
+	if r.TimeToFix.Holdout.P90Hours != nil {
+		t.Fatalf("holdout %+v", r.TimeToFix.Holdout)
+	}
+	if convertReadout(readout.Readout{}).TimeToFix != nil {
+		t.Fatal("no section without the metric")
+	}
+}

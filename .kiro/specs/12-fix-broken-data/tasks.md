@@ -73,12 +73,12 @@ commit with its tests.
   - [x] 10.3 Handler tests for success, failure and secret redaction
   - _Requirements: 6.1, 6.2, 6.3, 6.4_
 
-- [ ] 11. Add the infrastructure and the readout
+- [x] 11. Add the infrastructure and the readout
   - [x] 11.1 Add `ceap-<stage>-taxi-load` to the data stack, and the Glue
     state rule and dev-only `POST /test/webhook` to the control stack
   - [x] 11.2 CDK assertion tests and `cdk-nag`
-  - [ ] 11.3 Add time to fix and `closed_by` counts to `internal/readout`,
-    with unit tests (not done: stopped at the 50-minute limit)
+  - [x] 11.3 Add time to fix and `closed_by` counts to `internal/readout`,
+    with unit tests, and the `time_to_fix` measure in the outcomes job
   - _Requirements: 7.1, 7.2, 8.6_
 
 - [ ] 12. Final checkpoint

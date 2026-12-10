@@ -83,6 +83,7 @@ export const OUTCOMES_COLUMNS: Column[] = [
   ['final', 'boolean', true],
   ['replayed', 'boolean', true],
   ['closed_by', 'string', false],
+  ['time_to_fix_hours', 'double', false],
   ['window_end', 'date', true],
   ['measured_at', 'timestamp', true],
   ['amount', 'double', false],
