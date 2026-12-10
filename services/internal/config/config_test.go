@@ -141,3 +141,23 @@ func TestLoadArbiterConfig(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestLoadExecutorConfig(t *testing.T) {
+	env := makeFullEnv()
+	env["CEAP_ACTIONS_STREAM"], env["CEAP_RESULTS_STREAM"], env["CEAP_ARTIFACTS_BUCKET"] = "ceap-dev-actions", "ceap-dev-results", "ceap-dev-artifacts"
+	got, err := LoadExecutorConfig(makeGetenv(env))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Config{
+		Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", ArtifactsBucket: "ceap-dev-artifacts",
+		ActionsStream: "ceap-dev-actions", ResultsStream: "ceap-dev-results",
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Fatalf("config (-want +got):\n%s", diff)
+	}
+	delete(env, "CEAP_RESULTS_STREAM")
+	if _, err := LoadExecutorConfig(makeGetenv(env)); err == nil || !strings.Contains(err.Error(), "CEAP_RESULTS_STREAM") {
+		t.Fatalf("err = %v", err)
+	}
+}

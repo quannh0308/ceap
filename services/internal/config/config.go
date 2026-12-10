@@ -103,3 +103,19 @@ func LoadArbiterConfig(getenv func(string) string) (Config, error) {
 		ArtifactsBucket: values["CEAP_ARTIFACTS_BUCKET"],
 	}, nil
 }
+
+func LoadExecutorConfig(getenv func(string) string) (Config, error) {
+	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_ARTIFACTS_BUCKET",
+		"CEAP_ACTIONS_STREAM", "CEAP_RESULTS_STREAM")
+	if err != nil {
+		return Config{}, err
+	}
+	return Config{
+		Stage:           values["CEAP_STAGE"],
+		TableName:       values["CEAP_TABLE_NAME"],
+		BusName:         values["CEAP_BUS_NAME"],
+		ArtifactsBucket: values["CEAP_ARTIFACTS_BUCKET"],
+		ActionsStream:   values["CEAP_ACTIONS_STREAM"],
+		ResultsStream:   values["CEAP_RESULTS_STREAM"],
+	}, nil
+}

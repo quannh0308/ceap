@@ -116,7 +116,7 @@ func TestWriteProposalsKeepsTheConfidence(t *testing.T) {
 	if err := NewProposalWriter(fake, "s", noSleep).WriteProposals(context.Background(), testRun, props, chosenAt); err != nil {
 		t.Fatal(err)
 	}
-	var got actionRecord
+	var got ActionRecord
 	if err := json.Unmarshal(fake.batches[0][0].Data, &got); err != nil {
 		t.Fatal(err)
 	}
@@ -135,11 +135,21 @@ func TestWriteProposalsOfALiveRunMarksThemSkipped(t *testing.T) {
 	if err := NewProposalWriter(fake, "s", noSleep).WriteProposals(context.Background(), live, manyProposals(1), chosenAt); err != nil {
 		t.Fatal(err)
 	}
-	var got actionRecord
+	var got ActionRecord
 	if err := json.Unmarshal(fake.batches[0][0].Data, &got); err != nil {
 		t.Fatal(err)
 	}
 	if got.DryRun || got.Status != StatusSkipped {
 		t.Fatalf("record %+v", got)
+	}
+}
+
+func TestSendRecordsRejectsARecordItCannotEncode(t *testing.T) {
+	err := NewProposalWriter(&fakeFirehose{}, "s", noSleep).SendRecords(context.Background(), []any{make(chan int)})
+	if err == nil {
+		t.Fatal("a channel cannot be encoded")
+	}
+	if got := FormatTimestamp(chosenAt); got != chosenAt.UTC().Format("2006-01-02T15:04:05.000Z") {
+		t.Fatalf("timestamp %s", got)
 	}
 }

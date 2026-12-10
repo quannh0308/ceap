@@ -31,6 +31,8 @@ build-lambdas:
 		-o build/proposer/bootstrap ./cmd/proposer
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/arbiter/bootstrap ./cmd/arbiter
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/executor/bootstrap ./cmd/executor
 
 generate:
 	cd services/internal/api/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml

@@ -136,7 +136,7 @@ func (s *Runs) isRunActive(ctx context.Context, programID, runID string) (bool, 
 	return status != nil && IsActive(status.Value), nil
 }
 
-func (s *Runs) HasApprovedRun(ctx context.Context, programID string, version int) (bool, error) {
+func (s *Runs) FindApproval(ctx context.Context, programID string, version int) (Run, bool, error) {
 	in := &dynamodb.QueryInput{
 		TableName:                aws.String(s.table),
 		KeyConditionExpression:   aws.String("pk = :pk AND begins_with(sk, :run)"),
@@ -151,13 +151,14 @@ func (s *Runs) HasApprovedRun(ctx context.Context, programID string, version int
 	for {
 		out, err := s.client.Query(ctx, in)
 		if err != nil {
-			return false, fmt.Errorf("find an approved run of %s version %d: %w", programID, version, err)
+			return Run{}, false, fmt.Errorf("find an approved run of %s version %d: %w", programID, version, err)
 		}
 		if len(out.Items) > 0 {
-			return true, nil
+			r, err := convertRunItem(out.Items[0])
+			return r, err == nil, err
 		}
 		if len(out.LastEvaluatedKey) == 0 {
-			return false, nil
+			return Run{}, false, nil
 		}
 		in.ExclusiveStartKey = out.LastEvaluatedKey
 	}

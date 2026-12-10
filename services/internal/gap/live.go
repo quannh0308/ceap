@@ -16,10 +16,11 @@ func StartLiveRun(ctx context.Context, deps Deps, req PreviewRequest) (store.Run
 	if err != nil {
 		return store.Run{}, err
 	}
-	approved, err := deps.Runs.HasApprovedRun(ctx, r.ProgramID, r.ProgramVersion)
+	approval, approved, err := deps.Runs.FindApproval(ctx, r.ProgramID, r.ProgramVersion)
 	if err != nil {
 		return store.Run{}, err
 	}
+	r.ApprovedBy, r.ApprovedAt = approval.ApprovedBy, approval.ApprovedAt
 	if !approved {
 		r.Status = store.StatusAwaitingApproval
 	}

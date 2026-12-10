@@ -68,7 +68,9 @@ func (f *fakeRuns) ClaimRun(_ context.Context, r store.Run) error {
 
 func (f *fakeRuns) GetRun(context.Context, string) (store.Run, error) { return store.Run{}, nil }
 
-func (f *fakeRuns) HasApprovedRun(context.Context, string, int) (bool, error) { return false, nil }
+func (f *fakeRuns) FindApproval(context.Context, string, int) (store.Run, bool, error) {
+	return store.Run{}, false, nil
+}
 
 func (f *fakeRuns) ApproveRun(context.Context, string, string, time.Time) (store.Run, error) {
 	return store.Run{}, nil

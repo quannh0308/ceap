@@ -31,7 +31,9 @@ func (m *memRuns) ClaimRun(_ context.Context, r store.Run) error {
 	return nil
 }
 
-func (m *memRuns) HasApprovedRun(context.Context, string, int) (bool, error) { return m.approved, nil }
+func (m *memRuns) FindApproval(context.Context, string, int) (store.Run, bool, error) {
+	return store.Run{ApprovedBy: "user-sub", ApprovedAt: fixedNow}, m.approved, nil
+}
 
 func (m *memRuns) ApproveRun(_ context.Context, id, by string, at time.Time) (store.Run, error) {
 	r, ok := m.runs[id]
