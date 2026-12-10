@@ -1,0 +1,94 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log"
+	"log/slog"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
+
+	"github.com/quannh0308/ceap/services/internal/api"
+	"github.com/quannh0308/ceap/services/internal/arbiter"
+	"github.com/quannh0308/ceap/services/internal/bus"
+	"github.com/quannh0308/ceap/services/internal/config"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/executor/hold"
+	"github.com/quannh0308/ceap/services/internal/gap"
+	"github.com/quannh0308/ceap/services/internal/model"
+	"github.com/quannh0308/ceap/services/internal/store"
+)
+
+type ObjectReader interface {
+	GetObject(ctx context.Context, in *s3.GetObjectInput, opts ...func(*s3.Options)) (*s3.GetObjectOutput, error)
+}
+
+type S3Artifacts struct {
+	Client ObjectReader
+	Bucket string
+}
+
+func (a *S3Artifacts) OpenArtifact(ctx context.Context, key string) (io.ReadCloser, error) {
+	out, err := a.Client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(a.Bucket), Key: aws.String(key)})
+	if err != nil {
+		return nil, fmt.Errorf("get s3://%s/%s: %w", a.Bucket, key, err)
+	}
+	return out.Body, nil
+}
+
+type LogMetrics struct{}
+
+func (LogMetrics) CountLoadFailure(ctx context.Context, name string) {
+	slog.ErrorContext(ctx, "ScorerLoadFailed", "model", name, "metric", "ScorerLoadFailed")
+}
+
+func buildChecker(awsCfg aws.Config, cfg config.Config) *Checker {
+	db := dynamodb.NewFromConfig(awsCfg)
+	executors := store.NewExecutors(db, cfg.TableName)
+	secrets := &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)}
+	actions := store.NewActions(db, cfg.TableName)
+	return &Checker{
+		Programs: store.NewPrograms(db, cfg.TableName), Approvals: store.NewRuns(db, cfg.TableName),
+		Champions: &ChampionCache{
+			Registry: model.NewRegistry(db, cfg.TableName), Loader: &S3Artifacts{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
+			Metrics: LogMetrics{}, Now: time.Now,
+		},
+		Budgets: arbiter.NewDynamoBudgets(db, cfg.TableName), Actions: actions,
+		Holds: hold.Deps{
+			Actions: actions, Results: store.NewResults(db, cfg.TableName),
+			Webhook: &hold.HTTPWebhook{Client: &http.Client{Timeout: ask.WebhookTimeout}, Now: time.Now},
+			Events:  bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
+			Target: func(ctx context.Context, programID string) (hold.Target, error) {
+				return hold.ReadTarget(ctx, executors, secrets, cfg.Stage, programID)
+			},
+			Sleep: dataset.SleepContext, Now: time.Now,
+		},
+		NewID: gap.NewRunID, Now: time.Now,
+	}
+}
+
+func main() {
+	ctx := context.Background()
+	cfg, err := config.LoadScorerConfig(os.Getenv)
+	if err != nil {
+		log.Fatalf("start scorer: %v", err)
+	}
+	awsCfg, err := awsconfig.LoadDefaultConfig(ctx)
+	if err != nil {
+		log.Fatalf("start scorer: %v", err)
+	}
+	handler := api.NewHandler(cfg, api.Deps{Checker: buildChecker(awsCfg, cfg)})
+	lambda.Start(httpadapter.NewV2(handler).ProxyWithContext)
+}

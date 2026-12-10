@@ -66,9 +66,17 @@ type Checker struct {
     Programs program.Reader
 }
 
-func (c *Checker) checkPayment(ctx context.Context, programID string, p Payment) (Decision, error)
-func buildFraudFeatures(p Payment) map[string]float64
+func (c *Checker) CheckPayment(ctx context.Context, programID string, p gen.Payment) (gen.CheckDecision, error)
+func buildFraudFeatures(p gen.Payment) map[string]float64
 ```
+
+`CheckPayment` implements `api.PaymentChecker`; `cmd/scorer` serves the
+shared `api.NewHandler` with only `Deps.Checker` set, and `cmd/api`
+answers the route with 404. The ensemble file is
+`models/<name>/<version>/trees.json` in the artifacts bucket. The online
+subject and the holdout key is the request `transactionId`, assigned with
+`chooser.AssignArm` like the batch path. "Approved" means the program has
+a live run with `approvedBy` (`store.Runs.HasApprovedRun`).
 
 ### Route `POST /programs/{id}/check`
 

@@ -41,6 +41,8 @@ build-lambdas:
 		-o build/executor/bootstrap ./cmd/executor
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/mcp/bootstrap ./cmd/mcp
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/scorer/bootstrap ./cmd/scorer
 
 mcp-local: stage-check
 	cd services && $(RUN) go build -trimpath -o build/ceap-mcp ./cmd/mcp
