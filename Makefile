@@ -8,6 +8,7 @@ RAW_DIR := data/raw
 STAGE ?=
 SCENARIO ?=
 SMOKE_TEST_ask := TestLiveRunOfReviewRequestAsksAndCapturesAnAnswer
+SMOKE_TEST_readout := TestReadoutOfCatalogFillAndReviewRequest
 SMOKE_RUN = $(if $(SCENARIO),-run '^$(SMOKE_TEST_$(SCENARIO))$$',)
 STAGE_RULE := ^[a-z][a-z0-9]{1,7}$$
 VERSION ?= $(shell git rev-parse --short HEAD)
