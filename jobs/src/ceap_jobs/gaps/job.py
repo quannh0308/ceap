@@ -24,6 +24,8 @@ RUN_ID = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
 PROGRAM_ID = re.compile(r"^[a-z][a-z0-9-]{2,39}$")
 GAP_COLUMNS = ["gap_id", "subject", "field", "detail", "eligible", "excluded_reason"]
 SCORE_COLUMNS = ["score", "model_version"]
+ONLINE_VIEW = "online_decisions"
+ONLINE_RUN_PREFIX = "online-"
 
 
 class GapError(Exception):
@@ -32,8 +34,22 @@ class GapError(Exception):
         self.code = code
 
 
-def render_gap_sql(sql: str, snapshot_view: str, run_day: date) -> str:
-    return sql.replace("{{dataset}}", snapshot_view).replace("{{run_day}}", run_day.isoformat())
+def render_gap_sql(
+    sql: str, snapshot_view: str, run_day: date, decisions_view: str = ONLINE_VIEW
+) -> str:
+    out = sql.replace("{{dataset}}", snapshot_view).replace("{{run_day}}", run_day.isoformat())
+    return out.replace("{{online_decisions}}", decisions_view)
+
+
+def publish_online_decisions(spark: SparkSession, table: str, program: str) -> str:
+    rows = spark.createDataFrame([], "subject string")
+    if spark.catalog.tableExists(table) and "run_id" in spark.table(table).columns:
+        online = spark.table(table).where(
+            (sf.col("program") == program) & sf.col("run_id").startswith(ONLINE_RUN_PREFIX)
+        )
+        rows = online.select(sf.col("subject").cast("string").alias("subject"))
+    rows.createOrReplaceTempView(ONLINE_VIEW)
+    return ONLINE_VIEW
 
 
 def snapshot_dataset(spark: SparkSession, dataset: str, version: int, run_day: date) -> str:
@@ -290,11 +306,13 @@ def find_eligible_gaps(
 ) -> DataFrame:
     source = f"{args.catalog}.{NAMESPACE}.ds_{stored.dataset}"
     view = snapshot_dataset(spark, source, args.dataset_version, args.run_day)
-    sql = render_gap_sql(stored.sql, view, args.run_day)
+    actions_table = f"{args.catalog}.{NAMESPACE}.actions"
+    decisions = publish_online_decisions(spark, actions_table, args.program)
+    sql = render_gap_sql(stored.sql, view, args.run_day, decisions)
     gaps = find_gaps(spark, sql, args.program, stored.exclude)
     actions = None
     if stored.cooldown_days > 0:
-        actions = read_actions(spark, f"{args.catalog}.{NAMESPACE}.actions", args.program)
+        actions = read_actions(spark, actions_table, args.program)
     eligible = apply_eligibility(gaps, stored.exclude, stored.cooldown_days, actions, args.run_day)
     return attach_scores(eligible, read_scores(spark, args.catalog, args.program))
 

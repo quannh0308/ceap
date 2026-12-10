@@ -90,7 +90,7 @@ func TestProposeActionsPicksTheHighestValue(t *testing.T) {
 
 func TestProposeActionsRecordsWhyNothingWasChosen(t *testing.T) {
 	expensive, response := 0.5, 0.2
-	spec := buildSpec("ask", "ask", "hold")
+	spec := buildSpec("ask", "ask", "ticket")
 	spec.Actions[0].Channel, spec.Actions[1].Channel = "sms", "email"
 	spec.Actions[1].Cost, spec.Actions[1].ExpectedResponse = &expensive, &response
 	got, err := ProposeActions(context.Background(), testRun, spec, buildGaps("a"), nil, allEnabled)
@@ -206,12 +206,29 @@ func TestConnectedEnablesKinds(t *testing.T) {
 		{program.Action{Kind: "auto_fill"}, true, ""},
 		{program.Action{Kind: "ask", Channel: "email"}, true, ""},
 		{program.Action{Kind: "ask", Channel: "sms"}, false, ReasonNoChannel},
-		{program.Action{Kind: "hold"}, false, NoteNoExecutor},
+		{program.Action{Kind: "hold"}, true, ""},
+		{program.Action{Kind: "ticket"}, false, NoteNoExecutor},
 	}
 	for _, c := range cases {
 		ok, reason := allEnabled.CheckEnabled(c.action)
 		if ok != c.ok || reason != c.reason {
 			t.Fatalf("%+v: got %v %q", c.action, ok, reason)
 		}
+	}
+}
+
+func TestHoldAppliesOnlyAtOrAboveTheMinScore(t *testing.T) {
+	minScore, high, low := 0.8, 0.9, 0.5
+	a := program.Action{Kind: "hold", MinScore: &minScore}
+	above := buildOption(Gap{GapID: "a", Score: &high}, a, Estimate{}, false, allEnabled)
+	if !above.Available || above.PSuccess != high {
+		t.Fatalf("above %+v", above)
+	}
+	below := buildOption(Gap{GapID: "b", Score: &low}, a, Estimate{}, false, allEnabled)
+	if below.Available || below.Reason != ReasonBelowScore {
+		t.Fatalf("below %+v", below)
+	}
+	if none := buildOption(Gap{GapID: "c"}, a, Estimate{}, false, allEnabled); none.Available {
+		t.Fatalf("no score %+v", none)
 	}
 }
