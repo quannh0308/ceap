@@ -78,10 +78,11 @@ commit with its tests.
     state rule and dev-only `POST /test/webhook` to the control stack
   - [x] 11.2 CDK assertion tests and `cdk-nag`
   - [ ] 11.3 Add time to fix and `closed_by` counts to `internal/readout`,
-    with unit tests
+    with unit tests (not done: stopped at the 50-minute limit)
   - _Requirements: 7.1, 7.2, 8.6_
 
-- [ ] 12. Final checkpoint
+- [ ] 12. Final checkpoint (open: the Route executor dispatch in
+  `cmd/executor` and the smoke scenarios are not written yet)
   - [ ] 12.1 `make check` green with coverage at or above 80%
   - [ ] 12.2 Add the fix and route scenarios to `make smoke STAGE=dev` and
     run them
