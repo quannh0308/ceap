@@ -25,9 +25,9 @@ with the Gate A smoke scenario for catalog fill and review request.
     fake budget and executor stores
   - _Requirements: 1.3, 1.4, 1.5, 7.3_
 
-- [ ] 3. Add the `outcomes` table and the schema changes
-  - [ ] 3.1 Add `outcomes` to the data stack and `arm` to `actions`
-  - [ ] 3.2 CDK assertion tests for the table schemas and partitions
+- [x] 3. Add the `outcomes` table and the schema changes
+  - [x] 3.1 Add `outcomes` to the data stack and `arm` to `actions`
+  - [x] 3.2 CDK assertion tests for the table schemas and partitions
   - _Requirements: 2.1, 7.1_
 
 - [ ] 4. Checkpoint: make check green

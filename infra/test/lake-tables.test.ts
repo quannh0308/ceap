@@ -1,6 +1,6 @@
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { ACTIONS_COLUMNS, GAPS_COLUMNS, RESULTS_COLUMNS } from '../lib/lake-tables';
+import { ACTIONS_COLUMNS, GAPS_COLUMNS, OUTCOMES_COLUMNS, RESULTS_COLUMNS } from '../lib/lake-tables';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
 
 const template = Template.fromStack(buildStacks(new App()).data);
@@ -14,6 +14,7 @@ test.each([
   ['gaps', GAPS_COLUMNS.length, [['program', 'identity'], ['run_day', 'identity']]],
   ['actions', ACTIONS_COLUMNS.length, [['program', 'identity'], ['chosen_at', 'day']]],
   ['results', RESULTS_COLUMNS.length, [['program', 'identity'], ['captured_at', 'day']]],
+  ['outcomes', OUTCOMES_COLUMNS.length, [['program', 'identity'], ['run_day', 'identity']]],
 ])('the %s table is Iceberg in the ceap namespace with its partitions', (name, width, parts) => {
   const props = findTable(name) as {
     Namespace: string;
@@ -42,6 +43,21 @@ test('the actions table holds the expected value parts and the person key, empty
     ['ev', 'double', false],
     ['person_key', 'string', false],
   ]);
+});
+
+test('the actions table keeps the arm, empty on dry-run rows', () => {
+  expect(ACTIONS_COLUMNS.at(-1)).toEqual(['arm', 'string', false]);
+});
+
+test('a replayed answer names only its gap, so the results action id is optional', () => {
+  expect(RESULTS_COLUMNS.find(([name]) => name === 'action_id')).toEqual(['action_id', 'string', false]);
+});
+
+test('the outcomes table holds one measured row per run and gap', () => {
+  const names = OUTCOMES_COLUMNS.map(([name, type, required]) => `${name}:${type}:${required}`);
+  expect(names).toEqual(
+    expect.arrayContaining(['arm:string:true', 'success:boolean:true', 'final:boolean:true', 'replayed:boolean:true', 'closed_by:string:false', 'window_end:date:true']),
+  );
 });
 
 test('an answer row has no confidence, so the results confidence is optional', () => {
