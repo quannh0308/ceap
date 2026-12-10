@@ -126,16 +126,13 @@ def run_template(
     return counts
 
 
-@pytest.mark.parametrize(
-    ("run_day", "discontinued"),
-    [(date(2011, 3, 1), 0), (date(2026, 12, 9), KNOWN["catalog-fill"])],
-)
-def test_catalog_fill_template_runs_on_spark(
-    spark: SparkSession, datasets: dict[str, str], run_day: date, discontinued: int
+@pytest.mark.parametrize("run_day", [date(2011, 3, 1), date(2026, 12, 9)])
+def test_catalog_fill_template_judges_discontinued_by_the_latest_sale_not_the_run_day(
+    spark: SparkSession, datasets: dict[str, str], run_day: date
 ) -> None:
     got = run_template(spark, datasets, "catalog-fill", run_day)
     want = KNOWN["catalog-fill"]
-    assert got == {"gaps": want, "subjects": want, "discontinued": discontinued}
+    assert got == {"gaps": want, "subjects": want, "discontinued": 0}
 
 
 def count_review_flags(run_day: date) -> tuple[int, int]:
