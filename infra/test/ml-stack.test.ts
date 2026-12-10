@@ -54,8 +54,12 @@ test('training runs weekly per ranked program and scoring runs daily', () => {
 
 test('the ranked programs come from the program folders', () => {
   const ranked = listRankedPrograms();
-  expect(ranked.map((p) => [p.program, p.model, p.budgetPerDay, p.minLift])).toEqual([['review-request', 'response-propensity', 20, 0.02]]);
-  expect(ranked[0].featuresSql).toContain('order_id AS subject');
+  expect(ranked.map((p) => [p.program, p.model, p.budgetPerDay, p.minLift])).toEqual([
+    ['fraud-check', 'fraud-risk', 20, 0.02],
+    ['review-request', 'response-propensity', 20, 0.02],
+  ]);
+  expect(ranked[0].dataset).toBe('paysim');
+  expect(ranked[1].featuresSql).toContain('order_id AS subject');
 });
 
 test('a program without a rank block is not ranked', () => {
