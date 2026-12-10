@@ -54,11 +54,11 @@ pre {
 
 .app {
   min-height: 100vh;
-  min-width: 1024px;
 }
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-5);
   padding: var(--space-3) var(--space-6);
@@ -145,6 +145,31 @@ pre {
   border-radius: var(--radius-md);
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.step:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-info-text);
+}
+
+.step:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.next-step {
+  margin-top: var(--space-5);
+}
+
+.next-step .button {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .step-number {
@@ -628,5 +653,22 @@ details summary {
 
   .editors {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stepper {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  .topbar {
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
   }
 }

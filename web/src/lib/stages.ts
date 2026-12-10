@@ -16,3 +16,19 @@ export function findStage(path: string): number | null {
   const rule = RULES.find(([pattern]) => pattern.test(path));
   return rule ? rule[1] : null;
 }
+
+function readProgramId(path: string): string | null {
+  const match = /^\/programs\/([^/]+)\/(preview|actions|results)/.exec(path);
+  return match ? match[1] : null;
+}
+
+const PROGRAM_PAGES: Record<number, string> = { 5: 'preview', 6: 'actions', 7: 'results', 8: 'results' };
+
+export function buildStageLink(stage: number, path: string): string {
+  if (stage === 1) return '/';
+  if (stage === 2) return '/datasets/new';
+  if (stage === 3) return '/datasets';
+  const programId = readProgramId(path);
+  if (stage === 4 || programId === null) return '/programs';
+  return `/programs/${programId}/${PROGRAM_PAGES[stage]}`;
+}
