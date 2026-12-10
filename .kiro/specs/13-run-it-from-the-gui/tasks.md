@@ -97,15 +97,16 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
     `approvedVia` (from `api.ReadActingVia`) on the run item
   - _Requirements: 8.1, 8.2, 8.3, 8.4_
 
-- [ ] 11a. Add demo mode and the GUI guide
+- [x] 11a. Add demo mode and the GUI guide
   - [x] 11a.1 Add `make web-demo`: Vite dev server on 127.0.0.1:5173 with
     `msw` browser handlers backed by the committed fixtures; a "Demo data"
     banner; handlers excluded from the production build, with a test
     (`make build-web` fails if `web/dist` holds the mock handlers; the
     worker file lives in `web/demo-public/`, used only in demo mode)
-  - [ ] 11a.2 Add Playwright tests that walk all 8 stages in demo mode, run
-    them in `make check`
-  - [ ] 11a.3 Add `make web-screenshots` and `docs/06-gui-guide.md` with one
+  - [x] 11a.2 Add Playwright tests that walk all 8 stages in demo mode, run
+    them in `make check` (`make test-e2e`; set `CEAP_CHROMIUM_PATH` when
+    the Playwright browser download is blocked)
+  - [x] 11a.3 Add `make web-screenshots` and `docs/06-gui-guide.md` with one
     section and screenshot per stage, plus a test that every stage has its
     screenshot
   _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 10.6_
