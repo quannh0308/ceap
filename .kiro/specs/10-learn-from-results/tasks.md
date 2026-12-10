@@ -75,11 +75,11 @@ with its tests.
 
 - [ ] 9. Checkpoint: make check green
 
-- [ ] 10. Score gaps in batch
-  - [ ] 10.1 Add `score_gaps` in `ceap_jobs.score` writing `scores_<program>`
-  - [ ] 10.2 Add the daily schedule in the ml stack
-  - [ ] 10.3 Attach `score` and `model_version` to gap rows in the gaps job
-  - [ ] 10.4 Unit tests for scoring and for gaps with and without scores
+- [x] 10. Score gaps in batch
+  - [x] 10.1 Add `score_gaps` in `ceap_jobs.score` writing `scores_<program>`
+  - [x] 10.2 Add the daily schedule in the ml stack
+  - [x] 10.3 Attach `score` and `model_version` to gap rows in the gaps job
+  - [x] 10.4 Unit tests for scoring and for gaps with and without scores
   - _Requirements: 6.1, 6.2_
 
 - [ ] 11. Use scores in the chooser and the readout

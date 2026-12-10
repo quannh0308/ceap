@@ -113,7 +113,14 @@ def decide_promotion(metrics: Metrics, min_lift: float) -> Decision: ...
 ### `jobs/src/ceap_jobs/score`
 
 ```python
-def score_gaps(spark: SparkSession, program: ProgramSpec, champion: ChampionRef, run_day: date) -> DataFrame: ...
+def score_gaps(spark: SparkSession, program: FeatureProgram, champion: ChampionRef, run_day: date, scorer: Scorer) -> DataFrame: ...
+```
+
+The production `Scorer` loads the SageMaker `model.tar.gz` with `xgboost`,
+which the Glue job installs through `--additional-python-modules`. The
+daily schedule passes the ranked programs as `--programs_json`.
+
+```python
 ```
 
 ### `services/internal/chooser` and `services/internal/readout`
