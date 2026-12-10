@@ -161,7 +161,7 @@ type AskChannel struct {
 
 // AskChannelRequest defines model for AskChannelRequest.
 type AskChannelRequest struct {
-	// Body The message template; Go text/template with .Subject, .Field, .Detail, .AnswerURL and .OptOutURL
+	// Body The message template; Go text/template with .Subject, .Field, .Program, .AnswerURL and .OptOutURL
 	Body     *string        `json:"body,omitempty"`
 	Contacts *ContactSource `json:"contacts,omitempty"`
 
