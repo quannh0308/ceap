@@ -27,6 +27,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
+	"github.com/quannh0308/ceap/services/internal/result"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -67,6 +68,9 @@ func buildHoldDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) ho
 		Target: func(ctx context.Context, programID string) (hold.Target, error) {
 			return hold.ReadTarget(ctx, executors, secrets, cfg.Stage, programID)
 		},
+		OnTimeout: func(ctx context.Context, programID string) (string, error) {
+			return hold.ReadOnTimeout(ctx, store.NewPrograms(db, cfg.TableName), programID)
+		},
 		Sleep: dataset.SleepContext, Now: time.Now,
 	}
 }
@@ -90,6 +94,7 @@ func main() {
 		chooser.NewProposalWriter(fh, cfg.ActionsStream, dataset.SleepContext),
 		bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 	)
+	holdDeps := buildHoldDeps(awsCfg, cfg, db)
 	deps := executeDeps{
 		runs:      store.NewRuns(db, cfg.TableName),
 		programs:  store.NewPrograms(db, cfg.TableName),
@@ -97,8 +102,13 @@ func main() {
 		writer:    writer,
 		executors: store.NewExecutors(db, cfg.TableName),
 		ask:       buildAskDeps(ctx, awsCfg, cfg, db, writer),
-		hold:      buildHoldDeps(awsCfg, cfg, db),
-		now:       time.Now,
+		hold:      holdDeps,
+		results: result.Deps{
+			Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName), Holds: holdDeps,
+			Rows:   chooser.NewProposalWriter(fh, cfg.ResultsStream, dataset.SleepContext),
+			Events: bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName), Now: time.Now,
+		},
+		now: time.Now,
 	}
 	lambda.Start(newHandler(deps))
 }
