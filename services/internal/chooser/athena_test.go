@@ -145,3 +145,17 @@ func TestGapQueryErrors(t *testing.T) {
 		t.Fatalf("cancelled: %v", err)
 	}
 }
+
+func TestQueryRowsReturnsRowsWithoutTheHeader(t *testing.T) {
+	fake := &fakeAthena{pages: [][][]string{{{"h1", "h2"}, {"a", "1"}}}}
+	got, err := NewAthenaGapReader(fake, "w", "c", noSleep).QueryRows(context.Background(), "SELECT 1", []string{"'x'"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([][]string{{"a", "1"}}, got); diff != "" {
+		t.Fatalf("rows (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]string{"'x'"}, fake.starts[0].ExecutionParameters); diff != "" {
+		t.Fatalf("params (-want +got):\n%s", diff)
+	}
+}

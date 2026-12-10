@@ -82,12 +82,13 @@ type MaskedCheck struct {
 }
 
 type Estimator struct {
-    q       Querier
-    schemas dataset.Repository
+    q        Querier
+    profiles dataset.ProfileReader
+    catalog  string
 }
 
 func (e Estimator) EstimateGaps(ctx context.Context, run chooser.RunRef, a program.Action, gaps []chooser.Gap) (map[string]chooser.Estimate, error)
-func lookupCandidates(ctx context.Context, q Querier, run chooser.RunRef, field string, subjects []string) (map[string]Candidate, error)
+func (e *Estimator) lookupCandidates(ctx context.Context, run chooser.RunRef, field string) (map[string]Candidate, error)
 func ScoreCandidate(c Candidate) float64
 func NormalizeValue(v string) string
 func CheckMasked(ctx context.Context, q Querier, run chooser.RunRef, field string, minConfidence float64) (MaskedCheck, error)
@@ -115,8 +116,12 @@ GROUP BY subject, norm
 ```
 
 Go then picks the top `norm` per subject, with ties broken by sort order.
-The subject filter joins `ceap.gaps` on `run_id` instead of a long `IN`
-list.
+The subject filter is a subquery on `ceap.gaps` by `run_id` and `field`
+instead of a long literal `IN` list. Subject and field are cast to
+`varchar`, so the subject matches the string subject of `ceap.gaps`. The
+field must be a column of the profile of the run's dataset version.
+`chooser.RunRef` gains `DatasetID`, `SubjectColumn` and `DatasetVersion`
+for this.
 
 `CheckMasked` ranks present rows of subjects with 2 or more candidate rows
 by `xxhash64` of a seed (program, field, run day) and the row's columns,

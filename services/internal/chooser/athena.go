@@ -111,6 +111,11 @@ func (r *AthenaGapReader) readGaps(ctx context.Context, run RunRef, query string
 	return gaps, scanned, nil
 }
 
+func (r *AthenaGapReader) QueryRows(ctx context.Context, sql string, params []string) ([][]string, error) {
+	rows, _, err := r.runQuery(ctx, sql, params)
+	return rows, err
+}
+
 func (r *AthenaGapReader) runQuery(ctx context.Context, sql string, params []string) (rows [][]string, scanned int64, err error) {
 	start, err := r.client.StartQueryExecution(ctx, &athena.StartQueryExecutionInput{
 		QueryString: aws.String(sql), WorkGroup: aws.String(r.workgroup), ExecutionParameters: params,
