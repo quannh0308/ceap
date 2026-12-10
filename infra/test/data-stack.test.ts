@@ -43,3 +43,32 @@ test('passes cdk-nag AwsSolutions', () => {
   buildStacks(app);
   expectNagClean(app);
 });
+
+test('each Firehose role gets table-level Lake Formation access to its own table, and its stream waits for the grant', () => {
+  for (const table of ['actions', 'results']) {
+    const grants = template.findResources('AWS::LakeFormation::PrincipalPermissions', {
+      Properties: {
+        Permissions: ['SELECT', 'DESCRIBE', 'INSERT', 'ALTER'],
+        Resource: { Table: { CatalogId: Match.stringLikeRegexp(':s3tablescatalog/ceap-test-tables$'), DatabaseName: 'ceap', Name: table } },
+      },
+    });
+    const [grantId] = Object.keys(grants);
+    expect(grantId).toBeDefined();
+    const streams = template.findResources('AWS::KinesisFirehose::DeliveryStream', {
+      Properties: { DeliveryStreamName: `ceap-test-${table}` },
+    });
+    const [stream] = Object.values(streams);
+    expect(stream.DependsOn).toContain(grantId);
+  }
+});
+
+test('the Glue job role can create tables in the ceap database and read and write every table in it', () => {
+  template.hasResourceProperties('AWS::LakeFormation::PrincipalPermissions', {
+    Permissions: ['CREATE_TABLE', 'DESCRIBE', 'ALTER'],
+    Resource: { Database: { CatalogId: Match.anyValue(), Name: 'ceap' } },
+  });
+  template.hasResourceProperties('AWS::LakeFormation::PrincipalPermissions', {
+    Permissions: ['SELECT', 'DESCRIBE', 'INSERT', 'DELETE', 'ALTER'],
+    Resource: { Table: { CatalogId: Match.anyValue(), DatabaseName: 'ceap', TableWildcard: {} } },
+  });
+});

@@ -6,6 +6,7 @@ import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import { Construct } from 'constructs';
 import { pickRemovalPolicy } from './foundation-stack';
 import { IngestJobs, TABLE_CATALOG } from './ingest-jobs';
+import { JOB_DATABASE_PERMISSIONS, JOB_TABLE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
 import { LakeTables } from './lake-tables';
 import { OutcomeSchedules } from './outcome-schedules';
 import { StageConfig } from './stage-config';
@@ -52,6 +53,9 @@ export class DataStack extends Stack {
       tableBucketArn: this.tableBucketArn,
       tableBucketName,
     });
+    const jobGrant = { config, tableBucketName, database: NAMESPACE, roleArn: this.jobs.role.roleArn };
+    grantDatabase(this, 'JobDatabaseGrant', { ...jobGrant, permissions: JOB_DATABASE_PERMISSIONS }).addResourceDependency(namespace);
+    grantTables(this, 'JobTablesGrant', { ...jobGrant, permissions: JOB_TABLE_PERMISSIONS }).addResourceDependency(namespace);
     this.lake = new LakeTables(this, 'Lake', { config, key, artifacts, tableBucketArn: this.tableBucketArn, tableBucketName, namespace });
     new OutcomeSchedules(this, 'OutcomeSchedules', {
       config,
