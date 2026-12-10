@@ -68,6 +68,17 @@ func (m *memBudgets) Preempt(_ context.Context, day string, keys []BudgetKey, a 
 	return true, nil
 }
 
+func (m *memBudgets) Release(_ context.Context, day string, keys []BudgetKey) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, k := range keys {
+		if m.used[k.PK+day] > 0 {
+			m.used[k.PK+day]--
+		}
+	}
+	return m.err
+}
+
 func (m *memBudgets) Defer(_ context.Context, a store.Action) (Outcome, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -120,15 +120,19 @@ inserts gap fields as plain strings and never evaluates them.
 
 ```go
 type BudgetStore interface {
-    Reserve(ctx context.Context, day string, keys []BudgetKey) (ok bool, full string, err error)
+    Reserve(ctx context.Context, r Reservation) (Outcome, error)
+    Defer(ctx context.Context, a store.Action) (Outcome, error)
+    Preempt(ctx context.Context, day string, keys []BudgetKey, a store.Action) (bool, error)
     Release(ctx context.Context, day string, keys []BudgetKey) error
 }
 
-func rerunKeys(p program.Program) []BudgetKey
+func RerunKeys(spec program.Spec) []BudgetKey
 ```
 
 `Release` is new: an `ADD used :-1` update with condition `used > :zero`.
 Fix reserves both rerun keys; result capture releases only the running key.
+A program may set lower caps, never higher ones: the caps are shared by all
+programs. A fix deferred on a full key carries the reason `rerun_budget_full`.
 
 ### `services/internal/result`
 

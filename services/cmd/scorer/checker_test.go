@@ -79,6 +79,8 @@ func (f *fakeState) Defer(_ context.Context, a store.Action) (arbiter.Outcome, e
 	return arbiter.Outcome{OK: true}, nil
 }
 
+func (f *fakeState) Release(context.Context, string, []arbiter.BudgetKey) error { return nil }
+
 func (f *fakeState) Preempt(context.Context, string, []arbiter.BudgetKey, store.Action) (bool, error) {
 	return false, nil
 }

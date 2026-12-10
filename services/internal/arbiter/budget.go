@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"sort"
 	"time"
@@ -24,6 +25,14 @@ const (
 	keyPersonPerDay    = "asks_per_person_per_day"
 	keyOwnerPerDay     = "asks_per_owner_per_day"
 	sharedBudgetPrefix = "BUDGET#shared#person:"
+	KindFix            = "fix"
+	keyRerunsRunning   = "job_reruns_concurrent"
+	keyRerunsPerDay    = "job_reruns_per_day"
+	DefaultRerunsCap   = 2
+	DefaultRerunsDay   = 10
+	RerunsRunningPK    = "BUDGET#shared#" + keyRerunsRunning
+	RerunsPerDayPK     = "BUDGET#shared#" + keyRerunsPerDay
+	ReasonRerunsFull   = "rerun_budget_full"
 )
 
 var (
@@ -55,6 +64,7 @@ type BudgetStore interface {
 	Reserve(ctx context.Context, r Reservation) (Outcome, error)
 	Defer(ctx context.Context, a store.Action) (Outcome, error)
 	Preempt(ctx context.Context, day string, keys []BudgetKey, a store.Action) (bool, error)
+	Release(ctx context.Context, day string, keys []BudgetKey) error
 }
 
 type Pending struct {
@@ -83,9 +93,20 @@ func holdKey(spec program.Spec) BudgetKey {
 	return BudgetKey{PK: fmt.Sprintf("BUDGET#%s#holds", spec.Program), Cap: limit}
 }
 
+func RerunKeys(spec program.Spec) []BudgetKey {
+	running, _ := readCap(spec, keyRerunsRunning, DefaultRerunsCap)
+	perDay, _ := readCap(spec, keyRerunsPerDay, DefaultRerunsDay)
+	return []BudgetKey{{PK: RerunsRunningPK, Cap: min(running, DefaultRerunsCap)}, {PK: RerunsPerDayPK, Cap: min(perDay, DefaultRerunsDay)}}
+}
+
+func RunningRerunKey() BudgetKey { return BudgetKey{PK: RerunsRunningPK, Cap: DefaultRerunsCap} }
+
 func budgetKeys(p *Pending) []BudgetKey {
-	if p.Action.Kind == KindHold {
+	switch p.Action.Kind {
+	case KindHold:
 		return []BudgetKey{holdKey(p.Spec)}
+	case KindFix:
+		return RerunKeys(p.Spec)
 	}
 	var keys []BudgetKey
 	person := p.Action.PersonKey
@@ -145,7 +166,7 @@ func markDropped(out []Decision, sent []Pending, actionID string) {
 }
 
 func admitAsk(ctx context.Context, s BudgetStore, day string, a Pending, sent []Pending) (Decision, *Pending, error) {
-	if a.Action.PersonKey == "" && a.Action.Kind != KindHold {
+	if a.Action.PersonKey == "" && a.Action.Kind != KindHold && a.Action.Kind != KindFix {
 		return Decision{}, nil, fmt.Errorf("arbitrate action %s: %w", a.Action.ActionID, errNoPersonKey)
 	}
 	r := Reservation{Day: day, Keys: budgetKeys(&a), Action: a.Action}
@@ -214,6 +235,10 @@ func reserveWithRetry(ctx context.Context, s BudgetStore, r Reservation) (Outcom
 func deferAction(ctx context.Context, s BudgetStore, a store.Action, full string) (Decision, error) {
 	deferred := a
 	deferred.Status, deferred.Reason = store.StatusDeferred, full
+	if full == RerunsRunningPK || full == RerunsPerDayPK {
+		slog.InfoContext(ctx, ReasonRerunsFull, "actionId", a.ActionID, "subject", a.Subject, "budget", full)
+		deferred.Reason = ReasonRerunsFull
+	}
 	out, err := s.Defer(ctx, deferred)
 	if err != nil {
 		return Decision{}, fmt.Errorf("defer action %s: %w: %w", a.ActionID, errUnknownStore, err)
