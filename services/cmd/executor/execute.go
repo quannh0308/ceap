@@ -10,6 +10,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/executor/fix"
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/result"
@@ -51,6 +52,7 @@ type executeDeps struct {
 	executors executorReader
 	ask       ask.Deps
 	hold      hold.Deps
+	fix       fix.Deps
 	results   result.Deps
 	now       func() time.Time
 }
@@ -63,6 +65,8 @@ func executeKind(ctx context.Context, deps executeDeps, in executeInput) (any, e
 		return executeAsks(ctx, deps, in)
 	case hold.Kind:
 		return executeHolds(ctx, deps, in)
+	case fix.Kind:
+		return executeFixes(ctx, deps, in)
 	}
 	return nil, fmt.Errorf("run %s kind %q: %w", in.RunID, in.Kind, ErrNoExecutor)
 }
@@ -143,4 +147,33 @@ func readMinConfidence(ctx context.Context, programs program.Store, run store.Ru
 		}
 	}
 	return autofill.DefaultMinConfidence, nil
+}
+
+func executeFixes(ctx context.Context, deps executeDeps, in executeInput) (fix.Summary, error) {
+	run, err := readLiveRun(ctx, deps.runs, in.RunID)
+	if err != nil {
+		return fix.Summary{}, err
+	}
+	spec, err := readProgramAction(ctx, deps.programs, run, fix.Kind)
+	if err != nil {
+		return fix.Summary{}, err
+	}
+	return fix.ExecuteFixes(ctx, deps.fix, run, spec)
+}
+
+func readProgramAction(ctx context.Context, programs program.Store, run store.Run, kind string) (program.Action, error) {
+	v, err := programs.GetProgramVersion(ctx, run.ProgramID, run.ProgramVersion)
+	if err != nil {
+		return program.Action{}, err
+	}
+	b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
+	if len(problems) > 0 {
+		return program.Action{}, fmt.Errorf("program %s version %d: %w", run.ProgramID, run.ProgramVersion, &program.ProblemsError{Problems: problems})
+	}
+	for i := range b.Spec.Actions {
+		if b.Spec.Actions[i].Kind == kind {
+			return b.Spec.Actions[i], nil
+		}
+	}
+	return program.Action{}, fmt.Errorf("program %s has no %s action: %w", run.ProgramID, kind, ErrNoExecutor)
 }

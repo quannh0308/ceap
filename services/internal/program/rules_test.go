@@ -20,8 +20,8 @@ func validBundle(t *testing.T) Bundle {
 }
 
 func TestHasExecutor(t *testing.T) {
-	if !HasExecutor("auto_fill") || !HasExecutor("ask") || !HasExecutor("hold") || HasExecutor("ticket") {
-		t.Fatal("ask, auto_fill and hold have an executor, ticket does not")
+	if !HasExecutor("auto_fill") || !HasExecutor("ask") || !HasExecutor("hold") || !HasExecutor("fix") || HasExecutor("ticket") {
+		t.Fatal("ask, auto_fill, fix and hold have an executor, ticket does not")
 	}
 	kinds := KindsWithExecutor()
 	kinds[0] = "changed"
