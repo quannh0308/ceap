@@ -6,14 +6,12 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"net/http"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/client"
 	"github.com/quannh0308/ceap/services/internal/client/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/program"
@@ -39,15 +37,12 @@ func runPreview(ctx context.Context, args []string) int {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
-	endpoint, tokens, err := openSession(ctx, f.stage)
-	if err == nil {
-		var api *client.API
-		if api, err = client.NewAPI(http.DefaultClient, endpoint.APIURL, tokens.IDToken); err == nil {
-			return previewProgram(ctx, api, f.args[0], f.day, dataset.SleepContext, os.Stdout, os.Stderr)
-		}
+	api, err := openAPI(ctx, f.stage)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
 	}
-	fmt.Fprintln(os.Stderr, err)
-	return 1
+	return previewProgram(ctx, api, f.args[0], f.day, dataset.SleepContext, os.Stdout, os.Stderr)
 }
 
 func previewProgram(ctx context.Context, api previewAPI, id, day string, sleep func(context.Context, time.Duration) error, stdout, stderr io.Writer) int {
@@ -111,6 +106,9 @@ func printPreview(w io.Writer, run gen.Run, v gen.ProgramVersion) {
 	}
 	for _, note := range slices.Sorted(maps.Keys(p.Notes)) {
 		line("note", fmt.Sprintf("%s proposals are %s", formatCount(p.Notes[note]), note))
+	}
+	if run.Autofill != nil {
+		fmt.Fprintln(w, formatAutofill(*run.Autofill))
 	}
 	line(fmt.Sprintf("holdout (%g%%)", spec.Spec.Holdout*100), fmt.Sprintf("%s %s, an estimate, no action", formatCount(p.HoldoutEstimate), unit))
 	line("estimated cost", fmt.Sprintf("$%.2f compute, %d paid API calls", p.Cost.Usd, p.Cost.PaidApiCalls))

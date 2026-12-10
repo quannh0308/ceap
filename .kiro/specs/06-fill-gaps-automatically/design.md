@@ -234,8 +234,9 @@ its id, otherwise the lock is taken over with the condition
 
 `ceap run <program>` starts a live run, prints `awaiting_approval` with the
 run id, or waits and prints the summary. `ceap approve <runId>` calls the
-approve route. Both print the line
-`auto_fill (>= 0.90)  44 fills, masked accuracy 0.99`.
+approve route, then waits and prints the summary. Both, and `ceap preview`,
+print the line `auto_fill (>= 0.90)  44 fills, masked accuracy 0.99`, where
+the accuracy is the correct fills over the fills of all masked fields.
 
 ## Data Models
 

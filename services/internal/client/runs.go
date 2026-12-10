@@ -29,3 +29,27 @@ func (a *API) FetchRun(ctx context.Context, id string) (gen.Run, error) {
 	}
 	return *resp.JSON200, nil
 }
+
+func (a *API) StartRun(ctx context.Context, id string, req gen.PreviewRequest) (gen.RunAccepted, error) {
+	resp, err := a.client.PostProgramRunWithResponse(ctx, id, req)
+	if err != nil {
+		return gen.RunAccepted{}, fmt.Errorf("start live run of %s: %w", id, err)
+	}
+	if resp.JSON201 == nil {
+		failure := pickError(resp.StatusCode(), resp.JSON400, resp.JSON404, resp.JSON409)
+		return gen.RunAccepted{}, fmt.Errorf("start live run of %s: %w", id, failure)
+	}
+	return *resp.JSON201, nil
+}
+
+func (a *API) ApproveRun(ctx context.Context, runID string) (gen.RunApproval, error) {
+	resp, err := a.client.PostRunApprovalWithResponse(ctx, runID)
+	if err != nil {
+		return gen.RunApproval{}, fmt.Errorf("approve run %s: %w", runID, err)
+	}
+	if resp.JSON200 == nil {
+		failure := pickError(resp.StatusCode(), resp.JSON403, resp.JSON404, resp.JSON409)
+		return gen.RunApproval{}, fmt.Errorf("approve run %s: %w", runID, failure)
+	}
+	return *resp.JSON200, nil
+}
