@@ -17,6 +17,7 @@ const (
 	SendRetries         = 3
 	ReasonNoContact     = "no_contact"
 	ReasonDisabled      = "channel_disabled"
+	ChannelReplay       = "replay"
 	EventActionExecuted = "ActionExecuted"
 	eventAsk            = "ceap.ask"
 	defaultSubject      = "A quick question about {{.Subject}}"
@@ -85,6 +86,7 @@ type outbox struct {
 	deps     Deps
 	run      store.Run
 	channels map[string]*channelPlan
+	replay   bool
 }
 
 func ExecuteAsks(ctx context.Context, deps Deps, run store.Run, cfg store.ExecutorConfig) (Summary, error) {
@@ -114,8 +116,11 @@ func ExecuteAsks(ctx context.Context, deps Deps, run store.Run, cfg store.Execut
 }
 
 func planOutbox(ctx context.Context, deps Deps, run store.Run, cfg store.ExecutorConfig, allowed []store.Action) (*outbox, error) {
-	box := &outbox{deps: deps, run: run, channels: map[string]*channelPlan{}}
+	box := &outbox{deps: deps, run: run, channels: map[string]*channelPlan{}, replay: cfg.Replay.Enabled}
 	for i := range allowed {
+		if box.replay {
+			break
+		}
 		name := allowed[i].Channel
 		if _, ok := box.channels[name]; ok {
 			continue
@@ -206,7 +211,12 @@ func (o *outbox) executeAsk(ctx context.Context, a store.Action) (store.Action, 
 	if err != nil || !claimed {
 		return a, false, err
 	}
-	attempts, reason := o.deliver(ctx, a)
+	attempts, reason := 0, ""
+	if o.replay {
+		a.Channel = ChannelReplay
+	} else {
+		attempts, reason = o.deliver(ctx, a)
+	}
 	a.Status, a.Attempts, a.Reason, a.ExecutedAt = store.StatusExecuted, attempts, reason, o.deps.Now().UTC().Truncate(time.Second)
 	if reason != "" {
 		a.Status = store.StatusFailed

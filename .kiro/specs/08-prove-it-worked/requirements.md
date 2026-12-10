@@ -83,8 +83,8 @@ review request, so that the readout can show a lift on Olist.
 1. WHEN the Ask executor config has `replay.enabled` true, THE System SHALL
    record each allowed ask as `executed` with channel `replay` and send no
    message.
-2. THE System SHALL fit the replay model as a logistic regression on order
-   features, with the label "the review has a comment", on the earliest 80%
+2. THE System SHALL fit the replay model as a logistic regression on the
+   delivery delay, with the label "the order has a review", on the earliest 80%
    of orders by purchase date, and SHALL report its AUC on the latest 20%.
 3. WHEN the replay job runs, THE System SHALL draw each answer from the model
    with a seed derived from the gap id, for treated asks at probability p and

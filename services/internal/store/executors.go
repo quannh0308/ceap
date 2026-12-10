@@ -32,9 +32,15 @@ type Channel struct {
 	Body      string    `dynamodbav:"body,omitempty"`
 }
 
+type Replay struct {
+	Enabled       bool    `dynamodbav:"enabled" json:"enabled"`
+	OrganicFactor float64 `dynamodbav:"organicFactor" json:"organicFactor"`
+}
+
 type ExecutorConfig struct {
 	ProgramID   string
 	Kind        string
+	Replay      Replay
 	Channels    map[string]Channel
 	Approvers   []string
 	ApproverIDs []string
@@ -48,6 +54,7 @@ type executorItem struct {
 	Approvers   []string           `dynamodbav:"approvers"`
 	ApproverIDs []string           `dynamodbav:"approverIds"`
 	UpdatedAt   string             `dynamodbav:"updatedAt"`
+	Replay      *Replay            `dynamodbav:"replay,omitempty"`
 }
 
 type Executors struct {
@@ -65,6 +72,7 @@ func (s *Executors) PutExecutorConfig(ctx context.Context, c ExecutorConfig) err
 	av, err := attributevalue.MarshalMap(executorItem{
 		PK: ProgramKey(c.ProgramID), SK: ExecutorKey(c.Kind), Channels: c.Channels, Approvers: c.Approvers,
 		ApproverIDs: c.ApproverIDs, UpdatedAt: c.UpdatedAt.UTC().Format(time.RFC3339),
+		Replay: storeReplay(c.Replay),
 	})
 	if err != nil {
 		return fmt.Errorf("encode %s executor of %s: %w", c.Kind, c.ProgramID, err)
@@ -96,7 +104,18 @@ func (s *Executors) GetExecutorConfig(ctx context.Context, programID, kind strin
 	if err != nil {
 		return ExecutorConfig{}, fmt.Errorf("decode %s executor of %s updatedAt: %w", kind, programID, err)
 	}
-	return ExecutorConfig{
+	cfg := ExecutorConfig{
 		ProgramID: programID, Kind: kind, Channels: item.Channels, Approvers: item.Approvers, ApproverIDs: item.ApproverIDs, UpdatedAt: at,
-	}, nil
+	}
+	if item.Replay != nil {
+		cfg.Replay = *item.Replay
+	}
+	return cfg, nil
+}
+
+func storeReplay(r Replay) *Replay {
+	if !r.Enabled {
+		return nil
+	}
+	return &r
 }
