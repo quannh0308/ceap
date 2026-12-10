@@ -51,3 +51,18 @@ func TestExecutorConfigErrors(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestExecutorConfigKeepsTheReplaySwitch(t *testing.T) {
+	db := &fakeDynamo{}
+	s := NewExecutors(db, "t")
+	cfg := sampleExecutorConfig()
+	cfg.Replay = Replay{Enabled: true, OrganicFactor: 0.1}
+	if err := s.PutExecutorConfig(context.Background(), cfg); err != nil {
+		t.Fatal(err)
+	}
+	db.item = db.put.Item
+	got, err := s.GetExecutorConfig(context.Background(), "review-request", "ask")
+	if err != nil || got.Replay != cfg.Replay {
+		t.Fatalf("replay %+v, err %v", got.Replay, err)
+	}
+}

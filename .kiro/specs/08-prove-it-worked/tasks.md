@@ -43,14 +43,14 @@ with the Gate A smoke scenario for catalog fill and review request.
     run and gap" and "final outcomes do not change"
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.6, 7.1, 7.3_
 
-- [ ] 6. Replay answers in `ceap_jobs.outcomes.replay`
-  - [ ] 6.1 Implement `fit_replay_model` with the time split and `score_auc`,
+- [x] 6. Replay answers in `ceap_jobs.outcomes.replay`
+  - [x] 6.1 Implement `fit_replay_model` with the time split and `score_auc`,
     and write `model.json` with the AUC
-  - [ ] 6.2 Implement `draw_answer` with seeded draws and the organic factor,
+  - [x] 6.2 Implement `draw_answer` with seeded draws and the organic factor,
     and `replay_results` writing source `replay`
-  - [ ] 6.3 Add `replay` to the Ask executor config and record asks as
+  - [x] 6.3 Add `replay` to the Ask executor config and record asks as
     `executed` with channel `replay` and no send
-  - [ ] 6.4 Property test "replay is deterministic" and unit tests on the
+  - [x] 6.4 Property test "replay is deterministic" and unit tests on the
     Olist fixture
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 7.3_
 

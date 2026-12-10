@@ -306,3 +306,18 @@ func TestOneSendPerActionID(t *testing.T) {
 		}
 	})
 }
+
+func TestExecuteAsksInReplayModeRecordsWithoutSending(t *testing.T) {
+	h := newHarness(allowedAsk("a1", "o1", "email"), allowedAsk("a2", "s9", "push"))
+	cfg := askConfig()
+	cfg.Replay = store.Replay{Enabled: true, OrganicFactor: 0.1}
+	got, err := ExecuteAsks(context.Background(), h.deps, liveRun, cfg)
+	if err != nil || got.Executed != 2 || len(h.sender.sent) != 0 {
+		t.Fatalf("summary %+v, sent %d, err %v", got, len(h.sender.sent), err)
+	}
+	for _, id := range []string{"a1", "a2"} {
+		if a := h.actions.items[id]; a.Status != store.StatusExecuted || a.Channel != ChannelReplay || a.Attempts != 0 {
+			t.Fatalf("action %+v", a)
+		}
+	}
+}
