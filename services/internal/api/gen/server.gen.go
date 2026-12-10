@@ -1024,6 +1024,9 @@ type TooLarge = Error
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
 
+// Unprocessable defines model for Unprocessable.
+type Unprocessable = Error
+
 // GetAnswerPageParams defines parameters for GetAnswerPage.
 type GetAnswerPageParams struct {
 	Token string `form:"token" json:"token"`
@@ -1919,6 +1922,8 @@ type TooLargeJSONResponse Error
 
 type UnauthorizedJSONResponse Error
 
+type UnprocessableJSONResponse Error
+
 type GetAnswerPageRequestObject struct {
 	Params GetAnswerPageParams
 }
@@ -2526,6 +2531,20 @@ func (response PostPrograms413JSONResponse) VisitPostProgramsResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPrograms422JSONResponse struct{ UnprocessableJSONResponse }
+
+func (response PostPrograms422JSONResponse) VisitPostProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnprocessableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }

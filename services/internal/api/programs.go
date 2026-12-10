@@ -16,7 +16,7 @@ func (s *Server) PostPrograms(ctx context.Context, req gen.PostProgramsRequestOb
 	if req.Body == nil {
 		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
 	}
-	sub := program.Submission{SpecYAML: req.Body.SpecYaml, GapsSQL: req.Body.GapsSql, Actor: s.deps.Actor(ctx), Now: s.deps.Now()}
+	sub := program.Submission{SpecYAML: req.Body.SpecYaml, GapsSQL: req.Body.GapsSql, Actor: s.deps.Actor(ctx), Stage: s.cfg.Stage, Now: s.deps.Now()}
 	created, err := program.CreateProgram(ctx, s.deps.Programs, s.buildDatasetReader(), sub)
 	if err != nil {
 		return nil, err

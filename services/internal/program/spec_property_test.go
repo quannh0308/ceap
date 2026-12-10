@@ -31,6 +31,8 @@ func drawAction(t *rapid.T, kind string) Action {
 		a.MinScore, a.MaxHoldHours = &score, &hours
 		a.OnTimeout = rapid.SampledFrom(HoldTimeouts).Draw(t, "onTimeout")
 		a.OnError = rapid.SampledFrom(HoldErrors).Draw(t, "onError")
+	case "fix", "route":
+		drawRerunFields(t, &a)
 	case "ask":
 		a.Who = genName.Draw(t, "who")
 		a.Channel = rapid.SampledFrom(AskChannels).Draw(t, "channel")
@@ -40,6 +42,15 @@ func drawAction(t *rapid.T, kind string) Action {
 		}
 	}
 	return a
+}
+
+func drawRerunFields(t *rapid.T, a *Action) {
+	if a.Kind == "route" {
+		a.Mode, a.Server, a.Tool = "mcp", genName.Draw(t, "server"), genName.Draw(t, "tool")
+		return
+	}
+	n := rapid.IntRange(MinFixAttempts, MaxFixAttempts).Draw(t, "attempts")
+	a.Job, a.MaxAttempts = "ceap-{{stage}}-"+genName.Draw(t, "job"), &n
 }
 
 func drawValidSpec(t *rapid.T) Spec {

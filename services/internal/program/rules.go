@@ -128,6 +128,10 @@ func checkAction(r *report, path string, a Action) {
 		}
 	case "hold":
 		checkHold(r, path, a)
+	case "fix":
+		checkFix(r, path, a)
+	case "route":
+		checkRoute(r, path, a)
 	case "ask":
 		if a.Who == "" {
 			r.addProblem(path+".who", "is required for an ask action")
@@ -150,6 +154,31 @@ func checkHold(r *report, path string, a Action) {
 	}
 	if !slices.Contains(HoldErrors, a.OnError) {
 		r.addProblem(path+".on_error", "must be one of %s", strings.Join(HoldErrors, ", "))
+	}
+}
+
+func checkFix(r *report, path string, a Action) {
+	if a.Job == "" {
+		r.addProblem(path+".job", "is required for a fix action")
+	}
+	if n := a.MaxAttempts; n == nil || *n < MinFixAttempts || *n > MaxFixAttempts {
+		r.addProblem(path+".max_attempts", "must be between %d and %d", MinFixAttempts, MaxFixAttempts)
+	}
+}
+
+func checkRoute(r *report, path string, a Action) {
+	if !slices.Contains(RouteModes, a.Mode) {
+		r.addProblem(path+".mode", "must be one of %s", strings.Join(RouteModes, ", "))
+		return
+	}
+	if a.Mode != "mcp" {
+		return
+	}
+	if a.Server == "" {
+		r.addProblem(path+".server", "is required when mode is mcp")
+	}
+	if a.Tool == "" {
+		r.addProblem(path+".tool", "is required when mode is mcp")
 	}
 }
 

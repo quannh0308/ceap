@@ -158,6 +158,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "413":
           $ref: "#/components/responses/TooLarge"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
         "502":
           $ref: "#/components/responses/BadGateway"
   /programs/draft:
@@ -609,6 +611,12 @@ components:
       schema:
         type: string
   responses:
+    Unprocessable:
+      description: The spec is valid YAML but names a resource it may not use, such as job_not_allowed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     BadRequest:
       description: The request is not valid; details name the field
       content:

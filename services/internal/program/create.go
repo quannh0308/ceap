@@ -31,6 +31,7 @@ type Submission struct {
 	SpecYAML string
 	GapsSQL  string
 	Actor    string
+	Stage    string
 	Now      time.Time
 }
 
@@ -77,6 +78,11 @@ func validateSubmission(ctx context.Context, ds DatasetReader, sub Submission) (
 		return Bundle{}, nil, &ProblemsError{Problems: problems}
 	}
 	problems, warnings := ValidateRules(b)
+	if len(problems) == 0 {
+		if err := CheckJobs(b.Spec, sub.Stage); err != nil {
+			return Bundle{}, nil, err
+		}
+	}
 	_, schemaProblems, err := checkDataset(ctx, ds, b)
 	if err != nil {
 		return Bundle{}, nil, err
