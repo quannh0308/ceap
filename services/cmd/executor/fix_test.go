@@ -94,8 +94,9 @@ func TestExecuteFixesReadsTheProgramFixAction(t *testing.T) {
 		t.Fatalf("got %+v, listed %d, err %v", got, actions.listed, err)
 	}
 	deps.programs = fakePrograms{spec: catalogSpec(t)}
-	if _, err := executeKind(context.Background(), deps, executeInput{RunID: runID, Kind: fix.Kind}); !errors.Is(err, ErrNoExecutor) {
-		t.Fatalf("err = %v", err)
+	got, err = executeKind(context.Background(), deps, executeInput{RunID: runID, Kind: fix.Kind})
+	if err != nil || got.(fix.Summary).Kind != fix.Kind || actions.listed != 1 {
+		t.Fatalf("a program without a fix action must skip the fix kind: got %+v, listed %d, err %v", got, actions.listed, err)
 	}
 	if _, err := executeKind(context.Background(), deps, executeInput{RunID: "DRY", Kind: fix.Kind}); err == nil {
 		t.Fatal("a dry run must not fix")

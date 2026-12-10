@@ -170,6 +170,9 @@ func executeFixes(ctx context.Context, deps executeDeps, in executeInput) (fix.S
 		return fix.Summary{}, err
 	}
 	spec, err := readProgramAction(ctx, deps.programs, run, fix.Kind)
+	if errors.Is(err, ErrNoExecutor) {
+		return fix.Summary{RunID: run.RunID, Kind: fix.Kind}, nil
+	}
 	if err != nil {
 		return fix.Summary{}, err
 	}
