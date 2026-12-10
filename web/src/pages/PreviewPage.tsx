@@ -84,6 +84,25 @@ function RunStatus({ runId }: { runId: string }) {
   );
 }
 
+type RunSummary = { runId: string; mode: string; status: string; startedAt: string };
+
+export function pickLatestPreview(items: RunSummary[]): string | null {
+  const dry = items.filter((r) => r.mode === 'dry_run').sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  return dry[0]?.runId ?? null;
+}
+
+function LatestPreview({ programId }: { programId: string }) {
+  const api = useApi();
+  const runs = useQuery({
+    queryKey: ['program-runs', programId],
+    queryFn: async () => readData(await api.GET('/programs/{id}/runs', { params: { path: { id: programId } } })),
+  });
+  const runId = runs.data ? pickLatestPreview(runs.data.items as RunSummary[]) : null;
+  if (runs.isPending) return <p className="loading">Loading the last preview…</p>;
+  if (!runId) return <p className="muted">No preview yet. Press Preview to run the first one.</p>;
+  return <RunStatus runId={runId} />;
+}
+
 export function PreviewPage() {
   const { id = '' } = useParams();
   const api = useApi();
@@ -98,7 +117,7 @@ export function PreviewPage() {
         <Link className="button secondary" to={`/programs/${id}/actions`}>Connect actions</Link>
       </div>
       {start.isError && <p role="alert">{start.error.message}</p>}
-      {start.data && <RunStatus runId={start.data.runId} />}
+      {start.data ? <RunStatus runId={start.data.runId} /> : <LatestPreview programId={id} />}
     </section>
   );
 }
