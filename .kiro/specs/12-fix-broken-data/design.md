@@ -87,15 +87,18 @@ type JobRunner interface {
     FindRunByAction(ctx context.Context, job, actionID string) (string, bool, error)
 }
 
-func runFix(ctx context.Context, db store.Client, jobs JobRunner, a Action) (string, error)
+func RunFix(ctx context.Context, db AttemptStore, jobs JobRunner, a Action, now time.Time) (string, error)
+func ExecuteFixes(ctx context.Context, deps Deps, run store.Run, spec program.Action) (Summary, error)
 ```
 
-`runFix` writes the attempt item `FIX#<program>#<subject>` /
+`RunFix` writes the attempt item `FIX#<program>#<subject>` /
 `ATTEMPT#<n>` with `attribute_not_exists`. The key holds the gap, not the
 run, so a later run that finds the same gap reuses the attempt. If the item
 exists with a job run id, `runFix` returns that id. If it is still
-`starting` after 5 minutes, it calls `FindRunByAction` before it starts a
-run.
+`starting` after 5 minutes, it takes the attempt over with a conditional
+update on `startedAt`, then calls `FindRunByAction` before it starts a run.
+The attempt number is the latest attempt, or the next one when the latest
+failed. The action moves to `running` with the job run id in `value`.
 
 ### `services/internal/executor/route`
 

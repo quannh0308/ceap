@@ -34,12 +34,12 @@ commit with its tests.
 
 - [x] 4. Checkpoint: make check green
 
-- [ ] 5. Add the Fix executor
-  - [ ] 5.1 Add `runFix` in `internal/executor/fix` with the
+- [x] 5. Add the Fix executor
+  - [x] 5.1 Add `runFix` in `internal/executor/fix` with the
     `FIX#<program>#<subject>` attempt item and the stuck-start recovery
-  - [ ] 5.2 Add the `JobRunner` Glue adapter in `cmd/executor`
-  - [ ] 5.3 Unit tests for new, repeated and stuck attempts
-  - [ ] 5.4 `rapid` property test: one run at most per action and attempt
+  - [x] 5.2 Add the `JobRunner` Glue adapter in `cmd/executor`
+  - [x] 5.3 Unit tests for new, repeated and stuck attempts
+  - [x] 5.4 `rapid` property test: one run at most per action and attempt
   - _Requirements: 3.1, 3.2, 8.2_
 
 - [ ] 6. Add the rerun budgets

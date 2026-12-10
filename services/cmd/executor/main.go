@@ -15,6 +15,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	"github.com/aws/aws-sdk-go-v2/service/firehose"
+	"github.com/aws/aws-sdk-go-v2/service/glue"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
@@ -26,6 +27,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/executor/fix"
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/result"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -103,6 +105,11 @@ func main() {
 		executors: store.NewExecutors(db, cfg.TableName),
 		ask:       buildAskDeps(ctx, awsCfg, cfg, db, writer),
 		hold:      holdDeps,
+		fix: fix.Deps{
+			Actions: store.NewActions(db, cfg.TableName), Attempts: store.NewFixes(db, cfg.TableName),
+			Jobs:   glueJobs{client: glue.NewFromConfig(awsCfg)},
+			Events: bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName), Stage: cfg.Stage, Now: time.Now,
+		},
 		results: result.Deps{
 			Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName), Holds: holdDeps,
 			Rows:   chooser.NewProposalWriter(fh, cfg.ResultsStream, dataset.SleepContext),

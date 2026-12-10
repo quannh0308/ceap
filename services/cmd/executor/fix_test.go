@@ -1,0 +1,93 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"testing"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/glue"
+	gluetypes "github.com/aws/aws-sdk-go-v2/service/glue/types"
+
+	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/services/internal/executor/fix"
+)
+
+type fakeGlueAPI struct {
+	started *glue.StartJobRunInput
+	pages   [][]gluetypes.JobRun
+	err     error
+}
+
+func (f *fakeGlueAPI) StartJobRun(_ context.Context, in *glue.StartJobRunInput, _ ...func(*glue.Options)) (*glue.StartJobRunOutput, error) {
+	f.started = in
+	return &glue.StartJobRunOutput{JobRunId: aws.String("jr_9")}, f.err
+}
+
+func (f *fakeGlueAPI) GetJobRuns(_ context.Context, in *glue.GetJobRunsInput, _ ...func(*glue.Options)) (*glue.GetJobRunsOutput, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	n := 0
+	if in.NextToken != nil {
+		n = 1
+	}
+	out := &glue.GetJobRunsOutput{JobRuns: f.pages[n]}
+	if n+1 < len(f.pages) {
+		out.NextToken = aws.String("next")
+	}
+	return out, nil
+}
+
+func TestGlueJobsStartsAndFindsRuns(t *testing.T) {
+	api := &fakeGlueAPI{pages: [][]gluetypes.JobRun{
+		{{Id: aws.String("jr_1"), Arguments: map[string]string{fix.ActionIDArg: "other"}}},
+		{{Id: aws.String("jr_2"), Arguments: map[string]string{fix.ActionIDArg: "a1"}}},
+	}}
+	jobs := glueJobs{client: api}
+	id, err := jobs.StartJobRun(context.Background(), "ceap-dev-taxi-load", map[string]string{"--x": "y"})
+	if err != nil || id != "jr_9" || aws.ToString(api.started.JobName) != "ceap-dev-taxi-load" {
+		t.Fatalf("id %q, err %v", id, err)
+	}
+	found, ok, err := jobs.FindRunByAction(context.Background(), "ceap-dev-taxi-load", "a1")
+	if err != nil || !ok || found != "jr_2" {
+		t.Fatalf("found %q %v %v", found, ok, err)
+	}
+	if _, ok, err := jobs.FindRunByAction(context.Background(), "ceap-dev-taxi-load", "none"); ok || err != nil {
+		t.Fatalf("ok %v, err %v", ok, err)
+	}
+}
+
+func TestGlueJobsWrapsErrors(t *testing.T) {
+	boom := errors.New("boom")
+	jobs := glueJobs{client: &fakeGlueAPI{err: boom}}
+	if _, err := jobs.StartJobRun(context.Background(), "j", nil); !errors.Is(err, boom) {
+		t.Fatalf("start err = %v", err)
+	}
+	if _, _, err := jobs.FindRunByAction(context.Background(), "j", "a"); !errors.Is(err, boom) {
+		t.Fatalf("find err = %v", err)
+	}
+}
+
+func TestExecuteFixesReadsTheProgramFixAction(t *testing.T) {
+	deps, _ := buildDeps(t, nil)
+	spec, err := fs.ReadFile(programs.Templates, "data-fix/program.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps.programs = fakePrograms{spec: string(spec)}
+	actions := &noActions{}
+	deps.fix = fix.Deps{Actions: actions}
+	got, err := executeKind(context.Background(), deps, executeInput{RunID: runID, Kind: fix.Kind})
+	if err != nil || got.(fix.Summary).Kind != fix.Kind || actions.listed != 1 {
+		t.Fatalf("got %+v, listed %d, err %v", got, actions.listed, err)
+	}
+	deps.programs = fakePrograms{spec: catalogSpec(t)}
+	if _, err := executeKind(context.Background(), deps, executeInput{RunID: runID, Kind: fix.Kind}); !errors.Is(err, ErrNoExecutor) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := executeKind(context.Background(), deps, executeInput{RunID: "DRY", Kind: fix.Kind}); err == nil {
+		t.Fatal("a dry run must not fix")
+	}
+}
