@@ -8,6 +8,8 @@ import type { AppConfig } from './config';
 import { DatasetPage } from './pages/DatasetPage';
 import { DatasetsPage } from './pages/DatasetsPage';
 import { HomePage } from './pages/HomePage';
+import { NewProgramPage } from './pages/NewProgramPage';
+import { ProgramsPage } from './pages/ProgramsPage';
 import { UploadPage } from './pages/UploadPage';
 
 export interface AppProps {
@@ -25,6 +27,8 @@ export function AppRoutes() {
         <Route path="/datasets" element={<DatasetsPage />} />
         <Route path="/datasets/new" element={<UploadPage />} />
         <Route path="/datasets/:id" element={<DatasetPage />} />
+        <Route path="/programs" element={<ProgramsPage />} />
+        <Route path="/programs/new" element={<NewProgramPage />} />
         <Route path="*" element={<HomePage />} />
       </Route>
     </Routes>

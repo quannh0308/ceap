@@ -42,13 +42,13 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
     is rendered
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5_
 
-- [ ] 6. Build the goal page
-  - [ ] 6.1 Add the template picker and goal box that call
+- [x] 6. Build the goal page
+  - [x] 6.1 Add the template picker and goal box that call
     `POST /programs/draft`
-  - [ ] 6.2 Add the side-by-side form and YAML editors with `programToYaml`
+  - [x] 6.2 Add the side-by-side form and YAML editors with `programToYaml`
     and `yamlToProgram`
-  - [ ] 6.3 Show validation problems from `POST /programs` by field
-  - [ ] 6.4 Component tests and a round-trip test for the editors
+  - [x] 6.3 Show validation problems from `POST /programs` by field
+  - [x] 6.4 Component tests and a round-trip test for the editors
   - _Requirements: 3.1, 3.2, 3.3_
 
 - [ ] 7. Build the preview and connect pages
