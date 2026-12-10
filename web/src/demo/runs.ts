@@ -1,6 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { components } from '../api/schema';
 import type { DemoState } from './handlers';
+import { buildDemoReadout } from './readouts';
 
 type Run = components['schemas']['Run'];
 type Preview = components['schemas']['Preview'];
@@ -74,6 +75,7 @@ export function buildRunHandlers(base: string, state: DemoState): HttpHandler[] 
       state.lastRunStatus = { ...state.lastRunStatus, [run.programId]: run.status };
       return HttpResponse.json({ runId: run.runId, status: run.status, approvedBy: 'demo@example.com', approvedAt: '2026-12-10T09:30:00Z' });
     }),
+    http.get(`${base}/programs/:id/readout`, ({ params }) => HttpResponse.json(buildDemoReadout(String(params.id)))),
     http.put(`${base}/programs/:id/actions`, async ({ request }) => HttpResponse.json(buildConfig((await request.json()) as ConfigRequest))),
   ];
 }
