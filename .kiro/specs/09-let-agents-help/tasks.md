@@ -35,7 +35,7 @@ task ships with its tests.
     tests for pass-through, the size cap and the log line
   - _Requirements: 3.4, 3.5, 7.2, 7.3, 8.1_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [ ] 5. Extend the dataset and run routes
   - [ ] 5.1 Implement `include=profile` on `GetDataset` with the masked flag
