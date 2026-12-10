@@ -29,6 +29,8 @@ type Datasets struct {
 type datasetItem struct {
 	PK          string `dynamodbav:"pk"`
 	SK          string `dynamodbav:"sk"`
+	GSI1PK      string `dynamodbav:"gsi1pk,omitempty"`
+	GSI1SK      string `dynamodbav:"gsi1sk,omitempty"`
 	Status      string `dynamodbav:"status"`
 	Reason      string `dynamodbav:"reason,omitempty"`
 	Format      string `dynamodbav:"format"`
@@ -90,7 +92,8 @@ func (s *Datasets) GetLatestDataset(ctx context.Context, id string) (dataset.Dat
 
 func (s *Datasets) PutDatasetVersion(ctx context.Context, d dataset.Dataset) error {
 	av, err := attributevalue.MarshalMap(datasetItem{
-		PK: DatasetKey(d.ID), SK: VersionKey(d.Version), Status: string(d.Status), Reason: d.Reason,
+		PK: DatasetKey(d.ID), SK: VersionKey(d.Version), GSI1PK: DatasetCatalogKey, GSI1SK: catalogSortKey(d.ID, d.Version),
+		Status: string(d.Status), Reason: d.Reason,
 		Format: string(d.Format), FileName: d.FileName, Table: d.Table, RowCount: d.RowCount,
 		ColumnCount: d.ColumnCount, CreatedAt: d.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt: d.UpdatedAt.UTC().Format(time.RFC3339),

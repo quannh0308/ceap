@@ -27,15 +27,18 @@ export const RUN_INDEX = 'gsi1';
 
 export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/health', apigw.HttpMethod.GET],
+  ['/datasets', apigw.HttpMethod.GET],
   ['/datasets', apigw.HttpMethod.POST],
   ['/datasets/{id}', apigw.HttpMethod.GET],
   ['/datasets/{id}/profile', apigw.HttpMethod.GET],
   ['/datasets/{id}/schema', apigw.HttpMethod.PATCH],
+  ['/programs', apigw.HttpMethod.GET],
   ['/programs', apigw.HttpMethod.POST],
   ['/programs/draft', apigw.HttpMethod.POST],
   ['/programs/{id}', apigw.HttpMethod.GET],
   ['/programs/{id}/preview', apigw.HttpMethod.POST],
   ['/programs/{id}/actions', apigw.HttpMethod.PUT],
+  ['/programs/{id}/runs', apigw.HttpMethod.GET],
   ['/programs/{id}/runs', apigw.HttpMethod.POST],
   ['/programs/{id}/readout', apigw.HttpMethod.GET],
   ['/runs/{id}', apigw.HttpMethod.GET],

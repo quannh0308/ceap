@@ -25,11 +25,11 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
   - [x] 2.4 CDK assertion tests, `cdk-nag`, and unit tests for the helpers
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 10.5_
 
-- [ ] 3. Add the list routes
-  - [ ] 3.1 Add `GET /datasets`, `GET /programs` and
+- [x] 3. Add the list routes
+  - [x] 3.1 Add `GET /datasets`, `GET /programs` and
     `GET /programs/{id}/runs` to `api/openapi.yaml` and regenerate
-  - [ ] 3.2 Add the handlers in `internal/api` with page size 20
-  - [ ] 3.3 Handler tests with a fake store
+  - [x] 3.2 Add the handlers in `internal/api` with page size 20
+  - [x] 3.3 Handler tests with a fake store
   - _Requirements: 2.2, 3.4, 6.4_
 
 - [ ] 4. Checkpoint: make check green

@@ -28,7 +28,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List the latest version of each dataset, at most 20 */
+        get: operations["listDatasets"];
         put?: never;
         /** Register the next version of a dataset and get a presigned upload */
         post: operations["postDatasets"];
@@ -102,7 +103,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List the latest version of each program with its last run status, at most 20 */
+        get: operations["listPrograms"];
         put?: never;
         /** Validate a program spec and its gap SQL and store them as the next version */
         post: operations["postPrograms"];
@@ -195,7 +197,8 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /** List the newest runs of a program */
+        get: operations["listProgramRuns"];
         put?: never;
         /** Start a live run; the first live run of a program version waits for a person to approve it */
         post: operations["postProgramRun"];
@@ -377,6 +380,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DatasetList: {
+            items: components["schemas"]["DatasetSummary"][];
+        };
+        DatasetSummary: {
+            id: string;
+            version: number;
+            status: components["schemas"]["DatasetStatus"];
+            /** Format: int64 */
+            rowCount: number;
+        };
+        ProgramList: {
+            items: components["schemas"]["ProgramSummary"][];
+        };
+        ProgramSummary: {
+            id: string;
+            version: number;
+            dataset: string;
+            lastRunStatus?: string;
+        };
+        RunList: {
+            items: components["schemas"]["RunSummary"][];
+        };
+        RunSummary: {
+            runId: string;
+            mode: string;
+            status: string;
+            /** Format: date-time */
+            startedAt: string;
+        };
         Health: {
             /** @enum {string} */
             status: "ok";
@@ -1121,6 +1153,27 @@ export interface operations {
             };
         };
     };
+    listDatasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The datasets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     postDatasets: {
         parameters: {
             query?: never;
@@ -1231,6 +1284,27 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    listPrograms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The programs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     postPrograms: {
@@ -1386,6 +1460,32 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listProgramRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
         };
     };
     postProgramRun: {

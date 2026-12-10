@@ -25,6 +25,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
   /datasets:
+    get:
+      operationId: listDatasets
+      summary: List the latest version of each dataset, at most 20
+      responses:
+        "200":
+          description: The datasets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     post:
       operationId: postDatasets
       summary: Register the next version of a dataset and get a presigned upload
@@ -128,6 +140,18 @@ paths:
         "502":
           $ref: "#/components/responses/BadGateway"
   /programs:
+    get:
+      operationId: listPrograms
+      summary: List the latest version of each program with its last run status, at most 20
+      responses:
+        "200":
+          description: The programs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     post:
       operationId: postPrograms
       summary: Validate a program spec and its gap SQL and store them as the next version
@@ -292,6 +316,29 @@ paths:
         required: true
         schema:
           type: string
+    get:
+      operationId: listProgramRuns
+      summary: List the newest runs of a program
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 20
+      responses:
+        "200":
+          description: The runs, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     post:
       operationId: postProgramRun
       summary: Start a live run; the first live run of a program version waits for a person to approve it
@@ -677,6 +724,68 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    DatasetList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatasetSummary"
+    DatasetSummary:
+      type: object
+      required: [id, version, status, rowCount]
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+        status:
+          $ref: "#/components/schemas/DatasetStatus"
+        rowCount:
+          type: integer
+          format: int64
+    ProgramList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgramSummary"
+    ProgramSummary:
+      type: object
+      required: [id, version, dataset]
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+        dataset:
+          type: string
+        lastRunStatus:
+          type: string
+    RunList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunSummary"
+    RunSummary:
+      type: object
+      required: [runId, mode, status, startedAt]
+      properties:
+        runId:
+          type: string
+        mode:
+          type: string
+        status:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
     Health:
       type: object
       required: [status, stage, version]

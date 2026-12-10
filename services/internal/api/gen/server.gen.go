@@ -562,6 +562,11 @@ type Dataset struct {
 // DatasetFormat defines model for DatasetFormat.
 type DatasetFormat string
 
+// DatasetList defines model for DatasetList.
+type DatasetList struct {
+	Items []DatasetSummary `json:"items"`
+}
+
 // DatasetProfile defines model for DatasetProfile.
 type DatasetProfile struct {
 	Columns []ColumnProfile `json:"columns"`
@@ -580,6 +585,14 @@ type DatasetRegistration struct {
 
 // DatasetStatus defines model for DatasetStatus.
 type DatasetStatus string
+
+// DatasetSummary defines model for DatasetSummary.
+type DatasetSummary struct {
+	Id       string        `json:"id"`
+	RowCount int64         `json:"rowCount"`
+	Status   DatasetStatus `json:"status"`
+	Version  int           `json:"version"`
+}
 
 // DatasetUpload defines model for DatasetUpload.
 type DatasetUpload struct {
@@ -820,6 +833,11 @@ type ProgramIssue struct {
 	Path    string `json:"path"`
 }
 
+// ProgramList defines model for ProgramList.
+type ProgramList struct {
+	Items []ProgramSummary `json:"items"`
+}
+
 // ProgramSubmission defines model for ProgramSubmission.
 type ProgramSubmission struct {
 	// GapsSql gaps.sql, at most 32 KB
@@ -827,6 +845,14 @@ type ProgramSubmission struct {
 
 	// SpecYaml program.yaml, at most 64 KB
 	SpecYaml string `json:"specYaml"`
+}
+
+// ProgramSummary defines model for ProgramSummary.
+type ProgramSummary struct {
+	Dataset       string  `json:"dataset"`
+	Id            string  `json:"id"`
+	LastRunStatus *string `json:"lastRunStatus,omitempty"`
+	Version       int     `json:"version"`
 }
 
 // ProgramVersion defines model for ProgramVersion.
@@ -1048,6 +1074,19 @@ type RunError struct {
 	Message string `json:"message"`
 }
 
+// RunList defines model for RunList.
+type RunList struct {
+	Items []RunSummary `json:"items"`
+}
+
+// RunSummary defines model for RunSummary.
+type RunSummary struct {
+	Mode      string    `json:"mode"`
+	RunId     string    `json:"runId"`
+	StartedAt time.Time `json:"startedAt"`
+	Status    string    `json:"status"`
+}
+
 // SampleGap defines model for SampleGap.
 type SampleGap struct {
 	Eligible bool    `json:"eligible"`
@@ -1154,6 +1193,11 @@ type GetProgramReadoutParams struct {
 	Version *int                `form:"version,omitempty" json:"version,omitempty"`
 }
 
+// ListProgramRunsParams defines parameters for ListProgramRuns.
+type ListProgramRunsParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetRunParams defines parameters for GetRun.
 type GetRunParams struct {
 	Include *GetRunParamsInclude `form:"include,omitempty" json:"include,omitempty"`
@@ -1202,6 +1246,9 @@ type ServerInterface interface {
 	// GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
 	// (GET /answer)
 	GetAnswerPage(w http.ResponseWriter, r *http.Request, params GetAnswerPageParams)
+	// ListDatasets List the latest version of each dataset, at most 20
+	// (GET /datasets)
+	ListDatasets(w http.ResponseWriter, r *http.Request)
 	// PostDatasets Register the next version of a dataset and get a presigned upload
 	// (POST /datasets)
 	PostDatasets(w http.ResponseWriter, r *http.Request)
@@ -1223,6 +1270,9 @@ type ServerInterface interface {
 	// PostModelTraining Start the training workflow for a model now
 	// (POST /models/{name}/train)
 	PostModelTraining(w http.ResponseWriter, r *http.Request, name string)
+	// ListPrograms List the latest version of each program with its last run status, at most 20
+	// (GET /programs)
+	ListPrograms(w http.ResponseWriter, r *http.Request)
 	// PostPrograms Validate a program spec and its gap SQL and store them as the next version
 	// (POST /programs)
 	PostPrograms(w http.ResponseWriter, r *http.Request)
@@ -1244,6 +1294,9 @@ type ServerInterface interface {
 	// GetProgramReadout Read the holdout readout of a program over a window of run days
 	// (GET /programs/{id}/readout)
 	GetProgramReadout(w http.ResponseWriter, r *http.Request, id string, params GetProgramReadoutParams)
+	// ListProgramRuns List the newest runs of a program
+	// (GET /programs/{id}/runs)
+	ListProgramRuns(w http.ResponseWriter, r *http.Request, id string, params ListProgramRunsParams)
 	// PostProgramRun Start a live run; the first live run of a program version waits for a person to approve it
 	// (POST /programs/{id}/runs)
 	PostProgramRun(w http.ResponseWriter, r *http.Request, id string)
@@ -1294,6 +1347,20 @@ func (siw *ServerInterfaceWrapper) GetAnswerPage(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAnswerPage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDatasets operation middleware
+func (siw *ServerInterfaceWrapper) ListDatasets(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDatasets(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1468,6 +1535,20 @@ func (siw *ServerInterfaceWrapper) PostModelTraining(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PostModelTraining(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPrograms operation middleware
+func (siw *ServerInterfaceWrapper) ListPrograms(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPrograms(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1684,6 +1765,48 @@ func (siw *ServerInterfaceWrapper) GetProgramReadout(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProgramReadout(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProgramRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListProgramRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProgramRunsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProgramRuns(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1983,15 +2106,18 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets", wrapper.ListDatasets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets", wrapper.PostDatasets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}", wrapper.GetDataset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/profile", wrapper.GetDatasetProfile)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/datasets/{id}/schema", wrapper.PatchDatasetSchema)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs", wrapper.ListPrograms)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs", wrapper.PostPrograms)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/draft", wrapper.PostProgramDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}", wrapper.GetProgram)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/preview", wrapper.PostProgramPreview)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/programs/{id}/actions", wrapper.PutProgramActions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/runs", wrapper.ListProgramRuns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/runs", wrapper.PostProgramRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/readout", wrapper.GetProgramReadout)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/check", wrapper.PostProgramCheck)
@@ -2078,6 +2204,41 @@ func (response GetAnswerPage410JSONResponse) VisitGetAnswerPageResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(410)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetsRequestObject struct {
+}
+
+type ListDatasetsResponseObject interface {
+	VisitListDatasetsResponse(w http.ResponseWriter) error
+}
+
+type ListDatasets200JSONResponse DatasetList
+
+func (response ListDatasets200JSONResponse) VisitListDatasetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasets401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListDatasets401JSONResponse) VisitListDatasetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2541,6 +2702,41 @@ func (response PostModelTraining409JSONResponse) VisitPostModelTrainingResponse(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProgramsRequestObject struct {
+}
+
+type ListProgramsResponseObject interface {
+	VisitListProgramsResponse(w http.ResponseWriter) error
+}
+
+type ListPrograms200JSONResponse ProgramList
+
+func (response ListPrograms200JSONResponse) VisitListProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPrograms401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListPrograms401JSONResponse) VisitListProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3138,6 +3334,57 @@ func (response GetProgramReadout503JSONResponse) VisitGetProgramReadoutResponse(
 	return err
 }
 
+type ListProgramRunsRequestObject struct {
+	Id     string `json:"id"`
+	Params ListProgramRunsParams
+}
+
+type ListProgramRunsResponseObject interface {
+	VisitListProgramRunsResponse(w http.ResponseWriter) error
+}
+
+type ListProgramRuns200JSONResponse RunList
+
+func (response ListProgramRuns200JSONResponse) VisitListProgramRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProgramRuns400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListProgramRuns400JSONResponse) VisitListProgramRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProgramRuns401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListProgramRuns401JSONResponse) VisitListProgramRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostProgramRunRequestObject struct {
 	Id   string `json:"id"`
 	Body *PostProgramRunJSONRequestBody
@@ -3524,6 +3771,9 @@ type StrictServerInterface interface {
 	// GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
 	// (GET /answer)
 	GetAnswerPage(ctx context.Context, request GetAnswerPageRequestObject) (GetAnswerPageResponseObject, error)
+	// ListDatasets List the latest version of each dataset, at most 20
+	// (GET /datasets)
+	ListDatasets(ctx context.Context, request ListDatasetsRequestObject) (ListDatasetsResponseObject, error)
 	// PostDatasets Register the next version of a dataset and get a presigned upload
 	// (POST /datasets)
 	PostDatasets(ctx context.Context, request PostDatasetsRequestObject) (PostDatasetsResponseObject, error)
@@ -3545,6 +3795,9 @@ type StrictServerInterface interface {
 	// PostModelTraining Start the training workflow for a model now
 	// (POST /models/{name}/train)
 	PostModelTraining(ctx context.Context, request PostModelTrainingRequestObject) (PostModelTrainingResponseObject, error)
+	// ListPrograms List the latest version of each program with its last run status, at most 20
+	// (GET /programs)
+	ListPrograms(ctx context.Context, request ListProgramsRequestObject) (ListProgramsResponseObject, error)
 	// PostPrograms Validate a program spec and its gap SQL and store them as the next version
 	// (POST /programs)
 	PostPrograms(ctx context.Context, request PostProgramsRequestObject) (PostProgramsResponseObject, error)
@@ -3566,6 +3819,9 @@ type StrictServerInterface interface {
 	// GetProgramReadout Read the holdout readout of a program over a window of run days
 	// (GET /programs/{id}/readout)
 	GetProgramReadout(ctx context.Context, request GetProgramReadoutRequestObject) (GetProgramReadoutResponseObject, error)
+	// ListProgramRuns List the newest runs of a program
+	// (GET /programs/{id}/runs)
+	ListProgramRuns(ctx context.Context, request ListProgramRunsRequestObject) (ListProgramRunsResponseObject, error)
 	// PostProgramRun Start a live run; the first live run of a program version waits for a person to approve it
 	// (POST /programs/{id}/runs)
 	PostProgramRun(ctx context.Context, request PostProgramRunRequestObject) (PostProgramRunResponseObject, error)
@@ -3644,6 +3900,30 @@ func (sh *strictHandler) GetAnswerPage(w http.ResponseWriter, r *http.Request, p
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAnswerPageResponseObject); ok {
 		if err := validResponse.VisitGetAnswerPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDatasets operation middleware
+func (sh *strictHandler) ListDatasets(w http.ResponseWriter, r *http.Request) {
+	var request ListDatasetsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDatasets(ctx, request.(ListDatasetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDatasets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDatasetsResponseObject); ok {
+		if err := validResponse.VisitListDatasetsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3837,6 +4117,30 @@ func (sh *strictHandler) PostModelTraining(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PostModelTrainingResponseObject); ok {
 		if err := validResponse.VisitPostModelTrainingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPrograms operation middleware
+func (sh *strictHandler) ListPrograms(w http.ResponseWriter, r *http.Request) {
+	var request ListProgramsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPrograms(ctx, request.(ListProgramsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPrograms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProgramsResponseObject); ok {
+		if err := validResponse.VisitListProgramsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4055,6 +4359,33 @@ func (sh *strictHandler) GetProgramReadout(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProgramReadoutResponseObject); ok {
 		if err := validResponse.VisitGetProgramReadoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProgramRuns operation middleware
+func (sh *strictHandler) ListProgramRuns(w http.ResponseWriter, r *http.Request, id string, params ListProgramRunsParams) {
+	var request ListProgramRunsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProgramRuns(ctx, request.(ListProgramRunsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProgramRuns")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProgramRunsResponseObject); ok {
+		if err := validResponse.VisitListProgramRunsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -81,3 +81,7 @@ test('cdk-nag passes on the web stack', () => {
   buildStacks(app);
   expectNagClean(app);
 });
+
+test.each(['GET /datasets', 'GET /programs', 'GET /programs/{id}/runs'])('the list route %s sits behind the JWT authorizer', (key) => {
+  control.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
+});
