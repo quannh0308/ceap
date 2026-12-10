@@ -61,15 +61,15 @@ func (s *Server) GetAnswerPage(ctx context.Context, req gen.GetAnswerPageRequest
 	return gen.GetAnswerPage200TexthtmlResponse{Body: &page, ContentLength: int64(page.Len())}, nil
 }
 
-func readSubmission(req gen.PostResultsRequestObject) (result.ResultInput, error) {
+func readSubmission(req gen.PostResultsRequestObject) (result.Input, error) {
 	body := req.JSONBody
 	if body == nil {
 		body = req.FormdataBody
 	}
 	if body == nil {
-		return result.ResultInput{}, fmt.Errorf("the body is required: %w", result.ErrBadResult)
+		return result.Input{}, fmt.Errorf("the body is required: %w", result.ErrBadResult)
 	}
-	in := result.ResultInput{Token: body.Token, Kind: string(body.Kind), Answer: readText(body.Answer)}
+	in := result.Input{Token: body.Token, Kind: string(body.Kind), Answer: readText(body.Answer)}
 	if body.Scope != nil {
 		in.Scope = string(*body.Scope)
 	}

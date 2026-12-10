@@ -101,11 +101,13 @@ func newCaptureHarness() *captureHarness {
 	return h
 }
 
-func tokenFor(actionID string) string { return SignToken(testKey, "r1", actionID, issuedAt.Add(TokenTTL)) }
+func tokenFor(actionID string) string {
+	return SignToken(testKey, "r1", actionID, issuedAt.Add(TokenTTL))
+}
 
 func TestCaptureResultStoresTheAnswer(t *testing.T) {
 	h := newCaptureHarness()
-	out, err := CaptureResult(context.Background(), h.deps, ResultInput{Token: tokenFor("a1"), Kind: KindAnswer, Answer: " 5 "})
+	out, err := CaptureResult(context.Background(), h.deps, Input{Token: tokenFor("a1"), Kind: KindAnswer, Answer: " 5 "})
 	if err != nil || out != (Captured{ResultID: "a1", ActionID: "a1", RunID: "r1"}) {
 		t.Fatalf("out %+v, err %v", out, err)
 	}
@@ -120,7 +122,7 @@ func TestCaptureResultStoresTheAnswer(t *testing.T) {
 	if len(h.events.events) != 1 || h.events.events[0].ResultID != "a1" {
 		t.Fatalf("events %+v", h.events.events)
 	}
-	if _, err := CaptureResult(context.Background(), h.deps, ResultInput{Token: tokenFor("a1"), Kind: KindAnswer, Answer: "1"}); !errors.Is(err, store.ErrAlreadyAnswered) {
+	if _, err := CaptureResult(context.Background(), h.deps, Input{Token: tokenFor("a1"), Kind: KindAnswer, Answer: "1"}); !errors.Is(err, store.ErrAlreadyAnswered) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -128,7 +130,7 @@ func TestCaptureResultStoresTheAnswer(t *testing.T) {
 func TestCaptureResultStoresOptOuts(t *testing.T) {
 	h := newCaptureHarness()
 	for _, scope := range []string{"program", ScopeAll} {
-		if _, err := CaptureResult(context.Background(), h.deps, ResultInput{Token: tokenFor("a1"), Kind: KindOptOut, Scope: scope}); err != nil {
+		if _, err := CaptureResult(context.Background(), h.deps, Input{Token: tokenFor("a1"), Kind: KindOptOut, Scope: scope}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -140,21 +142,21 @@ func TestCaptureResultStoresOptOuts(t *testing.T) {
 func TestCaptureResultErrors(t *testing.T) {
 	cases := []struct {
 		name   string
-		in     ResultInput
+		in     Input
 		change func(*captureHarness)
 		want   error
 	}{
-		{"bad token", ResultInput{Token: "x.y", Kind: KindAnswer, Answer: "5"}, nil, ErrInvalidToken},
-		{"unknown action", ResultInput{Token: tokenFor("zz"), Kind: KindAnswer, Answer: "5"}, nil, ErrInvalidToken},
-		{"read fails", ResultInput{Token: tokenFor("broken"), Kind: KindAnswer, Answer: "5"}, nil, errBoom},
-		{"kind", ResultInput{Token: tokenFor("a1"), Kind: "maybe"}, nil, ErrBadResult},
-		{"empty answer", ResultInput{Token: tokenFor("a1"), Kind: KindAnswer, Answer: " "}, nil, ErrBadResult},
-		{"long answer", ResultInput{Token: tokenFor("a1"), Kind: KindAnswer, Answer: strings.Repeat("x", MaxAnswerLength+1)}, nil, ErrBadResult},
-		{"no person", ResultInput{Token: tokenFor("a2"), Kind: KindOptOut}, nil, ErrBadResult},
-		{"store", ResultInput{Token: tokenFor("a1"), Kind: KindAnswer, Answer: "5"}, func(h *captureHarness) { h.results.err = errBoom }, errBoom},
-		{"rows", ResultInput{Token: tokenFor("a1"), Kind: KindAnswer, Answer: "5"}, func(h *captureHarness) { h.rows.err = errBoom }, errBoom},
-		{"events", ResultInput{Token: tokenFor("a1"), Kind: KindAnswer, Answer: "5"}, func(h *captureHarness) { h.events.err = errBoom }, errBoom},
-		{"opt-out store", ResultInput{Token: tokenFor("a1"), Kind: KindOptOut}, func(h *captureHarness) { h.optOuts.err = errBoom }, errBoom},
+		{"bad token", Input{Token: "x.y", Kind: KindAnswer, Answer: "5"}, nil, ErrInvalidToken},
+		{"unknown action", Input{Token: tokenFor("zz"), Kind: KindAnswer, Answer: "5"}, nil, ErrInvalidToken},
+		{"read fails", Input{Token: tokenFor("broken"), Kind: KindAnswer, Answer: "5"}, nil, errBoom},
+		{"kind", Input{Token: tokenFor("a1"), Kind: "maybe"}, nil, ErrBadResult},
+		{"empty answer", Input{Token: tokenFor("a1"), Kind: KindAnswer, Answer: " "}, nil, ErrBadResult},
+		{"long answer", Input{Token: tokenFor("a1"), Kind: KindAnswer, Answer: strings.Repeat("x", MaxAnswerLength+1)}, nil, ErrBadResult},
+		{"no person", Input{Token: tokenFor("a2"), Kind: KindOptOut}, nil, ErrBadResult},
+		{"store", Input{Token: tokenFor("a1"), Kind: KindAnswer, Answer: "5"}, func(h *captureHarness) { h.results.err = errBoom }, errBoom},
+		{"rows", Input{Token: tokenFor("a1"), Kind: KindAnswer, Answer: "5"}, func(h *captureHarness) { h.rows.err = errBoom }, errBoom},
+		{"events", Input{Token: tokenFor("a1"), Kind: KindAnswer, Answer: "5"}, func(h *captureHarness) { h.events.err = errBoom }, errBoom},
+		{"opt-out store", Input{Token: tokenFor("a1"), Kind: KindOptOut}, func(h *captureHarness) { h.optOuts.err = errBoom }, errBoom},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -176,7 +178,7 @@ func TestFirstAnswerWins(t *testing.T) {
 		accepted := 0
 		first := ""
 		for _, a := range answers {
-			_, err := CaptureResult(context.Background(), h.deps, ResultInput{Token: tokenFor("a1"), Kind: KindAnswer, Answer: a})
+			_, err := CaptureResult(context.Background(), h.deps, Input{Token: tokenFor("a1"), Kind: KindAnswer, Answer: a})
 			if err == nil {
 				accepted++
 				first = a

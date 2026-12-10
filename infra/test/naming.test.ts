@@ -28,12 +28,12 @@ function collectNames(template: Template): string[] {
     .filter((value): value is string => typeof value === 'string');
 }
 
-test('every named resource carries the ceap-<stage> prefix', () => {
+test('every named resource carries the ceap-<stage> prefix, or ceap/<stage>/ for a secret', () => {
   const stacks = buildStacks(new App());
   const names = Object.values(stacks).flatMap((stack) => collectNames(Template.fromStack(stack)));
   expect(names.length).toBeGreaterThan(10);
   for (const name of names) {
-    expect(name).toMatch(/(^|\/)ceap-test(-|$)/);
+    expect(name).toMatch(/(^|\/)ceap-test(-|$)|^ceap\/test\//);
   }
 });
 

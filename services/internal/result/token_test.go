@@ -23,7 +23,9 @@ func TestVerifyTokenReadsTheClaims(t *testing.T) {
 
 func TestVerifyTokenErrors(t *testing.T) {
 	good := SignToken(testKey, "r", "a", issuedAt.Add(TokenTTL))
-	forged := func(payload string) string { return encoding.EncodeToString([]byte(payload)) + "." + signClaims(testKey, encoding.EncodeToString([]byte(payload))) }
+	forged := func(payload string) string {
+		return encoding.EncodeToString([]byte(payload)) + "." + signClaims(testKey, encoding.EncodeToString([]byte(payload)))
+	}
 	cases := []struct {
 		name, token string
 		at          time.Time

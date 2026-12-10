@@ -57,7 +57,7 @@ func TestGetAnswerPageRendersTheForms(t *testing.T) {
 	deps.Now = func() time.Time { return fixedNow }
 	token := answerToken("a1", fixedNow.Add(time.Hour))
 	rec := httptest.NewRecorder()
-	NewHandler(config.Config{Stage: "dev"}, deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/answer?token="+url.QueryEscape(token), nil))
+	NewHandler(config.Config{Stage: "dev"}, deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/answer?token="+url.QueryEscape(token), http.NoBody))
 	body, _ := io.ReadAll(rec.Body)
 	page := string(body)
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/html" || !strings.Contains(page, "What is the review_score for &lt;o1&gt;?") {

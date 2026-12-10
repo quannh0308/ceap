@@ -26,7 +26,7 @@ type ActionReader interface {
 	GetAction(ctx context.Context, runID, actionID string) (store.Action, error)
 }
 
-type ResultStore interface {
+type Store interface {
 	PutResult(ctx context.Context, r store.Result) error
 }
 
@@ -45,14 +45,14 @@ type Publisher interface {
 type Deps struct {
 	Key     []byte
 	Actions ActionReader
-	Results ResultStore
+	Results Store
 	OptOuts OptOutStore
 	Rows    RowSink
 	Events  Publisher
 	Now     func() time.Time
 }
 
-type ResultInput struct {
+type Input struct {
 	Token, Kind, Answer, Scope string
 }
 
@@ -67,7 +67,7 @@ type capturedEvent struct {
 	Kind     string `json:"kind"`
 }
 
-func CaptureResult(ctx context.Context, deps Deps, in ResultInput) (Captured, error) {
+func CaptureResult(ctx context.Context, deps Deps, in Input) (Captured, error) {
 	now := deps.Now()
 	claims, err := VerifyToken(deps.Key, in.Token, now)
 	if err != nil {
