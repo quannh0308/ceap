@@ -22,6 +22,8 @@ type Programs struct {
 type programItem struct {
 	PK        string `dynamodbav:"pk"`
 	SK        string `dynamodbav:"sk"`
+	GSI1PK    string `dynamodbav:"gsi1pk,omitempty"`
+	GSI1SK    string `dynamodbav:"gsi1sk,omitempty"`
 	Hash      string `dynamodbav:"hash"`
 	SpecYAML  string `dynamodbav:"specYaml"`
 	GapsSQL   string `dynamodbav:"gapsSql"`
@@ -38,7 +40,8 @@ func ProgramKey(id string) string { return "PROGRAM#" + id }
 
 func (s *Programs) PutProgramVersion(ctx context.Context, v program.Version) error {
 	av, err := attributevalue.MarshalMap(programItem{
-		PK: ProgramKey(v.ID), SK: VersionKey(v.Version), Hash: v.Hash, SpecYAML: v.SpecYAML, GapsSQL: v.GapsSQL,
+		PK: ProgramKey(v.ID), SK: VersionKey(v.Version), GSI1PK: ProgramCatalogKey, GSI1SK: catalogSortKey(v.ID, v.Version),
+		Hash: v.Hash, SpecYAML: v.SpecYAML, GapsSQL: v.GapsSQL,
 		DatasetID: v.DatasetID, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt.UTC().Format(time.RFC3339),
 	})
 	if err != nil {

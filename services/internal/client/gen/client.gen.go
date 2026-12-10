@@ -559,6 +559,11 @@ type Dataset struct {
 // DatasetFormat defines model for DatasetFormat.
 type DatasetFormat string
 
+// DatasetList defines model for DatasetList.
+type DatasetList struct {
+	Items []DatasetSummary `json:"items"`
+}
+
 // DatasetProfile defines model for DatasetProfile.
 type DatasetProfile struct {
 	Columns []ColumnProfile `json:"columns"`
@@ -577,6 +582,14 @@ type DatasetRegistration struct {
 
 // DatasetStatus defines model for DatasetStatus.
 type DatasetStatus string
+
+// DatasetSummary defines model for DatasetSummary.
+type DatasetSummary struct {
+	Id       string        `json:"id"`
+	RowCount int64         `json:"rowCount"`
+	Status   DatasetStatus `json:"status"`
+	Version  int           `json:"version"`
+}
 
 // DatasetUpload defines model for DatasetUpload.
 type DatasetUpload struct {
@@ -817,6 +830,11 @@ type ProgramIssue struct {
 	Path    string `json:"path"`
 }
 
+// ProgramList defines model for ProgramList.
+type ProgramList struct {
+	Items []ProgramSummary `json:"items"`
+}
+
 // ProgramSubmission defines model for ProgramSubmission.
 type ProgramSubmission struct {
 	// GapsSql gaps.sql, at most 32 KB
@@ -824,6 +842,14 @@ type ProgramSubmission struct {
 
 	// SpecYaml program.yaml, at most 64 KB
 	SpecYaml string `json:"specYaml"`
+}
+
+// ProgramSummary defines model for ProgramSummary.
+type ProgramSummary struct {
+	Dataset       string  `json:"dataset"`
+	Id            string  `json:"id"`
+	LastRunStatus *string `json:"lastRunStatus,omitempty"`
+	Version       int     `json:"version"`
 }
 
 // ProgramVersion defines model for ProgramVersion.
@@ -1045,6 +1071,19 @@ type RunError struct {
 	Message string `json:"message"`
 }
 
+// RunList defines model for RunList.
+type RunList struct {
+	Items []RunSummary `json:"items"`
+}
+
+// RunSummary defines model for RunSummary.
+type RunSummary struct {
+	Mode      string    `json:"mode"`
+	RunId     string    `json:"runId"`
+	StartedAt time.Time `json:"startedAt"`
+	Status    string    `json:"status"`
+}
+
 // SampleGap defines model for SampleGap.
 type SampleGap struct {
 	Eligible bool    `json:"eligible"`
@@ -1149,6 +1188,11 @@ type GetProgramReadoutParams struct {
 	From    *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
 	To      *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
 	Version *int                `form:"version,omitempty" json:"version,omitempty"`
+}
+
+// ListProgramRunsParams defines parameters for ListProgramRuns.
+type ListProgramRunsParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetRunParams defines parameters for GetRun.
@@ -1273,6 +1317,11 @@ type ClientInterface interface {
 	// Corresponds with GET /answer (the `GetAnswerPage` operationId).
 	GetAnswerPage(ctx context.Context, params *GetAnswerPageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListDatasets List the latest version of each dataset, at most 20
+	//
+	// Corresponds with GET /datasets (the `ListDatasets` operationId).
+	ListDatasets(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostDatasetsWithBody Register the next version of a dataset and get a presigned upload
 	//
 	// Takes any type of body and a specified content type.
@@ -1325,6 +1374,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 	PostModelTraining(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPrograms List the latest version of each program with its last run status, at most 20
+	//
+	// Corresponds with GET /programs (the `ListPrograms` operationId).
+	ListPrograms(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostProgramsWithBody Validate a program spec and its gap SQL and store them as the next version
 	//
@@ -1406,6 +1460,11 @@ type ClientInterface interface {
 	// Corresponds with GET /programs/{id}/readout (the `GetProgramReadout` operationId).
 	GetProgramReadout(ctx context.Context, id string, params *GetProgramReadoutParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListProgramRuns List the newest runs of a program
+	//
+	// Corresponds with GET /programs/{id}/runs (the `ListProgramRuns` operationId).
+	ListProgramRuns(ctx context.Context, id string, params *ListProgramRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostProgramRunWithBody Start a live run; the first live run of a program version waits for a person to approve it
 	//
 	// Takes any type of body and a specified content type.
@@ -1471,6 +1530,21 @@ type ClientInterface interface {
 // Corresponds with GET /answer (the `GetAnswerPage` operationId).
 func (c *Client) GetAnswerPage(ctx context.Context, params *GetAnswerPageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAnswerPageRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDatasets List the latest version of each dataset, at most 20
+//
+// Corresponds with GET /datasets (the `ListDatasets` operationId).
+func (c *Client) ListDatasets(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatasetsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -1614,6 +1688,21 @@ func (c *Client) GetModel(ctx context.Context, name string, reqEditors ...Reques
 // Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 func (c *Client) PostModelTraining(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostModelTrainingRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPrograms List the latest version of each program with its last run status, at most 20
+//
+// Corresponds with GET /programs (the `ListPrograms` operationId).
+func (c *Client) ListPrograms(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProgramsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -1824,6 +1913,21 @@ func (c *Client) GetProgramReadout(ctx context.Context, id string, params *GetPr
 	return c.Client.Do(req)
 }
 
+// ListProgramRuns List the newest runs of a program
+//
+// Corresponds with GET /programs/{id}/runs (the `ListProgramRuns` operationId).
+func (c *Client) ListProgramRuns(ctx context.Context, id string, params *ListProgramRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProgramRunsRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // PostProgramRunWithBody Start a live run; the first live run of a program version waits for a person to approve it
 //
 // Takes any type of body and a specified content type.
@@ -2013,6 +2117,33 @@ func NewGetAnswerPageRequest(server string, params *GetAnswerPageParams) (*http.
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListDatasetsRequest constructs an http.Request for the ListDatasets method
+func NewListDatasetsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -2293,6 +2424,33 @@ func NewPostModelTrainingRequest(server string, name string) (*http.Request, err
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListProgramsRequest constructs an http.Request for the ListPrograms method
+func NewListProgramsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -2667,6 +2825,67 @@ func NewGetProgramReadoutRequest(server string, id string, params *GetProgramRea
 	return req, nil
 }
 
+// NewListProgramRunsRequest constructs an http.Request for the ListProgramRuns method
+func NewListProgramRunsRequest(server string, id string, params *ListProgramRunsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPostProgramRunRequest calls the generic PostProgramRun builder with application/json body
 func NewPostProgramRunRequest(server string, id string, body PostProgramRunJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -2989,6 +3208,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /answer (the `GetAnswerPage` operationId).
 	GetAnswerPageWithResponse(ctx context.Context, params *GetAnswerPageParams, reqEditors ...RequestEditorFn) (*GetAnswerPageResponse, error)
 
+	// ListDatasetsWithResponse List the latest version of each dataset, at most 20
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets (the `ListDatasets` operationId).
+	ListDatasetsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListDatasetsResponse, error)
+
 	// PostDatasetsWithBodyWithResponse Register the next version of a dataset and get a presigned upload
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -3051,6 +3277,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 	PostModelTrainingWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*PostModelTrainingResponse, error)
+
+	// ListProgramsWithResponse List the latest version of each program with its last run status, at most 20
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /programs (the `ListPrograms` operationId).
+	ListProgramsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListProgramsResponse, error)
 
 	// PostProgramsWithBodyWithResponse Validate a program spec and its gap SQL and store them as the next version
 	//
@@ -3135,6 +3368,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /programs/{id}/readout (the `GetProgramReadout` operationId).
 	GetProgramReadoutWithResponse(ctx context.Context, id string, params *GetProgramReadoutParams, reqEditors ...RequestEditorFn) (*GetProgramReadoutResponse, error)
+
+	// ListProgramRunsWithResponse List the newest runs of a program
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /programs/{id}/runs (the `ListProgramRuns` operationId).
+	ListProgramRunsWithResponse(ctx context.Context, id string, params *ListProgramRunsParams, reqEditors ...RequestEditorFn) (*ListProgramRunsResponse, error)
 
 	// PostProgramRunWithBodyWithResponse Start a live run; the first live run of a program version waits for a person to approve it
 	//
@@ -3242,6 +3482,54 @@ func (r GetAnswerPageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAnswerPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDatasetsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatasetList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatasetsResponse) GetJSON200() *DatasetList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDatasetsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatasetsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatasetsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatasetsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatasetsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3683,6 +3971,54 @@ func (r PostModelTrainingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostModelTrainingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListProgramsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProgramList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProgramsResponse) GetJSON200() *ProgramList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListProgramsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProgramsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProgramsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProgramsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProgramsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -4193,6 +4529,61 @@ func (r GetProgramReadoutResponse) ContentType() string {
 	return ""
 }
 
+type ListProgramRunsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RunList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProgramRunsResponse) GetJSON200() *RunList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListProgramRunsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListProgramRunsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProgramRunsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProgramRunsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProgramRunsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProgramRunsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostProgramRunResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -4544,6 +4935,19 @@ func (c *ClientWithResponses) GetAnswerPageWithResponse(ctx context.Context, par
 	return ParseGetAnswerPageResponse(rsp)
 }
 
+// ListDatasetsWithResponse List the latest version of each dataset, at most 20
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets (the `ListDatasets` operationId).
+func (c *ClientWithResponses) ListDatasetsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListDatasetsResponse, error) {
+	rsp, err := c.ListDatasets(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatasetsResponse(rsp)
+}
+
 // PostDatasetsWithBodyWithResponse Register the next version of a dataset and get a presigned upload
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4659,6 +5063,19 @@ func (c *ClientWithResponses) PostModelTrainingWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParsePostModelTrainingResponse(rsp)
+}
+
+// ListProgramsWithResponse List the latest version of each program with its last run status, at most 20
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /programs (the `ListPrograms` operationId).
+func (c *ClientWithResponses) ListProgramsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListProgramsResponse, error) {
+	rsp, err := c.ListPrograms(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProgramsResponse(rsp)
 }
 
 // PostProgramsWithBodyWithResponse Validate a program spec and its gap SQL and store them as the next version
@@ -4817,6 +5234,19 @@ func (c *ClientWithResponses) GetProgramReadoutWithResponse(ctx context.Context,
 	return ParseGetProgramReadoutResponse(rsp)
 }
 
+// ListProgramRunsWithResponse List the newest runs of a program
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /programs/{id}/runs (the `ListProgramRuns` operationId).
+func (c *ClientWithResponses) ListProgramRunsWithResponse(ctx context.Context, id string, params *ListProgramRunsParams, reqEditors ...RequestEditorFn) (*ListProgramRunsResponse, error) {
+	rsp, err := c.ListProgramRuns(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProgramRunsResponse(rsp)
+}
+
 // PostProgramRunWithBodyWithResponse Start a live run; the first live run of a program version waits for a person to approve it
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4961,6 +5391,39 @@ func ParseGetAnswerPageResponse(rsp *http.Response) (*GetAnswerPageResponse, err
 			return nil, err
 		}
 		response.JSON410 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDatasetsResponse parses an HTTP response from a ListDatasetsWithResponse call
+func ParseListDatasetsResponse(rsp *http.Response) (*ListDatasetsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatasetsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatasetList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	}
 
@@ -5297,6 +5760,39 @@ func ParsePostModelTrainingResponse(rsp *http.Response) (*PostModelTrainingRespo
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProgramsResponse parses an HTTP response from a ListProgramsWithResponse call
+func ParseListProgramsResponse(rsp *http.Response) (*ListProgramsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProgramsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProgramList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	}
 
@@ -5703,6 +6199,46 @@ func ParseGetProgramReadoutResponse(rsp *http.Response) (*GetProgramReadoutRespo
 			headers.RetryAfter = value
 		}
 		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListProgramRunsResponse parses an HTTP response from a ListProgramRunsWithResponse call
+func ParseListProgramRunsResponse(rsp *http.Response) (*ListProgramRunsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProgramRunsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RunList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
 	}
 
 	return response, nil

@@ -1,0 +1,122 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/quannh0308/ceap/services/internal/config"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/store"
+)
+
+var errCatalog = errors.New("catalog down")
+
+type fakeCatalog struct {
+	datasets  []dataset.Dataset
+	programs  []program.Version
+	runs      map[string][]store.Run
+	err       error
+	runsErr   error
+	lastLimit int
+}
+
+func (f *fakeCatalog) ListDatasets(context.Context) ([]dataset.Dataset, error) {
+	return f.datasets, f.err
+}
+
+func (f *fakeCatalog) ListPrograms(context.Context) ([]program.Version, error) {
+	return f.programs, f.err
+}
+
+func (f *fakeCatalog) ListProgramRuns(_ context.Context, id string, limit int) ([]store.Run, error) {
+	f.lastLimit = limit
+	return f.runs[id], f.runsErr
+}
+
+var listStarted = time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+
+func newListCatalog() *fakeCatalog {
+	return &fakeCatalog{
+		datasets: []dataset.Dataset{{ID: "online_retail", Version: 2, Status: dataset.StatusReady, RowCount: 3000}},
+		programs: []program.Version{{ID: "review-request", Version: 3, DatasetID: "online_retail"}, {ID: "catalog-fill", Version: 1, DatasetID: "catalog"}},
+		runs: map[string][]store.Run{
+			"review-request": {{RunID: "r2", Mode: "live", Status: "awaiting_approval", StartedAt: listStarted}},
+		},
+	}
+}
+
+func serveList(t *testing.T, catalog *fakeCatalog, path string) (code int, body map[string]any) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	NewHandler(config.Config{}, Deps{Catalog: catalog}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode %s: %v", rec.Body.String(), err)
+	}
+	return rec.Code, body
+}
+
+func TestListRoutesReturnTheirItems(t *testing.T) {
+	tests := []struct {
+		path string
+		want []any
+	}{
+		{"/datasets", []any{map[string]any{"id": "online_retail", "version": 2.0, "status": "READY", "rowCount": 3000.0}}},
+		{"/programs", []any{
+			map[string]any{"id": "review-request", "version": 3.0, "dataset": "online_retail", "lastRunStatus": "awaiting_approval"},
+			map[string]any{"id": "catalog-fill", "version": 1.0, "dataset": "catalog"},
+		}},
+		{"/programs/review-request/runs", []any{map[string]any{"runId": "r2", "mode": "live", "status": "awaiting_approval", "startedAt": "2026-12-10T09:00:00Z"}}},
+		{"/programs/unknown/runs", []any{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			code, body := serveList(t, newListCatalog(), tt.path)
+			if code != http.StatusOK {
+				t.Fatalf("status = %d, body = %v", code, body)
+			}
+			if diff := cmp.Diff(tt.want, body["items"]); diff != "" {
+				t.Fatalf("items mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestListProgramRunsUsesPageSize20AndChecksTheLimit(t *testing.T) {
+	catalog := newListCatalog()
+	serveList(t, catalog, "/programs/review-request/runs")
+	if catalog.lastLimit != 20 {
+		t.Fatalf("default limit = %d", catalog.lastLimit)
+	}
+	serveList(t, catalog, "/programs/review-request/runs?limit=5")
+	if catalog.lastLimit != 5 {
+		t.Fatalf("limit = %d", catalog.lastLimit)
+	}
+	for _, limit := range []string{"0", "21"} {
+		code, body := serveList(t, catalog, "/programs/review-request/runs?limit="+limit)
+		if code != http.StatusBadRequest || body["code"] != "invalid_request" {
+			t.Fatalf("limit %s: status = %d, body = %v", limit, code, body)
+		}
+	}
+}
+
+func TestListRoutesReportStoreErrors(t *testing.T) {
+	failing := &fakeCatalog{err: errCatalog, runsErr: errCatalog}
+	for _, path := range []string{"/datasets", "/programs", "/programs/p/runs"} {
+		if code, _ := serveList(t, failing, path); code != http.StatusInternalServerError {
+			t.Fatalf("%s: status = %d", path, code)
+		}
+	}
+	runsDown := newListCatalog()
+	runsDown.runsErr = errCatalog
+	if code, _ := serveList(t, runsDown, "/programs"); code != http.StatusInternalServerError {
+		t.Fatalf("programs with runs down: status = %d", code)
+	}
+}
