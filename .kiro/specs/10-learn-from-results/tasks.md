@@ -92,10 +92,10 @@ with its tests.
   - _Requirements: 6.3, 6.4, 7.1, 7.2, 7.3_
 
 - [ ] 12. Final checkpoint
-  - [ ] 12.1 `make check` green with coverage at or above 80% for
+  - [x] 12.1 `make check` green with coverage at or above 80% for
     `services/internal` and `jobs/src`
-  - [ ] 12.2 Add the training scenario to `make smoke STAGE=dev` and run it
-  - [ ] 12.3 Self-review against `code-standards.md`
+  - [ ] 12.2 Add the training scenario to `make smoke STAGE=dev` and run it (not run: no AWS account in this environment)
+  - [x] 12.3 Self-review against `code-standards.md`
   - _Requirements: 8.1, 8.4, 8.5, 8.7_
 
 ## Notes
@@ -103,7 +103,13 @@ with its tests.
 - Depends on milestone 8 for `outcomes`, holdout assignment and the readout,
   and on milestone 7 for the chooser rule order and the ask budgets.
 - Gate B follows this milestone: the response model must beat the rule at
-  the same ask budget in the readout.
+  the same ask budget in the readout. Measured on the Olist fixture
+  (`jobs/tests/train/test_gate_b.py`, fake SageMaker, point-in-time
+  features with no leaks): on the 28-day validation window (53 rows,
+  K=20) the model scores 0.75 against the rule's 0.85 (lift -11.8%,
+  AUC 0.636), so the promotion rule rejects it and it stays a candidate.
+  Over six consecutive 28-day windows the model wins five, 0.858 against
+  0.733 (lift +17.0%). The windows are small; Gate B is not yet passed.
 - Milestone 11 extends `internal/model` with an online tree scorer for the
   `fraud-risk` model in `cmd/scorer`.
 - The notebook toolkit for tuning and comparison is not part of this

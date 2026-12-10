@@ -141,6 +141,7 @@ def write_features(
 def export_training_csv(s3: ObjectWriter, bucket: str, prefix: str, features: DataFrame) -> None:
     rows = [r.asDict() for r in features.collect()]
     train, validation = split_by_time(rows)
+    validation = sorted(validation, key=lambda r: str(r["gap_id"]))
     columns = [c for c in features.columns if c == "n_events" or c.startswith(("avg_", "days_"))]
     for name, part in (("train", train), ("validation", validation)):
         body = format_xgboost_csv(part, columns).encode()
