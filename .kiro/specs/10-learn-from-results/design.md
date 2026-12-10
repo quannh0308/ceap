@@ -149,7 +149,8 @@ The `CHAMPION` sort key is new in this milestone.
 
 `features_<program>`: `subject string`, `action_id string`,
 `action_time timestamp`, `label int`, feature columns, `day date`
-(partition).
+(partitioned by `months(day)`: identity day partitions ran a local Spark
+writer out of memory on the 600-day fixture).
 
 `scores_<program>`: `subject string`, `score double`,
 `model_version int`, `scored_at timestamp`, `day date` (partition).

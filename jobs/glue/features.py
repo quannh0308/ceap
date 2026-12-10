@@ -1,0 +1,7 @@
+import sys
+
+import boto3
+
+from ceap_jobs.features.job import run
+
+run(sys.argv[1:], boto3.client("s3"))
