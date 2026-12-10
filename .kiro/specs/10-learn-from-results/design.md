@@ -130,13 +130,16 @@ The chooser keeps the milestone 7 signatures. When a gap has a `score`,
 estimate, and `rankGaps` orders by that value.
 
 ```go
-func expectedValue(g gap.Gap, a program.Action, est Estimate) float64
-func rankGaps(gaps []gap.Gap, actions []program.Action) []gap.Ranked
-func successChance(g gap.Gap, est Estimate) float64
+func expectedValue(g Gap, a program.Action, est Estimate, estimated bool) (pSuccess, ev float64)
+func rankGaps(gaps []Gap) []Gap
+func successChance(g Gap, a program.Action, est Estimate, estimated bool) float64
 ```
 
-The readout adds a `ModelSection` built from the registry and a holdout
-comparison of model order against rule order at the same K.
+The score replaces the success chance of `ask` options only; auto-fill
+keeps its estimate. The rule order is the milestone 7 order, `gap_id`
+ascending. The readout adds a `ModelSection` built from the registry
+champion and a holdout comparison of model order against rule order at the
+same K (`rank.budget_per_day`, default 20).
 
 ### `infra` stack `ceap-<stage>-ml` (new)
 

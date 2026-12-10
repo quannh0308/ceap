@@ -1390,6 +1390,8 @@ components:
       type: object
       required: [programId, window, metric, status, arms, lift, kinds, autofill, budget, holdoutShare, replayed, replayAuc, organicFactor, warnings]
       properties:
+        model:
+          $ref: "#/components/schemas/ReadoutModel"
         programId:
           type: string
         window:
@@ -1514,6 +1516,31 @@ components:
           type: integer
         deferred:
           type: integer
+    ReadoutModel:
+      type: object
+      required: [championVersion, offlineLift, k, modelValue, ruleValue, replayed]
+      properties:
+        championVersion:
+          type: integer
+        offlineLift:
+          type: number
+          format: double
+        k:
+          type: integer
+        modelValue:
+          type: number
+          format: double
+        ruleValue:
+          type: number
+          format: double
+        holdoutLift:
+          type: number
+          format: double
+        replayed:
+          type: boolean
+        replayAuc:
+          type: number
+          format: double
     ModelMetrics:
       type: object
       required: [k, valueAtBudget, championValue, lift, precisionAtK, auc]

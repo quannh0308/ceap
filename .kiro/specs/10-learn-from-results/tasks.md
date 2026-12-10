@@ -82,12 +82,12 @@ with its tests.
   - [x] 10.4 Unit tests for scoring and for gaps with and without scores
   - _Requirements: 6.1, 6.2_
 
-- [ ] 11. Use scores in the chooser and the readout
-  - [ ] 11.1 Add `successChance` and use it in `expectedValue` and
+- [x] 11. Use scores in the chooser and the readout
+  - [x] 11.1 Add `successChance` and use it in `expectedValue` and
     `rankGaps` in `internal/chooser`
-  - [ ] 11.2 Add the `model` section and the holdout lift at the same ask
+  - [x] 11.2 Add the `model` section and the holdout lift at the same ask
     budget to `internal/readout`
-  - [ ] 11.3 Table tests; `rapid` property test that rule order is kept when
+  - [x] 11.3 Table tests; `rapid` property test that rule order is kept when
     no champion exists
   - _Requirements: 6.3, 6.4, 7.1, 7.2, 7.3_
 

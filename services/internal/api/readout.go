@@ -37,6 +37,9 @@ func (s *Server) GetProgramReadout(ctx context.Context, req gen.GetProgramReadou
 	if err != nil {
 		return nil, err
 	}
+	if x.Champion, err = s.readChampion(ctx, b.Spec); err != nil {
+		return nil, err
+	}
 	r, err := readout.BuildReadout(ctx, s.deps.Readouts.Queries, b.Spec, w, x)
 	if errors.Is(err, readout.ErrPending) {
 		body := gen.Error{Code: "readout_pending", Message: "the readout query is still running", Details: []any{}}
@@ -46,4 +49,15 @@ func (s *Server) GetProgramReadout(ctx context.Context, req gen.GetProgramReadou
 		return nil, err
 	}
 	return gen.GetProgramReadout200JSONResponse(convertReadout(r)), nil
+}
+
+func (s *Server) readChampion(ctx context.Context, spec program.Spec) (*readout.Champion, error) {
+	if spec.Rank == nil || s.deps.Models.Registry == nil {
+		return nil, nil
+	}
+	v, found, err := s.deps.Models.Registry.GetChampion(ctx, spec.Rank.Model)
+	if err != nil || !found {
+		return nil, err
+	}
+	return &readout.Champion{Version: v.Version, OfflineLift: v.Metrics.Lift}, nil
 }
