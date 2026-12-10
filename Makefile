@@ -124,7 +124,7 @@ destroy: stage-check
 smoke: stage-check
 	@if [ -z "$${CEAP_SMOKE_EMAIL:-}" ] || [ -z "$${CEAP_SMOKE_PASSWORD:-}" ]; then \
 		echo "CEAP_SMOKE_EMAIL and CEAP_SMOKE_PASSWORD are required" >&2; exit 2; fi
-	cd services && AWS_REGION=$(REGION) CEAP_SMOKE_STAGE=$(STAGE) $(RUN) go test -tags smoke -count=1 $(SMOKE_RUN) ./smoke/...
+	cd services && AWS_REGION=$(REGION) CEAP_SMOKE_STAGE=$(STAGE) $(RUN) go test -tags smoke -count=1 -timeout 90m $(SMOKE_RUN) ./smoke/...
 	cd web && CEAP_E2E_URL="$(WEB_URL)" CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" $(RUN) npx playwright test -c playwright.dev.config.ts --reporter=line
 
 admin: stage-check
