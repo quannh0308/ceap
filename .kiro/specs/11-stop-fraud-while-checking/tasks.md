@@ -87,10 +87,10 @@ and the loss readout. Each task is one commit with its tests.
   - _Requirements: 2.3, 8.6_
 
 - [ ] 12. Final checkpoint
-  - [ ] 12.1 `make check` green with coverage at or above 80%
+  - [x] 12.1 `make check` green with coverage at or above 80%
   - [ ] 12.2 Add the fraud scenario to `make smoke STAGE=dev`, run it, and
-    check p95 latency of `check` is at most 300 ms
-  - [ ] 12.3 Self-review against `code-standards.md`
+    check p95 latency of `check` is at most 300 ms (not run: no AWS account in this environment)
+  - [x] 12.3 Self-review against `code-standards.md`
   - _Requirements: 2.3, 8.1, 8.4, 8.5, 8.7_
 
 ## Notes

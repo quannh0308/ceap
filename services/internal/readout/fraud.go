@@ -28,7 +28,7 @@ type Fraud struct {
 	Released, Kept, TimedOut int
 }
 
-func per1000(v float64, n int) float64 {
+func scalePer1000(v float64, n int) float64 {
 	if n == 0 {
 		return 0
 	}
@@ -47,7 +47,7 @@ func parseLoss(row Row) (string, LossStats, error) {
 	if err != nil {
 		return "", LossStats{}, fmt.Errorf("%w: %q: %w", ErrBadRow, row[2], err)
 	}
-	return row[0], LossStats{Payments: n[0], LossPer1000: per1000(loss, n[0]), FrictionPer1000: per1000(float64(n[1]), n[0])}, nil
+	return row[0], LossStats{Payments: n[0], LossPer1000: scalePer1000(loss, n[0]), FrictionPer1000: scalePer1000(float64(n[1]), n[0])}, nil
 }
 
 func readFraud(ctx context.Context, q QueryRunner, params []string, extra string) (*Fraud, error) {
