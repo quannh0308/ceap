@@ -1,6 +1,7 @@
 import { setupWorker } from 'msw/browser';
 import type { AppConfig } from '../config';
-import { buildDemoHandlers } from './handlers';
+import { buildDemoHandlers, createDemoState } from './handlers';
+import { seedDemoRuns } from './runs';
 
 export const demoConfig: AppConfig = {
   stage: 'demo',
@@ -13,6 +14,7 @@ export const demoConfig: AppConfig = {
 };
 
 export async function startDemo(): Promise<AppConfig> {
-  await setupWorker(...buildDemoHandlers('')).start({ onUnhandledRequest: 'bypass', quiet: true });
+  const state = seedDemoRuns(createDemoState());
+  await setupWorker(...buildDemoHandlers('', state)).start({ onUnhandledRequest: 'bypass', quiet: true });
   return demoConfig;
 }
