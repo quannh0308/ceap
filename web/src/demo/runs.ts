@@ -38,6 +38,22 @@ function buildRun(state: DemoState, programId: string, mode: Run['mode'], status
   return run;
 }
 
+export function seedDemoRuns(state: DemoState): DemoState {
+  const seeds: Array<[string, Run['mode'], Run['status'], string]> = [
+    ['catalog-fill', 'dry_run', 'succeeded', '2026-12-08T09:00:00Z'],
+    ['catalog-fill', 'live', 'succeeded', '2026-12-09T09:00:00Z'],
+    ['review-request', 'live', 'succeeded', '2026-12-09T10:00:00Z'],
+  ];
+  seeds.forEach(([programId, mode, status, startedAt], i) => {
+    const runId = `r-seed-${i + 1}`;
+    state.runs[runId] = {
+      runId, programId, programVersion: state.programs[programId]?.version ?? 1, datasetVersion: 1, mode, status,
+      runDay: startedAt.slice(0, 10), startedAt, preview: buildDemoPreview(programId), error: null,
+    };
+  });
+  return state;
+}
+
 function buildFix(job: string) {
   const allowed = job.startsWith('ceap-');
   return { fix: { job, enabled: allowed, reason: allowed ? null : 'job_not_allowed' } };

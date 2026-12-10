@@ -6,9 +6,9 @@ action that works: fill it, fetch it, fix it, hold it, route it, or ask the
 right person. Every use case is one YAML program on one shared flow, and every
 program is measured against a holdout.
 
-> **Status:** milestones 1-8 (the core loop, through Gate A) are built and
-> tested locally on synthetic fixtures. They have not been deployed to AWS
-> yet. Milestones 9-13 are specified in `.kiro/specs/` and not built.
+> **Status:** all 13 milestones are built and tested locally on synthetic
+> fixtures. They have not been deployed to AWS yet. Try the GUI without AWS
+> with `make web-demo`, and read the [GUI guide](docs/06-gui-guide.md).
 
 ## What problem does it solve?
 
@@ -142,6 +142,8 @@ and the full GUI. See the [implementation plan](docs/04-implementation-plan.md).
   gates, effort and the test plan per milestone.
 - [Entities](docs/05-entities.md): logic entities, data-store entities,
   lifecycles and the rules they keep.
+- [GUI guide](docs/06-gui-guide.md): every screen of the GUI, stage by
+  stage, with screenshots.
 - [Customer journey](docs/03-customer-journey.md): how a new customer goes
   from deploy to a first preview and a first result, from the GUI, the API
   or an AI agent.
