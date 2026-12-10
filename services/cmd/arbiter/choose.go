@@ -66,6 +66,7 @@ type chooseDeps struct {
 	files       proposalFiles
 	events      publisher
 	newAutofill func() autofillEstimator
+	executors   func(ctx context.Context, programID string) (chooser.ExecutorSet, error)
 	now         func() time.Time
 }
 
@@ -88,9 +89,13 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 		return chooseOutput{}, err
 	}
 	input.Spec, input.Counts.DatasetRows, input.Cost.GlueDPUSeconds = spec, rows, countDPUSeconds(in.Glue)
+	enabled, err := deps.executors(ctx, run.ProgramID)
+	if err != nil {
+		return chooseOutput{}, err
+	}
 	fill := deps.newAutofill()
 	estimators := map[string]chooser.Estimator{"auto_fill": fill}
-	if input.Proposals, err = chooser.ProposeActions(ctx, run, spec, input.Eligible, estimators); err != nil {
+	if input.Proposals, err = chooser.ProposeActions(ctx, run, spec, input.Eligible, estimators, enabled); err != nil {
 		return chooseOutput{}, err
 	}
 	input.Autofill = fill.Summarize(input.Proposals)
@@ -114,12 +119,13 @@ func writeProposals(ctx context.Context, deps chooseDeps, run chooser.RunRef, pr
 	}
 	byKind := map[string][]chooser.Proposal{}
 	var skipped []chooser.Proposal
-	for _, p := range props {
+	for i := range props {
+		p := &props[i]
 		if !program.HasExecutor(p.Kind) {
-			skipped = append(skipped, p)
+			skipped = append(skipped, *p)
 			continue
 		}
-		byKind[p.Kind] = append(byKind[p.Kind], p)
+		byKind[p.Kind] = append(byKind[p.Kind], *p)
 	}
 	for _, kind := range program.KindsWithExecutor() {
 		if err := deps.files.WriteProposalFile(ctx, run.RunID, kind, byKind[kind]); err != nil {

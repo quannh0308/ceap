@@ -77,11 +77,12 @@ func splitFills(run store.Run, props []chooser.Proposal, minConfidence float64, 
 	var b fillBatch
 	ref := chooser.RunRef{RunID: run.RunID, ProgramID: run.ProgramID, Mode: chooser.ModeLive}
 	at := chooser.FormatTimestamp(now)
-	for _, p := range props {
+	for i := range props {
+		p := &props[i]
 		if p.Kind != Kind {
 			continue
 		}
-		rec := chooser.BuildActionRecord(ref, p, now)
+		rec := chooser.BuildActionRecord(ref, *p, now)
 		if p.Confidence == nil || *p.Confidence < minConfidence || p.Value == "" {
 			rec.Status = StatusBelowThresh
 			b.records = append(b.records, rec)
@@ -90,7 +91,7 @@ func splitFills(run store.Run, props []chooser.Proposal, minConfidence float64, 
 		id := ActionID(run.RunID, p.GapID, p.Kind)
 		rec.Status, rec.ActionID, rec.ExecutedAt = StatusExecuted, &id, &at
 		b.records, b.ids = append(b.records, rec), append(b.ids, id)
-		b.actions = append(b.actions, buildAction(run, p, id, now))
+		b.actions = append(b.actions, buildAction(run, *p, id, now))
 		b.results = append(b.results, result.Row{
 			ResultID: id, RunID: run.RunID, ActionID: id, Program: run.ProgramID, GapID: p.GapID, Subject: p.Subject,
 			Field: p.Field, Kind: p.Kind, Value: p.Value, Source: p.Source, Confidence: *p.Confidence, CapturedAt: at,

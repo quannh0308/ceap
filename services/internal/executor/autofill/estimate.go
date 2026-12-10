@@ -103,7 +103,8 @@ func (e *Estimator) Summarize(props []chooser.Proposal) *chooser.AutofillSummary
 	s := &chooser.AutofillSummary{MinConfidence: e.minConfidence, Fills: map[string]int{}, FellThrough: e.fellThrough, Masked: slices.Clone(e.checks)}
 	var sum float64
 	n := 0
-	for _, p := range props {
+	for i := range props {
+		p := &props[i]
 		if p.Kind != Kind || p.Confidence == nil {
 			continue
 		}

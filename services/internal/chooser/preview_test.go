@@ -140,7 +140,7 @@ func TestPreviewCountsAddUp(t *testing.T) {
 			}
 		}
 		est := map[string]Estimator{"auto_fill": tableEstimator(rapid.MapOf(rapid.StringMatching(`auto_fill/g00000[0-5][0-9]`), rapid.Bool()).Draw(t, "applies"))}
-		props, err := ProposeActions(context.Background(), testRun, spec, all, est)
+		props, err := ProposeActions(context.Background(), testRun, spec, all, est, allEnabled)
 		if err != nil {
 			t.Fatal(err)
 		}

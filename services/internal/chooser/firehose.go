@@ -55,8 +55,8 @@ func NewProposalWriter(client FirehoseAPI, stream string, sleep func(context.Con
 
 func (w *ProposalWriter) WriteProposals(ctx context.Context, run RunRef, props []Proposal, chosenAt time.Time) error {
 	items := make([]any, len(props))
-	for i, p := range props {
-		items[i] = BuildActionRecord(run, p, chosenAt)
+	for i := range props {
+		items[i] = BuildActionRecord(run, props[i], chosenAt)
 	}
 	if err := w.SendRecords(ctx, items); err != nil {
 		return fmt.Errorf("write proposals of run %s: %w", run.RunID, err)

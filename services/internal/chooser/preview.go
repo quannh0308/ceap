@@ -104,7 +104,8 @@ func SummarizePreview(in PreviewInput) Preview {
 	for _, a := range in.Spec.Actions {
 		p.Proposed[a.Kind] = 0
 	}
-	for _, prop := range in.Proposals {
+	for i := range in.Proposals {
+		prop := &in.Proposals[i]
 		p.Proposed[prop.Kind]++
 		if prop.Note != "" {
 			p.Notes[prop.Note]++
@@ -146,7 +147,8 @@ func summarizeBudget(spec program.Spec, props []Proposal) []BudgetUse {
 func countBudgetUse(key, kind string, budgetCap float64, props []Proposal) BudgetUse {
 	use := BudgetUse{Key: key, Cap: budgetCap}
 	perSubject := map[string]int{}
-	for _, p := range props {
+	for i := range props {
+		p := &props[i]
 		if p.Kind == kind {
 			use.Proposed++
 			perSubject[p.Subject]++
@@ -162,8 +164,8 @@ func countBudgetUse(key, kind string, budgetCap float64, props []Proposal) Budge
 
 func buildSample(gaps []Gap, props []Proposal) []SampleGap {
 	kinds := make(map[string]string, len(props))
-	for _, p := range props {
-		kinds[p.GapID] = p.Kind
+	for i := range props {
+		kinds[props[i].GapID] = props[i].Kind
 	}
 	sorted := slices.Clone(gaps)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].GapID < sorted[j].GapID })

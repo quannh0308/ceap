@@ -16,11 +16,11 @@ fixture against the SES mailbox simulator.
     generator with the new fields
   - _Requirements: 2.5, 7.1_
 
-- [ ] 2. Choose one action per gap in `internal/chooser`
-  - [ ] 2.1 Implement `expectedValue`, `rankGaps` and `ChooseAction` with
+- [x] 2. Choose one action per gap in `internal/chooser`
+  - [x] 2.1 Implement `expectedValue`, `rankGaps` and `ChooseAction` with
     tie-break by spec order and the kind `none` case
-  - [ ] 2.2 Record considered options with EV and reason on the choice
-  - [ ] 2.3 Table tests for each branch, and the property test "the chosen
+  - [x] 2.2 Record considered options with EV and reason on the choice
+  - [x] 2.3 Table tests for each branch, and the property test "the chosen
     action has the highest EV and EV above 0"
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 7.1_
 

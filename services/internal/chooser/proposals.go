@@ -37,6 +37,7 @@ type proposalLine struct {
 	Value      string   `json:"value,omitempty"`
 	Source     string   `json:"source,omitempty"`
 	Confidence *float64 `json:"confidence"`
+	Choice     *Choice  `json:"choice,omitempty"`
 }
 
 func NewProposalFiles(client ObjectAPI, bucket string) *ProposalFiles {
@@ -50,8 +51,9 @@ func ProposalsKey(runID, kind string) string {
 func (f *ProposalFiles) WriteProposalFile(ctx context.Context, runID, kind string, props []Proposal) error {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
-	for _, p := range props {
-		if err := enc.Encode(proposalLine(p)); err != nil {
+	for i := range props {
+		p := &props[i]
+		if err := enc.Encode(proposalLine(*p)); err != nil {
 			return fmt.Errorf("encode proposal %s: %w", p.GapID, err)
 		}
 	}
