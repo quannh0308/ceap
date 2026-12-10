@@ -222,9 +222,25 @@ export function buildStreamStatements(props: LakeTablesProps, logGroup: logs.ILo
   return [
     new iam.PolicyStatement({
       actions: ['glue:GetTable', 'glue:GetDatabase', 'glue:UpdateTable'],
-      resources: [arn('catalog'), arn(`catalog/${catalog}`), arn(`database/${catalog}/*`), arn(`table/${catalog}/*`)],
+      resources: [
+        arn('catalog'),
+        arn(`catalog/${TABLE_CATALOG}`),
+        arn(`catalog/${catalog}`),
+        arn(`database/${catalog}/*`),
+        arn(`table/${catalog}/*`),
+      ],
     }),
     new iam.PolicyStatement({ actions: ['lakeformation:GetDataAccess'], resources: ['*'] }),
+    new iam.PolicyStatement({
+      actions: [
+        's3tables:GetTable',
+        's3tables:GetTableMetadataLocation',
+        's3tables:UpdateTableMetadataLocation',
+        's3tables:GetTableData',
+        's3tables:PutTableData',
+      ],
+      resources: [`${props.tableBucketArn}/table/*`],
+    }),
     new iam.PolicyStatement({
       actions: ['s3:PutObject', 's3:AbortMultipartUpload', 's3:GetBucketLocation', 's3:ListBucket'],
       resources: [props.artifacts.bucketArn, props.artifacts.arnForObjects(`${errorPrefix}*`)],
