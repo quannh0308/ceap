@@ -22,9 +22,11 @@ test('every program route sits behind the JWT authorizer', () => {
   }
 });
 
-test('the API may put and query items on the state table only', () => {
+test('the API may put and query items on the state table and query only gsi1', () => {
   const dynamo = statements.filter(hasPrefix('dynamodb:'));
-  expect(dynamo).toHaveLength(1);
+  expect(dynamo).toHaveLength(2);
+  expect(dynamo[1]).toEqual(expect.objectContaining({ Action: 'dynamodb:Query' }));
+  expect(JSON.stringify(dynamo[1].Resource)).toContain('/index/gsi1');
   expect(dynamo[0].Action).toEqual(expect.arrayContaining(['dynamodb:PutItem', 'dynamodb:Query']));
   expect(JSON.stringify(dynamo[0].Resource)).toContain('State');
   expect(JSON.stringify(dynamo[0].Resource)).not.toContain('*');
@@ -33,4 +35,12 @@ test('the API may put and query items on the state table only', () => {
 test('the API may invoke exactly one Bedrock model', () => {
   const bedrock = statements.filter(hasPrefix('bedrock:'));
   expect(bedrock).toEqual([expect.objectContaining({ Action: 'bedrock:InvokeModel', Resource: modelArn })]);
+});
+
+test('the API may start only the run state machine and send only to the stage bus', () => {
+  const start = statements.filter(hasPrefix('states:'));
+  expect(start).toEqual([expect.objectContaining({ Action: 'states:StartExecution' })]);
+  expect(JSON.stringify(start[0].Resource)).toContain('RunStateMachine');
+  const send = statements.filter(hasPrefix('events:'));
+  expect(send).toEqual([expect.objectContaining({ Action: 'events:PutEvents' })]);
 });

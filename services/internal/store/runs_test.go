@@ -12,6 +12,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/dataset"
 )
 
 type pagedDynamo struct {
@@ -171,5 +172,31 @@ func TestUpdateRunStatusStoresThePreviewAndTheError(t *testing.T) {
 	}
 	if err := NewRuns(&fakeDynamo{}, "t").UpdateRunStatus(context.Background(), "x", "failed", nil, "", ""); !errors.Is(err, ErrRunNotFound) {
 		t.Fatalf("update missing: %v", err)
+	}
+}
+
+func TestListDatasetVersionsReadsEveryPageNewestFirst(t *testing.T) {
+	first, second := sample(), sample()
+	second.Version = 11
+	encode := func(d dataset.Dataset) map[string]types.AttributeValue {
+		fake := &fakeDynamo{}
+		if err := NewDatasets(fake, "t").PutDatasetVersion(context.Background(), d); err != nil {
+			t.Fatal(err)
+		}
+		return fake.put.Item
+	}
+	fake := &pagedDynamo{pages: [][]map[string]types.AttributeValue{{encode(first)}, {encode(second)}}}
+	got, err := NewDatasets(fake, "t").ListDatasetVersions(context.Background(), "online_retail")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Version != 12 || got[1].Version != 11 || aws.ToBool(fake.queries[0].ScanIndexForward) {
+		t.Fatalf("versions %+v", got)
+	}
+	bad := map[string]types.AttributeValue{"sk": &types.AttributeValueMemberS{Value: "VERSION#x"}}
+	for _, f := range []*pagedDynamo{{fakeDynamo: fakeDynamo{err: errBoom}}, {pages: [][]map[string]types.AttributeValue{{bad}}}} {
+		if _, err := NewDatasets(f, "t").ListDatasetVersions(context.Background(), "online_retail"); err == nil {
+			t.Fatal("no error")
+		}
 	}
 }

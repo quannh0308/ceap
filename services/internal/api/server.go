@@ -12,7 +12,9 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/store"
 )
 
 type Deps struct {
@@ -23,8 +25,15 @@ type Deps struct {
 	Programs  program.Store
 	Templates fs.FS
 	Drafter   program.Drafter
-	Now       func() time.Time
-	Actor     func(context.Context) string
+
+	DatasetVersions gap.DatasetVersions
+	Runs            store.RunStore
+	Starter         gap.Starter
+	Events          gap.Publisher
+	NewID           func() string
+
+	Now   func() time.Time
+	Actor func(context.Context) string
 }
 
 type Server struct {
@@ -35,6 +44,9 @@ type Server struct {
 func NewServer(cfg config.Config, deps Deps) *Server {
 	if deps.Now == nil {
 		deps.Now = time.Now
+	}
+	if deps.NewID == nil {
+		deps.NewID = gap.NewRunID
 	}
 	if deps.Actor == nil {
 		deps.Actor = readTokenSubject

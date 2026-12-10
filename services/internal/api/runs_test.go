@@ -1,0 +1,184 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/gap"
+	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/store"
+)
+
+const testRunID = "01JF3Q8M6Y4K2T9W0B5N7C1D2E"
+
+type memRuns struct {
+	runs    map[string]store.Run
+	running bool
+}
+
+func (m *memRuns) PutRun(_ context.Context, r store.Run) error {
+	m.runs[r.RunID] = r
+	return nil
+}
+
+func (m *memRuns) GetRun(_ context.Context, id string) (store.Run, error) {
+	r, ok := m.runs[id]
+	if !ok {
+		return store.Run{}, store.ErrRunNotFound
+	}
+	return r, nil
+}
+
+func (m *memRuns) FindRunningRun(context.Context, string, int, string, string) (store.Run, bool, error) {
+	return store.Run{RunID: "01JF3Q8M6Y4K2T9W0B5N7C1D2X"}, m.running, nil
+}
+
+func (m *memRuns) UpdateRunStatus(context.Context, string, string, *chooser.Preview, string, string) error {
+	return nil
+}
+
+type listedVersions []dataset.Dataset
+
+func (l listedVersions) ListDatasetVersions(context.Context, string) ([]dataset.Dataset, error) {
+	return l, nil
+}
+
+type recordingStarter struct{ runs []gap.RunInput }
+
+func (r *recordingStarter) StartRun(_ context.Context, in gap.RunInput) error {
+	r.runs = append(r.runs, in)
+	return nil
+}
+
+type recordingEvents struct{ types []string }
+
+func (r *recordingEvents) Publish(_ context.Context, detailType string, _ any) error {
+	r.types = append(r.types, detailType)
+	return nil
+}
+
+func runDeps(runs *memRuns, starter *recordingStarter, events *recordingEvents) Deps {
+	confirmed := dataset.Dataset{
+		ID: "online_retail", Version: 1, Status: dataset.StatusReady, RowCount: 4000,
+		CreatedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Schema: dataset.Schema{Status: dataset.SchemaConfirmed},
+	}
+	programs := &memPrograms{versions: []program.Version{{ID: "catalog-fill", Version: 1, DatasetID: "online_retail"}}}
+	return Deps{
+		Programs: programs, DatasetVersions: listedVersions{confirmed}, Runs: runs, Starter: starter, Events: events,
+		NewID: func() string { return testRunID },
+	}
+}
+
+func TestPostProgramPreviewStartsADryRun(t *testing.T) {
+	runs, starter, events := &memRuns{runs: map[string]store.Run{}}, &recordingStarter{}, &recordingEvents{}
+	code, body := serve(t, runDeps(runs, starter, events), http.MethodPost, "/programs/catalog-fill/preview", `{"runDay":"2026-12-09"}`)
+	if code != http.StatusAccepted {
+		t.Fatalf("status %d: %v", code, body)
+	}
+	if diff := cmp.Diff(map[string]any{"runId": testRunID, "status": "running"}, body); diff != "" {
+		t.Fatalf("body (-want +got):\n%s", diff)
+	}
+	want := gap.RunInput{RunID: testRunID, ProgramID: "catalog-fill", ProgramVersion: 1, DatasetVersion: 1, RunDay: "2026-12-09", Mode: "dry_run"}
+	if diff := cmp.Diff([]gap.RunInput{want}, starter.runs); diff != "" || len(events.types) != 1 {
+		t.Fatalf("started (-want +got):\n%s events %v", diff, events.types)
+	}
+	code, _ = serve(t, runDeps(runs, starter, events), http.MethodPost, "/programs/catalog-fill/preview", "")
+	if code != http.StatusAccepted || starter.runs[1].RunDay != "2026-12-10" {
+		t.Fatalf("no body: status %d, day %s", code, starter.runs[1].RunDay)
+	}
+}
+
+func TestPostProgramPreviewErrors(t *testing.T) {
+	cases := []struct {
+		name, path, body string
+		running          bool
+		status           int
+		code             string
+	}{
+		{"unknown program version", "/programs/catalog-fill/preview", `{"version":4}`, false, http.StatusNotFound, "program_not_found"},
+		{"already running", "/programs/catalog-fill/preview", `{}`, true, http.StatusConflict, "run_in_progress"},
+		{"bad run day", "/programs/catalog-fill/preview", `{"runDay":"2026-02-30"}`, false, http.StatusBadRequest, "invalid_request"},
+		{"too early for the data", "/programs/catalog-fill/preview", `{"runDay":"2026-11-30"}`, false, http.StatusConflict, "schema_not_confirmed"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			runs := &memRuns{runs: map[string]store.Run{}, running: tc.running}
+			code, body := serve(t, runDeps(runs, &recordingStarter{}, &recordingEvents{}), http.MethodPost, tc.path, tc.body)
+			if code != tc.status || body["code"] != tc.code {
+				t.Fatalf("status %d body %v", code, body)
+			}
+			if tc.running {
+				want := []any{map[string]any{"runId": "01JF3Q8M6Y4K2T9W0B5N7C1D2X"}}
+				if diff := cmp.Diff(want, body["details"]); diff != "" {
+					t.Fatalf("details (-want +got):\n%s", diff)
+				}
+			}
+		})
+	}
+}
+
+func finishedRun() store.Run {
+	return store.Run{
+		RunID: testRunID, ProgramID: "catalog-fill", Mode: "dry_run", Status: "succeeded", RunDay: "2026-12-09",
+		ProgramVersion: 3, DatasetVersion: 1, StartedAt: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC),
+		FinishedAt: time.Date(2026, 12, 9, 10, 3, 12, 0, time.UTC),
+		Preview: &chooser.Preview{
+			DatasetRows: 4000, GapsFound: 61, Subjects: 61, EligibleGaps: 50, EligibleSubjects: 50, HoldoutEstimate: 5,
+			NotEligible: map[string]int{"exclude:discontinued": 11, "cooldown": 0},
+			Proposed:    map[string]int{"auto_fill": 50, "ask": 0, "none": 0}, Notes: map[string]int{"executor_missing": 50},
+			Budget: []chooser.BudgetUse{{Key: "asks_per_owner_per_day", Cap: 20}},
+			Cost:   chooser.PreviewCost{USD: 0.04, Cost: chooser.Cost{GlueDPUSeconds: 240, AthenaBytes: 10485760}},
+			Sample: []chooser.SampleGap{{GapID: "0a1b2c3d4e5f6071", Subject: "85123A", Field: "description", Eligible: true, Proposed: "auto_fill"}, {GapID: "0b", Subject: "x", Field: "description"}},
+		},
+	}
+}
+
+func TestGetRunReturnsThePreview(t *testing.T) {
+	runs := &memRuns{runs: map[string]store.Run{testRunID: finishedRun()}}
+	code, body := serve(t, runDeps(runs, nil, nil), http.MethodGet, "/runs/"+testRunID, "")
+	if code != http.StatusOK {
+		t.Fatalf("status %d: %v", code, body)
+	}
+	preview := body["preview"].(map[string]any)
+	if body["finishedAt"] != "2026-12-09T10:03:12Z" || body["error"] != nil || preview["gapsFound"] != 61.0 {
+		t.Fatalf("body %v", body)
+	}
+	cost := map[string]any{"usd": 0.04, "glueDpuSeconds": 240.0, "athenaBytes": 10485760.0, "paidApiCalls": 0.0}
+	if diff := cmp.Diff(cost, preview["cost"]); diff != "" {
+		t.Fatalf("cost (-want +got):\n%s", diff)
+	}
+	sample := preview["sample"].([]any)
+	if sample[0].(map[string]any)["proposed"] != "auto_fill" || sample[1].(map[string]any)["proposed"] != nil {
+		t.Fatalf("sample %v", sample)
+	}
+	budget := []any{map[string]any{"key": "asks_per_owner_per_day", "proposed": 0.0, "cap": 20.0, "daysNeeded": 0.0}}
+	if diff := cmp.Diff(budget, preview["budget"]); diff != "" {
+		t.Fatalf("budget (-want +got):\n%s", diff)
+	}
+}
+
+func TestGetRunShowsARunningOrFailedRun(t *testing.T) {
+	failed := finishedRun()
+	failed.Status, failed.Preview, failed.ErrorCode, failed.ErrorMessage = "failed", nil, "too_many_gaps", "too many"
+	running := finishedRun()
+	running.RunID, running.Status, running.Preview, running.FinishedAt = "R2", "running", nil, time.Time{}
+	runs := &memRuns{runs: map[string]store.Run{testRunID: failed, "R2": running}}
+	_, body := serve(t, runDeps(runs, nil, nil), http.MethodGet, "/runs/"+testRunID, "")
+	if diff := cmp.Diff(map[string]any{"code": "too_many_gaps", "message": "too many"}, body["error"]); diff != "" || body["preview"] != nil {
+		t.Fatalf("error (-want +got):\n%s", diff)
+	}
+	_, body = serve(t, runDeps(runs, nil, nil), http.MethodGet, "/runs/R2", "")
+	if _, ok := body["finishedAt"]; ok || body["status"] != "running" {
+		t.Fatalf("body %v", body)
+	}
+	code, body := serve(t, runDeps(runs, nil, nil), http.MethodGet, "/runs/nope", "")
+	if code != http.StatusNotFound || body["code"] != "run_not_found" {
+		t.Fatalf("status %d body %v", code, body)
+	}
+}

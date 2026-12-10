@@ -50,7 +50,7 @@ func readEnv(getenv func(string) string, keys ...string) (map[string]string, err
 
 func LoadConfig(getenv func(string) string) (Config, error) {
 	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_VERSION",
-		"CEAP_LANDING_BUCKET", "CEAP_ATHENA_WORKGROUP", "CEAP_TABLE_CATALOG", "CEAP_BEDROCK_MODEL_ID")
+		"CEAP_LANDING_BUCKET", "CEAP_ATHENA_WORKGROUP", "CEAP_TABLE_CATALOG", "CEAP_BEDROCK_MODEL_ID", "CEAP_RUN_STATE_MACHINE")
 	if err != nil {
 		return Config{}, err
 	}
@@ -63,6 +63,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		LandingBucket: values["CEAP_LANDING_BUCKET"],
 		Workgroup:     values["CEAP_ATHENA_WORKGROUP"],
 		TableCatalog:  values["CEAP_TABLE_CATALOG"],
+		RunMachine:    values["CEAP_RUN_STATE_MACHINE"],
 
 		BedrockModelID: values["CEAP_BEDROCK_MODEL_ID"],
 	}, nil

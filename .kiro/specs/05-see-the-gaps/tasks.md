@@ -66,11 +66,11 @@ its tests and keeps `make check` green.
   - [x] 9.3 Store tests with a fake client; CDK assertion tests
   - _Requirements: 6.1, 6.2, 6.3_
 
-- [ ] 10. Add the routes
-  - [ ] 10.1 Add `POST /programs/{id}/preview` and `GET /runs/{id}` to
+- [x] 10. Add the routes
+  - [x] 10.1 Add `POST /programs/{id}/preview` and `GET /runs/{id}` to
     `api/openapi.yaml` and regenerate
-  - [ ] 10.2 Add the handlers with 202, 404 and 409 paths and `RunStarted`
-  - [ ] 10.3 Handler tests with fake store, Step Functions and EventBridge
+  - [x] 10.2 Add the handlers with 202, 404 and 409 paths and `RunStarted`
+  - [x] 10.3 Handler tests with fake store, Step Functions and EventBridge
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 5.1, 5.6_
 
 - [ ] 11. Add `ceap preview`

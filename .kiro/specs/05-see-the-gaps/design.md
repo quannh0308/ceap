@@ -73,6 +73,12 @@ flowchart LR
 }
 ```
 
+`internal/gap.StartPreview` holds the start logic behind the route: it reads
+the program version, picks the run day and the dataset version, refuses a
+second running dry run, stores the Run item, emits `RunStarted` and then
+starts the execution named after the run id. The dataset version's ingest
+day is the UTC day it was registered.
+
 ### `services/internal/store`
 
 ```go
@@ -283,6 +289,8 @@ Events, all with `runId`, `programId`, `programVersion`, `mode`, `runDay`:
 | Firehose partial failure | retry failed records 3 times | then `failed`, `write_failed` |
 | run over 30 minutes | state machine timeout | run `failed`, `timeout` |
 | run id unknown | none | 404 `run_not_found` |
+| no `READY` dataset version with a `CONFIRMED` schema registered on or before the run day | no run | 409 `schema_not_confirmed` |
+| `RunStarted` or `StartExecution` fails | run `failed` | 500, run error `start_failed` |
 
 ## Testing Strategy
 

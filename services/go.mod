@@ -15,10 +15,12 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/eventbridge v1.56.0
 	github.com/aws/aws-sdk-go-v2/service/firehose v1.53.0
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.118.0
+	github.com/aws/aws-sdk-go-v2/service/sfn v1.54.0
 	github.com/aws/smithy-go v1.29.0
 	github.com/awslabs/aws-lambda-go-api-proxy v0.16.2
 	github.com/google/go-cmp v0.7.0
 	github.com/oapi-codegen/runtime v1.10.0
+	github.com/oklog/ulid/v2 v2.1.2
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/term v0.49.0
 	pgregory.net/rapid v1.3.0

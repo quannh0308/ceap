@@ -30,6 +30,8 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/programs', apigw.HttpMethod.POST],
   ['/programs/draft', apigw.HttpMethod.POST],
   ['/programs/{id}', apigw.HttpMethod.GET],
+  ['/programs/{id}/preview', apigw.HttpMethod.POST],
+  ['/runs/{id}', apigw.HttpMethod.GET],
 ];
 
 export interface ControlStackProps extends StackProps {
@@ -67,23 +69,13 @@ export class ControlStack extends Stack {
     const { config } = props;
     this.table = this.createTable(config, props.key);
     this.bus = new events.EventBus(this, 'Bus', { eventBusName: busName(config) });
+    const removalPolicy = pickRemovalPolicy(config);
+    this.arbiter = this.createArbiterFunction(props);
+    this.run = new RunWorkflow(this, 'Run', { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, removalPolicy });
     const handler = this.createApiFunction(props);
     this.api = this.createHttpApi(props, handler);
     this.proposer = this.createProposerFunction(props);
-    this.ingest = new IngestWorkflow(this, 'Ingest', {
-      ...props,
-      table: this.table,
-      proposer: this.proposer,
-      removalPolicy: pickRemovalPolicy(config),
-    });
-    this.arbiter = this.createArbiterFunction(props);
-    this.run = new RunWorkflow(this, 'Run', {
-      ...props,
-      table: this.table,
-      bus: this.bus,
-      arbiter: this.arbiter,
-      removalPolicy: pickRemovalPolicy(config),
-    });
+    this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, removalPolicy });
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
     new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
     new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });
@@ -140,6 +132,7 @@ export class ControlStack extends Stack {
         CEAP_ATHENA_WORKGROUP: props.workgroup,
         CEAP_TABLE_CATALOG: props.tableCatalog,
         CEAP_BEDROCK_MODEL_ID: config.bedrockModelId,
+        CEAP_RUN_STATE_MACHINE: this.run.stateMachine.stateMachineArn,
       },
     });
   }
@@ -166,7 +159,8 @@ export class ControlStack extends Stack {
   }
 
   private createApiRole(props: ControlStackProps, name: string, logGroup: logs.ILogGroup): iam.Role {
-    return this.createRole('ApiRole', name, logGroup, buildApiStatements({ ...props, table: this.table }));
+    const statements = buildApiStatements({ ...props, table: this.table, bus: this.bus, runMachineArn: this.run.stateMachine.stateMachineArn });
+    return this.createRole('ApiRole', name, logGroup, statements);
   }
 
   private createProposerFunction(props: ControlStackProps): lambda.Function {

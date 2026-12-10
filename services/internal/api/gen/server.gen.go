@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -76,6 +77,51 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for RunMode.
+const (
+	DryRun RunMode = "dry_run"
+	Live   RunMode = "live"
+)
+
+// Valid indicates whether the value is a known member of the RunMode enum.
+func (e RunMode) Valid() bool {
+	switch e {
+	case DryRun:
+		return true
+	case Live:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunStatus.
+const (
+	AwaitingApproval RunStatus = "awaiting_approval"
+	Failed           RunStatus = "failed"
+	Rejected         RunStatus = "rejected"
+	Running          RunStatus = "running"
+	Succeeded        RunStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the RunStatus enum.
+func (e RunStatus) Valid() bool {
+	switch e {
+	case AwaitingApproval:
+		return true
+	case Failed:
+		return true
+	case Rejected:
+		return true
+	case Running:
+		return true
+	case Succeeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SchemaStatus.
 const (
 	CONFIRMED  SchemaStatus = "CONFIRMED"
@@ -98,6 +144,14 @@ func (e SchemaStatus) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// BudgetUse defines model for BudgetUse.
+type BudgetUse struct {
+	Cap        float64 `json:"cap"`
+	DaysNeeded int     `json:"daysNeeded"`
+	Key        string  `json:"key"`
+	Proposed   int     `json:"proposed"`
 }
 
 // ColumnProfile defines model for ColumnProfile.
@@ -183,6 +237,41 @@ type PresignedPost struct {
 	Url       string            `json:"url"`
 }
 
+// Preview defines model for Preview.
+type Preview struct {
+	Budget           []BudgetUse `json:"budget"`
+	Cost             PreviewCost `json:"cost"`
+	DatasetRows      int         `json:"datasetRows"`
+	EligibleGaps     int         `json:"eligibleGaps"`
+	EligibleSubjects int         `json:"eligibleSubjects"`
+	GapsFound        int         `json:"gapsFound"`
+
+	// HoldoutEstimate An estimate, eligible subjects times the holdout share
+	HoldoutEstimate int            `json:"holdoutEstimate"`
+	NotEligible     map[string]int `json:"notEligible"`
+	Notes           map[string]int `json:"notes"`
+	Proposed        map[string]int `json:"proposed"`
+	Sample          []SampleGap    `json:"sample"`
+	Subjects        int            `json:"subjects"`
+}
+
+// PreviewCost defines model for PreviewCost.
+type PreviewCost struct {
+	AthenaBytes    int64   `json:"athenaBytes"`
+	GlueDpuSeconds float64 `json:"glueDpuSeconds"`
+	PaidApiCalls   int     `json:"paidApiCalls"`
+	Usd            float64 `json:"usd"`
+}
+
+// PreviewRequest defines model for PreviewRequest.
+type PreviewRequest struct {
+	// RunDay The day the run reads data up to, yyyy-mm-dd; today in UTC when not set
+	RunDay *string `json:"runDay,omitempty"`
+
+	// Version The program version; the latest when not set
+	Version *int `json:"version,omitempty"`
+}
+
 // ProgramCreated defines model for ProgramCreated.
 type ProgramCreated struct {
 	Hash     string         `json:"hash"`
@@ -235,6 +324,48 @@ type ProgramVersion struct {
 	Id        string    `json:"id"`
 	SpecYaml  string    `json:"specYaml"`
 	Version   int       `json:"version"`
+}
+
+// Run defines model for Run.
+type Run struct {
+	DatasetVersion int        `json:"datasetVersion"`
+	Error          *RunError  `json:"error"`
+	FinishedAt     *time.Time `json:"finishedAt,omitempty"`
+	Mode           RunMode    `json:"mode"`
+	Preview        *Preview   `json:"preview"`
+	ProgramId      string     `json:"programId"`
+	ProgramVersion int        `json:"programVersion"`
+	RunDay         string     `json:"runDay"`
+	RunId          string     `json:"runId"`
+	StartedAt      time.Time  `json:"startedAt"`
+	Status         RunStatus  `json:"status"`
+}
+
+// RunMode defines model for Run.Mode.
+type RunMode string
+
+// RunStatus defines model for Run.Status.
+type RunStatus string
+
+// RunAccepted defines model for RunAccepted.
+type RunAccepted struct {
+	RunId  string `json:"runId"`
+	Status string `json:"status"`
+}
+
+// RunError defines model for RunError.
+type RunError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// SampleGap defines model for SampleGap.
+type SampleGap struct {
+	Eligible bool    `json:"eligible"`
+	Field    string  `json:"field"`
+	GapId    string  `json:"gapId"`
+	Proposed *string `json:"proposed,omitempty"`
+	Subject  string  `json:"subject"`
 }
 
 // Schema defines model for Schema.
@@ -312,6 +443,9 @@ type PostProgramsJSONRequestBody = ProgramSubmission
 // PostProgramDraftJSONRequestBody defines body for PostProgramDraft for application/json ContentType.
 type PostProgramDraftJSONRequestBody = ProgramDraftRequest
 
+// PostProgramPreviewJSONRequestBody defines body for PostProgramPreview for application/json ContentType.
+type PostProgramPreviewJSONRequestBody = PreviewRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// PostDatasets Register the next version of a dataset and get a presigned upload
@@ -338,6 +472,12 @@ type ServerInterface interface {
 	// GetProgram Read the latest version of a program, or the version named by the query
 	// (GET /programs/{id})
 	GetProgram(w http.ResponseWriter, r *http.Request, id string, params GetProgramParams)
+	// PostProgramPreview Start a dry run of a stored program and return its run id
+	// (POST /programs/{id}/preview)
+	PostProgramPreview(w http.ResponseWriter, r *http.Request, id string)
+	// GetRun Read a run and, once a dry run has chosen, its preview
+	// (GET /runs/{id})
+	GetRun(w http.ResponseWriter, r *http.Request, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -525,6 +665,58 @@ func (siw *ServerInterfaceWrapper) GetProgram(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// PostProgramPreview operation middleware
+func (siw *ServerInterfaceWrapper) PostProgramPreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostProgramPreview(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRun operation middleware
+func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRun(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -653,6 +845,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs", wrapper.PostPrograms)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/draft", wrapper.PostProgramDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}", wrapper.GetProgram)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/preview", wrapper.PostProgramPreview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/runs/{id}", wrapper.GetRun)
 
 	return m
 }
@@ -1296,6 +1490,135 @@ func (response GetProgram404JSONResponse) VisitGetProgramResponse(w http.Respons
 	return err
 }
 
+type PostProgramPreviewRequestObject struct {
+	Id   string `json:"id"`
+	Body *PostProgramPreviewJSONRequestBody
+}
+
+type PostProgramPreviewResponseObject interface {
+	VisitPostProgramPreviewResponse(w http.ResponseWriter) error
+}
+
+type PostProgramPreview202JSONResponse RunAccepted
+
+func (response PostProgramPreview202JSONResponse) VisitPostProgramPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramPreview400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PostProgramPreview400JSONResponse) VisitPostProgramPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramPreview401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostProgramPreview401JSONResponse) VisitPostProgramPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramPreview404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PostProgramPreview404JSONResponse) VisitPostProgramPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramPreview409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PostProgramPreview409JSONResponse) VisitPostProgramPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRunRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetRunResponseObject interface {
+	VisitGetRunResponse(w http.ResponseWriter) error
+}
+
+type GetRun200JSONResponse Run
+
+func (response GetRun200JSONResponse) VisitGetRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetRun401JSONResponse) VisitGetRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRun404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRun404JSONResponse) VisitGetRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// PostDatasets Register the next version of a dataset and get a presigned upload
@@ -1322,6 +1645,12 @@ type StrictServerInterface interface {
 	// GetProgram Read the latest version of a program, or the version named by the query
 	// (GET /programs/{id})
 	GetProgram(ctx context.Context, request GetProgramRequestObject) (GetProgramResponseObject, error)
+	// PostProgramPreview Start a dry run of a stored program and return its run id
+	// (POST /programs/{id}/preview)
+	PostProgramPreview(ctx context.Context, request PostProgramPreviewRequestObject) (PostProgramPreviewResponseObject, error)
+	// GetRun Read a run and, once a dry run has chosen, its preview
+	// (GET /runs/{id})
+	GetRun(ctx context.Context, request GetRunRequestObject) (GetRunResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1588,6 +1917,68 @@ func (sh *strictHandler) GetProgram(w http.ResponseWriter, r *http.Request, id s
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProgramResponseObject); ok {
 		if err := validResponse.VisitGetProgramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostProgramPreview operation middleware
+func (sh *strictHandler) PostProgramPreview(w http.ResponseWriter, r *http.Request, id string) {
+	var request PostProgramPreviewRequestObject
+
+	request.Id = id
+
+	var body PostProgramPreviewJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostProgramPreview(ctx, request.(PostProgramPreviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostProgramPreview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostProgramPreviewResponseObject); ok {
+		if err := validResponse.VisitPostProgramPreviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRun operation middleware
+func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetRunRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRun(ctx, request.(GetRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRunResponseObject); ok {
+		if err := validResponse.VisitGetRunResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,40 @@
+package gap
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/sfn"
+	"github.com/oklog/ulid/v2"
+)
+
+type StepFunctionsAPI interface {
+	StartExecution(ctx context.Context, in *sfn.StartExecutionInput, opts ...func(*sfn.Options)) (*sfn.StartExecutionOutput, error)
+}
+
+type StepFunctionsStarter struct {
+	client  StepFunctionsAPI
+	machine string
+}
+
+func NewStepFunctionsStarter(client StepFunctionsAPI, machine string) *StepFunctionsStarter {
+	return &StepFunctionsStarter{client: client, machine: machine}
+}
+
+func (s *StepFunctionsStarter) StartRun(ctx context.Context, in RunInput) error {
+	body, err := json.Marshal(in)
+	if err != nil {
+		return fmt.Errorf("encode run %s: %w", in.RunID, err)
+	}
+	_, err = s.client.StartExecution(ctx, &sfn.StartExecutionInput{
+		StateMachineArn: aws.String(s.machine), Name: aws.String(in.RunID), Input: aws.String(string(body)),
+	})
+	if err != nil {
+		return fmt.Errorf("start execution %s: %w", in.RunID, err)
+	}
+	return nil
+}
+
+func NewRunID() string { return ulid.Make().String() }

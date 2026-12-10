@@ -8,12 +8,15 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/store"
 )
 
 func mapProgramError(err error, body gen.Error) (int, gen.Error, bool) {
 	var problems *program.ProblemsError
+	var busy *gap.InProgressError
 	switch {
 	case errors.As(err, &problems):
 		body.Code = "invalid_program"
@@ -36,6 +39,13 @@ func mapProgramError(err error, body gen.Error) (int, gen.Error, bool) {
 	case errors.Is(err, program.ErrDraftFailed):
 		body.Code = "draft_failed"
 		return http.StatusBadGateway, body, true
+	case errors.As(err, &busy):
+		body.Code = "run_in_progress"
+		body.Details = []any{map[string]string{"runId": busy.RunID}}
+		return http.StatusConflict, body, true
+	case errors.Is(err, store.ErrRunNotFound):
+		body.Code = "run_not_found"
+		return http.StatusNotFound, body, true
 	case errors.Is(err, llm.ErrUnavailable):
 		body.Code, body.Message = "llm_unavailable", "the model is throttled or unavailable; try again later"
 		return http.StatusServiceUnavailable, body, true

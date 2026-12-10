@@ -75,6 +75,51 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for RunMode.
+const (
+	DryRun RunMode = "dry_run"
+	Live   RunMode = "live"
+)
+
+// Valid indicates whether the value is a known member of the RunMode enum.
+func (e RunMode) Valid() bool {
+	switch e {
+	case DryRun:
+		return true
+	case Live:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunStatus.
+const (
+	AwaitingApproval RunStatus = "awaiting_approval"
+	Failed           RunStatus = "failed"
+	Rejected         RunStatus = "rejected"
+	Running          RunStatus = "running"
+	Succeeded        RunStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the RunStatus enum.
+func (e RunStatus) Valid() bool {
+	switch e {
+	case AwaitingApproval:
+		return true
+	case Failed:
+		return true
+	case Rejected:
+		return true
+	case Running:
+		return true
+	case Succeeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SchemaStatus.
 const (
 	CONFIRMED  SchemaStatus = "CONFIRMED"
@@ -97,6 +142,14 @@ func (e SchemaStatus) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// BudgetUse defines model for BudgetUse.
+type BudgetUse struct {
+	Cap        float64 `json:"cap"`
+	DaysNeeded int     `json:"daysNeeded"`
+	Key        string  `json:"key"`
+	Proposed   int     `json:"proposed"`
 }
 
 // ColumnProfile defines model for ColumnProfile.
@@ -182,6 +235,41 @@ type PresignedPost struct {
 	Url       string            `json:"url"`
 }
 
+// Preview defines model for Preview.
+type Preview struct {
+	Budget           []BudgetUse `json:"budget"`
+	Cost             PreviewCost `json:"cost"`
+	DatasetRows      int         `json:"datasetRows"`
+	EligibleGaps     int         `json:"eligibleGaps"`
+	EligibleSubjects int         `json:"eligibleSubjects"`
+	GapsFound        int         `json:"gapsFound"`
+
+	// HoldoutEstimate An estimate, eligible subjects times the holdout share
+	HoldoutEstimate int            `json:"holdoutEstimate"`
+	NotEligible     map[string]int `json:"notEligible"`
+	Notes           map[string]int `json:"notes"`
+	Proposed        map[string]int `json:"proposed"`
+	Sample          []SampleGap    `json:"sample"`
+	Subjects        int            `json:"subjects"`
+}
+
+// PreviewCost defines model for PreviewCost.
+type PreviewCost struct {
+	AthenaBytes    int64   `json:"athenaBytes"`
+	GlueDpuSeconds float64 `json:"glueDpuSeconds"`
+	PaidApiCalls   int     `json:"paidApiCalls"`
+	Usd            float64 `json:"usd"`
+}
+
+// PreviewRequest defines model for PreviewRequest.
+type PreviewRequest struct {
+	// RunDay The day the run reads data up to, yyyy-mm-dd; today in UTC when not set
+	RunDay *string `json:"runDay,omitempty"`
+
+	// Version The program version; the latest when not set
+	Version *int `json:"version,omitempty"`
+}
+
 // ProgramCreated defines model for ProgramCreated.
 type ProgramCreated struct {
 	Hash     string         `json:"hash"`
@@ -234,6 +322,48 @@ type ProgramVersion struct {
 	Id        string    `json:"id"`
 	SpecYaml  string    `json:"specYaml"`
 	Version   int       `json:"version"`
+}
+
+// Run defines model for Run.
+type Run struct {
+	DatasetVersion int        `json:"datasetVersion"`
+	Error          *RunError  `json:"error"`
+	FinishedAt     *time.Time `json:"finishedAt,omitempty"`
+	Mode           RunMode    `json:"mode"`
+	Preview        *Preview   `json:"preview"`
+	ProgramId      string     `json:"programId"`
+	ProgramVersion int        `json:"programVersion"`
+	RunDay         string     `json:"runDay"`
+	RunId          string     `json:"runId"`
+	StartedAt      time.Time  `json:"startedAt"`
+	Status         RunStatus  `json:"status"`
+}
+
+// RunMode defines model for Run.Mode.
+type RunMode string
+
+// RunStatus defines model for Run.Status.
+type RunStatus string
+
+// RunAccepted defines model for RunAccepted.
+type RunAccepted struct {
+	RunId  string `json:"runId"`
+	Status string `json:"status"`
+}
+
+// RunError defines model for RunError.
+type RunError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// SampleGap defines model for SampleGap.
+type SampleGap struct {
+	Eligible bool    `json:"eligible"`
+	Field    string  `json:"field"`
+	GapId    string  `json:"gapId"`
+	Proposed *string `json:"proposed,omitempty"`
+	Subject  string  `json:"subject"`
 }
 
 // Schema defines model for Schema.
@@ -310,6 +440,9 @@ type PostProgramsJSONRequestBody = ProgramSubmission
 
 // PostProgramDraftJSONRequestBody defines body for PostProgramDraft for application/json ContentType.
 type PostProgramDraftJSONRequestBody = ProgramDraftRequest
+
+// PostProgramPreviewJSONRequestBody defines body for PostProgramPreview for application/json ContentType.
+type PostProgramPreviewJSONRequestBody = PreviewRequest
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -460,6 +593,25 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /programs/{id} (the `GetProgram` operationId).
 	GetProgram(ctx context.Context, id string, params *GetProgramParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostProgramPreviewWithBody Start a dry run of a stored program and return its run id
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
+	PostProgramPreviewWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostProgramPreview Start a dry run of a stored program and return its run id
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
+	PostProgramPreview(ctx context.Context, id string, body PostProgramPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRun Read a run and, once a dry run has chosen, its preview
+	//
+	// Corresponds with GET /runs/{id} (the `GetRun` operationId).
+	GetRun(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // PostDatasetsWithBody Register the next version of a dataset and get a presigned upload
@@ -648,6 +800,55 @@ func (c *Client) PostProgramDraft(ctx context.Context, body PostProgramDraftJSON
 // Corresponds with GET /programs/{id} (the `GetProgram` operationId).
 func (c *Client) GetProgram(ctx context.Context, id string, params *GetProgramParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProgramRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostProgramPreviewWithBody Start a dry run of a stored program and return its run id
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
+func (c *Client) PostProgramPreviewWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostProgramPreviewRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostProgramPreview Start a dry run of a stored program and return its run id
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
+func (c *Client) PostProgramPreview(ctx context.Context, id string, body PostProgramPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostProgramPreviewRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRun Read a run and, once a dry run has chosen, its preview
+//
+// Corresponds with GET /runs/{id} (the `GetRun` operationId).
+func (c *Client) GetRun(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRunRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -981,6 +1182,87 @@ func NewGetProgramRequest(server string, id string, params *GetProgramParams) (*
 	return req, nil
 }
 
+// NewPostProgramPreviewRequest calls the generic PostProgramPreview builder with application/json body
+func NewPostProgramPreviewRequest(server string, id string, body PostProgramPreviewJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostProgramPreviewRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPostProgramPreviewRequestWithBody constructs an http.Request for the PostProgramPreview method, with any body, and a specified content type
+func NewPostProgramPreviewRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetRunRequest constructs an http.Request for the GetRun method
+func NewGetRunRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/runs/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -1108,6 +1390,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /programs/{id} (the `GetProgram` operationId).
 	GetProgramWithResponse(ctx context.Context, id string, params *GetProgramParams, reqEditors ...RequestEditorFn) (*GetProgramResponse, error)
+
+	// PostProgramPreviewWithBodyWithResponse Start a dry run of a stored program and return its run id
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
+	PostProgramPreviewWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostProgramPreviewResponse, error)
+
+	// PostProgramPreviewWithResponse Start a dry run of a stored program and return its run id
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
+	PostProgramPreviewWithResponse(ctx context.Context, id string, body PostProgramPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramPreviewResponse, error)
+
+	// GetRunWithResponse Read a run and, once a dry run has chosen, its preview
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /runs/{id} (the `GetRun` operationId).
+	GetRunWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetRunResponse, error)
 }
 
 type PostDatasetsResponse struct {
@@ -1662,6 +1965,130 @@ func (r GetProgramResponse) ContentType() string {
 	return ""
 }
 
+type PostProgramPreviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *RunAccepted
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r PostProgramPreviewResponse) GetJSON202() *RunAccepted {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostProgramPreviewResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostProgramPreviewResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostProgramPreviewResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostProgramPreviewResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PostProgramPreviewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostProgramPreviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostProgramPreviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostProgramPreviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Run
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRunResponse) GetJSON200() *Run {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetRunResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetRunResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // PostDatasetsWithBodyWithResponse Register the next version of a dataset and get a presigned upload
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -1816,6 +2243,45 @@ func (c *ClientWithResponses) GetProgramWithResponse(ctx context.Context, id str
 		return nil, err
 	}
 	return ParseGetProgramResponse(rsp)
+}
+
+// PostProgramPreviewWithBodyWithResponse Start a dry run of a stored program and return its run id
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
+func (c *ClientWithResponses) PostProgramPreviewWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostProgramPreviewResponse, error) {
+	rsp, err := c.PostProgramPreviewWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostProgramPreviewResponse(rsp)
+}
+
+// PostProgramPreviewWithResponse Start a dry run of a stored program and return its run id
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /programs/{id}/preview (the `PostProgramPreview` operationId).
+func (c *ClientWithResponses) PostProgramPreviewWithResponse(ctx context.Context, id string, body PostProgramPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramPreviewResponse, error) {
+	rsp, err := c.PostProgramPreview(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostProgramPreviewResponse(rsp)
+}
+
+// GetRunWithResponse Read a run and, once a dry run has chosen, its preview
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /runs/{id} (the `GetRun` operationId).
+func (c *ClientWithResponses) GetRunWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetRunResponse, error) {
+	rsp, err := c.GetRun(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRunResponse(rsp)
 }
 
 // ParsePostDatasetsResponse parses an HTTP response from a PostDatasetsWithResponse call
@@ -2230,6 +2696,100 @@ func ParseGetProgramResponse(rsp *http.Response) (*GetProgramResponse, error) {
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostProgramPreviewResponse parses an HTTP response from a PostProgramPreviewWithResponse call
+func ParsePostProgramPreviewResponse(rsp *http.Response) (*PostProgramPreviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostProgramPreviewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest RunAccepted
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRunResponse parses an HTTP response from a GetRunWithResponse call
+func ParseGetRunResponse(rsp *http.Response) (*GetRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Run
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

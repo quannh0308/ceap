@@ -59,6 +59,7 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
         CEAP_ATHENA_WORKGROUP: Match.anyValue(),
         CEAP_TABLE_CATALOG: 's3tablescatalog/ceap-test-tables',
         CEAP_BEDROCK_MODEL_ID: 'anthropic.claude-3-haiku-20240307-v1:0',
+        CEAP_RUN_STATE_MACHINE: Match.anyValue(),
       },
     },
   });
@@ -87,6 +88,12 @@ test('GET /health sits behind the Cognito JWT authorizer', () => {
 
 test('every dataset route sits behind the JWT authorizer', () => {
   for (const key of ['POST /datasets', 'GET /datasets/{id}', 'GET /datasets/{id}/profile', 'PATCH /datasets/{id}/schema']) {
+    template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
+  }
+});
+
+test('the run routes sit behind the JWT authorizer', () => {
+  for (const key of ['POST /programs/{id}/preview', 'GET /runs/{id}']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
   }
 });

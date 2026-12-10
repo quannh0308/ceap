@@ -56,12 +56,20 @@ function buildKeyStatement(props: ApiAccessProps): iam.PolicyStatement {
   });
 }
 
-export function buildApiStatements(props: ApiAccessProps): iam.PolicyStatement[] {
+export interface RunAccessProps extends ApiAccessProps {
+  bus: events.IEventBus;
+  runMachineArn: string;
+}
+
+export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[] {
   return [
     new iam.PolicyStatement({
       actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
       resources: [props.table.tableArn],
     }),
+    new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi1`] }),
+    new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [props.runMachineArn] }),
+    new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
     buildKeyStatement(props),
     new iam.PolicyStatement({
       actions: ['s3:PutObject'],

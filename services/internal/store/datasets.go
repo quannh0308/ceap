@@ -136,3 +136,38 @@ func convertItem(id string, item datasetItem) (dataset.Dataset, error) {
 		ColumnCount: item.ColumnCount, Reason: item.Reason, CreatedAt: created, UpdatedAt: updated, Schema: schema,
 	}, nil
 }
+
+func (s *Datasets) ListDatasetVersions(ctx context.Context, id string) ([]dataset.Dataset, error) {
+	in := &dynamodb.QueryInput{
+		TableName:              aws.String(s.table),
+		KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :version)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk":      &types.AttributeValueMemberS{Value: DatasetKey(id)},
+			":version": &types.AttributeValueMemberS{Value: "VERSION#"},
+		},
+		ScanIndexForward: aws.Bool(false),
+		ConsistentRead:   aws.Bool(true),
+	}
+	var out []dataset.Dataset
+	for {
+		page, err := s.client.Query(ctx, in)
+		if err != nil {
+			return nil, fmt.Errorf("list dataset %s versions: %w", id, err)
+		}
+		for _, raw := range page.Items {
+			var item datasetItem
+			if err := attributevalue.UnmarshalMap(raw, &item); err != nil {
+				return nil, fmt.Errorf("decode dataset %s: %w", id, err)
+			}
+			d, err := convertItem(id, item)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, d)
+		}
+		if len(page.LastEvaluatedKey) == 0 {
+			return out, nil
+		}
+		in.ExclusiveStartKey = page.LastEvaluatedKey
+	}
+}
