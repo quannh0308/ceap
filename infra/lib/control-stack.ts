@@ -12,7 +12,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
-import { AskResources, PUBLIC_ROUTES, answerKeyName } from './ask-resources';
+import { AskResources, answerKeyName, listPublicRoutes } from './ask-resources';
 import { buildApiStatements, buildTrainArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
 import { pickRemovalPolicy } from './foundation-stack';
 import { busName, stateTableName } from './ingest-jobs';
@@ -365,9 +365,9 @@ export class ControlStack extends Stack {
     for (const [path, method] of ROUTES) {
       api.addRoutes({ path, methods: [method], integration });
     }
-    for (const [path, method] of PUBLIC_ROUTES) {
+    for (const [path, method] of listPublicRoutes(config)) {
       for (const route of api.addRoutes({ path, methods: [method], integration, authorizer: new apigw.HttpNoneAuthorizer() })) {
-        Validations.of(route).acknowledge({ id: 'AwsSolutions-APIG4', reason: 'A person answers an ask without an account; the signed, expiring answer token is the credential.' });
+        Validations.of(route).acknowledge({ id: 'AwsSolutions-APIG4', reason: 'An answer carries a signed, expiring token and the non-prod test webhook an HMAC signature; each is the credential.' });
       }
     }
     return api;

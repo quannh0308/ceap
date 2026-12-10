@@ -180,8 +180,10 @@ The response replaces `secret` with `secretSet: true` and adds `enabled`,
 ### Dev-only route `POST /test/webhook`
 
 Created only in stages whose name is not `prod`. It checks the
-`X-Ceap-Signature` header, returns 401 when it is wrong, and writes the body
-to `s3://<artifacts>/smoke/webhooks/`.
+`X-Ceap-Signature` header against the data-fix route secret
+(`ceap/<stage>/program/data-fix/route`), returns 401 when it is wrong, and
+writes the body to `s3://<artifacts>/smoke/webhooks/`. The API Lambda wraps
+the generated handler with `api.WithTestWebhook`, which is a no-op in prod.
 
 ### `infra`
 

@@ -11,6 +11,15 @@ export const PUBLIC_ROUTES: [string, apigw.HttpMethod][] = [
   ['/results', apigw.HttpMethod.POST],
 ];
 
+export const TEST_WEBHOOK_PATH = '/test/webhook';
+
+export function listPublicRoutes(config: StageConfig): [string, apigw.HttpMethod][] {
+  if (config.stage === 'prod') {
+    return PUBLIC_ROUTES;
+  }
+  return [...PUBLIC_ROUTES, [TEST_WEBHOOK_PATH, apigw.HttpMethod.POST]];
+}
+
 export function answerKeyName(config: StageConfig): string {
   return `ceap/${config.stage}/answer-token-key`;
 }

@@ -124,7 +124,7 @@ func main() {
 			},
 		},
 	}
-	lambda.Start(httpadapter.NewV2(api.NewHandler(cfg, deps)).ProxyWithContext)
+	lambda.Start(httpadapter.NewV2(api.WithTestWebhook(cfg.Stage, buildTestWebhookDeps(awsCfg, cfg), api.NewHandler(cfg, deps))).ProxyWithContext)
 }
 
 type actionDetails struct {

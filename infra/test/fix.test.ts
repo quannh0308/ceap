@@ -1,6 +1,7 @@
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { buildStacks } from './helpers';
+import { TEST_WEBHOOK_PATH, listPublicRoutes } from '../lib/ask-resources';
+import { buildStacks, testConfig } from './helpers';
 
 const stacks = buildStacks(new App());
 const data = Template.fromStack(stacks.data);
@@ -35,4 +36,11 @@ test('the executor may start and read only stage Glue jobs', () => {
   expect(executor).toHaveLength(1);
   expect(JSON.stringify(executor[0].Resource)).toContain(':job/ceap-test-*');
   expect(glue.every((s) => JSON.stringify(s.Resource).includes(':job/'))).toBe(true);
+});
+
+test('the test webhook route exists only outside prod', () => {
+  control.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'POST /test/webhook', AuthorizationType: 'NONE' });
+  const prod = listPublicRoutes({ ...testConfig, stage: 'prod' }).map(([path]) => path);
+  expect(prod).not.toContain(TEST_WEBHOOK_PATH);
+  expect(listPublicRoutes(testConfig).map(([path]) => path)).toContain(TEST_WEBHOOK_PATH);
 });
