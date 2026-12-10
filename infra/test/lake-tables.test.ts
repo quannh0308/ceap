@@ -46,7 +46,12 @@ test('the actions table holds the expected value parts and the person key, empty
 });
 
 test('the actions table keeps the arm, empty on dry-run rows', () => {
-  expect(ACTIONS_COLUMNS.at(-1)).toEqual(['arm', 'string', false]);
+  expect(ACTIONS_COLUMNS.find(([name]) => name === 'arm')).toEqual(['arm', 'string', false]);
+});
+
+test('the fraud program adds the hold score and status to actions and amount and fraud to outcomes', () => {
+  expect(ACTIONS_COLUMNS.slice(-2)).toEqual([['score', 'double', false], ['hold_status', 'string', false]]);
+  expect(OUTCOMES_COLUMNS.slice(-2)).toEqual([['amount', 'double', false], ['fraud_confirmed', 'boolean', false]]);
 });
 
 test('a replayed answer names only its gap, so the results action id is optional', () => {

@@ -53,6 +53,8 @@ type ActionRecord struct {
 	EV         *float64 `json:"ev"`
 	PersonKey  *string  `json:"person_key"`
 	Arm        *string  `json:"arm"`
+	Score      *float64 `json:"score,omitempty"`
+	HoldStatus *string  `json:"hold_status,omitempty"`
 }
 
 func NewProposalWriter(client FirehoseAPI, stream string, sleep func(context.Context, time.Duration) error) *ProposalWriter {
@@ -105,6 +107,9 @@ func BuildActionRecord(run RunRef, p Proposal, chosenAt time.Time) ActionRecord 
 	}
 	if c := p.Choice; c != nil && c.Index >= 0 {
 		rec.PSuccess, rec.Cost, rec.EV = aws.Float64(c.Chosen.PSuccess), aws.Float64(c.Chosen.Cost), aws.Float64(c.Chosen.EV)
+	}
+	if p.Kind == kindHold && rec.PSuccess != nil {
+		rec.Score = rec.PSuccess
 	}
 	return rec
 }

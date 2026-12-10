@@ -38,7 +38,14 @@ OUTCOME_COLUMNS = [
     "closed_by",
     "window_end",
     "measured_at",
+    "amount",
+    "fraud_confirmed",
 ]
+HOLD_KIND = "hold"
+PAYMENT_KEY = (
+    "concat_ws('-', CAST(step AS STRING), name_orig, "
+    "CAST(CAST(round(amount * 100) AS BIGINT) AS STRING))"
+)
 
 log = logging.getLogger("ceap.outcomes")
 
@@ -103,6 +110,11 @@ def score_hits(base: DataFrame, hits: DataFrame, days: int, as_of: date) -> Data
     return finish_outcomes(scored.join(matched, KEY, "left"), as_of)
 
 
+def pick_optional(rows: DataFrame, name: str, kind: str) -> Column:
+    value = sf.col(name) if name in rows.columns else sf.lit(None)
+    return value.cast(kind).alias(name)
+
+
 def finish_outcomes(rows: DataFrame, as_of: date) -> DataFrame:
     measured = sf.lit(datetime.now(UTC).replace(tzinfo=None)).cast("timestamp")
     return rows.select(
@@ -121,6 +133,8 @@ def finish_outcomes(rows: DataFrame, as_of: date) -> DataFrame:
         sf.col("closed_by").cast("string").alias("closed_by"),
         "window_end",
         measured.alias("measured_at"),
+        pick_optional(rows, "amount", "double"),
+        pick_optional(rows, "fraud_confirmed", "boolean"),
     )
 
 
@@ -161,6 +175,30 @@ def measure_description(
     return score_hits(base, hits, DESCRIPTION_DAYS, as_of)
 
 
+def measure_loss(
+    gaps: DataFrame, actions: DataFrame, payments: DataFrame, as_of: date
+) -> DataFrame:
+    base = join_live(gaps, actions).join(payments.dropDuplicates(["subject"]), "subject", "left")
+    rows = base.select(
+        "*",
+        sf.col("start_day").alias("window_end"),
+        sf.when(sf.col("kind") == HOLD_KIND, sf.lit(True)).alias("_hit"),
+        sf.lit(None).cast("string").alias("closed_by"),
+        sf.lit(False).alias("_replayed"),
+    )
+    return finish_outcomes(rows, as_of)
+
+
+def read_loss(spark: SparkSession, p: OutcomeProgram, as_of: date) -> DataFrame:
+    gaps, actions, _ = read_sources(spark, p)
+    payments = spark.table(p.table(f"ds_{check_dataset_id(p.dataset)}")).select(
+        sf.expr(PAYMENT_KEY).alias("subject"),
+        sf.col("amount").cast("double").alias("amount"),
+        (sf.col("is_fraud").cast("int") == 1).alias("fraud_confirmed"),
+    )
+    return measure_loss(gaps, actions, payments, as_of)
+
+
 def read_answered(spark: SparkSession, p: OutcomeProgram, as_of: date) -> DataFrame:
     gaps, actions, results = read_sources(spark, p)
     return measure_answered(gaps, actions, results, as_of)
@@ -191,6 +229,7 @@ def read_sources(spark: SparkSession, p: OutcomeProgram) -> tuple[DataFrame, Dat
 METRICS: dict[str, Callable[[SparkSession, OutcomeProgram, date], DataFrame]] = {
     "answered": read_answered,
     "description_present_and_correct": read_description,
+    "loss_vs_holdout": read_loss,
 }
 
 

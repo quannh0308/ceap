@@ -89,3 +89,20 @@ func TestArmIsStableAcrossRuns(t *testing.T) {
 		}
 	})
 }
+
+func TestFraudHoldoutOfPaymentKeysStaysWithinOnePointOfFivePercent(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		step := rapid.IntRange(1, 744).Draw(t, "step")
+		cents := rapid.Int64Range(1, 1_000_000_000).Draw(t, "cents")
+		held := 0
+		const n = 100_000
+		for i := range n {
+			if AssignArm("fraud-check", fmt.Sprintf("%d-C%d-%d", step, i, cents), 0.05) == ArmHoldout {
+				held++
+			}
+		}
+		if got := float64(held) / n; math.Abs(got-0.05) > 0.01 {
+			t.Fatalf("holdout share %v", got)
+		}
+	})
+}
