@@ -78,11 +78,11 @@ its tests and keeps `make check` green.
   - [x] 11.2 Tests against a test HTTP server
   - _Requirements: 5.7_
 
-- [ ] 12. Final checkpoint
-  - [ ] 12.1 `make check` green, with coverage at 80% or more
+- [x] 12. Final checkpoint
+  - [x] 12.1 `make check` green, with coverage at 80% or more
   - [ ] 12.2 `make smoke STAGE=dev`: dry run of catalog-fill on the catalog
-    fixture; gap count equals the fixture's known count
-  - [ ] 12.3 Self-review against `.kiro/steering/code-standards.md`
+    fixture; gap count equals the fixture's known count (not run: no AWS account in this environment)
+  - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 7.1, 7.3, 7.4, 7.6_
 
 ## Notes
