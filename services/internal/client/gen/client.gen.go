@@ -144,6 +144,63 @@ func (e SchemaStatus) Valid() bool {
 	}
 }
 
+// AskChannel defines model for AskChannel.
+type AskChannel struct {
+	Body      *string        `json:"body,omitempty"`
+	Contacts  *ContactSource `json:"contacts,omitempty"`
+	Enabled   bool           `json:"enabled"`
+	From      *string        `json:"from,omitempty"`
+	Reason    string         `json:"reason"`
+	SecretSet bool           `json:"secretSet"`
+	Subject   *string        `json:"subject,omitempty"`
+	TopicArn  *string        `json:"topicArn,omitempty"`
+	Url       *string        `json:"url,omitempty"`
+}
+
+// AskChannelRequest defines model for AskChannelRequest.
+type AskChannelRequest struct {
+	// Body The message template; Go text/template with .Subject, .Field, .Detail, .AnswerURL and .OptOutURL
+	Body     *string        `json:"body,omitempty"`
+	Contacts *ContactSource `json:"contacts,omitempty"`
+
+	// From The email sender address; its domain must be a verified SES identity
+	From *string `json:"from,omitempty"`
+
+	// Secret The webhook signing secret; stored in Secrets Manager and never returned
+	Secret *string `json:"secret,omitempty"`
+
+	// Subject The email subject template
+	Subject *string `json:"subject,omitempty"`
+
+	// TopicArn The SNS topic that the SMS channel is tested against
+	TopicArn *string `json:"topicArn,omitempty"`
+
+	// Url The https URL the webhook channel posts to
+	Url *string `json:"url,omitempty"`
+}
+
+// AskChannelsRequest defines model for AskChannelsRequest.
+type AskChannelsRequest struct {
+	Email   *AskChannelRequest `json:"email,omitempty"`
+	Push    *AskChannelRequest `json:"push,omitempty"`
+	Sms     *AskChannelRequest `json:"sms,omitempty"`
+	Webhook *AskChannelRequest `json:"webhook,omitempty"`
+}
+
+// AskConfig defines model for AskConfig.
+type AskConfig struct {
+	Approvers []string              `json:"approvers"`
+	Channels  map[string]AskChannel `json:"channels"`
+	UpdatedAt time.Time             `json:"updatedAt"`
+}
+
+// AskConfigRequest defines model for AskConfigRequest.
+type AskConfigRequest struct {
+	// Approvers User pool usernames that may approve live runs of the program
+	Approvers *[]string          `json:"approvers,omitempty"`
+	Channels  AskChannelsRequest `json:"channels"`
+}
+
 // AutofillSummary What auto-fill wrote, or in a dry run would write
 type AutofillSummary struct {
 	// FellThrough Gaps auto-fill tried and left to the next action
@@ -179,6 +236,16 @@ type ColumnProfile struct {
 	RowCount     int64       `json:"rowCount"`
 	TopValues    *[]TopValue `json:"topValues"`
 	Type         string      `json:"type"`
+}
+
+// ContactSource defines model for ContactSource.
+type ContactSource struct {
+	// Address The contacts column that holds the email address or phone number
+	Address string `json:"address"`
+	Dataset string `json:"dataset"`
+
+	// Key The contacts column that holds the program subject
+	Key string `json:"key"`
 }
 
 // Dataset defines model for Dataset.
@@ -228,6 +295,16 @@ type Error struct {
 	Code    string `json:"code"`
 	Details []any  `json:"details"`
 	Message string `json:"message"`
+}
+
+// ExecutorConfig defines model for ExecutorConfig.
+type ExecutorConfig struct {
+	Ask AskConfig `json:"ask"`
+}
+
+// ExecutorConfigRequest defines model for ExecutorConfigRequest.
+type ExecutorConfigRequest struct {
+	Ask AskConfigRequest `json:"ask"`
 }
 
 // Health defines model for Health.
@@ -481,6 +558,9 @@ type PostProgramsJSONRequestBody = ProgramSubmission
 // PostProgramDraftJSONRequestBody defines body for PostProgramDraft for application/json ContentType.
 type PostProgramDraftJSONRequestBody = ProgramDraftRequest
 
+// PutProgramActionsJSONRequestBody defines body for PutProgramActions for application/json ContentType.
+type PutProgramActionsJSONRequestBody = ExecutorConfigRequest
+
 // PostProgramPreviewJSONRequestBody defines body for PostProgramPreview for application/json ContentType.
 type PostProgramPreviewJSONRequestBody = PreviewRequest
 
@@ -636,6 +716,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /programs/{id} (the `GetProgram` operationId).
 	GetProgram(ctx context.Context, id string, params *GetProgramParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutProgramActionsWithBody Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
+	PutProgramActionsWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutProgramActions Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
+	PutProgramActions(ctx context.Context, id string, body PutProgramActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostProgramPreviewWithBody Start a dry run of a stored program and return its run id
 	//
@@ -862,6 +956,40 @@ func (c *Client) PostProgramDraft(ctx context.Context, body PostProgramDraftJSON
 // Corresponds with GET /programs/{id} (the `GetProgram` operationId).
 func (c *Client) GetProgram(ctx context.Context, id string, params *GetProgramParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProgramRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutProgramActionsWithBody Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
+func (c *Client) PutProgramActionsWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutProgramActionsRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutProgramActions Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
+func (c *Client) PutProgramActions(ctx context.Context, id string, body PutProgramActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutProgramActionsRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1293,6 +1421,53 @@ func NewGetProgramRequest(server string, id string, params *GetProgramParams) (*
 	return req, nil
 }
 
+// NewPutProgramActionsRequest calls the generic PutProgramActions builder with application/json body
+func NewPutProgramActionsRequest(server string, id string, body PutProgramActionsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutProgramActionsRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPutProgramActionsRequestWithBody constructs an http.Request for the PutProgramActions method, with any body, and a specified content type
+func NewPutProgramActionsRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/actions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostProgramPreviewRequest calls the generic PostProgramPreview builder with application/json body
 func NewPostProgramPreviewRequest(server string, id string, body PostProgramPreviewJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -1582,6 +1757,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /programs/{id} (the `GetProgram` operationId).
 	GetProgramWithResponse(ctx context.Context, id string, params *GetProgramParams, reqEditors ...RequestEditorFn) (*GetProgramResponse, error)
+
+	// PutProgramActionsWithBodyWithResponse Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
+	PutProgramActionsWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutProgramActionsResponse, error)
+
+	// PutProgramActionsWithResponse Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
+	PutProgramActionsWithResponse(ctx context.Context, id string, body PutProgramActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutProgramActionsResponse, error)
 
 	// PostProgramPreviewWithBodyWithResponse Start a dry run of a stored program and return its run id
 	//
@@ -2178,6 +2367,68 @@ func (r GetProgramResponse) ContentType() string {
 	return ""
 }
 
+type PutProgramActionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExecutorConfig
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutProgramActionsResponse) GetJSON200() *ExecutorConfig {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutProgramActionsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutProgramActionsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutProgramActionsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PutProgramActionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutProgramActionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutProgramActionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutProgramActionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostProgramPreviewResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -2594,6 +2845,32 @@ func (c *ClientWithResponses) GetProgramWithResponse(ctx context.Context, id str
 		return nil, err
 	}
 	return ParseGetProgramResponse(rsp)
+}
+
+// PutProgramActionsWithBodyWithResponse Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
+func (c *ClientWithResponses) PutProgramActionsWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutProgramActionsResponse, error) {
+	rsp, err := c.PutProgramActionsWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutProgramActionsResponse(rsp)
+}
+
+// PutProgramActionsWithResponse Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
+func (c *ClientWithResponses) PutProgramActionsWithResponse(ctx context.Context, id string, body PutProgramActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutProgramActionsResponse, error) {
+	rsp, err := c.PutProgramActions(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutProgramActionsResponse(rsp)
 }
 
 // PostProgramPreviewWithBodyWithResponse Start a dry run of a stored program and return its run id
@@ -3075,6 +3352,53 @@ func ParseGetProgramResponse(rsp *http.Response) (*GetProgramResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ProgramVersion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutProgramActionsResponse parses an HTTP response from a PutProgramActionsWithResponse call
+func ParsePutProgramActionsResponse(rsp *http.Response) (*PutProgramActionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutProgramActionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExecutorConfig
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

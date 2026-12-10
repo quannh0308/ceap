@@ -1,0 +1,76 @@
+package api
+
+import (
+	"context"
+
+	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/store"
+)
+
+func readText(v *string) string {
+	if v == nil {
+		return ""
+	}
+	return *v
+}
+
+func toPointer(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
+}
+
+func convertChannelInput(in *gen.AskChannelRequest) ask.ChannelInput {
+	c := ask.ChannelInput{Secret: readText(in.Secret)}
+	c.From, c.TopicARN, c.URL = readText(in.From), readText(in.TopicArn), readText(in.Url)
+	c.Subject, c.Body = readText(in.Subject), readText(in.Body)
+	if in.Contacts != nil {
+		c.Contacts = &store.Contacts{Dataset: in.Contacts.Dataset, Key: in.Contacts.Key, Address: in.Contacts.Address}
+	}
+	return c
+}
+
+func buildConnectInput(id string, body *gen.ExecutorConfigRequest) ask.ConnectInput {
+	in := ask.ConnectInput{ProgramID: id, Channels: map[string]ask.ChannelInput{}, Approvers: []string{}}
+	ch := body.Ask.Channels
+	for name, c := range map[string]*gen.AskChannelRequest{"email": ch.Email, "sms": ch.Sms, "push": ch.Push, "webhook": ch.Webhook} {
+		if c != nil {
+			in.Channels[name] = convertChannelInput(c)
+		}
+	}
+	if body.Ask.Approvers != nil {
+		in.Approvers = *body.Ask.Approvers
+	}
+	return in
+}
+
+func convertExecutorConfig(c store.ExecutorConfig) gen.ExecutorConfig {
+	out := gen.AskConfig{Channels: map[string]gen.AskChannel{}, Approvers: append([]string{}, c.Approvers...), UpdatedAt: c.UpdatedAt.UTC()}
+	for name, ch := range c.Channels {
+		g := gen.AskChannel{
+			Enabled: ch.Enabled, Reason: ch.Reason, SecretSet: ch.SecretSet, From: toPointer(ch.From), TopicArn: toPointer(ch.TopicARN),
+			Url: toPointer(ch.URL), Subject: toPointer(ch.Subject), Body: toPointer(ch.Body),
+		}
+		if ch.Contacts != nil {
+			g.Contacts = &gen.ContactSource{Dataset: ch.Contacts.Dataset, Key: ch.Contacts.Key, Address: ch.Contacts.Address}
+		}
+		out.Channels[name] = g
+	}
+	return gen.ExecutorConfig{Ask: out}
+}
+
+func (s *Server) PutProgramActions(ctx context.Context, req gen.PutProgramActionsRequestObject) (gen.PutProgramActionsResponseObject, error) {
+	if req.Body == nil {
+		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
+	}
+	deps := s.deps.Ask
+	deps.Programs, deps.Stage, deps.Now = s.deps.Programs, s.cfg.Stage, s.deps.Now
+	cfg, err := ask.ConnectAsk(ctx, deps, buildConnectInput(req.Id, req.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.PutProgramActions200JSONResponse(convertExecutorConfig(cfg)), nil
+}

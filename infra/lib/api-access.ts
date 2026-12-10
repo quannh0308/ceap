@@ -59,6 +59,24 @@ function buildKeyStatement(props: ApiAccessProps): iam.PolicyStatement {
 export interface RunAccessProps extends ApiAccessProps {
   bus: events.IEventBus;
   runMachineArn: string;
+  userPoolArn: string;
+}
+
+export function programSecretArn(config: StageConfig): string {
+  return buildArn(config, 'secretsmanager', `secret:ceap/${config.stage}/program/*`);
+}
+
+export function buildConnectStatements(props: RunAccessProps): iam.PolicyStatement[] {
+  const arn = (service: string, resource: string) => buildArn(props.config, service, resource);
+  return [
+    new iam.PolicyStatement({
+      actions: ['secretsmanager:CreateSecret', 'secretsmanager:PutSecretValue', 'secretsmanager:GetSecretValue'],
+      resources: [programSecretArn(props.config)],
+    }),
+    new iam.PolicyStatement({ actions: ['cognito-idp:AdminGetUser'], resources: [props.userPoolArn] }),
+    new iam.PolicyStatement({ actions: ['ses:GetEmailIdentity'], resources: [arn('ses', 'identity/*')] }),
+    new iam.PolicyStatement({ actions: ['sns:GetTopicAttributes'], resources: [arn('sns', '*')] }),
+  ];
 }
 
 export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[] {
@@ -77,6 +95,7 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
     }),
     new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config)] }),
     ...buildQueryStatements(props),
+    ...buildConnectStatements(props),
   ];
 }
 

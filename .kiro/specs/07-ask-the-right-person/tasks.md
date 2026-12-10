@@ -37,13 +37,13 @@ fixture against the SES mailbox simulator.
 
 - [x] 4. Checkpoint: make check green
 
-- [ ] 5. Connect the Ask executor with `PUT /programs/{id}/actions`
-  - [ ] 5.1 Add the route to `api/openapi.yaml` and regenerate the server
-  - [ ] 5.2 Implement the handler: store `EXECUTOR#ask`, write the webhook
+- [x] 5. Connect the Ask executor with `PUT /programs/{id}/actions`
+  - [x] 5.1 Add the route to `api/openapi.yaml` and regenerate the server
+  - [x] 5.2 Implement the handler: store `EXECUTOR#ask`, write the webhook
     secret to Secrets Manager, check approvers against Cognito
-  - [ ] 5.3 Implement the test call per channel and store `enabled` and
+  - [x] 5.3 Implement the test call per channel and store `enabled` and
     `reason`
-  - [ ] 5.4 Handler table tests with fakes for SES, SNS, HTTP and Cognito
+  - [x] 5.4 Handler table tests with fakes for SES, SNS, HTTP and Cognito
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 7.1_
 
 - [ ] 6. Send asks in `internal/executor/ask`

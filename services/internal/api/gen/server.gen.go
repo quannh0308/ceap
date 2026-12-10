@@ -146,6 +146,63 @@ func (e SchemaStatus) Valid() bool {
 	}
 }
 
+// AskChannel defines model for AskChannel.
+type AskChannel struct {
+	Body      *string        `json:"body,omitempty"`
+	Contacts  *ContactSource `json:"contacts,omitempty"`
+	Enabled   bool           `json:"enabled"`
+	From      *string        `json:"from,omitempty"`
+	Reason    string         `json:"reason"`
+	SecretSet bool           `json:"secretSet"`
+	Subject   *string        `json:"subject,omitempty"`
+	TopicArn  *string        `json:"topicArn,omitempty"`
+	Url       *string        `json:"url,omitempty"`
+}
+
+// AskChannelRequest defines model for AskChannelRequest.
+type AskChannelRequest struct {
+	// Body The message template; Go text/template with .Subject, .Field, .Detail, .AnswerURL and .OptOutURL
+	Body     *string        `json:"body,omitempty"`
+	Contacts *ContactSource `json:"contacts,omitempty"`
+
+	// From The email sender address; its domain must be a verified SES identity
+	From *string `json:"from,omitempty"`
+
+	// Secret The webhook signing secret; stored in Secrets Manager and never returned
+	Secret *string `json:"secret,omitempty"`
+
+	// Subject The email subject template
+	Subject *string `json:"subject,omitempty"`
+
+	// TopicArn The SNS topic that the SMS channel is tested against
+	TopicArn *string `json:"topicArn,omitempty"`
+
+	// Url The https URL the webhook channel posts to
+	Url *string `json:"url,omitempty"`
+}
+
+// AskChannelsRequest defines model for AskChannelsRequest.
+type AskChannelsRequest struct {
+	Email   *AskChannelRequest `json:"email,omitempty"`
+	Push    *AskChannelRequest `json:"push,omitempty"`
+	Sms     *AskChannelRequest `json:"sms,omitempty"`
+	Webhook *AskChannelRequest `json:"webhook,omitempty"`
+}
+
+// AskConfig defines model for AskConfig.
+type AskConfig struct {
+	Approvers []string              `json:"approvers"`
+	Channels  map[string]AskChannel `json:"channels"`
+	UpdatedAt time.Time             `json:"updatedAt"`
+}
+
+// AskConfigRequest defines model for AskConfigRequest.
+type AskConfigRequest struct {
+	// Approvers User pool usernames that may approve live runs of the program
+	Approvers *[]string          `json:"approvers,omitempty"`
+	Channels  AskChannelsRequest `json:"channels"`
+}
+
 // AutofillSummary What auto-fill wrote, or in a dry run would write
 type AutofillSummary struct {
 	// FellThrough Gaps auto-fill tried and left to the next action
@@ -181,6 +238,16 @@ type ColumnProfile struct {
 	RowCount     int64       `json:"rowCount"`
 	TopValues    *[]TopValue `json:"topValues"`
 	Type         string      `json:"type"`
+}
+
+// ContactSource defines model for ContactSource.
+type ContactSource struct {
+	// Address The contacts column that holds the email address or phone number
+	Address string `json:"address"`
+	Dataset string `json:"dataset"`
+
+	// Key The contacts column that holds the program subject
+	Key string `json:"key"`
 }
 
 // Dataset defines model for Dataset.
@@ -230,6 +297,16 @@ type Error struct {
 	Code    string `json:"code"`
 	Details []any  `json:"details"`
 	Message string `json:"message"`
+}
+
+// ExecutorConfig defines model for ExecutorConfig.
+type ExecutorConfig struct {
+	Ask AskConfig `json:"ask"`
+}
+
+// ExecutorConfigRequest defines model for ExecutorConfigRequest.
+type ExecutorConfigRequest struct {
+	Ask AskConfigRequest `json:"ask"`
 }
 
 // Health defines model for Health.
@@ -483,6 +560,9 @@ type PostProgramsJSONRequestBody = ProgramSubmission
 // PostProgramDraftJSONRequestBody defines body for PostProgramDraft for application/json ContentType.
 type PostProgramDraftJSONRequestBody = ProgramDraftRequest
 
+// PutProgramActionsJSONRequestBody defines body for PutProgramActions for application/json ContentType.
+type PutProgramActionsJSONRequestBody = ExecutorConfigRequest
+
 // PostProgramPreviewJSONRequestBody defines body for PostProgramPreview for application/json ContentType.
 type PostProgramPreviewJSONRequestBody = PreviewRequest
 
@@ -515,6 +595,9 @@ type ServerInterface interface {
 	// GetProgram Read the latest version of a program, or the version named by the query
 	// (GET /programs/{id})
 	GetProgram(w http.ResponseWriter, r *http.Request, id string, params GetProgramParams)
+	// PutProgramActions Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
+	// (PUT /programs/{id}/actions)
+	PutProgramActions(w http.ResponseWriter, r *http.Request, id string)
 	// PostProgramPreview Start a dry run of a stored program and return its run id
 	// (POST /programs/{id}/preview)
 	PostProgramPreview(w http.ResponseWriter, r *http.Request, id string)
@@ -705,6 +788,32 @@ func (siw *ServerInterfaceWrapper) GetProgram(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProgram(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutProgramActions operation middleware
+func (siw *ServerInterfaceWrapper) PutProgramActions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutProgramActions(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -947,6 +1056,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/draft", wrapper.PostProgramDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}", wrapper.GetProgram)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/preview", wrapper.PostProgramPreview)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/programs/{id}/actions", wrapper.PutProgramActions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/runs", wrapper.PostProgramRun)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/runs/{id}/approve", wrapper.PostRunApproval)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/runs/{id}", wrapper.GetRun)
@@ -1595,6 +1705,71 @@ func (response GetProgram404JSONResponse) VisitGetProgramResponse(w http.Respons
 	return err
 }
 
+type PutProgramActionsRequestObject struct {
+	Id   string `json:"id"`
+	Body *PutProgramActionsJSONRequestBody
+}
+
+type PutProgramActionsResponseObject interface {
+	VisitPutProgramActionsResponse(w http.ResponseWriter) error
+}
+
+type PutProgramActions200JSONResponse ExecutorConfig
+
+func (response PutProgramActions200JSONResponse) VisitPutProgramActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProgramActions400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PutProgramActions400JSONResponse) VisitPutProgramActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProgramActions401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PutProgramActions401JSONResponse) VisitPutProgramActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutProgramActions404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PutProgramActions404JSONResponse) VisitPutProgramActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostProgramPreviewRequestObject struct {
 	Id   string `json:"id"`
 	Body *PostProgramPreviewJSONRequestBody
@@ -1907,6 +2082,9 @@ type StrictServerInterface interface {
 	// GetProgram Read the latest version of a program, or the version named by the query
 	// (GET /programs/{id})
 	GetProgram(ctx context.Context, request GetProgramRequestObject) (GetProgramResponseObject, error)
+	// PutProgramActions Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
+	// (PUT /programs/{id}/actions)
+	PutProgramActions(ctx context.Context, request PutProgramActionsRequestObject) (PutProgramActionsResponseObject, error)
 	// PostProgramPreview Start a dry run of a stored program and return its run id
 	// (POST /programs/{id}/preview)
 	PostProgramPreview(ctx context.Context, request PostProgramPreviewRequestObject) (PostProgramPreviewResponseObject, error)
@@ -2185,6 +2363,39 @@ func (sh *strictHandler) GetProgram(w http.ResponseWriter, r *http.Request, id s
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProgramResponseObject); ok {
 		if err := validResponse.VisitGetProgramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutProgramActions operation middleware
+func (sh *strictHandler) PutProgramActions(w http.ResponseWriter, r *http.Request, id string) {
+	var request PutProgramActionsRequestObject
+
+	request.Id = id
+
+	var body PutProgramActionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutProgramActions(ctx, request.(PutProgramActionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutProgramActions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutProgramActionsResponseObject); ok {
+		if err := validResponse.VisitPutProgramActionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

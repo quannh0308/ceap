@@ -241,6 +241,35 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /programs/{id}/actions:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: putProgramActions
+      summary: Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExecutorConfigRequest"
+      responses:
+        "200":
+          description: The stored config; a channel whose test call failed is disabled with the reason
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExecutorConfig"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /programs/{id}/runs:
     parameters:
       - name: id
@@ -650,6 +679,113 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProgramIssue"
+    ExecutorConfigRequest:
+      type: object
+      required: [ask]
+      properties:
+        ask:
+          $ref: "#/components/schemas/AskConfigRequest"
+    AskConfigRequest:
+      type: object
+      required: [channels]
+      properties:
+        channels:
+          $ref: "#/components/schemas/AskChannelsRequest"
+        approvers:
+          type: array
+          items:
+            type: string
+          description: User pool usernames that may approve live runs of the program
+    AskChannelsRequest:
+      type: object
+      properties:
+        email:
+          $ref: "#/components/schemas/AskChannelRequest"
+        sms:
+          $ref: "#/components/schemas/AskChannelRequest"
+        push:
+          $ref: "#/components/schemas/AskChannelRequest"
+        webhook:
+          $ref: "#/components/schemas/AskChannelRequest"
+    AskChannelRequest:
+      type: object
+      properties:
+        from:
+          type: string
+          description: The email sender address; its domain must be a verified SES identity
+        topicArn:
+          type: string
+          description: The SNS topic that the SMS channel is tested against
+        url:
+          type: string
+          description: The https URL the webhook channel posts to
+        secret:
+          type: string
+          writeOnly: true
+          description: The webhook signing secret; stored in Secrets Manager and never returned
+        contacts:
+          $ref: "#/components/schemas/ContactSource"
+        subject:
+          type: string
+          description: The email subject template
+        body:
+          type: string
+          description: The message template; Go text/template with .Subject, .Field, .Detail, .AnswerURL and .OptOutURL
+    ContactSource:
+      type: object
+      required: [dataset, key, address]
+      properties:
+        dataset:
+          type: string
+        key:
+          type: string
+          description: The contacts column that holds the program subject
+        address:
+          type: string
+          description: The contacts column that holds the email address or phone number
+    ExecutorConfig:
+      type: object
+      required: [ask]
+      properties:
+        ask:
+          $ref: "#/components/schemas/AskConfig"
+    AskConfig:
+      type: object
+      required: [channels, approvers, updatedAt]
+      properties:
+        channels:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/AskChannel"
+        approvers:
+          type: array
+          items:
+            type: string
+        updatedAt:
+          type: string
+          format: date-time
+    AskChannel:
+      type: object
+      required: [enabled, reason, secretSet]
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          type: string
+        from:
+          type: string
+        topicArn:
+          type: string
+        url:
+          type: string
+        secretSet:
+          type: boolean
+        contacts:
+          $ref: "#/components/schemas/ContactSource"
+        subject:
+          type: string
+        body:
+          type: string
     PreviewRequest:
       type: object
       properties:

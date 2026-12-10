@@ -8,6 +8,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/program"
@@ -65,13 +66,26 @@ func mapRunError(err error, body gen.Error) (int, gen.Error, bool) {
 	return 0, body, false
 }
 
+func mapAskError(err error, body gen.Error) (int, gen.Error, bool) {
+	var field *ask.FieldError
+	switch {
+	case errors.Is(err, ask.ErrUnknownApprover):
+		body.Code = "unknown_approver"
+		return http.StatusBadRequest, body, true
+	case errors.As(err, &field):
+		body.Code = "invalid_request"
+		body.Details = []any{map[string]string{"field": field.Field, "reason": field.Reason}}
+		return http.StatusBadRequest, body, true
+	}
+	return 0, body, false
+}
+
 func mapError(err error) (int, gen.Error) {
 	body := gen.Error{Message: err.Error(), Details: []any{}}
-	if status, out, ok := mapProgramError(err, body); ok {
-		return status, out
-	}
-	if status, out, ok := mapRunError(err, body); ok {
-		return status, out
+	for _, mapper := range []func(error, gen.Error) (int, gen.Error, bool){mapProgramError, mapRunError, mapAskError} {
+		if status, out, ok := mapper(err, body); ok {
+			return status, out
+		}
 	}
 	var field *dataset.FieldError
 	var state *dataset.StatusError
