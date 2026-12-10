@@ -108,13 +108,15 @@ type ToolCaller interface {
     CallTool(ctx context.Context, server Server, tool string, args map[string]any) (ToolResult, error)
 }
 
-func routeGap(ctx context.Context, cfg RouteConfig, g gap.Gap, http Doer, tools ToolCaller) error
-func renderArguments(tmpl map[string]any, g gap.Gap) (map[string]any, error)
+func DeliverGap(ctx context.Context, cfg Config, g Gap, s Senders) error
+func RenderArguments(tmpl map[string]string, g Gap) map[string]any
 ```
 
-`ToolCaller` wraps the MCP Go SDK client with Streamable HTTP. The bearer
-token for the target server comes from Secrets Manager. `renderArguments`
-inserts gap fields as plain strings and never evaluates them.
+`MCPClient` implements `ToolCaller` over the MCP Go SDK client with
+Streamable HTTP and a bearer token. The token comes from Secrets Manager.
+`RenderArguments` inserts gap fields in one pass as plain strings and never
+evaluates them, so a field that holds `{{rows}}` stays as written. The
+webhook mode reuses the milestone 11 signed webhook (`hold.HTTPWebhook`).
 
 ### `services/internal/arbiter`
 
