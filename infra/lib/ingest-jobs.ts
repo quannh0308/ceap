@@ -168,6 +168,7 @@ export function buildCatalogStatements(props: IngestJobsProps): iam.PolicyStatem
       actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable', 'glue:GetTables', 'glue:CreateTable', 'glue:UpdateTable'],
       resources: [
         arn('glue', 'catalog'),
+        arn('glue', `catalog/${TABLE_CATALOG}`),
         arn('glue', `catalog/${catalog}`),
         arn('glue', `database/${catalog}/*`),
         arn('glue', `table/${catalog}/*`),

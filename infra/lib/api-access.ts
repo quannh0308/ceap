@@ -37,6 +37,7 @@ export function buildQueryStatements(props: ApiAccessProps): iam.PolicyStatement
       actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable'],
       resources: [
         arn('glue', 'catalog'),
+        arn('glue', `catalog/${props.tableCatalog.split('/')[0]}`),
         arn('glue', `catalog/${props.tableCatalog}`),
         arn('glue', `database/${props.tableCatalog}/*`),
         arn('glue', `table/${props.tableCatalog}/*`),
