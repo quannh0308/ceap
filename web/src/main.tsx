@@ -1,9 +1,17 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { loadConfig } from './config';
+import { loadConfig, type AppConfig } from './config';
+
+async function loadAppConfig(): Promise<AppConfig> {
+  if (import.meta.env.MODE === 'demo') {
+    const { startDemo } = await import('./demo/browser');
+    return startDemo();
+  }
+  return loadConfig();
+}
 
 async function startApp() {
-  const config = await loadConfig();
+  const config = await loadAppConfig();
   createRoot(document.getElementById('root') as HTMLElement).render(<App config={config} />);
 }
 

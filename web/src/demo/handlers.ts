@@ -34,6 +34,7 @@ function notFound(what: string) {
 
 export function buildDatasetHandlers(base: string, state: DemoState): HttpHandler[] {
   return [
+    http.get(`${base}/health`, () => HttpResponse.json({ status: 'ok', stage: 'demo', version: 'demo' })),
     http.get(`${base}/datasets`, () =>
       HttpResponse.json({ items: Object.values(state.datasets).map(({ id, version, status, rowCount }) => ({ id, version, status, rowCount })) }),
     ),

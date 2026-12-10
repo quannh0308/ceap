@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  publicDir: mode === 'demo' ? 'demo-public' : false,
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
   test: {
     environment: 'jsdom',
@@ -16,4 +17,4 @@ export default defineConfig({
       thresholds: { lines: 80 },
     },
   },
-});
+}));

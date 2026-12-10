@@ -22,7 +22,7 @@ REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: data fixtures setup check test-go test-py test-infra test-make test-web build-web stage-check deploy destroy admin build-lambdas generate smoke mcp-local
+.PHONY: data fixtures setup check test-go test-py test-infra test-make test-web build-web web-demo stage-check deploy destroy admin build-lambdas generate smoke mcp-local
 
 setup:
 	mise install
@@ -79,6 +79,11 @@ test-py:
 
 build-web:
 	cd web && $(RUN) npx vite build --logLevel warn
+	@if grep -rlE 'demo-secret-shown-once|setupWorker|mockServiceWorker' web/dist >/dev/null; then \
+		echo "web/dist contains the demo mock handlers" >&2; exit 1; fi
+
+web-demo:
+	cd web && $(RUN) npx vite --mode demo --host 127.0.0.1 --port 5173 --strictPort
 
 test-infra: build-lambdas build-web
 	cd infra && $(RUN) npx eslint .
