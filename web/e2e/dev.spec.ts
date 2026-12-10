@@ -25,9 +25,9 @@ test('the deployed GUI signs in and shows the stage health', async ({ page }) =>
 });
 
 test('the deployed GUI lists datasets and programs', async ({ page }) => {
-  await page.getByRole('link', { name: 'Data' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Data' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await page.getByRole('link', { name: 'Programs' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Programs' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
@@ -41,7 +41,7 @@ test('the deployed GUI shows a token secret once and revokes the token', async (
   const secret = page.getByRole('status').locator('code');
   await expect(secret).toHaveText(/^ceap_at_/);
   const value = (await secret.textContent()) ?? '';
-  await page.getByRole('link', { name: 'Programs' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Programs' }).click();
   await page.goBack();
   await expect(page.getByRole('button', { name: `Revoke ${label}` })).toBeVisible();
   expect(await page.content()).not.toContain(value);

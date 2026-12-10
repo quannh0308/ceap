@@ -40,3 +40,13 @@ test('demo mode shows the banner and needs no sign-in', async () => {
   expect(screen.getByText('Demo data')).toBeInTheDocument();
   expect(await screen.findByText('demo')).toBeInTheDocument();
 });
+
+test('a signed-in user sees the next step and links for every stage', async () => {
+  server.use(http.get(`${API}/health`, () => HttpResponse.json({ status: 'ok', stage: 'dev', version: 'v' })));
+  renderApp('/');
+  const next = await screen.findByRole('region', { name: 'Next step' });
+  expect(next).toHaveTextContent('Next: connect your data');
+  expect(screen.getByRole('link', { name: 'Upload a dataset' })).toHaveAttribute('href', '/datasets/new');
+  const stages = screen.getByRole('navigation', { name: 'Onboarding stages' });
+  expect(stages.querySelectorAll('a')).toHaveLength(8);
+});

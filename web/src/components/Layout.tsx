@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAppConfig } from '../api/context';
 import { useSession } from '../auth/session';
-import { findStage, STAGES } from '../lib/stages';
+import { buildStageLink, findStage, STAGES } from '../lib/stages';
 
 const LINKS: [string, string][] = [
   ['/datasets', 'Data'],
@@ -38,22 +38,25 @@ function stepState(stage: number, current: number | null): string {
 }
 
 function Stepper() {
-  const current = findStage(useLocation().pathname);
+  const path = useLocation().pathname;
+  const current = findStage(path);
   return (
-    <aside className="sidebar">
-      <ol aria-label="Onboarding stages" className="stepper">
+    <nav aria-label="Onboarding stages" className="sidebar">
+      <ol className="stepper">
         {STAGES.map((name, i) => {
           const stage = i + 1;
           const state = stepState(stage, current);
           return (
-            <li key={name} className={`step step-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-              <span className="step-number" aria-hidden="true">{stage}</span>
-              {name}
+            <li key={name}>
+              <Link to={buildStageLink(stage, path)} className={`step step-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+                <span className="step-number" aria-hidden="true">{stage}</span>
+                <span className="step-name">{name}</span>
+              </Link>
             </li>
           );
         })}
       </ol>
-    </aside>
+    </nav>
   );
 }
 

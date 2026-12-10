@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
 import { useSession } from '../auth/session';
@@ -32,6 +33,21 @@ export function HomePage() {
           <div><dt>Status</dt><dd>{health.data.status}</dd></div>
         </dl>
       )}
+      {health.data && <NextStep />}
+    </section>
+  );
+}
+
+function NextStep() {
+  return (
+    <section aria-label="Next step" className="card next-step">
+      <h2>Next: connect your data</h2>
+      <p>
+        Upload a CSV file. CEAP stores it as a table, profiles every column, and asks the language model to
+        propose which column is the key, which one is the time and which ones hold personal data. You confirm
+        the proposal in the next stage.
+      </p>
+      <Link to="/datasets/new" className="button">Upload a dataset</Link>
     </section>
   );
 }
