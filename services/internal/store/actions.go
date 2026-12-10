@@ -21,6 +21,7 @@ const (
 	StatusDeferred = "deferred"
 	StatusSending  = "sending"
 	StatusFailed   = "failed"
+	ResultSuffix   = "#RESULT"
 )
 
 type Action struct {
@@ -52,7 +53,7 @@ type actionItem struct {
 	EV             float64          `dynamodbav:"ev,omitempty"`
 	Considered     []chooser.Option `dynamodbav:"considered,omitempty"`
 	PersonKey      string           `dynamodbav:"personKey,omitempty"`
-	Reason         string           `dynamodbav:"budgetKeyFull,omitempty"`
+	Reason         string           `dynamodbav:"reason,omitempty"`
 	Channel        string           `dynamodbav:"channel,omitempty"`
 	Attempts       int              `dynamodbav:"attempts,omitempty"`
 }
@@ -126,4 +127,83 @@ func (s *Actions) PutActions(ctx context.Context, items []Action) (int, error) {
 		written++
 	}
 	return written, nil
+}
+
+var ErrActionNotFound = errors.New("action not found")
+
+func (s *Actions) actionKey(runID, actionID string) map[string]types.AttributeValue {
+	return map[string]types.AttributeValue{
+		"pk": &types.AttributeValueMemberS{Value: RunKey(runID)}, "sk": &types.AttributeValueMemberS{Value: ActionKey(actionID)},
+	}
+}
+
+func (s *Actions) GetAction(ctx context.Context, runID, actionID string) (Action, error) {
+	out, err := s.client.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(s.table), Key: s.actionKey(runID, actionID), ConsistentRead: aws.Bool(true)})
+	if err != nil {
+		return Action{}, fmt.Errorf("get action %s of run %s: %w", actionID, runID, err)
+	}
+	if len(out.Item) == 0 {
+		return Action{}, fmt.Errorf("action %s of run %s: %w", actionID, runID, ErrActionNotFound)
+	}
+	return UnmarshalAction(out.Item)
+}
+
+func (s *Actions) ListRunActions(ctx context.Context, runID string) ([]Action, error) {
+	in := &dynamodb.QueryInput{
+		TableName:              aws.String(s.table),
+		KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :action)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk": &types.AttributeValueMemberS{Value: RunKey(runID)}, ":action": &types.AttributeValueMemberS{Value: "ACTION#"},
+		},
+		ConsistentRead: aws.Bool(true),
+	}
+	var actions []Action
+	for {
+		out, err := s.client.Query(ctx, in)
+		if err != nil {
+			return nil, fmt.Errorf("list actions of run %s: %w", runID, err)
+		}
+		for _, item := range out.Items {
+			if sk, ok := item["sk"].(*types.AttributeValueMemberS); ok && strings.HasSuffix(sk.Value, ResultSuffix) {
+				continue
+			}
+			a, err := UnmarshalAction(item)
+			if err != nil {
+				return nil, err
+			}
+			actions = append(actions, a)
+		}
+		if len(out.LastEvaluatedKey) == 0 {
+			return actions, nil
+		}
+		in.ExclusiveStartKey = out.LastEvaluatedKey
+	}
+}
+
+func (s *Actions) MoveAction(ctx context.Context, a *Action, from string) (bool, error) {
+	update := "SET #s = :to, attempts = :n"
+	values := map[string]types.AttributeValue{
+		":to": &types.AttributeValueMemberS{Value: a.Status}, ":from": &types.AttributeValueMemberS{Value: from},
+		":n": &types.AttributeValueMemberN{Value: fmt.Sprint(a.Attempts)},
+	}
+	if !a.ExecutedAt.IsZero() {
+		update += ", executedAt = :at"
+		values[":at"] = &types.AttributeValueMemberS{Value: a.ExecutedAt.UTC().Format(time.RFC3339)}
+	}
+	if a.Reason != "" {
+		update += ", reason = :r"
+		values[":r"] = &types.AttributeValueMemberS{Value: a.Reason}
+	}
+	_, err := s.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName: aws.String(s.table), Key: s.actionKey(a.RunID, a.ActionID), UpdateExpression: aws.String(update),
+		ConditionExpression: aws.String("#s = :from"), ExpressionAttributeNames: map[string]string{"#s": "status"}, ExpressionAttributeValues: values,
+	})
+	var moved *types.ConditionalCheckFailedException
+	if errors.As(err, &moved) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("move action %s from %s to %s: %w", a.ActionID, from, a.Status, err)
+	}
+	return true, nil
 }

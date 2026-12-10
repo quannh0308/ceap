@@ -46,13 +46,13 @@ fixture against the SES mailbox simulator.
   - [x] 5.4 Handler table tests with fakes for SES, SNS, HTTP and Cognito
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 7.1_
 
-- [ ] 6. Send asks in `internal/executor/ask`
-  - [ ] 6.1 Implement contact lookup, `renderAsk` with answer and opt-out
+- [x] 6. Send asks in `internal/executor/ask`
+  - [x] 6.1 Implement contact lookup, `renderAsk` with answer and opt-out
     links, and the three channel senders behind `Sender`
-  - [ ] 6.2 Implement retry with backoff and the no-retry 4xx rule
-  - [ ] 6.3 Implement the conditional status update that makes a send
+  - [x] 6.2 Implement retry with backoff and the no-retry 4xx rule
+  - [x] 6.3 Implement the conditional status update that makes a send
     happen once per action id, and the Firehose action record
-  - [ ] 6.4 Property test "one send per action id" over repeated invocations
+  - [x] 6.4 Property test "one send per action id" over repeated invocations
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 7.3_
 
 - [ ] 7. Capture answers in `internal/result`

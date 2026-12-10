@@ -730,7 +730,7 @@ components:
           description: The email subject template
         body:
           type: string
-          description: The message template; Go text/template with .Subject, .Field, .Detail, .AnswerURL and .OptOutURL
+          description: The message template; Go text/template with .Subject, .Field, .Program, .AnswerURL and .OptOutURL
     ContactSource:
       type: object
       required: [dataset, key, address]

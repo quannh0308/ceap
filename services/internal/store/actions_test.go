@@ -88,3 +88,85 @@ func TestActionSurvivesARoundTrip(t *testing.T) {
 		t.Fatal("a bad item must fail")
 	}
 }
+
+type actionDynamo struct {
+	fakeDynamo
+	pages   [][]map[string]types.AttributeValue
+	updated *dynamodb.UpdateItemInput
+}
+
+func (f *actionDynamo) Query(_ context.Context, in *dynamodb.QueryInput, _ ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	page := 0
+	if in.ExclusiveStartKey != nil {
+		page = 1
+	}
+	out := &dynamodb.QueryOutput{Items: f.pages[page]}
+	if page+1 < len(f.pages) {
+		out.LastEvaluatedKey = map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: "x"}}
+	}
+	return out, nil
+}
+
+func (f *actionDynamo) UpdateItem(_ context.Context, in *dynamodb.UpdateItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error) {
+	f.updated = in
+	return &dynamodb.UpdateItemOutput{}, f.updateErr
+}
+
+func TestListRunActionsSkipsResultsAndPages(t *testing.T) {
+	a1, a2 := sampleAction("a1"), sampleAction("a2")
+	i1, _ := MarshalAction(&a1)
+	i2, _ := MarshalAction(&a2)
+	result := map[string]types.AttributeValue{"pk": i1["pk"], "sk": &types.AttributeValueMemberS{Value: "ACTION#a1#RESULT"}}
+	db := &actionDynamo{pages: [][]map[string]types.AttributeValue{{i1, result}, {i2}}}
+	got, err := NewActions(db, "t").ListRunActions(context.Background(), a1.RunID)
+	if err != nil || len(got) != 2 || got[1].ActionID != "a2" || got[0].RunID != a1.RunID {
+		t.Fatalf("actions %+v, err %v", got, err)
+	}
+	db.pages = [][]map[string]types.AttributeValue{{{"attempts": &types.AttributeValueMemberS{Value: "x"}}}}
+	if _, err := NewActions(db, "t").ListRunActions(context.Background(), "r"); err == nil {
+		t.Fatal("a bad item must fail")
+	}
+	db.err = errBoom
+	if _, err := NewActions(db, "t").ListRunActions(context.Background(), "r"); !errors.Is(err, errBoom) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMoveActionIsConditional(t *testing.T) {
+	db := &actionDynamo{}
+	a := sampleAction("a1")
+	a.Status, a.Attempts, a.Reason = StatusFailed, 4, "status 500"
+	moved, err := NewActions(db, "t").MoveAction(context.Background(), &a, StatusSending)
+	if err != nil || !moved || aws.ToString(db.updated.ConditionExpression) != "#s = :from" {
+		t.Fatalf("moved %v, err %v", moved, err)
+	}
+	if aws.ToString(db.updated.UpdateExpression) != "SET #s = :to, attempts = :n, executedAt = :at, reason = :r" {
+		t.Fatalf("update %s", aws.ToString(db.updated.UpdateExpression))
+	}
+	db.updateErr = &types.ConditionalCheckFailedException{}
+	if moved, err := NewActions(db, "t").MoveAction(context.Background(), &a, StatusSending); err != nil || moved {
+		t.Fatalf("moved %v, err %v", moved, err)
+	}
+	db.updateErr = errBoom
+	if _, err := NewActions(db, "t").MoveAction(context.Background(), &a, StatusSending); !errors.Is(err, errBoom) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestGetAction(t *testing.T) {
+	a := sampleAction("a1")
+	item, _ := MarshalAction(&a)
+	got, err := NewActions(&fakeDynamo{item: item}, "t").GetAction(context.Background(), a.RunID, "a1")
+	if err != nil || got.ActionID != "a1" {
+		t.Fatalf("action %+v, err %v", got, err)
+	}
+	if _, err := NewActions(&fakeDynamo{}, "t").GetAction(context.Background(), a.RunID, "a1"); !errors.Is(err, ErrActionNotFound) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := NewActions(&fakeDynamo{err: errBoom}, "t").GetAction(context.Background(), a.RunID, "a1"); !errors.Is(err, errBoom) {
+		t.Fatalf("err = %v", err)
+	}
+}

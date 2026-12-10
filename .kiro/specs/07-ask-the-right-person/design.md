@@ -127,17 +127,23 @@ down.
 ```go
 type Sender interface {
     SendEmail(ctx context.Context, m EmailMessage) (string, error)
-    PublishSMS(ctx context.Context, topicARN, text string) (string, error)
+    PublishSMS(ctx context.Context, phone, text string) (string, error)
     PostWebhook(ctx context.Context, url string, secret []byte, body []byte) (int, error)
 }
 
-func ExecuteAsk(ctx context.Context, deps Deps, a store.Action) (store.Action, error)
+func ExecuteAsks(ctx context.Context, deps Deps, run store.Run, cfg store.ExecutorConfig) (Summary, error)
 func renderAsk(tpl *template.Template, a store.Action, links AnswerLinks) (string, error)
-func signWebhook(secret []byte, ts int64, body []byte) string
+func SignWebhook(secret []byte, ts int64, body []byte) string
 ```
 
-`Deps` holds the `Sender`, an `ActionStore`, a `RecordSink` (Firehose) and
-the token signer. `cmd/executor` dispatches by `kind` to `ExecuteAsk`.
+`Deps` holds the `Sender`, an `ActionStore`, a `ContactReader` (one Athena
+query per channel that joins the run's gaps to the contacts dataset), a
+`RecordSink` (Firehose), the bus publisher and the answer link builder.
+`ExecuteAsks` lists the run's `allowed` asks and, for each, moves the
+Action item `allowed -> sending` under a condition before it sends, then
+`sending -> executed | failed`. A second invocation finds no `allowed` item,
+so it sends nothing; an item left in `sending` by a crash is never resent.
+`cmd/executor` dispatches by `kind` to `ExecuteAsks`.
 
 ### `services/internal/result`
 
@@ -169,7 +175,7 @@ channel carrying `enabled` and `reason`.
 `contacts.address` the column with the email address or phone number; both
 must match `^[a-z_][a-z0-9_]{0,63}$`. A channel also carries its message
 template as `subject` and `body` (Go `text/template` over `.Subject`,
-`.Field`, `.Detail`, `.AnswerURL` and `.OptOutURL`); a default template
+`.Field`, `.Program`, `.AnswerURL` and `.OptOutURL`); a default template
 applies when they are empty, and `programs/<name>/templates/` holds the
 files the CLI and the smoke test send. The `email` test reads the SES
 identity of the `from` domain, the `sms` test reads the SNS topic in
@@ -212,7 +218,7 @@ body from the answer page and JSON from other callers.
 |---|---|---|---|
 | Executor config | `PROGRAM#<id>` | `EXECUTOR#ask` | channels, approvers, enabled, reason, updatedAt |
 | Run | `PROGRAM#<id>` | `RUN#<runId>` | version, status, taskToken, approvedBy, approvedAt, counts |
-| Action | `RUN#<runId>` | `ACTION#<actionId>` | gapId, subject, kind, status, pSuccess, cost, ev, considered, personKey, budgetKeyFull, attempts, executedAt |
+| Action | `RUN#<runId>` | `ACTION#<actionId>` | gapId, subject, kind, status, pSuccess, cost, ev, considered, personKey, channel, reason (the full budget key or the failure reason), attempts, executedAt |
 | Result | `RUN#<runId>` | `ACTION#<actionId>#RESULT` | resultId, kind, answer, source, capturedAt |
 | Budget use | `BUDGET#shared#person:<hash>` or `BUDGET#<program>#owner:<key>` | `DAY#<yyyy-mm-dd>` | used, cap, ttl (8 days) |
 | Opt-out | `OPTOUT#<personHash>` | `PROGRAM#<id>` or `ALL` | createdAt, actionId |
