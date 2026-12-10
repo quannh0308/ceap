@@ -5,6 +5,8 @@ from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from ceap_jobs.data.taxi import write_taxi_trips
+
 RETAIL_ROWS = 3000
 OLIST_ROWS = 2000
 PAYSIM_ROWS = 5000
@@ -72,6 +74,7 @@ def generate_fixtures(out_dir: Path, seed: int = 42) -> list[Path]:
         paths.append(path)
     paths.append(write_contacts(out_dir))
     paths.append(write_known_gaps(out_dir))
+    paths.append(write_taxi_trips(out_dir, seed))
     return paths
 
 

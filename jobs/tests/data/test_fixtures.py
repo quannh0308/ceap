@@ -100,6 +100,7 @@ def test_main_writes_fixtures(tmp_path: Path, capsys: pytest.CaptureFixture[str]
         "olist_orders.csv",
         "online_retail.csv",
         "paysim.csv",
+        "taxi_trips.csv",
     ]
     assert "online_retail.csv" in capsys.readouterr().out
 
