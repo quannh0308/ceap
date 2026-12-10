@@ -40,7 +40,8 @@ that I can tune thresholds and budgets without code.
    `max_hold_hours`, `on_timeout` (`keep_held` or `release`) and
    `on_error` (`allow` or `hold`).
 3. IF `min_score` is outside 0 to 1 or `max_hold_hours` is outside 1 to
-   168, THEN THE System SHALL reject the spec with status 422.
+   168, THEN THE System SHALL reject the spec with status 400 and code
+   `invalid_program`, like every other rule problem.
 4. THE System SHALL declare `rank.model: fraud-risk` with label `is_fraud`,
    trained by the milestone 10 workflow.
 

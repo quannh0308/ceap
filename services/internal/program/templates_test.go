@@ -35,7 +35,7 @@ func TestEveryTemplatePassesTheRules(t *testing.T) {
 			t.Fatalf("%s: problems %v", d.Name(), problems)
 		}
 	}
-	if strings.Join(names, ",") != "catalog-fill,review-request" {
+	if strings.Join(names, ",") != "catalog-fill,fraud-check,review-request" {
 		t.Fatalf("templates = %v", names)
 	}
 }
@@ -50,5 +50,21 @@ func TestReviewRequestDeclaresTheResponseModel(t *testing.T) {
 	problems, err := ValidateRank(context.Background(), b.Spec, dir, fakeOwners{})
 	if err != nil || len(problems) > 0 || b.Spec.Rank.Model != "response-propensity" {
 		t.Fatalf("rank %+v problems %v err %v", b.Spec.Rank, problems, err)
+	}
+}
+
+func TestFraudCheckDeclaresTheFraudModelAndHold(t *testing.T) {
+	dir, err := fs.Sub(programs.Templates, "fraud-check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec, _ := fs.ReadFile(dir, "program.yaml")
+	b, _ := ParseBundle(spec, nil)
+	problems, err := ValidateRank(context.Background(), b.Spec, dir, fakeOwners{})
+	if err != nil || len(problems) > 0 || b.Spec.Rank.Model != "fraud-risk" || b.Spec.Rank.Label != "is_fraud" {
+		t.Fatalf("rank %+v problems %v err %v", b.Spec.Rank, problems, err)
+	}
+	if b.Spec.Dataset != "paysim" || b.Spec.Subject != "transaction_id" || b.Spec.Actions[0].Kind != "hold" {
+		t.Fatalf("spec = %+v", b.Spec)
 	}
 }

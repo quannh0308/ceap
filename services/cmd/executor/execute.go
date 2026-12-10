@@ -103,9 +103,10 @@ func readMinConfidence(ctx context.Context, programs program.Store, run store.Ru
 	if len(problems) > 0 {
 		return 0, fmt.Errorf("program %s version %d: %w", run.ProgramID, run.ProgramVersion, &program.ProblemsError{Problems: problems})
 	}
-	for _, a := range b.Spec.Actions {
+	for i := range b.Spec.Actions {
+		a := &b.Spec.Actions[i]
 		if a.Kind == autofill.Kind {
-			return autofill.MinConfidenceOf(a), nil
+			return autofill.MinConfidenceOf(*a), nil
 		}
 	}
 	return autofill.DefaultMinConfidence, nil

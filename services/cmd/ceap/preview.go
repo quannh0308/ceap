@@ -101,8 +101,10 @@ func printPreview(w io.Writer, run gen.Run, v gen.ProgramVersion) {
 	line("gaps found", fmt.Sprintf("%s gaps, %s %s", formatCount(p.GapsFound), formatCount(p.Subjects), unit))
 	line("after eligibility", fmt.Sprintf("%s gaps, %s %s%s", formatCount(p.EligibleGaps), formatCount(p.EligibleSubjects), unit, listReasons(p.NotEligible)))
 	fmt.Fprintln(w, "chosen action")
-	for _, a := range append(spec.Spec.Actions, program.Action{Kind: "none"}) {
-		line("  "+labelAction(a), formatCount(p.Proposed[a.Kind])+describeBudget(p.Budget, a.Kind))
+	actions := slices.Concat(spec.Spec.Actions, []program.Action{{Kind: "none"}})
+	for i := range actions {
+		a := &actions[i]
+		line("  "+labelAction(*a), formatCount(p.Proposed[a.Kind])+describeBudget(p.Budget, a.Kind))
 	}
 	for _, note := range slices.Sorted(maps.Keys(p.Notes)) {
 		line("note", fmt.Sprintf("%s proposals are %s", formatCount(p.Notes[note]), note))

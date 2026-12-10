@@ -26,6 +26,11 @@ func drawAction(t *rapid.T, kind string) Action {
 			c := rapid.Float64Range(0, 1).Draw(t, "confidence")
 			a.MinConfidence = &c
 		}
+	case "hold":
+		score, hours := rapid.Float64Range(0, 1).Draw(t, "minScore"), rapid.IntRange(1, 168).Draw(t, "hours")
+		a.MinScore, a.MaxHoldHours = &score, &hours
+		a.OnTimeout = rapid.SampledFrom(HoldTimeouts).Draw(t, "onTimeout")
+		a.OnError = rapid.SampledFrom(HoldErrors).Draw(t, "onError")
 	case "ask":
 		a.Who = genName.Draw(t, "who")
 		a.Channel = rapid.SampledFrom(AskChannels).Draw(t, "channel")

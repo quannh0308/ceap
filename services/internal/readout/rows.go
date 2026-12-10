@@ -144,7 +144,8 @@ func buildAutofill(p program.Spec, masked []chooser.MaskedCheck, treated ArmStat
 }
 
 func hasAutofill(p program.Spec) bool {
-	for _, a := range p.Actions {
+	for i := range p.Actions {
+		a := &p.Actions[i]
 		if a.Kind == kindAutoFill {
 			return true
 		}

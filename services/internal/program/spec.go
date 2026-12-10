@@ -46,6 +46,10 @@ type Action struct {
 	Channel          string   `yaml:"channel,omitempty"`
 	Cost             *float64 `yaml:"cost,omitempty"`
 	ExpectedResponse *float64 `yaml:"expected_response,omitempty"`
+	MinScore         *float64 `yaml:"min_score,omitempty"`
+	MaxHoldHours     *int     `yaml:"max_hold_hours,omitempty"`
+	OnTimeout        string   `yaml:"on_timeout,omitempty"`
+	OnError          string   `yaml:"on_error,omitempty"`
 }
 
 type Arbitration struct {

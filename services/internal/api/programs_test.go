@@ -21,7 +21,7 @@ const (
 dataset: online_retail
 gaps: gaps.sql
 subject: stock_code
-actions: [{ kind: hold }]
+actions: [{ kind: route }]
 holdout: 0.1
 success: time_to_fix
 `
@@ -79,7 +79,7 @@ func TestPostProgramsCreatesThenReturnsTheSameVersion(t *testing.T) {
 	hash := program.HashBundle(program.Bundle{SpecYAML: specYAML, GapsSQL: gapsSQL})
 	want := map[string]any{
 		"id": "catalog-fill", "version": 1.0, "hash": hash,
-		"warnings": []any{map[string]any{"path": "actions[0].kind", "message": "hold has no executor yet; runs skip this action until one ships"}},
+		"warnings": []any{map[string]any{"path": "actions[0].kind", "message": "route has no executor yet; runs skip this action until one ships"}},
 	}
 	if diff := cmp.Diff(want, body); code != http.StatusCreated || diff != "" {
 		t.Fatalf("status %d, body mismatch (-want +got):\n%s", code, diff)
