@@ -66,7 +66,7 @@ type QueryRunner interface {
     RunQuery(ctx context.Context, sql string, params []string) ([]Row, error)
 }
 
-func BuildReadout(ctx context.Context, q QueryRunner, p program.Spec, w Window) (Readout, error)
+func BuildReadout(ctx context.Context, q QueryRunner, p program.Spec, w Window, x Extras) (Readout, error)
 func computeLift(t, h ArmStats) (Lift, bool)
 func checkHoldoutShare(target float64, treated, holdout int) []string
 ```
@@ -74,7 +74,10 @@ func checkHoldoutShare(target float64, treated, holdout int) []string
 `computeLift` returns `false` when either arm has fewer than 30 outcomes.
 The interval is `d +- 1.96 * sqrt(pt(1-pt)/nt + ph(1-ph)/nh)`.
 `RunQuery` uses the Athena workgroup from milestone 2 with positional
-parameters, never string-built values.
+parameters, never string-built values, and the stage table catalog with
+database `ceap` as the query context. `Extras` carries what Athena does not
+hold: the masked checks of the latest live run's preview, the replay AUC and
+the organic factor.
 
 ### `jobs/src/ceap_jobs/outcomes`
 

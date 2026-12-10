@@ -64,14 +64,14 @@ with the Gate A smoke scenario for catalog fill and review request.
 
 - [x] 8. Checkpoint: make check green
 
-- [ ] 9. Build the readout in `internal/readout`
-  - [ ] 9.1 Implement the Athena `QueryRunner` with positional parameters and
+- [x] 9. Build the readout in `internal/readout`
+  - [x] 9.1 Implement the Athena `QueryRunner` with positional parameters and
     the 25 s limit
-  - [ ] 9.2 Implement `BuildReadout`, `computeLift` and the
+  - [x] 9.2 Implement `BuildReadout`, `computeLift` and the
     `insufficient_data` rule, with intention-to-treat arms
-  - [ ] 9.3 Add per-kind numbers, answers per 1,000, masked accuracy and
+  - [x] 9.3 Add per-kind numbers, answers per 1,000, masked accuracy and
     expected correct rate, budget use and `checkHoldoutShare`
-  - [ ] 9.4 Table tests with a fake `QueryRunner`, and the lift property
+  - [x] 9.4 Table tests with a fake `QueryRunner`, and the lift property
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.6, 5.1, 5.2, 5.3, 5.4_
 
 - [ ] 10. Serve `GET /programs/{id}/readout`
