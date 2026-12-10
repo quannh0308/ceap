@@ -63,8 +63,8 @@ func TestReadFraudRejectsBadRows(t *testing.T) {
 	}
 }
 
-func TestPer1000OfNoPayments(t *testing.T) {
-	if per1000(5, 0) != 0 {
+func TestScalePer1000OfNoPayments(t *testing.T) {
+	if scalePer1000(5, 0) != 0 {
 		t.Fatal("no payments must give 0")
 	}
 }
