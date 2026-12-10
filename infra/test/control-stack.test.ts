@@ -67,7 +67,7 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
 
 test('every log group keeps logs for 30 days', () => {
   const groups = template.findResources('AWS::Logs::LogGroup');
-  expect(Object.keys(groups)).toHaveLength(6);
+  expect(Object.keys(groups)).toHaveLength(7);
   for (const group of Object.values(groups)) {
     expect(group.Properties.RetentionInDays).toBe(30);
   }

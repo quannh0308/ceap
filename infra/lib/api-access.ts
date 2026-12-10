@@ -116,3 +116,18 @@ export function buildArbiterStatements(props: ArbiterAccessProps): iam.PolicySta
     ...buildQueryStatements(props),
   ];
 }
+
+export interface ExecutorAccessProps extends ArbiterAccessProps {
+  resultsStreamArn: string;
+}
+
+export function buildExecutorStatements(props: ExecutorAccessProps): iam.PolicyStatement[] {
+  return [
+    new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.artifacts.arnForObjects(`${RUNS_PREFIX}*`)] }),
+    new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], resources: [props.table.tableArn] }),
+    new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi1`] }),
+    buildKeyStatement(props),
+    new iam.PolicyStatement({ actions: ['firehose:PutRecordBatch'], resources: [props.resultsStreamArn, props.actionsStreamArn] }),
+    new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
+  ];
+}

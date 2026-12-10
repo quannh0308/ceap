@@ -176,6 +176,14 @@ A fill below the threshold, or with no value, gets an `actions` row with
 status `below_threshold` and no Action item, so no fill below
 `min_confidence` reaches the state table or `results`.
 
+The run state machine replaces the milestone 5 `IsDryRun` choice with
+`ByMode`: `dry_run` goes to `Complete`, `live` goes to `Execute` (the
+executor Lambda with `{ runId, kind: "auto_fill" }`, 55 second task
+timeout) and then `Complete`, and any other mode fails the run. The
+executor role may read `runs/*` in the artifacts bucket, get, query and
+put items in the state table, put records to `ceap-<stage>-results` and
+`ceap-<stage>-actions`, and put events on the bus.
+
 ### REST routes, added to `api/openapi.yaml`
 
 `POST /programs/{id}/runs` with `{ "version": 3, "runDay": "2026-12-09" }`

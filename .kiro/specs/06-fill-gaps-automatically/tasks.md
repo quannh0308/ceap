@@ -73,12 +73,12 @@ and the workflow step. Each task ships with its tests and keeps
   - [x] 9.5 Property test: a fill below the threshold is never written
   - _Requirements: 2.3, 2.4, 5.1, 5.2, 5.3, 5.4, 5.5, 7.2_
 
-- [ ] 10. Add the `Execute` step
-  - [ ] 10.1 Add a `Choice` on mode after `Choose` and the `Execute` step in
+- [x] 10. Add the `Execute` step
+  - [x] 10.1 Add a `Choice` on mode after `Choose` and the `Execute` step in
     `ceap-<stage>-run`
-  - [ ] 10.2 Grant the executor role the proposals prefix, the state table
+  - [x] 10.2 Grant the executor role the proposals prefix, the state table
     and the results stream
-  - [ ] 10.3 CDK assertion tests
+  - [x] 10.3 CDK assertion tests
   - _Requirements: 5.1, 7.5_
 
 - [ ] 11. Add `ceap run` and `ceap approve`

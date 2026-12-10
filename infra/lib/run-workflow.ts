@@ -12,7 +12,17 @@ import { StageConfig } from './stage-config';
 
 export const RUN_TIMEOUT_SECONDS = 1800;
 export const CHOOSE_TIMEOUT_SECONDS = 240;
-export const RUN_ERROR_CODES = ['bad_gap_output', 'gap_sql_error', 'too_many_gaps', 'unknown_field', 'estimate_failed', 'write_failed'];
+export const EXECUTE_TIMEOUT_SECONDS = 55;
+export const EXECUTE_KINDS = ['auto_fill'];
+export const RUN_ERROR_CODES = [
+  'bad_gap_output',
+  'gap_sql_error',
+  'too_many_gaps',
+  'unknown_field',
+  'proposals_missing',
+  'estimate_failed',
+  'write_failed',
+];
 
 const RUN_KEY = "{% {'pk': {'S': 'PROGRAM#' & $programId}, 'sk': {'S': 'RUN#' & $runId}} %}";
 const NOW = '{% $states.context.State.EnteredTime %}';
@@ -36,6 +46,7 @@ export interface RunWorkflowProps {
   bus: events.IEventBus;
   gapsJobName: string;
   arbiter: lambda.IFunction;
+  executor: lambda.IFunction;
   removalPolicy: RemovalPolicy;
 }
 
@@ -61,7 +72,7 @@ export class RunWorkflow extends Construct {
     props.key.grantEncryptDecrypt(this.stateMachine);
     Validations.of(this.stateMachine.role).acknowledge({
       id: 'AwsSolutions-IAM5',
-      reason: 'CDK grants KMS key actions with wildcards on the stage key only, X-Ray and log delivery need *, and the arbiter invoke covers its versions.',
+      reason: 'CDK grants KMS key actions with wildcards on the stage key only, X-Ray and log delivery need *, and the arbiter and executor invokes cover their versions.',
     });
   }
 
@@ -71,15 +82,20 @@ export class RunWorkflow extends Construct {
       task.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     const complete = catchInto(this.updateRun(props, 'Complete', 'succeeded'));
     complete.next(catchInto(this.emitCompleted(props, 'EmitCompleted', "'succeeded'", 'null'))).next(new sfn.Succeed(this, 'Done'));
-    const notReady = sfn.Pass.jsonata(this, 'LiveNotReady', {
-      outputs: { Error: 'NotSupported', Cause: 'live runs come in milestones 6 and 7' },
+    const unknownMode = sfn.Pass.jsonata(this, 'UnknownMode', {
+      outputs: { Error: 'UnknownMode', Cause: "{% 'mode ' & $mode & ' is not dry_run or live' %}" },
     });
-    notReady.next(failed);
-    const isDryRun = sfn.Choice.jsonata(this, 'IsDryRun').when(sfn.Condition.jsonata("{% $mode = 'dry_run' %}"), complete).otherwise(notReady);
+    unknownMode.next(failed);
+    const execute = catchInto(this.invokeExecute(props));
+    execute.next(complete);
+    const byMode = sfn.Choice.jsonata(this, 'ByMode')
+      .when(sfn.Condition.jsonata("{% $mode = 'dry_run' %}"), complete)
+      .when(sfn.Condition.jsonata("{% $mode = 'live' %}"), execute)
+      .otherwise(unknownMode);
     return this.readRun()
       .next(catchInto(this.runGapJob(props)))
       .next(catchInto(this.invokeChoose(props)))
-      .next(isDryRun);
+      .next(byMode);
   }
 
   private readRun(): sfn.Pass {
@@ -120,6 +136,15 @@ export class RunWorkflow extends Construct {
       lambdaFunction: props.arbiter,
       payload: sfn.TaskInput.fromObject({ runId: '{% $runId %}', mode: '{% $mode %}', glue: '{% $glue %}' }),
       taskTimeout: sfn.Timeout.duration(Duration.seconds(CHOOSE_TIMEOUT_SECONDS)),
+    });
+  }
+
+  private invokeExecute(props: RunWorkflowProps): tasks.LambdaInvoke {
+    return tasks.LambdaInvoke.jsonata(this, 'Execute', {
+      lambdaFunction: props.executor,
+      payload: sfn.TaskInput.fromObject({ runId: '{% $runId %}', kind: EXECUTE_KINDS[0] }),
+      taskTimeout: sfn.Timeout.duration(Duration.seconds(EXECUTE_TIMEOUT_SECONDS)),
+      retryOnServiceExceptions: true,
     });
   }
 
