@@ -13,7 +13,7 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
     `eslint` rules from `code-standards.md` and `vitest`
   - [ ] 1.2 Generate the client in `web/src/api/` from `api/openapi.yaml`
   - [ ] 1.3 Add `make test-web` to `make check` with an 80% coverage floor
-  - _Requirements: 9.3, 9.4_
+  - _Requirements: 10.3, 10.4_
 
 - [ ] 2. Add the web stack and sign-in
   - [ ] 2.1 Create `ceap-<stage>-web` with the private bucket, origin access
@@ -23,7 +23,7 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
   - [ ] 2.3 Add `startPkceSignIn`, `finishPkceSignIn` and `useSession` with
     in-memory tokens, and the home page with `GET /health`
   - [ ] 2.4 CDK assertion tests, `cdk-nag`, and unit tests for the helpers
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 9.5_
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 10.5_
 
 - [ ] 3. Add the list routes
   - [ ] 3.1 Add `GET /datasets`, `GET /programs` and
@@ -79,7 +79,7 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
     response but the 201 holds a secret
   - [ ] 10.4 `rapid` property test: no token is accepted after expiry,
     revocation or its last use
-  - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 9.2_
+  - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 10.2_
 
 - [ ] 11. Add the MCP write tools and the tokens page
   - [ ] 11.1 Add `start_run` and `approve_run` to `internal/mcp`, with the
@@ -88,13 +88,24 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
   - [ ] 11.3 Tool tests with fake handlers, and page tests
   - _Requirements: 8.1, 8.2, 8.3, 8.4_
 
+- [ ] 11a. Add demo mode and the GUI guide
+  - [ ] 11a.1 Add `make web-demo`: Vite dev server on 127.0.0.1:5173 with
+    `msw` browser handlers backed by the committed fixtures; a "Demo data"
+    banner; handlers excluded from the production build, with a test
+  - [ ] 11a.2 Add Playwright tests that walk all 8 stages in demo mode, run
+    them in `make check`
+  - [ ] 11a.3 Add `make web-screenshots` and `docs/06-gui-guide.md` with one
+    section and screenshot per stage, plus a test that every stage has its
+    screenshot
+  _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 10.6_
+
 - [ ] 12. Final checkpoint
   - [ ] 12.1 `make check` green with coverage at or above 80% for
     `services/internal`, `jobs/src` and `web/src`
   - [ ] 12.2 Add the Playwright tests in `web/e2e/` and the token smoke test
     to `make smoke STAGE=dev`, and run them
   - [ ] 12.3 Self-review against `code-standards.md`
-  - _Requirements: 9.1, 9.3, 9.4, 9.6_
+  - _Requirements: 10.1, 10.3, 10.4, 10.6_
 
 ## Notes
 

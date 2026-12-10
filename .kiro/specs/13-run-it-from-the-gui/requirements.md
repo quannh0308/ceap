@@ -156,7 +156,31 @@ run with my token, so that routine runs need no click.
 4. IF the granter is no longer an approver, THEN THE System SHALL refuse
    the call.
 
-### Requirement 9: Tests and quality gates
+### Requirement 9: Try the GUI without AWS, and a user guide
+
+**User Story:** As a new customer, I want to click through the whole GUI on
+my laptop before I deploy anything, and read a guide that shows each screen,
+so that I know what CEAP does before it touches my AWS account.
+
+#### Acceptance Criteria
+
+1. WHEN a developer runs `make web-demo`, THE System SHALL start the GUI on
+   `http://127.0.0.1:5173` with a mock API (`msw` in the browser) that serves
+   the committed fixtures, with no AWS account and no network calls.
+2. THE System SHALL let the demo walk all 8 stages of
+   `docs/03-customer-journey.md` for the catalog-fill and review-request
+   programs, and SHALL label every screen "Demo data" while in demo mode.
+3. THE System SHALL never ship demo mode in the deployed web stack: the
+   build for `make deploy` SHALL exclude the mock handlers.
+4. THE System SHALL include `docs/06-gui-guide.md`: one section per stage
+   with what the user does, what they see, and a screenshot of the demo
+   taken by Playwright (`make web-screenshots`), plus a "Deploy and use it
+   for real" section that links the deploy steps in the README.
+5. WHEN the GUI changes a screen, THE System SHALL keep the guide's
+   screenshots current: `make web-screenshots` rewrites them, and a test
+   SHALL fail if a stage in the guide has no screenshot file.
+
+### Requirement 10: Tests and quality gates
 
 **User Story:** As a maintainer, I want the GUI and token flow tested, so
 that the milestone keeps the quality bar.
@@ -174,6 +198,8 @@ that the milestone keeps the quality bar.
    `tsc --noEmit`; `make check` SHALL include `make test-web`.
 5. THE System SHALL have CDK assertion tests for the `ceap-<stage>-web`
    stack and the web app client, and pass `cdk-nag`.
-6. WHEN `make smoke STAGE=dev` runs, THE System SHALL run the GUI end to end
+6. THE System SHALL run the Playwright tests against `make web-demo` in
+   `make check`, so the GUI is tested end to end without AWS.
+7. WHEN `make smoke STAGE=dev` runs, THE System SHALL run the GUI end to end
    on the dev stage from upload to readout, and approve one run through
    `approve_run` with a token.
