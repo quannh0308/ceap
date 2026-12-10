@@ -35,10 +35,15 @@ type Deps struct {
 	NewID           func() string
 	Ask             ask.ConnectDeps
 	Results         result.Deps
+	Counts          ActionCounter
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
 	Person func(context.Context) string
+}
+
+type ActionCounter interface {
+	CountRunActions(ctx context.Context, runID string) (store.ActionCounts, error)
 }
 
 type Server struct {

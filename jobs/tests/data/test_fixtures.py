@@ -6,6 +6,7 @@ import pytest
 
 from ceap_jobs.data.__main__ import main
 from ceap_jobs.data.fixtures import (
+    CONTACTS_HEADER,
     OLIST_HEADER,
     PAYSIM_HEADER,
     RETAIL_HEADER,
@@ -32,6 +33,7 @@ def generated(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
         ("online_retail.csv", RETAIL_HEADER, 3000),
         ("olist_orders.csv", OLIST_HEADER, 2000),
         ("paysim.csv", PAYSIM_HEADER, 5000),
+        ("olist_contacts.csv", CONTACTS_HEADER, 2000),
     ],
 )
 def test_fixture_shape(generated: dict[str, Path], name: str, header: list[str], rows: int) -> None:
@@ -76,6 +78,15 @@ def test_olist_has_missing_reviews(generated: dict[str, Path]) -> None:
     assert all(row["review_score"] in {"", "1", "2", "3", "4", "5"} for row in rows)
 
 
+def test_every_order_has_one_simulator_contact(generated: dict[str, Path]) -> None:
+    orders = read_rows(generated["olist_orders.csv"])
+    contacts = read_rows(generated["olist_contacts.csv"])
+    assert [row["order_id"] for row in contacts] == [row["order_id"] for row in orders]
+    assert all(row["email"].endswith("@simulator.amazonses.com") for row in contacts)
+    assert all(row["email"].startswith("success+") for row in contacts)
+    assert len({row["email"] for row in contacts}) == len(contacts)
+
+
 def test_committed_fixtures_match_generator(generated: dict[str, Path]) -> None:
     for name, path in generated.items():
         assert (FIXTURES / name).read_bytes() == path.read_bytes(), f"run make fixtures: {name}"
@@ -85,6 +96,7 @@ def test_main_writes_fixtures(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     main(["fixtures", str(tmp_path)])
     assert sorted(p.name for p in tmp_path.iterdir()) == [
         "known_gaps.json",
+        "olist_contacts.csv",
         "olist_orders.csv",
         "online_retail.csv",
         "paysim.csv",

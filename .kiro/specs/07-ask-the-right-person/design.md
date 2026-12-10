@@ -212,8 +212,10 @@ route compares with the caller.
 `POST /runs/{id}/approve` with `{ "decision": "approve" | "reject", "comment": "" }`
 returns `200 { "runId": "...", "status": "running", "approvedBy": "mia" }`.
 
-`GET /runs/{id}` returns
-`{ "runId", "programId", "version", "status", "approvedBy", "counts": { "gaps", "none", "allowed", "deferred", "executed", "failed", "answered" } }`.
+`GET /runs/{id}` returns the milestone 5 run fields plus, for a live run,
+`"counts": { "gaps", "none", "allowed", "deferred", "executed", "failed", "answered" }`;
+`gaps` and `none` come from the stored preview, the rest from one query over
+the run's Action and Result items (`sending` counts as `allowed`).
 
 `GET /answer?token=<t>` returns `text/html`. It needs no Cognito token.
 
@@ -224,7 +226,12 @@ body from the answer page and JSON from other callers.
 ### CLI and infra
 
 - `cmd/ceap`: `ceap run start <program> [--version n]`, `ceap run approve <runId> [--reject]`,
-  `ceap run status <runId>`.
+  `ceap run status <runId>`. They replace milestone 6's `ceap run <program>`
+  and `ceap approve <runId>`.
+- `programs/review-request/templates/` holds `email-subject.txt` and
+  `email-body.txt`; `fixtures/olist_contacts.csv` maps each Olist order to a
+  `success+<n>@simulator.amazonses.com` address, made by the fixture
+  generator.
 - `ceap-<stage>-control`: the run state machine changes, the arbiter and
   executor Lambdas, routes above, the SES configuration set
   `ceap-<stage>-asks`.

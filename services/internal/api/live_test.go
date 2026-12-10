@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 
@@ -36,6 +37,15 @@ func TestPostProgramRunWaitsForApprovalThenStarts(t *testing.T) {
 	_, body = serve(t, personDeps(runs, starter, "user-sub"), http.MethodGet, "/runs/"+testRunID, "")
 	if body["approvedBy"] != "user-sub" || body["approvedAt"] != "2026-12-10T10:00:00Z" {
 		t.Fatalf("run %v", body)
+	}
+	counts := map[string]any{"gaps": 0.0, "none": 0.0, "allowed": 3.0, "deferred": 2.0, "executed": 7.0, "failed": 1.0, "answered": 4.0}
+	if diff := cmp.Diff(counts, body["counts"]); diff != "" {
+		t.Fatalf("counts (-want +got):\n%s", diff)
+	}
+	deps := personDeps(runs, starter, "user-sub")
+	deps.Counts = fixedCounts{err: errors.New("boom")}
+	if code, _ := serve(t, deps, http.MethodGet, "/runs/"+testRunID, ""); code != http.StatusInternalServerError {
+		t.Fatalf("status %d", code)
 	}
 }
 

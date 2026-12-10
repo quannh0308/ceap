@@ -170,3 +170,21 @@ func TestGetAction(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestCountRunActionsCountsStatusesAndAnswers(t *testing.T) {
+	item := func(sk, status string) map[string]types.AttributeValue {
+		return map[string]types.AttributeValue{"sk": &types.AttributeValueMemberS{Value: sk}, "status": &types.AttributeValueMemberS{Value: status}}
+	}
+	db := &actionDynamo{pages: [][]map[string]types.AttributeValue{
+		{item("ACTION#a", StatusAllowed), item("ACTION#b", StatusSending), item("ACTION#c", StatusDeferred)},
+		{item("ACTION#d", StatusExecuted), item("ACTION#d#RESULT", ""), item("ACTION#e", StatusFailed), {"x": &types.AttributeValueMemberS{Value: "y"}}},
+	}}
+	got, err := NewActions(db, "t").CountRunActions(context.Background(), "r")
+	if err != nil || got != (ActionCounts{Allowed: 2, Deferred: 1, Executed: 1, Failed: 1, Answered: 1}) {
+		t.Fatalf("counts %+v, err %v", got, err)
+	}
+	db.err = errBoom
+	if _, err := NewActions(db, "t").CountRunActions(context.Background(), "r"); !errors.Is(err, errBoom) {
+		t.Fatalf("err = %v", err)
+	}
+}

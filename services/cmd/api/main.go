@@ -91,6 +91,7 @@ func main() {
 		Events:          bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 		Ask:             buildAskDeps(awsCfg, cfg, db),
 		Results:         buildResultDeps(ctx, awsCfg, cfg, db),
+		Counts:          store.NewActions(db, cfg.TableName),
 	}
 	lambda.Start(httpadapter.NewV2(api.NewHandler(cfg, deps)).ProxyWithContext)
 }
