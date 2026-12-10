@@ -130,13 +130,13 @@ test('the API role may store program secrets, read the pool and run the channel 
   });
 });
 
-test('GET /answer and POST /results take the answer token instead of the JWT', () => {
+test('GET /answer, POST /results and the non-prod test webhook skip the JWT', () => {
   for (const key of ['GET /answer', 'POST /results']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'NONE' });
   }
   const routes = Object.values(template.findResources('AWS::ApiGatewayV2::Route'));
   const open = routes.filter((r) => r.Properties.AuthorizationType === 'NONE').map((r) => r.Properties.RouteKey);
-  expect(open.sort()).toEqual(['GET /answer', 'POST /results']);
+  expect(open.sort()).toEqual(['GET /answer', 'POST /results', 'POST /test/webhook']);
 });
 
 test('the answer token key is a KMS encrypted secret and the asks have an SES configuration set', () => {

@@ -81,7 +81,18 @@ export function buildConnectStatements(props: RunAccessProps): iam.PolicyStateme
     new iam.PolicyStatement({ actions: ['sns:GetTopicAttributes'], resources: [arn('sns', '*')] }),
     new iam.PolicyStatement({ actions: ['secretsmanager:GetSecretValue'], resources: [props.answerKeyArn] }),
     new iam.PolicyStatement({ actions: ['firehose:PutRecordBatch'], resources: [props.resultsStreamArn] }),
+    new iam.PolicyStatement({ actions: ['glue:GetJob'], resources: [arn('glue', `job/ceap-${props.config.stage}-*`)] }),
+    ...buildSmokeStatements(props),
   ];
+}
+
+export const SMOKE_WEBHOOKS_PREFIX = 'smoke/webhooks/';
+
+export function buildSmokeStatements(props: RunAccessProps): iam.PolicyStatement[] {
+  if (props.config.stage === 'prod') {
+    return [];
+  }
+  return [new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [props.artifacts.arnForObjects(`${SMOKE_WEBHOOKS_PREFIX}*`)] })];
 }
 
 export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[] {

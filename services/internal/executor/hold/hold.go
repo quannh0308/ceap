@@ -210,6 +210,11 @@ func postRelease(ctx context.Context, deps Deps, a store.Action) error {
 	}
 }
 
+func VerifySignature(secret []byte, ts string, body []byte, sig string) bool {
+	n, err := strconv.ParseInt(ts, 10, 64)
+	return err == nil && hmac.Equal([]byte(signPayload(secret, n, body)), []byte(sig))
+}
+
 func signPayload(secret []byte, ts int64, body []byte) string {
 	mac := hmac.New(sha256.New, secret)
 	mac.Write([]byte(strconv.FormatInt(ts, 10)))

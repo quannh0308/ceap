@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
@@ -9,14 +10,17 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 
+	"github.com/quannh0308/ceap/services/internal/api"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/executor/route"
+	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -48,5 +52,30 @@ func buildRouteDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) r
 			Webhook: &hold.HTTPWebhook{Client: client, Now: time.Now}, Tools: route.MCPClient{HTTP: client},
 			Sleep: dataset.SleepContext,
 		},
+	}
+}
+
+type s3Putter interface {
+	PutObject(ctx context.Context, in *s3.PutObjectInput, opts ...func(*s3.Options)) (*s3.PutObjectOutput, error)
+}
+
+type smokeObjects struct {
+	client s3Putter
+	bucket string
+}
+
+func (o smokeObjects) PutSmokeObject(ctx context.Context, key string, body []byte) error {
+	_, err := o.client.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(o.bucket), Key: aws.String(key), Body: bytes.NewReader(body)})
+	if err != nil {
+		return fmt.Errorf("put %s: %w", key, err)
+	}
+	return nil
+}
+
+func buildTestWebhookDeps(awsCfg aws.Config, cfg config.Config) api.TestWebhookDeps {
+	return api.TestWebhookDeps{
+		Secrets: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
+		Objects: smokeObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.ArtifactsBucket},
+		NewID:   gap.NewRunID,
 	}
 }
