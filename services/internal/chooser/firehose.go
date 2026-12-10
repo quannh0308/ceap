@@ -16,6 +16,8 @@ const (
 	FirehoseBatchSize = 500
 	FirehoseRetries   = 3
 	StatusProposed    = "proposed"
+	StatusSkipped     = "skipped_no_executor"
+	ModeLive          = "live"
 	firehoseTimestamp = "2006-01-02T15:04:05.000Z"
 	retryBackoff      = 200 * time.Millisecond
 )
@@ -72,7 +74,10 @@ func (w *ProposalWriter) WriteProposals(ctx context.Context, run RunRef, props [
 func buildActionRecord(run RunRef, p Proposal, chosenAt time.Time) actionRecord {
 	rec := actionRecord{
 		RunID: run.RunID, Program: run.ProgramID, GapID: p.GapID, Subject: p.Subject, Kind: p.Kind,
-		Status: StatusProposed, Confidence: p.Confidence, DryRun: true, ChosenAt: chosenAt.UTC().Format(firehoseTimestamp),
+		Status: StatusProposed, Confidence: p.Confidence, DryRun: run.Mode != ModeLive, ChosenAt: chosenAt.UTC().Format(firehoseTimestamp),
+	}
+	if !rec.DryRun {
+		rec.Status = StatusSkipped
 	}
 	if p.Note != "" {
 		rec.Note = aws.String(p.Note)

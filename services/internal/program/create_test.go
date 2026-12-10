@@ -64,7 +64,7 @@ func TestCreateProgramStoresVersionsAndSkipsSameContent(t *testing.T) {
 		SpecYAML: catalogFillYAML, GapsSQL: validGapsSQL, DatasetID: "online_retail", CreatedBy: "user-sub",
 		CreatedAt: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC),
 	}
-	if diff := cmp.Diff(want, first.Version); diff != "" || !first.New || len(first.Warnings) != 2 {
+	if diff := cmp.Diff(want, first.Version); diff != "" || !first.New || len(first.Warnings) != 1 {
 		t.Fatalf("first = %+v, diff:\n%s", first, diff)
 	}
 	same, err := submit(st, retailReader(), catalogFillYAML, validGapsSQL)

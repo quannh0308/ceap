@@ -25,7 +25,11 @@ var (
 	datasetPattern  = regexp.MustCompile(dataset.IDRule)
 )
 
-var kindsWithExecutor []string
+var kindsWithExecutor = []string{"auto_fill"}
+
+func HasExecutor(kind string) bool { return slices.Contains(kindsWithExecutor, kind) }
+
+func KindsWithExecutor() []string { return slices.Clone(kindsWithExecutor) }
 
 type report struct {
 	problems []Problem

@@ -19,13 +19,23 @@ func validBundle(t *testing.T) Bundle {
 	return b
 }
 
+func TestHasExecutor(t *testing.T) {
+	if !HasExecutor("auto_fill") || HasExecutor("ask") {
+		t.Fatal("only auto_fill has an executor")
+	}
+	kinds := KindsWithExecutor()
+	kinds[0] = "changed"
+	if !HasExecutor("auto_fill") {
+		t.Fatal("KindsWithExecutor must return a copy")
+	}
+}
+
 func TestValidateRulesAcceptsTheCatalogFillExample(t *testing.T) {
 	problems, warnings := ValidateRules(validBundle(t))
 	if len(problems) > 0 {
 		t.Fatalf("problems = %v", problems)
 	}
 	want := []Warning{
-		{"actions[0].kind", "auto_fill has no executor yet; runs skip this action until one ships"},
 		{"actions[1].kind", "ask has no executor yet; runs skip this action until one ships"},
 	}
 	if diff := cmp.Diff(want, warnings); diff != "" {

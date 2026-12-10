@@ -641,6 +641,53 @@ components:
           oneOf:
             - $ref: "#/components/schemas/RunError"
             - type: "null"
+        autofill:
+          $ref: "#/components/schemas/AutofillSummary"
+    AutofillSummary:
+      type: object
+      description: What auto-fill wrote, or in a dry run would write
+      required: [minConfidence, fills, meanConfidence, fellThrough, masked]
+      properties:
+        minConfidence:
+          type: number
+          format: double
+        fills:
+          type: object
+          description: Fills at or above minConfidence per field
+          additionalProperties:
+            type: integer
+        meanConfidence:
+          type: number
+          format: double
+        fellThrough:
+          type: integer
+          description: Gaps auto-fill tried and left to the next action
+        masked:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaskedCheck"
+    MaskedCheck:
+      type: object
+      required: [field, masked, filled, correct, accuracy, coverage, smallSample, blockedLowAccuracy]
+      properties:
+        field:
+          type: string
+        masked:
+          type: integer
+        filled:
+          type: integer
+        correct:
+          type: integer
+        accuracy:
+          type: number
+          format: double
+        coverage:
+          type: number
+          format: double
+        smallSample:
+          type: boolean
+        blockedLowAccuracy:
+          type: boolean
     RunError:
       type: object
       required: [code, message]

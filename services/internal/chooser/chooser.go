@@ -31,10 +31,10 @@ type Gap struct {
 }
 
 type Estimate struct {
-	Applies    bool
-	Confidence float64
-	Cost       float64
-	Note       string
+	Applies             bool
+	Confidence          float64
+	Cost                float64
+	Note, Value, Source string
 }
 
 type Estimator interface {
@@ -42,8 +42,8 @@ type Estimator interface {
 }
 
 type Proposal struct {
-	GapID, Subject, Kind, Note string
-	Confidence                 *float64
+	GapID, Subject, Field, Kind, Note, Value, Source string
+	Confidence                                       *float64
 }
 
 func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []Gap, est map[string]Estimator) ([]Proposal, error) {
@@ -68,7 +68,7 @@ func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []G
 		open = next
 	}
 	for _, g := range open {
-		chosen[g.GapID] = Proposal{GapID: g.GapID, Subject: g.Subject, Kind: KindNone}
+		chosen[g.GapID] = Proposal{GapID: g.GapID, Subject: g.Subject, Field: g.Field, Kind: KindNone}
 	}
 	out := make([]Proposal, 0, len(chosen))
 	for _, g := range gaps {
@@ -98,7 +98,7 @@ func proposeAction(ctx context.Context, run RunRef, a program.Action, open []Gap
 			rest = append(rest, g)
 			continue
 		}
-		p := Proposal{GapID: g.GapID, Subject: g.Subject, Kind: a.Kind, Note: est.Note}
+		p := Proposal{GapID: g.GapID, Subject: g.Subject, Field: g.Field, Kind: a.Kind, Note: est.Note, Value: est.Value, Source: est.Source}
 		if e != nil {
 			confidence := est.Confidence
 			p.Confidence = &confidence

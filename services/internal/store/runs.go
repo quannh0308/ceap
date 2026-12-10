@@ -19,6 +19,7 @@ const (
 	RunSortValue  = "RUN"
 	StatusRunning = "running"
 	ModeDryRun    = "dry_run"
+	ModeLive      = "live"
 )
 
 var (

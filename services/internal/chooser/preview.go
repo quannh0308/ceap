@@ -61,6 +61,21 @@ type Preview struct {
 	Budget                                                                            []BudgetUse
 	Cost                                                                              PreviewCost
 	Sample                                                                            []SampleGap
+	Autofill                                                                          *AutofillSummary
+}
+
+type MaskedCheck struct {
+	Field                           string
+	Masked, Filled, Correct         int
+	Accuracy, Coverage              float64
+	SmallSample, BlockedLowAccuracy bool
+}
+
+type AutofillSummary struct {
+	MinConfidence, MeanConfidence float64
+	Fills                         map[string]int
+	FellThrough                   int
+	Masked                        []MaskedCheck
 }
 
 type PreviewInput struct {
@@ -70,6 +85,7 @@ type PreviewInput struct {
 	Proposals []Proposal
 	Sample    []Gap
 	Cost      Cost
+	Autofill  *AutofillSummary
 }
 
 func SummarizePreview(in PreviewInput) Preview {
@@ -96,6 +112,7 @@ func SummarizePreview(in PreviewInput) Preview {
 	}
 	p.Budget = summarizeBudget(in.Spec, in.Proposals)
 	p.Sample = buildSample(in.Sample, in.Proposals)
+	p.Autofill = in.Autofill
 	return p
 }
 

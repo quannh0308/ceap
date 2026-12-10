@@ -101,8 +101,11 @@ export interface ArbiterAccessProps extends ApiAccessProps {
   actionsStreamArn: string;
 }
 
+export const RUNS_PREFIX = 'runs/';
+
 export function buildArbiterStatements(props: ArbiterAccessProps): iam.PolicyStatement[] {
   return [
+    new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [props.artifacts.arnForObjects(`${RUNS_PREFIX}*`)] }),
     new iam.PolicyStatement({
       actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],
       resources: [props.table.tableArn, `${props.table.tableArn}/index/gsi1`],

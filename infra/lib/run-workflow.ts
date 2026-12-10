@@ -12,7 +12,7 @@ import { StageConfig } from './stage-config';
 
 export const RUN_TIMEOUT_SECONDS = 1800;
 export const CHOOSE_TIMEOUT_SECONDS = 240;
-export const RUN_ERROR_CODES = ['bad_gap_output', 'gap_sql_error', 'too_many_gaps', 'estimate_failed', 'write_failed'];
+export const RUN_ERROR_CODES = ['bad_gap_output', 'gap_sql_error', 'too_many_gaps', 'unknown_field', 'estimate_failed', 'write_failed'];
 
 const RUN_KEY = "{% {'pk': {'S': 'PROGRAM#' & $programId}, 'sk': {'S': 'RUN#' & $runId}} %}";
 const NOW = '{% $states.context.State.EnteredTime %}';
