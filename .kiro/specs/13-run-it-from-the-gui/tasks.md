@@ -66,11 +66,12 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
 
 - [x] 8. Checkpoint: make check green
 
-- [ ] 9. Build the approve and results pages
-  - [ ] 9.1 Add the run page with Approve and Reject and the 403 state
-  - [ ] 9.2 Add the results page with the run list and the readout, with
-    model, hold and fix sections when present
-  - [ ] 9.3 Component tests for each status and section
+- [x] 9. Build the approve and results pages
+  - [x] 9.1 Add the run page with Approve and Reject and the 403 state
+  - [x] 9.2 Add the results page with the run list and the readout, with
+    model, hold and fix sections when present (the hold section reads the
+    readout `fraud` section and the fix section reads `timeToFix`)
+  - [x] 9.3 Component tests for each status and section
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
 
 - [ ] 10. Add approval tokens

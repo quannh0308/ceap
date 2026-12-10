@@ -23,7 +23,7 @@ function CountList({ label, counts }: { label: string; counts: Record<string, nu
   );
 }
 
-function PreviewTotals({ preview }: { preview: Preview }) {
+export function PreviewTotals({ preview }: { preview: Preview }) {
   const warnings = Object.entries(preview.notes).filter(([note]) => note in DISABLED_NOTES);
   return (
     <div>
