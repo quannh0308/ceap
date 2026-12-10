@@ -73,9 +73,9 @@ its tests and keeps `make check` green.
   - [x] 10.3 Handler tests with fake store, Step Functions and EventBridge
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 5.1, 5.6_
 
-- [ ] 11. Add `ceap preview`
-  - [ ] 11.1 Start, poll every 5 seconds and print the text block
-  - [ ] 11.2 Tests against a test HTTP server
+- [x] 11. Add `ceap preview`
+  - [x] 11.1 Start, poll every 5 seconds and print the text block
+  - [x] 11.2 Tests against a test HTTP server
   - _Requirements: 5.7_
 
 - [ ] 12. Final checkpoint

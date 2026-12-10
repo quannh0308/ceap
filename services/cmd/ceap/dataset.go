@@ -23,6 +23,7 @@ type datasetFlags struct {
 	id      string
 	format  string
 	profile bool
+	day     string
 	args    []string
 }
 
@@ -48,6 +49,7 @@ func parseDatasetFlags(args []string) (datasetFlags, error) {
 	fs.StringVar(&f.id, "id", "", "dataset id")
 	fs.StringVar(&f.format, "format", "", "csv or parquet; default from the file extension")
 	fs.BoolVar(&f.profile, "profile", false, "print the column profile")
+	fs.StringVar(&f.day, "day", "", "run day yyyy-mm-dd; today in UTC by default")
 	for len(args) > 0 {
 		if err := fs.Parse(args); err != nil {
 			return f, fmt.Errorf("parse flags: %w", err)

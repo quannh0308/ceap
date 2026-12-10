@@ -226,8 +226,27 @@ until milestones 6 and 7 add live runs. The API starts the execution with
 
 ### CLI
 
-`ceap preview <program> [--day yyyy-mm-dd]` posts the preview, polls
-`GET /runs/{id}` every 5 seconds and prints the text block from doc 03.
+`ceap preview <program> [--day yyyy-mm-dd] --stage <stage>` posts the
+preview, polls `GET /runs/{id}` every 5 seconds for at most 35 minutes,
+reads the program version for its subject, actions and holdout, and prints
+the text block from doc 03:
+
+```text
+program catalog-fill v3, dry run on online_retail v1 (4,000 rows), run day 2026-12-09
+gaps found                 61 gaps, 61 stock_code values
+after eligibility          50 gaps, 50 stock_code values (not eligible: 11 exclude:discontinued)
+chosen action
+  auto_fill (>= 0.90)      50
+  ask catalog_owner        0, capped at 20 a day by asks_per_owner_per_day, 0 days
+  none                     0
+note                       50 proposals are executor_missing
+holdout (10%)              5 stock_code values, an estimate, no action
+estimated cost             $0.04 compute, 0 paid API calls
+sample
+  0a1b2c3d4e5f6071 85123A description auto_fill
+```
+
+A failed run prints its error code and message and exits 1.
 
 ## Data Models
 
