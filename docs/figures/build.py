@@ -142,7 +142,7 @@ def timeline():
             ("2 Bring your data", "upload, Iceberg, profiles", "2-3 days", None),
             ("3 Understand the data", "keys, time, PII, LLM notes", "2 days", None),
             ("4 Describe a goal", "program YAML, draft from words", "2 days", None),
-            ("5 See the gaps", "gap SQL, dry run, first GUI page", "3 days", None),
+            ("5 See the gaps", "gap SQL, dry run, preview", "3 days", None),
             ("6 Fill gaps automatically", "Auto-fill, masked accuracy", "2-3 days", None),
             ("7 Ask the right person", "Ask, budgets, results", "3-4 days", None),
             ("8 Prove it worked", "holdout, readouts", "2-3 days", None),
