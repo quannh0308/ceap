@@ -19,6 +19,8 @@ VERSION ?= $(shell git rev-parse --short HEAD)
 CDK := cd infra && $(RUN) npx cdk -c stage=$(STAGE) -c version=$(VERSION)
 STACKS = ceap-$(STAGE)-web ceap-$(STAGE)-foundation ceap-$(STAGE)-data ceap-$(STAGE)-control ceap-$(STAGE)-ml
 REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
+WEB_URL = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-web \
+	--query "Stacks[0].Outputs[?OutputKey=='WebUrl'].OutputValue" --output text)
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
@@ -123,6 +125,7 @@ smoke: stage-check
 	@if [ -z "$${CEAP_SMOKE_EMAIL:-}" ] || [ -z "$${CEAP_SMOKE_PASSWORD:-}" ]; then \
 		echo "CEAP_SMOKE_EMAIL and CEAP_SMOKE_PASSWORD are required" >&2; exit 2; fi
 	cd services && AWS_REGION=$(REGION) CEAP_SMOKE_STAGE=$(STAGE) $(RUN) go test -tags smoke -count=1 $(SMOKE_RUN) ./smoke/...
+	cd web && CEAP_E2E_URL="$(WEB_URL)" CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" $(RUN) npx playwright test -c playwright.dev.config.ts --reporter=line
 
 admin: stage-check
 	@if [ -z "$(EMAIL)" ]; then echo "EMAIL is required: make admin STAGE=dev EMAIL=you@example.com" >&2; exit 2; fi

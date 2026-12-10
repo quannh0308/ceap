@@ -37,6 +37,16 @@ func (wallClock) Sleep(ctx context.Context, d time.Duration) error {
 
 func signInAPI(ctx context.Context, t *testing.T) *client.API {
 	t.Helper()
+	endpoint, tokens := signInSmoke(ctx, t)
+	api, err := client.NewAPI(http.DefaultClient, endpoint.APIURL, tokens.IDToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return api
+}
+
+func signInSmoke(ctx context.Context, t *testing.T) (client.Endpoint, client.Tokens) {
+	t.Helper()
 	stage := requireEnv(t, "CEAP_SMOKE_STAGE")
 	user := smokeUser{email: requireEnv(t, "CEAP_SMOKE_EMAIL"), password: requireEnv(t, "CEAP_SMOKE_PASSWORD")}
 	cfg, err := awsconfig.LoadDefaultConfig(ctx)
@@ -51,11 +61,7 @@ func signInAPI(ctx context.Context, t *testing.T) *client.API {
 	if err != nil {
 		t.Fatalf("sign in: %s", client.ErrorType(err))
 	}
-	api, err := client.NewAPI(http.DefaultClient, endpoint.APIURL, tokens.IDToken)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return api
+	return endpoint, tokens
 }
 
 func uploadFixture(ctx context.Context, t *testing.T, api *client.API, id, path string) gen.Dataset {
