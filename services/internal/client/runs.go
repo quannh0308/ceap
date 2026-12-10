@@ -20,7 +20,7 @@ func (a *API) StartPreview(ctx context.Context, id string, req gen.PreviewReques
 }
 
 func (a *API) FetchRun(ctx context.Context, id string) (gen.Run, error) {
-	resp, err := a.client.GetRunWithResponse(ctx, id)
+	resp, err := a.client.GetRunWithResponse(ctx, id, nil)
 	if err != nil {
 		return gen.Run{}, fmt.Errorf("fetch run %s: %w", id, err)
 	}

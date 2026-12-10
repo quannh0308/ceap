@@ -64,7 +64,7 @@ func (a *API) RegisterDataset(ctx context.Context, reg gen.DatasetRegistration) 
 }
 
 func (a *API) FetchDataset(ctx context.Context, id string) (gen.Dataset, error) {
-	resp, err := a.client.GetDatasetWithResponse(ctx, id)
+	resp, err := a.client.GetDatasetWithResponse(ctx, id, nil)
 	if err != nil {
 		return gen.Dataset{}, fmt.Errorf("fetch dataset %s: %w", id, err)
 	}

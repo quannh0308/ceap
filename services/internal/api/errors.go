@@ -65,6 +65,9 @@ func mapRunError(err error, body gen.Error) (int, gen.Error, bool) {
 	case errors.Is(err, store.ErrRunNotFound):
 		body.Code = "run_not_found"
 		return http.StatusNotFound, body, true
+	case errors.Is(err, store.ErrActionNotFound):
+		body.Code = "action_not_found"
+		return http.StatusNotFound, body, true
 	}
 	return 0, body, false
 }

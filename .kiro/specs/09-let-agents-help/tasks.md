@@ -9,13 +9,13 @@ task ships with its tests.
 
 ## Tasks
 
-- [ ] 1. Tag the read operations in `api/openapi.yaml`
-  - [ ] 1.1 Add `x-mcp-tool` and `x-mcp-access: read` to the six operations
+- [x] 1. Tag the read operations in `api/openapi.yaml`
+  - [x] 1.1 Add `x-mcp-tool` and `x-mcp-access: read` to the six operations
     in the tool map
-  - [ ] 1.2 Add `include=profile` to `GET /datasets/{id}`, `include`,
+  - [x] 1.2 Add `include=profile` to `GET /datasets/{id}`, `include`,
     `limit` and `cursor` to `GET /runs/{id}`, and the route
     `GET /runs/{runId}/actions/{actionId}`
-  - [ ] 1.3 Regenerate the server and client; contract lint passes
+  - [x] 1.3 Regenerate the server and client; contract lint passes
   - _Requirements: 3.1, 4.1, 5.3, 6.1_
 
 - [ ] 2. Generate tools in `internal/mcp/gen`
