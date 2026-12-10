@@ -130,6 +130,13 @@ func newHarness(items ...store.Action) *harness {
 	return h
 }
 
+func checkLiveRecord(t *testing.T, r chooser.ActionRecord) {
+	t.Helper()
+	if r.PersonKey == nil || *r.PersonKey != "pa1" || r.DryRun || r.Status != store.StatusExecuted {
+		t.Fatalf("record %+v", r)
+	}
+}
+
 func TestExecuteAsksSendsOncePerChannel(t *testing.T) {
 	h := newHarness(allowedAsk("a1", "o1", "email"), allowedAsk("a2", "o2", "sms"), allowedAsk("a3", "s9", "webhook"), allowedAsk("a4", "o1", "push"))
 	other := allowedAsk("a5", "o1", "email")
@@ -154,9 +161,7 @@ func TestExecuteAsksSendsOncePerChannel(t *testing.T) {
 	if a := h.actions.items["a1"]; a.Status != store.StatusExecuted || a.Attempts != 1 || !a.ExecutedAt.Equal(fixedNow) {
 		t.Fatalf("email action %+v", a)
 	}
-	if r := h.records.records[0]; r.PersonKey == nil || *r.PersonKey != "pa1" || r.DryRun || r.Status != store.StatusExecuted {
-		t.Fatalf("record %+v", r)
-	}
+	checkLiveRecord(t, h.records.records[0])
 	if len(h.records.records) != 4 || h.records.records[3].Note == nil || len(h.events.events) != 2 || h.events.events[1].Status != "failed" {
 		t.Fatalf("records %d, events %+v", len(h.records.records), h.events.events)
 	}
