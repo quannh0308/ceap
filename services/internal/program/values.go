@@ -10,10 +10,14 @@ var (
 	}
 	SuccessMetrics = []string{"description_present_and_correct", "answered", "loss_vs_holdout", "time_to_fix"}
 	ChooseRules    = []string{DefaultChoose}
+	HoldTimeouts   = []string{"keep_held", "release"}
+	HoldErrors     = []string{"allow", "hold"}
 	DefaultCosts   = map[string]float64{"auto_fill": 0.01, "ask": 0.1}
 )
 
 const (
+	MinHoldHours            = 1
+	MaxHoldHours            = 168
 	DefaultExpectedResponse = 0.2
 	DefaultCost             = 0.1
 )

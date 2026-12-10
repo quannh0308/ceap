@@ -96,7 +96,8 @@ func checkActions(r *report, actions []Action) {
 		r.addProblem("actions", "must list at least one action")
 	}
 	seen := map[[2]string]int{}
-	for i, a := range actions {
+	for i := range actions {
+		a := actions[i]
 		path := fmt.Sprintf("actions[%d]", i)
 		if first, ok := seen[[2]string{a.Kind, a.Method}]; ok {
 			r.addProblem("actions", "%s repeats the kind and method of actions[%d]", path, first)
@@ -125,6 +126,8 @@ func checkAction(r *report, path string, a Action) {
 		if c := a.MinConfidence; c != nil && (*c < 0 || *c > 1) {
 			r.addProblem(path+".min_confidence", "must be between 0 and 1")
 		}
+	case "hold":
+		checkHold(r, path, a)
 	case "ask":
 		if a.Who == "" {
 			r.addProblem(path+".who", "is required for an ask action")
@@ -132,6 +135,21 @@ func checkAction(r *report, path string, a Action) {
 		if !slices.Contains(AskChannels, a.Channel) {
 			r.addProblem(path+".channel", "must be one of %s", strings.Join(AskChannels, ", "))
 		}
+	}
+}
+
+func checkHold(r *report, path string, a Action) {
+	if a.MinScore == nil || !(*a.MinScore >= 0 && *a.MinScore <= 1) {
+		r.addProblem(path+".min_score", "must be between 0 and 1")
+	}
+	if h := a.MaxHoldHours; h == nil || *h < MinHoldHours || *h > MaxHoldHours {
+		r.addProblem(path+".max_hold_hours", "must be between %d and %d", MinHoldHours, MaxHoldHours)
+	}
+	if !slices.Contains(HoldTimeouts, a.OnTimeout) {
+		r.addProblem(path+".on_timeout", "must be one of %s", strings.Join(HoldTimeouts, ", "))
+	}
+	if !slices.Contains(HoldErrors, a.OnError) {
+		r.addProblem(path+".on_error", "must be one of %s", strings.Join(HoldErrors, ", "))
 	}
 }
 

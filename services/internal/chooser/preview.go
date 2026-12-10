@@ -101,7 +101,8 @@ func SummarizePreview(in PreviewInput) Preview {
 		Proposed:        map[string]int{KindNone: 0}, Notes: map[string]int{},
 		Cost: PreviewCost{USD: estimateUSD(in.Cost), Cost: in.Cost},
 	}
-	for _, a := range in.Spec.Actions {
+	for i := range in.Spec.Actions {
+		a := &in.Spec.Actions[i]
 		p.Proposed[a.Kind] = 0
 	}
 	for i := range in.Proposals {

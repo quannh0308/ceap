@@ -95,7 +95,7 @@ func TestValidateRulesReportsEachRule(t *testing.T) {
 
 func TestValidateRulesWarnsAndSkipsAnUnknownKind(t *testing.T) {
 	b := validBundle(t)
-	b.Spec.Actions = []Action{{Kind: "hold"}, {Kind: "teleport"}}
+	b.Spec.Actions = []Action{{Kind: "route"}, {Kind: "teleport"}}
 	problems, warnings := ValidateRules(b)
 	if len(problems) != 1 || problems[0].Path != "actions[1].kind" {
 		t.Fatalf("problems = %v", problems)

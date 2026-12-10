@@ -1,0 +1,24 @@
+program: fraud-check
+dataset: paysim
+gaps: gaps.sql
+subject: transaction_id
+actions:
+  - kind: hold
+    min_score: 0.8
+    max_hold_hours: 24
+    on_timeout: keep_held
+    on_error: allow
+  - kind: ask
+    who: account_holder
+    channel: push
+rank:
+  model: fraud-risk
+  label: is_fraud
+  features: features.sql
+arbitration:
+  priority: 90
+  budget:
+    asks_per_person_per_day: 3
+    holds_per_day: 500
+holdout: 0.05
+success: loss_vs_holdout

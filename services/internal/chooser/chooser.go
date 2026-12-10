@@ -153,12 +153,13 @@ func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []G
 		return nil, fmt.Errorf("run %s has %d eligible gaps, more than %d: %w", run.RunID, len(open), MaxEligibleGaps, ErrTooManyGaps)
 	}
 	estimates := make([]map[string]Estimate, len(spec.Actions))
-	for i, a := range spec.Actions {
+	for i := range spec.Actions {
+		a := &spec.Actions[i]
 		e := est[a.Kind]
 		if e == nil || len(open) == 0 {
 			continue
 		}
-		got, err := e.EstimateGaps(ctx, run, a, open)
+		got, err := e.EstimateGaps(ctx, run, *a, open)
 		if err != nil {
 			return nil, fmt.Errorf("estimate %s for run %s: %w: %w", a.Kind, run.RunID, err, ErrEstimateFailed)
 		}
@@ -167,8 +168,9 @@ func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []G
 	out := make([]Proposal, len(open))
 	for i, g := range open {
 		options := make([]Option, len(spec.Actions))
-		for j, a := range spec.Actions {
-			options[j] = buildOption(g, a, estimates[j][g.GapID], est[a.Kind] != nil, enabled)
+		for j := range spec.Actions {
+			a := &spec.Actions[j]
+			options[j] = buildOption(g, *a, estimates[j][g.GapID], est[a.Kind] != nil, enabled)
 		}
 		out[i] = buildProposal(g, ChooseAction(options), estimates)
 	}

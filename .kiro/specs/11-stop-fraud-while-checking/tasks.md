@@ -8,12 +8,12 @@ and the loss readout. Each task is one commit with its tests.
 
 ## Tasks
 
-- [ ] 1. Add the fraud check program
-  - [ ] 1.1 Add `programs/fraud-check/program.yaml`, `gaps.sql` and
+- [x] 1. Add the fraud check program
+  - [x] 1.1 Add `programs/fraud-check/program.yaml`, `gaps.sql` and
     `features.sql` on dataset `paysim`
-  - [ ] 1.2 Add the `hold` action fields and their 422 checks to
-    `internal/program`
-  - [ ] 1.3 Table tests for valid and invalid hold settings
+  - [x] 1.2 Add the `hold` action fields and their `invalid_program`
+    checks to `internal/program`
+  - [x] 1.3 Table tests for valid and invalid hold settings
   - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
 - [ ] 2. Add the tree scorer to `internal/model`

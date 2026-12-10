@@ -105,7 +105,7 @@ func TestDraftRejectsBadRequests(t *testing.T) {
 		{"neither", DraftRequest{}, "template"},
 		{"both", DraftRequest{Template: "catalog-fill", Goal: "x"}, "template"},
 		{"bad template name", DraftRequest{Template: "../etc"}, "template"},
-		{"unknown template", DraftRequest{Template: "fraud-check"}, "template"},
+		{"unknown template", DraftRequest{Template: "no-such-program"}, "template"},
 		{"long goal", DraftRequest{Goal: strings.Repeat("a", MaxGoalLength+1)}, "goal"},
 	}
 	for _, tt := range tests {

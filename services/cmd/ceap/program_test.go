@@ -19,7 +19,7 @@ const cliSpec = `program: catalog-fill
 dataset: online_retail
 gaps: gaps.sql
 subject: stock_code
-actions: [{ kind: hold }]
+actions: [{ kind: route }]
 holdout: 0.1
 success: time_to_fix
 `
