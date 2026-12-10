@@ -30,6 +30,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
+	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/result"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -86,6 +87,17 @@ func buildFixDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) fix
 	}
 }
 
+func buildRouteDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) route.Deps {
+	client := &http.Client{Timeout: ask.WebhookTimeout}
+	return route.Deps{
+		Actions: store.NewActions(db, cfg.TableName), Days: store.NewRoutes(db, cfg.TableName),
+		Senders: route.Senders{
+			Webhook: &hold.HTTPWebhook{Client: client, Now: time.Now}, Tools: route.MCPClient{HTTP: client}, Sleep: dataset.SleepContext,
+		},
+		Events: bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName), Now: time.Now,
+	}
+}
+
 func addJitter(d time.Duration) time.Duration { return rand.N(d/4 + 1) }
 
 func main() {
@@ -115,6 +127,8 @@ func main() {
 		ask:       buildAskDeps(ctx, awsCfg, cfg, db, writer),
 		hold:      holdDeps,
 		fix:       buildFixDeps(awsCfg, cfg, db),
+		route:     buildRouteDeps(awsCfg, cfg, db),
+		secrets:   &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
 		results: result.Deps{
 			Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName), Holds: holdDeps,
 			Rows:   chooser.NewProposalWriter(fh, cfg.ResultsStream, dataset.SleepContext),

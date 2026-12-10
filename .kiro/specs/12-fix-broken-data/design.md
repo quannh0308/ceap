@@ -202,6 +202,7 @@ the generated handler with `api.WithTestWebhook`, which is a no-op in prod.
 | Budget, running | `BUDGET#shared#job_reruns_concurrent` | `DAY#<yyyy-mm-dd>` | used, cap, ttl |
 | Budget, per day | `BUDGET#shared#job_reruns_per_day` | `DAY#<yyyy-mm-dd>` | used, cap, ttl |
 | Executor config | `PROGRAM#data-fix` | `EXECUTOR#fix` | job, enabled |
+| Route day | `ROUTE#<program>#<subject>` | `DAY#<yyyy-mm-dd>` | actionId, ttl (written with `attribute_not_exists`) |
 | Executor config | `PROGRAM#data-fix` | `EXECUTOR#route` | mode, server name and URL, secretArn, allowedTools, enabled |
 
 Action items keep the milestone 7 key and id. The `FIX#` partition key is
@@ -211,7 +212,10 @@ new in this milestone.
 
 `ds_taxi_trips`: the taxi trip columns plus `partition_day date`
 (partition). `gaps` rows for this program carry `reason`, `rows` and
-`expected_rows`. `outcomes` gains `time_to_fix_hours double` and
+`expected_rows` as a JSON object in `detail`, because the shared `gaps`
+table has no program columns. The chooser copies `detail` into a route
+proposal's `value`, the arbiter keeps it on the action, and the Route
+executor reads it back into the gap it delivers. `outcomes` gains `time_to_fix_hours double` and
 `closed_by string` (`fix`, `route`, `none`).
 
 ### Events

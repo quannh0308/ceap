@@ -151,7 +151,7 @@ func TestExecuteErrors(t *testing.T) {
 		edit func(*executeDeps, *executeInput)
 		want error
 	}{
-		{"kind without an executor", func(_ *executeDeps, in *executeInput) { in.Kind = "route" }, ErrNoExecutor},
+		{"kind without an executor", func(_ *executeDeps, in *executeInput) { in.Kind = "enrich" }, ErrNoExecutor},
 		{"unknown run", func(_ *executeDeps, in *executeInput) { in.RunID = "nope" }, store.ErrRunNotFound},
 		{"dry run", func(_ *executeDeps, in *executeInput) { in.RunID = "DRY" }, nil},
 		{"proposals missing", func(d *executeDeps, _ *executeInput) { d.files = fakeFiles{err: chooser.ErrProposalsMissing} }, chooser.ErrProposalsMissing},
