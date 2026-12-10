@@ -60,3 +60,25 @@ func (s *Results) PutResult(ctx context.Context, r Result) error {
 	}
 	return nil
 }
+
+func (s *Results) GetResult(ctx context.Context, runID, actionID string) (Result, bool, error) {
+	key := map[string]types.AttributeValue{
+		"pk": &types.AttributeValueMemberS{Value: RunKey(runID)}, "sk": &types.AttributeValueMemberS{Value: ResultKey(actionID)},
+	}
+	out, err := s.client.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(s.table), Key: key})
+	if err != nil {
+		return Result{}, false, fmt.Errorf("get result of action %s: %w", actionID, err)
+	}
+	if len(out.Item) == 0 {
+		return Result{}, false, nil
+	}
+	var item resultItem
+	if err := attributevalue.UnmarshalMap(out.Item, &item); err != nil {
+		return Result{}, false, fmt.Errorf("decode result of action %s: %w", actionID, err)
+	}
+	at, err := time.Parse(time.RFC3339, item.CapturedAt)
+	if err != nil {
+		return Result{}, false, fmt.Errorf("decode result of action %s: %w", actionID, err)
+	}
+	return Result{RunID: runID, ActionID: actionID, ResultID: item.ResultID, Kind: item.Kind, Answer: item.Answer, Source: item.Source, CapturedAt: at}, true, nil
+}

@@ -27,3 +27,31 @@ func TestPutResultKeepsTheFirst(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestGetResultReadsTheCapturedAnswer(t *testing.T) {
+	ctx := context.Background()
+	db := &fakeDynamo{}
+	if _, found, err := NewResults(db, "t").GetResult(ctx, "r1", "a1"); found || err != nil {
+		t.Fatalf("empty: %v %v", found, err)
+	}
+	db.item = map[string]types.AttributeValue{
+		"kind": &types.AttributeValueMemberS{Value: "ask"}, "answer": &types.AttributeValueMemberS{Value: "red"},
+		"source": &types.AttributeValueMemberS{Value: "person"}, "capturedAt": &types.AttributeValueMemberS{Value: "2026-12-09T11:02:00Z"},
+	}
+	r, found, err := NewResults(db, "t").GetResult(ctx, "r1", "a1")
+	if err != nil || !found || r.Answer != "red" || r.CapturedAt.Hour() != 11 {
+		t.Fatalf("got %+v %v %v", r, found, err)
+	}
+	db.item["capturedAt"] = &types.AttributeValueMemberS{Value: "later"}
+	if _, _, err := NewResults(db, "t").GetResult(ctx, "r1", "a1"); err == nil {
+		t.Fatal("expected a time error")
+	}
+	db.item["kind"] = &types.AttributeValueMemberN{Value: "1"}
+	if _, _, err := NewResults(db, "t").GetResult(ctx, "r1", "a1"); err == nil {
+		t.Fatal("expected a decode error")
+	}
+	db.err = errors.New("down")
+	if _, _, err := NewResults(db, "t").GetResult(ctx, "r1", "a1"); err == nil {
+		t.Fatal("expected a get error")
+	}
+}

@@ -44,11 +44,11 @@ task ships with its tests.
   - [x] 5.3 Handler table tests with fake Athena and stores
   - _Requirements: 4.1, 4.2, 4.3, 5.3, 5.4_
 
-- [ ] 6. Add `GET /runs/{runId}/actions/{actionId}`
-  - [ ] 6.1 Implement `GetRunAction` from the Action and Result items, with
+- [x] 6. Add `GET /runs/{runId}/actions/{actionId}`
+  - [x] 6.1 Implement `GetRunAction` from the Action and Result items, with
     EV parts, considered options, the budget decision and the arm
-  - [ ] 6.2 Return 404 `action_not_found`, and hide answers of PII fields
-  - [ ] 6.3 Handler table tests
+  - [x] 6.2 Return 404 `action_not_found`, and hide answers of PII fields
+  - [x] 6.3 Handler table tests
   - _Requirements: 6.1, 6.2, 6.4_
 
 - [ ] 7. Wire the remaining tools

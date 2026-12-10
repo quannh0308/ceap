@@ -37,10 +37,16 @@ type Deps struct {
 	Results         result.Deps
 	Counts          ActionCounter
 	Readouts        ReadoutDeps
+	ActionDetails   ActionDetailReader
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
 	Person func(context.Context) string
+}
+
+type ActionDetailReader interface {
+	GetAction(ctx context.Context, runID, actionID string) (store.Action, error)
+	GetResult(ctx context.Context, runID, actionID string) (store.Result, bool, error)
 }
 
 type ActionCounter interface {

@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"fmt"
 	"maps"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
@@ -148,8 +147,4 @@ func convertPreview(p *chooser.Preview) *gen.Preview {
 		out.Sample = append(out.Sample, sample)
 	}
 	return out
-}
-
-func (s *Server) GetRunAction(_ context.Context, req gen.GetRunActionRequestObject) (gen.GetRunActionResponseObject, error) {
-	return nil, fmt.Errorf("no action %s in run %s: %w", req.ActionId, req.RunId, store.ErrActionNotFound)
 }

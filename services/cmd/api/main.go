@@ -93,6 +93,7 @@ func main() {
 		Ask:             buildAskDeps(awsCfg, cfg, db),
 		Results:         buildResultDeps(ctx, awsCfg, cfg, db),
 		Counts:          store.NewActions(db, cfg.TableName),
+		ActionDetails:   actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
 		Readouts: api.ReadoutDeps{
 			Queries: readout.NewAthenaRunner(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 			Extras: readout.ExtrasReader{
@@ -102,4 +103,9 @@ func main() {
 		},
 	}
 	lambda.Start(httpadapter.NewV2(api.NewHandler(cfg, deps)).ProxyWithContext)
+}
+
+type actionDetails struct {
+	*store.Actions
+	*store.Results
 }
