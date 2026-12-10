@@ -9,15 +9,15 @@ with the Gate A smoke scenario for catalog fill and review request.
 
 ## Tasks
 
-- [ ] 1. Assign arms in `internal/chooser`
-  - [ ] 1.1 Implement `AssignArm` and `splitArms` with table tests for the
+- [x] 1. Assign arms in `internal/chooser`
+  - [x] 1.1 Implement `AssignArm` and `SplitArms` with table tests for the
     edge shares 0.01 and 0.5
-  - [ ] 1.2 Property test "holdout share stays within 1 point of target" and
+  - [x] 1.2 Property test "holdout share stays within 1 point of target" and
     the stable-arm property
   - _Requirements: 1.1, 1.2, 7.2_
 
 - [ ] 2. Keep held-out gaps out of the live path
-  - [ ] 2.1 Call `splitArms` in the arbiter `choose` handler for live runs
+  - [ ] 2.1 Call `SplitArms` in the arbiter `choose` handler for live runs
     and write `held_out` rows with arm `holdout` to `actions`
   - [ ] 2.2 Write arm `treated` on all other live rows and add `treated` and
     `holdout` counts to `ActionsChosen`
