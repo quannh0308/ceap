@@ -34,7 +34,7 @@ and the workflow step. Each task ships with its tests and keeps
     `Correct <= Filled <= Masked <= 1000`
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [ ] 5. Plug the estimator into the chooser
   - [ ] 5.1 Add `Value` and `Source` to `Estimate` and `Proposal`
