@@ -133,11 +133,18 @@ comparison of model order against rule order at the same K.
 
 ### `infra` stack `ceap-<stage>-ml` (new)
 
-State machine `ceap-<stage>-train`: GetItem champion, Glue features job,
-SageMaker `createTrainingJob.sync`, read `metrics.json`, DynamoDB
-`TransactWriteItems` for the version, pointer and old champion, EventBridge
-`PutEvents` for `ModelPromoted`. Two Scheduler schedules: weekly training per
-program and daily scoring.
+State machine `ceap-<stage>-train`: look up the model in a synth-time map
+of the programs that declare `rank` (unknown model fails), GetItem
+champion, `UpdateItem ADD` on a `COUNTER` item for the next version, Glue
+features job (writes `train.csv` and `validation.csv`), SageMaker
+`createTrainingJob.sync`, `createModel` and `createTransformJob.sync` on the
+validation rows, the Glue `train` job that evaluates and writes
+`model.json` and `metrics.json`, an S3 read of the decision, then DynamoDB
+`TransactWriteItems` for the version, pointer and old champion and
+EventBridge `PutEvents` for `ModelPromoted`, or a `rejected` version item.
+Two Scheduler schedules: weekly training per program and daily scoring. The
+API reaches the machine by its conventional ARN, so the control stack does
+not depend on the ml stack.
 
 ## Data Models
 

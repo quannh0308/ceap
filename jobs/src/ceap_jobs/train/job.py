@@ -155,5 +155,5 @@ def run(argv: list[str], s3: ObjectStore) -> Decision:
     )
     metrics = evaluate_candidate(candidate, champion, labels, args.k, args.replay_auc)
     decision = decide_promotion(metrics, args.min_lift)
-    write_outputs(s3, bucket, prefix, {**asdict(decision), "artifact": f"{prefix}/output"}, metrics)
+    write_outputs(s3, bucket, prefix, {**asdict(decision), "lift": metrics.lift}, metrics)
     return decision

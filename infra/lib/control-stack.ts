@@ -13,7 +13,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { AskResources, PUBLIC_ROUTES, answerKeyName } from './ask-resources';
-import { buildApiStatements, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
+import { buildApiStatements, buildTrainArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
 import { pickRemovalPolicy } from './foundation-stack';
 import { busName, stateTableName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
@@ -38,6 +38,8 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/runs/{id}', apigw.HttpMethod.GET],
   ['/runs/{id}/approve', apigw.HttpMethod.POST],
   ['/runs/{runId}/actions/{actionId}', apigw.HttpMethod.GET],
+  ['/models/{name}', apigw.HttpMethod.GET],
+  ['/models/{name}/train', apigw.HttpMethod.POST],
 ];
 
 export const MCP_THROTTLE = { ThrottlingRateLimit: 10, ThrottlingBurstLimit: 20 };
@@ -166,6 +168,7 @@ export class ControlStack extends Stack {
       CEAP_ANSWER_KEY_SECRET: answerKeyName(config),
       CEAP_RESULTS_STREAM: props.resultsStreamName,
       CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
+      CEAP_TRAIN_STATE_MACHINE: buildTrainArn(config),
     };
   }
 

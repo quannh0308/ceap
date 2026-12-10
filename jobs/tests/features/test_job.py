@@ -95,8 +95,11 @@ def test_build_features_on_the_olist_fixture(olist: SparkSession) -> None:
 def test_write_features_records_cutoff_and_versions(olist: SparkSession) -> None:
     s3 = FakeS3()
     manifest = write_features(olist, s3, "bucket", PROGRAM, RUN_DAY)
-    body = json.loads(s3.puts[0]["Body"])
-    assert s3.puts[0]["Key"] == "features/review-request/2019-01-01/manifest.json"
+    keys = [put["Key"].rsplit("/", 1)[-1] for put in s3.puts]
+    assert keys == ["train.csv", "validation.csv", "manifest.json"]
+    body = json.loads(s3.puts[-1]["Body"])
+    assert s3.puts[-1]["Key"] == "features/review-request/2019-01-01/manifest.json"
+    assert s3.puts[1]["Body"].decode().splitlines()[0].count(",") == 5
     assert body["cutoff"] == "2019-01-01T00:00:00+00:00"
     assert body["dataset_versions"] == {"olist_fixture": 3}
     assert body["rows"] == manifest.rows > 0

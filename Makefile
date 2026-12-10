@@ -14,7 +14,7 @@ SMOKE_RUN = $(if $(SCENARIO),-run '^$(SMOKE_TEST_$(SCENARIO))$$',)
 STAGE_RULE := ^[a-z][a-z0-9]{1,7}$$
 VERSION ?= $(shell git rev-parse --short HEAD)
 CDK := cd infra && $(RUN) npx cdk -c stage=$(STAGE) -c version=$(VERSION)
-STACKS = ceap-$(STAGE)-foundation ceap-$(STAGE)-data ceap-$(STAGE)-control
+STACKS = ceap-$(STAGE)-foundation ceap-$(STAGE)-data ceap-$(STAGE)-control ceap-$(STAGE)-ml
 REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)

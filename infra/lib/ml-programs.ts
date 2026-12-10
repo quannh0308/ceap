@@ -1,0 +1,51 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import type { RankedProgram } from './ml-stack';
+
+export const PROGRAMS_DIR = path.join(__dirname, '..', '..', 'programs');
+export const DEFAULT_MIN_LIFT = 0.02;
+export const DEFAULT_BUDGET = 20;
+
+export function readTopLevel(lines: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const line of lines) {
+    const m = /^([a-z_]+):\s*(\S.*)?$/.exec(line);
+    if (m) out[m[1]] = (m[2] ?? '').trim();
+  }
+  return out;
+}
+
+export function readBlock(lines: string[], name: string): Record<string, string> | undefined {
+  const start = lines.indexOf(`${name}:`);
+  if (start < 0) return undefined;
+  const out: Record<string, string> = {};
+  for (const line of lines.slice(start + 1)) {
+    const m = /^ {2}([a-z_]+):\s*(\S.*)$/.exec(line);
+    if (!m) break;
+    out[m[1]] = m[2].trim();
+  }
+  return out;
+}
+
+export function readRankedProgram(dir: string): RankedProgram | undefined {
+  const lines = fs.readFileSync(path.join(dir, 'program.yaml'), 'utf8').split('\n');
+  const top = readTopLevel(lines);
+  const rank = readBlock(lines, 'rank');
+  if (!rank?.model) return undefined;
+  const sql = rank.features ? fs.readFileSync(path.join(dir, rank.features), 'utf8') : '';
+  return {
+    program: top.program,
+    model: rank.model,
+    dataset: top.dataset,
+    featuresSql: sql.replaceAll('{{subject}}', top.subject),
+    budgetPerDay: Number(rank.budget_per_day ?? DEFAULT_BUDGET),
+    minLift: Number(rank.min_lift ?? DEFAULT_MIN_LIFT),
+  };
+}
+
+export function listRankedPrograms(root = PROGRAMS_DIR): RankedProgram[] {
+  return fs.readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, 'program.yaml')))
+    .map((d) => readRankedProgram(path.join(root, d.name)))
+    .filter((p): p is RankedProgram => p !== undefined);
+}

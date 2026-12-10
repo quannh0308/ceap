@@ -64,13 +64,13 @@ with its tests.
   - [x] 7.3 Handler tests for 200, 202, 404 and 409
   - _Requirements: 3.2, 5.4, 5.5_
 
-- [ ] 8. Create the `ceap-<stage>-ml` stack with the training workflow
-  - [ ] 8.1 Add the stack to the CDK app, then the `ceap-<stage>-train` state machine with the champion
+- [x] 8. Create the `ceap-<stage>-ml` stack with the training workflow
+  - [x] 8.1 Add the stack to the CDK app, then the `ceap-<stage>-train` state machine with the champion
     read, features job, training job, metrics read and transactional write
-  - [ ] 8.2 Emit `ModelPromoted` on promotion; add the weekly schedule per
+  - [x] 8.2 Emit `ModelPromoted` on promotion; add the weekly schedule per
     program
-  - [ ] 8.3 Add the SageMaker role limited to the artifacts bucket
-  - [ ] 8.4 CDK assertion tests and `cdk-nag` for the stack
+  - [x] 8.3 Add the SageMaker role limited to the artifacts bucket
+  - [x] 8.4 CDK assertion tests and `cdk-nag` for the stack
   - _Requirements: 3.1, 3.3, 5.1, 5.2, 5.3, 8.6_
 
 - [ ] 9. Checkpoint: make check green

@@ -17,6 +17,8 @@ export const UPLOADS_PREFIX = 'uploads/';
 export const SUMMARY_PREFIX = 'ingest/';
 export const TABLE_CATALOG = 's3tablescatalog';
 export const REPLAY_PREFIX = 'replay/';
+export const FEATURES_PREFIX = 'features/';
+export const MODELS_PREFIX = 'models/';
 
 export interface IngestJobsProps {
   config: StageConfig;
@@ -34,6 +36,9 @@ export class IngestJobs extends Construct {
   readonly gapsJobName: string;
   readonly outcomesJobName: string;
   readonly replayJobName: string;
+  readonly featuresJobName: string;
+  readonly trainJobName: string;
+  readonly scoreJobName: string;
 
   constructor(scope: Construct, id: string, props: IngestJobsProps) {
     super(scope, id);
@@ -61,6 +66,10 @@ export class IngestJobs extends Construct {
     this.outcomesJobName = this.createJob(config, 'outcomes', gapsArgs, security).ref;
     const replayArgs = { ...gapsArgs, '--artifacts_bucket': props.artifacts.bucketName };
     this.replayJobName = this.createJob(config, 'replay', replayArgs, security).ref;
+    this.featuresJobName = this.createJob(config, 'features', replayArgs, security).ref;
+    this.trainJobName = this.createJob(config, 'train', replayArgs, security).ref;
+    const scoreArgs = { ...replayArgs, '--additional-python-modules': 'xgboost==2.1.3' };
+    this.scoreJobName = this.createJob(config, 'score', scoreArgs, security).ref;
   }
 
   private createJob(config: StageConfig, name: string, args: Record<string, string>, security: string, timeout = GLUE_TIMEOUT_MINUTES): glue.CfnJob {
@@ -130,6 +139,10 @@ export function buildStorageStatements(props: IngestJobsProps): iam.PolicyStatem
     new iam.PolicyStatement({
       actions: ['s3:PutObject'],
       resources: [props.artifacts.arnForObjects(`${REPLAY_PREFIX}*`)],
+    }),
+    new iam.PolicyStatement({
+      actions: ['s3:GetObject', 's3:PutObject'],
+      resources: [props.artifacts.arnForObjects(`${FEATURES_PREFIX}*`), props.artifacts.arnForObjects(`${MODELS_PREFIX}*`)],
     }),
     new iam.PolicyStatement({
       actions: ['s3tables:*'],

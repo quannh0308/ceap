@@ -1,0 +1,211 @@
+import { Duration } from 'aws-cdk-lib';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
+import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
+import { Construct } from 'constructs';
+import { busName, stateTableName } from './ingest-jobs';
+import type { MlStackProps } from './ml-stack';
+
+export const XGBOOST_ACCOUNTS: Record<string, string> = {
+  'us-east-1': '683313688378',
+  'us-west-2': '246618743249',
+  'eu-west-1': '141502667606',
+  'eu-central-1': '492215442770',
+};
+export const XGBOOST_TAG = 'sagemaker-xgboost:1.7-1';
+export const HYPERPARAMETERS = { objective: 'binary:logistic', num_round: '200', max_depth: '4', eta: '0.1', eval_metric: 'auc' };
+
+interface TrainStateProps extends MlStackProps {
+  sagemakerRole: iam.IRole;
+}
+
+const MODEL_PK = "{'S': 'MODEL#' & $model}";
+const s3Uri = (bucket: s3.IBucket, key: string) => `{% 's3://${bucket.bucketName}/' & ${key} %}`;
+
+export function xgboostImage(region: string): string {
+  return `${XGBOOST_ACCOUNTS[region] ?? XGBOOST_ACCOUNTS['us-east-1']}.dkr.ecr.${region}.amazonaws.com/${XGBOOST_TAG}`;
+}
+
+export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.IChainable {
+  const programs = Object.fromEntries(props.programs.map((p) => [p.model, p]));
+  const read = sfn.Pass.jsonata(scope, 'ReadModel', {
+    assign: {
+      model: '{% $states.input.model %}',
+      spec: `{% $lookup(${JSON.stringify(programs)}, $states.input.model) %}`,
+      prefix: "{% 'features/' & $lookup(" + JSON.stringify(programs) + ", $states.input.model).program & '/' & $substring($states.context.Execution.StartTime, 0, 10) %}",
+    },
+  });
+  const champion = readChampion(scope, props);
+  const unknown = new sfn.Fail(scope, 'UnknownModel', { error: 'model_not_found', cause: 'the model is not declared by any program' });
+  const known = sfn.Choice.jsonata(scope, 'IsKnown').when(sfn.Condition.jsonata('{% $exists($spec) %}'), champion).otherwise(unknown);
+  const decide = sfn.Choice.jsonata(scope, 'Decide')
+    .when(sfn.Condition.jsonata("{% $decision.status = 'champion' %}"), promote(scope, props).next(emitPromoted(scope, props)).next(new sfn.Succeed(scope, 'Promoted')))
+    .otherwise(reject(scope, props).next(new sfn.Succeed(scope, 'Rejected')));
+  champion
+    .next(nextVersion(scope, props))
+    .next(runGlue(scope, 'Features', props.featuresJobName, {
+      '--program': '{% $spec.program %}', '--dataset': '{% $spec.dataset %}', '--features_sql': '{% $spec.featuresSql %}', '--run_day': '{% $substring($states.context.Execution.StartTime, 0, 10) %}',
+    }))
+    .next(trainJob(scope, props))
+    .next(createModel(scope, props))
+    .next(transformJob(scope, props))
+    .next(runGlue(scope, 'Evaluate', props.trainJobName, { '--prefix': '{% $prefix %}', '--k': '{% $string($spec.budgetPerDay) %}', '--min_lift': '{% $string($spec.minLift) %}' }))
+    .next(readMetrics(scope, props))
+    .next(decide);
+  return read.next(known);
+}
+
+function readChampion(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  return tasks.CallAwsService.jsonata(scope, 'ReadChampion', {
+    service: 'dynamodb',
+    action: 'getItem',
+    parameters: { TableName: stateTableName(props.config), Key: `{% {'pk': ${MODEL_PK}, 'sk': {'S': 'CHAMPION'}} %}`, ConsistentRead: true },
+    iamResources: [tableArn(props)],
+    assign: { previous: "{% $exists($states.result.Item) ? $number($states.result.Item.version.N) : 0 %}" },
+  });
+}
+
+function nextVersion(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  return tasks.CallAwsService.jsonata(scope, 'NextVersion', {
+    service: 'dynamodb',
+    action: 'updateItem',
+    parameters: {
+      TableName: stateTableName(props.config),
+      Key: `{% {'pk': ${MODEL_PK}, 'sk': {'S': 'COUNTER'}} %}`,
+      UpdateExpression: 'ADD #n :one',
+      ExpressionAttributeNames: { '#n': 'next' },
+      ExpressionAttributeValues: { ':one': { N: '1' } },
+      ReturnValues: 'UPDATED_NEW',
+    },
+    iamResources: [tableArn(props)],
+    assign: { version: '{% $number($states.result.Attributes.next.N) %}', job: "{% 'ceap-' & $model & '-' & $states.result.Attributes.next.N %}" },
+  });
+}
+
+function runGlue(scope: Construct, id: string, jobName: string, args: Record<string, string>): tasks.GlueStartJobRun {
+  return tasks.GlueStartJobRun.jsonata(scope, id, {
+    glueJobName: jobName,
+    integrationPattern: sfn.IntegrationPattern.RUN_JOB,
+    taskTimeout: sfn.Timeout.duration(Duration.minutes(30)),
+    arguments: sfn.TaskInput.fromObject(args),
+  });
+}
+
+function trainJob(scope: Construct, props: TrainStateProps): sfn.CustomState {
+  return new sfn.CustomState(scope, 'Train', {
+    stateJson: {
+      Type: 'Task',
+      Resource: 'arn:aws:states:::sagemaker:createTrainingJob.sync',
+      Arguments: {
+        TrainingJobName: '{% $job %}',
+        RoleArn: props.sagemakerRole.roleArn,
+        AlgorithmSpecification: { TrainingImage: xgboostImage(props.config.region), TrainingInputMode: 'File' },
+        HyperParameters: HYPERPARAMETERS,
+        InputDataConfig: [{
+          ChannelName: 'train',
+          ContentType: 'text/csv',
+          DataSource: { S3DataSource: { S3DataType: 'S3Prefix', S3Uri: s3Uri(props.artifacts, "$prefix & '/train.csv'") } },
+        }],
+        OutputDataConfig: { S3OutputPath: s3Uri(props.artifacts, "'models/' & $model & '/'"), KmsKeyId: props.key.keyArn },
+        ResourceConfig: { InstanceCount: 1, InstanceType: 'ml.m5.large', VolumeSizeInGB: 10, VolumeKmsKeyId: props.key.keyArn },
+        StoppingCondition: { MaxRuntimeInSeconds: 3600 },
+      },
+      Assign: { artifact: '{% $states.result.ModelArtifacts.S3ModelArtifacts %}' },
+    },
+  });
+}
+
+function createModel(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  return tasks.CallAwsService.jsonata(scope, 'CreateModel', {
+    service: 'sagemaker',
+    action: 'createModel',
+    parameters: {
+      ModelName: '{% $job %}',
+      ExecutionRoleArn: props.sagemakerRole.roleArn,
+      PrimaryContainer: { Image: xgboostImage(props.config.region), ModelDataUrl: '{% $artifact %}' },
+    },
+    iamResources: [`arn:aws:sagemaker:${props.config.region}:${props.config.account}:model/ceap-*`],
+  });
+}
+
+function transformJob(scope: Construct, props: TrainStateProps): sfn.CustomState {
+  return new sfn.CustomState(scope, 'ScoreValidation', {
+    stateJson: {
+      Type: 'Task',
+      Resource: 'arn:aws:states:::sagemaker:createTransformJob.sync',
+      Arguments: {
+        TransformJobName: '{% $job %}',
+        ModelName: '{% $job %}',
+        TransformInput: {
+          ContentType: 'text/csv',
+          SplitType: 'Line',
+          DataSource: { S3DataSource: { S3DataType: 'S3Prefix', S3Uri: s3Uri(props.artifacts, "$prefix & '/validation.csv'") } },
+        },
+        DataProcessing: { InputFilter: '$[1:]' },
+        TransformOutput: { S3OutputPath: s3Uri(props.artifacts, "$prefix & '/predictions/'"), KmsKeyId: props.key.keyArn },
+        TransformResources: { InstanceCount: 1, InstanceType: 'ml.m5.large', VolumeKmsKeyId: props.key.keyArn },
+      },
+    },
+  });
+}
+
+function readMetrics(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  return tasks.CallAwsService.jsonata(scope, 'ReadMetrics', {
+    service: 's3',
+    action: 'getObject',
+    parameters: { Bucket: props.artifacts.bucketName, Key: "{% $prefix & '/model.json' %}" },
+    iamResources: [props.artifacts.arnForObjects('features/*')],
+    assign: { decision: '{% $parse($states.result.Body) %}' },
+  });
+}
+
+function versionItem(status: string): string {
+  return `{'pk': ${MODEL_PK}, 'sk': {'S': 'VERSION#' & $formatNumber($version, '000000')}, 'version': {'N': $string($version)}, `
+    + `'program': {'S': $spec.program}, 'status': {'S': '${status}'}, 'artifactUri': {'S': $artifact}, `
+    + "'trainedAt': {'S': $states.context.State.EnteredTime}, 'reason': {'S': $decision.reason}}";
+}
+
+function promote(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  const table = stateTableName(props.config);
+  const retire = `{'Update': {'TableName': '${table}', 'Key': {'pk': ${MODEL_PK}, 'sk': {'S': 'VERSION#' & $formatNumber($previous, '000000')}}, `
+    + "'UpdateExpression': 'SET #s = :r', 'ExpressionAttributeNames': {'#s': 'status'}, 'ExpressionAttributeValues': {':r': {'S': 'retired'}}}}";
+  const pointer = `{'Put': {'TableName': '${table}', 'Item': {'pk': ${MODEL_PK}, 'sk': {'S': 'CHAMPION'}, 'version': {'N': $string($version)}, `
+    + "'promotedAt': {'S': $states.context.State.EnteredTime}}}}";
+  const items = `$append([{'Put': {'TableName': '${table}', 'Item': ${versionItem('champion')}}}, ${pointer}], $previous > 0 ? [${retire}] : [])`;
+  return tasks.CallAwsService.jsonata(scope, 'Promote', {
+    service: 'dynamodb',
+    action: 'transactWriteItems',
+    parameters: { TransactItems: `{% ${items} %}` },
+    iamResources: [tableArn(props)],
+  }).addRetry({ errors: ['DynamoDb.TransactionCanceledException'], maxAttempts: 2 }) as tasks.CallAwsService;
+}
+
+function reject(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  return tasks.CallAwsService.jsonata(scope, 'Reject', {
+    service: 'dynamodb',
+    action: 'putItem',
+    parameters: { TableName: stateTableName(props.config), Item: `{% ${versionItem('rejected')} %}` },
+    iamResources: [tableArn(props)],
+  });
+}
+
+function emitPromoted(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  return tasks.CallAwsService.jsonata(scope, 'EmitPromoted', {
+    service: 'eventbridge',
+    action: 'putEvents',
+    parameters: {
+      Entries: [{
+        Source: 'ceap',
+        DetailType: 'ModelPromoted',
+        EventBusName: busName(props.config),
+        Detail: "{% $string({'model': $model, 'program': $spec.program, 'version': $version, 'previousVersion': $previous, 'lift': $decision.lift}) %}",
+      }],
+    },
+    iamResources: [`arn:aws:events:${props.config.region}:${props.config.account}:event-bus/${busName(props.config)}`],
+  });
+}
+
+function tableArn(props: TrainStateProps): string {
+  return `arn:aws:dynamodb:${props.config.region}:${props.config.account}:table/${stateTableName(props.config)}`;
+}
