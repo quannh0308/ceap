@@ -48,6 +48,7 @@ export function buildQueryStatements(props: ApiAccessProps): iam.PolicyStatement
       actions: ['s3tables:GetTableMetadataLocation', 's3tables:GetTableData'],
       resources: [`${props.tableBucketArn}/table/*`],
     }),
+    new iam.PolicyStatement({ actions: ['s3tables:GetTableBucket', 's3tables:GetNamespace'], resources: [props.tableBucketArn] }),
   ];
 }
 

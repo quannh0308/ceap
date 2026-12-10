@@ -264,6 +264,7 @@ export function buildStreamStatements(props: LakeTablesProps, logGroup: logs.ILo
       ],
       resources: [`${props.tableBucketArn}/table/*`],
     }),
+    new iam.PolicyStatement({ actions: ['s3tables:GetTableBucket', 's3tables:GetNamespace'], resources: [props.tableBucketArn] }),
     new iam.PolicyStatement({
       actions: ['s3:PutObject', 's3:AbortMultipartUpload', 's3:GetBucketLocation', 's3:ListBucket'],
       resources: [props.artifacts.bucketArn, props.artifacts.arnForObjects(`${errorPrefix}*`)],

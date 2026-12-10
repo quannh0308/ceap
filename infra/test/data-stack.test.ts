@@ -72,3 +72,16 @@ test('the Glue job role can create tables in the ceap database and read and writ
     Resource: { Table: { CatalogId: Match.anyValue(), DatabaseName: 'ceap', TableWildcard: {} } },
   });
 });
+
+test('each Firehose role can read its table bucket, which Glue checks on every federated GetTable', () => {
+  for (const table of ['actions', 'results']) {
+    template.hasResourceProperties('AWS::IAM::Policy', {
+      Roles: [{ Ref: Match.stringLikeRegexp(`Lake${table[0].toUpperCase()}${table.slice(1)}Role`) }],
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({ Action: ['s3tables:GetTableBucket', 's3tables:GetNamespace'], Resource: { 'Fn::GetAtt': [Match.anyValue(), 'TableBucketARN'] } }),
+        ]),
+      },
+    });
+  }
+});
