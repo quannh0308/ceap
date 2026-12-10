@@ -16,7 +16,7 @@ import (
 const (
 	gapFilter    = `program = ? AND run_day = CAST(? AS DATE) AND run_id = ?`
 	countsQuery  = `SELECT 'all', count(*), count(DISTINCT subject) FROM %[1]s WHERE ` + gapFilter + ` UNION ALL SELECT excluded_reason, count(*), count(DISTINCT subject) FROM %[1]s WHERE ` + gapFilter + ` AND NOT eligible GROUP BY excluded_reason`
-	eligibleSQL  = `SELECT gap_id, subject, field, coalesce(detail, ''), eligible FROM %s WHERE ` + gapFilter + ` AND eligible ORDER BY gap_id LIMIT %d`
+	eligibleSQL  = `SELECT gap_id, subject, field, coalesce(detail, ''), eligible, coalesce(cast(score AS varchar), '') FROM %s WHERE ` + gapFilter + ` AND eligible ORDER BY gap_id LIMIT %d`
 	sampleSQL    = `SELECT gap_id, subject, field, coalesce(detail, ''), eligible FROM %s WHERE ` + gapFilter + ` ORDER BY gap_id LIMIT %d`
 	allReasons   = "all"
 	queryPoll    = time.Second
@@ -103,12 +103,28 @@ func (r *AthenaGapReader) readGaps(ctx context.Context, run RunRef, query string
 	}
 	gaps := make([]Gap, len(rows))
 	for i, row := range rows {
-		if len(row) != 5 {
-			return nil, 0, fmt.Errorf("gaps of run %s: %w: a row has %d fields", run.RunID, ErrQueryFailed, len(row))
+		g, err := parseGapRow(row)
+		if err != nil {
+			return nil, 0, fmt.Errorf("gaps of run %s: %w: %w", run.RunID, ErrQueryFailed, err)
 		}
-		gaps[i] = Gap{GapID: row[0], Subject: row[1], Field: row[2], Detail: row[3], Eligible: row[4] == "true"}
+		gaps[i] = g
 	}
 	return gaps, scanned, nil
+}
+
+func parseGapRow(row []string) (Gap, error) {
+	if len(row) != 5 && len(row) != 6 {
+		return Gap{}, fmt.Errorf("a row has %d fields", len(row))
+	}
+	g := Gap{GapID: row[0], Subject: row[1], Field: row[2], Detail: row[3], Eligible: row[4] == "true"}
+	if len(row) == 6 && row[5] != "" {
+		score, err := strconv.ParseFloat(row[5], 64)
+		if err != nil {
+			return Gap{}, fmt.Errorf("score %q: %w", row[5], err)
+		}
+		g.Score = &score
+	}
+	return g, nil
 }
 
 func (r *AthenaGapReader) QueryRows(ctx context.Context, sql string, params []string) ([][]string, error) {

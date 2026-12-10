@@ -1,9 +1,11 @@
 package chooser
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/program"
 )
@@ -35,6 +37,7 @@ type RunRef struct {
 type Gap struct {
 	GapID, Subject, Field, Detail string
 	Eligible                      bool
+	Score                         *float64
 }
 
 type Estimate struct {
@@ -89,15 +92,22 @@ type Proposal struct {
 	Arm                                              Arm
 }
 
-func expectedValue(a program.Action, est Estimate, estimated bool) (pSuccess, ev float64) {
-	p := program.ExpectedResponseOf(a)
-	if estimated {
-		p = est.Confidence
+func successChance(g Gap, a program.Action, est Estimate, estimated bool) float64 {
+	switch {
+	case g.Score != nil && a.Kind == kindAsk:
+		return *g.Score
+	case estimated:
+		return est.Confidence
 	}
+	return program.ExpectedResponseOf(a)
+}
+
+func expectedValue(g Gap, a program.Action, est Estimate, estimated bool) (pSuccess, ev float64) {
+	p := successChance(g, a, est, estimated)
 	return p, p*valueOfSuccess - program.CostOf(a)
 }
 
-func buildOption(a program.Action, est Estimate, estimated bool, enabled ExecutorSet) Option {
+func buildOption(g Gap, a program.Action, est Estimate, estimated bool, enabled ExecutorSet) Option {
 	opt := Option{Kind: a.Kind, Cost: program.CostOf(a)}
 	if ok, reason := enabled.CheckEnabled(a); !ok {
 		opt.Reason = reason
@@ -110,7 +120,7 @@ func buildOption(a program.Action, est Estimate, estimated bool, enabled Executo
 		}
 		return opt
 	}
-	opt.PSuccess, opt.EV = expectedValue(a, est, estimated)
+	opt.PSuccess, opt.EV = expectedValue(g, a, est, estimated)
 	opt.Available = true
 	return opt
 }
@@ -158,7 +168,7 @@ func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []G
 	for i, g := range open {
 		options := make([]Option, len(spec.Actions))
 		for j, a := range spec.Actions {
-			options[j] = buildOption(a, estimates[j][g.GapID], est[a.Kind] != nil, enabled)
+			options[j] = buildOption(g, a, estimates[j][g.GapID], est[a.Kind] != nil, enabled)
 		}
 		out[i] = buildProposal(g, ChooseAction(options), estimates)
 	}
@@ -180,7 +190,15 @@ func rankGaps(gaps []Gap) []Gap {
 			open = append(open, g)
 		}
 	}
+	slices.SortStableFunc(open, func(x, y Gap) int { return cmp.Compare(scoreOf(y), scoreOf(x)) })
 	return open
+}
+
+func scoreOf(g Gap) float64 {
+	if g.Score == nil {
+		return -1
+	}
+	return *g.Score
 }
 
 func buildProposal(g Gap, c Choice, estimates []map[string]Estimate) Proposal {
