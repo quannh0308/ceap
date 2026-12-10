@@ -79,11 +79,11 @@ task ships with its tests.
     token file; add `make mcp-local`
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
-- [ ] 11. Final checkpoint
-  - [ ] 11.1 `make check` green with coverage at 80% or more and the
+- [x] 11. Final checkpoint
+  - [x] 11.1 `make check` green with coverage at 80% or more and the
     `depguard` rule in place
-  - [ ] 11.2 `make smoke STAGE=dev SCENARIO=mcp` green
-  - [ ] 11.3 Self-review against `.kiro/steering/code-standards.md`
+  - [ ] 11.2 `make smoke STAGE=dev SCENARIO=mcp` green (not run: no AWS account in this environment)
+  - [x] 11.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 8.1, 8.2, 8.4_
 
 ## Notes

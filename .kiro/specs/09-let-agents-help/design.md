@@ -65,12 +65,13 @@ outside system.
 ```go
 type Tool struct {
     Name        string
+    Operation   string
     Description string
     InputSchema json.RawMessage
     Call        func(ctx context.Context, h api.StrictServerInterface, args json.RawMessage) (Result, error)
 }
 
-func NewServer(h api.StrictServerInterface, tools []Tool, log *slog.Logger) *mcp.Server
+func NewServer(h gen.StrictServerInterface, tools []Tool, version string, log *slog.Logger) *mcp.Server
 func callTool(ctx context.Context, t Tool, h api.StrictServerInterface, args json.RawMessage) (*mcp.CallToolResult, error)
 func capResult(body []byte, limit int) ([]byte, bool)
 func hashArgs(args json.RawMessage) string
@@ -97,8 +98,9 @@ with `//go:generate go run ./gen` from `internal/mcp`.
 
 ```go
 func main()
-func runLambda(ctx context.Context, srv *mcp.Server) error
-func runStdio(ctx context.Context, stage string, in io.Reader, out io.Writer) error
+func runLambda(ctx context.Context, log *slog.Logger) error
+func newHTTPHandler(srv *mcp.Server) http.Handler
+func runStdio(ctx context.Context, stage string, in io.Reader, out io.Writer, log *slog.Logger) error
 func forwardMessage(ctx context.Context, c *http.Client, url string, tok client.Tokens, msg []byte) ([]byte, error)
 ```
 
@@ -124,8 +126,13 @@ with the milestone 3 `masked` flag, next to the schema block.
 ```
 
 The cursor is the last gap id, base64url encoded. Gaps come from `gaps`
-joined with `actions` through Athena, sorted by gap id, with PII subjects
-masked.
+joined with `actions` through Athena (the readout query runner), sorted by
+gap id. Subjects are masked with `llm.MaskValue` when an entity key column
+of the program's dataset is a PII column, or when the schema cannot be read.
+
+An Action item exists only for the treated arm, so `GET /runs/{runId}/actions/{actionId}`
+reports `arm: treated`; the budget decision is `deferred` with the full
+budget key when the arbiter deferred the action, else `allowed`.
 
 `GET /runs/{runId}/actions/{actionId}` returns:
 
@@ -145,7 +152,9 @@ masked.
   20, and read-only grants: the state table, Athena, the Glue Data Catalog,
   the lake read path and Bedrock for `draft_program`. The Lambda gets no
   SES, SNS, Secrets Manager or Step Functions grant except
-  `states:StartExecution` on the run state machine for dry runs.
+  `states:StartExecution` on the run state machine for dry runs. A dry run
+  claims its Run item and publishes `RunStarted`, so the role also holds
+  `dynamodb:PutItem` on the state table and `events:PutEvents` on the bus.
 - `Makefile`: `make mcp-local STAGE=dev` builds `ceap-mcp` for stdio use.
 
 ## Data Models
