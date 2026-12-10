@@ -58,11 +58,11 @@ commit with its tests.
 
 - [x] 8. Checkpoint: make check green
 
-- [ ] 9. Add the Route executor
-  - [ ] 9.1 Add `routeGap` with the signed webhook and the 3 retries
-  - [ ] 9.2 Add `ToolCaller` over the MCP Go SDK client and
+- [x] 9. Add the Route executor
+  - [x] 9.1 Add `routeGap` with the signed webhook and the 3 retries
+  - [x] 9.2 Add `ToolCaller` over the MCP Go SDK client and
     `renderArguments` with the `allowedTools` check
-  - [ ] 9.3 Unit tests with an HTTP test server and an in-memory MCP server
+  - [x] 9.3 Unit tests with an HTTP test server and an in-memory MCP server
     that exposes `create_issue`
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
 
