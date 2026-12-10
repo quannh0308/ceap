@@ -117,6 +117,9 @@ func buildDeps(t *testing.T, n int) (chooseDeps, *recordingDynamo, *fakeWriter, 
 	deps := chooseDeps{
 		runs: store.NewRuns(db, "t"), programs: store.NewPrograms(db, "t"), gaps: gaps, writer: writer, events: events,
 		files: &fakeFiles{}, newAutofill: newFakeAutofill(nil), now: func() time.Time { return time.Unix(0, 0) },
+		executors: func(context.Context, string) (chooser.ExecutorSet, error) {
+			return chooser.Connected{AskChannels: map[string]bool{"webhook": true}}, nil
+		},
 	}
 	return deps, db, writer, events
 }
@@ -132,7 +135,7 @@ func TestChooseProposesStoresThePreviewAndWritesNoActionItem(t *testing.T) {
 	if diff := cmp.Diff(chooseOutput{RunID: runID, Mode: "dry_run", Proposed: want}, out); diff != "" {
 		t.Fatalf("output (-want +got):\n%s", diff)
 	}
-	if len(writer.props) != 50 || writer.props[0].Note != chooser.NoteNoExecutor {
+	if len(writer.props) != 50 || writer.props[0].Choice == nil {
 		t.Fatalf("proposals %d", len(writer.props))
 	}
 	if len(db.puts) != 0 || len(db.updates) != 1 {

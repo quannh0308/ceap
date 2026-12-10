@@ -55,7 +55,7 @@ flowchart LR
 
 ```go
 type Option struct {
-    Kind      program.ActionKind
+    Kind      string
     PSuccess  float64
     Cost      float64
     EV        float64
@@ -63,14 +63,23 @@ type Option struct {
     Reason    string
 }
 
-func expectedValue(g gap.Gap, a program.Action, est Estimate) float64
-func rankGaps(gaps []gap.Gap, actions []program.Action) []gap.Ranked
-func ChooseAction(g gap.Gap, p program.Program, enabled ExecutorSet) Choice
+type Choice struct {
+    Index      int
+    Chosen     Option
+    Considered []Option
+}
+
+func expectedValue(a program.Action, est Estimate, estimated bool) (pSuccess, ev float64)
+func rankGaps(gaps []Gap) []Gap
+func ChooseAction(options []Option) Choice
+func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []Gap,
+    est map[string]Estimator, enabled ExecutorSet) ([]Proposal, error)
 ```
 
 `Estimate` is the milestone 5 estimator output (applies, confidence, cost).
-`Choice` holds the chosen `Option` (or kind `none`) and all considered
-options.
+`ProposeActions` builds one `Option` per declared action and gap, and
+`ChooseAction` picks the highest EV above 0 (first in spec order on a tie),
+or kind `none`. Each `Proposal` carries its `Choice`.
 `ExecutorSet` reports which kinds and channels are enabled.
 
 ### `services/internal/arbiter`

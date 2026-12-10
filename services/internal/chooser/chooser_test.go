@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"pgregory.net/rapid"
 
 	"github.com/quannh0308/ceap/services/internal/program"
@@ -49,43 +50,75 @@ func buildGaps(ids ...string) []Gap {
 
 func confidence(v float64) *float64 { return &v }
 
-func TestProposeActionsWalksTheSpecInOrder(t *testing.T) {
-	first := &fakeEstimator{applies: map[string]bool{"a": true}}
-	second := &fakeEstimator{applies: map[string]bool{"b": true, "a": true}}
-	est := map[string]Estimator{"auto_fill": first, "ask": second}
-	got, err := ProposeActions(context.Background(), testRun, buildSpec("auto_fill", "ask"), buildGaps("a", "b", "c", "x1"), est)
+var allEnabled = Connected{AskChannels: map[string]bool{"email": true, "webhook": true}}
+
+func optionsOf(props []Proposal) [][]Option {
+	out := make([][]Option, len(props))
+	for i := range props {
+		out[i], props[i].Choice = props[i].Choice.Considered, nil
+	}
+	return out
+}
+
+func TestProposeActionsPicksTheHighestValue(t *testing.T) {
+	fill := &fakeEstimator{applies: map[string]bool{"a": true}}
+	spec := buildSpec("auto_fill", "ask")
+	spec.Actions[1].Channel = "email"
+	got, err := ProposeActions(context.Background(), testRun, spec, buildGaps("a", "b", "x1"), map[string]Estimator{"auto_fill": fill}, allEnabled)
 	if err != nil {
 		t.Fatal(err)
 	}
+	options := optionsOf(got)
 	want := []Proposal{
 		{GapID: "a", Subject: "sa", Field: "f", Kind: "auto_fill", Note: "fake", Value: "v-a", Source: "fake", Confidence: confidence(0.9)},
-		{GapID: "b", Subject: "sb", Field: "f", Kind: "ask", Note: "fake", Value: "v-b", Source: "fake", Confidence: confidence(0.9)},
-		{GapID: "c", Subject: "sc", Field: "f", Kind: KindNone},
+		{GapID: "b", Subject: "sb", Field: "f", Kind: "ask"},
 	}
-	if diff := cmp.Diff(want, got); diff != "" {
+	if diff := cmp.Diff(want, got, cmpopts.EquateApprox(0, 1e-9)); diff != "" {
 		t.Fatalf("proposals (-want +got):\n%s", diff)
 	}
-	if diff := cmp.Diff([][]string{{"a", "b", "c"}}, first.seen); diff != "" {
-		t.Fatalf("first estimator saw (-want +got):\n%s", diff)
+	wantB := []Option{{Kind: "auto_fill", Cost: 0.01, Reason: "fake"}, {Kind: "ask", PSuccess: 0.2, Cost: 0.1, EV: 0.1, Available: true}}
+	if diff := cmp.Diff(wantB, options[1], cmpopts.EquateApprox(0, 1e-9)); diff != "" {
+		t.Fatalf("options of b (-want +got):\n%s", diff)
 	}
-	if diff := cmp.Diff([][]string{{"b", "c"}}, second.seen); diff != "" {
-		t.Fatalf("second estimator saw only the open gaps (-want +got):\n%s", diff)
+	if a := options[0][0]; a.Reason != "" || a.EV < 0.889 || a.EV > 0.891 || options[0][1].Reason != ReasonLower {
+		t.Fatalf("options of a = %+v", options[0])
+	}
+	if diff := cmp.Diff([][]string{{"a", "b"}}, fill.seen); diff != "" {
+		t.Fatalf("estimator saw (-want +got):\n%s", diff)
 	}
 }
 
-func TestProposeActionsMarksKindsWithoutAnEstimator(t *testing.T) {
-	never := &fakeEstimator{}
-	est := map[string]Estimator{"auto_fill": never}
-	got, err := ProposeActions(context.Background(), testRun, buildSpec("auto_fill", "ask", "hold"), buildGaps("a", "b"), est)
+func TestProposeActionsRecordsWhyNothingWasChosen(t *testing.T) {
+	expensive, response := 0.5, 0.2
+	spec := buildSpec("ask", "ask", "hold")
+	spec.Actions[0].Channel, spec.Actions[1].Channel = "sms", "email"
+	spec.Actions[1].Cost, spec.Actions[1].ExpectedResponse = &expensive, &response
+	got, err := ProposeActions(context.Background(), testRun, spec, buildGaps("a"), nil, allEnabled)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []Proposal{
-		{GapID: "a", Subject: "sa", Field: "f", Kind: "ask", Note: NoteNoExecutor},
-		{GapID: "b", Subject: "sb", Field: "f", Kind: "ask", Note: NoteNoExecutor},
-	}
-	if diff := cmp.Diff(want, got); diff != "" {
+	options := optionsOf(got)
+	if diff := cmp.Diff([]Proposal{{GapID: "a", Subject: "sa", Field: "f", Kind: KindNone, Note: ReasonNoChannel}}, got); diff != "" {
 		t.Fatalf("proposals (-want +got):\n%s", diff)
+	}
+	reasons := []string{options[0][0].Reason, options[0][1].Reason, options[0][2].Reason}
+	if diff := cmp.Diff([]string{ReasonNoChannel, ReasonNotWorth, NoteNoExecutor}, reasons); diff != "" {
+		t.Fatalf("reasons (-want +got):\n%s", diff)
+	}
+}
+
+func TestChooseActionBreaksTiesBySpecOrder(t *testing.T) {
+	options := []Option{
+		{Kind: "ask", EV: 0.3, Available: true},
+		{Kind: "auto_fill", EV: 0.3, Available: true},
+		{Kind: "hold", EV: 0.9},
+	}
+	c := ChooseAction(options)
+	if c.Index != 0 || c.Chosen.Kind != "ask" || c.Considered[1].Reason != ReasonLower || c.Considered[2].Available {
+		t.Fatalf("choice = %+v", c)
+	}
+	if none := ChooseAction(nil); none.Index != -1 || none.Chosen.Kind != KindNone {
+		t.Fatalf("empty choice = %+v", none)
 	}
 }
 
@@ -100,13 +133,13 @@ func TestProposeActionsHandlesEdgeCases(t *testing.T) {
 	}{
 		{"no gaps", buildSpec("ask"), nil, nil, nil, 0},
 		{"only ineligible gaps", buildSpec("ask"), buildGaps("x1", "x2"), nil, nil, 0},
-		{"the estimator fails", buildSpec("ask"), buildGaps("a"), map[string]Estimator{"ask": &fakeEstimator{err: errors.New("boom")}}, ErrEstimateFailed, 0},
+		{"the estimator fails", buildSpec("auto_fill"), buildGaps("a"), map[string]Estimator{"auto_fill": &fakeEstimator{err: errors.New("boom")}}, ErrEstimateFailed, 0},
 		{"exactly the limit", buildSpec("ask"), manyGaps(MaxEligibleGaps), nil, nil, MaxEligibleGaps},
 		{"over the limit", buildSpec("ask"), manyGaps(MaxEligibleGaps + 1), nil, ErrTooManyGaps, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := ProposeActions(context.Background(), testRun, tc.spec, tc.gaps, tc.est)
+			got, err := ProposeActions(context.Background(), testRun, tc.spec, tc.gaps, tc.est, allEnabled)
 			if !errors.Is(err, tc.want) || len(got) != tc.n {
 				t.Fatalf("got %d proposals, err %v; want %d, %v", len(got), err, tc.n, tc.want)
 			}
@@ -127,50 +160,58 @@ type tableEstimator map[string]bool
 func (e tableEstimator) EstimateGaps(_ context.Context, _ RunRef, a program.Action, gaps []Gap) (map[string]Estimate, error) {
 	out := map[string]Estimate{}
 	for _, g := range gaps {
-		out[g.GapID] = Estimate{Applies: e[a.Kind+"/"+g.GapID]}
+		out[g.GapID] = Estimate{Applies: e[a.Kind+"/"+g.GapID], Confidence: 0.95}
 	}
 	return out, nil
 }
 
-func TestProposalIsTheFirstActionThatApplies(t *testing.T) {
+func drawOptions(t *rapid.T) []Option {
+	n := rapid.IntRange(0, 6).Draw(t, "n")
+	options := make([]Option, n)
+	for i := range options {
+		ev := float64(rapid.IntRange(-4, 4).Draw(t, "ev")) / 4
+		options[i] = Option{Kind: rapid.SampledFrom(program.ActionKinds).Draw(t, "kind"), EV: ev, Available: rapid.Bool().Draw(t, "available")}
+	}
+	return options
+}
+
+func beatsChoice(c Choice, i int, o Option) bool {
+	if !o.Available || o.EV <= 0 {
+		return c.Index == i
+	}
+	return c.Index < 0 || o.EV > c.Chosen.EV || (o.EV == c.Chosen.EV && i < c.Index)
+}
+
+func TestChosenActionHasTheHighestValueAboveZero(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
-		kinds := rapid.SliceOfNDistinct(rapid.SampledFrom(program.ActionKinds), 1, 4, rapid.ID[string]).Draw(t, "kinds")
-		ids := rapid.SliceOfNDistinct(rapid.StringMatching(`[a-z][0-9]{2}`), 0, 30, rapid.ID[string]).Draw(t, "ids")
-		applies := tableEstimator{}
-		est := map[string]Estimator{}
-		for _, k := range kinds {
-			if rapid.Bool().Draw(t, "registered") {
-				est[k] = applies
-			}
-			for _, id := range ids {
-				applies[k+"/"+id] = rapid.Bool().Draw(t, "applies")
+		options := drawOptions(t)
+		c := ChooseAction(options)
+		for i, o := range options {
+			if beatsChoice(c, i, o) {
+				t.Fatalf("option %d %+v breaks the choice %+v", i, o, c)
 			}
 		}
-		gaps := buildGaps(ids...)
-		got, err := ProposeActions(context.Background(), testRun, buildSpec(kinds...), gaps, est)
-		if err != nil {
-			t.Fatal(err)
+		if c.Index < 0 && c.Chosen.Kind != KindNone {
+			t.Fatalf("no index but kind %s", c.Chosen.Kind)
 		}
-		checkFirstApplies(t, kinds, est, applies, gaps, got)
 	})
 }
 
-func checkFirstApplies(t *rapid.T, kinds []string, est map[string]Estimator, applies tableEstimator, gaps []Gap, got []Proposal) {
-	byID := map[string]Proposal{}
-	for _, p := range got {
-		byID[p.GapID] = p
+func TestConnectedEnablesKinds(t *testing.T) {
+	cases := []struct {
+		action program.Action
+		ok     bool
+		reason string
+	}{
+		{program.Action{Kind: "auto_fill"}, true, ""},
+		{program.Action{Kind: "ask", Channel: "email"}, true, ""},
+		{program.Action{Kind: "ask", Channel: "sms"}, false, ReasonNoChannel},
+		{program.Action{Kind: "hold"}, false, NoteNoExecutor},
 	}
-	for _, g := range gaps {
-		want := KindNone
-		for _, k := range kinds {
-			if _, ok := est[k]; !ok || applies[k+"/"+g.GapID] {
-				want = k
-				break
-			}
-		}
-		p, ok := byID[g.GapID]
-		if ok != g.Eligible || (ok && p.Kind != want) {
-			t.Fatalf("gap %s eligible %v: proposal %+v, want kind %s", g.GapID, g.Eligible, p, want)
+	for _, c := range cases {
+		ok, reason := allEnabled.CheckEnabled(c.action)
+		if ok != c.ok || reason != c.reason {
+			t.Fatalf("%+v: got %v %q", c.action, ok, reason)
 		}
 	}
 }

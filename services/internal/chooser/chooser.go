@@ -12,6 +12,13 @@ const (
 	MaxEligibleGaps = 100_000
 	KindNone        = "none"
 	NoteNoExecutor  = "executor_missing"
+	ReasonNoApply   = "does_not_apply"
+	ReasonNotWorth  = "not_worth_cost"
+	ReasonLower     = "lower_value"
+	ReasonNoChannel = "channel_not_connected"
+	kindAsk         = "ask"
+	kindAutoFill    = "auto_fill"
+	valueOfSuccess  = 1.0
 )
 
 var (
@@ -41,69 +48,147 @@ type Estimator interface {
 	EstimateGaps(ctx context.Context, run RunRef, a program.Action, gaps []Gap) (map[string]Estimate, error)
 }
 
+// ExecutorSet reports whether an action's executor is connected and enabled, with the reason when it is not.
+type ExecutorSet interface {
+	CheckEnabled(a program.Action) (bool, string)
+}
+
+type Connected struct {
+	AskChannels map[string]bool
+}
+
+func (c Connected) CheckEnabled(a program.Action) (ok bool, reason string) {
+	switch {
+	case !program.HasExecutor(a.Kind):
+		return false, NoteNoExecutor
+	case a.Kind == kindAutoFill, a.Kind == kindAsk && c.AskChannels[a.Channel]:
+		return true, ""
+	}
+	return false, ReasonNoChannel
+}
+
+type Option struct {
+	Kind      string  `json:"kind" dynamodbav:"kind"`
+	PSuccess  float64 `json:"pSuccess" dynamodbav:"pSuccess"`
+	Cost      float64 `json:"cost" dynamodbav:"cost"`
+	EV        float64 `json:"ev" dynamodbav:"ev"`
+	Available bool    `json:"available" dynamodbav:"available"`
+	Reason    string  `json:"reason,omitempty" dynamodbav:"reason,omitempty"`
+}
+
+type Choice struct {
+	Index      int      `json:"index"`
+	Chosen     Option   `json:"chosen"`
+	Considered []Option `json:"considered"`
+}
+
 type Proposal struct {
 	GapID, Subject, Field, Kind, Note, Value, Source string
 	Confidence                                       *float64
+	Choice                                           *Choice
 }
 
-func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []Gap, est map[string]Estimator) ([]Proposal, error) {
+func expectedValue(a program.Action, est Estimate, estimated bool) (pSuccess, ev float64) {
+	p := program.ExpectedResponseOf(a)
+	if estimated {
+		p = est.Confidence
+	}
+	return p, p*valueOfSuccess - program.CostOf(a)
+}
+
+func buildOption(a program.Action, est Estimate, estimated bool, enabled ExecutorSet) Option {
+	opt := Option{Kind: a.Kind, Cost: program.CostOf(a)}
+	if ok, reason := enabled.CheckEnabled(a); !ok {
+		opt.Reason = reason
+		return opt
+	}
+	if estimated && !est.Applies {
+		opt.Reason = est.Note
+		if opt.Reason == "" {
+			opt.Reason = ReasonNoApply
+		}
+		return opt
+	}
+	opt.PSuccess, opt.EV = expectedValue(a, est, estimated)
+	opt.Available = true
+	return opt
+}
+
+func ChooseAction(options []Option) Choice {
+	best := -1
+	for i, o := range options {
+		if o.Available && o.EV > 0 && (best < 0 || o.EV > options[best].EV) {
+			best = i
+		}
+	}
+	c := Choice{Index: best, Chosen: Option{Kind: KindNone}, Considered: make([]Option, len(options))}
+	for i, o := range options {
+		switch {
+		case i == best:
+			c.Chosen = o
+		case o.Available && o.EV <= 0:
+			o.Reason = ReasonNotWorth
+		case o.Available:
+			o.Reason = ReasonLower
+		}
+		c.Considered[i] = o
+	}
+	return c
+}
+
+func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []Gap, est map[string]Estimator, enabled ExecutorSet) ([]Proposal, error) {
+	open := rankGaps(gaps)
+	if len(open) > MaxEligibleGaps {
+		return nil, fmt.Errorf("run %s has %d eligible gaps, more than %d: %w", run.RunID, len(open), MaxEligibleGaps, ErrTooManyGaps)
+	}
+	estimates := make([]map[string]Estimate, len(spec.Actions))
+	for i, a := range spec.Actions {
+		e := est[a.Kind]
+		if e == nil || len(open) == 0 {
+			continue
+		}
+		got, err := e.EstimateGaps(ctx, run, a, open)
+		if err != nil {
+			return nil, fmt.Errorf("estimate %s for run %s: %w: %w", a.Kind, run.RunID, err, ErrEstimateFailed)
+		}
+		estimates[i] = got
+	}
+	out := make([]Proposal, len(open))
+	for i, g := range open {
+		options := make([]Option, len(spec.Actions))
+		for j, a := range spec.Actions {
+			options[j] = buildOption(a, estimates[j][g.GapID], est[a.Kind] != nil, enabled)
+		}
+		out[i] = buildProposal(g, ChooseAction(options), estimates)
+	}
+	return out, nil
+}
+
+func rankGaps(gaps []Gap) []Gap {
 	var open []Gap
 	for _, g := range gaps {
 		if g.Eligible {
 			open = append(open, g)
 		}
 	}
-	if len(open) > MaxEligibleGaps {
-		return nil, fmt.Errorf("run %s has %d eligible gaps, more than %d: %w", run.RunID, len(open), MaxEligibleGaps, ErrTooManyGaps)
-	}
-	chosen := make(map[string]Proposal, len(open))
-	for _, a := range spec.Actions {
-		if len(open) == 0 {
-			break
-		}
-		next, err := proposeAction(ctx, run, a, open, est[a.Kind], chosen)
-		if err != nil {
-			return nil, err
-		}
-		open = next
-	}
-	for _, g := range open {
-		chosen[g.GapID] = Proposal{GapID: g.GapID, Subject: g.Subject, Field: g.Field, Kind: KindNone}
-	}
-	out := make([]Proposal, 0, len(chosen))
-	for _, g := range gaps {
-		if p, ok := chosen[g.GapID]; ok && g.Eligible {
-			out = append(out, p)
-		}
-	}
-	return out, nil
+	return open
 }
 
-func proposeAction(ctx context.Context, run RunRef, a program.Action, open []Gap, e Estimator, chosen map[string]Proposal) ([]Gap, error) {
-	estimates := map[string]Estimate{}
-	if e != nil {
-		got, err := e.EstimateGaps(ctx, run, a, open)
-		if err != nil {
-			return nil, fmt.Errorf("estimate %s for run %s: %w: %w", a.Kind, run.RunID, err, ErrEstimateFailed)
+func buildProposal(g Gap, c Choice, estimates []map[string]Estimate) Proposal {
+	p := Proposal{GapID: g.GapID, Subject: g.Subject, Field: g.Field, Kind: c.Chosen.Kind, Choice: &c}
+	if c.Chosen.Kind == KindNone {
+		for _, o := range c.Considered {
+			if o.Reason != "" {
+				p.Note = o.Reason
+				break
+			}
 		}
-		estimates = got
+		return p
 	}
-	var rest []Gap
-	for _, g := range open {
-		est := Estimate{Applies: true, Note: NoteNoExecutor}
-		if e != nil {
-			est = estimates[g.GapID]
-		}
-		if !est.Applies {
-			rest = append(rest, g)
-			continue
-		}
-		p := Proposal{GapID: g.GapID, Subject: g.Subject, Field: g.Field, Kind: a.Kind, Note: est.Note, Value: est.Value, Source: est.Source}
-		if e != nil {
-			confidence := est.Confidence
-			p.Confidence = &confidence
-		}
-		chosen[g.GapID] = p
+	if estimates[c.Index] != nil {
+		est := estimates[c.Index][g.GapID]
+		confidence := est.Confidence
+		p.Note, p.Value, p.Source, p.Confidence = est.Note, est.Value, est.Source, &confidence
 	}
-	return rest, nil
+	return p
 }

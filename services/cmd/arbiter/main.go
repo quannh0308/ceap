@@ -51,7 +51,8 @@ func main() {
 		newAutofill: func() autofillEstimator {
 			return autofill.NewEstimator(gaps, profiles, cfg.TableCatalog)
 		},
-		now: time.Now,
+		executors: func(context.Context, string) (chooser.ExecutorSet, error) { return chooser.Connected{}, nil },
+		now:       time.Now,
 	}
 	lambda.Start(newHandler(deps))
 }
