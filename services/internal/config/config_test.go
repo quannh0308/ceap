@@ -174,8 +174,12 @@ func TestLoadExecutorConfig(t *testing.T) {
 func TestLoadScorerConfig(t *testing.T) {
 	env := makeFullEnv()
 	env["CEAP_ARTIFACTS_BUCKET"] = "ceap-dev-artifacts"
+	env["CEAP_HOLD_GROUP"], env["CEAP_EXECUTOR_ARN"], env["CEAP_SCHEDULER_ROLE_ARN"] = "ceap-dev-holds", "arn:fn", "arn:role"
 	got, err := LoadScorerConfig(makeGetenv(env))
-	want := Config{Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", ArtifactsBucket: "ceap-dev-artifacts"}
+	want := Config{
+		Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", ArtifactsBucket: "ceap-dev-artifacts",
+		HoldGroup: "ceap-dev-holds", ExecutorARN: "arn:fn", SchedulerRole: "arn:role",
+	}
 	if diff := cmp.Diff(want, got); err != nil || diff != "" {
 		t.Fatalf("err %v, config (-want +got):\n%s", err, diff)
 	}

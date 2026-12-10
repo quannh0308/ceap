@@ -59,7 +59,7 @@ and the loss readout. Each task is one commit with its tests.
   - [ ] 7.1 Send one Ask through the Ask executor when a hold is written
   - [x] 7.2 Accept `confirm`, `deny` and `timeout` in `CaptureResult`, with
     a conditional write that returns 409 on a second result
-  - [ ] 7.3 Create a one-time Scheduler timer at `max_hold_hours` that
+  - [x] 7.3 Create a one-time Scheduler timer at `max_hold_hours` that
     invokes `cmd/executor` with a timeout event
   - [x] 7.4 Unit tests for each answer and the 409
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_

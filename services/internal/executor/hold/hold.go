@@ -67,6 +67,7 @@ type Deps struct {
 	Sleep     func(ctx context.Context, d time.Duration) error
 	Now       func() time.Time
 	OnTimeout func(ctx context.Context, programID string) (string, error)
+	Timer     Timer
 }
 
 type executed struct {
@@ -95,6 +96,11 @@ func ExecuteHold(ctx context.Context, deps Deps, a store.Action) (store.Action, 
 	moved, err := deps.Actions.MoveAction(ctx, &held, store.StatusAllowed)
 	if err != nil || !moved {
 		return a, errors.Join(err, fmtNotMoved(a.ActionID, moved))
+	}
+	if deps.Timer != nil {
+		if err := deps.Timer.ScheduleTimeout(ctx, held); err != nil {
+			return held, err
+		}
 	}
 	return held, publishExecuted(ctx, deps, held, false)
 }
