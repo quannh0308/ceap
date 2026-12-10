@@ -9,14 +9,14 @@ with its tests.
 
 ## Tasks
 
-- [ ] 1. Add the `rank` block to the program spec
-  - [ ] 1.1 Add `Rank` to `services/internal/program` with the default
+- [x] 1. Add the `rank` block to the program spec
+  - [x] 1.1 Add `Rank` to `services/internal/program` with the default
     `min_lift` of 0.02
-  - [ ] 1.2 Add `validateRank` with the features file check and the
+  - [x] 1.2 Add `validateRank` with the features file check and the
     `ModelOwners` interface for the 422 owner check
-  - [ ] 1.3 Table tests for valid, missing file and owned-model cases; extend
+  - [x] 1.3 Table tests for valid, missing file and owned-model cases; extend
     the round-trip property test with a `rank` block
-  - [ ] 1.4 Add `rank` to `programs/review-request/program.yaml` with the
+  - [x] 1.4 Add `rank` to `programs/review-request/program.yaml` with the
     `response-propensity` model and `features.sql`
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
 

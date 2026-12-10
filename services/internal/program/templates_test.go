@@ -1,6 +1,7 @@
 package program
 
 import (
+	"context"
 	"io/fs"
 	"path"
 	"strings"
@@ -36,5 +37,18 @@ func TestEveryTemplatePassesTheRules(t *testing.T) {
 	}
 	if strings.Join(names, ",") != "catalog-fill,review-request" {
 		t.Fatalf("templates = %v", names)
+	}
+}
+
+func TestReviewRequestDeclaresTheResponseModel(t *testing.T) {
+	dir, err := fs.Sub(programs.Templates, "review-request")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec, _ := fs.ReadFile(dir, "program.yaml")
+	b, _ := ParseBundle(spec, nil)
+	problems, err := ValidateRank(context.Background(), b.Spec, dir, fakeOwners{})
+	if err != nil || len(problems) > 0 || b.Spec.Rank.Model != "response-propensity" {
+		t.Fatalf("rank %+v problems %v err %v", b.Spec.Rank, problems, err)
 	}
 }

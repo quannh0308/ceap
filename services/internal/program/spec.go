@@ -14,6 +14,7 @@ const (
 	MaxGapsSQLBytes = 32 << 10
 	DefaultChoose   = "best_value_minus_cost"
 	DefaultPriority = 50
+	DefaultMinLift  = 0.02
 	specPath        = "spec"
 	gapsPath        = "gaps"
 )
@@ -53,7 +54,18 @@ type Arbitration struct {
 }
 
 type Rank struct {
-	Model string `yaml:"model"`
+	Model        string  `yaml:"model"`
+	Label        string  `yaml:"label,omitempty"`
+	Features     string  `yaml:"features,omitempty"`
+	MinLift      float64 `yaml:"min_lift,omitempty"`
+	BudgetPerDay int     `yaml:"budget_per_day,omitempty"`
+}
+
+func (r Rank) EffectiveMinLift() float64 {
+	if r.MinLift == 0 {
+		return DefaultMinLift
+	}
+	return r.MinLift
 }
 
 type Problem struct {
