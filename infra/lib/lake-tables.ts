@@ -11,6 +11,7 @@ import { TABLE_CATALOG } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
 export const ACTIONS_ERRORS_PREFIX = 'firehose/actions-errors/';
+export const RESULTS_ERRORS_PREFIX = 'firehose/results-errors/';
 
 type Column = [name: string, type: string, required: boolean];
 type Partition = [column: string, transform: string];
@@ -44,6 +45,27 @@ export const ACTIONS_COLUMNS: Column[] = [
   ['executed_at', 'timestamp', false],
 ];
 
+export const RESULTS_COLUMNS: Column[] = [
+  ['result_id', 'string', true],
+  ['run_id', 'string', true],
+  ['action_id', 'string', true],
+  ['program', 'string', true],
+  ['gap_id', 'string', true],
+  ['subject', 'string', true],
+  ['field', 'string', true],
+  ['kind', 'string', true],
+  ['value', 'string', true],
+  ['source', 'string', true],
+  ['confidence', 'double', true],
+  ['captured_at', 'timestamp', true],
+];
+
+interface StreamSpec {
+  id: string;
+  table: string;
+  errorPrefix: string;
+}
+
 export interface LakeTablesProps {
   config: StageConfig;
   key: kms.IKey;
@@ -56,6 +78,8 @@ export interface LakeTablesProps {
 export class LakeTables extends Construct {
   readonly actionsStreamName: string;
   readonly actionsStreamArn: string;
+  readonly resultsStreamName: string;
+  readonly resultsStreamArn: string;
 
   constructor(scope: Construct, id: string, props: LakeTablesProps) {
     super(scope, id);
@@ -64,10 +88,18 @@ export class LakeTables extends Construct {
       ['program', 'identity'],
       ['chosen_at', 'day'],
     ]);
-    const stream = this.createActionsStream(props);
-    stream.addResourceDependency(actions);
-    this.actionsStreamName = stream.ref;
-    this.actionsStreamArn = stream.attrArn;
+    const actionsStream = this.createStream(props, { id: 'Actions', table: 'actions', errorPrefix: ACTIONS_ERRORS_PREFIX });
+    actionsStream.addResourceDependency(actions);
+    this.actionsStreamName = actionsStream.ref;
+    this.actionsStreamArn = actionsStream.attrArn;
+    const results = this.createTable(props, 'Results', 'results', RESULTS_COLUMNS, [
+      ['program', 'identity'],
+      ['captured_at', 'day'],
+    ]);
+    const resultsStream = this.createStream(props, { id: 'Results', table: 'results', errorPrefix: RESULTS_ERRORS_PREFIX });
+    resultsStream.addResourceDependency(results);
+    this.resultsStreamName = resultsStream.ref;
+    this.resultsStreamArn = resultsStream.attrArn;
   }
 
   private createTable(props: LakeTablesProps, id: string, name: string, columns: Column[], parts: Partition[]): s3tables.CfnTable {
@@ -96,25 +128,25 @@ export class LakeTables extends Construct {
     return table;
   }
 
-  private createActionsStream(props: LakeTablesProps): firehose.CfnDeliveryStream {
+  private createStream(props: LakeTablesProps, spec: StreamSpec): firehose.CfnDeliveryStream {
     const { config } = props;
-    const name = `ceap-${config.stage}-actions`;
-    const logGroup = new logs.LogGroup(this, 'ActionsLogs', {
+    const name = `ceap-${config.stage}-${spec.table}`;
+    const logGroup = new logs.LogGroup(this, `${spec.id}Logs`, {
       logGroupName: `/aws/kinesisfirehose/${name}`,
       retention: logs.RetentionDays.ONE_MONTH,
       removalPolicy: pickRemovalPolicy(config),
     });
-    const stream = new logs.LogStream(this, 'ActionsLogStream', { logGroup, logStreamName: 'DestinationDelivery' });
-    const role = this.createStreamRole(props, name, logGroup);
+    const stream = new logs.LogStream(this, `${spec.id}LogStream`, { logGroup, logStreamName: 'DestinationDelivery' });
+    const role = this.createStreamRole(props, spec, name, logGroup);
     const logging = { enabled: true, logGroupName: logGroup.logGroupName, logStreamName: stream.logStreamName };
-    const delivery = new firehose.CfnDeliveryStream(this, 'ActionsStream', {
+    const delivery = new firehose.CfnDeliveryStream(this, `${spec.id}Stream`, {
       deliveryStreamName: name,
       deliveryStreamType: 'DirectPut',
       deliveryStreamEncryptionConfigurationInput: { keyType: 'CUSTOMER_MANAGED_CMK', keyArn: props.key.keyArn },
       icebergDestinationConfiguration: {
         roleArn: role.roleArn,
         catalogConfiguration: { catalogArn: buildCatalogArn(config, props.tableBucketName) },
-        destinationTableConfigurationList: [{ destinationDatabaseName: props.namespace.namespace, destinationTableName: 'actions' }],
+        destinationTableConfigurationList: [{ destinationDatabaseName: props.namespace.namespace, destinationTableName: spec.table }],
         bufferingHints: { intervalInSeconds: 60, sizeInMBs: 1 },
         retryOptions: { durationInSeconds: 300 },
         s3BackupMode: 'FailedDataOnly',
@@ -122,7 +154,7 @@ export class LakeTables extends Construct {
         s3Configuration: {
           bucketArn: props.artifacts.bucketArn,
           roleArn: role.roleArn,
-          errorOutputPrefix: ACTIONS_ERRORS_PREFIX,
+          errorOutputPrefix: spec.errorPrefix,
           encryptionConfiguration: { kmsEncryptionConfig: { awskmsKeyArn: props.key.keyArn } },
           cloudWatchLoggingOptions: logging,
         },
@@ -132,12 +164,12 @@ export class LakeTables extends Construct {
     return delivery;
   }
 
-  private createStreamRole(props: LakeTablesProps, name: string, logGroup: logs.ILogGroup): iam.Role {
-    const role = new iam.Role(this, 'ActionsRole', {
+  private createStreamRole(props: LakeTablesProps, spec: StreamSpec, name: string, logGroup: logs.ILogGroup): iam.Role {
+    const role = new iam.Role(this, `${spec.id}Role`, {
       roleName: `${name}-firehose-${props.config.region}`,
       assumedBy: new iam.ServicePrincipal('firehose.amazonaws.com'),
     });
-    for (const statement of buildStreamStatements(props, logGroup)) {
+    for (const statement of buildStreamStatements(props, logGroup, spec.errorPrefix)) {
       role.addToPolicy(statement);
     }
     Validations.of(role).acknowledge({
@@ -152,7 +184,7 @@ export function buildCatalogArn(config: StageConfig, tableBucketName: string): s
   return `arn:aws:glue:${config.region}:${config.account}:catalog/${TABLE_CATALOG}/${tableBucketName}`;
 }
 
-export function buildStreamStatements(props: LakeTablesProps, logGroup: logs.ILogGroup): iam.PolicyStatement[] {
+export function buildStreamStatements(props: LakeTablesProps, logGroup: logs.ILogGroup, errorPrefix: string): iam.PolicyStatement[] {
   const { config } = props;
   const arn = (resource: string) => `arn:aws:glue:${config.region}:${config.account}:${resource}`;
   const catalog = `${TABLE_CATALOG}/${props.tableBucketName}`;
@@ -164,7 +196,7 @@ export function buildStreamStatements(props: LakeTablesProps, logGroup: logs.ILo
     new iam.PolicyStatement({ actions: ['lakeformation:GetDataAccess'], resources: ['*'] }),
     new iam.PolicyStatement({
       actions: ['s3:PutObject', 's3:AbortMultipartUpload', 's3:GetBucketLocation', 's3:ListBucket'],
-      resources: [props.artifacts.bucketArn, props.artifacts.arnForObjects(`${ACTIONS_ERRORS_PREFIX}*`)],
+      resources: [props.artifacts.bucketArn, props.artifacts.arnForObjects(`${errorPrefix}*`)],
     }),
     new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.key.keyArn] }),
     new iam.PolicyStatement({ actions: ['logs:PutLogEvents'], resources: [`${logGroup.logGroupArn}`] }),

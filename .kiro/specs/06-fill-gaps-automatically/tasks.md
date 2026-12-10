@@ -54,11 +54,11 @@ and the workflow step. Each task ships with its tests and keeps
     that `running` implies an approval
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
 
-- [ ] 7. Add the `results` stream
-  - [ ] 7.1 Define Iceberg `results` and Firehose stream
+- [x] 7. Add the `results` stream
+  - [x] 7.1 Define Iceberg `results` and Firehose stream
     `ceap-<stage>-results` in `ceap-<stage>-data`
-  - [ ] 7.2 Add `result.Row` in `services/internal/result`
-  - [ ] 7.3 CDK assertion tests and `cdk-nag`
+  - [x] 7.2 Add `result.Row` in `services/internal/result`
+  - [x] 7.3 CDK assertion tests and `cdk-nag`
   - _Requirements: 5.2, 7.5_
 
 - [ ] 8. Checkpoint: make check green
