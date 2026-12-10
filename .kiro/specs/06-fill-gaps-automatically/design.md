@@ -91,7 +91,8 @@ func (e Estimator) EstimateGaps(ctx context.Context, run chooser.RunRef, a progr
 func (e *Estimator) lookupCandidates(ctx context.Context, run chooser.RunRef, field string) (map[string]Candidate, error)
 func ScoreCandidate(c Candidate) float64
 func NormalizeValue(v string) string
-func CheckMasked(ctx context.Context, q Querier, run chooser.RunRef, field string, minConfidence float64) (MaskedCheck, error)
+func (e *Estimator) CheckMasked(ctx context.Context, run chooser.RunRef, field string, minConfidence float64) (MaskedCheck, error)
+func ScoreMasked(field string, hidden []HiddenValue, counts map[string][]ValueCount, minConfidence float64) MaskedCheck
 func ExecuteFills(ctx context.Context, run store.Run, props []chooser.Proposal, minConfidence float64, w FillWriter) (FillSummary, error)
 ```
 
@@ -124,10 +125,13 @@ field must be a column of the profile of the run's dataset version.
 for this.
 
 `CheckMasked` ranks present rows of subjects with 2 or more candidate rows
-by `xxhash64` of a seed (program, field, run day) and the row's columns,
+by `xxhash64` of a seed (program, field, run day), the subject, the raw
+value and the row's number among identical rows,
 keeps the first 1,000, and reads each sampled subject's value counts. For a
 hidden row with normalized value `v`, it subtracts 1 from the count of `v`
-and from the total, then scores the top value as above. A fill counts when
+and from the total, then scores the top value as above. One query returns
+the hidden rows and the value counts of their subjects; `ScoreMasked` does
+the count math in Go. A fill counts when
 its score is at or above `min_confidence`, and is correct when its
 normalized value equals `v`.
 
