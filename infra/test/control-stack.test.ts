@@ -60,6 +60,8 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
         CEAP_TABLE_CATALOG: 's3tablescatalog/ceap-test-tables',
         CEAP_BEDROCK_MODEL_ID: 'anthropic.claude-3-haiku-20240307-v1:0',
         CEAP_RUN_STATE_MACHINE: Match.anyValue(),
+        CEAP_USER_POOL_ID: Match.anyValue(),
+        CEAP_KEY_ID: Match.anyValue(),
       },
     },
   });
@@ -96,6 +98,34 @@ test('the run routes sit behind the JWT authorizer', () => {
   for (const key of ['POST /programs/{id}/preview', 'POST /programs/{id}/runs', 'GET /runs/{id}', 'POST /runs/{id}/approve']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
   }
+});
+
+test('PUT /programs/{id}/actions sits behind the JWT authorizer', () => {
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'PUT /programs/{id}/actions', AuthorizationType: 'JWT' });
+});
+
+function readApiActions(): string[] {
+  const policies = template.findResources('AWS::IAM::Policy', { Properties: { Roles: [{ Ref: Match.stringLikeRegexp('^ApiRole') }] } });
+  const statements = Object.values(policies).flatMap((p) => p.Properties.PolicyDocument.Statement);
+  return statements.flatMap((s: { Action: string | string[] }) => [s.Action].flat());
+}
+
+test('the API role may store program secrets, read the pool and run the channel test calls', () => {
+  const actions = readApiActions();
+  for (const action of ['secretsmanager:CreateSecret', 'secretsmanager:PutSecretValue', 'cognito-idp:AdminGetUser', 'ses:GetEmailIdentity', 'sns:GetTopicAttributes']) {
+    expect(actions).toContain(action);
+  }
+  expect(actions).not.toContain('ses:SendEmail');
+  template.hasResourceProperties('AWS::IAM::Policy', {
+    PolicyDocument: {
+      Statement: Match.arrayWith([
+        Match.objectLike({
+          Action: ['secretsmanager:CreateSecret', 'secretsmanager:PutSecretValue', 'secretsmanager:GetSecretValue'],
+          Resource: 'arn:aws:secretsmanager:eu-west-1:123456789012:secret:ceap/test/program/*',
+        }),
+      ]),
+    },
+  });
 });
 
 test('the default stage writes access logs', () => {

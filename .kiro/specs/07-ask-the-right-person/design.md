@@ -165,6 +165,19 @@ in Secrets Manager at `ceap/<stage>/answer-token-key`.
 Response: the same shape with `secret` replaced by `secretSet: true` and each
 channel carrying `enabled` and `reason`.
 
+`contacts.key` names the contacts column that holds the program subject and
+`contacts.address` the column with the email address or phone number; both
+must match `^[a-z_][a-z0-9_]{0,63}$`. A channel also carries its message
+template as `subject` and `body` (Go `text/template` over `.Subject`,
+`.Field`, `.Detail`, `.AnswerURL` and `.OptOutURL`); a default template
+applies when they are empty, and `programs/<name>/templates/` holds the
+files the CLI and the smoke test send. The `email` test reads the SES
+identity of the `from` domain, the `sms` test reads the SNS topic in
+`topicArn` (sends go to the contact's phone number), and `push` is stored
+disabled with the reason `push has no sender yet`. Approvers are user pool
+usernames; the config also stores their `sub`, which is what the approve
+route compares with the caller.
+
 `POST /programs/{id}/runs` with `{ "version": 3 }` returns
 `201 { "runId": "01JF...", "status": "running" | "awaiting_approval" }`.
 

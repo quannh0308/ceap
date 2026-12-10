@@ -15,7 +15,10 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/eventbridge v1.56.0
 	github.com/aws/aws-sdk-go-v2/service/firehose v1.53.0
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.118.0
+	github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.52.0
+	github.com/aws/aws-sdk-go-v2/service/sesv2 v1.81.0
 	github.com/aws/aws-sdk-go-v2/service/sfn v1.54.0
+	github.com/aws/aws-sdk-go-v2/service/sns v1.49.0
 	github.com/aws/smithy-go v1.29.0
 	github.com/awslabs/aws-lambda-go-api-proxy v0.16.2
 	github.com/google/go-cmp v0.7.0

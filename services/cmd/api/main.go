@@ -3,16 +3,23 @@ package main
 import (
 	"context"
 	"log"
+	"net/http"
 	"os"
+	"time"
 
 	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/athena"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
+	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
+	"github.com/aws/aws-sdk-go-v2/service/sns"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 
 	"github.com/quannh0308/ceap/programs"
@@ -20,10 +27,25 @@ import (
 	"github.com/quannh0308/ceap/services/internal/bus"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
+
+func buildAskDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) ask.ConnectDeps {
+	channels := &ask.Channels{
+		SES: sesv2.NewFromConfig(awsCfg), SNS: sns.NewFromConfig(awsCfg),
+		HTTP: &http.Client{Timeout: ask.WebhookTimeout}, Now: time.Now,
+	}
+	return ask.ConnectDeps{
+		Configs:   store.NewExecutors(db, cfg.TableName),
+		Directory: &ask.UserPool{Client: cognitoidentityprovider.NewFromConfig(awsCfg), PoolID: cfg.UserPoolID},
+		Secrets:   &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg), KeyID: cfg.KeyID},
+		Checker:   channels,
+		Sender:    channels,
+	}
+}
 
 func main() {
 	ctx := context.Background()
@@ -50,6 +72,7 @@ func main() {
 		Runs:            store.NewRuns(db, cfg.TableName),
 		Starter:         gap.NewStepFunctionsStarter(sfn.NewFromConfig(awsCfg), cfg.RunMachine),
 		Events:          bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
+		Ask:             buildAskDeps(awsCfg, cfg, db),
 	}
 	lambda.Start(httpadapter.NewV2(api.NewHandler(cfg, deps)).ProxyWithContext)
 }

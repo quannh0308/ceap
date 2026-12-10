@@ -31,6 +31,7 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/programs/draft', apigw.HttpMethod.POST],
   ['/programs/{id}', apigw.HttpMethod.GET],
   ['/programs/{id}/preview', apigw.HttpMethod.POST],
+  ['/programs/{id}/actions', apigw.HttpMethod.PUT],
   ['/programs/{id}/runs', apigw.HttpMethod.POST],
   ['/runs/{id}', apigw.HttpMethod.GET],
   ['/runs/{id}/approve', apigw.HttpMethod.POST],
@@ -141,6 +142,8 @@ export class ControlStack extends Stack {
         CEAP_TABLE_CATALOG: props.tableCatalog,
         CEAP_BEDROCK_MODEL_ID: config.bedrockModelId,
         CEAP_RUN_STATE_MACHINE: this.run.stateMachine.stateMachineArn,
+        CEAP_USER_POOL_ID: props.userPool.userPoolId,
+        CEAP_KEY_ID: props.key.keyArn,
       },
     });
   }
@@ -167,7 +170,13 @@ export class ControlStack extends Stack {
   }
 
   private createApiRole(props: ControlStackProps, name: string, logGroup: logs.ILogGroup): iam.Role {
-    const statements = buildApiStatements({ ...props, table: this.table, bus: this.bus, runMachineArn: this.run.stateMachine.stateMachineArn });
+    const statements = buildApiStatements({
+      ...props,
+      table: this.table,
+      bus: this.bus,
+      runMachineArn: this.run.stateMachine.stateMachineArn,
+      userPoolArn: props.userPool.userPoolArn,
+    });
     return this.createRole('ApiRole', name, logGroup, statements);
   }
 

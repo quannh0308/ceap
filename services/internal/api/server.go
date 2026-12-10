@@ -12,6 +12,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -31,6 +32,7 @@ type Deps struct {
 	Starter         gap.Starter
 	Events          gap.Publisher
 	NewID           func() string
+	Ask             ask.ConnectDeps
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
