@@ -95,7 +95,7 @@ func mapAskError(err error, body gen.Error) (int, gen.Error, bool) {
 
 func MapError(err error) (int, gen.Error) {
 	body := gen.Error{Message: err.Error(), Details: []any{}}
-	for _, mapper := range []func(error, gen.Error) (int, gen.Error, bool){mapProgramError, mapRunError, mapAskError, mapResultError, mapModelError} {
+	for _, mapper := range []func(error, gen.Error) (int, gen.Error, bool){mapProgramError, mapRunError, mapAskError, mapResultError, mapModelError, mapTokenError} {
 		if status, out, ok := mapper(err, body); ok {
 			return status, out
 		}

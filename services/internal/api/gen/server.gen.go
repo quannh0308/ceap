@@ -337,6 +337,24 @@ func (e SchemaStatus) Valid() bool {
 	}
 }
 
+// Defines values for TokenRequestTools.
+const (
+	ApproveRun TokenRequestTools = "approve_run"
+	StartRun   TokenRequestTools = "start_run"
+)
+
+// Valid indicates whether the value is a known member of the TokenRequestTools enum.
+func (e TokenRequestTools) Valid() bool {
+	switch e {
+	case ApproveRun:
+		return true
+	case StartRun:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetDatasetParamsInclude.
 const (
 	Profile GetDatasetParamsInclude = "profile"
@@ -1124,6 +1142,46 @@ type SchemaConfirmation struct {
 // SchemaStatus defines model for SchemaStatus.
 type SchemaStatus string
 
+// Token defines model for Token.
+type Token struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+	Label     string    `json:"label"`
+	ProgramId string    `json:"programId"`
+	Revoked   bool      `json:"revoked"`
+	Tools     []string  `json:"tools"`
+	UsesLeft  int       `json:"usesLeft"`
+}
+
+// TokenIssued defines model for TokenIssued.
+type TokenIssued struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+	Label     string    `json:"label"`
+	ProgramId string    `json:"programId"`
+	Revoked   bool      `json:"revoked"`
+	Secret    string    `json:"secret"`
+	Tools     []string  `json:"tools"`
+	UsesLeft  int       `json:"usesLeft"`
+}
+
+// TokenList defines model for TokenList.
+type TokenList struct {
+	Items []Token `json:"items"`
+}
+
+// TokenRequest defines model for TokenRequest.
+type TokenRequest struct {
+	ExpiresInHours int                 `json:"expiresInHours"`
+	Label          *string             `json:"label,omitempty"`
+	ProgramId      string              `json:"programId"`
+	Tools          []TokenRequestTools `json:"tools"`
+	Uses           int                 `json:"uses"`
+}
+
+// TokenRequestTools defines model for TokenRequest.Tools.
+type TokenRequestTools string
+
 // TopValue defines model for TopValue.
 type TopValue struct {
 	Count int64  `json:"count"`
@@ -1241,6 +1299,9 @@ type PostResultsFormdataRequestBody = ResultSubmission
 // PostRunApprovalJSONRequestBody defines body for PostRunApproval for application/json ContentType.
 type PostRunApprovalJSONRequestBody = RunDecision
 
+// PostTokensJSONRequestBody defines body for PostTokens for application/json ContentType.
+type PostTokensJSONRequestBody = TokenRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
@@ -1312,6 +1373,15 @@ type ServerInterface interface {
 	// GetRunAction Explain one action of a run, with its EV parts, the options considered, the budget decision and its result
 	// (GET /runs/{runId}/actions/{actionId})
 	GetRunAction(w http.ResponseWriter, r *http.Request, runId string, actionId string)
+	// ListTokens List the approval tokens the caller granted, without secrets
+	// (GET /tokens)
+	ListTokens(w http.ResponseWriter, r *http.Request)
+	// PostTokens Grant an agent a scoped approval token; the secret is returned once
+	// (POST /tokens)
+	PostTokens(w http.ResponseWriter, r *http.Request)
+	// DeleteToken Revoke an approval token the caller granted
+	// (DELETE /tokens/{id})
+	DeleteToken(w http.ResponseWriter, r *http.Request, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1985,6 +2055,60 @@ func (siw *ServerInterfaceWrapper) GetRunAction(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListTokens operation middleware
+func (siw *ServerInterfaceWrapper) ListTokens(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTokens(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostTokens operation middleware
+func (siw *ServerInterfaceWrapper) PostTokens(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostTokens(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteToken operation middleware
+func (siw *ServerInterfaceWrapper) DeleteToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteToken(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -2105,6 +2229,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tokens", wrapper.ListTokens)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tokens", wrapper.PostTokens)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/tokens/{id}", wrapper.DeleteToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets", wrapper.ListDatasets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets", wrapper.PostDatasets)
@@ -3766,6 +3893,149 @@ func (response GetRunAction404JSONResponse) VisitGetRunActionResponse(w http.Res
 	return err
 }
 
+type ListTokensRequestObject struct {
+}
+
+type ListTokensResponseObject interface {
+	VisitListTokensResponse(w http.ResponseWriter) error
+}
+
+type ListTokens200JSONResponse TokenList
+
+func (response ListTokens200JSONResponse) VisitListTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTokens401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListTokens401JSONResponse) VisitListTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostTokensRequestObject struct {
+	Body *PostTokensJSONRequestBody
+}
+
+type PostTokensResponseObject interface {
+	VisitPostTokensResponse(w http.ResponseWriter) error
+}
+
+type PostTokens201JSONResponse TokenIssued
+
+func (response PostTokens201JSONResponse) VisitPostTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostTokens400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PostTokens400JSONResponse) VisitPostTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostTokens401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostTokens401JSONResponse) VisitPostTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostTokens403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response PostTokens403JSONResponse) VisitPostTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTokenRequestObject struct {
+	Id string `json:"id"`
+}
+
+type DeleteTokenResponseObject interface {
+	VisitDeleteTokenResponse(w http.ResponseWriter) error
+}
+
+type DeleteToken204Response struct {
+}
+
+func (response DeleteToken204Response) VisitDeleteTokenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteToken401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteToken401JSONResponse) VisitDeleteTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteToken404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteToken404JSONResponse) VisitDeleteTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
@@ -3837,6 +4107,15 @@ type StrictServerInterface interface {
 	// GetRunAction Explain one action of a run, with its EV parts, the options considered, the budget decision and its result
 	// (GET /runs/{runId}/actions/{actionId})
 	GetRunAction(ctx context.Context, request GetRunActionRequestObject) (GetRunActionResponseObject, error)
+	// ListTokens List the approval tokens the caller granted, without secrets
+	// (GET /tokens)
+	ListTokens(ctx context.Context, request ListTokensRequestObject) (ListTokensResponseObject, error)
+	// PostTokens Grant an agent a scoped approval token; the secret is returned once
+	// (POST /tokens)
+	PostTokens(ctx context.Context, request PostTokensRequestObject) (PostTokensResponseObject, error)
+	// DeleteToken Revoke an approval token the caller granted
+	// (DELETE /tokens/{id})
+	DeleteToken(ctx context.Context, request DeleteTokenRequestObject) (DeleteTokenResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -4559,6 +4838,87 @@ func (sh *strictHandler) GetRunAction(w http.ResponseWriter, r *http.Request, ru
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRunActionResponseObject); ok {
 		if err := validResponse.VisitGetRunActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTokens operation middleware
+func (sh *strictHandler) ListTokens(w http.ResponseWriter, r *http.Request) {
+	var request ListTokensRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTokens(ctx, request.(ListTokensRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTokens")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTokensResponseObject); ok {
+		if err := validResponse.VisitListTokensResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostTokens operation middleware
+func (sh *strictHandler) PostTokens(w http.ResponseWriter, r *http.Request) {
+	var request PostTokensRequestObject
+
+	var body PostTokensJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostTokens(ctx, request.(PostTokensRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostTokens")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostTokensResponseObject); ok {
+		if err := validResponse.VisitPostTokensResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteToken operation middleware
+func (sh *strictHandler) DeleteToken(w http.ResponseWriter, r *http.Request, id string) {
+	var request DeleteTokenRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteToken(ctx, request.(DeleteTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteTokenResponseObject); ok {
+		if err := validResponse.VisitDeleteTokenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

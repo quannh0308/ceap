@@ -74,14 +74,14 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
   - [x] 9.3 Component tests for each status and section
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
 
-- [ ] 10. Add approval tokens
-  - [ ] 10.1 Add `POST /tokens`, `GET /tokens` and `DELETE /tokens/{id}` to
+- [x] 10. Add approval tokens
+  - [x] 10.1 Add `POST /tokens`, `GET /tokens` and `DELETE /tokens/{id}` to
     `api/openapi.yaml`
-  - [ ] 10.2 Add `TokenStore`, `IssueToken` and `VerifyApproval` with the
+  - [x] 10.2 Add `TokenStore`, `IssueToken` and `VerifyApproval` with the
     conditional `UseToken` update
-  - [ ] 10.3 Handler tests for 201, 204, 400 and 403, and a test that no
+  - [x] 10.3 Handler tests for 201, 204, 400 and 403, and a test that no
     response but the 201 holds a secret
-  - [ ] 10.4 `rapid` property test: no token is accepted after expiry,
+  - [x] 10.4 `rapid` property test: no token is accepted after expiry,
     revocation or its last use
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 10.2_
 

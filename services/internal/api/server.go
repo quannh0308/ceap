@@ -45,6 +45,8 @@ type Deps struct {
 	Models          ModelDeps
 	Checker         PaymentChecker
 	Catalog         Catalog
+	Tokens          TokenStore
+	Approvers       ApproverCheck
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
