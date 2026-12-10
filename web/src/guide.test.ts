@@ -12,5 +12,5 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8])('stage %i has a section and a screenshot fil
 
 test('the guide links the deploy steps', () => {
   expect(guide).toContain('## Deploy and use it for real');
-  expect(guide).toContain('../README.md');
+  expect(guide).toContain('](07-install-on-aws.md)');
 });

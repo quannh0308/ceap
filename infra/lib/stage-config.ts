@@ -4,7 +4,7 @@ import { App } from 'aws-cdk-lib';
 
 export const STAGE_RULE = /^[a-z][a-z0-9]{1,7}$/;
 export const DEFAULT_BUDGET_USD = 20;
-export const DEFAULT_BEDROCK_MODEL_ID = 'anthropic.claude-3-haiku-20240307-v1:0';
+export const DEFAULT_BEDROCK_MODEL_ID = 'amazon.nova-lite-v1:0';
 const MODEL_ID_RULE = /^[a-z0-9-]+\.[A-Za-z0-9.:-]+$/;
 
 export interface StageConfig {
