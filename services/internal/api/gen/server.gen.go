@@ -631,6 +631,7 @@ type Error struct {
 type ExecutorConfig struct {
 	Ask   *AskConfig   `json:"ask,omitempty"`
 	Fix   *FixConfig   `json:"fix,omitempty"`
+	Hold  *HoldConfig  `json:"hold,omitempty"`
 	Route *RouteConfig `json:"route,omitempty"`
 }
 
@@ -638,6 +639,7 @@ type ExecutorConfig struct {
 type ExecutorConfigRequest struct {
 	Ask   *AskConfigRequest   `json:"ask,omitempty"`
 	Fix   *FixConfigRequest   `json:"fix,omitempty"`
+	Hold  *HoldConfigRequest  `json:"hold,omitempty"`
 	Route *RouteConfigRequest `json:"route,omitempty"`
 }
 
@@ -681,6 +683,23 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// HoldConfig defines model for HoldConfig.
+type HoldConfig struct {
+	Enabled   bool   `json:"enabled"`
+	Reason    string `json:"reason"`
+	SecretSet bool   `json:"secretSet"`
+	Url       string `json:"url"`
+}
+
+// HoldConfigRequest defines model for HoldConfigRequest.
+type HoldConfigRequest struct {
+	// Secret The release webhook signing secret; stored in Secrets Manager and never returned
+	Secret *string `json:"secret,omitempty"`
+
+	// Url The https URL the release webhook posts to
+	Url string `json:"url"`
+}
 
 // KindStats defines model for KindStats.
 type KindStats struct {

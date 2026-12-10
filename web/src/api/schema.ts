@@ -612,6 +612,13 @@ export interface components {
             ask?: components["schemas"]["AskConfigRequest"];
             fix?: components["schemas"]["FixConfigRequest"];
             route?: components["schemas"]["RouteConfigRequest"];
+            hold?: components["schemas"]["HoldConfigRequest"];
+        };
+        HoldConfigRequest: {
+            /** @description The https URL the release webhook posts to */
+            url: string;
+            /** @description The release webhook signing secret; stored in Secrets Manager and never returned */
+            secret?: string;
         };
         FixConfigRequest: {
             /** @description The Glue job a rerun starts; it must start with ceap-<stage>- */
@@ -670,6 +677,13 @@ export interface components {
             ask?: components["schemas"]["AskConfig"];
             fix?: components["schemas"]["FixConfig"];
             route?: components["schemas"]["RouteConfig"];
+            hold?: components["schemas"]["HoldConfig"];
+        };
+        HoldConfig: {
+            url: string;
+            secretSet: boolean;
+            enabled: boolean;
+            reason: string | null;
         };
         FixConfig: {
             job: string;

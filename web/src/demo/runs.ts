@@ -38,13 +38,24 @@ function buildRun(state: DemoState, programId: string, mode: Run['mode'], status
   return run;
 }
 
+function buildFix(job: string) {
+  const allowed = job.startsWith('ceap-');
+  return { fix: { job, enabled: allowed, reason: allowed ? null : 'job_not_allowed' } };
+}
+
+function buildHold(hold: NonNullable<ConfigRequest['hold']>) {
+  const https = hold.url.startsWith('https://');
+  return { hold: { url: hold.url, enabled: https, reason: https ? null : 'invalid_executor_config', secretSet: Boolean(hold.secret) } };
+}
+
 function buildConfig(body: ConfigRequest) {
   const channels = Object.fromEntries(
     Object.entries(body.ask?.channels ?? {}).map(([name, c]) => [name, { enabled: true, reason: '', secretSet: Boolean(c?.secret), url: c?.url, from: c?.from }]),
   );
   return {
     ...(body.ask ? { ask: { channels, approvers: body.ask.approvers ?? [], updatedAt: '2026-12-10T09:10:00Z' } } : {}),
-    ...(body.fix ? { fix: { job: body.fix.job, enabled: body.fix.job.startsWith('ceap-'), reason: body.fix.job.startsWith('ceap-') ? null : 'job_not_allowed' } } : {}),
+    ...(body.fix ? buildFix(body.fix.job) : {}),
+    ...(body.hold ? buildHold(body.hold) : {}),
     ...(body.route ? { route: { mode: body.route.mode, url: body.route.url, enabled: true, reason: null, secretSet: Boolean(body.route.secret), test: { ok: true } } } : {}),
   };
 }

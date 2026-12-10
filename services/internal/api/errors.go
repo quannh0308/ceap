@@ -9,6 +9,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/llm"
@@ -86,7 +87,7 @@ func mapAskError(err error, body gen.Error) (int, gen.Error, bool) {
 		body.Code = "invalid_request"
 		body.Details = []any{map[string]string{"field": field.Field, "reason": field.Reason}}
 		return http.StatusBadRequest, body, true
-	case errors.Is(err, route.ErrBadRoute):
+	case errors.Is(err, route.ErrBadRoute), errors.Is(err, hold.ErrBadHold):
 		body.Code = "invalid_request"
 		return http.StatusBadRequest, body, true
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
+	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -116,5 +117,45 @@ func TestPutProgramActionsTestsAWebhookRoute(t *testing.T) {
 	routeOut := body["route"].(map[string]any)
 	if code != http.StatusOK || routeOut["enabled"] != true || routeOut["url"] != "https://h.example" {
 		t.Fatalf("status %d, route %v", code, routeOut)
+	}
+}
+
+type holdHook struct{ status int }
+
+func (h holdHook) PostWebhook(context.Context, string, []byte, []byte) (int, error) {
+	return h.status, nil
+}
+
+func TestPutProgramActionsConnectsHold(t *testing.T) {
+	cases := []struct {
+		name, body string
+		status     int
+		enabled    bool
+	}{
+		{"answered", `{"hold":{"url":"https://pay.example/release","secret":"hs"}}`, http.StatusOK, true},
+		{"refused", `{"hold":{"url":"https://pay.example/down"}}`, http.StatusOK, false},
+		{"not https", `{"hold":{"url":"http://pay.example"}}`, http.StatusBadRequest, false},
+	}
+	for _, tc := range cases {
+		deps, secrets, configs := fixRouteDeps(nil)
+		hook := holdHook{status: 200}
+		if strings.Contains(tc.body, "down") {
+			hook.status = 503
+		}
+		deps.Hold = hold.ConnectDeps{Configs: configs, Secrets: secrets, Webhook: hook}
+		code, body := serve(t, deps, http.MethodPut, "/programs/data-fix/actions", tc.body)
+		if code != tc.status {
+			t.Fatalf("%s: status %d, body %v", tc.name, code, body)
+		}
+		if code != http.StatusOK {
+			continue
+		}
+		holdOut := body["hold"].(map[string]any)
+		if holdOut["enabled"] != tc.enabled || strings.Contains(fmt.Sprint(body), "hs") {
+			t.Fatalf("%s: hold = %v", tc.name, holdOut)
+		}
+		if c := configs.stored["data-fix"]; c.Kind != hold.Kind || c.Channels["webhook"].Enabled != tc.enabled {
+			t.Fatalf("%s: stored %+v", tc.name, c)
+		}
 	}
 }

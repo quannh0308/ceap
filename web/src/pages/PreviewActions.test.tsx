@@ -80,6 +80,30 @@ test('the route form shows the test call result', async () => {
   expect(screen.getByText('route test call: ok')).toBeInTheDocument();
 });
 
+test('the hold form sends the release webhook and hides its secret', async () => {
+  let sent: unknown;
+  server.use(http.put(`${API}/programs/:id/actions`, async ({ request }) => {
+    sent = await request.json();
+    return HttpResponse.json({ hold: { url: 'https://pay.example.com/release', enabled: true, reason: null, secretSet: true } });
+  }));
+  renderApp('/programs/fraud-check/actions');
+  const form = screen.getByRole('form', { name: 'hold' });
+  await userEvent.type(screen.getByLabelText('Release webhook URL'), 'https://pay.example.com/release');
+  await userEvent.type(screen.getByLabelText('Release webhook secret'), 'hold-secret');
+  await userEvent.click(screen.getByRole('button', { name: 'Save hold' }));
+  expect(await screen.findByText('hold: enabled (secret set)')).toBeInTheDocument();
+  expect(sent).toEqual({ hold: { url: 'https://pay.example.com/release', secret: 'hold-secret' } });
+  expect(form.textContent).not.toContain('hold-secret');
+  expect(screen.getByLabelText('Release webhook secret')).toHaveValue('');
+});
+
+test('the hold form shows a refused URL from the demo handler', async () => {
+  renderApp('/programs/fraud-check/actions');
+  await userEvent.type(screen.getByLabelText('Release webhook URL'), 'http://pay.example.com');
+  await userEvent.click(screen.getByRole('button', { name: 'Save hold' }));
+  expect(await screen.findByText('hold: disabled: invalid_executor_config (secret not set)')).toBeInTheDocument();
+});
+
 test('a failed save shows the error', async () => {
   server.use(http.put(`${API}/programs/:id/actions`, () => HttpResponse.json({ code: 'invalid_request', message: 'url must be https', details: [] }, { status: 400 })));
   renderApp('/programs/data-fix/actions');

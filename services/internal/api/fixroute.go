@@ -5,6 +5,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
+	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -59,5 +60,20 @@ func (s *Server) connectFixAndRoute(ctx context.Context, id string, body *gen.Ex
 		}
 		out.Route = convertRouteConfig(cfg.Route)
 	}
+	return s.connectHold(ctx, id, body.Hold, out)
+}
+
+func (s *Server) connectHold(ctx context.Context, id string, in *gen.HoldConfigRequest, out *gen.ExecutorConfig) error {
+	if in == nil {
+		return nil
+	}
+	deps := s.deps.Hold
+	deps.Programs, deps.Stage, deps.Now = s.deps.Programs, s.cfg.Stage, s.deps.Now
+	cfg, err := hold.ConnectHold(ctx, deps, hold.ConnectInput{ProgramID: id, URL: in.Url, Secret: readText(in.Secret)})
+	if err != nil {
+		return err
+	}
+	ch := cfg.Channels["webhook"]
+	out.Hold = &gen.HoldConfig{Url: ch.URL, Enabled: ch.Enabled, Reason: ch.Reason, SecretSet: ch.SecretSet}
 	return nil
 }
