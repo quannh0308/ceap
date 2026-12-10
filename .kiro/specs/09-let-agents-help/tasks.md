@@ -37,11 +37,11 @@ task ships with its tests.
 
 - [x] 4. Checkpoint: make check green
 
-- [ ] 5. Extend the dataset and run routes
-  - [ ] 5.1 Implement `include=profile` on `GetDataset` with the masked flag
-  - [ ] 5.2 Implement `include=gaps` paging on `GetRun` with masked subjects,
+- [x] 5. Extend the dataset and run routes
+  - [x] 5.1 Implement `include=profile` on `GetDataset` with the masked flag
+  - [x] 5.2 Implement `include=gaps` paging on `GetRun` with masked subjects,
     and the cursor property test
-  - [ ] 5.3 Handler table tests with fake Athena and stores
+  - [x] 5.3 Handler table tests with fake Athena and stores
   - _Requirements: 4.1, 4.2, 4.3, 5.3, 5.4_
 
 - [ ] 6. Add `GET /runs/{runId}/actions/{actionId}`
