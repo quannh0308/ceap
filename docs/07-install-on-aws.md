@@ -27,13 +27,39 @@ creates.
 
 Do these once per account and region:
 
-1. **Turn on the S3 Tables integration with AWS analytics services.** In the
-   S3 console, open **Table buckets** and turn on the integration for your
-   region. Glue and Athena reach CEAP's table bucket through it.
-2. **Turn on Bedrock model access.** In the Bedrock console for your region,
-   open **Model access** and request access to the model in your stage config
-   (the default is `anthropic.claude-3-haiku-20240307-v1:0`). CEAP uses it only
-   to propose column meanings and draft programs.
+1. **Turn on the S3 Tables integration with AWS analytics services, with
+   IAM access control.** CEAP's roles reach the table bucket through IAM
+   policies, so the federated `s3tablescatalog` catalog must defer to IAM.
+   Run these two commands once (replace the account and region):
+
+   ```text
+   aws glue create-catalog --name s3tablescatalog --catalog-input '{
+     "FederatedCatalog": {"Identifier": "arn:aws:s3tables:<region>:<account-id>:bucket/*",
+                          "ConnectionName": "aws:s3tables"},
+     "CreateDatabaseDefaultPermissions": [{"Principal": {"DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"}, "Permissions": ["ALL"]}],
+     "CreateTableDefaultPermissions": [{"Principal": {"DataLakePrincipalIdentifier": "IAM_ALLOWED_PRINCIPALS"}, "Permissions": ["ALL"]}],
+     "AllowFullTableExternalDataAccess": "True"}'
+   aws lakeformation grant-permissions \
+     --principal DataLakePrincipalIdentifier=IAM_ALLOWED_PRINCIPALS --permissions ALL \
+     --resource '{"Catalog": {"Id": "<account-id>:s3tablescatalog"}}'
+   ```
+
+   Without the grant, Lake Formation gives access only to the role that
+   created the catalog, and the `ceap-<stage>-data` deploy fails on the
+   Firehose streams with "not authorized to perform: glue:GetTable".
+2. **Check Bedrock model access.** The default model is
+   `amazon.nova-lite-v1:0`, an on-demand model that most accounts can call at
+   once (Claude 3 Haiku reached end of life). Test it:
+
+   ```text
+   aws bedrock-runtime converse --model-id amazon.nova-lite-v1:0 \
+     --messages '[{"role":"user","content":[{"text":"Hi"}]}]'
+   ```
+
+   If you set another model, it must support on-demand calls and forced tool
+   use; models that need an inference profile (for example Claude Haiku 4.5)
+   do not work with the stage's IAM scope. CEAP uses the model only to
+   propose column meanings and draft programs.
 3. **Bootstrap the CDK** for the account and region:
 
    ```text
@@ -63,7 +89,7 @@ Edit `infra/stages/dev.json`:
 | `alarmEmail` | the address that gets the budget alarm | none, required |
 | `monthlyBudgetUsd` | the monthly budget that triggers the alarm | `20` |
 | `removal` | `destroy` to delete data with the stacks, `retain` to keep it | `retain` |
-| `bedrockModelId` | the Bedrock model you turned on | Claude 3 Haiku |
+| `bedrockModelId` | an on-demand Bedrock model | `amazon.nova-lite-v1:0` |
 
 The stage name (`dev` here) must be 2-8 lowercase letters or digits,
 starting with a letter. Stage files are git-ignored, so your account id stays
@@ -151,6 +177,8 @@ hand afterwards.
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
+| `ceap-<stage>-data` fails with "not authorized to perform: glue:GetTable" | the Lake Formation grant in step 2.1 is missing | run the grant, wait until the table bucket name is free again (about 10 minutes after the rollback), then deploy again |
+| `ceap-<stage>-data` fails with "The bucket is in a transitional state" | a rollback deleted the table bucket a few minutes ago | wait about 10 minutes, then deploy again |
 | `make deploy` says the environment is not bootstrapped | step 2.3 was skipped | run `cdk bootstrap` for the account and region |
 | A dataset stays in `INGESTING` or fails with an access error | the S3 Tables integration is off | do step 2.1, then upload again |
 | The schema goes to `NEEDS_INPUT` with "the schema proposal failed" | Bedrock model access is off | do step 2.2; you can also confirm the columns by hand |
