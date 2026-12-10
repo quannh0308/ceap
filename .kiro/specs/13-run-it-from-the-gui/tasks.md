@@ -64,7 +64,7 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
   - [x] 7.4 Component tests for each form and each warning
   - _Requirements: 4.1, 4.2, 4.3, 5.1, 5.2, 5.3, 5.4, 5.5_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Build the approve and results pages
   - [ ] 9.1 Add the run page with Approve and Reject and the 403 state
