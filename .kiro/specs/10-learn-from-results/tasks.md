@@ -47,12 +47,12 @@ with its tests.
 
 - [x] 5. Checkpoint: make check green
 
-- [ ] 6. Add the model registry in `services/internal/model`
-  - [ ] 6.1 Add `Registry` with `GetChampion` and `ListVersions` over the
-    `MODEL#<name>` items and the `CHAMPION` pointer
-  - [ ] 6.2 Add `describeModel` and the 404 for unknown names
-  - [ ] 6.3 Table tests with a fake `store.Client`
-  - [ ] 6.4 `rapid` property test: at most one champion per model after any
+- [x] 6. Add the model registry in `services/internal/model`
+  - [x] 6.1 Add `Registry` with `GetChampion` and `ListVersions` over the
+    `MODEL#<name>` items (a narrow `DynamoReader`, there is no `store.Client`) and the `CHAMPION` pointer
+  - [x] 6.2 Add `describeModel` and the 404 for unknown names
+  - [x] 6.3 Table tests with a fake `store.Client`
+  - [x] 6.4 `rapid` property test: at most one champion per model after any
     sequence of promotions
   - _Requirements: 5.1, 5.4, 5.5_
 

@@ -61,12 +61,13 @@ that owns a model name, so the 422 check needs no AWS in tests.
 
 ```go
 type Registry interface {
-    GetChampion(ctx context.Context, name string) (Version, error)
+    GetChampion(ctx context.Context, name string) (Version, bool, error)
     ListVersions(ctx context.Context, name string, limit int) ([]Version, error)
 }
 
-func NewRegistry(db store.Client, table string) Registry
-func describeModel(ctx context.Context, r Registry, name string) (ModelView, error)
+func NewRegistry(db DynamoReader, table string) *DynamoRegistry
+func DescribeModel(ctx context.Context, r Registry, name string) (View, error)
+func PlanPromotion(champion *Version, candidate Version, decision string) []Version
 ```
 
 ### `services/internal/api`
