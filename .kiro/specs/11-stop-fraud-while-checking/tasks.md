@@ -73,11 +73,11 @@ and the loss readout. Each task is one commit with its tests.
   - [x] 9.3 Unit tests on the PaySim fixture with `local[2]` Spark
   - _Requirements: 6.1, 6.2, 6.3_
 
-- [ ] 10. Add loss and friction to the readout
-  - [ ] 10.1 Add treated and held-out loss and friction per 1,000 payments
+- [x] 10. Add loss and friction to the readout
+  - [x] 10.1 Add treated and held-out loss and friction per 1,000 payments
     to `internal/readout`
-  - [ ] 10.2 Add the counts of released, kept and timed-out holds
-  - [ ] 10.3 Unit tests; extend the holdout share property test to 5%
+  - [x] 10.2 Add the counts of released, kept and timed-out holds
+  - [x] 10.3 Unit tests; extend the holdout share property test to 5%
   - _Requirements: 7.1, 7.2, 7.3_
 
 - [x] 11. Add the scorer to the control stack

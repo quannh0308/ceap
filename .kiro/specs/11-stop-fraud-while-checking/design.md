@@ -196,7 +196,22 @@ follow milestone 7; only the fields above are new.
 ### Iceberg
 
 `actions` gains `score double` and `hold_status string`. `outcomes` gains
-`amount double` and `fraud_confirmed boolean` for the fraud program.
+`amount double` and `fraud_confirmed boolean` for the fraud program. The
+outcomes job measures `loss_vs_holdout` by joining each decided payment
+to the dataset on the payment key: `success` means a hold was placed,
+`amount` and `fraud_confirmed` (from `is_fraud`) come from the dataset.
+The readout's `fraud` section reports, per arm, loss (the amount of fraud
+that was not held) and friction (holds on payments that were not fraud)
+per 1,000 payments, plus released, kept and timed-out holds counted from
+the hold results (`confirm`, `deny`, `timeout`).
+
+### Training artifacts
+
+The evaluate step of the train workflow writes
+`models/<name>/<version>/trees.json` with `export_trees`, read by the Go
+scorer. When `rank.label` names a column of the features SQL (fraud-risk:
+`is_fraud`), the features job labels every dataset row from that column
+instead of joining outcomes.
 
 ### Events
 

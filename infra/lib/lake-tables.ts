@@ -50,6 +50,8 @@ export const ACTIONS_COLUMNS: Column[] = [
   ['ev', 'double', false],
   ['person_key', 'string', false],
   ['arm', 'string', false],
+  ['score', 'double', false],
+  ['hold_status', 'string', false],
 ];
 
 export const RESULTS_COLUMNS: Column[] = [
@@ -83,6 +85,8 @@ export const OUTCOMES_COLUMNS: Column[] = [
   ['closed_by', 'string', false],
   ['window_end', 'date', true],
   ['measured_at', 'timestamp', true],
+  ['amount', 'double', false],
+  ['fraud_confirmed', 'boolean', false],
 ];
 
 interface StreamSpec {

@@ -187,3 +187,14 @@ func TestBuildActionRecordWritesTheArmOfLiveRuns(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildActionRecordCarriesTheHoldScore(t *testing.T) {
+	p := Proposal{GapID: "g1", Kind: "hold", Choice: &Choice{Index: 0, Chosen: Option{Kind: "hold", PSuccess: 0.93}}}
+	if rec := BuildActionRecord(testRun, p, time.Unix(0, 0)); rec.Score == nil || *rec.Score != 0.93 {
+		t.Fatalf("record %+v", rec)
+	}
+	p.Kind = "ask"
+	if rec := BuildActionRecord(testRun, p, time.Unix(0, 0)); rec.Score != nil {
+		t.Fatalf("an ask has no score: %+v", rec)
+	}
+}

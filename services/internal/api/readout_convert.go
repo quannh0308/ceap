@@ -31,6 +31,10 @@ func convertArm(a readout.ArmStats) gen.ArmStats {
 	return gen.ArmStats{Outcomes: a.Outcomes, Successes: a.Successes, Rate: a.Rate}
 }
 
+func convertLoss(l readout.LossStats) gen.LossStats {
+	return gen.LossStats{Payments: l.Payments, LossPer1000: l.LossPer1000, FrictionPer1000: l.FrictionPer1000}
+}
+
 func convertReadout(r readout.Readout) gen.Readout {
 	out := gen.Readout{
 		ProgramId: r.ProgramID, Metric: r.Metric, Status: gen.ReadoutStatus(r.Status),
@@ -50,6 +54,9 @@ func convertReadout(r readout.Readout) gen.Readout {
 	}
 	for _, b := range r.Budget {
 		out.Budget = append(out.Budget, gen.BudgetSpend{Key: b.Key, Used: b.Used, Deferred: b.Deferred})
+	}
+	if f := r.Fraud; f != nil {
+		out.Fraud = &gen.ReadoutFraud{Treated: convertLoss(f.Treated), Holdout: convertLoss(f.Holdout), Released: f.Released, Kept: f.Kept, TimedOut: f.TimedOut}
 	}
 	if m := r.Model; m != nil {
 		out.Model = &gen.ReadoutModel{

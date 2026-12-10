@@ -1421,6 +1421,8 @@ components:
       properties:
         model:
           $ref: "#/components/schemas/ReadoutModel"
+        fraud:
+          $ref: "#/components/schemas/ReadoutFraud"
         programId:
           type: string
         window:
@@ -1476,6 +1478,32 @@ components:
           type: array
           items:
             type: string
+    ReadoutFraud:
+      type: object
+      required: [treated, holdout, released, kept, timedOut]
+      properties:
+        treated:
+          $ref: "#/components/schemas/LossStats"
+        holdout:
+          $ref: "#/components/schemas/LossStats"
+        released:
+          type: integer
+        kept:
+          type: integer
+        timedOut:
+          type: integer
+    LossStats:
+      type: object
+      required: [payments, lossPer1000, frictionPer1000]
+      properties:
+        payments:
+          type: integer
+        lossPer1000:
+          type: number
+          format: double
+        frictionPer1000:
+          type: number
+          format: double
     ReadoutWindow:
       type: object
       required: [from, to]

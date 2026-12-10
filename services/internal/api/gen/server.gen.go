@@ -623,6 +623,13 @@ type Lift struct {
 	Ci95 []float64 `json:"ci95"`
 }
 
+// LossStats defines model for LossStats.
+type LossStats struct {
+	FrictionPer1000 float64 `json:"frictionPer1000"`
+	LossPer1000     float64 `json:"lossPer1000"`
+	Payments        int     `json:"payments"`
+}
+
 // MaskedCheck defines model for MaskedCheck.
 type MaskedCheck struct {
 	Accuracy           float64 `json:"accuracy"`
@@ -785,6 +792,7 @@ type Readout struct {
 	} `json:"arms"`
 	Autofill     *ReadoutAutofill `json:"autofill"`
 	Budget       []BudgetSpend    `json:"budget"`
+	Fraud        *ReadoutFraud    `json:"fraud,omitempty"`
 	HoldoutShare struct {
 		Actual float64 `json:"actual"`
 		Target float64 `json:"target"`
@@ -810,6 +818,15 @@ type ReadoutAutofill struct {
 	Checked             int     `json:"checked"`
 	ExpectedCorrectRate float64 `json:"expectedCorrectRate"`
 	MaskedAccuracy      float64 `json:"maskedAccuracy"`
+}
+
+// ReadoutFraud defines model for ReadoutFraud.
+type ReadoutFraud struct {
+	Holdout  LossStats `json:"holdout"`
+	Kept     int       `json:"kept"`
+	Released int       `json:"released"`
+	TimedOut int       `json:"timedOut"`
+	Treated  LossStats `json:"treated"`
 }
 
 // ReadoutModel defines model for ReadoutModel.
