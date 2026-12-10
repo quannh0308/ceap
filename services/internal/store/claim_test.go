@@ -183,6 +183,21 @@ func TestFindApprovalReadsEveryPage(t *testing.T) {
 	}
 }
 
+func TestRejectRunEndsTheRunUnderACondition(t *testing.T) {
+	waiting := sampleRun()
+	waiting.Mode, waiting.Status = ModeLive, StatusAwaitingApproval
+	rejected := waiting
+	rejected.Status, rejected.FinishedAt = StatusRejected, started.Add(time.Hour)
+	fake := &fakeDynamo{items: []map[string]types.AttributeValue{encodeRun(t, waiting)}, updateOut: encodeRun(t, rejected)}
+	got, err := NewRuns(fake, "t").RejectRun(context.Background(), waiting.RunID, "user-sub", started.Add(time.Hour))
+	if err != nil || got.Status != StatusRejected {
+		t.Fatalf("run %+v, err %v", got, err)
+	}
+	if aws.ToString(fake.update.UpdateExpression) != "SET #s = :to, rejectedBy = :by, finishedAt = :at" || readS(fake.update.ExpressionAttributeValues, ":to") != StatusRejected {
+		t.Fatalf("update = %+v", fake.update)
+	}
+}
+
 func TestApproveRunSetsTheApproverUnderACondition(t *testing.T) {
 	waiting := sampleRun()
 	waiting.Mode, waiting.Status = ModeLive, StatusAwaitingApproval

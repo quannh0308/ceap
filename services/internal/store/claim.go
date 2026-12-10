@@ -14,6 +14,7 @@ import (
 
 const (
 	StatusAwaitingApproval = "awaiting_approval"
+	StatusRejected         = "rejected"
 	claimAttempts          = 3
 	conditionFailed        = "ConditionalCheckFailed"
 )
@@ -165,6 +166,14 @@ func (s *Runs) FindApproval(ctx context.Context, programID string, version int) 
 }
 
 func (s *Runs) ApproveRun(ctx context.Context, runID, by string, at time.Time) (Run, error) {
+	return s.decideRun(ctx, runID, "SET #s = :to, approvedBy = :by, approvedAt = :at", StatusRunning, by, at)
+}
+
+func (s *Runs) RejectRun(ctx context.Context, runID, by string, at time.Time) (Run, error) {
+	return s.decideRun(ctx, runID, "SET #s = :to, rejectedBy = :by, finishedAt = :at", StatusRejected, by, at)
+}
+
+func (s *Runs) decideRun(ctx context.Context, runID, update, to, by string, at time.Time) (Run, error) {
 	r, err := s.GetRun(ctx, runID)
 	if err != nil {
 		return Run{}, err
@@ -172,21 +181,21 @@ func (s *Runs) ApproveRun(ctx context.Context, runID, by string, at time.Time) (
 	out, err := s.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:                aws.String(s.table),
 		Key:                      map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: ProgramKey(r.ProgramID)}, "sk": &types.AttributeValueMemberS{Value: RunKey(runID)}},
-		UpdateExpression:         aws.String("SET #s = :running, approvedBy = :by, approvedAt = :at"),
+		UpdateExpression:         aws.String(update),
 		ConditionExpression:      aws.String("#s = :waiting"),
 		ExpressionAttributeNames: map[string]string{"#s": "status"},
 		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":running": &types.AttributeValueMemberS{Value: StatusRunning}, ":waiting": &types.AttributeValueMemberS{Value: StatusAwaitingApproval},
+			":to": &types.AttributeValueMemberS{Value: to}, ":waiting": &types.AttributeValueMemberS{Value: StatusAwaitingApproval},
 			":by": &types.AttributeValueMemberS{Value: by}, ":at": &types.AttributeValueMemberS{Value: at.UTC().Format(time.RFC3339)},
 		},
 		ReturnValues: types.ReturnValueAllNew,
 	})
 	var conflict *types.ConditionalCheckFailedException
 	if errors.As(err, &conflict) {
-		return Run{}, fmt.Errorf("approve run %s with status %s: %w", runID, r.Status, ErrNotAwaitingApproval)
+		return Run{}, fmt.Errorf("decide run %s with status %s: %w", runID, r.Status, ErrNotAwaitingApproval)
 	}
 	if err != nil {
-		return Run{}, fmt.Errorf("approve run %s: %w", runID, err)
+		return Run{}, fmt.Errorf("decide run %s: %w", runID, err)
 	}
 	return convertRunItem(out.Attributes)
 }

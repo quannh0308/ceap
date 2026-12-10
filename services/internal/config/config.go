@@ -100,7 +100,7 @@ func LoadProposerConfig(getenv func(string) string) (Config, error) {
 
 func LoadArbiterConfig(getenv func(string) string) (Config, error) {
 	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_ATHENA_WORKGROUP",
-		"CEAP_TABLE_CATALOG", "CEAP_ACTIONS_STREAM", "CEAP_ARTIFACTS_BUCKET")
+		"CEAP_TABLE_CATALOG", "CEAP_ACTIONS_STREAM", "CEAP_ARTIFACTS_BUCKET", "CEAP_ANSWER_KEY_SECRET")
 	if err != nil {
 		return Config{}, err
 	}
@@ -112,12 +112,14 @@ func LoadArbiterConfig(getenv func(string) string) (Config, error) {
 		TableCatalog:    values["CEAP_TABLE_CATALOG"],
 		ActionsStream:   values["CEAP_ACTIONS_STREAM"],
 		ArtifactsBucket: values["CEAP_ARTIFACTS_BUCKET"],
+		AnswerKeySecret: values["CEAP_ANSWER_KEY_SECRET"],
 	}, nil
 }
 
 func LoadExecutorConfig(getenv func(string) string) (Config, error) {
 	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_ARTIFACTS_BUCKET",
-		"CEAP_ACTIONS_STREAM", "CEAP_RESULTS_STREAM")
+		"CEAP_ACTIONS_STREAM", "CEAP_RESULTS_STREAM", "CEAP_ANSWER_KEY_SECRET", "CEAP_API_URL", "CEAP_ASKS_CONFIG_SET",
+		"CEAP_ATHENA_WORKGROUP", "CEAP_TABLE_CATALOG")
 	if err != nil {
 		return Config{}, err
 	}
@@ -128,5 +130,10 @@ func LoadExecutorConfig(getenv func(string) string) (Config, error) {
 		ArtifactsBucket: values["CEAP_ARTIFACTS_BUCKET"],
 		ActionsStream:   values["CEAP_ACTIONS_STREAM"],
 		ResultsStream:   values["CEAP_RESULTS_STREAM"],
+		AnswerKeySecret: values["CEAP_ANSWER_KEY_SECRET"],
+		APIURL:          values["CEAP_API_URL"],
+		ConfigSet:       values["CEAP_ASKS_CONFIG_SET"],
+		Workgroup:       values["CEAP_ATHENA_WORKGROUP"],
+		TableCatalog:    values["CEAP_TABLE_CATALOG"],
 	}, nil
 }

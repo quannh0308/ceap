@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -27,24 +28,60 @@ type proposalReader interface {
 	ReadProposalFile(ctx context.Context, runID, kind string) ([]chooser.Proposal, error)
 }
 
-type executeDeps struct {
-	runs     runReader
-	programs program.Store
-	files    proposalReader
-	writer   autofill.FillWriter
-	now      func() time.Time
+type executorReader interface {
+	GetExecutorConfig(ctx context.Context, programID, kind string) (store.ExecutorConfig, error)
 }
 
-func executeKind(ctx context.Context, deps executeDeps, in executeInput) (autofill.FillSummary, error) {
-	if in.Kind != autofill.Kind {
-		return autofill.FillSummary{}, fmt.Errorf("run %s kind %q: %w", in.RunID, in.Kind, ErrNoExecutor)
+type executeDeps struct {
+	runs      runReader
+	programs  program.Store
+	files     proposalReader
+	writer    autofill.FillWriter
+	executors executorReader
+	ask       ask.Deps
+	now       func() time.Time
+}
+
+func executeKind(ctx context.Context, deps executeDeps, in executeInput) (any, error) {
+	switch in.Kind {
+	case autofill.Kind:
+		return executeFills(ctx, deps, in)
+	case ask.Kind:
+		return executeAsks(ctx, deps, in)
 	}
-	run, err := deps.runs.GetRun(ctx, in.RunID)
+	return nil, fmt.Errorf("run %s kind %q: %w", in.RunID, in.Kind, ErrNoExecutor)
+}
+
+func readLiveRun(ctx context.Context, runs runReader, runID string) (store.Run, error) {
+	run, err := runs.GetRun(ctx, runID)
 	if err != nil {
-		return autofill.FillSummary{}, err
+		return store.Run{}, err
 	}
 	if run.Mode != store.ModeLive {
-		return autofill.FillSummary{}, fmt.Errorf("run %s is a %s run; only live runs execute", run.RunID, run.Mode)
+		return store.Run{}, fmt.Errorf("run %s is a %s run; only live runs execute", run.RunID, run.Mode)
+	}
+	return run, nil
+}
+
+func executeAsks(ctx context.Context, deps executeDeps, in executeInput) (ask.Summary, error) {
+	run, err := readLiveRun(ctx, deps.runs, in.RunID)
+	if err != nil {
+		return ask.Summary{}, err
+	}
+	cfg, err := deps.executors.GetExecutorConfig(ctx, run.ProgramID, ask.Kind)
+	if errors.Is(err, store.ErrExecutorNotConnected) {
+		return ask.Summary{RunID: run.RunID, Kind: ask.Kind}, nil
+	}
+	if err != nil {
+		return ask.Summary{}, err
+	}
+	return ask.ExecuteAsks(ctx, deps.ask, run, cfg)
+}
+
+func executeFills(ctx context.Context, deps executeDeps, in executeInput) (autofill.FillSummary, error) {
+	run, err := readLiveRun(ctx, deps.runs, in.RunID)
+	if err != nil {
+		return autofill.FillSummary{}, err
 	}
 	minConfidence, err := readMinConfidence(ctx, deps.programs, run)
 	if err != nil {

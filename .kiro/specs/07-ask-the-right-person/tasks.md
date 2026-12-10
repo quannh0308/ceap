@@ -66,14 +66,14 @@ fixture against the SES mailbox simulator.
 
 - [x] 8. Checkpoint: make check green
 
-- [ ] 9. Live runs with an approval gate in the run workflow
-  - [ ] 9.1 Extend the milestone 5 state machine with mode `live`: approval
-    task with `waitForTaskToken`, arbitrate, Map to executor
-  - [ ] 9.2 Reuse or build `POST /programs/{id}/runs` and
+- [x] 9. Live runs with an approval gate in the run workflow
+  - [x] 9.1 Extend the milestone 5 state machine with mode `live`:
+    arbitrate, Map to executor (the milestone 6 gate holds the approval)
+  - [x] 9.2 Reuse or build `POST /programs/{id}/runs` and
     `POST /runs/{id}/approve`; add the approvers list and `reject`
-  - [ ] 9.3 Emit `RunStarted`, `GapsFound`, `ActionsChosen`,
+  - [x] 9.3 Emit `RunStarted`, `GapsFound`, `ActionsChosen`,
     `ActionsArbitrated` and `RunCompleted` with counts
-  - [ ] 9.4 CDK assertion tests for the state machine, Lambdas, routes and
+  - [x] 9.4 CDK assertion tests for the state machine, Lambdas, routes and
     IAM policies, with `cdk-nag` clean
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.7, 7.1_
 

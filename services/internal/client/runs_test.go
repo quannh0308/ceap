@@ -51,13 +51,13 @@ func TestStartRun(t *testing.T) {
 
 func TestApproveRun(t *testing.T) {
 	api, seen := serveJSON(t, http.StatusOK, gen.RunApproval{RunId: "R1", Status: "running", ApprovedBy: "user-sub"})
-	got, err := api.ApproveRun(context.Background(), "R1")
+	got, err := api.ApproveRun(context.Background(), "R1", "approve")
 	if err != nil || got.ApprovedBy != "user-sub" || seen.URL.Path != "/runs/R1/approve" || seen.Method != http.MethodPost {
 		t.Fatalf("got %+v, err %v, %s %s", got, err, seen.Method, seen.URL.Path)
 	}
 	refused, _ := serveJSON(t, http.StatusForbidden, gen.Error{Code: "approval_requires_person"})
 	var apiErr *APIError
-	if _, err := refused.ApproveRun(context.Background(), "R1"); !errors.As(err, &apiErr) || apiErr.Body.Code != "approval_requires_person" {
+	if _, err := refused.ApproveRun(context.Background(), "R1", "approve"); !errors.As(err, &apiErr) || apiErr.Body.Code != "approval_requires_person" {
 		t.Fatalf("err = %v", err)
 	}
 }

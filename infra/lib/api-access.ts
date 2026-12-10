@@ -122,17 +122,23 @@ export function buildProposerStatements(props: ApiAccessProps): iam.PolicyStatem
 export interface ArbiterAccessProps extends ApiAccessProps {
   bus: events.IEventBus;
   actionsStreamArn: string;
+  answerKeyArn: string;
 }
 
 export const RUNS_PREFIX = 'runs/';
 
 export function buildArbiterStatements(props: ArbiterAccessProps): iam.PolicyStatement[] {
   return [
-    new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [props.artifacts.arnForObjects(`${RUNS_PREFIX}*`)] }),
+    new iam.PolicyStatement({ actions: ['s3:PutObject', 's3:GetObject'], resources: [props.artifacts.arnForObjects(`${RUNS_PREFIX}*`)] }),
     new iam.PolicyStatement({
       actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],
       resources: [props.table.tableArn, `${props.table.tableArn}/index/gsi1`],
     }),
+    new iam.PolicyStatement({
+      actions: ['dynamodb:PutItem', 'dynamodb:BatchGetItem', 'dynamodb:ConditionCheckItem'],
+      resources: [props.table.tableArn],
+    }),
+    new iam.PolicyStatement({ actions: ['secretsmanager:GetSecretValue'], resources: [props.answerKeyArn] }),
     buildKeyStatement(props),
     new iam.PolicyStatement({ actions: ['firehose:PutRecordBatch'], resources: [props.actionsStreamArn] }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
@@ -142,15 +148,36 @@ export function buildArbiterStatements(props: ArbiterAccessProps): iam.PolicySta
 
 export interface ExecutorAccessProps extends ArbiterAccessProps {
   resultsStreamArn: string;
+  configSetName: string;
+}
+
+function buildSendStatements(props: ExecutorAccessProps): iam.PolicyStatement[] {
+  const arn = (service: string, resource: string) => buildArn(props.config, service, resource);
+  return [
+    new iam.PolicyStatement({
+      actions: ['ses:SendEmail'],
+      resources: [arn('ses', 'identity/*'), arn('ses', `configuration-set/${props.configSetName}`)],
+    }),
+    new iam.PolicyStatement({ actions: ['sns:Publish'], resources: ['*'] }),
+    new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [props.answerKeyArn, programSecretArn(props.config)],
+    }),
+  ];
 }
 
 export function buildExecutorStatements(props: ExecutorAccessProps): iam.PolicyStatement[] {
   return [
     new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.artifacts.arnForObjects(`${RUNS_PREFIX}*`)] }),
-    new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], resources: [props.table.tableArn] }),
+    new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
+      resources: [props.table.tableArn],
+    }),
     new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi1`] }),
     buildKeyStatement(props),
     new iam.PolicyStatement({ actions: ['firehose:PutRecordBatch'], resources: [props.resultsStreamArn, props.actionsStreamArn] }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
+    ...buildSendStatements(props),
+    ...buildQueryStatements(props),
   ];
 }

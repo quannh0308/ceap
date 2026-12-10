@@ -10,6 +10,7 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -49,6 +50,19 @@ func (m *memRunStore) FindApproval(_ context.Context, _ string, version int) (st
 	return r, ok, m.err
 }
 
+func (m *memRunStore) RejectRun(_ context.Context, id, _ string, at time.Time) (store.Run, error) {
+	r, ok := m.runs[id]
+	if !ok {
+		return store.Run{}, store.ErrRunNotFound
+	}
+	if r.Status != store.StatusAwaitingApproval {
+		return store.Run{}, store.ErrNotAwaitingApproval
+	}
+	r.Status, r.FinishedAt = store.StatusRejected, at
+	m.runs[id] = r
+	return r, nil
+}
+
 func (m *memRunStore) ApproveRun(_ context.Context, id, by string, at time.Time) (store.Run, error) {
 	r, ok := m.runs[id]
 	if !ok {
@@ -76,7 +90,7 @@ func buildLiveDeps() (Deps, *memRunStore, *fakeStarter) {
 	deps, _, starter, _ := buildDeps()
 	runs := newMemRunStore()
 	n := 0
-	deps.Runs = runs
+	deps.Runs, deps.Executors = runs, fakeExecutors{err: store.ErrExecutorNotConnected}
 	deps.NewID = func() string {
 		n++
 		return fmt.Sprintf("01JF3Q8M6Y4K2T9W0B5N7C%04d", n)
@@ -93,7 +107,7 @@ func TestStartLiveRunWaitsForTheFirstApproval(t *testing.T) {
 	if r.Status != store.StatusAwaitingApproval || r.Mode != store.ModeLive || len(starter.in) != 0 {
 		t.Fatalf("run %+v, starts %d", r, len(starter.in))
 	}
-	approved, err := ApproveRun(context.Background(), deps, r.RunID, "user-sub")
+	approved, err := ApproveRun(context.Background(), deps, r.RunID, "user-sub", DecisionApprove)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,13 +127,13 @@ func TestStartLiveRunWaitsForTheFirstApproval(t *testing.T) {
 func TestApproveRunErrors(t *testing.T) {
 	deps, runs, _ := buildLiveDeps()
 	r, _ := StartLiveRun(context.Background(), deps, PreviewRequest{ProgramID: "catalog-fill"})
-	if _, err := ApproveRun(context.Background(), deps, r.RunID, ""); !errors.Is(err, ErrApprovalRequiresPerson) {
+	if _, err := ApproveRun(context.Background(), deps, r.RunID, "", DecisionApprove); !errors.Is(err, ErrApprovalRequiresPerson) {
 		t.Fatalf("no person: %v", err)
 	}
-	if _, err := ApproveRun(context.Background(), deps, r.RunID, "a"); err != nil {
+	if _, err := ApproveRun(context.Background(), deps, r.RunID, "a", DecisionApprove); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ApproveRun(context.Background(), deps, r.RunID, "b"); !errors.Is(err, store.ErrNotAwaitingApproval) {
+	if _, err := ApproveRun(context.Background(), deps, r.RunID, "b", DecisionApprove); !errors.Is(err, store.ErrNotAwaitingApproval) {
 		t.Fatalf("twice: %v", err)
 	}
 	if _, err := StartLiveRun(context.Background(), deps, PreviewRequest{ProgramID: "catalog-fill"}); err == nil {
@@ -134,11 +148,68 @@ func TestApproveRunErrors(t *testing.T) {
 	}
 }
 
+type fakeExecutors struct {
+	cfg store.ExecutorConfig
+	err error
+}
+
+func (f fakeExecutors) GetExecutorConfig(context.Context, string, string) (store.ExecutorConfig, error) {
+	return f.cfg, f.err
+}
+
+func TestApproveRunChecksTheApprovers(t *testing.T) {
+	cases := []struct {
+		name, person, decision string
+		executors              fakeExecutors
+		want                   error
+		status                 string
+	}{
+		{"listed approver", "sub-mia", DecisionApprove, fakeExecutors{cfg: store.ExecutorConfig{ApproverIDs: []string{"sub-mia"}}}, nil, store.StatusRunning},
+		{"not listed", "sub-bob", DecisionApprove, fakeExecutors{cfg: store.ExecutorConfig{ApproverIDs: []string{"sub-mia"}}}, ErrNotAnApprover, store.StatusAwaitingApproval},
+		{"no list", "sub-bob", DecisionApprove, fakeExecutors{}, nil, store.StatusRunning},
+		{"read fails", "sub-bob", DecisionApprove, fakeExecutors{err: errBoom}, errBoom, store.StatusAwaitingApproval},
+		{"reject", "sub-mia", DecisionReject, fakeExecutors{err: store.ErrExecutorNotConnected}, nil, store.StatusRejected},
+		{"bad decision", "sub-mia", "maybe", fakeExecutors{}, dataset.ErrInvalid, store.StatusAwaitingApproval},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			deps, runs, starter := buildLiveDeps()
+			deps.Executors = c.executors
+			r, _ := StartLiveRun(context.Background(), deps, PreviewRequest{ProgramID: "catalog-fill"})
+			_, err := ApproveRun(context.Background(), deps, r.RunID, c.person, c.decision)
+			if !errors.Is(err, c.want) || runs.runs[r.RunID].Status != c.status {
+				t.Fatalf("err %v, status %s", err, runs.runs[r.RunID].Status)
+			}
+			if c.decision == DecisionReject && len(starter.in) != 0 {
+				t.Fatalf("a rejected run started: %+v", starter.in)
+			}
+		})
+	}
+}
+
+func TestRejectRunEmitsRunCompleted(t *testing.T) {
+	deps, _, _ := buildLiveDeps()
+	events := &fakeEvents{}
+	deps.Events = events
+	r, _ := StartLiveRun(context.Background(), deps, PreviewRequest{ProgramID: "catalog-fill"})
+	if _, err := ApproveRun(context.Background(), deps, r.RunID, "sub-mia", DecisionReject); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ApproveRun(context.Background(), deps, r.RunID, "sub-mia", DecisionReject); !errors.Is(err, store.ErrNotAwaitingApproval) {
+		t.Fatalf("err = %v", err)
+	}
+	events.err = errBoom
+	r2, _ := StartLiveRun(context.Background(), deps, PreviewRequest{ProgramID: "catalog-fill", RunDay: "2026-12-11"})
+	if _, err := ApproveRun(context.Background(), deps, r2.RunID, "sub-mia", DecisionReject); !errors.Is(err, errBoom) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestApproveRunMarksTheRunFailedWhenItCannotStart(t *testing.T) {
 	deps, runs, starter := buildLiveDeps()
 	r, _ := StartLiveRun(context.Background(), deps, PreviewRequest{ProgramID: "catalog-fill"})
 	starter.err = errBoom
-	if _, err := ApproveRun(context.Background(), deps, r.RunID, "a"); !errors.Is(err, errBoom) {
+	if _, err := ApproveRun(context.Background(), deps, r.RunID, "a", DecisionApprove); !errors.Is(err, errBoom) {
 		t.Fatalf("err = %v", err)
 	}
 	if runs.runs[r.RunID].Status != "failed" {
@@ -166,7 +237,7 @@ func TestPropertyARunningLiveRunHasAnApproval(t *testing.T) {
 				continue
 			}
 			id := rapid.SampledFrom(runs.order).Draw(t, "run")
-			_, _ = ApproveRun(context.Background(), deps, id, rapid.SampledFrom([]string{"", "user-sub"}).Draw(t, "person"))
+			_, _ = ApproveRun(context.Background(), deps, id, rapid.SampledFrom([]string{"", "user-sub"}).Draw(t, "person"), DecisionApprove)
 		}
 		checkRunningLiveRunsHaveApproval(t, runs)
 	})

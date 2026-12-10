@@ -76,6 +76,10 @@ func (f *fakeRuns) ApproveRun(context.Context, string, string, time.Time) (store
 	return store.Run{}, nil
 }
 
+func (f *fakeRuns) RejectRun(context.Context, string, string, time.Time) (store.Run, error) {
+	return store.Run{}, nil
+}
+
 func (f *fakeRuns) UpdateRunStatus(_ context.Context, _, status string, _ *chooser.Preview, code, _ string) error {
 	f.statuses = append(f.statuses, status+"/"+code)
 	return nil

@@ -159,6 +159,24 @@ func (e RunStatus) Valid() bool {
 	}
 }
 
+// Defines values for RunDecisionDecision.
+const (
+	Approve RunDecisionDecision = "approve"
+	Reject  RunDecisionDecision = "reject"
+)
+
+// Valid indicates whether the value is a known member of the RunDecisionDecision enum.
+func (e RunDecisionDecision) Valid() bool {
+	switch e {
+	case Approve:
+		return true
+	case Reject:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SchemaStatus.
 const (
 	CONFIRMED  SchemaStatus = "CONFIRMED"
@@ -526,6 +544,17 @@ type RunApproval struct {
 	Status     string    `json:"status"`
 }
 
+// RunDecision defines model for RunDecision.
+type RunDecision struct {
+	Comment *string `json:"comment,omitempty"`
+
+	// Decision approve when not set
+	Decision *RunDecisionDecision `json:"decision,omitempty"`
+}
+
+// RunDecisionDecision approve when not set
+type RunDecisionDecision string
+
 // RunError defines model for RunError.
 type RunError struct {
 	Code    string `json:"code"`
@@ -642,6 +671,9 @@ type PostResultsJSONRequestBody = ResultSubmission
 // PostResultsFormdataRequestBody defines body for PostResults for application/x-www-form-urlencoded ContentType.
 type PostResultsFormdataRequestBody = ResultSubmission
 
+// PostRunApprovalJSONRequestBody defines body for PostRunApproval for application/json ContentType.
+type PostRunApprovalJSONRequestBody = RunDecision
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
@@ -686,7 +718,7 @@ type ServerInterface interface {
 	// GetRun Read a run and, once a dry run has chosen, its preview
 	// (GET /runs/{id})
 	GetRun(w http.ResponseWriter, r *http.Request, id string)
-	// PostRunApproval Approve a live run that waits for approval and start it; only a person may approve
+	// PostRunApproval Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
 	// (POST /runs/{id}/approve)
 	PostRunApproval(w http.ResponseWriter, r *http.Request, id string)
 }
@@ -2244,7 +2276,8 @@ func (response GetRun404JSONResponse) VisitGetRunResponse(w http.ResponseWriter)
 }
 
 type PostRunApprovalRequestObject struct {
-	Id string `json:"id"`
+	Id   string `json:"id"`
+	Body *PostRunApprovalJSONRequestBody
 }
 
 type PostRunApprovalResponseObject interface {
@@ -2261,6 +2294,20 @@ func (response PostRunApproval200JSONResponse) VisitPostRunApprovalResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostRunApproval400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PostRunApproval400JSONResponse) VisitPostRunApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2365,7 +2412,7 @@ type StrictServerInterface interface {
 	// GetRun Read a run and, once a dry run has chosen, its preview
 	// (GET /runs/{id})
 	GetRun(ctx context.Context, request GetRunRequestObject) (GetRunResponseObject, error)
-	// PostRunApproval Approve a live run that waits for approval and start it; only a person may approve
+	// PostRunApproval Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
 	// (POST /runs/{id}/approve)
 	PostRunApproval(ctx context.Context, request PostRunApprovalRequestObject) (PostRunApprovalResponseObject, error)
 }
@@ -2850,6 +2897,16 @@ func (sh *strictHandler) PostRunApproval(w http.ResponseWriter, r *http.Request,
 	var request PostRunApprovalRequestObject
 
 	request.Id = id
+
+	var body PostRunApprovalJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.PostRunApproval(ctx, request.(PostRunApprovalRequestObject))

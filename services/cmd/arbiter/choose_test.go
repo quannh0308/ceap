@@ -127,7 +127,7 @@ func buildDeps(t *testing.T, n int) (chooseDeps, *recordingDynamo, *fakeWriter, 
 func TestChooseProposesStoresThePreviewAndWritesNoActionItem(t *testing.T) {
 	deps, db, writer, events := buildDeps(t, 50)
 	in := chooseInput{RunID: runID, Mode: "dry_run", Glue: glueStats{ExecutionTime: 120, Workers: 2}}
-	out, err := newHandler(deps)(context.Background(), in)
+	out, err := newHandler(deps, arbitrateDeps{})(context.Background(), in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,8 +145,12 @@ func TestChooseProposesStoresThePreviewAndWritesNoActionItem(t *testing.T) {
 	if !strings.HasPrefix(key, "RUN#") || !strings.Contains(*db.updates[0].UpdateExpression, "preview") {
 		t.Fatalf("update %s: %s", key, *db.updates[0].UpdateExpression)
 	}
-	detail := events.sent[1].(actionsChosen)
-	if events.sent[0] != "ActionsChosen" || detail.ProgramID != "catalog-fill" || detail.Proposed["ask"] != 50 {
+	found := events.sent[1].(gapsFound)
+	if events.sent[0] != "GapsFound" || found.Gaps != 61 || found.NotEligible["exclude:discontinued"] != 11 {
+		t.Fatalf("event %v", events.sent)
+	}
+	detail := events.sent[3].(actionsChosen)
+	if events.sent[2] != "ActionsChosen" || detail.ProgramID != "catalog-fill" || detail.Proposed["ask"] != 50 {
 		t.Fatalf("event %v", events.sent)
 	}
 }

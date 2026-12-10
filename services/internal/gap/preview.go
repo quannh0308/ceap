@@ -48,13 +48,14 @@ type Publisher interface {
 }
 
 type Deps struct {
-	Programs program.Store
-	Datasets DatasetVersions
-	Runs     store.RunStore
-	Starter  Starter
-	Events   Publisher
-	NewID    func() string
-	Now      func() time.Time
+	Programs  program.Store
+	Datasets  DatasetVersions
+	Runs      store.RunStore
+	Starter   Starter
+	Events    Publisher
+	Executors ExecutorConfigs
+	NewID     func() string
+	Now       func() time.Time
 }
 
 type PreviewRequest struct {

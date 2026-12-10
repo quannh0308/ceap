@@ -156,6 +156,24 @@ func (e RunStatus) Valid() bool {
 	}
 }
 
+// Defines values for RunDecisionDecision.
+const (
+	Approve RunDecisionDecision = "approve"
+	Reject  RunDecisionDecision = "reject"
+)
+
+// Valid indicates whether the value is a known member of the RunDecisionDecision enum.
+func (e RunDecisionDecision) Valid() bool {
+	switch e {
+	case Approve:
+		return true
+	case Reject:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SchemaStatus.
 const (
 	CONFIRMED  SchemaStatus = "CONFIRMED"
@@ -523,6 +541,17 @@ type RunApproval struct {
 	Status     string    `json:"status"`
 }
 
+// RunDecision defines model for RunDecision.
+type RunDecision struct {
+	Comment *string `json:"comment,omitempty"`
+
+	// Decision approve when not set
+	Decision *RunDecisionDecision `json:"decision,omitempty"`
+}
+
+// RunDecisionDecision approve when not set
+type RunDecisionDecision string
+
 // RunError defines model for RunError.
 type RunError struct {
 	Code    string `json:"code"`
@@ -638,6 +667,9 @@ type PostResultsJSONRequestBody = ResultSubmission
 
 // PostResultsFormdataRequestBody defines body for PostResults for application/x-www-form-urlencoded ContentType.
 type PostResultsFormdataRequestBody = ResultSubmission
+
+// PostRunApprovalJSONRequestBody defines body for PostRunApproval for application/json ContentType.
+type PostRunApprovalJSONRequestBody = RunDecision
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -862,10 +894,19 @@ type ClientInterface interface {
 	// Corresponds with GET /runs/{id} (the `GetRun` operationId).
 	GetRun(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostRunApproval Approve a live run that waits for approval and start it; only a person may approve
+	// PostRunApprovalWithBody Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
+	//
+	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
-	PostRunApproval(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	PostRunApprovalWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostRunApproval Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
+	PostRunApproval(ctx context.Context, id string, body PostRunApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
@@ -1247,11 +1288,30 @@ func (c *Client) GetRun(ctx context.Context, id string, reqEditors ...RequestEdi
 	return c.Client.Do(req)
 }
 
-// PostRunApproval Approve a live run that waits for approval and start it; only a person may approve
+// PostRunApprovalWithBody Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
+//
+// Takes any type of body and a specified content type.
 //
 // Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
-func (c *Client) PostRunApproval(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPostRunApprovalRequest(c.Server, id)
+func (c *Client) PostRunApprovalWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostRunApprovalRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostRunApproval Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
+func (c *Client) PostRunApproval(ctx context.Context, id string, body PostRunApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostRunApprovalRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1861,8 +1921,19 @@ func NewGetRunRequest(server string, id string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewPostRunApprovalRequest constructs an http.Request for the PostRunApproval method
-func NewPostRunApprovalRequest(server string, id string) (*http.Request, error) {
+// NewPostRunApprovalRequest calls the generic PostRunApproval builder with application/json body
+func NewPostRunApprovalRequest(server string, id string, body PostRunApprovalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostRunApprovalRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPostRunApprovalRequestWithBody constructs an http.Request for the PostRunApproval method, with any body, and a specified content type
+func NewPostRunApprovalRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -1887,10 +1958,12 @@ func NewPostRunApprovalRequest(server string, id string) (*http.Request, error) 
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -2100,12 +2173,19 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /runs/{id} (the `GetRun` operationId).
 	GetRunWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetRunResponse, error)
 
-	// PostRunApprovalWithResponse Approve a live run that waits for approval and start it; only a person may approve
+	// PostRunApprovalWithBodyWithResponse Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
 	//
-	// Returns a wrapper object for the known response body format(s).
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
-	PostRunApprovalWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*PostRunApprovalResponse, error)
+	PostRunApprovalWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostRunApprovalResponse, error)
+
+	// PostRunApprovalWithResponse Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
+	PostRunApprovalWithResponse(ctx context.Context, id string, body PostRunApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*PostRunApprovalResponse, error)
 }
 
 type GetAnswerPageResponse struct {
@@ -3037,6 +3117,8 @@ type PostRunApprovalResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RunApproval
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -3050,6 +3132,11 @@ type PostRunApprovalResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r PostRunApprovalResponse) GetJSON200() *RunApproval {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostRunApprovalResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -3400,13 +3487,26 @@ func (c *ClientWithResponses) GetRunWithResponse(ctx context.Context, id string,
 	return ParseGetRunResponse(rsp)
 }
 
-// PostRunApprovalWithResponse Approve a live run that waits for approval and start it; only a person may approve
+// PostRunApprovalWithBodyWithResponse Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
 //
-// Returns a wrapper object for the known response body format(s).
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
-func (c *ClientWithResponses) PostRunApprovalWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*PostRunApprovalResponse, error) {
-	rsp, err := c.PostRunApproval(ctx, id, reqEditors...)
+func (c *ClientWithResponses) PostRunApprovalWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostRunApprovalResponse, error) {
+	rsp, err := c.PostRunApprovalWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostRunApprovalResponse(rsp)
+}
+
+// PostRunApprovalWithResponse Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
+func (c *ClientWithResponses) PostRunApprovalWithResponse(ctx context.Context, id string, body PostRunApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*PostRunApprovalResponse, error) {
+	rsp, err := c.PostRunApproval(ctx, id, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -4147,6 +4247,13 @@ func ParsePostRunApprovalResponse(rsp *http.Response) (*PostRunApprovalResponse,
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

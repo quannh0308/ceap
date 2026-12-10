@@ -21,19 +21,38 @@ replaces "first that applies" with "highest EV" when `choose` is
 Milestone 6 also adds live runs and approval; whichever of 6 and 7 lands
 first builds both routes. This milestone adds approvers and `reject`.
 
+Milestone 6 landed first, so the approval gate is its gate: a live run of a
+program version with no approved run is stored `awaiting_approval` and its
+workflow starts only when a person approves it. There is no
+`waitForTaskToken` state, so no second approval mechanism exists. A reject
+moves the run `awaiting_approval -> rejected` under a condition, sets
+`finishedAt`, emits `RunCompleted` with status `rejected` and starts nothing.
+When the ask config lists approvers, the caller's `sub` must be one of
+theirs.
+
+The live branch of the state machine is `Arbitrate` (the arbiter Lambda
+with `step: arbitrate`) and then a `Map` named `Execute` over the kinds with
+an executor (`auto_fill`, `ask`), one executor call per kind. The task
+timeouts are gap job 1,500 s, `Choose` 240 s, `Arbitrate` 240 s and one
+executor call 240 s, so the run timeout is 2,400 s. `Arbitrate` reads
+`runs/<runId>/proposals/ask.jsonl`, resolves each person through the contact
+source, hashes the address into the person key (HMAC with the answer token
+key, so the hash is the same across programs), drops opted-out people,
+reserves budgets and writes the Action items; an ask with no contact is
+stored `failed` with reason `no_contact`. `ActionsArbitrated` carries
+`allowed`, `deferred`, `optedOut` and `noContact`; `GapsFound` is emitted by
+`Choose` with the gap counts.
+
 ## Architecture
 
 ```mermaid
 flowchart LR
   CLI[ceap run] --> API[cmd/api]
-  API -->|POST /programs/id/runs| SFN[run workflow]
+  API -->|POST /programs/id/runs, once approved| SFN[run workflow]
   SFN --> GJ[Glue ceap_jobs.gaps]
   GJ --> GT[(gaps)]
   SFN --> CH[cmd/arbiter choose]
-  CH --> AP{approval needed}
-  AP -->|task token| WAIT[wait for POST /runs/id/approve]
-  AP --> AR[cmd/arbiter arbitrate]
-  WAIT --> AR
+  CH --> AR[cmd/arbiter arbitrate]
   AR --> DDB[(state table BUDGET items)]
   AR --> MAP[Map over allowed actions]
   MAP --> EX[cmd/executor ask]
@@ -299,8 +318,7 @@ the answer in `value`, `source` `person` and a null `confidence`.
   `BudgetStore` that applies the same condition with a mutex and random
   goroutine interleavings; properties 3 to 7 on generated gaps, actions,
   invocations and tokens.
-- **CDK assertions:** the state machine has the approval task with
-  `waitForTaskToken`, the Map state, the `results` Firehose stream with the
+- **CDK assertions:** the state machine has `Arbitrate` and the Map state, the `results` Firehose stream with the
   Iceberg destination, `GET /answer` and `POST /results` without the JWT authorizer,
   least-privilege SES and SNS policies, and `cdk-nag` clean.
 - **Smoke:** `make smoke STAGE=dev SCENARIO=ask` connects review request

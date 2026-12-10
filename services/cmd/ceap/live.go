@@ -18,7 +18,7 @@ const statusAwaitingApproval = "awaiting_approval"
 type liveAPI interface {
 	previewAPI
 	StartRun(ctx context.Context, id string, req gen.PreviewRequest) (gen.RunAccepted, error)
-	ApproveRun(ctx context.Context, runID string) (gen.RunApproval, error)
+	ApproveRun(ctx context.Context, runID, decision string) (gen.RunApproval, error)
 }
 
 func openAPI(ctx context.Context, stage string) (*client.API, error) {
@@ -66,7 +66,7 @@ func startLiveRun(ctx context.Context, api liveAPI, id, day string, sleep func(c
 }
 
 func approveLiveRun(ctx context.Context, api liveAPI, runID string, sleep func(context.Context, time.Duration) error, stdout, stderr io.Writer) int {
-	approved, err := api.ApproveRun(ctx, runID)
+	approved, err := api.ApproveRun(ctx, runID, "approve")
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

@@ -21,6 +21,7 @@ type glueStats struct {
 type chooseInput struct {
 	RunID string    `json:"runId"`
 	Mode  string    `json:"mode"`
+	Step  string    `json:"step"`
 	Glue  glueStats `json:"glue"`
 }
 
@@ -80,7 +81,7 @@ type actionsChosen struct {
 }
 
 func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (chooseOutput, error) {
-	run, spec, rows, err := loadRun(ctx, deps, in)
+	run, spec, rows, err := loadRun(ctx, deps.runs, deps.programs, in)
 	if err != nil {
 		return chooseOutput{}, err
 	}
@@ -102,6 +103,9 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 	if err := writeProposals(ctx, deps, run, input.Proposals); err != nil {
 		return chooseOutput{}, err
 	}
+	if err := publishGapsFound(ctx, deps.events, run, input.Counts); err != nil {
+		return chooseOutput{}, err
+	}
 	preview := chooser.SummarizePreview(input)
 	if err := deps.runs.UpdateRunStatus(ctx, run.RunID, store.StatusRunning, &preview, "", ""); err != nil {
 		return chooseOutput{}, fmt.Errorf("store the preview of run %s: %w", run.RunID, err)
@@ -111,6 +115,19 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 		return chooseOutput{}, err
 	}
 	return chooseOutput{RunID: run.RunID, Mode: run.Mode, Proposed: preview.Proposed}, nil
+}
+
+type gapsFound struct {
+	RunID       string         `json:"runId"`
+	ProgramID   string         `json:"programId"`
+	Mode        string         `json:"mode"`
+	Gaps        int            `json:"gaps"`
+	Subjects    int            `json:"subjects"`
+	NotEligible map[string]int `json:"notEligible"`
+}
+
+func publishGapsFound(ctx context.Context, events publisher, run chooser.RunRef, c chooser.Counts) error {
+	return events.Publish(ctx, "GapsFound", gapsFound{run.RunID, run.ProgramID, run.Mode, c.Gaps, c.Subjects, c.NotEligible})
 }
 
 func writeProposals(ctx context.Context, deps chooseDeps, run chooser.RunRef, props []chooser.Proposal) error {
@@ -135,15 +152,15 @@ func writeProposals(ctx context.Context, deps chooseDeps, run chooser.RunRef, pr
 	return deps.writer.WriteProposals(ctx, run, skipped, deps.now())
 }
 
-func loadRun(ctx context.Context, deps chooseDeps, in chooseInput) (chooser.RunRef, program.Spec, int, error) {
+func loadRun(ctx context.Context, runs runState, programs program.Store, in chooseInput) (chooser.RunRef, program.Spec, int, error) {
 	if in.Mode != store.ModeDryRun && in.Mode != store.ModeLive {
 		return chooser.RunRef{}, program.Spec{}, 0, fmt.Errorf("run %s: mode %q is not supported", in.RunID, in.Mode)
 	}
-	r, err := deps.runs.GetRun(ctx, in.RunID)
+	r, err := runs.GetRun(ctx, in.RunID)
 	if err != nil {
 		return chooser.RunRef{}, program.Spec{}, 0, err
 	}
-	v, err := deps.programs.GetProgramVersion(ctx, r.ProgramID, r.ProgramVersion)
+	v, err := programs.GetProgramVersion(ctx, r.ProgramID, r.ProgramVersion)
 	if err != nil {
 		return chooser.RunRef{}, program.Spec{}, 0, err
 	}

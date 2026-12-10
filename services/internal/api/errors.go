@@ -56,6 +56,9 @@ func mapRunError(err error, body gen.Error) (int, gen.Error, bool) {
 	case errors.Is(err, gap.ErrApprovalRequiresPerson):
 		body.Code, body.Message = "approval_requires_person", "only a person signed in through the user pool may approve a run"
 		return http.StatusForbidden, body, true
+	case errors.Is(err, gap.ErrNotAnApprover):
+		body.Code, body.Message = "not_an_approver", "the program names approvers and the caller is not one of them"
+		return http.StatusForbidden, body, true
 	case errors.Is(err, store.ErrNotAwaitingApproval):
 		body.Code = "not_awaiting_approval"
 		return http.StatusConflict, body, true

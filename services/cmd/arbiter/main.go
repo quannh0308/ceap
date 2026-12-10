@@ -2,29 +2,72 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
 	"time"
 
 	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/athena"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	"github.com/aws/aws-sdk-go-v2/service/firehose"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 
+	"github.com/quannh0308/ceap/services/internal/arbiter"
 	"github.com/quannh0308/ceap/services/internal/bus"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
-func newHandler(deps chooseDeps) func(context.Context, chooseInput) (chooseOutput, error) {
-	return func(ctx context.Context, in chooseInput) (chooseOutput, error) {
+func newHandler(deps chooseDeps, arb arbitrateDeps) func(context.Context, chooseInput) (any, error) {
+	return func(ctx context.Context, in chooseInput) (any, error) {
+		if in.Step == StepArbitrate {
+			return arbitrateRun(ctx, arb, in)
+		}
 		return chooseActions(ctx, deps, in)
+	}
+}
+
+func readConnected(executors executorReader) func(context.Context, string) (chooser.ExecutorSet, error) {
+	return func(ctx context.Context, programID string) (chooser.ExecutorSet, error) {
+		cfg, err := executors.GetExecutorConfig(ctx, programID, ask.Kind)
+		if errors.Is(err, store.ErrExecutorNotConnected) {
+			return chooser.Connected{}, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		enabled := map[string]bool{}
+		for name, c := range cfg.Channels {
+			enabled[name] = c.Enabled
+		}
+		return chooser.Connected{AskChannels: enabled}, nil
+	}
+}
+
+func buildArbitrateDeps(ctx context.Context, awsCfg aws.Config, cfg config.Config, base chooseDeps, rows ask.QueryRunner) arbitrateDeps {
+	db := dynamodb.NewFromConfig(awsCfg)
+	secrets := &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)}
+	key, err := secrets.GetSecret(ctx, cfg.AnswerKeySecret)
+	if err != nil {
+		log.Fatalf("start arbiter: %v", err)
+	}
+	return arbitrateDeps{
+		runs: base.runs, programs: base.programs, executors: store.NewExecutors(db, cfg.TableName),
+		files:    chooser.NewProposalFiles(s3.NewFromConfig(awsCfg), cfg.ArtifactsBucket),
+		contacts: &ask.AthenaContacts{Rows: rows, Catalog: cfg.TableCatalog},
+		optOuts:  store.NewOptOuts(db, cfg.TableName), budgets: arbiter.NewDynamoBudgets(db, cfg.TableName),
+		actions: store.NewActions(db, cfg.TableName), events: base.events,
+		personKey: func(address string) string { return ask.PersonKey(key, address) },
+		now:       time.Now,
 	}
 }
 
@@ -51,8 +94,8 @@ func main() {
 		newAutofill: func() autofillEstimator {
 			return autofill.NewEstimator(gaps, profiles, cfg.TableCatalog)
 		},
-		executors: func(context.Context, string) (chooser.ExecutorSet, error) { return chooser.Connected{}, nil },
+		executors: readConnected(store.NewExecutors(db, cfg.TableName)),
 		now:       time.Now,
 	}
-	lambda.Start(newHandler(deps))
+	lambda.Start(newHandler(deps, buildArbitrateDeps(ctx, awsCfg, cfg, deps, gaps)))
 }

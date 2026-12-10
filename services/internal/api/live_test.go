@@ -74,6 +74,27 @@ func TestPostRunApprovalErrors(t *testing.T) {
 	}
 }
 
+func TestPostRunApprovalRejectsAndChecksApprovers(t *testing.T) {
+	waiting := store.Run{RunID: testRunID, ProgramID: "catalog-fill", Mode: store.ModeLive, Status: store.StatusAwaitingApproval}
+	runs := &memRuns{runs: map[string]store.Run{testRunID: waiting}}
+	deps := personDeps(runs, &recordingStarter{}, "sub-bob")
+	deps.Ask.Configs = &memExecutors{stored: map[string]store.ExecutorConfig{"catalog-fill": {ApproverIDs: []string{"sub-mia"}}}}
+	code, body := serve(t, deps, http.MethodPost, "/runs/"+testRunID+"/approve", `{"decision":"approve"}`)
+	if code != http.StatusForbidden || body["code"] != "not_an_approver" {
+		t.Fatalf("status %d body %v", code, body)
+	}
+	deps.Person = func(context.Context) string { return "sub-mia" }
+	code, body = serve(t, deps, http.MethodPost, "/runs/"+testRunID+"/approve", `{"decision":"reject","comment":"wrong template"}`)
+	want := map[string]any{"runId": testRunID, "status": "rejected", "approvedBy": "sub-mia", "approvedAt": "2026-12-10T10:00:00Z"}
+	if diff := cmp.Diff(want, body); code != http.StatusOK || diff != "" {
+		t.Fatalf("status %d (-want +got):\n%s", code, diff)
+	}
+	code, body = serve(t, deps, http.MethodPost, "/runs/"+testRunID+"/approve", `{"decision":"maybe"}`)
+	if code != http.StatusBadRequest {
+		t.Fatalf("status %d body %v", code, body)
+	}
+}
+
 func TestPickPerson(t *testing.T) {
 	cases := []struct {
 		name   string
