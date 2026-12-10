@@ -7,7 +7,7 @@ __pycache__/
 .coverage
 coverage.xml
 node_modules/
-cdk.out/
+cdk.out*/
 infra/stages/*.json
 !infra/stages/example.json
 services/build/
