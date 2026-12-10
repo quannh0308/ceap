@@ -32,6 +32,24 @@ type Channel struct {
 	Body      string    `dynamodbav:"body,omitempty"`
 }
 
+type FixConfig struct {
+	Job     string `dynamodbav:"job"`
+	Enabled bool   `dynamodbav:"enabled"`
+	Reason  string `dynamodbav:"reason"`
+}
+
+type RouteConfig struct {
+	Mode         string   `dynamodbav:"mode"`
+	URL          string   `dynamodbav:"url,omitempty"`
+	ServerName   string   `dynamodbav:"serverName,omitempty"`
+	ServerURL    string   `dynamodbav:"serverUrl,omitempty"`
+	SecretArn    string   `dynamodbav:"secretArn,omitempty"`
+	AllowedTools []string `dynamodbav:"allowedTools,omitempty"`
+	Enabled      bool     `dynamodbav:"enabled"`
+	Reason       string   `dynamodbav:"reason"`
+	Tools        int      `dynamodbav:"tools"`
+}
+
 type Replay struct {
 	Enabled       bool    `dynamodbav:"enabled" json:"enabled"`
 	OrganicFactor float64 `dynamodbav:"organicFactor" json:"organicFactor"`
@@ -45,6 +63,8 @@ type ExecutorConfig struct {
 	Approvers   []string
 	ApproverIDs []string
 	UpdatedAt   time.Time
+	Fix         *FixConfig
+	Route       *RouteConfig
 }
 
 type executorItem struct {
@@ -55,6 +75,8 @@ type executorItem struct {
 	ApproverIDs []string           `dynamodbav:"approverIds"`
 	UpdatedAt   string             `dynamodbav:"updatedAt"`
 	Replay      *Replay            `dynamodbav:"replay,omitempty"`
+	Fix         *FixConfig         `dynamodbav:"fix,omitempty"`
+	Route       *RouteConfig       `dynamodbav:"route,omitempty"`
 }
 
 type Executors struct {
@@ -72,7 +94,7 @@ func (s *Executors) PutExecutorConfig(ctx context.Context, c ExecutorConfig) err
 	av, err := attributevalue.MarshalMap(executorItem{
 		PK: ProgramKey(c.ProgramID), SK: ExecutorKey(c.Kind), Channels: c.Channels, Approvers: c.Approvers,
 		ApproverIDs: c.ApproverIDs, UpdatedAt: c.UpdatedAt.UTC().Format(time.RFC3339),
-		Replay: storeReplay(c.Replay),
+		Replay: storeReplay(c.Replay), Fix: c.Fix, Route: c.Route,
 	})
 	if err != nil {
 		return fmt.Errorf("encode %s executor of %s: %w", c.Kind, c.ProgramID, err)
@@ -106,6 +128,7 @@ func (s *Executors) GetExecutorConfig(ctx context.Context, programID, kind strin
 	}
 	cfg := ExecutorConfig{
 		ProgramID: programID, Kind: kind, Channels: item.Channels, Approvers: item.Approvers, ApproverIDs: item.ApproverIDs, UpdatedAt: at,
+		Fix: item.Fix, Route: item.Route,
 	}
 	if item.Replay != nil {
 		cfg.Replay = *item.Replay

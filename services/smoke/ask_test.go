@@ -83,7 +83,7 @@ func connectEmail(ctx context.Context, t *testing.T, api *client.API, programID,
 		Contacts: &gen.ContactSource{Dataset: contactsID, Key: "order_id", Address: "email"},
 		Subject:  readTemplate(t, "email-subject.txt"), Body: readTemplate(t, "email-body.txt"),
 	}
-	cfg, err := api.ConnectAsk(ctx, programID, gen.ExecutorConfigRequest{Ask: gen.AskConfigRequest{Channels: gen.AskChannelsRequest{Email: &email}}})
+	cfg, err := api.ConnectAsk(ctx, programID, gen.ExecutorConfigRequest{Ask: &gen.AskConfigRequest{Channels: gen.AskChannelsRequest{Email: &email}}})
 	if err != nil || !cfg.Ask.Channels["email"].Enabled {
 		t.Fatalf("config = %+v, err %v", cfg, err)
 	}
