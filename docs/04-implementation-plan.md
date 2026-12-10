@@ -34,7 +34,7 @@ agents, models, Hold, Fix and Route, and the full GUI. Total effort: about
 | 2 | Bring your data | upload a file and see it as a profiled table | 2-3 | 1 |
 | 3 | Understand the data | confirm keys, time and PII columns, with LLM help | 2 | 2 |
 | 4 | Describe a goal | write or draft a program spec and have it validated | 2 | 3 |
-| 5 | See the gaps | run a dry run and see the gaps and proposed actions | 3 | 4 |
+| 5 | See the gaps | run a dry run from the CLI or API and see the gaps and proposed actions | 3 | 4 |
 | 6 | Fill gaps automatically | fill gaps from existing data, with a measured accuracy | 2-3 | 5 |
 | 7 | Ask the right person | send asks within budgets and capture the answers | 3-4 | 5 |
 | 8 | Prove it worked | read a holdout readout per program | 2-3 | 6, 7 |
