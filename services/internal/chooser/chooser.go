@@ -11,16 +11,18 @@ import (
 )
 
 const (
-	MaxEligibleGaps = 100_000
-	KindNone        = "none"
-	NoteNoExecutor  = "executor_missing"
-	ReasonNoApply   = "does_not_apply"
-	ReasonNotWorth  = "not_worth_cost"
-	ReasonLower     = "lower_value"
-	ReasonNoChannel = "channel_not_connected"
-	kindAsk         = "ask"
-	kindAutoFill    = "auto_fill"
-	valueOfSuccess  = 1.0
+	MaxEligibleGaps  = 100_000
+	KindNone         = "none"
+	NoteNoExecutor   = "executor_missing"
+	ReasonNoApply    = "does_not_apply"
+	ReasonBelowScore = "score_below_threshold"
+	ReasonNotWorth   = "not_worth_cost"
+	ReasonLower      = "lower_value"
+	ReasonNoChannel  = "channel_not_connected"
+	kindAsk          = "ask"
+	kindAutoFill     = "auto_fill"
+	kindHold         = "hold"
+	valueOfSuccess   = 1.0
 )
 
 var (
@@ -64,7 +66,7 @@ func (c Connected) CheckEnabled(a program.Action) (ok bool, reason string) {
 	switch {
 	case !program.HasExecutor(a.Kind):
 		return false, NoteNoExecutor
-	case a.Kind == kindAutoFill, a.Kind == kindAsk && c.AskChannels[a.Channel]:
+	case a.Kind == kindAutoFill, a.Kind == kindHold, a.Kind == kindAsk && c.AskChannels[a.Channel]:
 		return true, ""
 	}
 	return false, ReasonNoChannel
@@ -94,7 +96,7 @@ type Proposal struct {
 
 func successChance(g Gap, a program.Action, est Estimate, estimated bool) float64 {
 	switch {
-	case g.Score != nil && a.Kind == kindAsk:
+	case g.Score != nil && (a.Kind == kindAsk || a.Kind == kindHold):
 		return *g.Score
 	case estimated:
 		return est.Confidence
@@ -113,6 +115,10 @@ func buildOption(g Gap, a program.Action, est Estimate, estimated bool, enabled 
 		opt.Reason = reason
 		return opt
 	}
+	if a.Kind == kindHold && !scoreReaches(g, a) {
+		opt.Reason = ReasonBelowScore
+		return opt
+	}
 	if estimated && !est.Applies {
 		opt.Reason = est.Note
 		if opt.Reason == "" {
@@ -123,6 +129,10 @@ func buildOption(g Gap, a program.Action, est Estimate, estimated bool, enabled 
 	opt.PSuccess, opt.EV = expectedValue(g, a, est, estimated)
 	opt.Available = true
 	return opt
+}
+
+func scoreReaches(g Gap, a program.Action) bool {
+	return g.Score != nil && a.MinScore != nil && *g.Score >= *a.MinScore
 }
 
 func ChooseAction(options []Option) Choice {

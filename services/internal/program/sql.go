@@ -10,13 +10,14 @@ import (
 const (
 	DatasetPlaceholder = "dataset"
 	RunDayPlaceholder  = "run_day"
+	OnlinePlaceholder  = "online_decisions"
 	IdentifierRule     = "^[a-z_][a-z0-9_]{0,62}$"
 )
 
 var (
 	BannedSQLKeywords  = []string{"INSERT", "UPDATE", "DELETE", "MERGE", "CREATE", "DROP", "ALTER"}
 	identifierPattern  = regexp.MustCompile(IdentifierRule)
-	knownPlaceholders  = []string{DatasetPlaceholder, RunDayPlaceholder}
+	knownPlaceholders  = []string{DatasetPlaceholder, RunDayPlaceholder, OnlinePlaceholder}
 	statementKeywords  = []string{"SELECT", "WITH"}
 	placeholderPattern = regexp.MustCompile(`^\{\{([a-z_]+)\}\}`)
 )

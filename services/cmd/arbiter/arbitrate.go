@@ -68,14 +68,17 @@ func arbitrateRun(ctx context.Context, deps arbitrateDeps, in chooseInput) (arbi
 		return arbitrateOutput{}, err
 	}
 	out := arbitrateOutput{RunID: ref.RunID, Mode: ref.Mode}
+	run, err := deps.runs.GetRun(ctx, ref.RunID)
+	if err != nil {
+		return out, err
+	}
+	if out, err = arbitrateHolds(ctx, deps, run, spec, out); err != nil {
+		return out, err
+	}
 	cfg, err := deps.executors.GetExecutorConfig(ctx, ref.ProgramID, ask.Kind)
 	if errors.Is(err, store.ErrExecutorNotConnected) {
 		return out, publishArbitrated(ctx, deps.events, ref, out)
 	}
-	if err != nil {
-		return out, err
-	}
-	run, err := deps.runs.GetRun(ctx, ref.RunID)
 	if err != nil {
 		return out, err
 	}

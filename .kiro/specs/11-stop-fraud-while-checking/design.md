@@ -74,8 +74,10 @@ func buildFraudFeatures(p gen.Payment) map[string]float64
 shared `api.NewHandler` with only `Deps.Checker` set, and `cmd/api`
 answers the route with 404. The ensemble file is
 `models/<name>/<version>/trees.json` in the artifacts bucket. The online
-subject and the holdout key is the request `transactionId`, assigned with
-`chooser.AssignArm` like the batch path. "Approved" means the program has
+subject and the holdout key is the payment key
+`<step>-<nameOrig>-<amount in cents>`, the same key `gaps.sql` and
+`features.sql` build, assigned with `chooser.AssignArm` like the batch
+path. The request `transactionId` is kept in the action `Value`. "Approved" means the program has
 a live run with `approvedBy` (`store.Runs.HasApprovedRun`).
 After a hold is placed, the scorer writes an `ask` action `<holdId>-ask`
 to the account holder (`nameOrig`) on the program's ask channel and
@@ -147,9 +149,15 @@ conditional write on the Result item makes a second result return 409.
 ### `jobs/src/ceap_jobs/score` and `programs/fraud-check`
 
 `score_gaps` from milestone 10 runs for `fraud-check`. `gaps.sql` builds
-`transaction_id` as a SHA-256 of `step`, the origin account and `amount`,
-because PaySim has no id column. It selects payments of the day with
-`score >= :min_score` and no online decision.
+the payment key `<step>-<name_orig>-<amount in cents>`, because PaySim has
+no id column, and the scorer builds the same key online. It selects the
+TRANSFER and CASH_OUT payments of the day whose key has no online decision:
+the gaps job renders `{{online_decisions}}` as a view of the `actions`
+subjects of `online-*` runs. Scores attach after the gap SQL runs, so the
+`score >= min_score` filter is the chooser's: a `hold` option is available
+only when the gap score reaches the action's `min_score`. `hold` is a kind
+with an executor; the arbiter reserves batch holds on the hold budget and
+the run workflow executes kind `hold`.
 
 ```yaml
 program: fraud-check

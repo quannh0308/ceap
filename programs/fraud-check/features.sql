@@ -1,5 +1,5 @@
 SELECT
-  sha2(concat_ws('|', CAST(step AS STRING), name_orig, CAST(amount AS STRING)), 256) AS subject,
+  concat_ws('-', CAST(step AS STRING), name_orig, CAST(CAST(round(amount * 100) AS BIGINT) AS STRING)) AS subject,
   timestamp '2026-01-01 00:00:00' + make_interval(0, 0, 0, 0, CAST(step AS INT), 0, 0) AS event_time,
   CAST(amount AS DOUBLE) AS avg_amount,
   CAST(oldbalance_org AS DOUBLE) AS avg_old_balance_orig,

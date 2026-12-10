@@ -133,14 +133,23 @@ func newTestChecker(t *testing.T) (*Checker, *fakeState) {
 }
 
 func fraudPayment(id string) gen.Payment {
-	return gen.Payment{TransactionId: id, NameOrig: "C-55120", Type: gen.TRANSFER, Amount: 181000, OldbalanceOrg: 181000, Step: 1}
+	step := 1
+	_, _ = fmt.Sscanf(id, "T-%d", &step)
+	return gen.Payment{TransactionId: id, NameOrig: "C-55120", Type: gen.TRANSFER, Amount: 181000, OldbalanceOrg: 181000, Step: step}
 }
 
 func findSubject(arm chooser.Arm) string {
 	for i := 0; ; i++ {
-		id := fmt.Sprintf("T-%06d", i)
-		if chooser.AssignArm("fraud-check", id, 0.05) == arm {
+		id := fmt.Sprintf("T-%d", i)
+		if chooser.AssignArm("fraud-check", buildPaymentKey(fraudPayment(id)), 0.05) == arm {
 			return id
 		}
+	}
+}
+
+func TestBuildPaymentKeyMatchesTheBatchSubject(t *testing.T) {
+	p := gen.Payment{Step: 7, NameOrig: "C-9", Amount: 181000.105}
+	if got := buildPaymentKey(p); got != "7-C-9-18100011" {
+		t.Fatalf("key %q", got)
 	}
 }

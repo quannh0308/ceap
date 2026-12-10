@@ -66,11 +66,11 @@ and the loss readout. Each task is one commit with its tests.
 
 - [x] 8. Checkpoint: make check green
 
-- [ ] 9. Add the batch path
-  - [ ] 9.1 Run `score_gaps` for `fraud-check` and skip payments with an
+- [x] 9. Add the batch path
+  - [x] 9.1 Run `score_gaps` for `fraud-check` and skip payments with an
     online decision
-  - [ ] 9.2 Send batch holds through arbitration and execution
-  - [ ] 9.3 Unit tests on the PaySim fixture with `local[2]` Spark
+  - [x] 9.2 Send batch holds through arbitration and execution
+  - [x] 9.3 Unit tests on the PaySim fixture with `local[2]` Spark
   - _Requirements: 6.1, 6.2, 6.3_
 
 - [ ] 10. Add loss and friction to the readout

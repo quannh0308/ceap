@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
@@ -82,7 +83,7 @@ func (c *Checker) CheckPayment(ctx context.Context, programID string, p gen.Paym
 	if score < *plan.action.MinScore {
 		return d, nil
 	}
-	if chooser.AssignArm(programID, p.TransactionId, plan.spec.Holdout) == chooser.ArmHoldout {
+	if chooser.AssignArm(programID, buildPaymentKey(p), plan.spec.Holdout) == chooser.ArmHoldout {
 		d.Reason = ReasonHoldout
 		return d, c.recordHeldOut(ctx, plan, p, score)
 	}
@@ -124,7 +125,7 @@ func (c *Checker) buildAction(plan checkPlan, p gen.Payment, score float64, stat
 	now := c.Now().UTC()
 	return store.Action{
 		RunID: onlineRunPrefix + arbiter.UTCDay(now), ActionID: c.NewID(), ProgramID: plan.spec.Program,
-		GapID: p.TransactionId, Subject: p.TransactionId, Field: fieldFraudDecision, Kind: hold.Kind,
+		GapID: buildPaymentKey(p), Subject: buildPaymentKey(p), Value: p.TransactionId, Field: fieldFraudDecision, Kind: hold.Kind,
 		Status: status, Source: "scorer", PersonKey: p.NameOrig, Confidence: score, PSuccess: score,
 	}
 }
@@ -154,6 +155,10 @@ func (c *Checker) placeHold(ctx context.Context, plan checkPlan, p gen.Payment, 
 	id := a.ActionID
 	d.Decision, d.ActionId, d.Reason = gen.Hold, &id, ReasonAbove
 	return d, nil
+}
+
+func buildPaymentKey(p gen.Payment) string {
+	return fmt.Sprintf("%d-%s-%d", p.Step, p.NameOrig, int64(math.Round(p.Amount*100)))
 }
 
 func buildFraudFeatures(p gen.Payment) map[string]float64 {

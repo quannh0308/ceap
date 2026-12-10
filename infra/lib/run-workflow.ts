@@ -14,7 +14,7 @@ export const RUN_TIMEOUT_SECONDS = 2400;
 export const CHOOSE_TIMEOUT_SECONDS = 240;
 export const ARBITRATE_TIMEOUT_SECONDS = 240;
 export const EXECUTE_TIMEOUT_SECONDS = 240;
-export const EXECUTE_KINDS = ['auto_fill', 'ask'];
+export const EXECUTE_KINDS = ['auto_fill', 'ask', 'hold'];
 export const RUN_ERROR_CODES = [
   'bad_gap_output',
   'gap_sql_error',
