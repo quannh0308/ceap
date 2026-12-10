@@ -9,13 +9,13 @@ commit with its tests.
 
 ## Tasks
 
-- [ ] 1. Add the taxi fixture and load job
-  - [ ] 1.1 Add `generate_taxi_trips` to `ceap_jobs.data` with one missing
+- [x] 1. Add the taxi fixture and load job
+  - [x] 1.1 Add `generate_taxi_trips` to `ceap_jobs.data` with one missing
     and one short day, and commit the fixture
-  - [ ] 1.2 Add `load_taxi_partition` to `ceap_jobs.ingest` with an Iceberg
+  - [x] 1.2 Add `load_taxi_partition` to `ceap_jobs.ingest` with an Iceberg
     partition overwrite
-  - [ ] 1.3 Unit tests with `local[2]` Spark
-  - [ ] 1.4 `hypothesis` property test: a double load equals a single load
+  - [x] 1.3 Unit tests with `local[2]` Spark
+  - [x] 1.4 `hypothesis` property test: a double load equals a single load
   - _Requirements: 3.3, 8.3_
 
 - [ ] 2. Find broken partitions
