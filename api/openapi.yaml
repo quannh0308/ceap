@@ -7,6 +7,58 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /tokens:
+    get:
+      operationId: listTokens
+      summary: List the approval tokens the caller granted, without secrets
+      responses:
+        "200":
+          description: The tokens
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: postTokens
+      summary: Grant an agent a scoped approval token; the secret is returned once
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenRequest"
+      responses:
+        "201":
+          description: The token with its secret, shown only in this response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenIssued"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /tokens/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteToken
+      summary: Revoke an approval token the caller granted
+      responses:
+        "204":
+          description: The token is revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /health:
     get:
       operationId: getHealth
@@ -724,6 +776,65 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    TokenRequest:
+      type: object
+      required: [programId, tools, uses, expiresInHours]
+      properties:
+        programId:
+          type: string
+        tools:
+          type: array
+          items:
+            type: string
+            enum: [start_run, approve_run]
+        uses:
+          type: integer
+          minimum: 1
+          maximum: 10
+        expiresInHours:
+          type: integer
+          minimum: 1
+          maximum: 72
+        label:
+          type: string
+          maxLength: 100
+    Token:
+      type: object
+      required: [id, programId, tools, usesLeft, expiresAt, revoked, label]
+      properties:
+        id:
+          type: string
+        programId:
+          type: string
+        tools:
+          type: array
+          items:
+            type: string
+        usesLeft:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+        revoked:
+          type: boolean
+        label:
+          type: string
+    TokenIssued:
+      allOf:
+        - $ref: "#/components/schemas/Token"
+        - type: object
+          required: [secret]
+          properties:
+            secret:
+              type: string
+    TokenList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Token"
     DatasetList:
       type: object
       required: [items]

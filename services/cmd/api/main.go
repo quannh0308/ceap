@@ -97,16 +97,16 @@ func main() {
 	db, athenaClient := dynamodb.NewFromConfig(awsCfg), athena.NewFromConfig(awsCfg)
 	datasets := store.NewDatasets(db, cfg.TableName)
 	deps := api.Deps{
-		Datasets:  datasets,
-		Presigner: dataset.NewS3Presigner(s3.NewPresignClient(s3.NewFromConfig(awsCfg)), cfg.LandingBucket),
-		Profiles:  dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
-		Sampler:   dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
-		Programs:  store.NewPrograms(db, cfg.TableName),
-		Templates: programs.Templates,
-		Drafter:   llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
-
+		Datasets:        datasets,
+		Presigner:       dataset.NewS3Presigner(s3.NewPresignClient(s3.NewFromConfig(awsCfg)), cfg.LandingBucket),
+		Profiles:        dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Sampler:         dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Programs:        store.NewPrograms(db, cfg.TableName),
+		Templates:       programs.Templates,
+		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
 		DatasetVersions: datasets,
 		Runs:            store.NewRuns(db, cfg.TableName), Catalog: store.NewCatalog(db, cfg.TableName),
+		Tokens: &api.DynamoTokens{Client: db, Table: cfg.TableName}, Approvers: api.ExecutorApprovers{Configs: store.NewExecutors(db, cfg.TableName)},
 		Starter:       gap.NewStepFunctionsStarter(sfn.NewFromConfig(awsCfg), cfg.RunMachine),
 		Events:        bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 		Ask:           buildAskDeps(awsCfg, cfg, db),

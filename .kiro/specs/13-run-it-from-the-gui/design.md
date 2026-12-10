@@ -95,7 +95,7 @@ type TokenStore interface {
     PutToken(ctx context.Context, t ApprovalToken) error
     ListTokens(ctx context.Context, granter string) ([]ApprovalToken, error)
     RevokeToken(ctx context.Context, granter, id string) error
-    UseToken(ctx context.Context, id string, hash []byte, now time.Time) (ApprovalToken, error)
+    UseToken(ctx context.Context, id string, hash []byte, scope TokenScope, now time.Time) (ApprovalToken, error)
 }
 
 func IssueToken(ctx context.Context, s TokenStore, approvers ApproverCheck, req TokenRequest, granter string, now time.Time) (ApprovalToken, string, error)
@@ -103,7 +103,9 @@ func VerifyApproval(ctx context.Context, s TokenStore, approvers ApproverCheck, 
 ```
 
 `UseToken` is one conditional update: `usesLeft > 0`, `revoked = false`,
-`expiresAt > now` and a matching hash, then `usesLeft - 1`. The secret is 32
+`expiresAt > now`, a matching hash, and the `scope` program and tool, then
+`usesLeft - 1`. Checking the scope in the same condition means a call for
+another program or tool never spends a use. The secret is 32
 random bytes from `crypto/rand`, base64url encoded. `ApproverCheck` reads
 the approvers list from the milestone 7 `EXECUTOR#ask` config at each use.
 
