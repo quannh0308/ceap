@@ -1,0 +1,83 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+
+	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/athena"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/sfn"
+	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/services/internal/api"
+	"github.com/quannh0308/ceap/services/internal/bus"
+	"github.com/quannh0308/ceap/services/internal/config"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/gap"
+	"github.com/quannh0308/ceap/services/internal/llm"
+	"github.com/quannh0308/ceap/services/internal/mcp"
+	"github.com/quannh0308/ceap/services/internal/readout"
+	"github.com/quannh0308/ceap/services/internal/store"
+)
+
+type actionDetails struct {
+	*store.Actions
+	*store.Results
+}
+
+func runLambda(ctx context.Context, log *slog.Logger) error {
+	cfg, err := config.LoadConfig(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("start mcp: %w", err)
+	}
+	awsCfg, err := awsconfig.LoadDefaultConfig(ctx)
+	if err != nil {
+		return fmt.Errorf("start mcp: %w", err)
+	}
+	srv := mcp.NewServer(api.NewServer(cfg, buildReadDeps(awsCfg, cfg)), mcp.Tools, cfg.Version, log)
+	lambda.StartWithOptions(httpadapter.NewV2(newHTTPHandler(srv)).ProxyWithContext, lambda.WithContext(ctx))
+	return nil
+}
+
+func newHTTPHandler(srv *sdk.Server) http.Handler {
+	return sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return srv },
+		&sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+}
+
+func buildReadDeps(awsCfg aws.Config, cfg config.Config) api.Deps {
+	db, athenaClient := dynamodb.NewFromConfig(awsCfg), athena.NewFromConfig(awsCfg)
+	datasets := store.NewDatasets(db, cfg.TableName)
+	runs := store.NewRuns(db, cfg.TableName)
+	return api.Deps{
+		Datasets:        datasets,
+		Profiles:        dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Sampler:         dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Programs:        store.NewPrograms(db, cfg.TableName),
+		Templates:       programs.Templates,
+		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
+		DatasetVersions: datasets,
+		Runs:            runs,
+		Starter:         gap.NewStepFunctionsStarter(sfn.NewFromConfig(awsCfg), cfg.RunMachine),
+		Events:          bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
+		Counts:          store.NewActions(db, cfg.TableName),
+		ActionDetails:   actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
+		Readouts: api.ReadoutDeps{
+			Queries: readout.NewAthenaRunner(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+			Extras: readout.ExtrasReader{
+				Runs: runs, Configs: store.NewExecutors(db, cfg.TableName),
+				Objects: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket,
+			},
+		},
+	}
+}

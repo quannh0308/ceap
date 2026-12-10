@@ -60,6 +60,7 @@ export function buildStacks(app: App): Stacks {
     userPool: foundation.userPool,
     userPoolClient: foundation.userPoolClient,
     apiCode: lambda.Code.fromAsset(fakeApiAsset()),
+    mcpCode: lambda.Code.fromAsset(fakeApiAsset()),
     proposerCode: lambda.Code.fromAsset(fakeApiAsset()),
     arbiterCode: lambda.Code.fromAsset(fakeApiAsset()),
     executorCode: lambda.Code.fromAsset(fakeApiAsset()),

@@ -104,6 +104,23 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
   ];
 }
 
+export interface McpAccessProps extends ApiAccessProps {
+  bus: events.IEventBus;
+  runMachineArn: string;
+}
+
+export function buildMcpStatements(props: McpAccessProps): iam.PolicyStatement[] {
+  return [
+    new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], resources: [props.table.tableArn] }),
+    new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi1`] }),
+    new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [props.runMachineArn] }),
+    new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
+    buildKeyStatement(props),
+    new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config)] }),
+    ...buildQueryStatements(props),
+  ];
+}
+
 export function buildModelArn(config: StageConfig): string {
   return `arn:aws:bedrock:${config.region}::foundation-model/${config.bedrockModelId}`;
 }

@@ -113,3 +113,26 @@ func TestErrorTypeOfPlainError(t *testing.T) {
 		t.Fatalf("ErrorType = %q", got)
 	}
 }
+
+func TestRefreshTokensKeepsTheRefreshToken(t *testing.T) {
+	ctx := context.Background()
+	result := makeAuthResult("id-2")
+	result.RefreshToken = nil
+	auth := &fakeAuth{initOut: &cip.InitiateAuthOutput{AuthenticationResult: result}}
+	fresh, err := RefreshTokens(ctx, auth, "client", Tokens{IDToken: "id-1", RefreshToken: "r1"})
+	if err != nil || fresh.IDToken != "id-2" || fresh.RefreshToken != "r1" || fresh.ExpiresAt.IsZero() {
+		t.Fatalf("fresh = %+v %v", fresh, err)
+	}
+	if auth.initInput.AuthFlow != types.AuthFlowTypeRefreshTokenAuth || auth.initInput.AuthParameters["REFRESH_TOKEN"] != "r1" {
+		t.Fatalf("input = %+v", auth.initInput)
+	}
+	if _, err := RefreshTokens(ctx, auth, "client", Tokens{}); !errors.Is(err, ErrNoTokens) {
+		t.Fatalf("no refresh token: %v", err)
+	}
+	if _, err := RefreshTokens(ctx, &fakeAuth{initOut: &cip.InitiateAuthOutput{}}, "client", Tokens{RefreshToken: "r1"}); !errors.Is(err, ErrNoTokens) {
+		t.Fatalf("no result: %v", err)
+	}
+	if _, err := RefreshTokens(ctx, &fakeAuth{initErr: errors.New("expired")}, "client", Tokens{RefreshToken: "r1"}); err == nil {
+		t.Fatal("expected an error")
+	}
+}

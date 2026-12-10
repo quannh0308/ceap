@@ -13,7 +13,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { AskResources, PUBLIC_ROUTES, answerKeyName } from './ask-resources';
-import { buildApiStatements, buildArbiterStatements, buildExecutorStatements, buildProposerStatements } from './api-access';
+import { buildApiStatements, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
 import { pickRemovalPolicy } from './foundation-stack';
 import { busName, stateTableName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
@@ -37,7 +37,10 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/programs/{id}/readout', apigw.HttpMethod.GET],
   ['/runs/{id}', apigw.HttpMethod.GET],
   ['/runs/{id}/approve', apigw.HttpMethod.POST],
+  ['/runs/{runId}/actions/{actionId}', apigw.HttpMethod.GET],
 ];
+
+export const MCP_THROTTLE = { ThrottlingRateLimit: 10, ThrottlingBurstLimit: 20 };
 
 export interface ControlStackProps extends StackProps {
   config: StageConfig;
@@ -45,6 +48,7 @@ export interface ControlStackProps extends StackProps {
   userPool: cognito.IUserPool;
   userPoolClient: cognito.IUserPoolClient;
   apiCode: lambda.Code;
+  mcpCode: lambda.Code;
   proposerCode: lambda.Code;
   arbiterCode: lambda.Code;
   executorCode: lambda.Code;
@@ -67,6 +71,8 @@ export class ControlStack extends Stack {
   readonly table: dynamodb.ITableV2;
   readonly bus: events.IEventBus;
   readonly api: apigw.HttpApi;
+  readonly mcp: lambda.Function;
+  private httpStage?: apigw.HttpStage;
   readonly ingest: IngestWorkflow;
   readonly proposer: lambda.Function;
   readonly arbiter: lambda.Function;
@@ -87,6 +93,8 @@ export class ControlStack extends Stack {
     this.run = new RunWorkflow(this, 'Run', runProps);
     const handler = this.createApiFunction(props);
     this.api = this.createHttpApi(props, handler);
+    this.mcp = this.createMcpFunction(props);
+    this.addMcpRoute(this.mcp);
     this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, removalPolicy });
@@ -137,23 +145,54 @@ export class ControlStack extends Stack {
       timeout: Duration.seconds(29),
       role,
       logGroup,
-      environment: {
-        CEAP_STAGE: config.stage,
-        CEAP_TABLE_NAME: this.table.tableName,
-        CEAP_BUS_NAME: this.bus.eventBusName,
-        CEAP_VERSION: props.version,
-        CEAP_LANDING_BUCKET: props.landing.bucketName,
-        CEAP_ATHENA_WORKGROUP: props.workgroup,
-        CEAP_TABLE_CATALOG: props.tableCatalog,
-        CEAP_BEDROCK_MODEL_ID: config.bedrockModelId,
-        CEAP_RUN_STATE_MACHINE: this.run.stateMachine.stateMachineArn,
-        CEAP_USER_POOL_ID: props.userPool.userPoolId,
-        CEAP_KEY_ID: props.key.keyArn,
-        CEAP_ANSWER_KEY_SECRET: answerKeyName(config),
-        CEAP_RESULTS_STREAM: props.resultsStreamName,
-        CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
-      },
+      environment: this.buildApiEnvironment(props),
     });
+  }
+
+  private buildApiEnvironment(props: ControlStackProps): Record<string, string> {
+    const { config } = props;
+    return {
+      CEAP_STAGE: config.stage,
+      CEAP_TABLE_NAME: this.table.tableName,
+      CEAP_BUS_NAME: this.bus.eventBusName,
+      CEAP_VERSION: props.version,
+      CEAP_LANDING_BUCKET: props.landing.bucketName,
+      CEAP_ATHENA_WORKGROUP: props.workgroup,
+      CEAP_TABLE_CATALOG: props.tableCatalog,
+      CEAP_BEDROCK_MODEL_ID: config.bedrockModelId,
+      CEAP_RUN_STATE_MACHINE: this.run.stateMachine.stateMachineArn,
+      CEAP_USER_POOL_ID: props.userPool.userPoolId,
+      CEAP_KEY_ID: props.key.keyArn,
+      CEAP_ANSWER_KEY_SECRET: answerKeyName(config),
+      CEAP_RESULTS_STREAM: props.resultsStreamName,
+      CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
+    };
+  }
+
+  private createMcpFunction(props: ControlStackProps): lambda.Function {
+    const name = `ceap-${props.config.stage}-mcp`;
+    const logGroup = this.createLogGroup('McpLogs', `/aws/lambda/${name}`, props.config);
+    const statements = buildMcpStatements({ ...props, table: this.table, bus: this.bus, runMachineArn: this.run.stateMachine.stateMachineArn });
+    return new lambda.Function(this, 'Mcp', {
+      functionName: name,
+      runtime: lambda.Runtime.PROVIDED_AL2023,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'bootstrap',
+      code: props.mcpCode,
+      memorySize: 512,
+      timeout: Duration.seconds(25),
+      role: this.createRole('McpRole', name, logGroup, statements),
+      logGroup,
+      environment: this.buildApiEnvironment(props),
+    });
+  }
+
+  private addMcpRoute(handler: lambda.IFunction): void {
+    const integration = new HttpLambdaIntegration('Mcp', handler);
+    const [route] = this.api.addRoutes({ path: '/mcp', methods: [apigw.HttpMethod.ANY], integration });
+    const stage = this.httpStage?.node.defaultChild as apigw.CfnStage;
+    stage.routeSettings = { 'ANY /mcp': MCP_THROTTLE };
+    stage.node.addDependency(route);
   }
 
   private createRole(id: string, name: string, logGroup: logs.ILogGroup, statements: iam.PolicyStatement[]): iam.Role {
@@ -290,7 +329,7 @@ export class ControlStack extends Stack {
       }),
     });
     const accessLogs = this.createLogGroup('AccessLogs', `/aws/apigateway/ceap-${config.stage}-api`, config);
-    new apigw.HttpStage(this, 'DefaultStage', {
+    this.httpStage = new apigw.HttpStage(this, 'DefaultStage', {
       httpApi: api,
       stageName: '$default',
       autoDeploy: true,

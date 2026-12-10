@@ -7,9 +7,24 @@ import { FoundationStack } from './foundation-stack';
 import { loadStageConfig } from './stage-config';
 
 export const DEFAULT_API_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'api');
+export const DEFAULT_MCP_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'mcp');
 export const DEFAULT_PROPOSER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'proposer');
 export const DEFAULT_ARBITER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'arbiter');
 export const DEFAULT_EXECUTOR_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'executor');
+
+function loadCode(app: App, key: string, fallback: string): lambda.Code {
+  return lambda.Code.fromAsset(app.node.tryGetContext(key) ?? fallback);
+}
+
+function loadCodes(app: App) {
+  return {
+    apiCode: loadCode(app, 'apiAsset', DEFAULT_API_ASSET),
+    mcpCode: loadCode(app, 'mcpAsset', DEFAULT_MCP_ASSET),
+    proposerCode: loadCode(app, 'proposerAsset', DEFAULT_PROPOSER_ASSET),
+    arbiterCode: loadCode(app, 'arbiterAsset', DEFAULT_ARBITER_ASSET),
+    executorCode: loadCode(app, 'executorAsset', DEFAULT_EXECUTOR_ASSET),
+  };
+}
 
 export function buildApp(app: App): App {
   const config = loadStageConfig(app);
@@ -29,10 +44,7 @@ export function buildApp(app: App): App {
     key: foundation.key,
     userPool: foundation.userPool,
     userPoolClient: foundation.userPoolClient,
-    apiCode: lambda.Code.fromAsset(app.node.tryGetContext('apiAsset') ?? DEFAULT_API_ASSET),
-    proposerCode: lambda.Code.fromAsset(app.node.tryGetContext('proposerAsset') ?? DEFAULT_PROPOSER_ASSET),
-    arbiterCode: lambda.Code.fromAsset(app.node.tryGetContext('arbiterAsset') ?? DEFAULT_ARBITER_ASSET),
-    executorCode: lambda.Code.fromAsset(app.node.tryGetContext('executorAsset') ?? DEFAULT_EXECUTOR_ASSET),
+    ...loadCodes(app),
     version: app.node.tryGetContext('version') ?? 'dev',
     landing: foundation.landing,
     artifacts: foundation.artifacts,
