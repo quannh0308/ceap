@@ -61,7 +61,7 @@ and the workflow step. Each task ships with its tests and keeps
   - [x] 7.3 CDK assertion tests and `cdk-nag`
   - _Requirements: 5.2, 7.5_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Add the auto-fill executor
   - [ ] 9.1 Add `ExecuteFills` and `FillWriter` with the second threshold
