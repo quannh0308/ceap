@@ -8,6 +8,7 @@ import { loadStageConfig } from './stage-config';
 
 export const DEFAULT_API_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'api');
 export const DEFAULT_PROPOSER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'proposer');
+export const DEFAULT_ARBITER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'arbiter');
 
 export function buildApp(app: App): App {
   const config = loadStageConfig(app);
@@ -29,11 +30,15 @@ export function buildApp(app: App): App {
     userPoolClient: foundation.userPoolClient,
     apiCode: lambda.Code.fromAsset(app.node.tryGetContext('apiAsset') ?? DEFAULT_API_ASSET),
     proposerCode: lambda.Code.fromAsset(app.node.tryGetContext('proposerAsset') ?? DEFAULT_PROPOSER_ASSET),
+    arbiterCode: lambda.Code.fromAsset(app.node.tryGetContext('arbiterAsset') ?? DEFAULT_ARBITER_ASSET),
     version: app.node.tryGetContext('version') ?? 'dev',
     landing: foundation.landing,
     artifacts: foundation.artifacts,
     ingestJobName: data.jobs.ingestJobName,
     profileJobName: data.jobs.profileJobName,
+    gapsJobName: data.jobs.gapsJobName,
+    actionsStreamName: data.lake.actionsStreamName,
+    actionsStreamArn: data.lake.actionsStreamArn,
     workgroup: data.workgroup,
     tableCatalog: data.tableCatalog,
     tableBucketArn: data.tableBucketArn,

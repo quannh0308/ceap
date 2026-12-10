@@ -15,7 +15,7 @@ interface State {
 }
 
 function readStates(): Record<string, State> {
-  const machines = control.findResources('AWS::StepFunctions::StateMachine');
+  const machines = control.findResources('AWS::StepFunctions::StateMachine', { Properties: { StateMachineName: 'ceap-test-ingest' } });
   const parts = Object.values(machines)[0].Properties.DefinitionString['Fn::Join'][1] as unknown[];
   return JSON.parse(parts.map((p) => (typeof p === 'string' ? p : 'REF')).join('')).States;
 }

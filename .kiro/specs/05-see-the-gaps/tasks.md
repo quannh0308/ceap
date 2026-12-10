@@ -59,11 +59,11 @@ its tests and keeps `make check` green.
 
 - [x] 8. Checkpoint: make check green
 
-- [ ] 9. Add the run store and the state machine
+- [x] 9. Add the run store and the state machine
   - [x] 9.1 Add `RunStore` and GSI `gsi1` in `services/internal/store`
-  - [ ] 9.2 Add state machine `ceap-<stage>-run` with `GapJob`, `Choose`,
+  - [x] 9.2 Add state machine `ceap-<stage>-run` with `GapJob`, `Choose`,
     `Complete`, `Fail` and a 1,800 second timeout
-  - [ ] 9.3 Store tests with a fake client; CDK assertion tests
+  - [x] 9.3 Store tests with a fake client; CDK assertion tests
   - _Requirements: 6.1, 6.2, 6.3_
 
 - [ ] 10. Add the routes

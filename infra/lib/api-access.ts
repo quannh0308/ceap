@@ -1,4 +1,5 @@
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as events from 'aws-cdk-lib/aws-events';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
@@ -83,6 +84,24 @@ export function buildProposerStatements(props: ApiAccessProps): iam.PolicyStatem
     }),
     buildKeyStatement(props),
     new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config)] }),
+    ...buildQueryStatements(props),
+  ];
+}
+
+export interface ArbiterAccessProps extends ApiAccessProps {
+  bus: events.IEventBus;
+  actionsStreamArn: string;
+}
+
+export function buildArbiterStatements(props: ArbiterAccessProps): iam.PolicyStatement[] {
+  return [
+    new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],
+      resources: [props.table.tableArn, `${props.table.tableArn}/index/gsi1`],
+    }),
+    buildKeyStatement(props),
+    new iam.PolicyStatement({ actions: ['firehose:PutRecordBatch'], resources: [props.actionsStreamArn] }),
+    new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
     ...buildQueryStatements(props),
   ];
 }

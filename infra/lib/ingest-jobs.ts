@@ -12,6 +12,7 @@ export const JOBS_DIR = path.join(__dirname, '..', '..', 'jobs');
 export const GLUE_VERSION = '5.0';
 export const GLUE_WORKERS = 2;
 export const GLUE_TIMEOUT_MINUTES = 30;
+export const GAPS_TIMEOUT_MINUTES = 25;
 export const UPLOADS_PREFIX = 'uploads/';
 export const SUMMARY_PREFIX = 'ingest/';
 export const TABLE_CATALOG = 's3tablescatalog';
@@ -53,10 +54,10 @@ export class IngestJobs extends Construct {
     this.ingestJobName = this.createJob(config, 'ingest', args, security).ref;
     this.profileJobName = this.createJob(config, 'profile', args, security).ref;
     const gapsArgs = { ...args, '--state_table': stateTableName(config), '--bus_name': busName(config) };
-    this.gapsJobName = this.createJob(config, 'gaps', gapsArgs, security).ref;
+    this.gapsJobName = this.createJob(config, 'gaps', gapsArgs, security, GAPS_TIMEOUT_MINUTES).ref;
   }
 
-  private createJob(config: StageConfig, name: string, args: Record<string, string>, security: string): glue.CfnJob {
+  private createJob(config: StageConfig, name: string, args: Record<string, string>, security: string, timeout = GLUE_TIMEOUT_MINUTES): glue.CfnJob {
     const script = new assets.Asset(this, `${name}Script`, { path: path.join(JOBS_DIR, 'glue', `${name}.py`) });
     script.grantRead(this.role);
     return new glue.CfnJob(this, `${name}Job`, {
@@ -66,7 +67,7 @@ export class IngestJobs extends Construct {
       command: { name: 'glueetl', pythonVersion: '3', scriptLocation: script.s3ObjectUrl },
       workerType: 'G.1X',
       numberOfWorkers: GLUE_WORKERS,
-      timeout: GLUE_TIMEOUT_MINUTES,
+      timeout,
       maxRetries: 0,
       executionProperty: { maxConcurrentRuns: 10 },
       securityConfiguration: security,

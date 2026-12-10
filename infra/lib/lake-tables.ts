@@ -65,7 +65,7 @@ export class LakeTables extends Construct {
       ['chosen_at', 'day'],
     ]);
     const stream = this.createActionsStream(props);
-    stream.addDependency(actions);
+    stream.addResourceDependency(actions);
     this.actionsStreamName = stream.ref;
     this.actionsStreamArn = stream.attrArn;
   }
@@ -91,7 +91,7 @@ export class LakeTables extends Construct {
         },
       },
     });
-    table.addDependency(props.namespace);
+    table.addResourceDependency(props.namespace);
     table.applyRemovalPolicy(pickRemovalPolicy(props.config));
     return table;
   }

@@ -17,20 +17,24 @@ interface State {
 }
 
 function readDefinition(): { States: Record<string, State>; QueryLanguage: string } {
-  const machines = control.findResources('AWS::StepFunctions::StateMachine');
+  const machines = control.findResources('AWS::StepFunctions::StateMachine', { Properties: { StateMachineName: 'ceap-test-ingest' } });
   const parts = Object.values(machines)[0].Properties.DefinitionString['Fn::Join'][1] as unknown[];
   return JSON.parse(parts.map((p) => (typeof p === 'string' ? p : 'REF')).join(''));
 }
 
 const definition = readDefinition();
 
-test.each(['ingest', 'profile', 'gaps'])('the %s Glue job runs Glue 5.0 on 2 G.1X workers for at most 30 minutes', (name) => {
+test.each([
+  ['ingest', 30],
+  ['profile', 30],
+  ['gaps', 25],
+])('the %s Glue job runs Glue 5.0 on 2 G.1X workers for at most %d minutes', (name, minutes) => {
   data.hasResourceProperties('AWS::Glue::Job', {
     Name: `ceap-test-${name}`,
     GlueVersion: '5.0',
     WorkerType: 'G.1X',
     NumberOfWorkers: 2,
-    Timeout: 30,
+    Timeout: minutes,
     MaxRetries: 0,
     SecurityConfiguration: 'ceap-test-glue',
     Command: Match.objectLike({ Name: 'glueetl', PythonVersion: '3' }),

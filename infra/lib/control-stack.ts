@@ -12,10 +12,11 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
-import { buildApiStatements, buildProposerStatements } from './api-access';
+import { buildApiStatements, buildArbiterStatements, buildProposerStatements } from './api-access';
 import { pickRemovalPolicy } from './foundation-stack';
 import { busName, stateTableName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
+import { CHOOSE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { StageConfig } from './stage-config';
 
 export const RUN_INDEX = 'gsi1';
@@ -38,11 +39,15 @@ export interface ControlStackProps extends StackProps {
   userPoolClient: cognito.IUserPoolClient;
   apiCode: lambda.Code;
   proposerCode: lambda.Code;
+  arbiterCode: lambda.Code;
   version: string;
   landing: s3.IBucket;
   artifacts: s3.IBucket;
   ingestJobName: string;
   profileJobName: string;
+  gapsJobName: string;
+  actionsStreamName: string;
+  actionsStreamArn: string;
   workgroup: string;
   tableCatalog: string;
   tableBucketArn: string;
@@ -54,11 +59,38 @@ export class ControlStack extends Stack {
   readonly api: apigw.HttpApi;
   readonly ingest: IngestWorkflow;
   readonly proposer: lambda.Function;
+  readonly arbiter: lambda.Function;
+  readonly run: RunWorkflow;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
     const { config } = props;
-    this.table = new dynamodb.TableV2(this, 'State', {
+    this.table = this.createTable(config, props.key);
+    this.bus = new events.EventBus(this, 'Bus', { eventBusName: busName(config) });
+    const handler = this.createApiFunction(props);
+    this.api = this.createHttpApi(props, handler);
+    this.proposer = this.createProposerFunction(props);
+    this.ingest = new IngestWorkflow(this, 'Ingest', {
+      ...props,
+      table: this.table,
+      proposer: this.proposer,
+      removalPolicy: pickRemovalPolicy(config),
+    });
+    this.arbiter = this.createArbiterFunction(props);
+    this.run = new RunWorkflow(this, 'Run', {
+      ...props,
+      table: this.table,
+      bus: this.bus,
+      arbiter: this.arbiter,
+      removalPolicy: pickRemovalPolicy(config),
+    });
+    new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
+    new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
+    new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });
+  }
+
+  private createTable(config: StageConfig, key: kms.IKey): dynamodb.TableV2 {
+    return new dynamodb.TableV2(this, 'State', {
       tableName: stateTableName(config),
       partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
@@ -71,22 +103,9 @@ export class ControlStack extends Stack {
       ],
       billing: dynamodb.Billing.onDemand(),
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
-      encryption: dynamodb.TableEncryptionV2.customerManagedKey(props.key),
+      encryption: dynamodb.TableEncryptionV2.customerManagedKey(key),
       removalPolicy: pickRemovalPolicy(config),
     });
-    this.bus = new events.EventBus(this, 'Bus', { eventBusName: busName(config) });
-    const handler = this.createApiFunction(props);
-    this.api = this.createHttpApi(props, handler);
-    this.proposer = this.createProposerFunction(props);
-    this.ingest = new IngestWorkflow(this, 'Ingest', {
-      ...props,
-      table: this.table,
-      proposer: this.proposer,
-      removalPolicy: pickRemovalPolicy(config),
-    });
-    new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
-    new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
-    new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });
   }
 
   private createLogGroup(id: string, name: string, config: StageConfig): logs.LogGroup {
@@ -171,6 +190,32 @@ export class ControlStack extends Stack {
         CEAP_ATHENA_WORKGROUP: props.workgroup,
         CEAP_TABLE_CATALOG: props.tableCatalog,
         CEAP_BEDROCK_MODEL_ID: config.bedrockModelId,
+      },
+    });
+  }
+
+  private createArbiterFunction(props: ControlStackProps): lambda.Function {
+    const { config } = props;
+    const name = `ceap-${config.stage}-arbiter`;
+    const logGroup = this.createLogGroup('ArbiterLogs', `/aws/lambda/${name}`, config);
+    const statements = buildArbiterStatements({ ...props, table: this.table, bus: this.bus });
+    return new lambda.Function(this, 'Arbiter', {
+      functionName: name,
+      runtime: lambda.Runtime.PROVIDED_AL2023,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'bootstrap',
+      code: props.arbiterCode,
+      memorySize: 512,
+      timeout: Duration.seconds(CHOOSE_TIMEOUT_SECONDS - 60),
+      role: this.createRole('ArbiterRole', name, logGroup, statements),
+      logGroup,
+      environment: {
+        CEAP_STAGE: config.stage,
+        CEAP_TABLE_NAME: this.table.tableName,
+        CEAP_BUS_NAME: this.bus.eventBusName,
+        CEAP_ATHENA_WORKGROUP: props.workgroup,
+        CEAP_TABLE_CATALOG: props.tableCatalog,
+        CEAP_ACTIONS_STREAM: props.actionsStreamName,
       },
     });
   }

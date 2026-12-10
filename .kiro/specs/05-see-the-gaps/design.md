@@ -204,11 +204,19 @@ the N days before it.
 
 ### State machine `ceap-<stage>-run`
 
-`GapJob` (Glue `startJobRun.sync`) then `Choose` (Lambda) then `Complete`
-(DynamoDB `UpdateItem` and EventBridge `PutEvents`). A `Catch` on every
-step goes to `Fail`, which sets `failed` and emits `RunCompleted`. The state
-machine timeout is 1,800 seconds. A `Choice` after `Choose` ends dry runs;
-live runs continue in milestones 6 and 7.
+`ReadRun` (a Pass that keeps the input as variables), then `GapJob` (Glue
+`startJobRun.sync`), then `Choose` (Lambda), then `Complete` (DynamoDB
+`UpdateItem`) and `EmitCompleted` (EventBridge `PutEvents`). A `Catch` on
+every task goes to `RecordFailure`, which sets `failed` with the error code
+and message, then `EmitFailed` sends `RunCompleted` and `RunFailed` ends the
+execution. The state machine timeout is 1,800 seconds. A state machine
+timeout skips every `Catch`, so the tasks time out first: the gaps job and
+its task at 25 minutes, `Choose` at 240 seconds (the Lambda at 180), and a
+task timeout is recorded as `timeout`. The error code is the first known
+code in the Glue or Lambda error message, otherwise `run_failed`. A
+`Choice` after `Choose` ends dry runs; other modes fail with `run_failed`
+until milestones 6 and 7 add live runs. The API starts the execution with
+`{ runId, programId, programVersion, datasetVersion, runDay, mode }`.
 
 ### CLI
 
