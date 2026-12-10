@@ -138,6 +138,7 @@ func TestLoadArbiterConfig(t *testing.T) {
 	want := Config{
 		Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", Workgroup: "ceap-dev",
 		TableCatalog: "s3tablescatalog/ceap-dev-tables", ActionsStream: "ceap-dev-actions", ArtifactsBucket: "ceap-dev-artifacts",
+		AnswerKeySecret: "ceap/dev/answer-token-key",
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("config (-want +got):\n%s", diff)
@@ -151,13 +152,15 @@ func TestLoadArbiterConfig(t *testing.T) {
 func TestLoadExecutorConfig(t *testing.T) {
 	env := makeFullEnv()
 	env["CEAP_ACTIONS_STREAM"], env["CEAP_RESULTS_STREAM"], env["CEAP_ARTIFACTS_BUCKET"] = "ceap-dev-actions", "ceap-dev-results", "ceap-dev-artifacts"
+	env["CEAP_API_URL"], env["CEAP_ASKS_CONFIG_SET"] = "https://api.example", "ceap-dev-asks"
 	got, err := LoadExecutorConfig(makeGetenv(env))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := Config{
 		Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", ArtifactsBucket: "ceap-dev-artifacts",
-		ActionsStream: "ceap-dev-actions", ResultsStream: "ceap-dev-results",
+		ActionsStream: "ceap-dev-actions", ResultsStream: "ceap-dev-results", AnswerKeySecret: "ceap/dev/answer-token-key",
+		APIURL: "https://api.example", ConfigSet: "ceap-dev-asks", Workgroup: "ceap-dev", TableCatalog: "s3tablescatalog/ceap-dev-tables",
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("config (-want +got):\n%s", diff)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/quannh0308/ceap/programs"
 	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/result"
@@ -81,10 +82,51 @@ func buildDeps(t *testing.T, props []chooser.Proposal) (executeDeps, *memWriter)
 	return executeDeps{
 		runs: fakeRuns{runID: live, "DRY": dry}, programs: fakePrograms{spec: catalogSpec(t)},
 		files: fakeFiles{props: props}, writer: w, now: func() time.Time { return time.Unix(0, 0) },
+		executors: fakeExecutors{err: store.ErrExecutorNotConnected},
 	}, w
 }
 
 func confidence(v float64) *float64 { return &v }
+
+type fakeExecutors struct {
+	cfg store.ExecutorConfig
+	err error
+}
+
+func (f fakeExecutors) GetExecutorConfig(context.Context, string, string) (store.ExecutorConfig, error) {
+	return f.cfg, f.err
+}
+
+type noActions struct{ listed int }
+
+func (n *noActions) ListRunActions(context.Context, string) ([]store.Action, error) {
+	n.listed++
+	return nil, nil
+}
+
+func (n *noActions) MoveAction(context.Context, *store.Action, string) (bool, error) {
+	return false, nil
+}
+
+func TestExecuteAsksReadsTheConfig(t *testing.T) {
+	deps, _ := buildDeps(t, nil)
+	got, err := executeKind(context.Background(), deps, executeInput{RunID: runID, Kind: "ask"})
+	if err != nil || got.(ask.Summary).Kind != "ask" {
+		t.Fatalf("not connected: %+v, %v", got, err)
+	}
+	actions := &noActions{}
+	deps.executors, deps.ask = fakeExecutors{}, ask.Deps{Actions: actions}
+	if _, err := executeKind(context.Background(), deps, executeInput{RunID: runID, Kind: "ask"}); err != nil || actions.listed != 1 {
+		t.Fatalf("connected: listed %d, err %v", actions.listed, err)
+	}
+	deps.executors = fakeExecutors{err: errors.New("boom")}
+	if _, err := executeKind(context.Background(), deps, executeInput{RunID: runID, Kind: "ask"}); err == nil {
+		t.Fatal("a failed config read must fail")
+	}
+	if _, err := executeKind(context.Background(), deps, executeInput{RunID: "DRY", Kind: "ask"}); err == nil {
+		t.Fatal("a dry run must not send asks")
+	}
+}
 
 func TestExecuteAutoFillUsesTheProgramThreshold(t *testing.T) {
 	props := []chooser.Proposal{
@@ -96,7 +138,8 @@ func TestExecuteAutoFillUsesTheProgramThreshold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Executed != 1 || got.BelowThreshold != 1 || len(w.actions) != 1 || w.actions[0].GapID != "g1" {
+	summary := got.(autofill.FillSummary)
+	if summary.Executed != 1 || summary.BelowThreshold != 1 || len(w.actions) != 1 || w.actions[0].GapID != "g1" {
 		t.Fatalf("summary %+v, actions %+v", got, w.actions)
 	}
 }
@@ -107,7 +150,7 @@ func TestExecuteErrors(t *testing.T) {
 		edit func(*executeDeps, *executeInput)
 		want error
 	}{
-		{"kind without an executor", func(_ *executeDeps, in *executeInput) { in.Kind = "ask" }, ErrNoExecutor},
+		{"kind without an executor", func(_ *executeDeps, in *executeInput) { in.Kind = "hold" }, ErrNoExecutor},
 		{"unknown run", func(_ *executeDeps, in *executeInput) { in.RunID = "nope" }, store.ErrRunNotFound},
 		{"dry run", func(_ *executeDeps, in *executeInput) { in.RunID = "DRY" }, nil},
 		{"proposals missing", func(d *executeDeps, _ *executeInput) { d.files = fakeFiles{err: chooser.ErrProposalsMissing} }, chooser.ErrProposalsMissing},

@@ -17,7 +17,7 @@ import { buildApiStatements, buildArbiterStatements, buildExecutorStatements, bu
 import { pickRemovalPolicy } from './foundation-stack';
 import { busName, stateTableName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
-import { CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
+import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { StageConfig } from './stage-config';
 
 export const RUN_INDEX = 'gsi1';
@@ -86,6 +86,7 @@ export class ControlStack extends Stack {
     this.run = new RunWorkflow(this, 'Run', runProps);
     const handler = this.createApiFunction(props);
     this.api = this.createHttpApi(props, handler);
+    this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, removalPolicy });
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
@@ -215,7 +216,7 @@ export class ControlStack extends Stack {
     const { config } = props;
     const name = `ceap-${config.stage}-arbiter`;
     const logGroup = this.createLogGroup('ArbiterLogs', `/aws/lambda/${name}`, config);
-    const statements = buildArbiterStatements({ ...props, table: this.table, bus: this.bus });
+    const statements = buildArbiterStatements({ ...props, table: this.table, bus: this.bus, answerKeyArn: this.ask.answerKey.secretArn });
     return new lambda.Function(this, 'Arbiter', {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
@@ -223,7 +224,7 @@ export class ControlStack extends Stack {
       handler: 'bootstrap',
       code: props.arbiterCode,
       memorySize: 512,
-      timeout: Duration.seconds(CHOOSE_TIMEOUT_SECONDS - 60),
+      timeout: Duration.seconds(Math.min(CHOOSE_TIMEOUT_SECONDS, ARBITRATE_TIMEOUT_SECONDS) - 60),
       role: this.createRole('ArbiterRole', name, logGroup, statements),
       logGroup,
       environment: {
@@ -234,6 +235,7 @@ export class ControlStack extends Stack {
         CEAP_TABLE_CATALOG: props.tableCatalog,
         CEAP_ACTIONS_STREAM: props.actionsStreamName,
         CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
+        CEAP_ANSWER_KEY_SECRET: answerKeyName(config),
       },
     });
   }
@@ -242,7 +244,13 @@ export class ControlStack extends Stack {
     const { config } = props;
     const name = `ceap-${config.stage}-executor`;
     const logGroup = this.createLogGroup('ExecutorLogs', `/aws/lambda/${name}`, config);
-    const statements = buildExecutorStatements({ ...props, table: this.table, bus: this.bus });
+    const statements = buildExecutorStatements({
+      ...props,
+      table: this.table,
+      bus: this.bus,
+      answerKeyArn: this.ask.answerKey.secretArn,
+      configSetName: this.ask.configSet.configurationSetName,
+    });
     return new lambda.Function(this, 'Executor', {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
@@ -260,6 +268,10 @@ export class ControlStack extends Stack {
         CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
         CEAP_ACTIONS_STREAM: props.actionsStreamName,
         CEAP_RESULTS_STREAM: props.resultsStreamName,
+        CEAP_ANSWER_KEY_SECRET: answerKeyName(config),
+        CEAP_ASKS_CONFIG_SET: this.ask.configSet.configurationSetName,
+        CEAP_ATHENA_WORKGROUP: props.workgroup,
+        CEAP_TABLE_CATALOG: props.tableCatalog,
       },
     });
   }

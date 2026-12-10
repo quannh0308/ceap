@@ -111,7 +111,7 @@ by id. Budget keys: `BUDGET#shared#person:<hash>`,
 - Run mode: `dry_run`, `live`. Run status: `running`, `awaiting_approval`,
   `rejected`, `succeeded`, `failed`.
 - Action arm: `treated`, `holdout`. Action status: `chosen`, `allowed`,
-  `deferred`, `held_out`, `executed`, `failed`.
+  `deferred`, `held_out`, `sending`, `executed`, `failed`.
 - Error body: `{ "code": "...", "message": "...", "details": [] }`.
 
 ## Iceberg tables, namespace `ceap`

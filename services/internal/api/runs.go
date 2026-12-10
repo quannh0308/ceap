@@ -12,7 +12,7 @@ import (
 func (s *Server) buildGapDeps() gap.Deps {
 	return gap.Deps{
 		Programs: s.deps.Programs, Datasets: s.deps.DatasetVersions, Runs: s.deps.Runs, Starter: s.deps.Starter,
-		Events: s.deps.Events, NewID: s.deps.NewID, Now: s.deps.Now,
+		Events: s.deps.Events, Executors: s.deps.Ask.Configs, NewID: s.deps.NewID, Now: s.deps.Now,
 	}
 }
 
@@ -36,11 +36,19 @@ func (s *Server) PostProgramRun(ctx context.Context, req gen.PostProgramRunReque
 }
 
 func (s *Server) PostRunApproval(ctx context.Context, req gen.PostRunApprovalRequestObject) (gen.PostRunApprovalResponseObject, error) {
-	r, err := gap.ApproveRun(ctx, s.buildGapDeps(), req.Id, s.deps.Person(ctx))
+	decision := gap.DecisionApprove
+	if req.Body != nil && req.Body.Decision != nil {
+		decision = string(*req.Body.Decision)
+	}
+	r, err := gap.ApproveRun(ctx, s.buildGapDeps(), req.Id, s.deps.Person(ctx), decision)
 	if err != nil {
 		return nil, err
 	}
-	return gen.PostRunApproval200JSONResponse{RunId: r.RunID, Status: r.Status, ApprovedBy: r.ApprovedBy, ApprovedAt: r.ApprovedAt.UTC()}, nil
+	by, at := r.ApprovedBy, r.ApprovedAt
+	if decision == gap.DecisionReject {
+		by, at = s.deps.Person(ctx), r.FinishedAt
+	}
+	return gen.PostRunApproval200JSONResponse{RunId: r.RunID, Status: r.Status, ApprovedBy: by, ApprovedAt: at.UTC()}, nil
 }
 
 func (s *Server) PostProgramPreview(ctx context.Context, req gen.PostProgramPreviewRequestObject) (gen.PostProgramPreviewResponseObject, error) {

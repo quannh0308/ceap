@@ -8,6 +8,9 @@ const control = Template.fromStack(buildStacks(new App()).control);
 
 interface State {
   Type: string;
+  ItemProcessor?: { StartAt: string; States: Record<string, State> };
+  Items?: unknown;
+  ItemSelector?: Record<string, string>;
   Next?: string;
   Default?: string;
   Choices?: { Next: string }[];
@@ -25,13 +28,13 @@ function readDefinition(): { States: Record<string, State>; TimeoutSeconds: numb
 const definition = readDefinition();
 const states = definition.States;
 
-test('the run state machine is JSONata with a 1,800 second timeout, logs and tracing', () => {
+test('the run state machine is JSONata with a 2,400 second timeout, logs and tracing', () => {
   control.hasResourceProperties('AWS::StepFunctions::StateMachine', {
     StateMachineName: 'ceap-test-run',
     TracingConfiguration: { Enabled: true },
     LoggingConfiguration: Match.objectLike({ Level: 'ALL' }),
   });
-  expect(definition.TimeoutSeconds).toBe(1800);
+  expect(definition.TimeoutSeconds).toBe(2400);
   expect(definition.QueryLanguage).toBe('JSONata');
 });
 
@@ -51,12 +54,17 @@ test('a dry run walks GapJob, Choose and Complete', () => {
   expect(states.UnknownMode.Next).toBe('RecordFailure');
 });
 
-test('a live run runs Execute for auto_fill after the choice on mode', () => {
-  expect(walk(1)).toEqual(['ReadRun', 'GapJob', 'Choose', 'ByMode', 'Execute', 'Complete', 'EmitCompleted', 'Done']);
-  expect(states.Execute.Arguments?.Payload).toEqual({ runId: '{% $runId %}', kind: 'auto_fill' });
+test('a live run arbitrates, then executes each kind in a Map after the choice on mode', () => {
+  expect(walk(1)).toEqual(['ReadRun', 'GapJob', 'Choose', 'ByMode', 'Arbitrate', 'Execute', 'Complete', 'EmitCompleted', 'Done']);
+  expect(states.Arbitrate.Arguments?.Payload).toEqual({ runId: '{% $runId %}', mode: '{% $mode %}', step: 'arbitrate' });
+  expect(states.Execute.Type).toBe('Map');
+  expect(states.Execute.Items).toEqual(['auto_fill', 'ask']);
+  expect(states.Execute.ItemSelector).toEqual({ runId: '{% $runId %}', kind: '{% $states.context.Map.Item.Value %}' });
+  const inner = states.Execute.ItemProcessor?.States.ExecuteKind;
+  expect(inner?.Arguments?.Payload).toEqual({ runId: '{% $states.input.runId %}', kind: '{% $states.input.kind %}' });
 });
 
-test.each(['GapJob', 'Choose', 'Execute', 'Complete', 'EmitCompleted'])('%s catches every error into RecordFailure', (name) => {
+test.each(['GapJob', 'Choose', 'Arbitrate', 'Execute', 'Complete', 'EmitCompleted'])('%s catches every error into RecordFailure', (name) => {
   expect(states[name].Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'RecordFailure' })]);
 });
 
@@ -70,11 +78,13 @@ test('a failure sets failed, emits RunCompleted and ends in Fail', () => {
 
 test('the task timeouts end before the run timeout so a slow run is recorded', () => {
   expect(states.GapJob.Arguments?.Timeout).toBe(25);
-  const total = 25 * 60 + (states.Choose.TimeoutSeconds ?? 0) + (states.Execute.TimeoutSeconds ?? 0);
-  expect(total).toBeLessThan(1800);
+  const inner = states.Execute.ItemProcessor?.States.ExecuteKind.TimeoutSeconds ?? 0;
+  expect([states.Choose.TimeoutSeconds, states.Arbitrate.TimeoutSeconds, inner]).toEqual([240, 240, 240]);
+  const total = 25 * 60 + (states.Choose.TimeoutSeconds ?? 0) + (states.Arbitrate.TimeoutSeconds ?? 0) + inner;
+  expect(total).toBeLessThan(definition.TimeoutSeconds);
 });
 
-test('the arbiter Lambda reads gaps and writes only to the actions stream', () => {
+test('the arbiter Lambda reads gaps, reserves budgets and writes only to the actions stream', () => {
   control.hasResourceProperties('AWS::Lambda::Function', {
     FunctionName: 'ceap-test-arbiter',
     Architectures: ['arm64'],
@@ -84,6 +94,7 @@ test('the arbiter Lambda reads gaps and writes only to the actions stream', () =
         CEAP_ACTIONS_STREAM: Match.anyValue(),
         CEAP_ARTIFACTS_BUCKET: Match.anyValue(),
         CEAP_TABLE_CATALOG: 's3tablescatalog/ceap-test-tables',
+        CEAP_ANSWER_KEY_SECRET: 'ceap/test/answer-token-key',
       }),
     },
   });
@@ -92,9 +103,10 @@ test('the arbiter Lambda reads gaps and writes only to the actions stream', () =
     .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
     .flatMap((p) => p.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[]);
   const actions = statements.flatMap((s) => [s.Action].flat());
-  expect(actions).toEqual(expect.arrayContaining(['firehose:PutRecordBatch', 'events:PutEvents', 'dynamodb:UpdateItem', 's3:PutObject']));
-  expect(actions).not.toContain('dynamodb:PutItem');
-  const put = statements.find((s) => s.Action === 's3:PutObject');
+  const wanted = ['firehose:PutRecordBatch', 'events:PutEvents', 'dynamodb:UpdateItem', 'dynamodb:PutItem', 'dynamodb:BatchGetItem', 's3:PutObject'];
+  expect(actions).toEqual(expect.arrayContaining([...wanted, 'secretsmanager:GetSecretValue']));
+  expect(actions).not.toContain('ses:SendEmail');
+  const put = statements.find((s) => [s.Action].flat().includes('s3:PutObject'));
   expect(JSON.stringify(put?.Resource)).toContain('/runs/*');
 });
 
@@ -134,20 +146,30 @@ test('the executor Lambda gets the streams, the bucket and the table in its envi
   control.hasResourceProperties('AWS::Lambda::Function', {
     FunctionName: 'ceap-test-executor',
     Architectures: ['arm64'],
-    Timeout: 50,
+    Timeout: 235,
     Environment: {
-      Variables: Match.objectLike({ CEAP_RESULTS_STREAM: Match.anyValue(), CEAP_ACTIONS_STREAM: Match.anyValue(), CEAP_ARTIFACTS_BUCKET: Match.anyValue() }),
+      Variables: Match.objectLike({
+        CEAP_RESULTS_STREAM: Match.anyValue(),
+        CEAP_ACTIONS_STREAM: Match.anyValue(),
+        CEAP_ARTIFACTS_BUCKET: Match.anyValue(),
+        CEAP_API_URL: Match.anyValue(),
+        CEAP_ASKS_CONFIG_SET: Match.anyValue(),
+        CEAP_ANSWER_KEY_SECRET: 'ceap/test/answer-token-key',
+      }),
     },
   });
 });
 
-test('the executor role reads the proposals prefix, writes Action items and puts to the results stream', () => {
+test('the executor role reads the proposals prefix, writes Action items, sends asks and writes only Athena results to S3', () => {
   const statements = readRoleStatements('ceap-test-executor-eu-west-1');
   const find = (action: string) => statements.find((s) => [s.Action].flat().includes(action));
   expect(JSON.stringify(find('s3:GetObject')?.Resource)).toContain('/runs/*');
-  expect([find('dynamodb:PutItem')?.Action].flat()).toEqual(['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem']);
+  expect([find('dynamodb:PutItem')?.Action].flat()).toEqual(['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem']);
+  expect(JSON.stringify(find('ses:SendEmail')?.Resource)).toContain('configuration-set/');
+  expect(JSON.stringify(find('secretsmanager:GetSecretValue')?.Resource)).toContain('secret:ceap/test/program/*');
   expect(JSON.stringify(find('firehose:PutRecordBatch')?.Resource)).toContain('ResultsStream');
   const actions = statements.flatMap((s) => [s.Action].flat());
-  expect(actions).not.toContain('s3:PutObject');
+  const puts = statements.filter((s) => [s.Action].flat().includes('s3:PutObject'));
+  expect(puts.map((s) => JSON.stringify(s.Resource)).every((r) => r.includes('/athena/*') && !r.includes('/runs/'))).toBe(true);
   expect(actions).not.toContain('dynamodb:DeleteItem');
 });

@@ -29,11 +29,11 @@ func startApprovedLiveRun(ctx context.Context, t *testing.T, api *client.API, pr
 	if _, err := api.StartRun(ctx, programID, gen.PreviewRequest{}); err == nil {
 		t.Fatal("a second live run of the same day started")
 	}
-	approved, err := api.ApproveRun(ctx, started.RunId)
+	approved, err := api.ApproveRun(ctx, started.RunId, "approve")
 	if err != nil || approved.Status != "running" || approved.ApprovedBy == "" {
 		t.Fatalf("approved = %+v, err %v", approved, err)
 	}
-	if _, err := api.ApproveRun(ctx, started.RunId); err == nil {
+	if _, err := api.ApproveRun(ctx, started.RunId, "approve"); err == nil {
 		t.Fatal("a run was approved twice")
 	}
 	return waitForPreview(ctx, t, api, started.RunId)

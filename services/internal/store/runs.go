@@ -40,6 +40,7 @@ type RunStore interface {
 	GetRun(ctx context.Context, runID string) (Run, error)
 	FindApproval(ctx context.Context, programID string, version int) (Run, bool, error)
 	ApproveRun(ctx context.Context, runID, by string, at time.Time) (Run, error)
+	RejectRun(ctx context.Context, runID, by string, at time.Time) (Run, error)
 	UpdateRunStatus(ctx context.Context, runID, status string, p *chooser.Preview, errCode, errMsg string) error
 }
 

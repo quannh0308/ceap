@@ -3,29 +3,60 @@ package main
 import (
 	"context"
 	"log"
+	"math/rand/v2"
+	"net/http"
 	"os"
 	"time"
 
 	"github.com/aws/aws-lambda-go/lambda"
+	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/athena"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	"github.com/aws/aws-sdk-go-v2/service/firehose"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2"
+	"github.com/aws/aws-sdk-go-v2/service/sns"
 
 	"github.com/quannh0308/ceap/services/internal/bus"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
-func newHandler(deps executeDeps) func(context.Context, executeInput) (autofill.FillSummary, error) {
-	return func(ctx context.Context, in executeInput) (autofill.FillSummary, error) {
+func newHandler(deps executeDeps) func(context.Context, executeInput) (any, error) {
+	return func(ctx context.Context, in executeInput) (any, error) {
 		return executeKind(ctx, deps, in)
 	}
 }
+
+func buildAskDeps(ctx context.Context, awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, writer *autofill.Writer) ask.Deps {
+	secrets := &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)}
+	key, err := secrets.GetSecret(ctx, cfg.AnswerKeySecret)
+	if err != nil {
+		log.Fatalf("start executor: %v", err)
+	}
+	athenaClient := athena.NewFromConfig(awsCfg)
+	rows := chooser.NewAthenaGapReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext)
+	channels := &ask.Channels{
+		SES: sesv2.NewFromConfig(awsCfg), SNS: sns.NewFromConfig(awsCfg), HTTP: &http.Client{Timeout: ask.WebhookTimeout},
+		ConfigSet: cfg.ConfigSet, Now: time.Now,
+	}
+	return ask.Deps{
+		Sender: channels, Actions: store.NewActions(db, cfg.TableName), Records: writer, Secrets: secrets, Stage: cfg.Stage,
+		Contacts: &ask.AthenaContacts{Rows: rows, Catalog: cfg.TableCatalog},
+		Events:   bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
+		Links:    ask.NewLinkBuilder(cfg.APIURL, key, time.Now),
+		Sleep:    dataset.SleepContext, Jitter: addJitter, Now: time.Now,
+	}
+}
+
+func addJitter(d time.Duration) time.Duration { return rand.N(d/4 + 1) }
 
 func main() {
 	ctx := context.Background()
@@ -45,11 +76,13 @@ func main() {
 		bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 	)
 	deps := executeDeps{
-		runs:     store.NewRuns(db, cfg.TableName),
-		programs: store.NewPrograms(db, cfg.TableName),
-		files:    chooser.NewProposalFiles(s3.NewFromConfig(awsCfg), cfg.ArtifactsBucket),
-		writer:   writer,
-		now:      time.Now,
+		runs:      store.NewRuns(db, cfg.TableName),
+		programs:  store.NewPrograms(db, cfg.TableName),
+		files:     chooser.NewProposalFiles(s3.NewFromConfig(awsCfg), cfg.ArtifactsBucket),
+		writer:    writer,
+		executors: store.NewExecutors(db, cfg.TableName),
+		ask:       buildAskDeps(ctx, awsCfg, cfg, db, writer),
+		now:       time.Now,
 	}
 	lambda.Start(newHandler(deps))
 }

@@ -10,10 +10,11 @@ import { Construct } from 'constructs';
 import { GAPS_TIMEOUT_MINUTES } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
-export const RUN_TIMEOUT_SECONDS = 1800;
+export const RUN_TIMEOUT_SECONDS = 2400;
 export const CHOOSE_TIMEOUT_SECONDS = 240;
-export const EXECUTE_TIMEOUT_SECONDS = 55;
-export const EXECUTE_KINDS = ['auto_fill'];
+export const ARBITRATE_TIMEOUT_SECONDS = 240;
+export const EXECUTE_TIMEOUT_SECONDS = 240;
+export const EXECUTE_KINDS = ['auto_fill', 'ask'];
 export const RUN_ERROR_CODES = [
   'bad_gap_output',
   'gap_sql_error',
@@ -86,11 +87,14 @@ export class RunWorkflow extends Construct {
       outputs: { Error: 'UnknownMode', Cause: "{% 'mode ' & $mode & ' is not dry_run or live' %}" },
     });
     unknownMode.next(failed);
-    const execute = catchInto(this.invokeExecute(props));
+    const arbitrate = catchInto(this.invokeArbitrate(props));
+    const execute = this.mapExecute(props);
+    execute.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    arbitrate.next(execute);
     execute.next(complete);
     const byMode = sfn.Choice.jsonata(this, 'ByMode')
       .when(sfn.Condition.jsonata("{% $mode = 'dry_run' %}"), complete)
-      .when(sfn.Condition.jsonata("{% $mode = 'live' %}"), execute)
+      .when(sfn.Condition.jsonata("{% $mode = 'live' %}"), arbitrate)
       .otherwise(unknownMode);
     return this.readRun()
       .next(catchInto(this.runGapJob(props)))
@@ -139,13 +143,29 @@ export class RunWorkflow extends Construct {
     });
   }
 
-  private invokeExecute(props: RunWorkflowProps): tasks.LambdaInvoke {
-    return tasks.LambdaInvoke.jsonata(this, 'Execute', {
-      lambdaFunction: props.executor,
-      payload: sfn.TaskInput.fromObject({ runId: '{% $runId %}', kind: EXECUTE_KINDS[0] }),
-      taskTimeout: sfn.Timeout.duration(Duration.seconds(EXECUTE_TIMEOUT_SECONDS)),
-      retryOnServiceExceptions: true,
+  private invokeArbitrate(props: RunWorkflowProps): tasks.LambdaInvoke {
+    return tasks.LambdaInvoke.jsonata(this, 'Arbitrate', {
+      lambdaFunction: props.arbiter,
+      payload: sfn.TaskInput.fromObject({ runId: '{% $runId %}', mode: '{% $mode %}', step: 'arbitrate' }),
+      taskTimeout: sfn.Timeout.duration(Duration.seconds(ARBITRATE_TIMEOUT_SECONDS)),
     });
+  }
+
+  private mapExecute(props: RunWorkflowProps): sfn.Map {
+    const map = sfn.Map.jsonata(this, 'Execute', {
+      items: sfn.ProvideItems.jsonArray(EXECUTE_KINDS),
+      itemSelector: { runId: '{% $runId %}', kind: '{% $states.context.Map.Item.Value %}' },
+      maxConcurrency: EXECUTE_KINDS.length,
+    });
+    map.itemProcessor(
+      tasks.LambdaInvoke.jsonata(this, 'ExecuteKind', {
+        lambdaFunction: props.executor,
+        payload: sfn.TaskInput.fromObject({ runId: '{% $states.input.runId %}', kind: '{% $states.input.kind %}' }),
+        taskTimeout: sfn.Timeout.duration(Duration.seconds(EXECUTE_TIMEOUT_SECONDS)),
+        retryOnServiceExceptions: true,
+      }),
+    );
+    return map;
   }
 
   private updateRun(

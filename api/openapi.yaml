@@ -310,14 +310,22 @@ paths:
           type: string
     post:
       operationId: postRunApproval
-      summary: Approve a live run that waits for approval and start it; only a person may approve
+      summary: Approve and start, or reject, a live run that waits for approval; only a person, and an approver when the program names approvers, may decide
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunDecision"
       responses:
         "200":
-          description: The run is approved and running
+          description: The run is approved and running, or rejected
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/RunApproval"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -927,6 +935,16 @@ components:
         approvedAt:
           type: string
           format: date-time
+    RunDecision:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+          description: approve when not set
+        comment:
+          type: string
+          maxLength: 1000
     RunApproval:
       type: object
       required: [runId, status, approvedBy, approvedAt]

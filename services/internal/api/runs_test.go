@@ -10,6 +10,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -33,6 +34,19 @@ func (m *memRuns) ClaimRun(_ context.Context, r store.Run) error {
 
 func (m *memRuns) FindApproval(context.Context, string, int) (store.Run, bool, error) {
 	return store.Run{ApprovedBy: "user-sub", ApprovedAt: fixedNow}, m.approved, nil
+}
+
+func (m *memRuns) RejectRun(_ context.Context, id, _ string, at time.Time) (store.Run, error) {
+	r, ok := m.runs[id]
+	if !ok {
+		return store.Run{}, store.ErrRunNotFound
+	}
+	if r.Status != store.StatusAwaitingApproval {
+		return store.Run{}, store.ErrNotAwaitingApproval
+	}
+	r.Status, r.FinishedAt = store.StatusRejected, at
+	m.runs[id] = r
+	return r, nil
 }
 
 func (m *memRuns) ApproveRun(_ context.Context, id, by string, at time.Time) (store.Run, error) {
@@ -89,6 +103,7 @@ func runDeps(runs *memRuns, starter *recordingStarter, events *recordingEvents) 
 	return Deps{
 		Programs: programs, DatasetVersions: listedVersions{confirmed}, Runs: runs, Starter: starter, Events: events,
 		NewID: func() string { return testRunID },
+		Ask:   ask.ConnectDeps{Configs: &memExecutors{stored: map[string]store.ExecutorConfig{}}},
 	}
 }
 
