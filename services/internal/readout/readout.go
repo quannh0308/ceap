@@ -104,6 +104,7 @@ type Readout struct {
 	ReplayAUC, OrganicFactor  *float64
 	Model                     *ModelSection
 	Fraud                     *Fraud
+	TimeToFix                 *TimeToFix
 	Warnings                  []string
 }
 
@@ -190,10 +191,8 @@ func BuildReadout(ctx context.Context, q QueryRunner, p program.Spec, w Window, 
 		r.Lift, r.Status = &lift, StatusOK
 	}
 	r.Autofill = buildAutofill(p, x.Masked, r.Arms[armTreated], r.Kinds)
-	if p.Success == MetricLoss {
-		if r.Fraud, err = readFraud(ctx, q, params, extra); err != nil {
-			return Readout{}, err
-		}
+	if err := readMetric(ctx, q, params, extra, p.Success, &r); err != nil {
+		return Readout{}, err
 	}
 	if x.Champion != nil && p.Rank != nil {
 		if r.Model, err = readModel(ctx, q, params[:3], p, *x.Champion, x.ReplayAUC); err != nil {
@@ -205,4 +204,15 @@ func BuildReadout(ctx context.Context, q QueryRunner, p program.Spec, w Window, 
 		r.ReplayAUC, r.OrganicFactor = x.ReplayAUC, &factor
 	}
 	return r, nil
+}
+
+func readMetric(ctx context.Context, q QueryRunner, params []string, extra, metric string, r *Readout) error {
+	var err error
+	switch metric {
+	case MetricLoss:
+		r.Fraud, err = readFraud(ctx, q, params, extra)
+	case MetricTimeToFix:
+		r.TimeToFix, err = readTimeToFix(ctx, q, params, extra)
+	}
+	return err
 }

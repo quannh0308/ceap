@@ -623,6 +623,13 @@ type FixConfigRequest struct {
 	Job string `json:"job"`
 }
 
+// FixTime defines model for FixTime.
+type FixTime struct {
+	Closed      int      `json:"closed"`
+	MedianHours *float64 `json:"medianHours"`
+	P90Hours    *float64 `json:"p90Hours"`
+}
+
 // GapRow defines model for GapRow.
 type GapRow struct {
 	Arm      *string `json:"arm,omitempty"`
@@ -847,17 +854,18 @@ type Readout struct {
 		Actual float64 `json:"actual"`
 		Target float64 `json:"target"`
 	} `json:"holdoutShare"`
-	Kinds         []KindStats   `json:"kinds"`
-	Lift          *Lift         `json:"lift"`
-	Metric        string        `json:"metric"`
-	Model         *ReadoutModel `json:"model,omitempty"`
-	OrganicFactor *float64      `json:"organicFactor"`
-	ProgramId     string        `json:"programId"`
-	ReplayAuc     *float64      `json:"replayAuc"`
-	Replayed      bool          `json:"replayed"`
-	Status        ReadoutStatus `json:"status"`
-	Warnings      []string      `json:"warnings"`
-	Window        ReadoutWindow `json:"window"`
+	Kinds         []KindStats       `json:"kinds"`
+	Lift          *Lift             `json:"lift"`
+	Metric        string            `json:"metric"`
+	Model         *ReadoutModel     `json:"model,omitempty"`
+	OrganicFactor *float64          `json:"organicFactor"`
+	ProgramId     string            `json:"programId"`
+	ReplayAuc     *float64          `json:"replayAuc"`
+	Replayed      bool              `json:"replayed"`
+	Status        ReadoutStatus     `json:"status"`
+	TimeToFix     *ReadoutTimeToFix `json:"timeToFix,omitempty"`
+	Warnings      []string          `json:"warnings"`
+	Window        ReadoutWindow     `json:"window"`
 }
 
 // ReadoutStatus defines model for Readout.Status.
@@ -889,6 +897,16 @@ type ReadoutModel struct {
 	ReplayAuc       *float64 `json:"replayAuc,omitempty"`
 	Replayed        bool     `json:"replayed"`
 	RuleValue       float64  `json:"ruleValue"`
+}
+
+// ReadoutTimeToFix defines model for ReadoutTimeToFix.
+type ReadoutTimeToFix struct {
+	ClosedByFix   int     `json:"closedByFix"`
+	ClosedByNone  int     `json:"closedByNone"`
+	ClosedByRoute int     `json:"closedByRoute"`
+	Holdout       FixTime `json:"holdout"`
+	Open          int     `json:"open"`
+	Treated       FixTime `json:"treated"`
 }
 
 // ReadoutWindow defines model for ReadoutWindow.

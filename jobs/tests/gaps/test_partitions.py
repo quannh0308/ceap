@@ -64,5 +64,9 @@ def test_program_sql_puts_the_route_fields_in_detail(spark: SparkSession, taxi: 
     sql = (ROOT / "programs" / "data-fix" / "gaps.sql").read_text(encoding="utf-8")
     rows = spark.sql(render_gap_sql(sql, taxi, RUN_DAY)).orderBy("subject").collect()
     details = [json.loads(r.detail) for r in rows]
-    assert details[0] == {"reason": "short", "rows": "8", "expected_rows": str(rows[0].expected_rows)}
+    assert details[0] == {
+        "reason": "short",
+        "rows": "8",
+        "expected_rows": str(rows[0].expected_rows),
+    }
     assert details[1]["reason"] == "missing" and details[1]["rows"] == "0"

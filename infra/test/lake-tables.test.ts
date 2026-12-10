@@ -61,7 +61,7 @@ test('a replayed answer names only its gap, so the results action id is optional
 test('the outcomes table holds one measured row per run and gap', () => {
   const names = OUTCOMES_COLUMNS.map(([name, type, required]) => `${name}:${type}:${required}`);
   expect(names).toEqual(
-    expect.arrayContaining(['arm:string:true', 'success:boolean:true', 'final:boolean:true', 'replayed:boolean:true', 'closed_by:string:false', 'window_end:date:true']),
+    expect.arrayContaining(['arm:string:true', 'success:boolean:true', 'final:boolean:true', 'replayed:boolean:true', 'closed_by:string:false', 'time_to_fix_hours:double:false', 'window_end:date:true']),
   );
 });
 
