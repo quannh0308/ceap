@@ -1,15 +1,27 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { components } from '../api/schema';
+import { parse } from 'yaml';
 import { buildDemoDatasets, demoColumns } from './fixtures';
+import { demoTemplates } from './programs';
 
 type SchemaConfirmation = components['schemas']['SchemaConfirmation'];
 
+type ProgramVersion = components['schemas']['ProgramVersion'];
+
 export interface DemoState {
   datasets: ReturnType<typeof buildDemoDatasets>;
+  programs: Record<string, ProgramVersion>;
+  lastRunStatus?: Record<string, string>;
+}
+
+function buildProgram(id: string, version: number, specYaml: string, gapsSql: string): ProgramVersion {
+  const spec = parse(specYaml) as { dataset: string };
+  return { id, version, hash: `demo${version}`, specYaml, gapsSql, datasetId: spec.dataset, createdBy: 'demo@example.com', createdAt: '2026-12-10T09:00:00Z' };
 }
 
 export function createDemoState(): DemoState {
-  return { datasets: buildDemoDatasets() };
+  const programs = Object.fromEntries(Object.entries(demoTemplates).map(([id, t]) => [id, buildProgram(id, 1, t.specYaml, t.gapsSql)]));
+  return { datasets: buildDemoDatasets(), programs };
 }
 
 function notFound(what: string) {
@@ -48,6 +60,35 @@ export function buildDatasetHandlers(base: string, state: DemoState): HttpHandle
   ];
 }
 
+function saveProgram(state: DemoState, body: { specYaml: string; gapsSql: string }) {
+  const spec = parse(body.specYaml) as { program?: string; holdout?: number };
+  if (!spec?.program) return HttpResponse.json({ code: 'invalid_program', message: 'invalid program', details: [{ path: 'program', message: 'program is required' }] }, { status: 400 });
+  if (typeof spec.holdout === 'number' && (spec.holdout < 0.05 || spec.holdout > 0.5)) {
+    return HttpResponse.json({ code: 'invalid_program', message: 'invalid program', details: [{ path: 'holdout', message: 'holdout must be from 0.05 to 0.5' }] }, { status: 400 });
+  }
+  const version = (state.programs[spec.program]?.version ?? 0) + 1;
+  state.programs[spec.program] = buildProgram(spec.program, version, body.specYaml, body.gapsSql);
+  return HttpResponse.json({ id: spec.program, version, hash: `demo${version}`, warnings: [] }, { status: 201 });
+}
+
+export function buildProgramHandlers(base: string, state: DemoState): HttpHandler[] {
+  return [
+    http.get(`${base}/programs`, () =>
+      HttpResponse.json({ items: Object.values(state.programs).map((p) => ({ id: p.id, version: p.version, dataset: p.datasetId, lastRunStatus: state.lastRunStatus?.[p.id] })) }),
+    ),
+    http.post(`${base}/programs/draft`, async ({ request }) => {
+      const body = (await request.json()) as { template?: string; goal?: string };
+      const template = demoTemplates[body.template ?? (body.goal?.includes('review') ? 'review-request' : 'catalog-fill')];
+      return template ? HttpResponse.json({ ...template, problems: [], warnings: [] }) : notFound('template');
+    }),
+    http.post(`${base}/programs`, async ({ request }) => saveProgram(state, (await request.json()) as { specYaml: string; gapsSql: string })),
+    http.get(`${base}/programs/:id`, ({ params }) => {
+      const p = state.programs[String(params.id)];
+      return p ? HttpResponse.json(p) : notFound('program');
+    }),
+  ];
+}
+
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildDatasetHandlers(base, state)];
+  return [...buildDatasetHandlers(base, state), ...buildProgramHandlers(base, state)];
 }
