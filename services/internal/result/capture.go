@@ -1,0 +1,128 @@
+package result
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/quannh0308/ceap/services/internal/store"
+)
+
+const (
+	KindAnswer          = "answer"
+	KindOptOut          = "opt_out"
+	ScopeAll            = "all"
+	SourcePerson        = "person"
+	MaxAnswerLength     = 1000
+	EventResultCaptured = "ResultCaptured"
+)
+
+var ErrBadResult = errors.New("invalid_result")
+
+type ActionReader interface {
+	GetAction(ctx context.Context, runID, actionID string) (store.Action, error)
+}
+
+type ResultStore interface {
+	PutResult(ctx context.Context, r store.Result) error
+}
+
+type OptOutStore interface {
+	PutOptOut(ctx context.Context, personKey, programID, actionID string, at time.Time) error
+}
+
+type RowSink interface {
+	SendRecords(ctx context.Context, items []any) error
+}
+
+type Publisher interface {
+	Publish(ctx context.Context, detailType string, detail any) error
+}
+
+type Deps struct {
+	Key     []byte
+	Actions ActionReader
+	Results ResultStore
+	OptOuts OptOutStore
+	Rows    RowSink
+	Events  Publisher
+	Now     func() time.Time
+}
+
+type ResultInput struct {
+	Token, Kind, Answer, Scope string
+}
+
+type Captured struct {
+	ResultID, ActionID, RunID string
+}
+
+type capturedEvent struct {
+	RunID    string `json:"runId"`
+	ActionID string `json:"actionId"`
+	ResultID string `json:"resultId"`
+	Kind     string `json:"kind"`
+}
+
+func CaptureResult(ctx context.Context, deps Deps, in ResultInput) (Captured, error) {
+	now := deps.Now()
+	claims, err := VerifyToken(deps.Key, in.Token, now)
+	if err != nil {
+		return Captured{}, err
+	}
+	a, err := deps.Actions.GetAction(ctx, claims.RunID, claims.ActionID)
+	if errors.Is(err, store.ErrActionNotFound) {
+		return Captured{}, fmt.Errorf("token for action %s: %w", claims.ActionID, ErrInvalidToken)
+	}
+	if err != nil {
+		return Captured{}, err
+	}
+	out := Captured{ResultID: a.ActionID, ActionID: a.ActionID, RunID: a.RunID}
+	switch in.Kind {
+	case KindAnswer:
+		return out, captureAnswer(ctx, deps, &a, in.Answer, now)
+	case KindOptOut:
+		return out, captureOptOut(ctx, deps, &a, in.Scope, now)
+	}
+	return Captured{}, fmt.Errorf("kind %q: %w", in.Kind, ErrBadResult)
+}
+
+func captureAnswer(ctx context.Context, deps Deps, a *store.Action, answer string, now time.Time) error {
+	answer = strings.TrimSpace(answer)
+	if answer == "" || utf8.RuneCountInString(answer) > MaxAnswerLength {
+		return fmt.Errorf("the answer must have 1 to %d characters: %w", MaxAnswerLength, ErrBadResult)
+	}
+	r := store.Result{
+		RunID: a.RunID, ActionID: a.ActionID, ResultID: a.ActionID, Kind: KindAnswer, Answer: answer, Source: SourcePerson,
+		CapturedAt: now.UTC().Truncate(time.Second),
+	}
+	if err := deps.Results.PutResult(ctx, r); err != nil {
+		return err
+	}
+	row := Row{
+		ResultID: a.ActionID, RunID: a.RunID, ActionID: a.ActionID, Program: a.ProgramID, GapID: a.GapID, Subject: a.Subject,
+		Field: a.Field, Kind: a.Kind, Value: answer, Source: SourcePerson, CapturedAt: FormatTime(now),
+	}
+	if err := deps.Rows.SendRecords(ctx, []any{row}); err != nil {
+		return fmt.Errorf("write result of action %s: %w", a.ActionID, err)
+	}
+	event := capturedEvent{RunID: a.RunID, ActionID: a.ActionID, ResultID: a.ActionID, Kind: a.Kind}
+	if err := deps.Events.Publish(ctx, EventResultCaptured, event); err != nil {
+		return fmt.Errorf("emit %s for action %s: %w", EventResultCaptured, a.ActionID, err)
+	}
+	return nil
+}
+
+func captureOptOut(ctx context.Context, deps Deps, a *store.Action, scope string, now time.Time) error {
+	if a.PersonKey == "" {
+		return fmt.Errorf("action %s names no person: %w", a.ActionID, ErrBadResult)
+	}
+	programID := a.ProgramID
+	if scope == ScopeAll {
+		programID = ""
+	}
+	return deps.OptOuts.PutOptOut(ctx, a.PersonKey, programID, a.ActionID, now)
+}

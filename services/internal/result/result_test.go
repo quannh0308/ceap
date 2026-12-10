@@ -11,7 +11,8 @@ import (
 )
 
 func TestRowMatchesTheResultsTableColumns(t *testing.T) {
-	row := Row{ResultID: "a", ActionID: "a", Confidence: 0.9231, CapturedAt: FormatTime(time.Date(2026, 12, 9, 11, 0, 0, 5e6, time.FixedZone("x", 3600)))}
+	confidence := 0.9231
+	row := Row{ResultID: "a", ActionID: "a", Confidence: &confidence, CapturedAt: FormatTime(time.Date(2026, 12, 9, 11, 0, 0, 5e6, time.FixedZone("x", 3600)))}
 	body, err := json.Marshal(row)
 	if err != nil {
 		t.Fatal(err)

@@ -60,6 +60,8 @@ export interface RunAccessProps extends ApiAccessProps {
   bus: events.IEventBus;
   runMachineArn: string;
   userPoolArn: string;
+  answerKeyArn: string;
+  resultsStreamArn: string;
 }
 
 export function programSecretArn(config: StageConfig): string {
@@ -76,6 +78,8 @@ export function buildConnectStatements(props: RunAccessProps): iam.PolicyStateme
     new iam.PolicyStatement({ actions: ['cognito-idp:AdminGetUser'], resources: [props.userPoolArn] }),
     new iam.PolicyStatement({ actions: ['ses:GetEmailIdentity'], resources: [arn('ses', 'identity/*')] }),
     new iam.PolicyStatement({ actions: ['sns:GetTopicAttributes'], resources: [arn('sns', '*')] }),
+    new iam.PolicyStatement({ actions: ['secretsmanager:GetSecretValue'], resources: [props.answerKeyArn] }),
+    new iam.PolicyStatement({ actions: ['firehose:PutRecordBatch'], resources: [props.resultsStreamArn] }),
   ];
 }
 

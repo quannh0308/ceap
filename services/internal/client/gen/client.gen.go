@@ -75,6 +75,42 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for ResultSubmissionKind.
+const (
+	Answer ResultSubmissionKind = "answer"
+	OptOut ResultSubmissionKind = "opt_out"
+)
+
+// Valid indicates whether the value is a known member of the ResultSubmissionKind enum.
+func (e ResultSubmissionKind) Valid() bool {
+	switch e {
+	case Answer:
+		return true
+	case OptOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResultSubmissionScope.
+const (
+	All     ResultSubmissionScope = "all"
+	Program ResultSubmissionScope = "program"
+)
+
+// Valid indicates whether the value is a known member of the ResultSubmissionScope enum.
+func (e ResultSubmissionScope) Valid() bool {
+	switch e {
+	case All:
+		return true
+	case Program:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RunMode.
 const (
 	DryRun RunMode = "dry_run"
@@ -425,6 +461,28 @@ type ProgramVersion struct {
 	Version   int       `json:"version"`
 }
 
+// ResultCaptured defines model for ResultCaptured.
+type ResultCaptured struct {
+	ActionId string `json:"actionId"`
+	ResultId string `json:"resultId"`
+}
+
+// ResultSubmission defines model for ResultSubmission.
+type ResultSubmission struct {
+	Answer *string              `json:"answer,omitempty"`
+	Kind   ResultSubmissionKind `json:"kind"`
+
+	// Scope For an opt-out, this program only or every program; program when not set
+	Scope *ResultSubmissionScope `json:"scope,omitempty"`
+	Token string                 `json:"token"`
+}
+
+// ResultSubmissionKind defines model for ResultSubmission.Kind.
+type ResultSubmissionKind string
+
+// ResultSubmissionScope For an opt-out, this program only or every program; program when not set
+type ResultSubmissionScope string
+
 // Run defines model for Run.
 type Run struct {
 	ApprovedAt *time.Time `json:"approvedAt,omitempty"`
@@ -529,6 +587,9 @@ type Conflict = Error
 // Forbidden defines model for Forbidden.
 type Forbidden = Error
 
+// Gone defines model for Gone.
+type Gone = Error
+
 // NotFound defines model for NotFound.
 type NotFound = Error
 
@@ -540,6 +601,11 @@ type TooLarge = Error
 
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
+
+// GetAnswerPageParams defines parameters for GetAnswerPage.
+type GetAnswerPageParams struct {
+	Token string `form:"token" json:"token"`
+}
 
 // GetProgramParams defines parameters for GetProgram.
 type GetProgramParams struct {
@@ -566,6 +632,12 @@ type PostProgramPreviewJSONRequestBody = PreviewRequest
 
 // PostProgramRunJSONRequestBody defines body for PostProgramRun for application/json ContentType.
 type PostProgramRunJSONRequestBody = PreviewRequest
+
+// PostResultsJSONRequestBody defines body for PostResults for application/json ContentType.
+type PostResultsJSONRequestBody = ResultSubmission
+
+// PostResultsFormdataRequestBody defines body for PostResults for application/x-www-form-urlencoded ContentType.
+type PostResultsFormdataRequestBody = ResultSubmission
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -640,6 +712,11 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
+	//
+	// Corresponds with GET /answer (the `GetAnswerPage` operationId).
+	GetAnswerPage(ctx context.Context, params *GetAnswerPageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostDatasetsWithBody Register the next version of a dataset and get a presigned upload
 	//
@@ -759,6 +836,27 @@ type ClientInterface interface {
 	// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
 	PostProgramRun(ctx context.Context, id string, body PostProgramRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostResultsWithBody Capture the answer to an ask, or an opt-out; the answer token is the only credential
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /results (the `PostResults` operationId).
+	PostResultsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostResults Capture the answer to an ask, or an opt-out; the answer token is the only credential
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /results (the `PostResults` operationId).
+	PostResults(ctx context.Context, body PostResultsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostResultsWithFormdataBody Capture the answer to an ask, or an opt-out; the answer token is the only credential
+	//
+	// Takes a body of the `application/x-www-form-urlencoded` content type.
+	//
+	// Corresponds with POST /results (the `PostResults` operationId).
+	PostResultsWithFormdataBody(ctx context.Context, body PostResultsFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetRun Read a run and, once a dry run has chosen, its preview
 	//
 	// Corresponds with GET /runs/{id} (the `GetRun` operationId).
@@ -768,6 +866,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
 	PostRunApproval(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
+//
+// Corresponds with GET /answer (the `GetAnswerPage` operationId).
+func (c *Client) GetAnswerPage(ctx context.Context, params *GetAnswerPageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAnswerPageRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // PostDatasetsWithBody Register the next version of a dataset and get a presigned upload
@@ -1068,6 +1181,57 @@ func (c *Client) PostProgramRun(ctx context.Context, id string, body PostProgram
 	return c.Client.Do(req)
 }
 
+// PostResultsWithBody Capture the answer to an ask, or an opt-out; the answer token is the only credential
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /results (the `PostResults` operationId).
+func (c *Client) PostResultsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostResultsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostResults Capture the answer to an ask, or an opt-out; the answer token is the only credential
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /results (the `PostResults` operationId).
+func (c *Client) PostResults(ctx context.Context, body PostResultsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostResultsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostResultsWithFormdataBody Capture the answer to an ask, or an opt-out; the answer token is the only credential
+//
+// Takes a body of the `application/x-www-form-urlencoded` content type.
+//
+// Corresponds with POST /results (the `PostResults` operationId).
+func (c *Client) PostResultsWithFormdataBody(ctx context.Context, body PostResultsFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostResultsRequestWithFormdataBody(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetRun Read a run and, once a dry run has chosen, its preview
 //
 // Corresponds with GET /runs/{id} (the `GetRun` operationId).
@@ -1096,6 +1260,56 @@ func (c *Client) PostRunApproval(ctx context.Context, id string, reqEditors ...R
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetAnswerPageRequest constructs an http.Request for the GetAnswerPage method
+func NewGetAnswerPageRequest(server string, params *GetAnswerPageParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/answer"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "token", params.Token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewPostDatasetsRequest calls the generic PostDatasets builder with application/json body
@@ -1562,6 +1776,57 @@ func NewPostProgramRunRequestWithBody(server string, id string, contentType stri
 	return req, nil
 }
 
+// NewPostResultsRequest calls the generic PostResults builder with application/json body
+func NewPostResultsRequest(server string, body PostResultsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostResultsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostResultsRequestWithFormdataBody calls the generic PostResults builder with application/x-www-form-urlencoded body
+func NewPostResultsRequestWithFormdataBody(server string, body PostResultsFormdataRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	bodyStr, err := runtime.MarshalForm(body, nil)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = strings.NewReader(bodyStr.Encode())
+	return NewPostResultsRequestWithBody(server, "application/x-www-form-urlencoded", bodyReader)
+}
+
+// NewPostResultsRequestWithBody constructs an http.Request for the PostResults method, with any body, and a specified content type
+func NewPostResultsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/results"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetRunRequest constructs an http.Request for the GetRun method
 func NewGetRunRequest(server string, id string) (*http.Request, error) {
 	var err error
@@ -1673,6 +1938,13 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+
+	// GetAnswerPageWithResponse The page a person opens from an ask; it needs no sign-in, only the answer token
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /answer (the `GetAnswerPage` operationId).
+	GetAnswerPageWithResponse(ctx context.Context, params *GetAnswerPageParams, reqEditors ...RequestEditorFn) (*GetAnswerPageResponse, error)
 
 	// PostDatasetsWithBodyWithResponse Register the next version of a dataset and get a presigned upload
 	//
@@ -1800,6 +2072,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
 	PostProgramRunWithResponse(ctx context.Context, id string, body PostProgramRunJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramRunResponse, error)
 
+	// PostResultsWithBodyWithResponse Capture the answer to an ask, or an opt-out; the answer token is the only credential
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /results (the `PostResults` operationId).
+	PostResultsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostResultsResponse, error)
+
+	// PostResultsWithResponse Capture the answer to an ask, or an opt-out; the answer token is the only credential
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /results (the `PostResults` operationId).
+	PostResultsWithResponse(ctx context.Context, body PostResultsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostResultsResponse, error)
+
+	// PostResultsWithFormdataBodyWithResponse Capture the answer to an ask, or an opt-out; the answer token is the only credential
+	//
+	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /results (the `PostResults` operationId).
+	PostResultsWithFormdataBodyWithResponse(ctx context.Context, body PostResultsFormdataRequestBody, reqEditors ...RequestEditorFn) (*PostResultsResponse, error)
+
 	// GetRunWithResponse Read a run and, once a dry run has chosen, its preview
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -1813,6 +2106,54 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /runs/{id}/approve (the `PostRunApproval` operationId).
 	PostRunApprovalWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*PostRunApprovalResponse, error)
+}
+
+type GetAnswerPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON410 the response for an HTTP 410 `application/json` response
+	JSON410 *Gone
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetAnswerPageResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON410 returns the response for an HTTP 410 `application/json` response
+func (r GetAnswerPageResponse) GetJSON410() *Gone {
+	return r.JSON410
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAnswerPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAnswerPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAnswerPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAnswerPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type PostDatasetsResponse struct {
@@ -2567,6 +2908,75 @@ func (r PostProgramRunResponse) ContentType() string {
 	return ""
 }
 
+type PostResultsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ResultCaptured
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON410 the response for an HTTP 410 `application/json` response
+	JSON410 *Gone
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostResultsResponse) GetJSON201() *ResultCaptured {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostResultsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostResultsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostResultsResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON410 returns the response for an HTTP 410 `application/json` response
+func (r PostResultsResponse) GetJSON410() *Gone {
+	return r.JSON410
+}
+
+// GetBody returns the raw response body bytes
+func (r PostResultsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostResultsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostResultsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostResultsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetRunResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -2689,6 +3099,19 @@ func (r PostRunApprovalResponse) ContentType() string {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
+}
+
+// GetAnswerPageWithResponse The page a person opens from an ask; it needs no sign-in, only the answer token
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /answer (the `GetAnswerPage` operationId).
+func (c *ClientWithResponses) GetAnswerPageWithResponse(ctx context.Context, params *GetAnswerPageParams, reqEditors ...RequestEditorFn) (*GetAnswerPageResponse, error) {
+	rsp, err := c.GetAnswerPage(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAnswerPageResponse(rsp)
 }
 
 // PostDatasetsWithBodyWithResponse Register the next version of a dataset and get a presigned upload
@@ -2925,6 +3348,45 @@ func (c *ClientWithResponses) PostProgramRunWithResponse(ctx context.Context, id
 	return ParsePostProgramRunResponse(rsp)
 }
 
+// PostResultsWithBodyWithResponse Capture the answer to an ask, or an opt-out; the answer token is the only credential
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /results (the `PostResults` operationId).
+func (c *ClientWithResponses) PostResultsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostResultsResponse, error) {
+	rsp, err := c.PostResultsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostResultsResponse(rsp)
+}
+
+// PostResultsWithResponse Capture the answer to an ask, or an opt-out; the answer token is the only credential
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /results (the `PostResults` operationId).
+func (c *ClientWithResponses) PostResultsWithResponse(ctx context.Context, body PostResultsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostResultsResponse, error) {
+	rsp, err := c.PostResults(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostResultsResponse(rsp)
+}
+
+// PostResultsWithFormdataBodyWithResponse Capture the answer to an ask, or an opt-out; the answer token is the only credential
+//
+// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /results (the `PostResults` operationId).
+func (c *ClientWithResponses) PostResultsWithFormdataBodyWithResponse(ctx context.Context, body PostResultsFormdataRequestBody, reqEditors ...RequestEditorFn) (*PostResultsResponse, error) {
+	rsp, err := c.PostResultsWithFormdataBody(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostResultsResponse(rsp)
+}
+
 // GetRunWithResponse Read a run and, once a dry run has chosen, its preview
 //
 // Returns a wrapper object for the known response body format(s).
@@ -2949,6 +3411,39 @@ func (c *ClientWithResponses) PostRunApprovalWithResponse(ctx context.Context, i
 		return nil, err
 	}
 	return ParsePostRunApprovalResponse(rsp)
+}
+
+// ParseGetAnswerPageResponse parses an HTTP response from a GetAnswerPageWithResponse call
+func ParseGetAnswerPageResponse(rsp *http.Response) (*GetAnswerPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAnswerPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Gone
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParsePostDatasetsResponse parses an HTTP response from a PostDatasetsWithResponse call
@@ -3532,6 +4027,60 @@ func ParsePostProgramRunResponse(rsp *http.Response) (*PostProgramRunResponse, e
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostResultsResponse parses an HTTP response from a PostResultsWithResponse call
+func ParsePostResultsResponse(rsp *http.Response) (*PostResultsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostResultsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ResultCaptured
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Gone
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
 
 	}
 

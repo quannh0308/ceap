@@ -94,7 +94,7 @@ func splitFills(run store.Run, props []chooser.Proposal, minConfidence float64, 
 		b.actions = append(b.actions, buildAction(run, *p, id, now))
 		b.results = append(b.results, result.Row{
 			ResultID: id, RunID: run.RunID, ActionID: id, Program: run.ProgramID, GapID: p.GapID, Subject: p.Subject,
-			Field: p.Field, Kind: p.Kind, Value: p.Value, Source: p.Source, Confidence: *p.Confidence, CapturedAt: at,
+			Field: p.Field, Kind: p.Kind, Value: p.Value, Source: p.Source, Confidence: p.Confidence, CapturedAt: at,
 		})
 	}
 	return b

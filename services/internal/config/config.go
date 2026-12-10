@@ -28,8 +28,11 @@ type Config struct {
 
 	BedrockModelID string
 
-	UserPoolID string
-	KeyID      string
+	UserPoolID      string
+	KeyID           string
+	AnswerKeySecret string
+	APIURL          string
+	ConfigSet       string
 }
 
 func ValidateStage(name string) error {
@@ -57,7 +60,7 @@ func readEnv(getenv func(string) string, keys ...string) (map[string]string, err
 func LoadConfig(getenv func(string) string) (Config, error) {
 	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_VERSION",
 		"CEAP_LANDING_BUCKET", "CEAP_ATHENA_WORKGROUP", "CEAP_TABLE_CATALOG", "CEAP_BEDROCK_MODEL_ID", "CEAP_RUN_STATE_MACHINE",
-		"CEAP_USER_POOL_ID", "CEAP_KEY_ID")
+		"CEAP_USER_POOL_ID", "CEAP_KEY_ID", "CEAP_ANSWER_KEY_SECRET", "CEAP_RESULTS_STREAM")
 	if err != nil {
 		return Config{}, err
 	}
@@ -72,9 +75,11 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		TableCatalog:  values["CEAP_TABLE_CATALOG"],
 		RunMachine:    values["CEAP_RUN_STATE_MACHINE"],
 
-		BedrockModelID: values["CEAP_BEDROCK_MODEL_ID"],
-		UserPoolID:     values["CEAP_USER_POOL_ID"],
-		KeyID:          values["CEAP_KEY_ID"],
+		BedrockModelID:  values["CEAP_BEDROCK_MODEL_ID"],
+		UserPoolID:      values["CEAP_USER_POOL_ID"],
+		KeyID:           values["CEAP_KEY_ID"],
+		AnswerKeySecret: values["CEAP_ANSWER_KEY_SECRET"],
+		ResultsStream:   values["CEAP_RESULTS_STREAM"],
 	}, nil
 }
 
