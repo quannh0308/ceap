@@ -74,6 +74,6 @@ with its 95% interval, with the model, hold and fix sections when present.
 
 ## Deploy and use it for real
 
-Follow the deploy steps in the [README](../README.md): `make deploy
+Follow [Install on AWS](07-install-on-aws.md): `make deploy
 STAGE=dev` deploys the `ceap-<stage>-web` stack with the other stacks, and
 its `WebUrl` output is the GUI address.
