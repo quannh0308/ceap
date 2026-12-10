@@ -121,3 +121,25 @@ func TestDeferPutsOnce(t *testing.T) {
 		t.Fatal("a failed put must fail")
 	}
 }
+
+func TestPreemptReleasesTheBudgetAndDefersTheAsk(t *testing.T) {
+	f := &fakeDynamo{}
+	d := NewDynamoBudgets(f, "state")
+	keys := []BudgetKey{{PK: "BUDGET#shared#person:p1", Cap: 1}}
+	a := store.Action{RunID: "r1", ActionID: "a1"}
+	moved, err := d.Preempt(context.Background(), "2026-12-01", keys, a)
+	if err != nil || !moved || len(f.transact.TransactItems) != 2 {
+		t.Fatalf("moved %v err %v", moved, err)
+	}
+	if got := *f.transact.TransactItems[1].Update.ConditionExpression; got != "#s = :from" {
+		t.Fatalf("condition = %s", got)
+	}
+	f.txErr = cancelWith("ConditionalCheckFailed", "None")
+	if moved, err := d.Preempt(context.Background(), "2026-12-01", keys, a); err != nil || moved {
+		t.Fatalf("cancelled: moved %v err %v", moved, err)
+	}
+	f.txErr = errors.New("boom")
+	if _, err := d.Preempt(context.Background(), "2026-12-01", keys, a); err == nil {
+		t.Fatal("want an error")
+	}
+}

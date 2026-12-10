@@ -17,6 +17,9 @@ const (
 	BudgetTTL          = 8 * 24 * time.Hour
 	DefaultPersonCap   = 1
 	ReasonContention   = "contention"
+	ReasonPreempted    = "preempted"
+	KindHold           = "hold"
+	keyHoldsPerDay     = "holds_per_day"
 	ReserveAttempts    = 3
 	keyPersonPerDay    = "asks_per_person_per_day"
 	keyOwnerPerDay     = "asks_per_owner_per_day"
@@ -51,6 +54,7 @@ type Outcome struct {
 type BudgetStore interface {
 	Reserve(ctx context.Context, r Reservation) (Outcome, error)
 	Defer(ctx context.Context, a store.Action) (Outcome, error)
+	Preempt(ctx context.Context, day string, keys []BudgetKey, a store.Action) (bool, error)
 }
 
 type Pending struct {
@@ -74,7 +78,15 @@ func readCap(spec program.Spec, key string, fallback int) (int, bool) {
 	return int(math.Floor(v)), true
 }
 
+func holdKey(spec program.Spec) BudgetKey {
+	limit, _ := readCap(spec, keyHoldsPerDay, 0)
+	return BudgetKey{PK: fmt.Sprintf("BUDGET#%s#holds", spec.Program), Cap: limit}
+}
+
 func budgetKeys(p *Pending) []BudgetKey {
+	if p.Action.Kind == KindHold {
+		return []BudgetKey{holdKey(p.Spec)}
+	}
 	var keys []BudgetKey
 	person := p.Action.PersonKey
 	if personChannels[p.Action.Channel] {
@@ -87,9 +99,9 @@ func budgetKeys(p *Pending) []BudgetKey {
 	return keys
 }
 
-func orderPending(actions []Pending) []Pending {
-	sorted := make([]Pending, len(actions))
-	copy(sorted, actions)
+func orderAsks(asks []Pending) []Pending {
+	sorted := make([]Pending, len(asks))
+	copy(sorted, asks)
 	sort.SliceStable(sorted, func(i, j int) bool {
 		if sorted[i].Priority != sorted[j].Priority {
 			return sorted[i].Priority > sorted[j].Priority
@@ -100,44 +112,111 @@ func orderPending(actions []Pending) []Pending {
 }
 
 func ArbitrateBatch(ctx context.Context, s BudgetStore, day string, actions []Pending) ([]Decision, error) {
-	sorted := orderPending(actions)
-	out := make([]Decision, len(sorted))
+	sorted := orderAsks(actions)
+	out := make([]Decision, 0, len(sorted))
+	var sent []Pending
 	for i := range sorted {
-		d, err := arbitrateOne(ctx, s, day, &sorted[i])
+		d, dropped, err := admitAsk(ctx, s, day, sorted[i], sent)
 		if err != nil {
 			return nil, err
 		}
-		out[i] = d
+		if dropped != nil {
+			markDropped(out, sent, dropped.Action.ActionID)
+		}
+		if d.Status == store.StatusAllowed && !d.Exists {
+			sent = append(sent, sorted[i])
+		}
+		out = append(out, d)
 	}
 	return out, nil
 }
 
-func arbitrateOne(ctx context.Context, s BudgetStore, day string, p *Pending) (Decision, error) {
-	if p.Action.PersonKey == "" {
-		return Decision{}, fmt.Errorf("arbitrate action %s: %w", p.Action.ActionID, errNoPersonKey)
+func markDropped(out []Decision, sent []Pending, actionID string) {
+	for i := range out {
+		if out[i].ActionID == actionID {
+			out[i].Status, out[i].Full = store.StatusDeferred, ReasonPreempted
+		}
 	}
-	r := Reservation{Day: day, Keys: budgetKeys(p), Action: p.Action}
+	for i := range sent {
+		if sent[i].Action.ActionID == actionID {
+			sent[i].Action.Status = store.StatusDeferred
+		}
+	}
+}
+
+func admitAsk(ctx context.Context, s BudgetStore, day string, a Pending, sent []Pending) (Decision, *Pending, error) {
+	if a.Action.PersonKey == "" && a.Action.Kind != KindHold {
+		return Decision{}, nil, fmt.Errorf("arbitrate action %s: %w", a.Action.ActionID, errNoPersonKey)
+	}
+	r := Reservation{Day: day, Keys: budgetKeys(&a), Action: a.Action}
 	r.Action.Status = store.StatusAllowed
-	full := ReasonContention
+	out, err := reserveWithRetry(ctx, s, r)
+	if err != nil {
+		return Decision{}, nil, err
+	}
+	var dropped *Pending
+	if victim := pickVictim(a, sent, out.Full); victim != nil {
+		dropped, out, err = preemptAndRetry(ctx, s, r, victim)
+		if err != nil {
+			return Decision{}, nil, err
+		}
+	}
+	if out.OK || out.Exists {
+		return decide(r.Action, out), dropped, nil
+	}
+	d, err := deferAction(ctx, s, r.Action, out.Full)
+	return d, dropped, err
+}
+
+func preemptAndRetry(ctx context.Context, s BudgetStore, r Reservation, victim *Pending) (*Pending, Outcome, error) {
+	moved, err := s.Preempt(ctx, r.Day, budgetKeys(victim), victim.Action)
+	if err != nil {
+		return nil, Outcome{}, fmt.Errorf("drop action %s: %w: %w", victim.Action.ActionID, errUnknownStore, err)
+	}
+	if !moved {
+		return nil, Outcome{Full: ReasonContention}, nil
+	}
+	out, err := reserveWithRetry(ctx, s, r)
+	return victim, out, err
+}
+
+func pickVictim(a Pending, sent []Pending, full string) *Pending {
+	if full != sharedBudgetPrefix+a.Action.PersonKey {
+		return nil
+	}
+	var victim *Pending
+	for i := range sent {
+		c := &sent[i]
+		if c.Action.PersonKey != a.Action.PersonKey || c.Action.Status == store.StatusDeferred || c.Priority >= a.Priority {
+			continue
+		}
+		if victim == nil || c.Priority < victim.Priority {
+			victim = c
+		}
+	}
+	return victim
+}
+
+func reserveWithRetry(ctx context.Context, s BudgetStore, r Reservation) (Outcome, error) {
 	for range ReserveAttempts {
 		out, err := s.Reserve(ctx, r)
 		if errors.Is(err, ErrContention) {
 			continue
 		}
 		if err != nil {
-			return Decision{}, fmt.Errorf("arbitrate action %s: %w: %w", p.Action.ActionID, errUnknownStore, err)
+			return Outcome{}, fmt.Errorf("arbitrate action %s: %w: %w", r.Action.ActionID, errUnknownStore, err)
 		}
-		if out.OK || out.Exists {
-			return decide(r.Action, out), nil
-		}
-		full = out.Full
-		break
+		return out, nil
 	}
-	deferred := r.Action
+	return Outcome{Full: ReasonContention}, nil
+}
+
+func deferAction(ctx context.Context, s BudgetStore, a store.Action, full string) (Decision, error) {
+	deferred := a
 	deferred.Status, deferred.Reason = store.StatusDeferred, full
 	out, err := s.Defer(ctx, deferred)
 	if err != nil {
-		return Decision{}, fmt.Errorf("defer action %s: %w: %w", p.Action.ActionID, errUnknownStore, err)
+		return Decision{}, fmt.Errorf("defer action %s: %w: %w", a.ActionID, errUnknownStore, err)
 	}
 	return decide(deferred, out), nil
 }

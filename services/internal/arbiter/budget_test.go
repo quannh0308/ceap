@@ -54,6 +54,20 @@ func (m *memBudgets) Reserve(_ context.Context, r Reservation) (Outcome, error) 
 	return Outcome{OK: true}, nil
 }
 
+func (m *memBudgets) Preempt(_ context.Context, day string, keys []BudgetKey, a store.Action) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.actions[a.ActionID].Status != store.StatusAllowed {
+		return false, nil
+	}
+	for _, k := range keys {
+		m.used[k.PK+day]--
+	}
+	a.Status, a.Reason = store.StatusDeferred, ReasonPreempted
+	m.actions[a.ActionID] = a
+	return true, nil
+}
+
 func (m *memBudgets) Defer(_ context.Context, a store.Action) (Outcome, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
