@@ -18,7 +18,7 @@ STAGE_RULE := ^[a-z][a-z0-9]{1,7}$$
 VERSION ?= $(shell git rev-parse --short HEAD)
 CDK := cd infra && $(RUN) npx cdk -c stage=$(STAGE) -c version=$(VERSION)
 STACKS = ceap-$(STAGE)-web ceap-$(STAGE)-foundation ceap-$(STAGE)-data ceap-$(STAGE)-control ceap-$(STAGE)-ml
-REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
+REGION = $$(node -p "require('$(CURDIR)/infra/stages/$(STAGE).json').region")
 WEB_URL = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-web \
 	--query "Stacks[0].Outputs[?OutputKey=='WebUrl'].OutputValue" --output text)
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \

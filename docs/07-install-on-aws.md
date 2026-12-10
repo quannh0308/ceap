@@ -47,6 +47,18 @@ Do these once per account and region:
    Without the grant, Lake Formation gives access only to the role that
    created the catalog, and the `ceap-<stage>-data` deploy fails on the
    Firehose streams with "not authorized to perform: glue:GetTable".
+
+   Then make the CDK CloudFormation execution role a Lake Formation data lake
+   admin, so the stacks can grant table permissions to CEAP's roles.
+   `put-data-lake-settings` replaces the whole admin list, so read the
+   current settings first and pass them back with the new role added:
+
+   ```text
+   aws lakeformation get-data-lake-settings > lf.json
+   # add {"DataLakePrincipalIdentifier": "arn:aws:iam::<account-id>:role/cdk-hnb659fds-cfn-exec-role-<account-id>-<region>"}
+   # to DataLakeSettings.DataLakeAdmins in lf.json, keep every existing admin
+   aws lakeformation put-data-lake-settings --cli-input-json file://lf.json
+   ```
 2. **Check Bedrock model access.** The default model is
    `amazon.nova-lite-v1:0`, an on-demand model that most accounts can call at
    once (Claude 3 Haiku reached end of life). Test it:
@@ -177,7 +189,8 @@ hand afterwards.
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| `ceap-<stage>-data` fails with "not authorized to perform: glue:GetTable" | the Lake Formation grant in step 2.1 is missing | run the grant, wait until the table bucket name is free again (about 10 minutes after the rollback), then deploy again |
+| `ceap-<stage>-data` fails with "not authorized to perform: glue:GetTable" | the Lake Formation grant or the data lake admin in step 2.1 is missing; the CloudTrail `s3tables` events show the real denied call | do step 2.1, wait until the table bucket name is free again (about 10 minutes after the rollback), then deploy again |
+| `ceap-<stage>-data` fails with "Insufficient Lake Formation permission(s)" on a `PrincipalPermissions` resource | the CDK execution role is not a data lake admin | do the admin part of step 2.1 |
 | `ceap-<stage>-data` fails with "The bucket is in a transitional state" | a rollback deleted the table bucket a few minutes ago | wait about 10 minutes, then deploy again |
 | `make deploy` says the environment is not bootstrapped | step 2.3 was skipped | run `cdk bootstrap` for the account and region |
 | A dataset stays in `INGESTING` or fails with an access error | the S3 Tables integration is off | do step 2.1, then upload again |
