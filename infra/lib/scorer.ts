@@ -80,6 +80,7 @@ export class Scorer extends Construct {
         resources: [`arn:aws:scheduler:${stack.region}:${stack.account}:schedule/${this.group.ref}/*`],
       }),
       new iam.PolicyStatement({ actions: ['iam:PassRole'], resources: [timerRole.roleArn] }),
+      new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [props.executor.functionArn] }),
     ];
     for (const statement of statements) {
       role.addToPolicy(statement);

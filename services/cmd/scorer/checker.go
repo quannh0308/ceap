@@ -50,6 +50,7 @@ type Checker struct {
 	Budgets   arbiter.BudgetStore
 	Actions   ActionWriter
 	Holds     hold.Deps
+	Asks      AskSender
 	NewID     func() string
 	Now       func() time.Time
 }
@@ -145,9 +146,11 @@ func (c *Checker) placeHold(ctx context.Context, plan checkPlan, p gen.Payment, 
 		return d, nil
 	}
 	a.Status = store.StatusAllowed
-	if _, err := hold.ExecuteHold(ctx, c.Holds, a); err != nil {
+	held, err := hold.ExecuteHold(ctx, c.Holds, a)
+	if err != nil {
 		return gen.CheckDecision{}, err
 	}
+	c.askHolder(ctx, plan, held)
 	id := a.ActionID
 	d.Decision, d.ActionId, d.Reason = gen.Hold, &id, ReasonAbove
 	return d, nil

@@ -26,3 +26,16 @@ func TestLinkBuilderSignsATokenForTheAction(t *testing.T) {
 		t.Fatal("a plain http URL must fail")
 	}
 }
+
+func TestLinkBuilderPointsAHoldAskAtItsHold(t *testing.T) {
+	key := []byte("k")
+	links, err := NewLinkBuilder("https://api.example", key, func() time.Time { return fixedNow })(store.Action{RunID: "r1", ActionID: "h1" + HoldAskSuffix})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(links.AnswerURL)
+	c, err := result.VerifyToken(key, u.Query().Get("token"), fixedNow)
+	if err != nil || c.ActionID != "h1" {
+		t.Fatalf("claims %+v, err %v", c, err)
+	}
+}
