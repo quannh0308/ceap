@@ -87,12 +87,12 @@ and the workflow step. Each task ships with its tests and keeps
   - [x] 11.2 Tests against a test HTTP server
   - _Requirements: 6.3_
 
-- [ ] 12. Final checkpoint
-  - [ ] 12.1 `make check` green, with coverage at 80% or more
+- [x] 12. Final checkpoint
+  - [x] 12.1 `make check` green, with coverage at 80% or more
   - [ ] 12.2 `make smoke STAGE=dev`: approve and run catalog-fill live on
     the catalog fixture; masked accuracy at least 0.9, no written fill
-    below 0.9
-  - [ ] 12.3 Self-review against `.kiro/steering/code-standards.md`
+    below 0.9 (not run: no AWS account in this environment)
+  - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 7.1, 7.3, 7.4, 7.6_
 
 ## Notes
