@@ -36,19 +36,27 @@ func (s *Server) attachGaps(ctx context.Context, out *gen.Run, params gen.GetRun
 }
 
 func (s *Server) checkSubjectIsPII(ctx context.Context, programID string) (bool, error) {
+	schema, ok, err := s.readProgramSchema(ctx, programID)
+	if err != nil || !ok {
+		return true, err
+	}
+	return len(schema.EntityKey) == 0 || slices.ContainsFunc(schema.EntityKey, func(c string) bool { return slices.Contains(schema.PIIColumns, c) }), nil
+}
+
+func (s *Server) readProgramSchema(ctx context.Context, programID string) (dataset.Schema, bool, error) {
 	v, err := s.deps.Programs.GetLatestProgram(ctx, programID)
 	if err != nil {
-		return true, err
+		return dataset.Schema{}, false, err
 	}
 	b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
 	if len(problems) > 0 {
-		return true, nil
+		return dataset.Schema{}, false, nil
 	}
 	d, err := dataset.ReadDataset(ctx, s.deps.Datasets, b.Spec.Dataset)
 	if err != nil {
-		return true, err
+		return dataset.Schema{}, false, err
 	}
-	return len(d.Schema.EntityKey) == 0 || slices.ContainsFunc(d.Schema.EntityKey, func(c string) bool { return slices.Contains(d.Schema.PIIColumns, c) }), nil
+	return d.Schema, true, nil
 }
 
 func optionalString(v string) *string {
