@@ -13,6 +13,7 @@ export const DEFAULT_MCP_ASSET = path.join(__dirname, '..', '..', 'services', 'b
 export const DEFAULT_PROPOSER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'proposer');
 export const DEFAULT_ARBITER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'arbiter');
 export const DEFAULT_EXECUTOR_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'executor');
+export const DEFAULT_SCORER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'scorer');
 
 function loadCode(app: App, key: string, fallback: string): lambda.Code {
   return lambda.Code.fromAsset(app.node.tryGetContext(key) ?? fallback);
@@ -25,6 +26,7 @@ function loadCodes(app: App) {
     proposerCode: loadCode(app, 'proposerAsset', DEFAULT_PROPOSER_ASSET),
     arbiterCode: loadCode(app, 'arbiterAsset', DEFAULT_ARBITER_ASSET),
     executorCode: loadCode(app, 'executorAsset', DEFAULT_EXECUTOR_ASSET),
+    scorerCode: loadCode(app, 'scorerAsset', DEFAULT_SCORER_ASSET),
   };
 }
 

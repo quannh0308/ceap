@@ -18,6 +18,7 @@ import { pickRemovalPolicy } from './foundation-stack';
 import { busName, stateTableName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
+import { Scorer } from './scorer';
 import { StageConfig } from './stage-config';
 
 export const RUN_INDEX = 'gsi1';
@@ -54,6 +55,7 @@ export interface ControlStackProps extends StackProps {
   proposerCode: lambda.Code;
   arbiterCode: lambda.Code;
   executorCode: lambda.Code;
+  scorerCode: lambda.Code;
   version: string;
   landing: s3.IBucket;
   artifacts: s3.IBucket;
@@ -81,6 +83,7 @@ export class ControlStack extends Stack {
   readonly executor: lambda.Function;
   readonly run: RunWorkflow;
   readonly ask: AskResources;
+  readonly scorer: Scorer;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
@@ -97,6 +100,7 @@ export class ControlStack extends Stack {
     this.api = this.createHttpApi(props, handler);
     this.mcp = this.createMcpFunction(props);
     this.addMcpRoute(this.mcp);
+    this.scorer = this.createScorer(props);
     this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, removalPolicy });
@@ -170,6 +174,19 @@ export class ControlStack extends Stack {
       CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
       CEAP_TRAIN_STATE_MACHINE: buildTrainArn(config),
     };
+  }
+
+  private createScorer(props: ControlStackProps): Scorer {
+    const name = `ceap-${props.config.stage}-scorer`;
+    return new Scorer(this, 'Scorer', {
+      ...props,
+      table: this.table,
+      bus: this.bus,
+      executor: this.executor,
+      api: this.api,
+      code: props.scorerCode,
+      logGroup: this.createLogGroup('ScorerLogs', `/aws/lambda/${name}`, props.config),
+    });
   }
 
   private createMcpFunction(props: ControlStackProps): lambda.Function {
