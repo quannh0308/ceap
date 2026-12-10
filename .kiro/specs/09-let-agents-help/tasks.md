@@ -27,11 +27,11 @@ task ships with its tests.
     read access"
   - _Requirements: 3.1, 3.2, 3.3, 7.1_
 
-- [ ] 3. Call handlers in process from `internal/mcp`
-  - [ ] 3.1 Implement `NewServer` and `callTool` with error mapping to
+- [x] 3. Call handlers in process from `internal/mcp`
+  - [x] 3.1 Implement `NewServer` and `callTool` with error mapping to
     `isError: true`
-  - [ ] 3.2 Implement `capResult` at 64 KB, `hashArgs` and the log line
-  - [ ] 3.3 Table test "each MCP tool maps to one API handler", and property
+  - [x] 3.2 Implement `capResult` at 64 KB, `hashArgs` and the log line
+  - [x] 3.3 Table test "each MCP tool maps to one API handler", and property
     tests for pass-through, the size cap and the log line
   - _Requirements: 3.4, 3.5, 7.2, 7.3, 8.1_
 

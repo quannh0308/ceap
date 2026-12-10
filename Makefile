@@ -41,6 +41,7 @@ build-lambdas:
 generate:
 	cd services/internal/api/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
 	cd services/internal/client/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
+	cd services/internal/mcp && $(RUN) go generate .
 
 fixtures:
 	cd jobs && $(RUN) uv run --frozen python -m ceap_jobs.data fixtures ../fixtures
