@@ -13,6 +13,8 @@ import (
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/executor/fix"
+	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/result"
@@ -34,6 +36,8 @@ type Deps struct {
 	Events          gap.Publisher
 	NewID           func() string
 	Ask             ask.ConnectDeps
+	Fix             fix.ConnectDeps
+	Route           route.ConnectDeps
 	Results         result.Deps
 	Counts          ActionCounter
 	Readouts        ReadoutDeps

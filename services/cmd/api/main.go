@@ -110,6 +110,8 @@ func main() {
 		Starter:         gap.NewStepFunctionsStarter(sfn.NewFromConfig(awsCfg), cfg.RunMachine),
 		Events:          bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 		Ask:             buildAskDeps(awsCfg, cfg, db),
+		Fix:             buildFixDeps(awsCfg, cfg, db),
+		Route:           buildRouteDeps(awsCfg, cfg, db),
 		Results:         buildResultDeps(ctx, awsCfg, cfg, db),
 		Counts:          store.NewActions(db, cfg.TableName),
 		ActionDetails:   actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},

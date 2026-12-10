@@ -953,10 +953,52 @@ components:
             $ref: "#/components/schemas/ProgramIssue"
     ExecutorConfigRequest:
       type: object
-      required: [ask]
       properties:
         ask:
           $ref: "#/components/schemas/AskConfigRequest"
+        fix:
+          $ref: "#/components/schemas/FixConfigRequest"
+        route:
+          $ref: "#/components/schemas/RouteConfigRequest"
+    FixConfigRequest:
+      type: object
+      required: [job]
+      properties:
+        job:
+          type: string
+          description: The Glue job a rerun starts; it must start with ceap-<stage>-
+    RouteConfigRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [webhook, mcp]
+        url:
+          type: string
+          description: The https URL the webhook mode posts to
+        server:
+          $ref: "#/components/schemas/McpServerRequest"
+        allowedTools:
+          type: array
+          items:
+            type: string
+        secret:
+          type: string
+          writeOnly: true
+          description: The webhook signing secret; stored in Secrets Manager and never returned
+    McpServerRequest:
+      type: object
+      required: [name, url]
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+        secret:
+          type: string
+          writeOnly: true
+          description: The bearer token of the target MCP server; stored in Secrets Manager and never returned
     AskConfigRequest:
       type: object
       required: [channels]
@@ -1017,10 +1059,63 @@ components:
           description: The contacts column that holds the email address or phone number
     ExecutorConfig:
       type: object
-      required: [ask]
       properties:
         ask:
           $ref: "#/components/schemas/AskConfig"
+        fix:
+          $ref: "#/components/schemas/FixConfig"
+        route:
+          $ref: "#/components/schemas/RouteConfig"
+    FixConfig:
+      type: object
+      required: [job, enabled, reason]
+      properties:
+        job:
+          type: string
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+    RouteConfig:
+      type: object
+      required: [mode, enabled, reason, secretSet]
+      properties:
+        mode:
+          type: string
+        url:
+          type: string
+        server:
+          $ref: "#/components/schemas/McpServer"
+        allowedTools:
+          type: array
+          items:
+            type: string
+        secretSet:
+          type: boolean
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+        test:
+          $ref: "#/components/schemas/RouteTest"
+    McpServer:
+      type: object
+      required: [name, url]
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+    RouteTest:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+        tools:
+          type: integer
     AskConfig:
       type: object
       required: [channels, approvers, updatedAt]

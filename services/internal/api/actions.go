@@ -59,18 +59,25 @@ func convertExecutorConfig(c store.ExecutorConfig) gen.ExecutorConfig {
 		}
 		out.Channels[name] = g
 	}
-	return gen.ExecutorConfig{Ask: out}
+	return gen.ExecutorConfig{Ask: &out}
 }
 
 func (s *Server) PutProgramActions(ctx context.Context, req gen.PutProgramActionsRequestObject) (gen.PutProgramActionsResponseObject, error) {
-	if req.Body == nil {
-		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
+	if req.Body == nil || (req.Body.Ask == nil && req.Body.Fix == nil && req.Body.Route == nil) {
+		return nil, &dataset.FieldError{Field: "body", Reason: "must set ask, fix or route"}
 	}
-	deps := s.deps.Ask
-	deps.Programs, deps.Stage, deps.Now = s.deps.Programs, s.cfg.Stage, s.deps.Now
-	cfg, err := ask.ConnectAsk(ctx, deps, buildConnectInput(req.Id, req.Body))
-	if err != nil {
+	out := gen.ExecutorConfig{}
+	if req.Body.Ask != nil {
+		deps := s.deps.Ask
+		deps.Programs, deps.Stage, deps.Now = s.deps.Programs, s.cfg.Stage, s.deps.Now
+		cfg, err := ask.ConnectAsk(ctx, deps, buildConnectInput(req.Id, req.Body))
+		if err != nil {
+			return nil, err
+		}
+		out = convertExecutorConfig(cfg)
+	}
+	if err := s.connectFixAndRoute(ctx, req.Id, req.Body, &out); err != nil {
 		return nil, err
 	}
-	return gen.PutProgramActions200JSONResponse(convertExecutorConfig(cfg)), nil
+	return gen.PutProgramActions200JSONResponse(out), nil
 }

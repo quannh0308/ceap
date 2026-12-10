@@ -229,6 +229,24 @@ func (e ResultSubmissionScope) Valid() bool {
 	}
 }
 
+// Defines values for RouteConfigRequestMode.
+const (
+	Mcp     RouteConfigRequestMode = "mcp"
+	Webhook RouteConfigRequestMode = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the RouteConfigRequestMode enum.
+func (e RouteConfigRequestMode) Valid() bool {
+	switch e {
+	case Mcp:
+		return true
+	case Webhook:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RunMode.
 const (
 	DryRun RunMode = "dry_run"
@@ -577,12 +595,29 @@ type Error struct {
 
 // ExecutorConfig defines model for ExecutorConfig.
 type ExecutorConfig struct {
-	Ask AskConfig `json:"ask"`
+	Ask   *AskConfig   `json:"ask,omitempty"`
+	Fix   *FixConfig   `json:"fix,omitempty"`
+	Route *RouteConfig `json:"route,omitempty"`
 }
 
 // ExecutorConfigRequest defines model for ExecutorConfigRequest.
 type ExecutorConfigRequest struct {
-	Ask AskConfigRequest `json:"ask"`
+	Ask   *AskConfigRequest   `json:"ask,omitempty"`
+	Fix   *FixConfigRequest   `json:"fix,omitempty"`
+	Route *RouteConfigRequest `json:"route,omitempty"`
+}
+
+// FixConfig defines model for FixConfig.
+type FixConfig struct {
+	Enabled bool   `json:"enabled"`
+	Job     string `json:"job"`
+	Reason  string `json:"reason"`
+}
+
+// FixConfigRequest defines model for FixConfigRequest.
+type FixConfigRequest struct {
+	// Job The Glue job a rerun starts; it must start with ceap-<stage>-
+	Job string `json:"job"`
 }
 
 // GapRow defines model for GapRow.
@@ -637,6 +672,21 @@ type MaskedCheck struct {
 	Filled             int     `json:"filled"`
 	Masked             int     `json:"masked"`
 	SmallSample        bool    `json:"smallSample"`
+}
+
+// McpServer defines model for McpServer.
+type McpServer struct {
+	Name string `json:"name"`
+	Url  string `json:"url"`
+}
+
+// McpServerRequest defines model for McpServerRequest.
+type McpServerRequest struct {
+	Name string `json:"name"`
+
+	// Secret The bearer token of the target MCP server; stored in Secrets Manager and never returned
+	Secret *string `json:"secret,omitempty"`
+	Url    string  `json:"url"`
 }
 
 // Model defines model for Model.
@@ -865,6 +915,40 @@ type ResultSubmissionKind string
 
 // ResultSubmissionScope For an opt-out, this program only or every program; program when not set
 type ResultSubmissionScope string
+
+// RouteConfig defines model for RouteConfig.
+type RouteConfig struct {
+	AllowedTools *[]string  `json:"allowedTools,omitempty"`
+	Enabled      bool       `json:"enabled"`
+	Mode         string     `json:"mode"`
+	Reason       string     `json:"reason"`
+	SecretSet    bool       `json:"secretSet"`
+	Server       *McpServer `json:"server,omitempty"`
+	Test         *RouteTest `json:"test,omitempty"`
+	Url          *string    `json:"url,omitempty"`
+}
+
+// RouteConfigRequest defines model for RouteConfigRequest.
+type RouteConfigRequest struct {
+	AllowedTools *[]string              `json:"allowedTools,omitempty"`
+	Mode         RouteConfigRequestMode `json:"mode"`
+
+	// Secret The webhook signing secret; stored in Secrets Manager and never returned
+	Secret *string           `json:"secret,omitempty"`
+	Server *McpServerRequest `json:"server,omitempty"`
+
+	// Url The https URL the webhook mode posts to
+	Url *string `json:"url,omitempty"`
+}
+
+// RouteConfigRequestMode defines model for RouteConfigRequest.Mode.
+type RouteConfigRequestMode string
+
+// RouteTest defines model for RouteTest.
+type RouteTest struct {
+	Ok    bool `json:"ok"`
+	Tools *int `json:"tools,omitempty"`
+}
 
 // Run defines model for Run.
 type Run struct {

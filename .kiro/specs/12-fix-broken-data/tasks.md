@@ -66,11 +66,11 @@ commit with its tests.
     that exposes `create_issue`
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
 
-- [ ] 10. Connect Fix and Route
-  - [ ] 10.1 Extend `PUT /programs/{id}/actions` for `fix` and `route`, with
+- [x] 10. Connect Fix and Route
+  - [x] 10.1 Extend `PUT /programs/{id}/actions` for `fix` and `route`, with
     the test calls and secrets in Secrets Manager
-  - [ ] 10.2 Save a failed executor as disabled with its reason
-  - [ ] 10.3 Handler tests for success, failure and secret redaction
+  - [x] 10.2 Save a failed executor as disabled with its reason
+  - [x] 10.3 Handler tests for success, failure and secret redaction
   - _Requirements: 6.1, 6.2, 6.3, 6.4_
 
 - [ ] 11. Add the infrastructure and the readout

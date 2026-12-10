@@ -10,7 +10,7 @@ import (
 )
 
 func TestConnectAsk(t *testing.T) {
-	want := gen.ExecutorConfig{Ask: gen.AskConfig{Channels: map[string]gen.AskChannel{"email": {Enabled: true}}, Approvers: []string{}}}
+	want := gen.ExecutorConfig{Ask: &gen.AskConfig{Channels: map[string]gen.AskChannel{"email": {Enabled: true}}, Approvers: []string{}}}
 	api, seen := serveJSON(t, http.StatusOK, want)
 	got, err := api.ConnectAsk(context.Background(), "review-request", gen.ExecutorConfigRequest{})
 	if err != nil || !got.Ask.Channels["email"].Enabled || seen.Method != http.MethodPut || seen.URL.Path != "/programs/review-request/actions" {
