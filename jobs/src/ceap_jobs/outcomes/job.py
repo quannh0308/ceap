@@ -1,0 +1,259 @@
+import argparse
+import json
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from typing import Any, Protocol
+
+import yaml
+from pyspark.sql import Column, DataFrame, SparkSession, Window
+from pyspark.sql import functions as sf
+
+from ceap_jobs.gaps.job import check_program_id
+from ceap_jobs.names import check_dataset_id
+from ceap_jobs.session import Catalog, build_session
+
+NAMESPACE = "ceap"
+ANSWER_DAYS = 14
+DESCRIPTION_DAYS = 7
+ANSWER_KIND = "ask"
+FILL_KIND = "auto_fill"
+REPLAY_SOURCE = "replay"
+KEY = ["run_id", "gap_id"]
+OUTCOME_COLUMNS = [
+    "run_id",
+    "program",
+    "program_version",
+    "run_day",
+    "gap_id",
+    "subject",
+    "arm",
+    "kind",
+    "status",
+    "success",
+    "final",
+    "replayed",
+    "closed_by",
+    "window_end",
+    "measured_at",
+]
+
+log = logging.getLogger("ceap.outcomes")
+
+
+class OutcomeError(Exception):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(f"{code}: {message}")
+        self.code = code
+
+
+class ItemQuerier(Protocol):
+    def query(self, **kwargs: Any) -> Any: ...
+
+
+@dataclass(frozen=True)
+class OutcomeProgram:
+    program: str
+    success: str
+    dataset: str = ""
+    subject: str = ""
+    field: str = "description"
+    catalog: str = "s3tablescatalog"
+
+    def table(self, name: str) -> str:
+        return f"{self.catalog}.{NAMESPACE}.{name}"
+
+
+def join_live(gaps: DataFrame, actions: DataFrame) -> DataFrame:
+    latest = Window.partitionBy(*KEY).orderBy(
+        sf.col("executed_at").desc_nulls_last(), sf.col("chosen_at").desc()
+    )
+    live = (
+        actions.where(~sf.col("dry_run"))
+        .withColumn("_n", sf.row_number().over(latest))
+        .where(sf.col("_n") == 1)
+        .select(*KEY, "arm", "kind", "status", "executed_at")
+    )
+    found = gaps.select(*KEY, "program", "program_version", "run_day", "subject")
+    start = sf.coalesce(sf.to_date("executed_at"), sf.col("run_day"))
+    return found.join(live, KEY).withColumn("start_day", start)
+
+
+def score_hits(base: DataFrame, hits: DataFrame, days: int, as_of: date) -> DataFrame:
+    scored = base.withColumn("window_end", sf.date_add("start_day", days))
+    day = sf.to_date("captured_at")
+    inside = (
+        (day >= sf.col("start_day"))
+        & (day <= sf.col("window_end"))
+        & (day <= sf.lit(as_of).cast("date"))
+    )
+    first = Window.partitionBy(*KEY).orderBy("rank", "captured_at")
+    every = Window.partitionBy(*KEY)
+    matched = (
+        scored.select(*KEY, "start_day", "window_end")
+        .join(hits, "gap_id")
+        .where(inside)
+        .withColumn("_n", sf.row_number().over(first))
+        .withColumn("_replayed", sf.max(sf.col("source") == REPLAY_SOURCE).over(every))
+        .where(sf.col("_n") == 1)
+        .select(*KEY, "closed_by", "_replayed", sf.lit(True).alias("_hit"))
+    )
+    return finish_outcomes(scored.join(matched, KEY, "left"), as_of)
+
+
+def finish_outcomes(rows: DataFrame, as_of: date) -> DataFrame:
+    measured = sf.lit(datetime.now(UTC).replace(tzinfo=None)).cast("timestamp")
+    return rows.select(
+        *KEY[:1],
+        "program",
+        sf.col("program_version").cast("int").alias("program_version"),
+        "run_day",
+        "gap_id",
+        "subject",
+        sf.coalesce(sf.col("arm"), sf.lit("treated")).alias("arm"),
+        "kind",
+        "status",
+        sf.col("_hit").isNotNull().alias("success"),
+        (sf.col("window_end") <= sf.lit(as_of).cast("date")).alias("final"),
+        sf.coalesce(sf.col("_replayed"), sf.lit(False)).alias("replayed"),
+        sf.col("closed_by").cast("string").alias("closed_by"),
+        "window_end",
+        measured.alias("measured_at"),
+    )
+
+
+def pick_results(results: DataFrame, kind: str, closed_by: Column, rank: int) -> DataFrame:
+    return results.where(sf.col("kind") == kind).select(
+        "gap_id", "captured_at", "source", closed_by.alias("closed_by"), sf.lit(rank).alias("rank")
+    )
+
+
+def measure_answered(
+    gaps: DataFrame, actions: DataFrame, results: DataFrame, as_of: date
+) -> DataFrame:
+    hits = pick_results(results, ANSWER_KIND, sf.lit(None).cast("string"), 1)
+    return score_hits(join_live(gaps, actions), hits, ANSWER_DAYS, as_of)
+
+
+def measure_description(
+    gaps: DataFrame, actions: DataFrame, results: DataFrame, snapshot: DataFrame, as_of: date
+) -> DataFrame:
+    base = join_live(gaps, actions)
+    organic = (
+        base.select("gap_id", "subject", "run_day")
+        .join(snapshot, "subject")
+        .where(sf.col("seen_on") > sf.col("run_day"))
+        .select(
+            "gap_id",
+            sf.col("seen_on").cast("timestamp").alias("captured_at"),
+            sf.lit("dataset").alias("source"),
+            sf.lit("organic").alias("closed_by"),
+            sf.lit(3).alias("rank"),
+        )
+    )
+    hits = (
+        pick_results(results, FILL_KIND, sf.lit("fill"), 1)
+        .unionByName(pick_results(results, ANSWER_KIND, sf.lit("answer"), 2))
+        .unionByName(organic)
+    )
+    return score_hits(base, hits, DESCRIPTION_DAYS, as_of)
+
+
+def read_answered(spark: SparkSession, p: OutcomeProgram, as_of: date) -> DataFrame:
+    gaps, actions, results = read_sources(spark, p)
+    return measure_answered(gaps, actions, results, as_of)
+
+
+def read_description(spark: SparkSession, p: OutcomeProgram, as_of: date) -> DataFrame:
+    gaps, actions, results = read_sources(spark, p)
+    snapshot = (
+        spark.table(p.table(f"ds_{check_dataset_id(p.dataset)}"))
+        .where(sf.col(f"`{p.field}`").isNotNull())
+        .select(
+            sf.col(f"`{p.subject}`").cast("string").alias("subject"),
+            sf.col("_ingest_day").cast("date").alias("seen_on"),
+        )
+    )
+    return measure_description(gaps, actions, results, snapshot, as_of)
+
+
+def read_sources(spark: SparkSession, p: OutcomeProgram) -> tuple[DataFrame, DataFrame, DataFrame]:
+    mine = sf.col("program") == p.program
+    return (
+        spark.table(p.table("gaps")).where(mine),
+        spark.table(p.table("actions")).where(mine),
+        spark.table(p.table("results")).where(mine),
+    )
+
+
+METRICS: dict[str, Callable[[SparkSession, OutcomeProgram, date], DataFrame]] = {
+    "answered": read_answered,
+    "description_present_and_correct": read_description,
+}
+
+
+def measure_outcomes(spark: SparkSession, program: OutcomeProgram, as_of: date) -> DataFrame:
+    measure = METRICS.get(program.success)
+    if measure is None:
+        raise OutcomeError("metric_not_supported", f"metric {program.success} has no measure")
+    return measure(spark, program, as_of)
+
+
+def write_outcomes(spark: SparkSession, outcomes: DataFrame, table: str) -> int:
+    rows = outcomes.select(*OUTCOME_COLUMNS)
+    if not spark.catalog.tableExists(table):
+        rows.limit(0).writeTo(table).using("iceberg").partitionedBy(
+            sf.col("program"), sf.col("run_day")
+        ).create()
+    rows.createOrReplaceTempView("new_outcomes")
+    spark.sql(
+        f"MERGE INTO {table} t USING new_outcomes s "
+        "ON t.run_id = s.run_id AND t.gap_id = s.gap_id "
+        "WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *"
+    )
+    return rows.count()
+
+
+def read_program(db: ItemQuerier, table: str, program: str, catalog: str) -> OutcomeProgram:
+    out = db.query(
+        TableName=table,
+        KeyConditionExpression="pk = :pk AND begins_with(sk, :v)",
+        ExpressionAttributeValues={":pk": {"S": f"PROGRAM#{program}"}, ":v": {"S": "VERSION#"}},
+        ScanIndexForward=False,
+        Limit=1,
+    )
+    items = out.get("Items") or []
+    if not items:
+        raise OutcomeError("program_not_found", f"program {program} does not exist")
+    spec = yaml.safe_load(items[0]["specYaml"]["S"]) or {}
+    return OutcomeProgram(
+        program=program,
+        success=str(spec.get("success", "")),
+        dataset=str(spec.get("dataset", "")),
+        subject=str(spec.get("subject", "")),
+        catalog=catalog,
+    )
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="ceap-outcomes")
+    parser.add_argument("--program", type=check_program_id, required=True)
+    parser.add_argument("--as_of", type=date.fromisoformat, default=datetime.now(UTC).date())
+    parser.add_argument("--state_table", required=True)
+    parser.add_argument("--catalog", default="s3tablescatalog")
+    parser.add_argument("--catalog_id")
+    parser.add_argument("--warehouse")
+    args, _ = parser.parse_known_args(argv)
+    return args
+
+
+def run(argv: list[str], db: ItemQuerier) -> int:
+    args = parse_args(argv)
+    program = read_program(db, args.state_table, args.program, args.catalog)
+    if program.success not in METRICS:
+        log.warning(json.dumps({"event": "metric_not_supported", "metric": program.success}))
+        return 0
+    spark = build_session("ceap-outcomes", Catalog(args.catalog, args.catalog_id, args.warehouse))
+    outcomes = measure_outcomes(spark, program, args.as_of)
+    return write_outcomes(spark, outcomes, program.table("outcomes"))

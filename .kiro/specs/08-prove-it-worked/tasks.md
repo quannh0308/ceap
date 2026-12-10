@@ -32,14 +32,14 @@ with the Gate A smoke scenario for catalog fill and review request.
 
 - [ ] 4. Checkpoint: make check green
 
-- [ ] 5. Measure outcomes in `ceap_jobs.outcomes`
-  - [ ] 5.1 Implement `measure_answered` with the 14-day window and the
+- [x] 5. Measure outcomes in `ceap_jobs.outcomes`
+  - [x] 5.1 Implement `measure_answered` with the 14-day window and the
     `final` flag
-  - [ ] 5.2 Implement `measure_description` with `closed_by` and the 7-day
+  - [x] 5.2 Implement `measure_description` with `closed_by` and the 7-day
     window
-  - [ ] 5.3 Implement `measure_outcomes`, the `METRICS` map, the
+  - [x] 5.3 Implement `measure_outcomes`, the `METRICS` map, the
     `metric_not_supported` skip and `write_outcomes` with `MERGE`
-  - [ ] 5.4 Unit tests on hand-built frames, and property tests "one row per
+  - [x] 5.4 Unit tests on hand-built frames, and property tests "one row per
     run and gap" and "final outcomes do not change"
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.6, 7.1, 7.3_
 
