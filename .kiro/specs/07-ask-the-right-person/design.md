@@ -329,8 +329,9 @@ and a null `confidence`. The `results` stream came from milestone 6.
 - **CDK assertions:** the state machine has `Arbitrate` and the Map state, the `results` Firehose stream with the
   Iceberg destination, `GET /answer` and `POST /results` without the JWT authorizer,
   least-privilege SES and SNS policies, and `cdk-nag` clean.
-- **Smoke:** `make smoke STAGE=dev SCENARIO=ask` connects review request
-  with contacts at `success@simulator.amazonses.com`, starts and approves a
+- **Smoke:** `make smoke STAGE=dev SCENARIO=ask` (with `CEAP_SMOKE_SENDER`,
+  an address on a verified SES identity) connects review request
+  with contacts at `success+<n>@simulator.amazonses.com`, starts and approves a
   run, waits for `succeeded` (at most 10 minutes), checks `executed` equals
   `min(gaps, cap)`, posts one answer with a token and queries `results`.
 - **Faked:** every AWS client and HTTP in unit tests; real AWS only in smoke.

@@ -91,10 +91,10 @@ fixture against the SES mailbox simulator.
     fixture with simulator addresses
   - _Requirements: 4.6, 4.8, 5.1_
 
-- [ ] 12. Final checkpoint
-  - [ ] 12.1 `make check` green with coverage at 80% or more
-  - [ ] 12.2 `make smoke STAGE=dev SCENARIO=ask` green
-  - [ ] 12.3 Self-review against `.kiro/steering/code-standards.md`
+- [x] 12. Final checkpoint
+  - [x] 12.1 `make check` green with coverage at 80% or more
+  - [ ] 12.2 `make smoke STAGE=dev SCENARIO=ask` green (not run: no AWS account in this environment)
+  - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 7.4, 7.5_
 
 ## Notes
