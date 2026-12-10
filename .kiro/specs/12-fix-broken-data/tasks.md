@@ -18,11 +18,11 @@ commit with its tests.
   - [x] 1.4 `hypothesis` property test: a double load equals a single load
   - _Requirements: 3.3, 8.3_
 
-- [ ] 2. Find broken partitions
-  - [ ] 2.1 Add `find_broken_partitions` and `trailing_median` to
+- [x] 2. Find broken partitions
+  - [x] 2.1 Add `find_broken_partitions` and `trailing_median` to
     `ceap_jobs.gaps`
-  - [ ] 2.2 Add `programs/data-fix/program.yaml` and `gaps.sql`
-  - [ ] 2.3 Unit tests for `missing` and `short`, and a rerun test that the
+  - [x] 2.2 Add `programs/data-fix/program.yaml` and `gaps.sql`
+  - [x] 2.3 Unit tests for `missing` and `short`, and a rerun test that the
     same day gives the same gaps
   - _Requirements: 1.1, 2.1, 2.2, 2.3_
 
