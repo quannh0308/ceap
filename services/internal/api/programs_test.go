@@ -21,7 +21,7 @@ const (
 dataset: online_retail
 gaps: gaps.sql
 subject: stock_code
-actions: [{ kind: route }]
+actions: [{ kind: route, mode: webhook }]
 holdout: 0.1
 success: time_to_fix
 `
@@ -103,6 +103,7 @@ func TestPostProgramsErrors(t *testing.T) {
 		{"invalid", &memPrograms{}, confirmedDatasets(), submission(strings.Replace(specYAML, "0.1", "0.9", 1), "SELECT 1"), 400, "invalid_program"},
 		{"bad json", &memPrograms{}, confirmedDatasets(), "{", 400, "invalid_request"},
 		{"too large", &memPrograms{}, confirmedDatasets(), submission(specYAML, strings.Repeat("a", program.MaxGapsSQLBytes+1)), 413, "too_large"},
+		{"job outside stage", &memPrograms{}, confirmedDatasets(), submission(strings.Replace(specYAML, "{ kind: route, mode: webhook }", "{ kind: fix, job: ceap-prod-load, max_attempts: 1 }", 1), gapsSQL), 422, "job_not_allowed"},
 		{"not confirmed", &memPrograms{}, unconfirmed, submission(specYAML, gapsSQL), 409, "schema_not_confirmed"},
 		{"conflict", &memPrograms{putErr: program.ErrVersionConflict}, confirmedDatasets(), submission(specYAML, gapsSQL), 409, "version_conflict"},
 		{"store down", &memPrograms{putErr: errors.New("boom")}, confirmedDatasets(), submission(specYAML, gapsSQL), 500, "internal"},

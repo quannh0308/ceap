@@ -26,10 +26,10 @@ commit with its tests.
     same day gives the same gaps
   - _Requirements: 1.1, 2.1, 2.2, 2.3_
 
-- [ ] 3. Validate the fix and route actions
-  - [ ] 3.1 Add `fix` and `route` action fields to `internal/program`
-  - [ ] 3.2 Add the `job_not_allowed` check after stage resolution
-  - [ ] 3.3 Table tests for valid and invalid specs
+- [x] 3. Validate the fix and route actions
+  - [x] 3.1 Add `fix` and `route` action fields to `internal/program`
+  - [x] 3.2 Add the `job_not_allowed` check after stage resolution
+  - [x] 3.3 Table tests for valid and invalid specs
   - _Requirements: 1.2, 1.3, 1.4_
 
 - [ ] 4. Checkpoint: make check green

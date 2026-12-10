@@ -43,7 +43,7 @@ subject: partition_day
 gaps: gaps.sql
 actions:
   - kind: fix
-    job: ceap-dev-taxi-load
+    job: ceap-{{stage}}-taxi-load
     max_attempts: 2
     arguments: { "--partition_day": "{{subject}}" }
   - kind: route
@@ -58,8 +58,8 @@ holdout: 0.05
 success: time_to_fix
 ```
 
-The stage name in `job` is resolved at load time; the check in
-Requirement 1.4 runs after resolution.
+The `{{stage}}` placeholder in `job` is resolved with the API's stage; the
+check in Requirement 1.4 runs after resolution and answers 422.
 
 ### `jobs/src/ceap_jobs/gaps`
 

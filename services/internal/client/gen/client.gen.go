@@ -1021,6 +1021,9 @@ type TooLarge = Error
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
 
+// Unprocessable defines model for Unprocessable.
+type Unprocessable = Error
+
 // GetAnswerPageParams defines parameters for GetAnswerPage.
 type GetAnswerPageParams struct {
 	Token string `form:"token" json:"token"`
@@ -3599,6 +3602,8 @@ type PostProgramsResponse struct {
 	JSON409 *Conflict
 	// JSON413 the response for an HTTP 413 `application/json` response
 	JSON413 *TooLarge
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *Unprocessable
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *BadGateway
 }
@@ -3631,6 +3636,11 @@ func (r PostProgramsResponse) GetJSON409() *Conflict {
 // GetJSON413 returns the response for an HTTP 413 `application/json` response
 func (r PostProgramsResponse) GetJSON413() *TooLarge {
 	return r.JSON413
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PostProgramsResponse) GetJSON422() *Unprocessable {
+	return r.JSON422
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -5246,6 +5256,13 @@ func ParsePostProgramsResponse(rsp *http.Response) (*PostProgramsResponse, error
 			return nil, err
 		}
 		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest BadGateway

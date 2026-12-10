@@ -24,6 +24,9 @@ func mapProgramError(err error, body gen.Error) (int, gen.Error, bool) {
 			body.Details = append(body.Details, map[string]string{"path": p.Path, "message": p.Message})
 		}
 		return http.StatusBadRequest, body, true
+	case errors.Is(err, program.ErrJobNotAllowed):
+		body.Code, body.Message = "job_not_allowed", err.Error()
+		return http.StatusUnprocessableEntity, body, true
 	case errors.Is(err, program.ErrTooLarge):
 		body.Code = "too_large"
 		return http.StatusRequestEntityTooLarge, body, true

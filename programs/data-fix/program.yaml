@@ -4,7 +4,7 @@ subject: partition_day
 gaps: gaps.sql
 actions:
   - kind: fix
-    job: ceap-dev-taxi-load
+    job: ceap-{{stage}}-taxi-load
     max_attempts: 2
     arguments:
       --partition_day: "{{subject}}"

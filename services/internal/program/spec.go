@@ -39,17 +39,23 @@ type Eligibility struct {
 }
 
 type Action struct {
-	Kind             string   `yaml:"kind"`
-	Method           string   `yaml:"method,omitempty"`
-	MinConfidence    *float64 `yaml:"min_confidence,omitempty"`
-	Who              string   `yaml:"who,omitempty"`
-	Channel          string   `yaml:"channel,omitempty"`
-	Cost             *float64 `yaml:"cost,omitempty"`
-	ExpectedResponse *float64 `yaml:"expected_response,omitempty"`
-	MinScore         *float64 `yaml:"min_score,omitempty"`
-	MaxHoldHours     *int     `yaml:"max_hold_hours,omitempty"`
-	OnTimeout        string   `yaml:"on_timeout,omitempty"`
-	OnError          string   `yaml:"on_error,omitempty"`
+	Kind             string            `yaml:"kind"`
+	Method           string            `yaml:"method,omitempty"`
+	MinConfidence    *float64          `yaml:"min_confidence,omitempty"`
+	Who              string            `yaml:"who,omitempty"`
+	Channel          string            `yaml:"channel,omitempty"`
+	Cost             *float64          `yaml:"cost,omitempty"`
+	ExpectedResponse *float64          `yaml:"expected_response,omitempty"`
+	MinScore         *float64          `yaml:"min_score,omitempty"`
+	MaxHoldHours     *int              `yaml:"max_hold_hours,omitempty"`
+	OnTimeout        string            `yaml:"on_timeout,omitempty"`
+	OnError          string            `yaml:"on_error,omitempty"`
+	Job              string            `yaml:"job,omitempty"`
+	MaxAttempts      *int              `yaml:"max_attempts,omitempty"`
+	Arguments        map[string]string `yaml:"arguments,omitempty"`
+	Mode             string            `yaml:"mode,omitempty"`
+	Server           string            `yaml:"server,omitempty"`
+	Tool             string            `yaml:"tool,omitempty"`
 }
 
 type Arbitration struct {

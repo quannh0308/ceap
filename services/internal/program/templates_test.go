@@ -35,7 +35,7 @@ func TestEveryTemplatePassesTheRules(t *testing.T) {
 			t.Fatalf("%s: problems %v", d.Name(), problems)
 		}
 	}
-	if strings.Join(names, ",") != "catalog-fill,fraud-check,review-request" {
+	if strings.Join(names, ",") != "catalog-fill,data-fix,fraud-check,review-request" {
 		t.Fatalf("templates = %v", names)
 	}
 }
