@@ -174,3 +174,18 @@ test('the gaps Glue job reads the state table and sends to the stage bus', () =>
   const send = statements.find((s) => s.Action === 'events:PutEvents');
   expect(send?.Resource).toBe('arn:aws:events:eu-west-1:123456789012:event-bus/ceap-test');
 });
+
+test('every job that reads a program spec installs PyYAML, which Glue 5.0 does not ship', () => {
+  for (const name of ['gaps', 'outcomes', 'replay', 'features']) {
+    data.hasResourceProperties('AWS::Glue::Job', {
+      Name: `ceap-test-${name}`,
+      DefaultArguments: Match.objectLike({ '--additional-python-modules': 'pyyaml==6.0.4' }),
+    });
+  }
+  for (const name of ['train', 'score']) {
+    data.hasResourceProperties('AWS::Glue::Job', {
+      Name: `ceap-test-${name}`,
+      DefaultArguments: Match.objectLike({ '--additional-python-modules': 'pyyaml==6.0.4,xgboost==2.1.3' }),
+    });
+  }
+});
