@@ -57,7 +57,7 @@ its tests and keeps `make check` green.
     including a check that no Action item is written
   - _Requirements: 4.4, 4.5_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Add the run store and the state machine
   - [x] 9.1 Add `RunStore` and GSI `gsi1` in `services/internal/store`
