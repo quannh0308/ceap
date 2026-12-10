@@ -62,20 +62,20 @@ task ships with its tests.
 
 - [x] 8. Checkpoint: make check green
 
-- [ ] 9. Serve MCP over HTTP from `cmd/mcp`
-  - [ ] 9.1 Implement `runLambda` with the stateless Streamable HTTP handler
+- [x] 9. Serve MCP over HTTP from `cmd/mcp`
+  - [x] 9.1 Implement `runLambda` with the stateless Streamable HTTP handler
     and claims from the authorizer context
-  - [ ] 9.2 Add the Lambda and `ANY /mcp` with the JWT authorizer, the
+  - [x] 9.2 Add the Lambda and `ANY /mcp` with the JWT authorizer, the
     throttle and read-only grants to the control stack
-  - [ ] 9.3 CDK assertion tests for the route, authorizer, throttle, Lambda
+  - [x] 9.3 CDK assertion tests for the route, authorizer, throttle, Lambda
     settings and absent write grants, with `cdk-nag` clean
   - _Requirements: 1.1, 1.3, 1.4, 1.5, 8.3_
 
-- [ ] 10. Run MCP over stdio
-  - [ ] 10.1 Implement `runStdio` and `forwardMessage` with logs on standard
+- [x] 10. Run MCP over stdio
+  - [x] 10.1 Implement `runStdio` and `forwardMessage` with logs on standard
     error only
-  - [ ] 10.2 Add `RefreshTokens` to `internal/client` and save with mode 0600
-  - [ ] 10.3 Tests with an `httptest` server, a fake Cognito and a missing
+  - [x] 10.2 Add `RefreshTokens` to `internal/client` and save with mode 0600
+  - [x] 10.3 Tests with an `httptest` server, a fake Cognito and a missing
     token file; add `make mcp-local`
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
 

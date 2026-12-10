@@ -18,7 +18,7 @@ REGION = $$(node -p "require('./infra/stages/$(STAGE).json').region")
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: data fixtures setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas generate smoke
+.PHONY: data fixtures setup check test-go test-py test-infra test-make stage-check deploy destroy admin build-lambdas generate smoke mcp-local
 
 setup:
 	mise install
@@ -37,6 +37,12 @@ build-lambdas:
 		-o build/arbiter/bootstrap ./cmd/arbiter
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/executor/bootstrap ./cmd/executor
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/mcp/bootstrap ./cmd/mcp
+
+mcp-local: stage-check
+	cd services && $(RUN) go build -trimpath -o build/ceap-mcp ./cmd/mcp
+	@echo "add this stdio server to your agent: services/build/ceap-mcp --stdio --stage $(STAGE)"
 
 generate:
 	cd services/internal/api/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml

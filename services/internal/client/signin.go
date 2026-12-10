@@ -88,3 +88,25 @@ func ErrorType(err error) string {
 	}
 	return "SignInError"
 }
+
+func RefreshTokens(ctx context.Context, auth Authenticator, clientID string, t Tokens) (Tokens, error) {
+	if t.RefreshToken == "" {
+		return Tokens{}, fmt.Errorf("refresh tokens: %w", ErrNoTokens)
+	}
+	out, err := auth.InitiateAuth(ctx, &cip.InitiateAuthInput{
+		AuthFlow:       types.AuthFlowTypeRefreshTokenAuth,
+		ClientId:       aws.String(clientID),
+		AuthParameters: map[string]string{"REFRESH_TOKEN": t.RefreshToken},
+	})
+	if err != nil {
+		return Tokens{}, fmt.Errorf("refresh tokens: %w", err)
+	}
+	if out.AuthenticationResult == nil {
+		return Tokens{}, fmt.Errorf("refresh tokens: %w", ErrNoTokens)
+	}
+	fresh := buildTokens(out.AuthenticationResult, time.Now())
+	if fresh.RefreshToken == "" {
+		fresh.RefreshToken = t.RefreshToken
+	}
+	return fresh, nil
+}
