@@ -47,6 +47,10 @@ type ActionRecord struct {
 	DryRun     bool     `json:"dry_run"`
 	ChosenAt   string   `json:"chosen_at"`
 	ExecutedAt *string  `json:"executed_at"`
+	PSuccess   *float64 `json:"p_success"`
+	Cost       *float64 `json:"cost"`
+	EV         *float64 `json:"ev"`
+	PersonKey  *string  `json:"person_key"`
 }
 
 func NewProposalWriter(client FirehoseAPI, stream string, sleep func(context.Context, time.Duration) error) *ProposalWriter {
@@ -93,6 +97,9 @@ func BuildActionRecord(run RunRef, p Proposal, chosenAt time.Time) ActionRecord 
 	}
 	if p.Note != "" {
 		rec.Note = aws.String(p.Note)
+	}
+	if c := p.Choice; c != nil && c.Index >= 0 {
+		rec.PSuccess, rec.Cost, rec.EV = aws.Float64(c.Chosen.PSuccess), aws.Float64(c.Chosen.Cost), aws.Float64(c.Chosen.EV)
 	}
 	return rec
 }

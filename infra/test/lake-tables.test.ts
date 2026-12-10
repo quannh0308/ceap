@@ -34,6 +34,20 @@ test('the gaps table keeps the eligibility and the reason', () => {
   expect(names).toEqual(expect.arrayContaining(['eligible:boolean', 'excluded_reason:string', 'run_day:date', 'found_at:timestamp']));
 });
 
+test('the actions table holds the expected value parts and the person key, empty on dry-run rows', () => {
+  const live = ACTIONS_COLUMNS.filter(([name]) => ['p_success', 'cost', 'ev', 'person_key'].includes(name));
+  expect(live).toEqual([
+    ['p_success', 'double', false],
+    ['cost', 'double', false],
+    ['ev', 'double', false],
+    ['person_key', 'string', false],
+  ]);
+});
+
+test('an answer row has no confidence, so the results confidence is optional', () => {
+  expect(RESULTS_COLUMNS.find(([name]) => name === 'confidence')).toEqual(['confidence', 'double', false]);
+});
+
 test('the results table holds the fill, its source and its confidence', () => {
   const names = RESULTS_COLUMNS.map(([name, type]) => `${name}:${type}`);
   expect(names).toEqual(expect.arrayContaining(['result_id:string', 'value:string', 'source:string', 'confidence:double', 'captured_at:timestamp']));

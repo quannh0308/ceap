@@ -256,8 +256,9 @@ milestone 5 cooldown also counts sent asks.
 `actions` keeps its milestone 5 columns and gains `p_success`, `cost`,
 `ev` (double) and `person_key` (string), all nullable for dry-run rows.
 
-`results` keeps its milestone 6 columns. An answer row has `kind` `ask`,
-the answer in `value`, `source` `person` and a null `confidence`.
+`results` keeps its milestone 6 columns, with `confidence` now optional.
+An answer row has `kind` `ask`, the answer in `value`, `source` `person`
+and a null `confidence`. The `results` stream came from milestone 6.
 
 ### Events
 

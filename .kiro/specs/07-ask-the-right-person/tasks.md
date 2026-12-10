@@ -77,10 +77,10 @@ fixture against the SES mailbox simulator.
     IAM policies, with `cdk-nag` clean
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.7, 7.1_
 
-- [ ] 10. Live columns in `actions` and the `results` stream
-  - [ ] 10.1 Add the live columns to `actions`, and the stream
+- [x] 10. Live columns in `actions` and the `results` stream
+  - [x] 10.1 Add the live columns to `actions`, and the stream
     `ceap-<stage>-results` into `results` unless milestone 6 added it
-  - [ ] 10.2 CDK assertion tests for the stream, the table schemas and roles
+  - [x] 10.2 CDK assertion tests for the stream, the table schemas and roles
   - _Requirements: 5.6, 6.2_
 
 - [ ] 11. Track runs from the API and the CLI
