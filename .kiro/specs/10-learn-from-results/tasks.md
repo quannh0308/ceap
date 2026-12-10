@@ -73,7 +73,7 @@ with its tests.
   - [x] 8.4 CDK assertion tests and `cdk-nag` for the stack
   - _Requirements: 3.1, 3.3, 5.1, 5.2, 5.3, 8.6_
 
-- [ ] 9. Checkpoint: make check green
+- [x] 9. Checkpoint: make check green
 
 - [x] 10. Score gaps in batch
   - [x] 10.1 Add `score_gaps` in `ceap_jobs.score` writing `scores_<program>`
