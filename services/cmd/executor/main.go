@@ -26,6 +26,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -56,6 +57,20 @@ func buildAskDeps(ctx context.Context, awsCfg aws.Config, cfg config.Config, db 
 	}
 }
 
+func buildHoldDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) hold.Deps {
+	secrets := &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)}
+	executors := store.NewExecutors(db, cfg.TableName)
+	return hold.Deps{
+		Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName),
+		Webhook: &hold.HTTPWebhook{Client: &http.Client{Timeout: ask.WebhookTimeout}, Now: time.Now},
+		Events:  bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
+		Target: func(ctx context.Context, programID string) (hold.Target, error) {
+			return hold.ReadTarget(ctx, executors, secrets, cfg.Stage, programID)
+		},
+		Sleep: dataset.SleepContext, Now: time.Now,
+	}
+}
+
 func addJitter(d time.Duration) time.Duration { return rand.N(d/4 + 1) }
 
 func main() {
@@ -82,6 +97,7 @@ func main() {
 		writer:    writer,
 		executors: store.NewExecutors(db, cfg.TableName),
 		ask:       buildAskDeps(ctx, awsCfg, cfg, db, writer),
+		hold:      buildHoldDeps(awsCfg, cfg, db),
 		now:       time.Now,
 	}
 	lambda.Start(newHandler(deps))

@@ -94,15 +94,19 @@ and routed to `cmd/scorer`, not to `cmd/api`.
 
 ```go
 func ExecuteHold(ctx context.Context, deps Deps, a store.Action) (store.Action, error)
-func ReleaseHold(ctx context.Context, deps Deps, actionID string) (store.Action, error)
+func ExecuteHolds(ctx context.Context, deps Deps, run store.Run) (Summary, error)
+func ReleaseHold(ctx context.Context, deps Deps, runID, actionID string) (store.Action, error)
+func KeepHold(ctx context.Context, deps Deps, runID, actionID string) (store.Action, error)
 func signPayload(secret []byte, ts int64, body []byte) string
 ```
 
 `cmd/executor` dispatches kind `hold` to `ExecuteHold`, as it does `ask` to
 `ExecuteAsk`. `ReleaseHold` reads the Result item first and fails with
 `ErrNoResult` when none exists. `signPayload` uses the milestone 7
-`signWebhook` format. The release webhook URL and secret ARN live in the
-`EXECUTOR#hold` item. Hold status moves `allowed -> held`, then
+`signWebhook` format. `ReleaseHold` also refuses a `deny` answer. The
+release webhook URL is the enabled `webhook` channel of the
+`EXECUTOR#hold` item, and its secret is
+`ceap/<stage>/program/<id>/hold`. Hold status moves `allowed -> held`, then
 `held -> released | kept`.
 
 ### `services/internal/arbiter`
