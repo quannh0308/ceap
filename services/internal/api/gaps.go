@@ -1,0 +1,78 @@
+package api
+
+import (
+	"context"
+	"slices"
+
+	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/gap"
+	"github.com/quannh0308/ceap/services/internal/program"
+)
+
+func (s *Server) attachGaps(ctx context.Context, out *gen.Run, params gen.GetRunParams) error {
+	mask, err := s.checkSubjectIsPII(ctx, out.ProgramId)
+	if err != nil {
+		return err
+	}
+	req := gap.PageRequest{RunID: out.RunId, MaskSubjects: mask}
+	if params.Limit != nil {
+		req.Limit = *params.Limit
+	}
+	if params.Cursor != nil {
+		req.Cursor = *params.Cursor
+	}
+	page, err := gap.ReadPage(ctx, s.deps.Readouts.Queries, req)
+	if err != nil {
+		return err
+	}
+	gaps := make([]gen.GapRow, len(page.Gaps))
+	for i, g := range page.Gaps {
+		gaps[i] = gen.GapRow{GapId: g.GapID, Subject: g.Subject, Field: g.Field, Eligible: g.Eligible,
+			Kind: optionalString(g.Kind), Arm: optionalString(g.Arm), Status: optionalString(g.Status)}
+	}
+	out.Gaps, out.NextCursor = &gaps, optionalString(page.NextCursor)
+	return nil
+}
+
+func (s *Server) checkSubjectIsPII(ctx context.Context, programID string) (bool, error) {
+	v, err := s.deps.Programs.GetLatestProgram(ctx, programID)
+	if err != nil {
+		return true, err
+	}
+	b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
+	if len(problems) > 0 {
+		return true, nil
+	}
+	d, err := dataset.ReadDataset(ctx, s.deps.Datasets, b.Spec.Dataset)
+	if err != nil {
+		return true, err
+	}
+	return len(d.Schema.EntityKey) == 0 || slices.ContainsFunc(d.Schema.EntityKey, func(c string) bool { return slices.Contains(d.Schema.PIIColumns, c) }), nil
+}
+
+func optionalString(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
+}
+
+func convertColumns(columns []dataset.ColumnProfile) []gen.ColumnProfile {
+	out := make([]gen.ColumnProfile, len(columns))
+	for i, c := range columns {
+		out[i] = gen.ColumnProfile{
+			Name: c.Name, Type: c.Type, RowCount: c.RowCount, NullCount: c.NullCount,
+			NonNullCount: c.NonNullCount, DistinctCount: c.DistinctCount,
+			Min: c.Min, Max: c.Max, Mean: c.Mean, Masked: c.Masked,
+		}
+		if !c.Masked {
+			top := make([]gen.TopValue, len(c.TopValues))
+			for j, v := range c.TopValues {
+				top[j] = gen.TopValue{Value: v.Value, Count: v.Count}
+			}
+			out[i].TopValues = &top
+		}
+	}
+	return out
+}

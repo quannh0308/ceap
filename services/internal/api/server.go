@@ -103,11 +103,21 @@ func (s *Server) PostDatasets(ctx context.Context, req gen.PostDatasetsRequestOb
 }
 
 func (s *Server) GetDataset(ctx context.Context, req gen.GetDatasetRequestObject) (gen.GetDatasetResponseObject, error) {
-	d, err := dataset.ReadDataset(ctx, s.deps.Datasets, req.Id)
+	if req.Params.Include == nil || *req.Params.Include != gen.Profile {
+		d, err := dataset.ReadDataset(ctx, s.deps.Datasets, req.Id)
+		if err != nil {
+			return nil, err
+		}
+		return gen.GetDataset200JSONResponse(convertDataset(d)), nil
+	}
+	d, columns, err := dataset.ReadDatasetProfile(ctx, s.deps.Datasets, s.deps.Profiles, req.Id)
 	if err != nil {
 		return nil, err
 	}
-	return gen.GetDataset200JSONResponse(convertDataset(d)), nil
+	out := convertDataset(d)
+	converted := convertColumns(columns)
+	out.Columns = &converted
+	return gen.GetDataset200JSONResponse(out), nil
 }
 
 func (s *Server) GetDatasetProfile(ctx context.Context, req gen.GetDatasetProfileRequestObject) (gen.GetDatasetProfileResponseObject, error) {
@@ -115,22 +125,7 @@ func (s *Server) GetDatasetProfile(ctx context.Context, req gen.GetDatasetProfil
 	if err != nil {
 		return nil, err
 	}
-	out := make([]gen.ColumnProfile, len(columns))
-	for i, c := range columns {
-		out[i] = gen.ColumnProfile{
-			Name: c.Name, Type: c.Type, RowCount: c.RowCount, NullCount: c.NullCount,
-			NonNullCount: c.NonNullCount, DistinctCount: c.DistinctCount,
-			Min: c.Min, Max: c.Max, Mean: c.Mean, Masked: c.Masked,
-		}
-		if !c.Masked {
-			top := make([]gen.TopValue, len(c.TopValues))
-			for j, v := range c.TopValues {
-				top[j] = gen.TopValue{Value: v.Value, Count: v.Count}
-			}
-			out[i].TopValues = &top
-		}
-	}
-	return gen.GetDatasetProfile200JSONResponse{Id: d.ID, Version: d.Version, Columns: out}, nil
+	return gen.GetDatasetProfile200JSONResponse{Id: d.ID, Version: d.Version, Columns: convertColumns(columns)}, nil
 }
 
 func (s *Server) PatchDatasetSchema(ctx context.Context, req gen.PatchDatasetSchemaRequestObject) (gen.PatchDatasetSchemaResponseObject, error) {

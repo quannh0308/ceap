@@ -72,8 +72,7 @@ func (s *Server) GetRun(ctx context.Context, req gen.GetRunRequestObject) (gen.G
 		Preview: convertPreview(r.Preview),
 	}
 	if !r.FinishedAt.IsZero() {
-		at := r.FinishedAt.UTC()
-		out.FinishedAt = &at
+		out.FinishedAt = new(r.FinishedAt.UTC())
 	}
 	if r.ErrorCode != "" {
 		out.Error = &gen.RunError{Code: r.ErrorCode, Message: r.ErrorMessage}
@@ -82,8 +81,7 @@ func (s *Server) GetRun(ctx context.Context, req gen.GetRunRequestObject) (gen.G
 		out.Autofill = convertAutofill(r.Preview.Autofill)
 	}
 	if r.ApprovedBy != "" {
-		at := r.ApprovedAt.UTC()
-		out.ApprovedBy, out.ApprovedAt = &r.ApprovedBy, &at
+		out.ApprovedBy, out.ApprovedAt = &r.ApprovedBy, new(r.ApprovedAt.UTC())
 	}
 	if r.Mode == store.ModeLive {
 		counts, err := s.deps.Counts.CountRunActions(ctx, r.RunID)
@@ -91,6 +89,11 @@ func (s *Server) GetRun(ctx context.Context, req gen.GetRunRequestObject) (gen.G
 			return nil, err
 		}
 		out.Counts = convertCounts(r.Preview, counts)
+	}
+	if req.Params.Include != nil && *req.Params.Include == gen.Gaps {
+		if err := s.attachGaps(ctx, &out, req.Params); err != nil {
+			return nil, err
+		}
 	}
 	return gen.GetRun200JSONResponse(out), nil
 }
