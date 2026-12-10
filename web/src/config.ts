@@ -5,6 +5,7 @@ export interface AppConfig {
   hostedUiDomain: string;
   redirectUri: string;
   demo?: boolean;
+  pollMs?: number;
 }
 
 export async function loadConfig(fetchFn: typeof fetch = fetch): Promise<AppConfig> {

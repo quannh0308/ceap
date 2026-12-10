@@ -34,11 +34,11 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
 
 - [x] 4. Checkpoint: make check green
 
-- [ ] 5. Build the data pages
-  - [ ] 5.1 Add the dataset list and upload pages with status polling
-  - [ ] 5.2 Add the profile and column table page with the schema PATCH
-  - [ ] 5.3 Add `maskPiiCells` and use it in every table
-  - [ ] 5.4 Component tests with `msw`, including a test that no PII value
+- [x] 5. Build the data pages
+  - [x] 5.1 Add the dataset list and upload pages with status polling
+  - [x] 5.2 Add the profile and column table page with the schema PATCH
+  - [x] 5.3 Add `maskPiiCells` and use it in every table
+  - [x] 5.4 Component tests with `msw`, including a test that no PII value
     is rendered
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5_
 
