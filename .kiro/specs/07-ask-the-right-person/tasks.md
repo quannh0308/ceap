@@ -35,7 +35,7 @@ fixture against the SES mailbox simulator.
     goroutines against an in-memory store, plus the all-or-none property
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 7.2_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
 - [ ] 5. Connect the Ask executor with `PUT /programs/{id}/actions`
   - [ ] 5.1 Add the route to `api/openapi.yaml` and regenerate the server
