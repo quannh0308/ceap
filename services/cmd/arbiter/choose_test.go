@@ -40,6 +40,10 @@ func (f *recordingDynamo) PutItem(_ context.Context, in *dynamodb.PutItemInput, 
 	return &dynamodb.PutItemOutput{}, nil
 }
 
+func (f *recordingDynamo) TransactWriteItems(context.Context, *dynamodb.TransactWriteItemsInput, ...func(*dynamodb.Options)) (*dynamodb.TransactWriteItemsOutput, error) {
+	return &dynamodb.TransactWriteItemsOutput{}, nil
+}
+
 func (f *recordingDynamo) UpdateItem(_ context.Context, in *dynamodb.UpdateItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error) {
 	f.updates = append(f.updates, in)
 	return &dynamodb.UpdateItemOutput{}, nil

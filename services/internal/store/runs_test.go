@@ -101,9 +101,6 @@ func TestRunErrors(t *testing.T) {
 	if _, err := NewRuns(&fakeDynamo{items: []map[string]types.AttributeValue{bad}}, "t").GetRun(ctx, "x"); err == nil {
 		t.Fatal("bad finishedAt decoded")
 	}
-	if _, _, err := NewRuns(&pagedDynamo{fakeDynamo: fakeDynamo{err: errBoom}}, "t").FindRunningRun(ctx, "p", 1, ModeDryRun, "d"); !errors.Is(err, errBoom) {
-		t.Fatalf("find: %v", err)
-	}
 }
 
 func encodeRun(t *testing.T, r Run) map[string]types.AttributeValue {
@@ -113,28 +110,6 @@ func encodeRun(t *testing.T, r Run) map[string]types.AttributeValue {
 		t.Fatal(err)
 	}
 	return fake.put.Item
-}
-
-func TestFindRunningRunReadsEveryPage(t *testing.T) {
-	fake := &pagedDynamo{pages: [][]map[string]types.AttributeValue{{}, {}, {encodeRun(t, sampleRun())}}}
-	got, ok, err := NewRuns(fake, "t").FindRunningRun(context.Background(), "catalog-fill", 3, ModeDryRun, "2026-12-09")
-	if err != nil || !ok || got.RunID != sampleRun().RunID {
-		t.Fatalf("got %+v %v %v", got, ok, err)
-	}
-	if len(fake.queries) != 3 || fake.queries[2].ExclusiveStartKey == nil {
-		t.Fatalf("queries %d", len(fake.queries))
-	}
-	first := fake.queries[0]
-	if aws.ToString(first.FilterExpression) != "#s = :running AND programVersion = :v AND #m = :mode AND runDay = :day" {
-		t.Fatalf("filter = %q", aws.ToString(first.FilterExpression))
-	}
-	if v := first.ExpressionAttributeValues[":v"].(*types.AttributeValueMemberN).Value; v != "3" {
-		t.Fatalf("version = %q", v)
-	}
-	none := &pagedDynamo{pages: [][]map[string]types.AttributeValue{{}}}
-	if _, ok, err := NewRuns(none, "t").FindRunningRun(context.Background(), "p", 1, ModeDryRun, "d"); ok || err != nil {
-		t.Fatalf("found %v, err %v", ok, err)
-	}
 }
 
 func TestUpdateRunStatusStoresThePreviewAndTheError(t *testing.T) {

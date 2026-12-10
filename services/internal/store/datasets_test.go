@@ -24,6 +24,14 @@ type fakeDynamo struct {
 	item      map[string]types.AttributeValue
 	update    *dynamodb.UpdateItemInput
 	updateErr error
+	updateOut map[string]types.AttributeValue
+	tx        *dynamodb.TransactWriteItemsInput
+	txErr     error
+}
+
+func (f *fakeDynamo) TransactWriteItems(_ context.Context, in *dynamodb.TransactWriteItemsInput, _ ...func(*dynamodb.Options)) (*dynamodb.TransactWriteItemsOutput, error) {
+	f.tx = in
+	return &dynamodb.TransactWriteItemsOutput{}, f.txErr
 }
 
 func (f *fakeDynamo) GetItem(_ context.Context, in *dynamodb.GetItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error) {
@@ -33,7 +41,7 @@ func (f *fakeDynamo) GetItem(_ context.Context, in *dynamodb.GetItemInput, _ ...
 
 func (f *fakeDynamo) UpdateItem(_ context.Context, in *dynamodb.UpdateItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error) {
 	f.update = in
-	return &dynamodb.UpdateItemOutput{}, f.updateErr
+	return &dynamodb.UpdateItemOutput{Attributes: f.updateOut}, f.updateErr
 }
 
 func (f *fakeDynamo) Query(_ context.Context, in *dynamodb.QueryInput, _ ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {

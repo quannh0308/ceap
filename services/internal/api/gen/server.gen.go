@@ -352,6 +352,9 @@ type ProgramVersion struct {
 
 // Run defines model for Run.
 type Run struct {
+	ApprovedAt *time.Time `json:"approvedAt,omitempty"`
+	ApprovedBy *string    `json:"approvedBy,omitempty"`
+
 	// Autofill What auto-fill wrote, or in a dry run would write
 	Autofill       *AutofillSummary `json:"autofill,omitempty"`
 	DatasetVersion int              `json:"datasetVersion"`
@@ -377,6 +380,14 @@ type RunStatus string
 type RunAccepted struct {
 	RunId  string `json:"runId"`
 	Status string `json:"status"`
+}
+
+// RunApproval defines model for RunApproval.
+type RunApproval struct {
+	ApprovedAt time.Time `json:"approvedAt"`
+	ApprovedBy string    `json:"approvedBy"`
+	RunId      string    `json:"runId"`
+	Status     string    `json:"status"`
 }
 
 // RunError defines model for RunError.
@@ -440,6 +451,9 @@ type BadRequest = Error
 // Conflict defines model for Conflict.
 type Conflict = Error
 
+// Forbidden defines model for Forbidden.
+type Forbidden = Error
+
 // NotFound defines model for NotFound.
 type NotFound = Error
 
@@ -472,6 +486,9 @@ type PostProgramDraftJSONRequestBody = ProgramDraftRequest
 // PostProgramPreviewJSONRequestBody defines body for PostProgramPreview for application/json ContentType.
 type PostProgramPreviewJSONRequestBody = PreviewRequest
 
+// PostProgramRunJSONRequestBody defines body for PostProgramRun for application/json ContentType.
+type PostProgramRunJSONRequestBody = PreviewRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// PostDatasets Register the next version of a dataset and get a presigned upload
@@ -501,9 +518,15 @@ type ServerInterface interface {
 	// PostProgramPreview Start a dry run of a stored program and return its run id
 	// (POST /programs/{id}/preview)
 	PostProgramPreview(w http.ResponseWriter, r *http.Request, id string)
+	// PostProgramRun Start a live run; the first live run of a program version waits for a person to approve it
+	// (POST /programs/{id}/runs)
+	PostProgramRun(w http.ResponseWriter, r *http.Request, id string)
 	// GetRun Read a run and, once a dry run has chosen, its preview
 	// (GET /runs/{id})
 	GetRun(w http.ResponseWriter, r *http.Request, id string)
+	// PostRunApproval Approve a live run that waits for approval and start it; only a person may approve
+	// (POST /runs/{id}/approve)
+	PostRunApproval(w http.ResponseWriter, r *http.Request, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -717,6 +740,32 @@ func (siw *ServerInterfaceWrapper) PostProgramPreview(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// PostProgramRun operation middleware
+func (siw *ServerInterfaceWrapper) PostProgramRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostProgramRun(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRun operation middleware
 func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request) {
 
@@ -734,6 +783,32 @@ func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRun(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostRunApproval operation middleware
+func (siw *ServerInterfaceWrapper) PostRunApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostRunApproval(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -872,6 +947,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/draft", wrapper.PostProgramDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}", wrapper.GetProgram)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/preview", wrapper.PostProgramPreview)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/runs", wrapper.PostProgramRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/runs/{id}/approve", wrapper.PostRunApproval)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/runs/{id}", wrapper.GetRun)
 
 	return m
@@ -882,6 +959,8 @@ type BadGatewayJSONResponse Error
 type BadRequestJSONResponse Error
 
 type ConflictJSONResponse Error
+
+type ForbiddenJSONResponse Error
 
 type NotFoundJSONResponse Error
 
@@ -1595,6 +1674,85 @@ func (response PostProgramPreview409JSONResponse) VisitPostProgramPreviewRespons
 	return err
 }
 
+type PostProgramRunRequestObject struct {
+	Id   string `json:"id"`
+	Body *PostProgramRunJSONRequestBody
+}
+
+type PostProgramRunResponseObject interface {
+	VisitPostProgramRunResponse(w http.ResponseWriter) error
+}
+
+type PostProgramRun201JSONResponse RunAccepted
+
+func (response PostProgramRun201JSONResponse) VisitPostProgramRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramRun400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PostProgramRun400JSONResponse) VisitPostProgramRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramRun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostProgramRun401JSONResponse) VisitPostProgramRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramRun404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PostProgramRun404JSONResponse) VisitPostProgramRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramRun409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PostProgramRun409JSONResponse) VisitPostProgramRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRunRequestObject struct {
 	Id string `json:"id"`
 }
@@ -1645,6 +1803,84 @@ func (response GetRun404JSONResponse) VisitGetRunResponse(w http.ResponseWriter)
 	return err
 }
 
+type PostRunApprovalRequestObject struct {
+	Id string `json:"id"`
+}
+
+type PostRunApprovalResponseObject interface {
+	VisitPostRunApprovalResponse(w http.ResponseWriter) error
+}
+
+type PostRunApproval200JSONResponse RunApproval
+
+func (response PostRunApproval200JSONResponse) VisitPostRunApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostRunApproval401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostRunApproval401JSONResponse) VisitPostRunApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostRunApproval403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response PostRunApproval403JSONResponse) VisitPostRunApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostRunApproval404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PostRunApproval404JSONResponse) VisitPostRunApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostRunApproval409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PostRunApproval409JSONResponse) VisitPostRunApprovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// PostDatasets Register the next version of a dataset and get a presigned upload
@@ -1674,9 +1910,15 @@ type StrictServerInterface interface {
 	// PostProgramPreview Start a dry run of a stored program and return its run id
 	// (POST /programs/{id}/preview)
 	PostProgramPreview(ctx context.Context, request PostProgramPreviewRequestObject) (PostProgramPreviewResponseObject, error)
+	// PostProgramRun Start a live run; the first live run of a program version waits for a person to approve it
+	// (POST /programs/{id}/runs)
+	PostProgramRun(ctx context.Context, request PostProgramRunRequestObject) (PostProgramRunResponseObject, error)
 	// GetRun Read a run and, once a dry run has chosen, its preview
 	// (GET /runs/{id})
 	GetRun(ctx context.Context, request GetRunRequestObject) (GetRunResponseObject, error)
+	// PostRunApproval Approve a live run that waits for approval and start it; only a person may approve
+	// (POST /runs/{id}/approve)
+	PostRunApproval(ctx context.Context, request PostRunApprovalRequestObject) (PostRunApprovalResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1986,6 +2228,42 @@ func (sh *strictHandler) PostProgramPreview(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// PostProgramRun operation middleware
+func (sh *strictHandler) PostProgramRun(w http.ResponseWriter, r *http.Request, id string) {
+	var request PostProgramRunRequestObject
+
+	request.Id = id
+
+	var body PostProgramRunJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostProgramRun(ctx, request.(PostProgramRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostProgramRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostProgramRunResponseObject); ok {
+		if err := validResponse.VisitPostProgramRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetRun operation middleware
 func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, id string) {
 	var request GetRunRequestObject
@@ -2005,6 +2283,32 @@ func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, id strin
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRunResponseObject); ok {
 		if err := validResponse.VisitGetRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostRunApproval operation middleware
+func (sh *strictHandler) PostRunApproval(w http.ResponseWriter, r *http.Request, id string) {
+	var request PostRunApprovalRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostRunApproval(ctx, request.(PostRunApprovalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostRunApproval")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostRunApprovalResponseObject); ok {
+		if err := validResponse.VisitPostRunApprovalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

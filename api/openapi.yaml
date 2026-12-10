@@ -241,6 +241,62 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /programs/{id}/runs:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: postProgramRun
+      summary: Start a live run; the first live run of a program version waits for a person to approve it
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewRequest"
+      responses:
+        "201":
+          description: The live run is stored, running or awaiting approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunAccepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /runs/{id}/approve:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: postRunApproval
+      summary: Approve a live run that waits for approval and start it; only a person may approve
+      responses:
+        "200":
+          description: The run is approved and running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunApproval"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /runs/{id}:
     parameters:
       - name: id
@@ -279,6 +335,12 @@ components:
             $ref: "#/components/schemas/Error"
     Unauthorized:
       description: Missing or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: The caller may not do this; only a signed-in person may approve a run
       content:
         application/json:
           schema:
@@ -643,6 +705,24 @@ components:
             - type: "null"
         autofill:
           $ref: "#/components/schemas/AutofillSummary"
+        approvedBy:
+          type: string
+        approvedAt:
+          type: string
+          format: date-time
+    RunApproval:
+      type: object
+      required: [runId, status, approvedBy, approvedAt]
+      properties:
+        runId:
+          type: string
+        status:
+          type: string
+        approvedBy:
+          type: string
+        approvedAt:
+          type: string
+          format: date-time
     AutofillSummary:
       type: object
       description: What auto-fill wrote, or in a dry run would write

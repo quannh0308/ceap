@@ -16,15 +16,35 @@ func (s *Server) buildGapDeps() gap.Deps {
 	}
 }
 
+func buildRunRequest(id string, body *gen.PreviewRequest) gap.PreviewRequest {
+	in := gap.PreviewRequest{ProgramID: id}
+	if body != nil && body.Version != nil {
+		in.Version = *body.Version
+	}
+	if body != nil && body.RunDay != nil {
+		in.RunDay = *body.RunDay
+	}
+	return in
+}
+
+func (s *Server) PostProgramRun(ctx context.Context, req gen.PostProgramRunRequestObject) (gen.PostProgramRunResponseObject, error) {
+	r, err := gap.StartLiveRun(ctx, s.buildGapDeps(), buildRunRequest(req.Id, req.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.PostProgramRun201JSONResponse{RunId: r.RunID, Status: r.Status}, nil
+}
+
+func (s *Server) PostRunApproval(ctx context.Context, req gen.PostRunApprovalRequestObject) (gen.PostRunApprovalResponseObject, error) {
+	r, err := gap.ApproveRun(ctx, s.buildGapDeps(), req.Id, s.deps.Person(ctx))
+	if err != nil {
+		return nil, err
+	}
+	return gen.PostRunApproval200JSONResponse{RunId: r.RunID, Status: r.Status, ApprovedBy: r.ApprovedBy, ApprovedAt: r.ApprovedAt.UTC()}, nil
+}
+
 func (s *Server) PostProgramPreview(ctx context.Context, req gen.PostProgramPreviewRequestObject) (gen.PostProgramPreviewResponseObject, error) {
-	in := gap.PreviewRequest{ProgramID: req.Id}
-	if req.Body != nil && req.Body.Version != nil {
-		in.Version = *req.Body.Version
-	}
-	if req.Body != nil && req.Body.RunDay != nil {
-		in.RunDay = *req.Body.RunDay
-	}
-	r, err := gap.StartPreview(ctx, s.buildGapDeps(), in)
+	r, err := gap.StartPreview(ctx, s.buildGapDeps(), buildRunRequest(req.Id, req.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -50,6 +70,10 @@ func (s *Server) GetRun(ctx context.Context, req gen.GetRunRequestObject) (gen.G
 	}
 	if r.Preview != nil {
 		out.Autofill = convertAutofill(r.Preview.Autofill)
+	}
+	if r.ApprovedBy != "" {
+		at := r.ApprovedAt.UTC()
+		out.ApprovedBy, out.ApprovedAt = &r.ApprovedBy, &at
 	}
 	return gen.GetRun200JSONResponse(out), nil
 }

@@ -30,15 +30,22 @@ var (
 type Run struct {
 	RunID, ProgramID, Mode, Status, RunDay, ErrorCode, ErrorMessage string
 	ProgramVersion, DatasetVersion, DatasetRows                     int
-	StartedAt, FinishedAt                                           time.Time
+	ApprovedBy                                                      string
+	StartedAt, FinishedAt, ApprovedAt                               time.Time
 	Preview                                                         *chooser.Preview
 }
 
 type RunStore interface {
-	PutRun(ctx context.Context, r Run) error
+	ClaimRun(ctx context.Context, r Run) error
 	GetRun(ctx context.Context, runID string) (Run, error)
-	FindRunningRun(ctx context.Context, programID string, version int, mode, runDay string) (Run, bool, error)
+	HasApprovedRun(ctx context.Context, programID string, version int) (bool, error)
+	ApproveRun(ctx context.Context, runID, by string, at time.Time) (Run, error)
 	UpdateRunStatus(ctx context.Context, runID, status string, p *chooser.Preview, errCode, errMsg string) error
+}
+
+type RunsAPI interface {
+	DynamoAPI
+	TransactWriteItems(ctx context.Context, in *dynamodb.TransactWriteItemsInput, opts ...func(*dynamodb.Options)) (*dynamodb.TransactWriteItemsOutput, error)
 }
 
 type runItem struct {
@@ -58,28 +65,37 @@ type runItem struct {
 	FinishedAt     string           `dynamodbav:"finishedAt,omitempty"`
 	ErrorCode      string           `dynamodbav:"errorCode,omitempty"`
 	ErrorMessage   string           `dynamodbav:"errorMessage,omitempty"`
+	ApprovedBy     string           `dynamodbav:"approvedBy,omitempty"`
+	ApprovedAt     string           `dynamodbav:"approvedAt,omitempty"`
 	Preview        *chooser.Preview `dynamodbav:"preview,omitempty"`
 }
 
 type Runs struct {
-	client DynamoAPI
+	client RunsAPI
 	table  string
 }
 
-func NewRuns(client DynamoAPI, table string) *Runs {
+func NewRuns(client RunsAPI, table string) *Runs {
 	return &Runs{client: client, table: table}
 }
 
 func RunKey(runID string) string { return "RUN#" + runID }
 
-func (s *Runs) PutRun(ctx context.Context, r Run) error {
+func buildRunItem(r Run) runItem {
 	item := runItem{
 		PK: ProgramKey(r.ProgramID), SK: RunKey(r.RunID), GSI1PK: RunKey(r.RunID), GSI1SK: RunSortValue,
 		RunID: r.RunID, ProgramID: r.ProgramID, ProgramVersion: r.ProgramVersion, DatasetVersion: r.DatasetVersion,
 		DatasetRows: r.DatasetRows, Mode: r.Mode, Status: r.Status, RunDay: r.RunDay,
-		StartedAt: r.StartedAt.UTC().Format(time.RFC3339), Preview: r.Preview,
+		StartedAt: r.StartedAt.UTC().Format(time.RFC3339), Preview: r.Preview, ApprovedBy: r.ApprovedBy,
 	}
-	av, err := attributevalue.MarshalMap(item)
+	if !r.ApprovedAt.IsZero() {
+		item.ApprovedAt = r.ApprovedAt.UTC().Format(time.RFC3339)
+	}
+	return item
+}
+
+func (s *Runs) PutRun(ctx context.Context, r Run) error {
+	av, err := attributevalue.MarshalMap(buildRunItem(r))
 	if err != nil {
 		return fmt.Errorf("encode run %s: %w", r.RunID, err)
 	}
@@ -114,35 +130,6 @@ func (s *Runs) GetRun(ctx context.Context, runID string) (Run, error) {
 		return Run{}, fmt.Errorf("run %s: %w", runID, ErrRunNotFound)
 	}
 	return convertRunItem(out.Items[0])
-}
-
-func (s *Runs) FindRunningRun(ctx context.Context, programID string, version int, mode, runDay string) (Run, bool, error) {
-	in := &dynamodb.QueryInput{
-		TableName:                aws.String(s.table),
-		KeyConditionExpression:   aws.String("pk = :pk AND begins_with(sk, :run)"),
-		FilterExpression:         aws.String("#s = :running AND programVersion = :v AND #m = :mode AND runDay = :day"),
-		ExpressionAttributeNames: map[string]string{"#s": "status", "#m": "mode"},
-		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":pk": &types.AttributeValueMemberS{Value: ProgramKey(programID)}, ":run": &types.AttributeValueMemberS{Value: "RUN#"},
-			":running": &types.AttributeValueMemberS{Value: StatusRunning}, ":v": &types.AttributeValueMemberN{Value: fmt.Sprint(version)},
-			":mode": &types.AttributeValueMemberS{Value: mode}, ":day": &types.AttributeValueMemberS{Value: runDay},
-		},
-		ConsistentRead: aws.Bool(true),
-	}
-	for {
-		out, err := s.client.Query(ctx, in)
-		if err != nil {
-			return Run{}, false, fmt.Errorf("find running run of %s: %w", programID, err)
-		}
-		if len(out.Items) > 0 {
-			r, err := convertRunItem(out.Items[0])
-			return r, err == nil, err
-		}
-		if len(out.LastEvaluatedKey) == 0 {
-			return Run{}, false, nil
-		}
-		in.ExclusiveStartKey = out.LastEvaluatedKey
-	}
 }
 
 func (s *Runs) UpdateRunStatus(ctx context.Context, runID, status string, p *chooser.Preview, errCode, errMsg string) error {
@@ -190,11 +177,20 @@ func convertRunItem(raw map[string]types.AttributeValue) (Run, error) {
 		RunID: item.RunID, ProgramID: item.ProgramID, Mode: item.Mode, Status: item.Status, RunDay: item.RunDay,
 		ErrorCode: item.ErrorCode, ErrorMessage: item.ErrorMessage, ProgramVersion: item.ProgramVersion,
 		DatasetVersion: item.DatasetVersion, DatasetRows: item.DatasetRows, StartedAt: started, Preview: item.Preview,
+		ApprovedBy: item.ApprovedBy,
 	}
-	if item.FinishedAt != "" {
-		if r.FinishedAt, err = time.Parse(time.RFC3339, item.FinishedAt); err != nil {
-			return Run{}, fmt.Errorf("decode run %s finishedAt: %w", item.RunID, err)
-		}
+	if r.FinishedAt, err = parseOptionalTime(item.FinishedAt); err != nil {
+		return Run{}, fmt.Errorf("decode run %s finishedAt: %w", item.RunID, err)
+	}
+	if r.ApprovedAt, err = parseOptionalTime(item.ApprovedAt); err != nil {
+		return Run{}, fmt.Errorf("decode run %s approvedAt: %w", item.RunID, err)
 	}
 	return r, nil
+}
+
+func parseOptionalTime(v string) (time.Time, error) {
+	if v == "" {
+		return time.Time{}, nil
+	}
+	return time.Parse(time.RFC3339, v)
 }
