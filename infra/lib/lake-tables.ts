@@ -8,7 +8,7 @@ import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import { Construct } from 'constructs';
 import { pickRemovalPolicy } from './foundation-stack';
 import { TABLE_CATALOG } from './ingest-jobs';
-import { STREAM_TABLE_PERMISSIONS, grantTables } from './lake-grants';
+import { STREAM_TABLE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
 import { StageConfig } from './stage-config';
 
 export const ACTIONS_ERRORS_PREFIX = 'firehose/actions-errors/';
@@ -206,6 +206,15 @@ export class LakeTables extends Construct {
       table: spec.table,
     });
     grant.addResourceDependency(spec.resource);
+    const database = grantDatabase(this, `${spec.id}DatabaseGrant`, {
+      config: props.config,
+      tableBucketName: props.tableBucketName,
+      database: props.namespace.namespace,
+      roleArn: role.roleArn,
+      permissions: ['DESCRIBE'],
+    });
+    database.addResourceDependency(props.namespace);
+    grant.addResourceDependency(database);
     return grant;
   }
 
