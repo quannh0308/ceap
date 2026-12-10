@@ -3,8 +3,10 @@
 The CEAP GUI walks the 8 stages of `03-customer-journey.md`. You can try it
 on your laptop with no AWS account: `make web-demo` serves it on
 http://127.0.0.1:5173 with a mock API over the committed fixtures. Every
-demo screen shows "Demo data". `make web-screenshots` takes the pictures
-below from that demo.
+demo screen shows a "Demo data" badge in the top bar. The top bar links to
+Data, Programs and Agent tokens, and the stepper on the left highlights the
+current stage. `make web-screenshots` takes the pictures below from that
+demo.
 
 ## Stage 1: Deploy
 
@@ -39,7 +41,8 @@ next to its field.
 
 ## Stage 5: Preview
 
-You do: click Preview. You see: gaps, eligibility removals, the chosen
+You do: click Preview. You see: tiles for gaps found, eligible gaps, the
+holdout and the cost, then eligibility removals, the chosen
 action per kind, the holdout, budget use, the estimated cost and a warning
 for each disabled executor.
 
@@ -56,15 +59,16 @@ instead of any secret, and the test call result.
 ## Stage 7: Approve
 
 You do: start a live run and approve or reject it. You see: the preview
-totals and the new run status. A person who is not an approver sees the
+totals and the run status as a coloured label. A person who is not an approver sees the
 reason and disabled buttons.
 
 ![Stage 7](images/gui/stage-7.png)
 
 ## Stage 8: Results
 
-You do: open the results page. You see: the runs of the program and the
-readout, with the model, hold and fix sections when present.
+You do: open the results page. You see: a table of the program's runs, and
+the readout with tiles for the treated rate, the holdout rate and the lift
+with its 95% interval, with the model, hold and fix sections when present.
 
 ![Stage 8](images/gui/stage-8.png)
 
