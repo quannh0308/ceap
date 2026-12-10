@@ -24,14 +24,14 @@ fixture against the SES mailbox simulator.
     action has the highest EV and EV above 0"
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 7.1_
 
-- [ ] 3. Arbitrate budgets in `internal/arbiter`
-  - [ ] 3.1 Implement `budgetKeys` for the shared person key and the
+- [x] 3. Arbitrate budgets in `internal/arbiter`
+  - [x] 3.1 Implement `budgetKeys` for the shared person key and the
     per-program owner key, with UTC day and 8-day TTL
-  - [ ] 3.2 Implement the DynamoDB `BudgetStore.Reserve` with one transaction
+  - [x] 3.2 Implement the DynamoDB `BudgetStore.Reserve` with one transaction
     and condition per key, and 3 retries on conflict
-  - [ ] 3.3 Implement `ArbitrateBatch` ordered by priority then EV, and the
+  - [x] 3.3 Implement `ArbitrateBatch` ordered by priority then EV, and the
     opt-out filter
-  - [ ] 3.4 Property test "budgets never exceed caps" with concurrent
+  - [x] 3.4 Property test "budgets never exceed caps" with concurrent
     goroutines against an in-memory store, plus the all-or-none property
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 7.2_
 
