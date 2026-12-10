@@ -7,6 +7,8 @@ import { AwsSolutionsChecks } from 'cdk-nag';
 import { ControlStack } from '../lib/control-stack';
 import { DataStack } from '../lib/data-stack';
 import { FoundationStack } from '../lib/foundation-stack';
+import { listRankedPrograms } from '../lib/ml-programs';
+import { MlStack } from '../lib/ml-stack';
 import { StageConfig } from '../lib/stage-config';
 
 export const testConfig: StageConfig = {
@@ -41,6 +43,20 @@ export interface Stacks {
   foundation: FoundationStack;
   data: DataStack;
   control: ControlStack;
+  ml: MlStack;
+}
+
+function buildTestMl(app: App, foundation: FoundationStack, data: DataStack): MlStack {
+  return new MlStack(app, 'ceap-test-ml', {
+    env,
+    config: testConfig,
+    key: foundation.key,
+    artifacts: foundation.artifacts,
+    featuresJobName: data.jobs.featuresJobName,
+    trainJobName: data.jobs.trainJobName,
+    scoreJobName: data.jobs.scoreJobName,
+    programs: listRankedPrograms(),
+  });
 }
 
 export function buildStacks(app: App): Stacks {
@@ -78,5 +94,6 @@ export function buildStacks(app: App): Stacks {
     tableCatalog: data.tableCatalog,
     tableBucketArn: data.tableBucketArn,
   });
-  return { foundation, data, control };
+  const ml = buildTestMl(app, foundation, data);
+  return { foundation, data, control, ml };
 }

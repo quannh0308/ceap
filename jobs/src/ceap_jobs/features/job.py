@@ -10,6 +10,7 @@ from pyspark.sql import functions as sf
 
 from ceap_jobs.gaps.job import check_program_id
 from ceap_jobs.session import Catalog, build_session
+from ceap_jobs.train.job import format_xgboost_csv, split_by_time
 
 ACTION_COLUMNS = ["action_id", "run_id", "gap_id", "subject", "action_time"]
 EVENT_KEY = "subject"
@@ -129,9 +130,21 @@ def write_features(
     table = p.table(f"features_{p.program.replace('-', '_')}")
     features.writeTo(table).partitionedBy(sf.months("day")).createOrReplace()
     manifest = describe_output(p, features, run_day)
-    key = f"features/{p.program}/{run_day.isoformat()}/manifest.json"
-    s3.put_object(Bucket=bucket, Key=key, Body=json.dumps(asdict(manifest)).encode())
+    prefix = f"features/{p.program}/{run_day.isoformat()}"
+    export_training_csv(s3, bucket, prefix, features)
+    s3.put_object(
+        Bucket=bucket, Key=f"{prefix}/manifest.json", Body=json.dumps(asdict(manifest)).encode()
+    )
     return manifest
+
+
+def export_training_csv(s3: ObjectWriter, bucket: str, prefix: str, features: DataFrame) -> None:
+    rows = [r.asDict() for r in features.collect()]
+    train, validation = split_by_time(rows)
+    columns = [c for c in features.columns if c == "n_events" or c.startswith(("avg_", "days_"))]
+    for name, part in (("train", train), ("validation", validation)):
+        body = format_xgboost_csv(part, columns).encode()
+        s3.put_object(Bucket=bucket, Key=f"{prefix}/{name}.csv", Body=body)
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

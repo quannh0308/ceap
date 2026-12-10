@@ -1,0 +1,65 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { listRankedPrograms, readBlock } from '../lib/ml-programs';
+import { SCORE_CRON, TRAIN_CRON } from '../lib/ml-schedules';
+import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
+
+function synthMl(): Template {
+  const app = newCheckedApp();
+  const { ml } = buildStacks(app);
+  expectNagClean(app);
+  return Template.fromStack(ml);
+}
+
+const template = synthMl();
+
+function readDefinition(): string {
+  const machine = Object.values(template.findResources('AWS::StepFunctions::StateMachine'))[0];
+  return JSON.stringify(machine.Properties.DefinitionString);
+}
+
+test('the train state machine trains XGBoost on one ml.m5.large for at most an hour', () => {
+  template.hasResourceProperties('AWS::StepFunctions::StateMachine', { StateMachineName: 'ceap-test-train', TracingConfiguration: { Enabled: true } });
+  const definition = readDefinition();
+  for (const part of ['createTrainingJob.sync', 'createTransformJob.sync', 'sagemaker-xgboost:1.7-1', 'ml.m5.large', '3600', 'transactWriteItems', 'ModelPromoted', 'CHAMPION']) {
+    expect(definition).toContain(part);
+  }
+});
+
+test('the workflow reads the champion, runs the features and evaluate jobs and writes the decision', () => {
+  const definition = readDefinition();
+  for (const state of ['ReadChampion', 'NextVersion', 'Features', 'Train', 'ScoreValidation', 'Evaluate', 'ReadMetrics', 'Promote', 'Reject', 'EmitPromoted']) {
+    expect(definition).toContain(`\\"${state}\\"`);
+  }
+});
+
+test('the SageMaker role reads features and writes models only in the artifacts bucket', () => {
+  const roles = template.findResources('AWS::IAM::Role', { Properties: { AssumeRolePolicyDocument: { Statement: [Match.objectLike({ Principal: { Service: 'sagemaker.amazonaws.com' } })] } } });
+  expect(Object.keys(roles)).toHaveLength(1);
+  const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
+  expect(policies).toContain('/features/*');
+  expect(policies).toContain('/models/*');
+  expect(policies).not.toMatch(/"s3:\*"/);
+});
+
+test('training runs weekly per ranked program and scoring runs daily', () => {
+  template.hasResourceProperties('AWS::Scheduler::Schedule', { Name: 'ceap-test-train-review-request', ScheduleExpression: TRAIN_CRON });
+  template.hasResourceProperties('AWS::Scheduler::Schedule', { Name: 'ceap-test-score-daily', ScheduleExpression: SCORE_CRON });
+  expect(TRAIN_CRON).toBe('cron(0 3 ? * MON *)');
+});
+
+test('the ranked programs come from the program folders', () => {
+  const ranked = listRankedPrograms();
+  expect(ranked.map((p) => [p.program, p.model, p.budgetPerDay, p.minLift])).toEqual([['review-request', 'response-propensity', 20, 0.02]]);
+  expect(ranked[0].featuresSql).toContain('order_id AS subject');
+});
+
+test('a program without a rank block is not ranked', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ceap-ml-'));
+  fs.mkdirSync(path.join(dir, 'plain'));
+  fs.writeFileSync(path.join(dir, 'plain', 'program.yaml'), 'program: plain\ndataset: d\n');
+  expect(listRankedPrograms(dir)).toEqual([]);
+  expect(readBlock(['rank:', '  model: m', 'next: x'], 'rank')).toEqual({ model: 'm' });
+});

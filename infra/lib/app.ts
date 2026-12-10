@@ -4,6 +4,8 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { ControlStack } from './control-stack';
 import { DataStack } from './data-stack';
 import { FoundationStack } from './foundation-stack';
+import { listRankedPrograms } from './ml-programs';
+import { MlStack } from './ml-stack';
 import { loadStageConfig } from './stage-config';
 
 export const DEFAULT_API_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'api');
@@ -24,6 +26,20 @@ function loadCodes(app: App) {
     arbiterCode: loadCode(app, 'arbiterAsset', DEFAULT_ARBITER_ASSET),
     executorCode: loadCode(app, 'executorAsset', DEFAULT_EXECUTOR_ASSET),
   };
+}
+
+export function buildMlStack(app: App, id: string, foundation: FoundationStack, data: DataStack): MlStack {
+  const config = loadStageConfig(app);
+  return new MlStack(app, id, {
+    env: { account: config.account, region: config.region },
+    config,
+    key: foundation.key,
+    artifacts: foundation.artifacts,
+    featuresJobName: data.jobs.featuresJobName,
+    trainJobName: data.jobs.trainJobName,
+    scoreJobName: data.jobs.scoreJobName,
+    programs: listRankedPrograms(),
+  });
 }
 
 export function buildApp(app: App): App {
@@ -59,7 +75,9 @@ export function buildApp(app: App): App {
     tableCatalog: data.tableCatalog,
     tableBucketArn: data.tableBucketArn,
   });
+  const ml = buildMlStack(app, `${prefix}-ml`, foundation, data);
   data.addStackDependency(foundation);
   control.addStackDependency(data);
+  ml.addStackDependency(control);
   return app;
 }

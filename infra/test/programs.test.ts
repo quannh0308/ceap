@@ -37,9 +37,12 @@ test('the API may invoke exactly one Bedrock model', () => {
   expect(bedrock).toEqual([expect.objectContaining({ Action: 'bedrock:InvokeModel', Resource: modelArn })]);
 });
 
-test('the API may start only the run state machine and send only to the stage bus', () => {
+test('the API may start only the run and train state machines and send only to the stage bus', () => {
   const start = statements.filter(hasPrefix('states:'));
-  expect(start).toEqual([expect.objectContaining({ Action: 'states:StartExecution' })]);
+  expect(start).toEqual([
+    expect.objectContaining({ Action: 'states:StartExecution' }),
+    expect.objectContaining({ Action: ['states:StartExecution', 'states:ListExecutions'], Resource: expect.stringContaining('stateMachine:ceap-test-train') }),
+  ]);
   expect(JSON.stringify(start[0].Resource)).toContain('RunStateMachine');
   const send = statements.filter(hasPrefix('events:'));
   expect(send).toEqual([expect.objectContaining({ Action: 'events:PutEvents' })]);
