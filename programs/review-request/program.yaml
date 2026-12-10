@@ -16,3 +16,9 @@ arbitration:
     asks_per_person_per_day: 1
 holdout: 0.10
 success: answered
+rank:
+  model: response-propensity
+  label: answered
+  features: features.sql
+  min_lift: 0.02
+  budget_per_day: 20
