@@ -51,12 +51,12 @@ task ships with its tests.
   - [x] 6.3 Handler table tests
   - _Requirements: 6.1, 6.2, 6.4_
 
-- [ ] 7. Wire the remaining tools
-  - [ ] 7.1 Confirm `draft_program`, `preview_actions` and `get_readout`
+- [x] 7. Wire the remaining tools
+  - [x] 7.1 Confirm `draft_program`, `preview_actions` and `get_readout`
     call their handlers unchanged
-  - [ ] 7.2 In-process MCP test: list six tools, call each with fakes, and
+  - [x] 7.2 In-process MCP test: list six tools, call each with fakes, and
     get `unknown tool` for `start_run` and `approve_run`
-  - [ ] 7.3 PII property test across all tools on a fixture with planted
+  - [x] 7.3 PII property test across all tools on a fixture with planted
     values
   - _Requirements: 1.2, 5.1, 5.2, 6.3, 7.1_
 
