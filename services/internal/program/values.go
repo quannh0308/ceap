@@ -12,7 +12,7 @@ var (
 	ChooseRules    = []string{DefaultChoose}
 	HoldTimeouts   = []string{"keep_held", "release"}
 	HoldErrors     = []string{"allow", "hold"}
-	DefaultCosts   = map[string]float64{"auto_fill": 0.01, "ask": 0.1}
+	DefaultCosts   = map[string]float64{"auto_fill": 0.01, "ask": 0.1, "fix": 0.05}
 	RouteModes     = []string{"webhook", "mcp"}
 )
 

@@ -137,8 +137,23 @@ programs. A fix deferred on a full key carries the reason `rerun_budget_full`.
 ### `services/internal/result`
 
 ```go
-func captureJobState(ctx context.Context, ev GlueStateChange) (result.Result, error)
+func CaptureJobState(ctx context.Context, deps JobDeps, ev GlueStateChange) (store.Result, error)
 ```
+
+The Glue event carries no arguments, so `CaptureJobState` reads them with
+`GetJobRun`: Fix starts each run with `--ceap_action_id` and `--ceap_run_id`.
+It moves the attempt from `running` to `succeeded` or `failed` with a
+conditional update, and only the caller that moves it releases the running
+slot and writes the Result, so a repeated event is a no-op.
+
+### `internal/chooser` fall-through
+
+`fix.AttemptEstimator` marks a gap's Fix option as not applying
+(`attempts_used`) when its latest attempt ended and `max_attempts` are
+used. The chooser then picks the next action, Route. A failed attempt with
+attempts left gets its next rerun on the next data-fix run, which finds the
+same gap. A Fix costs 0.05 by default, below Route's 0.1, so Fix wins while
+it still applies.
 
 ### `PUT /programs/{id}/actions`
 

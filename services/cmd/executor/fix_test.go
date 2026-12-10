@@ -25,6 +25,13 @@ func (f *fakeGlueAPI) StartJobRun(_ context.Context, in *glue.StartJobRunInput, 
 	return &glue.StartJobRunOutput{JobRunId: aws.String("jr_9")}, f.err
 }
 
+func (f *fakeGlueAPI) GetJobRun(_ context.Context, in *glue.GetJobRunInput, _ ...func(*glue.Options)) (*glue.GetJobRunOutput, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &glue.GetJobRunOutput{JobRun: &gluetypes.JobRun{Id: in.RunId, Arguments: map[string]string{fix.ActionIDArg: "a1"}}}, nil
+}
+
 func (f *fakeGlueAPI) GetJobRuns(_ context.Context, in *glue.GetJobRunsInput, _ ...func(*glue.Options)) (*glue.GetJobRunsOutput, error) {
 	if f.err != nil {
 		return nil, f.err
@@ -68,6 +75,9 @@ func TestGlueJobsWrapsErrors(t *testing.T) {
 	if _, _, err := jobs.FindRunByAction(context.Background(), "j", "a"); !errors.Is(err, boom) {
 		t.Fatalf("find err = %v", err)
 	}
+	if _, err := jobs.ReadRunArguments(context.Background(), "j", "jr"); !errors.Is(err, boom) {
+		t.Fatalf("read err = %v", err)
+	}
 }
 
 func TestExecuteFixesReadsTheProgramFixAction(t *testing.T) {
@@ -89,5 +99,21 @@ func TestExecuteFixesReadsTheProgramFixAction(t *testing.T) {
 	}
 	if _, err := executeKind(context.Background(), deps, executeInput{RunID: "DRY", Kind: fix.Kind}); err == nil {
 		t.Fatal("a dry run must not fix")
+	}
+}
+
+func TestGlueJobsReadsRunArguments(t *testing.T) {
+	args, err := glueJobs{client: &fakeGlueAPI{}}.ReadRunArguments(context.Background(), "j", "jr_1")
+	if err != nil || args[fix.ActionIDArg] != "a1" {
+		t.Fatalf("args %v, err %v", args, err)
+	}
+}
+
+func TestExecuteFixesRoutesAJobStateEvent(t *testing.T) {
+	deps, _ := buildDeps(t, nil)
+	deps.jobs.Jobs = glueJobs{client: &fakeGlueAPI{err: errors.New("boom")}}
+	_, err := executeKind(context.Background(), deps, executeInput{Kind: fix.Kind, Event: eventJobState, JobName: "j", JobRunID: "jr", State: "FAILED"})
+	if err == nil {
+		t.Fatal("the job state event must reach result capture")
 	}
 }

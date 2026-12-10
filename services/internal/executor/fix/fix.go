@@ -14,6 +14,7 @@ const (
 	Kind           = "fix"
 	StuckAfter     = 5 * time.Minute
 	ActionIDArg    = "--ceap_action_id"
+	RunIDArg       = "--ceap_run_id"
 	subjectMarker  = "{{subject}}"
 	startingStatus = store.FixStarting
 )
@@ -36,12 +37,12 @@ type Action struct {
 	Arguments                              map[string]string
 }
 
-func RenderArguments(tmpl map[string]string, subject, actionID string) map[string]string {
-	args := make(map[string]string, len(tmpl)+1)
+func RenderArguments(tmpl map[string]string, at store.FixAttempt) map[string]string {
+	args := make(map[string]string, len(tmpl)+2)
 	for k, v := range tmpl {
-		args[k] = strings.ReplaceAll(v, subjectMarker, subject)
+		args[k] = strings.ReplaceAll(v, subjectMarker, at.Subject)
 	}
-	args[ActionIDArg] = actionID
+	args[ActionIDArg], args[RunIDArg] = at.ActionID, at.RunID
 	return args
 }
 
@@ -87,7 +88,7 @@ func recoverStuck(ctx context.Context, db AttemptStore, jobs JobRunner, got stor
 }
 
 func startRun(ctx context.Context, db AttemptStore, jobs JobRunner, at store.FixAttempt, tmpl map[string]string, startedAt string) (string, error) {
-	runID, err := jobs.StartJobRun(ctx, at.Job, RenderArguments(tmpl, at.Subject, at.ActionID))
+	runID, err := jobs.StartJobRun(ctx, at.Job, RenderArguments(tmpl, at))
 	if err != nil {
 		return "", fmt.Errorf("start %s for %s: %w", at.Job, at.Subject, err)
 	}

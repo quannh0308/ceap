@@ -99,7 +99,7 @@ func TestRunFixStartsOneRunAndReturnsItOnRepeat(t *testing.T) {
 	if err != nil || again != first || len(glue.args) != 1 {
 		t.Fatalf("again = %q, %v, starts %d", again, err, len(glue.args))
 	}
-	want := map[string]string{"--partition_day": "2026-01-10", ActionIDArg: "a1"}
+	want := map[string]string{"--partition_day": "2026-01-10", ActionIDArg: "a1", RunIDArg: "r1"}
 	if fmt.Sprint(glue.args[0]) != fmt.Sprint(want) {
 		t.Fatalf("args = %v", glue.args[0])
 	}

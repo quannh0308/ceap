@@ -79,6 +79,7 @@ type capturedEvent struct {
 	ResultID string `json:"resultId"`
 	Kind     string `json:"kind"`
 	Answer   string `json:"answer,omitempty"`
+	JobState string `json:"jobState,omitempty"`
 }
 
 func CaptureResult(ctx context.Context, deps Deps, in Input) (Captured, error) {
@@ -149,6 +150,9 @@ func storeResult(ctx context.Context, deps Deps, a *store.Action, kind, answer, 
 	event := capturedEvent{RunID: a.RunID, ActionID: a.ActionID, ResultID: a.ActionID, Kind: a.Kind}
 	if a.Kind == kindHold {
 		event.Answer = answer
+	}
+	if kind == KindJobState {
+		event.JobState = answer
 	}
 	if err := deps.Events.Publish(ctx, EventResultCaptured, event); err != nil {
 		return fmt.Errorf("emit %s for action %s: %w", EventResultCaptured, a.ActionID, err)

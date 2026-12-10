@@ -86,7 +86,7 @@ func TestNextAttempt(t *testing.T) {
 		{store.FixAttempt{}, false, 1},
 		{store.FixAttempt{Attempt: 1, State: store.FixRunning}, true, 1},
 		{store.FixAttempt{Attempt: 1, State: store.FixFailed}, true, 2},
-		{store.FixAttempt{Attempt: 2, State: store.FixSucceeded}, true, 2},
+		{store.FixAttempt{Attempt: 2, State: store.FixSucceeded}, true, 3},
 	}
 	for _, tc := range cases {
 		if got := NextAttempt(tc.latest, tc.found); got != tc.want {

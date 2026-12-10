@@ -7,11 +7,13 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 
+	"github.com/quannh0308/ceap/services/internal/arbiter"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
 )
 
 type glueAPI interface {
 	StartJobRun(ctx context.Context, in *glue.StartJobRunInput, opts ...func(*glue.Options)) (*glue.StartJobRunOutput, error)
+	GetJobRun(ctx context.Context, in *glue.GetJobRunInput, opts ...func(*glue.Options)) (*glue.GetJobRunOutput, error)
 	GetJobRuns(ctx context.Context, in *glue.GetJobRunsInput, opts ...func(*glue.Options)) (*glue.GetJobRunsOutput, error)
 }
 
@@ -41,4 +43,20 @@ func (g glueJobs) FindRunByAction(ctx context.Context, job, actionID string) (ru
 		}
 	}
 	return "", false, nil
+}
+
+func (g glueJobs) ReadRunArguments(ctx context.Context, job, jobRunID string) (map[string]string, error) {
+	out, err := g.client.GetJobRun(ctx, &glue.GetJobRunInput{JobName: aws.String(job), RunId: aws.String(jobRunID)})
+	if err != nil {
+		return nil, fmt.Errorf("read glue run %s: %w", jobRunID, err)
+	}
+	return out.JobRun.Arguments, nil
+}
+
+type runningSlots struct {
+	budgets *arbiter.DynamoBudgets
+}
+
+func (r runningSlots) ReleaseRunningSlot(ctx context.Context, day string) error {
+	return r.budgets.Release(ctx, day, []arbiter.BudgetKey{arbiter.RunningRerunKey()})
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/executor/fix"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -67,6 +68,7 @@ type chooseDeps struct {
 	files       proposalFiles
 	events      publisher
 	newAutofill func() autofillEstimator
+	fixAttempts fix.LatestReader
 	executors   func(ctx context.Context, programID string) (chooser.ExecutorSet, error)
 	now         func() time.Time
 }
@@ -98,6 +100,9 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 	}
 	fill := deps.newAutofill()
 	estimators := map[string]chooser.Estimator{"auto_fill": fill}
+	if deps.fixAttempts != nil {
+		estimators[fix.Kind] = fix.AttemptEstimator{Attempts: deps.fixAttempts}
+	}
 	held, err := proposeArms(ctx, run, spec, &input, estimators, enabled)
 	if err != nil {
 		return chooseOutput{}, err

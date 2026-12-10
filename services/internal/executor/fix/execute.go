@@ -58,7 +58,7 @@ func NextAttempt(latest store.FixAttempt, found bool) int {
 	if !found {
 		return 1
 	}
-	if latest.State == store.FixFailed {
+	if latest.State == store.FixFailed || latest.State == store.FixSucceeded {
 		return latest.Attempt + 1
 	}
 	return latest.Attempt
