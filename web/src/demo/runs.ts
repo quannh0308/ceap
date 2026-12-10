@@ -76,6 +76,25 @@ export function buildRunHandlers(base: string, state: DemoState): HttpHandler[] 
       return HttpResponse.json({ runId: run.runId, status: run.status, approvedBy: 'demo@example.com', approvedAt: '2026-12-10T09:30:00Z' });
     }),
     http.get(`${base}/programs/:id/readout`, ({ params }) => HttpResponse.json(buildDemoReadout(String(params.id)))),
+    ...buildTokenHandlers(base, state),
     http.put(`${base}/programs/:id/actions`, async ({ request }) => HttpResponse.json(buildConfig((await request.json()) as ConfigRequest))),
+  ];
+}
+
+type Token = components['schemas']['Token'];
+
+function buildTokenHandlers(base: string, state: DemoState): HttpHandler[] {
+  return [
+    http.get(`${base}/tokens`, () => HttpResponse.json({ items: state.tokens })),
+    http.post(`${base}/tokens`, async ({ request }) => {
+      const body = (await request.json()) as { programId: string; tools: string[]; uses: number; label?: string };
+      const token: Token = { id: `tk_demo${state.tokens.length + 1}`, programId: body.programId, tools: body.tools, usesLeft: body.uses, expiresAt: '2026-12-11T09:00:00Z', revoked: false, label: body.label ?? '' };
+      state.tokens.push(token);
+      return HttpResponse.json({ ...token, secret: `ceap_at_${token.id}.demo-secret-shown-once` }, { status: 201 });
+    }),
+    http.delete(`${base}/tokens/:id`, ({ params }) => {
+      state.tokens = state.tokens.map((t) => (t.id === params.id ? { ...t, revoked: true } : t));
+      return new HttpResponse(null, { status: 204 });
+    }),
   ];
 }

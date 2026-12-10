@@ -14,6 +14,7 @@ import { PreviewPage } from './pages/PreviewPage';
 import { ProgramsPage } from './pages/ProgramsPage';
 import { ResultsPage } from './pages/ResultsPage';
 import { RunPage } from './pages/RunPage';
+import { TokensPage } from './pages/TokensPage';
 import { UploadPage } from './pages/UploadPage';
 
 export interface AppProps {
@@ -37,6 +38,7 @@ export function AppRoutes() {
         <Route path="/programs/:id/actions" element={<ActionsPage />} />
         <Route path="/programs/:id/results" element={<ResultsPage />} />
         <Route path="/runs/:id" element={<RunPage />} />
+        <Route path="/tokens" element={<TokensPage />} />
         <Route path="*" element={<HomePage />} />
       </Route>
     </Routes>

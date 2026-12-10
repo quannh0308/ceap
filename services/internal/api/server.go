@@ -169,7 +169,23 @@ func readTokenSubject(ctx context.Context) string {
 	return rc.Authorizer.JWT.Claims["sub"]
 }
 
+type actingKey struct{}
+
+type actingPerson struct{ person, via string }
+
+func WithActingPerson(ctx context.Context, person, via string) context.Context {
+	return context.WithValue(ctx, actingKey{}, actingPerson{person: person, via: via})
+}
+
+func ReadActingVia(ctx context.Context) string {
+	acting, _ := ctx.Value(actingKey{}).(actingPerson)
+	return acting.via
+}
+
 func readPersonSubject(ctx context.Context) string {
+	if acting, ok := ctx.Value(actingKey{}).(actingPerson); ok {
+		return acting.person
+	}
 	rc, ok := core.GetAPIGatewayV2ContextFromContext(ctx)
 	if !ok || rc.Authorizer == nil || rc.Authorizer.JWT == nil {
 		return ""

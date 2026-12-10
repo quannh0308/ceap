@@ -15,6 +15,7 @@ export interface DemoState {
   lastRunStatus?: Record<string, string>;
   runs: Record<string, components['schemas']['Run']>;
   nextRun: number;
+  tokens: components['schemas']['Token'][];
 }
 
 function buildProgram(id: string, version: number, specYaml: string, gapsSql: string): ProgramVersion {
@@ -24,7 +25,7 @@ function buildProgram(id: string, version: number, specYaml: string, gapsSql: st
 
 export function createDemoState(): DemoState {
   const programs = Object.fromEntries(Object.entries(demoTemplates).map(([id, t]) => [id, buildProgram(id, 1, t.specYaml, t.gapsSql)]));
-  return { datasets: buildDemoDatasets(), programs, runs: {}, nextRun: 0 };
+  return { datasets: buildDemoDatasets(), programs, runs: {}, nextRun: 0, tokens: [] };
 }
 
 function notFound(what: string) {
