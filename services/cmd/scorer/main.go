@@ -16,6 +16,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/scheduler"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 
@@ -58,9 +59,9 @@ func buildChecker(awsCfg aws.Config, cfg config.Config) *Checker {
 	db := dynamodb.NewFromConfig(awsCfg)
 	executors := store.NewExecutors(db, cfg.TableName)
 	secrets := &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)}
-	actions := store.NewActions(db, cfg.TableName)
+	actions, programs := store.NewActions(db, cfg.TableName), store.NewPrograms(db, cfg.TableName)
 	return &Checker{
-		Programs: store.NewPrograms(db, cfg.TableName), Approvals: store.NewRuns(db, cfg.TableName),
+		Programs: programs, Approvals: store.NewRuns(db, cfg.TableName),
 		Champions: &ChampionCache{
 			Registry: model.NewRegistry(db, cfg.TableName), Loader: &S3Artifacts{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
 			Metrics: LogMetrics{}, Now: time.Now,
@@ -72,6 +73,10 @@ func buildChecker(awsCfg aws.Config, cfg config.Config) *Checker {
 			Events:  bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 			Target: func(ctx context.Context, programID string) (hold.Target, error) {
 				return hold.ReadTarget(ctx, executors, secrets, cfg.Stage, programID)
+			},
+			Timer: &hold.SchedulerTimer{
+				API: scheduler.NewFromConfig(awsCfg), Programs: programs, Group: cfg.HoldGroup,
+				TargetARN: cfg.ExecutorARN, RoleARN: cfg.SchedulerRole, Now: time.Now,
 			},
 			Sleep: dataset.SleepContext, Now: time.Now,
 		},

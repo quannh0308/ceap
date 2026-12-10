@@ -32,6 +32,9 @@ type Config struct {
 	UserPoolID      string
 	KeyID           string
 	AnswerKeySecret string
+	HoldGroup       string
+	ExecutorARN     string
+	SchedulerRole   string
 	APIURL          string
 	ConfigSet       string
 }
@@ -142,12 +145,14 @@ func LoadExecutorConfig(getenv func(string) string) (Config, error) {
 }
 
 func LoadScorerConfig(getenv func(string) string) (Config, error) {
-	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_ARTIFACTS_BUCKET")
+	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_BUS_NAME", "CEAP_ARTIFACTS_BUCKET",
+		"CEAP_HOLD_GROUP", "CEAP_EXECUTOR_ARN", "CEAP_SCHEDULER_ROLE_ARN")
 	if err != nil {
 		return Config{}, err
 	}
 	return Config{
 		Stage: values["CEAP_STAGE"], TableName: values["CEAP_TABLE_NAME"], BusName: values["CEAP_BUS_NAME"],
-		ArtifactsBucket: values["CEAP_ARTIFACTS_BUCKET"],
+		ArtifactsBucket: values["CEAP_ARTIFACTS_BUCKET"], HoldGroup: values["CEAP_HOLD_GROUP"],
+		ExecutorARN: values["CEAP_EXECUTOR_ARN"], SchedulerRole: values["CEAP_SCHEDULER_ROLE_ARN"],
 	}, nil
 }
