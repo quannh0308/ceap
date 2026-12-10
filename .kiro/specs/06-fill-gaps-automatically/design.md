@@ -94,8 +94,11 @@ func CheckMasked(ctx context.Context, q Querier, run chooser.RunRef, field strin
 func ExecuteFills(ctx context.Context, run store.Run, props []chooser.Proposal, minConfidence float64, w FillWriter) (FillSummary, error)
 ```
 
-`ScoreCandidate` returns `TopCount / (Total + 1)` rounded to 4 decimals. A
-subject with 12 candidate rows that all agree scores 0.9231. The field name
+`ScoreCandidate` returns `TopCount / (Total + 1)` rounded to 4 decimals and
+capped at 0.9999 (from 20,000 rows the rounding would reach 1). A subject
+with 12 candidate rows that all agree scores 0.9231. `PickTop` turns the
+per-value counts of one subject into a `Candidate`, which also keeps the
+top normalized value as `TopNorm`. The field name
 is checked against the confirmed schema and quoted as an identifier; subject
 values and the run day are query parameters.
 

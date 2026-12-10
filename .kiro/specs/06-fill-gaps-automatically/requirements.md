@@ -39,7 +39,8 @@ other rows, so that easy gaps close without asking anyone.
 2. THE System SHALL count candidate values after normalization and return
    the most common raw form of the top normalized value as the fill value.
 3. THE System SHALL compute confidence as top count divided by candidate
-   count plus 1, rounded to 4 decimals.
+   count plus 1, rounded to 4 decimals and capped at 0.9999, so it stays
+   below 1.
 4. WHEN two normalized values tie for the top count, THE System SHALL pick
    the one that sorts first, so the result is the same on every run.
 5. IF a field name is not a column of the confirmed schema, THEN THE System

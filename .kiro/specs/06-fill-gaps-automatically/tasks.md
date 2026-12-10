@@ -9,12 +9,12 @@ and the workflow step. Each task ships with its tests and keeps
 
 ## Tasks
 
-- [ ] 1. Add normalization and scoring
-  - [ ] 1.1 Add `NormalizeValue`, `Candidate` and `ScoreCandidate` in
+- [x] 1. Add normalization and scoring
+  - [x] 1.1 Add `NormalizeValue`, `Candidate` and `ScoreCandidate` in
     `services/internal/executor/autofill`
-  - [ ] 1.2 Add the top-value pick with ties broken by sort order
-  - [ ] 1.3 Table tests for white space, case, ties and empty input
-  - [ ] 1.4 Property tests: scores are in [0, 1) and stable; normalization
+  - [x] 1.2 Add the top-value pick with ties broken by sort order
+  - [x] 1.3 Table tests for white space, case, ties and empty input
+  - [x] 1.4 Property tests: scores are in [0, 1) and stable; normalization
     is idempotent
   - _Requirements: 1.2, 1.3, 1.4_
 
