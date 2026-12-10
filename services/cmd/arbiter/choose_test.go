@@ -112,7 +112,7 @@ func buildDeps(t *testing.T, n int) (chooseDeps, *recordingDynamo, *fakeWriter, 
 	writer, events := &fakeWriter{}, &fakePublisher{}
 	deps := chooseDeps{
 		runs: store.NewRuns(db, "t"), programs: store.NewPrograms(db, "t"), gaps: gaps, writer: writer, events: events,
-		estimators: map[string]chooser.Estimator{}, now: func() time.Time { return time.Unix(0, 0) },
+		files: &fakeFiles{}, newAutofill: newFakeAutofill(nil), now: func() time.Time { return time.Unix(0, 0) },
 	}
 	return deps, db, writer, events
 }
@@ -124,7 +124,7 @@ func TestChooseProposesStoresThePreviewAndWritesNoActionItem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]int{"auto_fill": 50, "ask": 0, "none": 0}
+	want := map[string]int{"auto_fill": 0, "ask": 50, "none": 0}
 	if diff := cmp.Diff(chooseOutput{RunID: runID, Mode: "dry_run", Proposed: want}, out); diff != "" {
 		t.Fatalf("output (-want +got):\n%s", diff)
 	}
@@ -139,7 +139,7 @@ func TestChooseProposesStoresThePreviewAndWritesNoActionItem(t *testing.T) {
 		t.Fatalf("update %s: %s", key, *db.updates[0].UpdateExpression)
 	}
 	detail := events.sent[1].(actionsChosen)
-	if events.sent[0] != "ActionsChosen" || detail.ProgramID != "catalog-fill" || detail.Proposed["auto_fill"] != 50 {
+	if events.sent[0] != "ActionsChosen" || detail.ProgramID != "catalog-fill" || detail.Proposed["ask"] != 50 {
 		t.Fatalf("event %v", events.sent)
 	}
 }
@@ -152,7 +152,7 @@ func TestChooseFailures(t *testing.T) {
 		n     int
 		match string
 	}{
-		{"live mode", func(_ *chooseDeps, in *chooseInput) { in.Mode = "live" }, nil, 1, "not supported"},
+		{"unknown mode", func(_ *chooseDeps, in *chooseInput) { in.Mode = "replay" }, nil, 1, "not supported"},
 		{"counts fail", func(d *chooseDeps, _ *chooseInput) { d.gaps.(*fakeGaps).failAt = 1 }, chooser.ErrQueryFailed, 1, ""},
 		{"eligible fail", func(d *chooseDeps, _ *chooseInput) { d.gaps.(*fakeGaps).failAt = 2 }, chooser.ErrQueryFailed, 1, ""},
 		{"sample fails", func(d *chooseDeps, _ *chooseInput) { d.gaps.(*fakeGaps).failAt = 3 }, chooser.ErrQueryFailed, 1, ""},

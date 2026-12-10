@@ -48,7 +48,30 @@ func (s *Server) GetRun(ctx context.Context, req gen.GetRunRequestObject) (gen.G
 	if r.ErrorCode != "" {
 		out.Error = &gen.RunError{Code: r.ErrorCode, Message: r.ErrorMessage}
 	}
+	if r.Preview != nil {
+		out.Autofill = convertAutofill(r.Preview.Autofill)
+	}
 	return gen.GetRun200JSONResponse(out), nil
+}
+
+func convertAutofill(a *chooser.AutofillSummary) *gen.AutofillSummary {
+	if a == nil {
+		return nil
+	}
+	out := &gen.AutofillSummary{
+		MinConfidence: a.MinConfidence, MeanConfidence: a.MeanConfidence, FellThrough: a.FellThrough,
+		Fills: maps.Clone(a.Fills), Masked: make([]gen.MaskedCheck, len(a.Masked)),
+	}
+	if out.Fills == nil {
+		out.Fills = map[string]int{}
+	}
+	for i, m := range a.Masked {
+		out.Masked[i] = gen.MaskedCheck{
+			Field: m.Field, Masked: m.Masked, Filled: m.Filled, Correct: m.Correct, Accuracy: m.Accuracy,
+			Coverage: m.Coverage, SmallSample: m.SmallSample, BlockedLowAccuracy: m.BlockedLowAccuracy,
+		}
+	}
+	return out
 }
 
 func convertPreview(p *chooser.Preview) *gen.Preview {

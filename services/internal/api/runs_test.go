@@ -182,3 +182,34 @@ func TestGetRunShowsARunningOrFailedRun(t *testing.T) {
 		t.Fatalf("status %d body %v", code, body)
 	}
 }
+
+func TestGetRunReturnsTheAutofillSection(t *testing.T) {
+	r := finishedRun()
+	r.Preview.Autofill = &chooser.AutofillSummary{
+		MinConfidence: 0.9, MeanConfidence: 0.962, FellThrough: 6, Fills: map[string]int{"description": 44},
+		Masked: []chooser.MaskedCheck{{Field: "description", Masked: 1000, Filled: 961, Correct: 948, Accuracy: 0.9865, Coverage: 0.961}},
+	}
+	runs := &memRuns{runs: map[string]store.Run{testRunID: r}}
+	_, body := serve(t, runDeps(runs, nil, nil), http.MethodGet, "/runs/"+testRunID, "")
+	want := map[string]any{
+		"minConfidence": 0.9, "meanConfidence": 0.962, "fellThrough": 6.0, "fills": map[string]any{"description": 44.0},
+		"masked": []any{map[string]any{
+			"field": "description", "masked": 1000.0, "filled": 961.0, "correct": 948.0, "accuracy": 0.9865,
+			"coverage": 0.961, "smallSample": false, "blockedLowAccuracy": false,
+		}},
+	}
+	if diff := cmp.Diff(want, body["autofill"]); diff != "" {
+		t.Fatalf("autofill (-want +got):\n%s", diff)
+	}
+	r.Preview.Autofill = &chooser.AutofillSummary{MinConfidence: 0.9}
+	runs.runs[testRunID] = r
+	_, body = serve(t, runDeps(runs, nil, nil), http.MethodGet, "/runs/"+testRunID, "")
+	if af := body["autofill"].(map[string]any); af["fills"] == nil || len(af["masked"].([]any)) != 0 {
+		t.Fatalf("empty autofill %v", af)
+	}
+	r.Preview = nil
+	runs.runs[testRunID] = r
+	if _, body = serve(t, runDeps(runs, nil, nil), http.MethodGet, "/runs/"+testRunID, ""); body["autofill"] != nil {
+		t.Fatalf("a run without a preview has no autofill: %v", body["autofill"])
+	}
+}

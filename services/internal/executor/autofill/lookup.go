@@ -40,6 +40,10 @@ type Estimator struct {
 	q        Querier
 	profiles dataset.ProfileReader
 	catalog  string
+
+	minConfidence float64
+	checks        []MaskedCheck
+	fellThrough   int
 }
 
 func NewEstimator(q Querier, profiles dataset.ProfileReader, catalog string) *Estimator {

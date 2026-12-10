@@ -39,12 +39,7 @@ FROM (SELECT subject, raw, norm, count(*) AS n FROM present
 GROUP BY subject, norm`
 )
 
-type MaskedCheck struct {
-	Field                           string
-	Masked, Filled, Correct         int
-	Accuracy, Coverage              float64
-	SmallSample, BlockedLowAccuracy bool
-}
+type MaskedCheck = chooser.MaskedCheck
 
 type HiddenValue struct {
 	Subject, Norm string

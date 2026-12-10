@@ -47,22 +47,33 @@ keep working, because the new fields are empty for other kinds.
 
 ```go
 type Estimate struct {
-    Applies    bool
-    Confidence float64
-    Cost       float64
-    Note       string
-    Value      string
-    Source     string
+    Applies             bool
+    Confidence          float64
+    Cost                float64
+    Note, Value, Source string
 }
 type Proposal struct {
     GapID, Subject, Field, Kind, Note, Value, Source string
-    Confidence                                       float64
+    Confidence                                       *float64
 }
 ```
 
-The `choose` handler also writes the proposals of each live kind to the
-artifacts bucket at `runs/<runId>/proposals/<kind>.jsonl`, because Firehose
-delivery to `actions` is buffered and cannot be read back at once.
+`Proposal.Confidence` stays a pointer from milestone 5, so a kind without
+an estimator still has no confidence. `chooser` also holds `MaskedCheck`
+and `AutofillSummary`, because `Preview` carries the `autofill` section and
+`store` imports `chooser`; `autofill.MaskedCheck` is an alias.
+
+In a live run the `choose` handler writes the proposals of each kind with
+an executor (`program.KindsWithExecutor()`, today `auto_fill`) to the
+artifacts bucket at `runs/<runId>/proposals/<kind>.jsonl`, also when the
+list is empty, because Firehose delivery to `actions` is buffered and cannot
+be read back at once. The other live proposals go to `actions` at once with
+`dry_run = false` and status `skipped_no_executor`. A dry run writes every
+proposal to `actions` as before and writes no proposals file.
+
+The handler builds a new `autofill.Estimator` for each invocation, because
+the estimator records the masked checks and the fell-through count that
+`Summarize` turns into the `autofill` section of the preview.
 
 ### `services/internal/executor/autofill`
 

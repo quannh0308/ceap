@@ -70,15 +70,23 @@ test('the arbiter Lambda reads gaps and writes only to the actions stream', () =
     FunctionName: 'ceap-test-arbiter',
     Architectures: ['arm64'],
     Timeout: 180,
-    Environment: { Variables: Match.objectLike({ CEAP_ACTIONS_STREAM: Match.anyValue(), CEAP_TABLE_CATALOG: 's3tablescatalog/ceap-test-tables' }) },
+    Environment: {
+      Variables: Match.objectLike({
+        CEAP_ACTIONS_STREAM: Match.anyValue(),
+        CEAP_ARTIFACTS_BUCKET: Match.anyValue(),
+        CEAP_TABLE_CATALOG: 's3tablescatalog/ceap-test-tables',
+      }),
+    },
   });
   const roleId = Object.keys(control.findResources('AWS::IAM::Role', { Properties: { RoleName: 'ceap-test-arbiter-eu-west-1' } }))[0];
   const statements = Object.values(control.findResources('AWS::IAM::Policy'))
     .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
     .flatMap((p) => p.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[]);
   const actions = statements.flatMap((s) => [s.Action].flat());
-  expect(actions).toEqual(expect.arrayContaining(['firehose:PutRecordBatch', 'events:PutEvents', 'dynamodb:UpdateItem']));
+  expect(actions).toEqual(expect.arrayContaining(['firehose:PutRecordBatch', 'events:PutEvents', 'dynamodb:UpdateItem', 's3:PutObject']));
   expect(actions).not.toContain('dynamodb:PutItem');
+  const put = statements.find((s) => s.Action === 's3:PutObject');
+  expect(JSON.stringify(put?.Resource)).toContain('/runs/*');
 });
 
 test('the control stack with the run workflow passes cdk-nag', () => {
@@ -88,11 +96,13 @@ test('the control stack with the run workflow passes cdk-nag', () => {
 });
 
 const glueCause = JSON.stringify({ JobRunState: 'FAILED', ErrorMessage: 'GapError: bad_gap_output: the SQL output has no subject column' });
+const fieldCause = JSON.stringify({ errorType: 'wrapError', errorMessage: 'estimate auto_fill for run X: field "colour" of dataset d: unknown_field: estimate_failed' });
 const lambdaCause = JSON.stringify({ errorType: 'wrapError', errorMessage: 'run X has 100001 eligible gaps, more than 100000: too_many_gaps' });
 
 test.each([
   [{ Error: 'States.TaskFailed', Cause: glueCause }, 'bad_gap_output', 'GapError: bad_gap_output: the SQL output has no subject column'],
   [{ Error: 'wrapError', Cause: lambdaCause }, 'too_many_gaps', 'run X has 100001 eligible gaps, more than 100000: too_many_gaps'],
+  [{ Error: 'wrapError', Cause: fieldCause }, 'unknown_field', 'estimate auto_fill for run X: field "colour" of dataset d: unknown_field: estimate_failed'],
   [{ Error: 'States.Timeout' }, 'timeout', 'States.Timeout'],
   [{ Error: 'Sandbox.Timedout', Cause: 'Task timed out' }, 'timeout', 'Sandbox.Timedout: Task timed out'],
   [{ Error: 'NotSupported', Cause: 'live runs come in milestones 6 and 7' }, 'run_failed', 'NotSupported: live runs come in milestones 6 and 7'],

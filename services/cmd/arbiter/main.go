@@ -12,11 +12,13 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	"github.com/aws/aws-sdk-go-v2/service/firehose"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 
 	"github.com/quannh0308/ceap/services/internal/bus"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -36,15 +38,20 @@ func main() {
 	if err != nil {
 		log.Fatalf("start arbiter: %v", err)
 	}
-	db := dynamodb.NewFromConfig(awsCfg)
+	db, athenaClient := dynamodb.NewFromConfig(awsCfg), athena.NewFromConfig(awsCfg)
+	gaps := chooser.NewAthenaGapReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext)
+	profiles := dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext)
 	deps := chooseDeps{
-		runs:       store.NewRuns(db, cfg.TableName),
-		programs:   store.NewPrograms(db, cfg.TableName),
-		gaps:       chooser.NewAthenaGapReader(athena.NewFromConfig(awsCfg), cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
-		writer:     chooser.NewProposalWriter(firehose.NewFromConfig(awsCfg), cfg.ActionsStream, dataset.SleepContext),
-		events:     bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
-		estimators: map[string]chooser.Estimator{},
-		now:        time.Now,
+		runs:     store.NewRuns(db, cfg.TableName),
+		programs: store.NewPrograms(db, cfg.TableName),
+		gaps:     gaps,
+		writer:   chooser.NewProposalWriter(firehose.NewFromConfig(awsCfg), cfg.ActionsStream, dataset.SleepContext),
+		files:    chooser.NewProposalFiles(s3.NewFromConfig(awsCfg), cfg.ArtifactsBucket),
+		events:   bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
+		newAutofill: func() autofillEstimator {
+			return autofill.NewEstimator(gaps, profiles, cfg.TableCatalog)
+		},
+		now: time.Now,
 	}
 	lambda.Start(newHandler(deps))
 }

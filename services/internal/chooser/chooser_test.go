@@ -25,7 +25,7 @@ func (f *fakeEstimator) EstimateGaps(_ context.Context, _ RunRef, _ program.Acti
 	out := map[string]Estimate{}
 	for i, g := range gaps {
 		ids[i] = g.GapID
-		out[g.GapID] = Estimate{Applies: f.applies[g.GapID], Confidence: 0.9, Note: "fake"}
+		out[g.GapID] = Estimate{Applies: f.applies[g.GapID], Confidence: 0.9, Note: "fake", Value: "v-" + g.GapID, Source: "fake"}
 	}
 	f.seen = append(f.seen, ids)
 	return out, f.err
@@ -58,9 +58,9 @@ func TestProposeActionsWalksTheSpecInOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Proposal{
-		{GapID: "a", Subject: "sa", Kind: "auto_fill", Note: "fake", Confidence: confidence(0.9)},
-		{GapID: "b", Subject: "sb", Kind: "ask", Note: "fake", Confidence: confidence(0.9)},
-		{GapID: "c", Subject: "sc", Kind: KindNone},
+		{GapID: "a", Subject: "sa", Field: "f", Kind: "auto_fill", Note: "fake", Value: "v-a", Source: "fake", Confidence: confidence(0.9)},
+		{GapID: "b", Subject: "sb", Field: "f", Kind: "ask", Note: "fake", Value: "v-b", Source: "fake", Confidence: confidence(0.9)},
+		{GapID: "c", Subject: "sc", Field: "f", Kind: KindNone},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("proposals (-want +got):\n%s", diff)
@@ -81,8 +81,8 @@ func TestProposeActionsMarksKindsWithoutAnEstimator(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Proposal{
-		{GapID: "a", Subject: "sa", Kind: "ask", Note: NoteNoExecutor},
-		{GapID: "b", Subject: "sb", Kind: "ask", Note: NoteNoExecutor},
+		{GapID: "a", Subject: "sa", Field: "f", Kind: "ask", Note: NoteNoExecutor},
+		{GapID: "b", Subject: "sb", Field: "f", Kind: "ask", Note: NoteNoExecutor},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("proposals (-want +got):\n%s", diff)

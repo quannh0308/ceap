@@ -49,14 +49,24 @@ type publisher interface {
 	Publish(ctx context.Context, detailType string, detail any) error
 }
 
+type proposalFiles interface {
+	WriteProposalFile(ctx context.Context, runID, kind string, props []chooser.Proposal) error
+}
+
+type autofillEstimator interface {
+	chooser.Estimator
+	Summarize(props []chooser.Proposal) *chooser.AutofillSummary
+}
+
 type chooseDeps struct {
-	runs       runState
-	programs   program.Store
-	gaps       gapReader
-	writer     proposalWriter
-	events     publisher
-	estimators map[string]chooser.Estimator
-	now        func() time.Time
+	runs        runState
+	programs    program.Store
+	gaps        gapReader
+	writer      proposalWriter
+	files       proposalFiles
+	events      publisher
+	newAutofill func() autofillEstimator
+	now         func() time.Time
 }
 
 type actionsChosen struct {
@@ -78,10 +88,13 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 		return chooseOutput{}, err
 	}
 	input.Spec, input.Counts.DatasetRows, input.Cost.GlueDPUSeconds = spec, rows, countDPUSeconds(in.Glue)
-	if input.Proposals, err = chooser.ProposeActions(ctx, run, spec, input.Eligible, deps.estimators); err != nil {
+	fill := deps.newAutofill()
+	estimators := map[string]chooser.Estimator{"auto_fill": fill}
+	if input.Proposals, err = chooser.ProposeActions(ctx, run, spec, input.Eligible, estimators); err != nil {
 		return chooseOutput{}, err
 	}
-	if err := deps.writer.WriteProposals(ctx, run, input.Proposals, deps.now()); err != nil {
+	input.Autofill = fill.Summarize(input.Proposals)
+	if err := writeProposals(ctx, deps, run, input.Proposals); err != nil {
 		return chooseOutput{}, err
 	}
 	preview := chooser.SummarizePreview(input)
@@ -95,9 +108,30 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 	return chooseOutput{RunID: run.RunID, Mode: run.Mode, Proposed: preview.Proposed}, nil
 }
 
+func writeProposals(ctx context.Context, deps chooseDeps, run chooser.RunRef, props []chooser.Proposal) error {
+	if run.Mode != store.ModeLive {
+		return deps.writer.WriteProposals(ctx, run, props, deps.now())
+	}
+	byKind := map[string][]chooser.Proposal{}
+	var skipped []chooser.Proposal
+	for _, p := range props {
+		if !program.HasExecutor(p.Kind) {
+			skipped = append(skipped, p)
+			continue
+		}
+		byKind[p.Kind] = append(byKind[p.Kind], p)
+	}
+	for _, kind := range program.KindsWithExecutor() {
+		if err := deps.files.WriteProposalFile(ctx, run.RunID, kind, byKind[kind]); err != nil {
+			return err
+		}
+	}
+	return deps.writer.WriteProposals(ctx, run, skipped, deps.now())
+}
+
 func loadRun(ctx context.Context, deps chooseDeps, in chooseInput) (chooser.RunRef, program.Spec, int, error) {
-	if in.Mode != store.ModeDryRun {
-		return chooser.RunRef{}, program.Spec{}, 0, fmt.Errorf("run %s: mode %q is not supported yet", in.RunID, in.Mode)
+	if in.Mode != store.ModeDryRun && in.Mode != store.ModeLive {
+		return chooser.RunRef{}, program.Spec{}, 0, fmt.Errorf("run %s: mode %q is not supported", in.RunID, in.Mode)
 	}
 	r, err := deps.runs.GetRun(ctx, in.RunID)
 	if err != nil {
@@ -111,7 +145,10 @@ func loadRun(ctx context.Context, deps chooseDeps, in chooseInput) (chooser.RunR
 	if len(problems) > 0 {
 		return chooser.RunRef{}, program.Spec{}, 0, fmt.Errorf("program %s version %d: %w", r.ProgramID, r.ProgramVersion, &program.ProblemsError{Problems: problems})
 	}
-	ref := chooser.RunRef{RunID: r.RunID, ProgramID: r.ProgramID, Mode: r.Mode, RunDay: r.RunDay, ProgramVersion: r.ProgramVersion}
+	ref := chooser.RunRef{
+		RunID: r.RunID, ProgramID: r.ProgramID, Mode: r.Mode, RunDay: r.RunDay, ProgramVersion: r.ProgramVersion,
+		DatasetID: b.Spec.Dataset, SubjectColumn: b.Spec.Subject, DatasetVersion: r.DatasetVersion,
+	}
 	return ref, b.Spec, r.DatasetRows, nil
 }
 

@@ -210,6 +210,7 @@ export class ControlStack extends Stack {
         CEAP_ATHENA_WORKGROUP: props.workgroup,
         CEAP_TABLE_CATALOG: props.tableCatalog,
         CEAP_ACTIONS_STREAM: props.actionsStreamName,
+        CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
       },
     });
   }

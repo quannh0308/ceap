@@ -146,6 +146,18 @@ func (e SchemaStatus) Valid() bool {
 	}
 }
 
+// AutofillSummary What auto-fill wrote, or in a dry run would write
+type AutofillSummary struct {
+	// FellThrough Gaps auto-fill tried and left to the next action
+	FellThrough int `json:"fellThrough"`
+
+	// Fills Fills at or above minConfidence per field
+	Fills          map[string]int `json:"fills"`
+	Masked         []MaskedCheck  `json:"masked"`
+	MeanConfidence float64        `json:"meanConfidence"`
+	MinConfidence  float64        `json:"minConfidence"`
+}
+
 // BudgetUse defines model for BudgetUse.
 type BudgetUse struct {
 	Cap        float64 `json:"cap"`
@@ -229,6 +241,18 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// MaskedCheck defines model for MaskedCheck.
+type MaskedCheck struct {
+	Accuracy           float64 `json:"accuracy"`
+	BlockedLowAccuracy bool    `json:"blockedLowAccuracy"`
+	Correct            int     `json:"correct"`
+	Coverage           float64 `json:"coverage"`
+	Field              string  `json:"field"`
+	Filled             int     `json:"filled"`
+	Masked             int     `json:"masked"`
+	SmallSample        bool    `json:"smallSample"`
+}
 
 // PresignedPost defines model for PresignedPost.
 type PresignedPost struct {
@@ -328,17 +352,19 @@ type ProgramVersion struct {
 
 // Run defines model for Run.
 type Run struct {
-	DatasetVersion int        `json:"datasetVersion"`
-	Error          *RunError  `json:"error"`
-	FinishedAt     *time.Time `json:"finishedAt,omitempty"`
-	Mode           RunMode    `json:"mode"`
-	Preview        *Preview   `json:"preview"`
-	ProgramId      string     `json:"programId"`
-	ProgramVersion int        `json:"programVersion"`
-	RunDay         string     `json:"runDay"`
-	RunId          string     `json:"runId"`
-	StartedAt      time.Time  `json:"startedAt"`
-	Status         RunStatus  `json:"status"`
+	// Autofill What auto-fill wrote, or in a dry run would write
+	Autofill       *AutofillSummary `json:"autofill,omitempty"`
+	DatasetVersion int              `json:"datasetVersion"`
+	Error          *RunError        `json:"error"`
+	FinishedAt     *time.Time       `json:"finishedAt,omitempty"`
+	Mode           RunMode          `json:"mode"`
+	Preview        *Preview         `json:"preview"`
+	ProgramId      string           `json:"programId"`
+	ProgramVersion int              `json:"programVersion"`
+	RunDay         string           `json:"runDay"`
+	RunId          string           `json:"runId"`
+	StartedAt      time.Time        `json:"startedAt"`
+	Status         RunStatus        `json:"status"`
 }
 
 // RunMode defines model for Run.Mode.

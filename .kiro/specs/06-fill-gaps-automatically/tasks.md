@@ -36,12 +36,12 @@ and the workflow step. Each task ships with its tests and keeps
 
 - [x] 4. Checkpoint: make check green
 
-- [ ] 5. Plug the estimator into the chooser
-  - [ ] 5.1 Add `Value` and `Source` to `Estimate` and `Proposal`
-  - [ ] 5.2 Add `Estimator.EstimateGaps` and register it for `auto_fill`
+- [x] 5. Plug the estimator into the chooser
+  - [x] 5.1 Add `Value` and `Source` to `Estimate` and `Proposal`
+  - [x] 5.2 Add `Estimator.EstimateGaps` and register it for `auto_fill`
     in the `choose` handler
-  - [ ] 5.3 Write live proposals to `runs/<runId>/proposals/<kind>.jsonl`
-  - [ ] 5.4 Add the `autofill` section to the preview; tests that a dry run
+  - [x] 5.3 Write live proposals to `runs/<runId>/proposals/<kind>.jsonl`
+  - [x] 5.4 Add the `autofill` section to the preview; tests that a dry run
     writes no fill and that low fills fall through to `ask`
   - _Requirements: 2.1, 2.2, 6.1, 6.2_
 

@@ -127,3 +127,19 @@ func TestWriteProposalsKeepsTheConfidence(t *testing.T) {
 		t.Fatalf("empty write: %v, %d batches", err, len(fake.batches))
 	}
 }
+
+func TestWriteProposalsOfALiveRunMarksThemSkipped(t *testing.T) {
+	fake := &fakeFirehose{}
+	live := testRun
+	live.Mode = ModeLive
+	if err := NewProposalWriter(fake, "s", noSleep).WriteProposals(context.Background(), live, manyProposals(1), chosenAt); err != nil {
+		t.Fatal(err)
+	}
+	var got actionRecord
+	if err := json.Unmarshal(fake.batches[0][0].Data, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.DryRun || got.Status != StatusSkipped {
+		t.Fatalf("record %+v", got)
+	}
+}
