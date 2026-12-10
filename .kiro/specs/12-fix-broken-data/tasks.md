@@ -56,7 +56,7 @@ commit with its tests.
   - [x] 7.3 Unit tests for each Glue state and for the fall-through
   - _Requirements: 4.1, 4.2, 4.3_
 
-- [ ] 8. Checkpoint: make check green
+- [x] 8. Checkpoint: make check green
 
 - [ ] 9. Add the Route executor
   - [ ] 9.1 Add `routeGap` with the signed webhook and the 3 retries
