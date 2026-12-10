@@ -1,0 +1,159 @@
+# CEAP: install on your AWS account
+
+**Status:** draft, 2026-12-10. The steps follow the code in this repo. They
+have not yet been run end to end on a live account, so treat the first
+install as a test and report what breaks.
+
+**Summary:** CEAP installs into one AWS account and one region with
+`make deploy`. Plan about 45 minutes the first time: 15 for the one-time
+account setup, 20 for the deploy, and 10 to sign in and run the sample. When
+nothing runs, the cost is a few dollars a month.
+
+## 1. What you need
+
+| Need | Why |
+|---|---|
+| An AWS account and a region with Amazon S3 Tables, AWS Glue 5.0, Amazon Bedrock and Amazon SageMaker | CEAP uses all four |
+| An IAM role or user that can create CloudFormation stacks and IAM roles (for example `AdministratorAccess` on a sandbox account) | the deploy creates roles, buckets, tables and Lambdas |
+| A machine with `git`, `bash`, `make` and [mise](https://mise.jdx.dev) | mise installs the pinned Go, Python, Node, uv and Java |
+| The AWS CLI v2, signed in to that account (`aws sts get-caller-identity` works) | the deploy and the admin step call AWS |
+| An email address you can read | for the first sign-in and the budget alarm |
+
+Use a sandbox account for your first install. Do not install CEAP into an
+account that runs production workloads until you have read the IAM roles it
+creates.
+
+## 2. One-time account setup
+
+Do these once per account and region:
+
+1. **Turn on the S3 Tables integration with AWS analytics services.** In the
+   S3 console, open **Table buckets** and turn on the integration for your
+   region. Glue and Athena reach CEAP's table bucket through it.
+2. **Turn on Bedrock model access.** In the Bedrock console for your region,
+   open **Model access** and request access to the model in your stage config
+   (the default is `anthropic.claude-3-haiku-20240307-v1:0`). CEAP uses it only
+   to propose column meanings and draft programs.
+3. **Bootstrap the CDK** for the account and region:
+
+   ```text
+   cd infra
+   npx cdk bootstrap aws://<account-id>/<region>
+   ```
+
+4. **Optional, for real emails:** verify a sender address or domain in Amazon
+   SES. New SES accounts are in the sandbox and can only send to verified
+   addresses. The Ask action refuses an unverified sender, and the GUI says so.
+
+## 3. Install
+
+```text
+git clone https://github.com/quannh0308/ceap.git
+cd ceap
+make setup
+cp infra/stages/example.json infra/stages/dev.json
+```
+
+Edit `infra/stages/dev.json`:
+
+| Key | Set it to | Default |
+|---|---|---|
+| `account` | your 12-digit account id | none, required |
+| `region` | your region, for example `eu-west-1` | none, required |
+| `alarmEmail` | the address that gets the budget alarm | none, required |
+| `monthlyBudgetUsd` | the monthly budget that triggers the alarm | `20` |
+| `removal` | `destroy` to delete data with the stacks, `retain` to keep it | `retain` |
+| `bedrockModelId` | the Bedrock model you turned on | Claude 3 Haiku |
+
+The stage name (`dev` here) must be 2-8 lowercase letters or digits,
+starting with a letter. Stage files are git-ignored, so your account id stays
+on your machine.
+
+Then deploy and create the first user:
+
+```text
+make check
+make deploy STAGE=dev
+make admin STAGE=dev EMAIL=you@example.com
+```
+
+`make deploy` builds the Lambdas and the GUI, then deploys five stacks:
+`ceap-dev-foundation`, `-data`, `-control`, `-ml` and `-web`. `make admin`
+creates your user in Cognito, which emails you a temporary password.
+
+## 4. Open the GUI
+
+Get the GUI address from the web stack:
+
+```text
+aws cloudformation describe-stacks --stack-name ceap-dev-web \
+  --query "Stacks[0].Outputs[?OutputKey=='WebUrl'].OutputValue" --output text
+```
+
+Open it, sign in with your email and the temporary password, and set a new
+password. Then follow the [GUI guide](06-gui-guide.md) from stage 2, Connect
+data. To try it on sample data first, upload `fixtures/online_retail.csv`
+from this repo.
+
+The CLI works too:
+
+```text
+cd services
+go run ./cmd/ceap login --stage dev
+go run ./cmd/ceap health --stage dev
+```
+
+## 5. Check the install
+
+`make smoke` runs every scenario against your stage, from upload to readout.
+It needs a second Cognito user for the tests:
+
+```text
+make admin STAGE=dev EMAIL=smoke@example.com
+CEAP_SMOKE_EMAIL=smoke@example.com CEAP_SMOKE_PASSWORD='<its password>' make smoke STAGE=dev
+```
+
+To run one scenario, set `SCENARIO` to `ask`, `readout`, `mcp`, `train`,
+`fix` or `route`.
+
+## 6. Connect an AI agent (optional)
+
+`ANY /mcp` on your stage's API is an MCP server. To use it from a local agent,
+build the stdio binary and point your MCP client at it:
+
+```text
+make mcp-local STAGE=dev
+```
+
+Agents can read and draft. They can start or approve a run only with an
+approval token that you create on the GUI's **Agent tokens** page.
+
+## 7. Cost
+
+- **Idle:** a few dollars a month, mostly S3 storage, DynamoDB on demand and
+  CloudWatch logs. Nothing bills by the hour.
+- **Per run:** cents on the sample data. Glue, Athena and SageMaker bill per
+  use. Check the current prices for your region.
+- **Guard:** the stage's `monthlyBudgetUsd` creates an AWS Budgets alarm that
+  emails `alarmEmail`.
+
+## 8. Remove CEAP
+
+```text
+make destroy STAGE=dev
+```
+
+With `removal: destroy`, this also deletes the buckets, tables and their
+data. With `retain`, delete the retained buckets and the table bucket by
+hand afterwards.
+
+## 9. When something fails
+
+| Symptom | Likely cause | What to do |
+|---|---|---|
+| `make deploy` says the environment is not bootstrapped | step 2.3 was skipped | run `cdk bootstrap` for the account and region |
+| A dataset stays in `INGESTING` or fails with an access error | the S3 Tables integration is off | do step 2.1, then upload again |
+| The schema goes to `NEEDS_INPUT` with "the schema proposal failed" | Bedrock model access is off | do step 2.2; you can also confirm the columns by hand |
+| The Ask action is disabled with an SES message | the sender is not verified, or SES is in the sandbox | do step 2.4 |
+| `make` says the stage is invalid | the stage name breaks the rule in section 3 | use 2-8 lowercase letters or digits |
+| The budget alarm email never arrives | the subscription was not confirmed | confirm the email AWS Budgets sent to `alarmEmail` |
