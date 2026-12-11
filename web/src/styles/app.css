@@ -687,3 +687,18 @@ details summary {
 .check-todo {
   color: var(--color-text-muted);
 }
+
+.help {
+  max-width: 48rem;
+  color: var(--color-text-muted);
+}
+
+.stat-caption {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.hint {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+}

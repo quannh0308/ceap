@@ -27,10 +27,10 @@ function CountList({ label, counts }: { label: string; counts: Record<string, nu
 
 function KeyNumbers({ preview }: { preview: Preview }) {
   const stats = [
-    { label: 'Gaps found', value: formatCount(preview.gapsFound), detail: `in ${formatCount(preview.datasetRows)} rows` },
-    { label: 'Eligible gaps', value: formatCount(preview.eligibleGaps), detail: `${formatCount(preview.eligibleSubjects)} subjects` },
-    { label: 'Holdout', value: formatCount(preview.holdoutEstimate), detail: 'subjects, no action' },
-    { label: 'Cost', value: formatUsd(preview.cost.usd), detail: 'estimated' },
+    { label: 'Gaps found', value: formatCount(preview.gapsFound), detail: `in ${formatCount(preview.datasetRows)} rows`, caption: 'Rows that miss the goal.' },
+    { label: 'Eligible gaps', value: formatCount(preview.eligibleGaps), detail: `${formatCount(preview.eligibleSubjects)} subjects`, caption: 'Gaps left after the exclusions.' },
+    { label: 'Holdout', value: formatCount(preview.holdoutEstimate), detail: 'subjects, no action', caption: 'Gaps left alone on purpose to measure the effect.' },
+    { label: 'Cost', value: formatUsd(preview.cost.usd), detail: 'estimated', caption: 'Estimated AWS cost of the run.' },
   ];
   return <StatTiles label="Key numbers" stats={stats} />;
 }
@@ -62,6 +62,30 @@ export function PreviewTotals({ preview }: { preview: Preview }) {
         ))}
       </ul>
       <p>Estimated cost: ${preview.cost.usd.toFixed(2)}</p>
+      <SampleGaps sample={preview.sample} />
+    </div>
+  );
+}
+
+function SampleGaps({ sample }: { sample: Preview['sample'] }) {
+  if (sample.length === 0) return <p className="muted">The preview has no sample gaps.</p>;
+  return (
+    <div className="table-scroll">
+      <table>
+        <caption>Sample gaps</caption>
+        <thead>
+          <tr><th>Subject</th><th>Field</th><th>Chosen action</th></tr>
+        </thead>
+        <tbody>
+          {sample.map((g) => (
+            <tr key={g.gapId}>
+              <td>{g.subject}</td>
+              <td>{g.field}</td>
+              <td>{g.eligible ? (g.proposed ?? 'none') : 'not eligible'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -112,6 +136,9 @@ export function PreviewPage() {
   return (
     <section>
       <h1>Stage 5: Preview {id}</h1>
+      <p className="help">
+        A preview is a dry run that changes nothing. It runs the program's gap query on the dataset, drops the rows the exclusions rule out, picks an action for each gap and counts what a live run would do.
+      </p>
       <div className="toolbar">
         <button onClick={() => start.mutate()} disabled={start.isPending}>Preview</button>
         <Link className="button secondary" to={`/programs/${id}/actions`}>Connect actions</Link>
