@@ -139,9 +139,9 @@ func (s *Server) buildStory(ctx context.Context, d dataset.Dataset, failing []ch
 		cols = read
 	}
 	var fillable []string
-	for _, f := range failing {
-		if check.FitFinding(f, c).Template != "" {
-			fillable = append(fillable, f.Column)
+	for i := range failing {
+		if check.FitFinding(failing[i], c).Template != "" {
+			fillable = append(fillable, failing[i].Column)
 		}
 	}
 	return gen.DataStory{
@@ -167,7 +167,7 @@ func convertFindings(list []check.Finding, c check.Context) []gen.Finding {
 		f := &list[i]
 		examples := make([]map[string]string, 0, len(f.Examples))
 		examples = append(examples, f.Examples...)
-		sentence := check.DescribeFinding(f, c)
+		sentence := check.DescribeFinding(*f, c)
 		source := f.Source
 		if source == "" {
 			source = check.SourceBuiltIn
@@ -175,7 +175,7 @@ func convertFindings(list []check.Finding, c check.Context) []gen.Finding {
 		out = append(out, gen.Finding{
 			CheckId: f.CheckID, Kind: gen.FindingKind(f.Kind), Column: f.Column, Explain: check.ExplainFinding(*f),
 			Source: gen.FindingSource(source), Failing: f.Failing, Share: float32(f.Share), Examples: examples, Previous: f.Previous,
-			Sentence: &sentence, Fit: convertFit(check.FitFinding(f, c)),
+			Sentence: &sentence, Fit: convertFit(check.FitFinding(*f, c)),
 		})
 	}
 	return out
