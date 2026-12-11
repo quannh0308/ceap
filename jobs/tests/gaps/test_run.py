@@ -9,7 +9,7 @@ from moto import mock_aws
 from pyspark.sql import SparkSession
 
 from ceap_jobs.gaps.job import GapError, read_program, run
-from tests.gaps.conftest import PROGRAMS
+from tests.gaps.conftest import template_dir
 
 KNOWN = {"catalog-fill": 57, "review-request": 751}
 RUN_ID = "01JF3Q8M6Y4K2T9W0B5N7C1D2G"
@@ -51,9 +51,10 @@ def aws() -> Iterator[tuple[Any, RecordingEvents]]:
 
 
 def store_template(db: Any, name: str, version: int) -> None:
-    spec = (PROGRAMS / name / "program.yaml").read_text(encoding="utf-8")
+    spec = (template_dir(name) / "program.yaml").read_text(encoding="utf-8")
     subject = next(line.split(": ")[1] for line in spec.splitlines() if line.startswith("subject:"))
-    sql = (PROGRAMS / name / "gaps.sql").read_text(encoding="utf-8").replace("{{subject}}", subject)
+    raw_sql = (template_dir(name) / "gaps.sql").read_text(encoding="utf-8")
+    sql = raw_sql.replace("{{subject}}", subject)
     dataset = next(line.split(": ")[1] for line in spec.splitlines() if line.startswith("dataset:"))
     item = {"specYaml": spec, "gapsSql": sql, "datasetId": dataset}
     db.put_item(

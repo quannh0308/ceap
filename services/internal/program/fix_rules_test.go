@@ -8,13 +8,11 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-
-	"github.com/quannh0308/ceap/programs"
 )
 
 func dataFixSpec(t *testing.T) Spec {
 	t.Helper()
-	data, err := fs.ReadFile(programs.Templates, "data-fix/program.yaml")
+	data, err := fs.ReadFile(catalogTemplates{}, "data-fix/program.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

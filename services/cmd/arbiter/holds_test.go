@@ -5,7 +5,8 @@ import (
 	"io/fs"
 	"testing"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -19,7 +20,7 @@ func holdProposal(gap string) chooser.Proposal {
 func fraudArbitrateDeps(t *testing.T) (arbitrateDeps, *countingBudgets) {
 	t.Helper()
 	deps, budgets, _, _ := stubArbitrateDeps(t)
-	spec, err := fs.ReadFile(programs.Templates, "fraud-check/program.yaml")
+	spec, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "fraud-check/program.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

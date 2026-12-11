@@ -6,8 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
 	"github.com/quannh0308/ceap/services/internal/api"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -141,11 +142,11 @@ func (nopStarter) StartRun(context.Context, gap.RunInput) error { return nil }
 func (nopStarter) Publish(context.Context, string, any) error { return nil }
 
 func newFixture(t failer, orderID, email string) *fixture {
-	spec, err := fs.ReadFile(programs.Templates, "review-request/program.yaml")
+	spec, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "review-request/program.yaml")
 	if err != nil {
 		t.Fatalf("%v", err)
 	}
-	sql, _ := fs.ReadFile(programs.Templates, "review-request/gaps.sql")
+	sql, _ := fs.ReadFile(app.OpenTemplates(apps.Catalog), "review-request/gaps.sql")
 	return &fixture{
 		orderID: orderID, email: email,
 		dataset: dataset.Dataset{ID: "olist_orders", Version: 1, Status: dataset.StatusReady, RowCount: 4, ColumnCount: 5,
@@ -160,7 +161,7 @@ func newFixture(t failer, orderID, email string) *fixture {
 func newFixtureServer(f *fixture) *api.Server {
 	ds := fixtureDatasets{f: f}
 	return api.NewServer(config.Config{Stage: "dev", Version: "test"}, api.Deps{
-		Datasets: ds, Profiles: ds, Programs: fixturePrograms{f: f}, Templates: programs.Templates,
+		Datasets: ds, Profiles: ds, Programs: fixturePrograms{f: f}, Templates: app.OpenTemplates(apps.Catalog),
 		DatasetVersions: ds, Runs: fixtureRuns{f: f}, Starter: nopStarter{}, Events: nopStarter{},
 		NewID:         func() string { return "01JF3Q8M6Y4K2T9W0B5N7C1D3F" },
 		Readouts:      api.ReadoutDeps{Queries: fixtureQueries{f: f}, Extras: fixtureExtras{}},

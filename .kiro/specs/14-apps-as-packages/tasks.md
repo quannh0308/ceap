@@ -14,14 +14,14 @@ install routes. Each task is one commit with its tests.
   - [x] 1.2 Table tests for every rule and a `rapid` round trip test
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 7.1_
 
-- [ ] 2. Move the templates into declarative apps
-  - [ ] 2.1 Move `programs/<name>/` to `apps/<name>/template/` with an
+- [x] 2. Move the templates into declarative apps
+  - [x] 2.1 Move `programs/<name>/` to `apps/<name>/template/` with an
     `app.yaml` each, and replace the `programs` module with `apps`
-  - [ ] 2.2 Add `LoadCatalog`, `Catalog.FindApp` and `Catalog.TemplateFS`,
+  - [x] 2.2 Add `LoadCatalog`, `Catalog.FindApp` and `Catalog.TemplateFS`,
     and pass `TemplateFS` to the draft path in `cmd/api` and `cmd/mcp`
-  - [ ] 2.3 Point CDK, the Python job tests, the Go smoke tests and the GUI
+  - [x] 2.3 Point CDK, the Python job tests, the Go smoke tests and the GUI
     demo at the new paths
-  - [ ] 2.4 Catalog tests on the committed folder and on bad folders
+  - [x] 2.4 Catalog tests on the committed folder and on bad folders
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3, 3.4_
 
 - [ ] 3. Add the app registry

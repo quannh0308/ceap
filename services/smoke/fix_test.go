@@ -19,8 +19,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
 	ceapapi "github.com/quannh0308/ceap/services/internal/api"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/client"
 	"github.com/quannh0308/ceap/services/internal/client/gen"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
@@ -68,11 +69,11 @@ func waitForJobRun(ctx context.Context, t *testing.T, jobs *glue.Client, job, ru
 
 func createDataFix(ctx context.Context, t *testing.T, api *client.API, programID string, keep func(line string) bool) {
 	t.Helper()
-	spec, err := fs.ReadFile(programs.Templates, "data-fix/program.yaml")
+	spec, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "data-fix/program.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	gaps, err := fs.ReadFile(programs.Templates, "data-fix/gaps.sql")
+	gaps, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "data-fix/gaps.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

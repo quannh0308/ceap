@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { RankedProgram } from './ml-stack';
 
-export const PROGRAMS_DIR = path.join(__dirname, '..', '..', 'programs');
+export const APPS_DIR = path.join(__dirname, '..', '..', 'apps');
 export const DEFAULT_MIN_LIFT = 0.02;
 export const DEFAULT_BUDGET = 20;
 
@@ -44,9 +44,9 @@ export function readRankedProgram(dir: string): RankedProgram | undefined {
   };
 }
 
-export function listRankedPrograms(root = PROGRAMS_DIR): RankedProgram[] {
+export function listRankedPrograms(root = APPS_DIR): RankedProgram[] {
   return fs.readdirSync(root, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, 'program.yaml')))
-    .map((d) => readRankedProgram(path.join(root, d.name)))
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, 'template', 'program.yaml')))
+    .map((d) => readRankedProgram(path.join(root, d.name, 'template')))
     .filter((p): p is RankedProgram => p !== undefined);
 }

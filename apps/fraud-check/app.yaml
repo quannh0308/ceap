@@ -1,0 +1,9 @@
+app: fraud-check
+version: 1.0.0
+publisher: ceap
+summary: Hold risky payments and ask the account holder before they are released.
+contract: 1
+provides:
+  templates:
+    - name: fraud-check
+      dir: template

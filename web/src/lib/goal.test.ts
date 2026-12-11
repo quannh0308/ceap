@@ -1,8 +1,8 @@
 import { parse } from 'yaml';
-import catalogSpec from '../../../programs/catalog-fill/program.yaml?raw';
-import dataFixSpec from '../../../programs/data-fix/program.yaml?raw';
-import fraudSpec from '../../../programs/fraud-check/program.yaml?raw';
-import reviewSpec from '../../../programs/review-request/program.yaml?raw';
+import catalogSpec from '../../../apps/catalog-fill/template/program.yaml?raw';
+import dataFixSpec from '../../../apps/data-fix/template/program.yaml?raw';
+import fraudSpec from '../../../apps/fraud-check/template/program.yaml?raw';
+import reviewSpec from '../../../apps/review-request/template/program.yaml?raw';
 import { describeGoal, readActionKinds, type GoalSpec } from './goal';
 
 test.each([

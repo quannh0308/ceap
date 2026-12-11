@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/quannh0308/ceap/programs"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/llm"
 )
@@ -65,7 +64,7 @@ func reply(spec, sql string) string {
 
 func draftFor(ds DatasetReader, d Drafter, req DraftRequest) (Draft, error) {
 	req.DatasetID = "online_retail"
-	return DraftProgram(context.Background(), req, ds, d, programs.Templates)
+	return DraftProgram(context.Background(), req, ds, d, catalogTemplates{})
 }
 
 func TestDraftFromTemplateFillsTheEntityKey(t *testing.T) {

@@ -13,7 +13,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -99,7 +100,7 @@ func (f *fakePublisher) Publish(_ context.Context, detailType string, detail any
 func buildDeps(t *testing.T, n int) (chooseDeps, *recordingDynamo, *fakeWriter, *fakePublisher) {
 	t.Helper()
 	db := &recordingDynamo{}
-	spec, _ := fs.ReadFile(programs.Templates, "catalog-fill/program.yaml")
+	spec, _ := fs.ReadFile(app.OpenTemplates(apps.Catalog), "catalog-fill/program.yaml")
 	v := program.Version{ID: "catalog-fill", Version: 3, SpecYAML: string(spec), GapsSQL: "SELECT 1", CreatedAt: time.Unix(0, 0)}
 	run := store.Run{RunID: runID, ProgramID: "catalog-fill", Mode: "dry_run", Status: "running", RunDay: "2026-12-09", ProgramVersion: 3, DatasetRows: 4000}
 	if err := store.NewPrograms(db, "t").PutProgramVersion(context.Background(), v); err != nil {

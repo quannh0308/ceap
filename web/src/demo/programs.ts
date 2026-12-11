@@ -1,11 +1,11 @@
-import catalogSpec from '../../../programs/catalog-fill/program.yaml?raw';
-import catalogGaps from '../../../programs/catalog-fill/gaps.sql?raw';
-import dataFixSpec from '../../../programs/data-fix/program.yaml?raw';
-import dataFixGaps from '../../../programs/data-fix/gaps.sql?raw';
-import fraudSpec from '../../../programs/fraud-check/program.yaml?raw';
-import fraudGaps from '../../../programs/fraud-check/gaps.sql?raw';
-import reviewSpec from '../../../programs/review-request/program.yaml?raw';
-import reviewGaps from '../../../programs/review-request/gaps.sql?raw';
+import catalogSpec from '../../../apps/catalog-fill/template/program.yaml?raw';
+import catalogGaps from '../../../apps/catalog-fill/template/gaps.sql?raw';
+import dataFixSpec from '../../../apps/data-fix/template/program.yaml?raw';
+import dataFixGaps from '../../../apps/data-fix/template/gaps.sql?raw';
+import fraudSpec from '../../../apps/fraud-check/template/program.yaml?raw';
+import fraudGaps from '../../../apps/fraud-check/template/gaps.sql?raw';
+import reviewSpec from '../../../apps/review-request/template/program.yaml?raw';
+import reviewGaps from '../../../apps/review-request/template/gaps.sql?raw';
 
 export const demoTemplates: Record<string, { specYaml: string; gapsSql: string }> = {
   'catalog-fill': { specYaml: catalogSpec, gapsSql: catalogGaps },

@@ -125,7 +125,7 @@ func newTestChecker(t *testing.T) (*Checker, *fakeState) {
 	loader := &fileLoader{data: readFile(t, "../../../fixtures/fraud_model.json")}
 	n := 0
 	return &Checker{
-		Programs: fakePrograms{spec: string(readFile(t, "../../../programs/fraud-check/program.yaml"))}, Approvals: fakeApprovals{ok: true},
+		Programs: fakePrograms{spec: string(readFile(t, "../../../apps/fraud-check/template/program.yaml"))}, Approvals: fakeApprovals{ok: true},
 		Champions: &ChampionCache{Registry: &fakeRegistry{version: 2, found: true}, Loader: loader, Metrics: &countMetrics{}, Now: func() time.Time { return t0 }},
 		Budgets:   state, Actions: state,
 		Holds: hold.Deps{Actions: state, Events: noEvents{}, Now: func() time.Time { return t0 }},

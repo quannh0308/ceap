@@ -9,7 +9,7 @@ from ceap_jobs.gaps.job import (
     render_gap_sql,
     snapshot_dataset,
 )
-from tests.gaps.conftest import FIXTURES, PROGRAMS, ingest_fixture
+from tests.gaps.conftest import FIXTURES, ingest_fixture, template_dir
 
 DAY = date(2026, 1, 1)
 
@@ -30,7 +30,7 @@ def expected_keys() -> set[str]:
 
 def find_fraud_gaps(spark: SparkSession, decisions: str) -> set[str]:
     view = snapshot_dataset(spark, ingest_fixture(spark, "paysim"), 1, DAY)
-    sql = (PROGRAMS / "fraud-check" / "gaps.sql").read_text(encoding="utf-8")
+    sql = (template_dir("fraud-check") / "gaps.sql").read_text(encoding="utf-8")
     gaps = find_gaps(spark, render_gap_sql(sql, view, DAY, decisions), "fraud-check", [])
     return {r["subject"] for r in gaps.collect()}
 

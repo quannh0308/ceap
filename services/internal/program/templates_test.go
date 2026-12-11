@@ -7,18 +7,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
 )
 
 func TestEveryTemplatePassesTheRules(t *testing.T) {
-	dirs, err := fs.ReadDir(programs.Templates, ".")
+	dirs, err := fs.ReadDir(apps.Catalog, ".")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var names []string
 	for _, d := range dirs {
 		names = append(names, d.Name())
-		spec, err := fs.ReadFile(programs.Templates, path.Join(d.Name(), "program.yaml"))
+		spec, err := fs.ReadFile(catalogTemplates{}, path.Join(d.Name(), "program.yaml"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -26,7 +26,7 @@ func TestEveryTemplatePassesTheRules(t *testing.T) {
 		if len(problems) > 0 || b.Spec.Program != d.Name() {
 			t.Fatalf("%s: program %q, problems %v", d.Name(), b.Spec.Program, problems)
 		}
-		sql, err := fs.ReadFile(programs.Templates, path.Join(d.Name(), b.Spec.Gaps))
+		sql, err := fs.ReadFile(catalogTemplates{}, path.Join(d.Name(), b.Spec.Gaps))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -41,7 +41,7 @@ func TestEveryTemplatePassesTheRules(t *testing.T) {
 }
 
 func TestReviewRequestDeclaresTheResponseModel(t *testing.T) {
-	dir, err := fs.Sub(programs.Templates, "review-request")
+	dir, err := fs.Sub(catalogTemplates{}, "review-request")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestReviewRequestDeclaresTheResponseModel(t *testing.T) {
 }
 
 func TestFraudCheckDeclaresTheFraudModelAndHold(t *testing.T) {
-	dir, err := fs.Sub(programs.Templates, "fraud-check")
+	dir, err := fs.Sub(catalogTemplates{}, "fraud-check")
 	if err != nil {
 		t.Fatal(err)
 	}

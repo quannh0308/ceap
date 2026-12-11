@@ -4,13 +4,13 @@ from datetime import date
 from pyspark.sql import SparkSession
 
 from ceap_jobs.features.job import FeatureProgram, build_features
-from tests.gaps.conftest import FIXTURES, PROGRAMS, ingest_fixture
+from tests.gaps.conftest import FIXTURES, ingest_fixture, template_dir
 
 RUN_DAY = date(2027, 1, 1)
 
 
 def fraud_program(dataset_label: str) -> FeatureProgram:
-    sql = (PROGRAMS / "fraud-check" / "features.sql").read_text(encoding="utf-8")
+    sql = (template_dir("fraud-check") / "features.sql").read_text(encoding="utf-8")
     return FeatureProgram(
         program="fraud-check",
         dataset="paysim",
