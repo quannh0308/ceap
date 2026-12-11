@@ -35,7 +35,7 @@ flowchart LR
 | `non_negative` | numeric columns named or typed as count, amount, price | values < 0 |
 | `pattern` | code columns (string, many distinct, short) | values that do not match the column's dominant shape (letters and digits) |
 | `fresh` | the time column | days since the newest value against the dataset's update rhythm |
-| `volume` | the time column | days whose row count is outside the median ± 3 MAD |
+| `volume` | the time column | days whose row count is outside the median ± 3 MAD (on log counts) |
 
 All checks of a version run as one Glue job, `ceap-<stage>-checks`
 (`jobs/src/ceap_jobs/checks`). Every row check compiles to one Spark
@@ -47,8 +47,7 @@ column, with personal-data columns shown as "(personal data)".
 
 How each rule is read in code:
 
-- `pattern`: a value's shape maps digits to `9`, capitals to `A` and small
-  letters to `a`. Every shape that holds at least 5% of the column's values
+- `pattern`: a value's shape maps digits to `9` and letters to `A`. Every shape that holds at least 5% of the column's values
   is dominant; other values fail. A code column is a string column with at
   least 100 distinct values, whose top values are at most 12 characters
   long, and that is not personal data.
@@ -58,8 +57,10 @@ How each rule is read in code:
 - `fresh`: the update rhythm of a single version is unknown, so the check
   fails when the newest time value did not move past the previous
   version's newest; version 1 always passes.
-- `volume`: the rows on days outside the median ± 3 MAD (MAD at least 1),
-  from the profile's rows per day.
+- `volume`: the rows on days outside the median ± 3 MAD, from the
+  profile's rows per day. It reads the log of each day's count and scales
+  the MAD by 1.4826, so a busy season is not a finding but a near-empty
+  or a several-times-normal day is.
 
 The ingest workflow runs the job after the schema proposal (a failed check
 run still ends in Ready). Confirming the schema starts it again, and
