@@ -86,6 +86,12 @@ function Subtitle({ dataset, updatedAt }: { dataset: Dataset; updatedAt?: string
   return <>{count(dataset.rowCount)} rows, {count(dataset.columnCount)} columns{updatedAt && <>, updated <RelativeTime iso={updatedAt} /></>}</>;
 }
 
+function TabContent({ tab, dataset, columns }: { tab: string; dataset: Dataset; columns: ColumnProfile[] }) {
+  if (tab === 'columns') return <DatasetColumns key={dataset.schema.status} dataset={dataset} columns={columns} />;
+  if (tab === 'checks') return <DatasetChecks id={dataset.id} />;
+  return <Overview dataset={dataset} columns={columns} />;
+}
+
 function DatasetView({ dataset }: { dataset: Dataset }) {
   const [tab, setTab] = useTab(TABS);
   const profile = useProfile(dataset.id, dataset.status === 'READY');
@@ -100,9 +106,7 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
       <Tabs label="Dataset" tabs={TABS} current={tab} onSelect={setTab} />
       <TabPanel id={tab}>
         {profile.isFetching && <Skeleton />}
-        {tab === 'overview' && <Overview dataset={dataset} columns={columns} />}
-        {tab === 'columns' && <DatasetColumns key={dataset.schema.status} dataset={dataset} columns={columns} />}
-        {tab === 'checks' && <DatasetChecks id={dataset.id} />}
+        <TabContent tab={tab} dataset={dataset} columns={columns} />
       </TabPanel>
     </div>
   );
