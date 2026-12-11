@@ -161,3 +161,26 @@ func TestLabelSchemaKeepsTheSummary(t *testing.T) {
 		t.Fatalf("summary = %q, err = %v", got.Summary, err)
 	}
 }
+
+func TestLabelSchemaKeepsAShortStory(t *testing.T) {
+	story := map[string]any{"about": []string{"One", "", "Two", "Three", "Four"}, "goodFor": []string{"Filling descriptions"}, "rowNoun": "product line"}
+	fake := &fakeConverser{replies: []reply{{out: toolOutput(SchemaToolName, map[string]any{"story": story})}}}
+	got, err := newTestLabeler(fake).LabelSchema(context.Background(), retailPrompt)
+	if err != nil || len(got.Story.About) != MaxStoryPoints || got.Story.About[1] != "Two" || got.Story.GoodFor[0] != "Filling descriptions" || got.Story.RowNoun != "product line" {
+		t.Fatalf("story = %+v, err = %v", got.Story, err)
+	}
+}
+
+func TestCutAtSentence(t *testing.T) {
+	tests := map[string]string{
+		"short":                        "short",
+		"One two. Three four five six": "One two.",
+		"one two three four five six":  "one two…",
+		"abcdefghijklmnop":             "abcdefghij",
+	}
+	for in, want := range tests {
+		if got := cutAtSentence(in, 10); got != want {
+			t.Errorf("%q: got %q want %q", in, got, want)
+		}
+	}
+}

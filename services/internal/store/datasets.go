@@ -54,6 +54,10 @@ type schemaItem struct {
 	PIIColumns   []string          `dynamodbav:"piiColumns,omitempty"`
 	Meanings     map[string]string `dynamodbav:"meanings,omitempty"`
 	Reasons      []string          `dynamodbav:"reasons,omitempty"`
+	Summary      string            `dynamodbav:"summary,omitempty"`
+	About        []string          `dynamodbav:"about,omitempty"`
+	GoodFor      []string          `dynamodbav:"goodFor,omitempty"`
+	RowNoun      string            `dynamodbav:"rowNoun,omitempty"`
 	SuggestedKey []string          `dynamodbav:"suggestedKey,omitempty"`
 }
 

@@ -19,6 +19,13 @@ const (
 		"Masked values replace each letter with a or A and each digit with 9. " +
 		"Pick the entity key (one or two columns that name the subject a row is about), the time column that orders events, " +
 		"the columns that hold personal data, and a meaning of at most 60 characters for each column. " +
+		"Give 2 to 4 reasons: why you chose the key, the time column and the personal data, each naming the columns and the evidence. " +
+		"Write the summary and the story in plain words for a person who has never seen the data, as a careful analyst would explain it to a new colleague. " +
+		"Work out what one row really is from the key, the repeats and the sample rows: a row is often one line of a larger record, such as one product line on an invoice, not the whole record. " +
+		"In story.about say what one row is, what business or activity the data comes from, who and what it describes, and its time span by month and year and its size; " +
+		"use only numbers that appear in the profile, written with thousands separators, and name how many distinct places a country or city column holds. " +
+		"Keep each point short: at most 35 words. " +
+		"In story.goodFor name concrete jobs the data supports, such as filling in missing values, asking people about their records, or spotting returns; ids and personal data cannot be filled in, so never suggest that. " +
 		"Answer only by calling the tool " + SchemaToolName + "."
 )
 

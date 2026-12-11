@@ -107,3 +107,11 @@ test('an unknown app shows the error, and install text', async () => {
   expect(describeInstall(app, ['catalog-fill-full'])).toBe('Not installed. Catalog fill full came from it earlier and still works.');
   expect(describeInstall(app, [])).toBe('Not installed.');
 });
+
+test('a default app says it was installed by default', async () => {
+  renderApp('/apps');
+  const card = (await screen.findByRole('link', { name: /Data insights/ })).closest('li, article, div') as HTMLElement;
+  expect(card).toHaveTextContent('Installed by default');
+  renderApp('/apps/data-insights');
+  expect((await screen.findAllByText('Installed by default')).length).toBeGreaterThan(0);
+});

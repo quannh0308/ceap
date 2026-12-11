@@ -8,9 +8,11 @@ test('the demo catalog reads every app manifest in the repo', () => {
   expect(slack?.config).toContainEqual({ key: 'bot_token', secret: true });
 });
 
-test('the demo starts with two template apps installed', () => {
+test('the demo starts with two template apps and the default apps installed', () => {
   const state = createAppState();
-  expect(Object.keys(state.installs).sort()).toEqual(['catalog-fill', 'review-request']);
+  const chosen = Object.values(state.installs).filter((i) => i.installedBy !== 'ceap').map((i) => i.appId).sort();
+  expect(chosen).toEqual(['catalog-fill', 'review-request']);
+  expect(state.installs['data-insights']?.installedBy).toBe('ceap');
   expect(findTemplateApp(state, 'fraud-check')).toBe('fraud-check');
   expect(findTemplateApp(state, 'none')).toBeUndefined();
 });

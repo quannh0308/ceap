@@ -86,6 +86,7 @@ func buildSchemaItem(s dataset.Schema) schemaItem {
 	return schemaItem{
 		Source: s.Source, EntityKey: s.EntityKey, TimeColumn: s.TimeColumn, PIIColumns: s.PIIColumns,
 		Meanings: s.Meanings, Reasons: s.Reasons, SuggestedKey: s.SuggestedKey,
+		Summary: s.Summary, About: s.About, GoodFor: s.GoodFor, RowNoun: s.RowNoun,
 	}
 }
 
@@ -97,6 +98,7 @@ func convertSchema(item datasetItem) (dataset.Schema, error) {
 	if b := item.Schema; b != nil {
 		s.Source, s.EntityKey, s.TimeColumn, s.PIIColumns = b.Source, b.EntityKey, b.TimeColumn, b.PIIColumns
 		s.Meanings, s.Reasons, s.SuggestedKey = b.Meanings, b.Reasons, b.SuggestedKey
+		s.Summary, s.About, s.GoodFor, s.RowNoun = b.Summary, b.About, b.GoodFor, b.RowNoun
 	}
 	if item.ConfirmedAt == "" {
 		return s, nil

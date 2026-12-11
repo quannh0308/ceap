@@ -36,12 +36,24 @@ program".
 ## Data
 
 You do: open Data and pick a dataset, or press "Upload a file". You see:
-each dataset with its rows, columns, status and when it changed.
+each dataset with its rows, columns, status and when it changed. When a
+finding grows by more than half since the previous version, Home lists it
+under "Needs you".
 
 ![Data](images/gui/data.png)
 
-The dataset page has two tabs. **Overview** shows a sample value for each
-column, with personal data hidden. **Columns** shows what each column means
+The dataset page has two tabs. **Overview** opens with **About this data**:
+what one row is, the time span and size, what the data is good for, and
+what it needs, the top three gaps with their exact counts (for example
+"4,382 product lines have no description"). The counts come from the
+checks, never from the language model. **Data health** follows: a bar chart
+of the findings by rows affected and one row per finding with its count,
+share, source (Built-in, Proposed or Learned), the change since the last
+version, the cheapest action that fits (such as "Auto-fill or Ask" or
+"Expected") with the reason, and "Fix it with a program", which opens the
+new program flow with the matching template or a drafted goal. Then come
+the roles, one chart per column and a sample value for each column, with
+personal data hidden. **Columns** shows what each column means
 (the record id, the time column, personal data), who proposed it (the
 language model, from the column profile and 20 masked sample rows, or
 simple rules) and why. While the meaning is not confirmed, the page shows

@@ -1464,10 +1464,12 @@ components:
             type: string
     DatasetInsights:
       type: object
-      required: [id, version, summary, roles, findings, checksRun]
+      required: [id, version, summary, story, roles, findings, checksRun]
       properties:
         id: { type: string }
         version: { type: integer }
+        story:
+          $ref: "#/components/schemas/DataStory"
         summary:
           type: string
           description: One sentence on what the data is; built from the roles when the proposer gave none
@@ -1481,6 +1483,45 @@ components:
           description: The checks that failed on at least one row, most rows affected first
           items:
             $ref: "#/components/schemas/Finding"
+    DataStory:
+      type: object
+      description: The "About this data" story; numbers in needs come from the findings, never from the language model
+      required: [about, goodFor, needs, source]
+      properties:
+        about:
+          type: array
+          description: What one row is, who and what it describes, the time span and size
+          items: { type: string }
+        goodFor:
+          type: array
+          description: Questions and programs the data can serve
+          items: { type: string }
+        needs:
+          type: array
+          description: Up to 3 gaps in plain words with exact counts, built from the findings at read time
+          items: { type: string }
+        source:
+          type: string
+          example: llm
+          description: llm when the proposer wrote about and goodFor, rules when CEAP built them from the profile
+    FindingFit:
+      type: object
+      required: [kind, label, reason]
+      properties:
+        kind:
+          type: string
+          example: auto_fill
+          description: The cheapest action kind that fits (auto_fill, ask, enrich, fix, hold, route, explain or expected); explain when the rows are valid but surprising, expected when a known rule explains them
+        label: { type: string, example: "Auto-fill or Ask" }
+        reason:
+          type: string
+          description: Why this kind fits, in plain words
+        template:
+          type: [string, "null"]
+          description: An installed program template that closes this finding
+        goal:
+          type: string
+          description: A drafted goal sentence for the new program flow
     DatasetRoles:
       type: object
       required: [entityKey, personalData]
@@ -1524,6 +1565,11 @@ components:
           type: [integer, "null"]
           format: int64
           description: Failing rows in the previous version, null when there is none
+        sentence:
+          type: string
+          description: The finding as one plain sentence without the trend, for the data health card
+        fit:
+          $ref: "#/components/schemas/FindingFit"
     ChecksAccepted:
       type: object
       required: [id, version]

@@ -18,6 +18,7 @@ func confirmedSchema() dataset.Schema {
 		Status: dataset.SchemaConfirmed, Source: dataset.SourceLLM, EntityKey: []string{"stock_code"},
 		TimeColumn: "invoice_date", PIIColumns: []string{"customer_id"}, Meanings: map[string]string{"price": "unit price"},
 		Reasons: []string{"stock_code repeats"}, ConfirmedBy: "user-1", ConfirmedAt: created,
+		Summary: "Sales lines.", About: []string{"Each row is one product line."}, GoodFor: []string{"Filling descriptions"}, RowNoun: "product line",
 	}
 }
 

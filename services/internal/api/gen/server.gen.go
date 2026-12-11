@@ -892,6 +892,23 @@ type ContactSource struct {
 	Key string `json:"key"`
 }
 
+// DataStory The "About this data" story; numbers in needs come from the findings, never from the language model
+type DataStory struct {
+	// About What one row is, who and what it describes, the time span and size
+	About []string `json:"about"`
+
+	// GoodFor Questions and programs the data can serve
+	GoodFor []string `json:"goodFor"`
+
+	// Needs Up to 3 gaps in plain words with exact counts, built from the findings at read time
+	Needs []string `json:"needs"`
+
+	// Source llm when the proposer wrote about and goodFor, rules when CEAP built them from the profile
+	//
+	// Example: llm
+	Source string `json:"source"`
+}
+
 // Dataset defines model for Dataset.
 type Dataset struct {
 	ColumnCount int `json:"columnCount"`
@@ -925,6 +942,9 @@ type DatasetInsights struct {
 	Findings []Finding    `json:"findings"`
 	Id       string       `json:"id"`
 	Roles    DatasetRoles `json:"roles"`
+
+	// Story The "About this data" story; numbers in needs come from the findings, never from the language model
+	Story DataStory `json:"story"`
 
 	// Summary One sentence on what the data is; built from the roles when the proposer gave none
 	Summary string `json:"summary"`
@@ -1022,10 +1042,14 @@ type Finding struct {
 	// Explain What the check found, in plain words
 	Explain string      `json:"explain"`
 	Failing int64       `json:"failing"`
+	Fit     *FindingFit `json:"fit,omitempty"`
 	Kind    FindingKind `json:"kind"`
 
 	// Previous Failing rows in the previous version, null when there is none
 	Previous *int64 `json:"previous"`
+
+	// Sentence The finding as one plain sentence without the trend, for the data health card
+	Sentence *string `json:"sentence,omitempty"`
 
 	// Share Failing rows divided by all rows, from 0 to 1
 	Share  float32       `json:"share"`
@@ -1037,6 +1061,26 @@ type FindingKind string
 
 // FindingSource defines model for Finding.Source.
 type FindingSource string
+
+// FindingFit defines model for FindingFit.
+type FindingFit struct {
+	// Goal A drafted goal sentence for the new program flow
+	Goal *string `json:"goal,omitempty"`
+
+	// Kind The cheapest action kind that fits (auto_fill, ask, enrich, fix, hold, route, explain or expected); explain when the rows are valid but surprising, expected when a known rule explains them
+	//
+	// Example: auto_fill
+	Kind string `json:"kind"`
+
+	// Label Example: Auto-fill or Ask
+	Label string `json:"label"`
+
+	// Reason Why this kind fits, in plain words
+	Reason string `json:"reason"`
+
+	// Template An installed program template that closes this finding
+	Template *string `json:"template"`
+}
 
 // FixConfig defines model for FixConfig.
 type FixConfig struct {

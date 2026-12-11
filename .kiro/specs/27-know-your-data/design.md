@@ -103,6 +103,44 @@ names of this dataset, a keyword list, and functions from the allow list
 `substr`, `cast`, `round`). Anything else, a `;`, a comment, unbalanced
 parentheses or a rule with no comparison is refused.
 
+### About this data and the fit
+
+The proposer returns `story` with the schema proposal: `about` (1-3
+sentences on what one row is, who and what it describes, the time span and
+size), `goodFor` (1-3 phrases) and `rowNoun` (what one row is, such as
+"product line"). They are stored with the schema and kept on confirm and
+on schema reuse. A proposer event with `refreshStory: true` asks the
+language model again and replaces only the summary, story and reasons of a
+version, so a confirmed schema keeps its roles.
+
+`GET /datasets/{id}/insights` returns `story: {about, goodFor, needs,
+source}`. `needs` is built in Go (`check.BuildNeeds`) from the findings at
+read time, so its counts stay true after every new version: fixable gaps
+with an installed template first, then empty values and duplicate keys,
+then expected rows, then the rest, three at most. Without a stored story
+(`source: rules`) `about` and `goodFor` come from the profile and roles
+(`dataset.DescribeDataset`, `dataset.DescribeUses`): row count, time span by
+month, a place column's distinct count, the key and personal data.
+
+Each finding gains `sentence` (plain words with the row noun, no trend) and
+`fit` (`check.FitFinding`): an empty value with an installed template
+(`description` -> `catalog-fill`) is Auto-fill or Ask, an empty
+personal-data column is Explain only, other empty values are Ask, negative
+values and load checks are Fix, other code shapes and busy days are Explain
+only, the learned scan is Hold.
+
+Cancellations are one named deterministic special case, not a proposed
+check: when a `pattern` finding on an invoice or order column has only
+examples of the form `C` plus digits, those rows are cancellations. That
+finding and a `non_negative` finding on a quantity column are then
+"Expected", and the story words them as one point. Proposed `expected`
+checks (task 4.3) replace this rule later.
+
+"Fix it with a program" saves a draft (`step 1`, the dataset, and the
+template or the drafted goal) and opens `/programs/new`; with a template
+the next step is "Check the plan". Home lists a finding whose failing count
+grew by more than 50% against `previous` as an attention item.
+
 ### anomaly-watch
 
 A Glue 5.0 Spark job, `ceap-<stage>-anomaly` (`jobs/src/ceap_jobs/anomaly`),
@@ -152,7 +190,7 @@ targets the same column and failure.
 ### API
 
 ```text
-GET  /datasets/{id}/insights            -> summary, roles, findings (fits in task 7)
+GET  /datasets/{id}/insights            -> summary, story, roles, findings with sentence and fit
 POST /datasets/{id}/insights/run        -> start the checks job on demand
 GET  /datasets/{id}/checks              -> built-in, proposed (pending), accepted
 PUT  /datasets/{id}/checks/{checkId}    -> accept | edit | reject
@@ -197,7 +235,7 @@ the dataset page, so its size warning limit is 600 kB. Demo mode carries
 | Profile (extended) | Iceberg `profiles` table, two new string columns added by `ALTER TABLE` when missing | dataset, version, column | `histogram` JSON (`low`, `high`, 20 `counts`, `below`, `above`, `empty`) for number columns; `rows_per_day` JSON (`day`, `count`) for date and time columns |
 | Check | state table `CHECK#<dataset>` | `<checkId>` | kind, column, rule, source, status, explain |
 | Finding | state table `FINDING#<dataset>#<version>` (version zero-padded to 6 digits) | `<checkId>` (`<kind>:<column>`; `anomaly:rows` for the learned scan) | kind, column, source, failing, rows, share, examples (masked, JSON), previous, newest (fresh only), note (skipped learned scan), checkedAt |
-| Schema (extended) | state table | | `summary` (one sentence, at most 300 characters), reasons stored up to 2,000 characters each |
+| Schema (extended) | state table | | `summary` (one sentence, at most 300 characters), `about` and `goodFor` (3 points of at most 400 characters each, cut at a sentence end), `rowNoun`, reasons stored up to 2,000 characters each |
 
 The API returns the charts on `ColumnProfile` as `histogram` and
 `rowsPerDay`; both are null for a personal-data column. When the proposal

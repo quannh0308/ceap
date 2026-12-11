@@ -141,3 +141,21 @@ export function buildCompletenessOption(columns: ColumnProfile[], colors: ChartC
     ],
   };
 }
+
+type HealthFinding = Pick<components['schemas']['Finding'], 'checkId' | 'column' | 'kind' | 'failing'> & { fit?: { label: string } | null };
+
+export function nameFinding(f: HealthFinding): string {
+  return `${f.column} · ${f.kind.replace(/_/g, ' ')}`;
+}
+
+export function buildHealthOption(findings: HealthFinding[], colors: ChartColors): ChartOption {
+  const ordered = [...findings].reverse();
+  return {
+    animation: false,
+    grid: { ...GRID, right: 16 },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: unknown) => `${count(Number(v))} rows` },
+    xAxis: { type: 'value', axisLabel: { formatter: (v: number) => compact(v) }, splitLine: { lineStyle: { color: colors.line, type: [2, 4] } } },
+    yAxis: { type: 'category', data: ordered.map(nameFinding), axisLabel: { formatter: shorten, color: colors.strong } },
+    series: [{ name: 'Rows affected', type: 'bar', data: ordered.map((f) => f.failing), barWidth: 14, itemStyle: { color: colors.accent, decal: NO_DECAL } }],
+  };
+}

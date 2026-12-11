@@ -34,6 +34,9 @@ type Schema struct {
 	Meanings     map[string]string
 	Reasons      []string
 	Summary      string
+	About        []string
+	GoodFor      []string
+	RowNoun      string
 	SuggestedKey []string
 	ConfirmedBy  string
 	ConfirmedAt  time.Time
@@ -73,6 +76,7 @@ func MergeProposal(rules RuleProposal, labels llm.SchemaLabels, ok bool) Schema 
 		s.Source = SourceLLM
 		s.Reasons = slices.Clone(labels.Reasons)
 		s.Summary = labels.Summary
+		s.About, s.GoodFor, s.RowNoun = slices.Clone(labels.Story.About), slices.Clone(labels.Story.GoodFor), labels.Story.RowNoun
 		mergeLabels(&s, rules, labels)
 	}
 	s.EntityKey = chooseEntityKey(rules, labels.EntityKey, &s)

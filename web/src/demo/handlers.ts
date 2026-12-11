@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { components } from '../api/schema';
 import { parse } from 'yaml';
 import { buildDemoDatasets, demoColumns } from './fixtures';
+import { buildDemoInsights } from './insights';
 import { demoTemplates } from './programs';
 import { buildAppHandlers, createAppState, findTemplateApp, type AppState } from './apps';
 import { buildModelHandlers } from './models';
@@ -53,6 +54,10 @@ export function buildDatasetHandlers(base: string, state: DemoState): HttpHandle
     http.get(`${base}/datasets/:id`, ({ params }) => {
       const d = state.datasets[String(params.id)];
       return d ? HttpResponse.json(d) : notFound('dataset');
+    }),
+    http.get(`${base}/datasets/:id/insights`, ({ params }) => {
+      const d = state.datasets[String(params.id)];
+      return d ? HttpResponse.json(buildDemoInsights(d.id, d.version)) : notFound('dataset');
     }),
     http.get(`${base}/datasets/:id/profile`, ({ params }) => {
       const d = state.datasets[String(params.id)];

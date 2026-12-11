@@ -21,6 +21,7 @@ import (
 type event struct {
 	DatasetID string `json:"datasetId"`
 	Version   int    `json:"version"`
+	Story     bool   `json:"refreshStory"`
 }
 
 type result struct {
@@ -30,7 +31,11 @@ type result struct {
 
 func newHandler(deps dataset.ProposeDeps) func(context.Context, event) (result, error) {
 	return func(ctx context.Context, e event) (result, error) {
-		s, err := dataset.ProposeSchema(ctx, deps, e.DatasetID, e.Version)
+		propose := dataset.ProposeSchema
+		if e.Story {
+			propose = dataset.RefreshStory
+		}
+		s, err := propose(ctx, deps, e.DatasetID, e.Version)
 		if err != nil {
 			return result{}, err
 		}
