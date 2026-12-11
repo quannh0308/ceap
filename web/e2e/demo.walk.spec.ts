@@ -55,6 +55,18 @@ for (const width of [1280, 390]) {
   });
 }
 
+test('the rail background reaches the bottom of a long page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await openRun(page);
+  const shell = await page.evaluate(() => {
+    const el = document.querySelector('.shell') as HTMLElement;
+    return { height: el.getBoundingClientRect().height, page: document.documentElement.scrollHeight, image: getComputedStyle(el).backgroundImage };
+  });
+  expect(shell.page).toBeGreaterThan(844);
+  expect(shell.height).toBeGreaterThanOrEqual(shell.page);
+  expect(shell.image).toContain('linear-gradient');
+});
+
 test('every demo page passes axe with no serious or critical issue', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
   for (const stop of STOPS) {
