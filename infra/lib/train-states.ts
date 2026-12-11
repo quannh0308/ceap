@@ -20,6 +20,8 @@ interface TrainStateProps extends MlStackProps {
   sagemakerRole: iam.IRole;
 }
 
+const TRAIN_DAY_EXPR = '($exists($states.input.run_day) ? $states.input.run_day : $substring($states.context.Execution.StartTime, 0, 10))';
+const TRAIN_DAY = `{% ${TRAIN_DAY_EXPR} %}`;
 const MODEL_PK = "{'S': 'MODEL#' & $model}";
 const s3Uri = (bucket: s3.IBucket, key: string) => `{% 's3://${bucket.bucketName}/' & ${key} %}`;
 
@@ -33,7 +35,8 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
     assign: {
       model: '{% $states.input.model %}',
       spec: `{% $lookup(${JSON.stringify(programs)}, $states.input.model) %}`,
-      prefix: "{% 'features/' & $lookup(" + JSON.stringify(programs) + ", $states.input.model).program & '/' & $substring($states.context.Execution.StartTime, 0, 10) %}",
+      day: TRAIN_DAY,
+      prefix: "{% 'features/' & $lookup(" + JSON.stringify(programs) + ", $states.input.model).program & '/' & " + TRAIN_DAY_EXPR + ' %}',
     },
   });
   const champion = readChampion(scope, props);
@@ -46,7 +49,7 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
     .next(nextVersion(scope, props))
     .next(runGlue(scope, 'Features', props.featuresJobName, {
       '--program': '{% $spec.program %}', '--dataset': '{% $spec.dataset %}', '--features_sql': '{% $spec.featuresSql %}', '--label': '{% $spec.label %}',
-      '--run_day': '{% $substring($states.context.Execution.StartTime, 0, 10) %}',
+      '--run_day': '{% $day %}',
     }))
     .next(trainJob(scope, props))
     .next(createModel(scope, props))
