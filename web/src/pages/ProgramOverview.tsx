@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { latestRealRun, realRunWindow, today, useDataset, useReadout, useRun, type Readout, type RunSummary } from '../api/queries';
 import { count, day, percent } from '../lib/format';
-import { buildActedSegments, buildEligibleSegments, describeFunnel, resultSentence, waitingSentence } from '../lib/sentences';
+import { actedHeading, buildActedSegments, buildEligibleSegments, eligibleHeading, describeFunnel, resultSentence, waitingSentence } from '../lib/sentences';
 import { label } from '../lib/words';
 import { LinkButton } from '../ui/Button';
 import { Funnel, ResultBars } from '../ui/Charts';
@@ -72,8 +72,8 @@ function LatestRun({ runId }: { runId: string }) {
   return (
     <Card title={<>Latest real run, <RelativeTime iso={run.data.startedAt} /></>} label="Latest real run">
       <p>{describeFunnel(preview)}</p>
-      <Funnel label="Records CEAP could act on" segments={buildEligibleSegments(preview)} />
-      {counts && <Funnel label="What happened to them" segments={buildActedSegments(preview, counts)} />}
+      <Funnel label="Records CEAP could act on" heading={eligibleHeading(preview)} segments={buildEligibleSegments(preview)} />
+      {counts && <Funnel label="What happened to them" heading={actedHeading(preview)} segments={buildActedSegments(preview, counts)} />}
       <LinkButton to={`/runs/${runId}`} variant="text" icon="chevron">Open the run</LinkButton>
     </Card>
   );

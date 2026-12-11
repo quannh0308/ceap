@@ -7,7 +7,7 @@ import { listInstalledTemplates } from '../lib/apps';
 import type { Draft } from '../lib/draft';
 import { count, percent } from '../lib/format';
 import { describeAction, describeBudget, readActionKinds } from '../lib/goal';
-import { buildEligibleSegments, describeFunnel, goalTitle } from '../lib/sentences';
+import { buildEligibleSegments, eligibleHeading, describeFunnel, goalTitle } from '../lib/sentences';
 import { label, readableName } from '../lib/words';
 import { LinkButton } from '../ui/Button';
 import { Funnel } from '../ui/Charts';
@@ -115,7 +115,7 @@ export function PracticeResult({ runId }: { runId: string }) {
     <>
       <Banner tone="info" icon="info">Nothing was changed. This only counts what a real run would do.</Banner>
       <p>{describeFunnel(run.data.preview)}</p>
-      <Funnel label="Records CEAP could act on" segments={buildEligibleSegments(run.data.preview)} />
+      <Funnel label="Records CEAP could act on" heading={eligibleHeading(run.data.preview)} segments={buildEligibleSegments(run.data.preview)} />
       <Link to={`/runs/${runId}`}>See the example records</Link>
     </>
   );

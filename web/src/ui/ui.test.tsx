@@ -158,12 +158,15 @@ test('id text shortens and copies; time and show more', async () => {
 test('charts describe their numbers for screen readers', () => {
   render(
     <>
-      <Funnel label="Latest run" segments={[{ key: 'a', label: 'CEAP acts', count: 1194 }, { key: 'h', label: 'Control group', count: 147 }]} />
+      <Funnel label="Latest run" heading="Of the 1,341" segments={[{ key: 'a', label: 'CEAP acts', count: 1194 }, { key: 'holdout', label: 'Control group', count: 147 }]} />
       <ResultBars treated={{ label: 'Asked', rate: 0.616, successes: 602, outcomes: 978 }} control={{ label: 'Control', rate: 0.057, successes: 6, outcomes: 106 }} ci={[0.51, 0.61]} />
       <Stepper steps={['One', 'Two', 'Three']} current={1} />
     </>,
   );
   expect(screen.getByText(/1,194 CEAP acts, 147 Control group, 1,341 in all/)).toBeInTheDocument();
+  expect(screen.getByText('Of the 1,341')).toHaveClass('funnel-heading');
+  expect(document.querySelector('.funnel-seg-holdout')).not.toBeNull();
+  expect(document.querySelector('.funnel-seg-0')).not.toBeNull();
   expect(screen.getByText('61.6%')).toBeInTheDocument();
   expect(screen.getByText(/51 to 61 points/)).toBeInTheDocument();
   expect(screen.getByRole('progressbar', { name: 'Step 2 of 3' })).toHaveAttribute('aria-valuenow', '67');

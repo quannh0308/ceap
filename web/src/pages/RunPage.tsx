@@ -5,7 +5,7 @@ import { readSpec, useProgram, useRun, type Run } from '../api/queries';
 import { describeError, readData } from '../api/result';
 import type { components } from '../api/schema';
 import { count, money } from '../lib/format';
-import { buildActedSegments, buildEligibleSegments, countNotEligible, goalTitle } from '../lib/sentences';
+import { actedHeading, buildActedSegments, buildEligibleSegments, eligibleHeading, countNotEligible, goalTitle } from '../lib/sentences';
 import { label, readableName } from '../lib/words';
 import { Button } from '../ui/Button';
 import { Funnel } from '../ui/Charts';
@@ -82,8 +82,8 @@ function RunBody({ run, preview }: { run: Run; preview: Preview }) {
         ))}
       </ul>
       <Card title="Where the records went">
-        <Funnel label="Records CEAP could act on" segments={buildEligibleSegments(preview)} />
-        {run.counts && <Funnel label="What happened to them" segments={buildActedSegments(preview, run.counts)} />}
+        <Funnel label="Records CEAP could act on" heading={eligibleHeading(preview)} segments={buildEligibleSegments(preview)} />
+        {run.counts && <Funnel label="What happened to them" heading={actedHeading(preview)} segments={buildActedSegments(preview, run.counts)} />}
       </Card>
       <Card title="What it did">
         <ul className="chip-row">{kinds.map(([k, v]) => <li key={k}><Chip tone="primary">{label(k)}: {count(v)}</Chip></li>)}</ul>

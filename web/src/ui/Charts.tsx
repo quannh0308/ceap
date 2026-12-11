@@ -1,19 +1,26 @@
 import { count, percent } from '../lib/format';
 import type { Segment } from '../lib/sentences';
 
-export function Funnel({ label, segments }: { label: string; segments: Segment[] }) {
+const ROLES = ['acted', 'none', 'holdout', 'executed', 'deferred', 'allowed', 'failed', 'chosen'];
+
+function roleOf(key: string, index: number): string {
+  return ROLES.includes(key) ? key : String(index % 4);
+}
+
+export function Funnel({ label, heading, segments }: { label: string; heading?: string; segments: Segment[] }) {
   const total = segments.reduce((n, s) => n + s.count, 0);
   return (
     <figure className="funnel" aria-label={label}>
+      {heading && <p className="funnel-heading">{heading}</p>}
       <div className="funnel-bar" aria-hidden="true">
         {segments.map((s, i) => (
-          <span key={s.key} className={`funnel-seg funnel-seg-${i % 4}`} style={{ flexGrow: Math.max(s.count, total / 50) }} />
+          <span key={s.key} className={`funnel-seg funnel-seg-${roleOf(s.key, i)}`} style={{ flexGrow: Math.max(s.count, total / 50) }} />
         ))}
       </div>
       <ul className="funnel-legend">
         {segments.map((s, i) => (
           <li key={s.key}>
-            <span className={`dot funnel-seg-${i % 4}`} aria-hidden="true" />
+            <span className={`dot funnel-seg-${roleOf(s.key, i)}`} aria-hidden="true" />
             <span className="funnel-count">{count(s.count)}</span> {s.label}
           </li>
         ))}

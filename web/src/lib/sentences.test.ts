@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import type { components } from '../api/schema';
-import { buildActedSegments, buildEligibleSegments, countNotEligible, describeFunnel, goalTitle, resultSentence, subjectNoun, waitingSentence } from './sentences';
+import { actedHeading, buildActedSegments, buildEligibleSegments, countNotEligible, describeFunnel, eligibleHeading, goalTitle, resultSentence, subjectNoun, waitingSentence } from './sentences';
 
 type Preview = components['schemas']['Preview'];
 type Readout = components['schemas']['Readout'];
@@ -49,6 +49,8 @@ test('the funnel names the remainder of a real run', () => {
   expect(buildActedSegments(p, counts).map((s) => s.label)).toEqual(['Done', 'Over today\u2019s budget']);
   expect(countNotEligible(p)).toBe(10);
   expect(describeFunnel(p)).toBe('2,000 rows, 1,351 missing, 1,341 can act, 1,194 acted on');
+  expect(eligibleHeading(p)).toBe('All 1,341 records CEAP could act on');
+  expect(actedHeading(p)).toBe('Of the 1,194 CEAP acted on');
 });
 
 test('the result sentence and the waiting sentence', () => {
