@@ -52,10 +52,10 @@ keeps `make check` green.
 - [x] 7. Run page with the funnel and example records
   - _Requirements: 5.1-5.4_
 
-- [ ] 8. New program flow
-  - [ ] 8.1 Six steps with progress, Back, Next and a saved draft
-  - [ ] 8.2 Dataset picker, goal examples and template cards, plain plan
-  - [ ] 8.3 Practice run, Connect actions and Start with the dialog
+- [x] 8. New program flow
+  - [x] 8.1 Six steps with progress, Back, Next and a saved draft
+  - [x] 8.2 Dataset picker, goal examples and template cards, plain plan
+  - [x] 8.3 Practice run, Connect actions and Start with the dialog
   - _Requirements: 4.1-4.6_
 
 - [ ] 9. Data pages
