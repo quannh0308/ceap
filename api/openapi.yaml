@@ -59,6 +59,75 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /apps:
+    get:
+      operationId: listApps
+      summary: List the apps in the catalog with their install state in this stage
+      responses:
+        "200":
+          description: The apps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /apps/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getApp
+      summary: Read one app with its config keys, permissions and templates
+      responses:
+        "200":
+          description: The app
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /apps/{id}/install:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: installApp
+      summary: Install a declarative app in this stage
+      responses:
+        "200":
+          description: The install
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppInstall"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      operationId: uninstallApp
+      summary: Uninstall an app from this stage
+      responses:
+        "204":
+          description: The app is uninstalled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /health:
     get:
       operationId: getHealth
@@ -827,6 +896,72 @@ components:
           properties:
             secret:
               type: string
+    AppList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppSummary"
+    AppProvides:
+      type: object
+      required: [templates, channels, methods, connectors, models, panels]
+      properties:
+        templates: { type: array, items: { type: string } }
+        channels: { type: array, items: { type: string }, description: "kind/name of each channel" }
+        methods: { type: array, items: { type: string }, description: "kind/name of each method" }
+        connectors: { type: array, items: { type: string } }
+        models: { type: array, items: { type: string } }
+        panels: { type: array, items: { type: string } }
+    AppSummary:
+      type: object
+      required: [id, version, publisher, summary, runtime, provides]
+      properties:
+        id: { type: string, example: catalog-fill }
+        version: { type: string, example: 1.0.0 }
+        publisher: { type: string }
+        summary: { type: string }
+        runtime: { type: string, enum: [declarative, lambda, external] }
+        provides:
+          $ref: "#/components/schemas/AppProvides"
+        installed:
+          $ref: "#/components/schemas/AppInstall"
+    AppConfigKey:
+      type: object
+      required: [key, secret]
+      properties:
+        key: { type: string }
+        secret: { type: boolean }
+    AppPermission:
+      type: object
+      properties:
+        secrets: { type: string, enum: [own] }
+        network: { type: array, items: { type: string } }
+    AppDetail:
+      allOf:
+        - $ref: "#/components/schemas/AppSummary"
+        - type: object
+          required: [config, permissions, manifestYaml]
+          properties:
+            config:
+              type: array
+              items:
+                $ref: "#/components/schemas/AppConfigKey"
+            permissions:
+              type: array
+              items:
+                $ref: "#/components/schemas/AppPermission"
+            manifestYaml: { type: string }
+    AppInstall:
+      type: object
+      required: [appId, version, registryVersion, installedBy, installedAt]
+      properties:
+        appId: { type: string }
+        version: { type: string }
+        registryVersion: { type: integer }
+        installedBy: { type: string }
+        installedAt: { type: string, format: date-time }
     TokenList:
       type: object
       required: [items]

@@ -122,16 +122,18 @@ declarative app, so that I can try the lifecycle without deploying code.
 
 #### Acceptance Criteria
 
-1. WHEN an approver calls `POST /apps/{id}/install` for a declarative app,
+1. WHEN a signed-in person calls `POST /apps/{id}/install` for a declarative app,
    THE System SHALL record the manifest version and the install, and return
    200 with the install.
 2. WHEN the app is already installed, THE System SHALL return 409
    `app_installed`.
 3. WHEN the app is not declarative, THE System SHALL return 400
    `runtime_not_supported` until milestone 15.
-4. WHEN an approver calls `DELETE /apps/{id}/install`, THE System SHALL
+4. WHEN a signed-in person calls `DELETE /apps/{id}/install`, THE System SHALL
    remove the install and return 204, or 404 when it is not installed.
-5. WHEN the caller is not an approver, THE System SHALL return 403.
+5. WHEN the caller is not a signed-in person, THE System SHALL return 401.
+   Declarative apps run no code, so the approver check for installs arrives
+   with code apps in milestone 15.
 
 ### Requirement 7: Tests and quality gates
 

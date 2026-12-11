@@ -41,6 +41,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the apps in the catalog with their install state in this stage */
+        get: operations["listApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Read one app with its config keys, permissions and templates */
+        get: operations["getApp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apps/{id}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install a declarative app in this stage */
+        post: operations["installApp"];
+        /** Uninstall an app from this stage */
+        delete: operations["uninstallApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -436,6 +492,53 @@ export interface components {
         };
         TokenIssued: components["schemas"]["Token"] & {
             secret: string;
+        };
+        AppList: {
+            items: components["schemas"]["AppSummary"][];
+        };
+        AppProvides: {
+            templates: string[];
+            /** @description kind/name of each channel */
+            channels: string[];
+            /** @description kind/name of each method */
+            methods: string[];
+            connectors: string[];
+            models: string[];
+            panels: string[];
+        };
+        AppSummary: {
+            /** @example catalog-fill */
+            id: string;
+            /** @example 1.0.0 */
+            version: string;
+            publisher: string;
+            summary: string;
+            /** @enum {string} */
+            runtime: "declarative" | "lambda" | "external";
+            provides: components["schemas"]["AppProvides"];
+            installed?: components["schemas"]["AppInstall"];
+        };
+        AppConfigKey: {
+            key: string;
+            secret: boolean;
+        };
+        AppPermission: {
+            /** @enum {string} */
+            secrets?: "own";
+            network?: string[];
+        };
+        AppDetail: components["schemas"]["AppSummary"] & {
+            config: components["schemas"]["AppConfigKey"][];
+            permissions: components["schemas"]["AppPermission"][];
+            manifestYaml: string;
+        };
+        AppInstall: {
+            appId: string;
+            version: string;
+            registryVersion: number;
+            installedBy: string;
+            /** Format: date-time */
+            installedAt: string;
         };
         TokenList: {
             items: components["schemas"]["Token"][];
@@ -1258,6 +1361,99 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The token is revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The apps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    installApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The install */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppInstall"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    uninstallApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The app is uninstalled */
             204: {
                 headers: {
                     [name: string]: unknown;

@@ -103,8 +103,8 @@ when the hash differs. `PutInstall` uses `attribute_not_exists(pk)`;
 ```text
 GET    /apps                -> 200 { "items": [ AppSummary ] }
 GET    /apps/{id}           -> 200 AppDetail | 404
-POST   /apps/{id}/install   -> 200 AppInstall | 400 | 403 | 409
-DELETE /apps/{id}/install   -> 204 | 403 | 404
+POST   /apps/{id}/install   -> 200 AppInstall | 400 | 401 | 404 | 409
+DELETE /apps/{id}/install   -> 204 | 401 | 404
 ```
 
 ```json
@@ -115,14 +115,15 @@ DELETE /apps/{id}/install   -> 204 | 403 | 404
                  "installedBy": "sub", "installedAt": "2026-12-11T10:00:00Z" } }
 ```
 
-`installed` is absent when the app is not installed. Approver checks reuse
-the approvers list the run approval routes read.
+`installed` is absent when the app is not installed. Install and uninstall
+need a signed-in person (`installedBy` is the person's subject); the
+approver check comes with code apps in milestone 15.
 
 ### `infra`
 
 `ceap-<stage>-control` adds the four routes to the API route list behind the
-JWT authorizer. The API Lambda already has read and write access to the state
-table, so no IAM changes.
+JWT authorizer. The API Lambda gains `dynamodb:DeleteItem` on the state
+table, limited by `dynamodb:LeadingKeys` to `INSTALL#<stage>`.
 
 ## Data Models
 
@@ -152,7 +153,7 @@ table, so no IAM changes.
 | Unknown app id | no change | 404 `not_found` |
 | App already installed | no change | 409 `app_installed` |
 | Lambda or external runtime | no change | 400 `runtime_not_supported` |
-| Caller not an approver | no change | 403 `not_an_approver` |
+| Caller not a signed-in person | no change | 401 `unauthorized` |
 
 ## Testing Strategy
 

@@ -104,14 +104,14 @@ func main() {
 		log.Fatalf("start api: %v", err)
 	}
 	db, athenaClient := dynamodb.NewFromConfig(awsCfg), athena.NewFromConfig(awsCfg)
-	datasets := store.NewDatasets(db, cfg.TableName)
+	datasets, catalog := store.NewDatasets(db, cfg.TableName), loadCatalog()
 	deps := api.Deps{
-		Datasets:        datasets,
-		Presigner:       dataset.NewS3Presigner(s3.NewPresignClient(s3.NewFromConfig(awsCfg)), cfg.LandingBucket),
-		Profiles:        dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
-		Sampler:         dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
-		Programs:        store.NewPrograms(db, cfg.TableName),
-		Templates:       loadCatalog().TemplateFS(),
+		Datasets:  datasets,
+		Presigner: dataset.NewS3Presigner(s3.NewPresignClient(s3.NewFromConfig(awsCfg)), cfg.LandingBucket),
+		Profiles:  dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Sampler:   dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Programs:  store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(),
+		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage),
 		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
 		DatasetVersions: datasets,
 		Runs:            store.NewRuns(db, cfg.TableName), Catalog: store.NewCatalog(db, cfg.TableName),
