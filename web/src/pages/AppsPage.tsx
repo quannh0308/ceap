@@ -41,6 +41,7 @@ function AppCard({ app, programIds }: { app: AppSummary; programIds: string[] })
             <Chip tone={app.installed ? 'success' : 'neutral'}>{installLabel(app)}</Chip>
           </div>
           <p className="muted">{describeInstall(app, users)}</p>
+          {app.costPerRun && <p className="muted">Cost per run: {app.costPerRun}</p>}
         </Card>
       </Link>
     </li>

@@ -12,6 +12,7 @@ interface Manifest {
   publisher: string;
   summary: string;
   default?: boolean;
+  costPerRun?: string;
   provides?: {
     templates?: { name: string }[];
     channels?: { kind: string; name: string; runtime?: string }[];
@@ -44,6 +45,7 @@ function buildDetail(raw: string): AppDetail {
     config: (m.config ?? []).map((c) => ({ key: c.key, secret: c.secret === true })),
     permissions: m.permissions ?? [],
     manifestYaml: raw,
+    ...(m.costPerRun ? { costPerRun: m.costPerRun } : {}),
     ...(m.default ? { installedByDefault: true, disabled: false } : {}),
   };
 }
@@ -82,7 +84,7 @@ function attachInstall(state: AppState, app: AppDetail): AppDetail {
 }
 
 function summarize(app: AppDetail) {
-  return { id: app.id, version: app.version, publisher: app.publisher, summary: app.summary, runtime: app.runtime, provides: app.provides, installed: app.installed, installedByDefault: app.installedByDefault, disabled: app.disabled };
+  return { id: app.id, version: app.version, publisher: app.publisher, summary: app.summary, runtime: app.runtime, provides: app.provides, costPerRun: app.costPerRun, installed: app.installed, installedByDefault: app.installedByDefault, disabled: app.disabled };
 }
 
 function markDisabled(state: AppState, id: string, disabled: boolean) {

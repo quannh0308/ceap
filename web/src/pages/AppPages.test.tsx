@@ -21,6 +21,7 @@ test('the Apps page shows each app with an icon, category, install state and use
   expect(slack).toHaveTextContent('Ask people');
   expect(slack).toHaveTextContent('Not installed');
   expect(catalog.querySelector('.avatar svg')).not.toBeNull();
+  expect(within(list).getByRole('listitem', { name: 'anomaly-watch' })).toHaveTextContent('Cost per run: About $0.05 per run');
   await expectNoSeriousIssues(container);
 });
 

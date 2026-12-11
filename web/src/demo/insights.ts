@@ -5,9 +5,9 @@ type Finding = components['schemas']['Finding'];
 
 const ROWS = 1_067_371;
 
-function finding(checkId: string, failing: number, sentence: string, fit: Finding['fit'], example: Record<string, string>, previous: number | null = null): Finding {
+function finding(checkId: string, failing: number, sentence: string, fit: Finding['fit'], example: Record<string, string>, previous: number | null = null, fillable: number | null = null): Finding {
   const [kind, column] = checkId.split(':');
-  return { checkId, kind: kind as Finding['kind'], column, explain: sentence, sentence, source: 'built_in', failing, share: failing / ROWS, examples: [example], previous, fit };
+  return { checkId, kind: kind as Finding['kind'], column, explain: sentence, sentence, source: 'built_in', failing, share: failing / ROWS, examples: [example], previous, fit, fillable };
 }
 
 const CANCEL = 'An invoice that starts with C is a cancellation, and cancellations carry negative quantities.';
@@ -37,7 +37,7 @@ export const retailFullInsights: Insights = {
     finding('non_negative:quantity', 22_950, '22,950 product lines have a negative quantity.', { kind: 'expected', label: 'Expected', reason: CANCEL }, { quantity: '-12' }),
     finding('pattern:invoice', 19_500, '19,500 product lines have an invoice shaped unlike the others, such as C489449.', { kind: 'expected', label: 'Expected', reason: CANCEL }, { invoice: 'C489449' }),
     finding('pattern:stock_code', 7_465, '7,465 product lines have a stock code shaped unlike the others, such as POST.', { kind: 'explain', label: 'Explain only', reason: 'Values such as POST look like fees or notes, not the usual stock code; mark them as expected or leave them out of programs.' }, { stock_code: 'POST' }),
-    finding('not_empty:description', 4_382, '4,382 product lines have no description.', { kind: 'auto_fill', label: 'Auto-fill or Ask', template: 'catalog-fill', goal: 'Fill the missing description of product lines', reason: 'The catalog-fill template copies the description from other product lines of the same item, and asks the owner when there is none.' }, { description: '', stock_code: '21646' }),
+    finding('not_empty:description', 4_382, '4,382 product lines have no description.', { kind: 'auto_fill', label: 'Auto-fill', template: 'catalog-fill', goal: 'Fill the missing description of product lines', reason: 'CEAP can fill about 86% of these from other rows of the same stock code.' }, { description: '', stock_code: '21646' }, null, 0.86),
     finding('non_negative:price', 5, '5 product lines have a negative price.', { kind: 'fix', label: 'Fix', goal: 'Fix the negative price values', reason: 'A negative price is usually an entry or load error; a data-fix program can correct or hold it.' }, { price: '-53594.36' }),
   ],
 };

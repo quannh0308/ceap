@@ -13,6 +13,7 @@ import { TabPanel, Tabs, useTab } from '../ui/Tabs';
 import { RelativeTime, ShowMore } from '../ui/Text';
 import { DatasetColumns, exampleValue } from './DatasetColumns';
 import { DatasetStory } from './DatasetStory';
+import { DefaultAppNotes, useDisabledDefaults } from './DefaultAppNotes';
 import type { ColumnProfile, Dataset } from './schemaForm';
 
 const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'columns', label: 'Columns' }];
@@ -45,9 +46,16 @@ function WhatItIs({ dataset }: { dataset: Dataset }) {
 
 const DatasetCharts = lazy(() => import('./DatasetCharts'));
 
+function ColumnCharts({ columns, hidden }: { columns: ColumnProfile[]; hidden: boolean }) {
+  if (hidden || columns.length === 0) return null;
+  return <Suspense fallback={<Skeleton label="Loading charts" />}><DatasetCharts columns={columns} /></Suspense>;
+}
+
 function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
+  const disabled = useDisabledDefaults();
   return (
     <>
+      <DefaultAppNotes apps={disabled} />
       {dataset.status === 'FAILED' && <Banner tone="error" icon="error">Loading failed: {dataset.reason ?? 'no reason given'}</Banner>}
       {dataset.status !== 'READY' && dataset.status !== 'FAILED' && <Banner tone="info" icon="schedule">CEAP is still reading this file: {label(dataset.status).toLowerCase()}.</Banner>}
       {dataset.connectors?.map((c) => (
@@ -57,7 +65,7 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
       ))}
       {dataset.status === 'READY' && <DatasetStory id={dataset.id} enabled />}
       <WhatItIs dataset={dataset} />
-      {columns.length > 0 && <Suspense fallback={<Skeleton label="Loading charts" />}><DatasetCharts columns={columns} /></Suspense>}
+      <ColumnCharts columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} />
       <Card title="Sample values">
         <ul className="plain-list" aria-label="Sample values">
           {columns.map((c) => <li key={c.name}><strong>{c.name}</strong>: {exampleValue(c, dataset.schema.piiColumns.includes(c.name)) || 'empty'} <span className="muted">({count(c.distinctCount)} different values)</span></li>)}

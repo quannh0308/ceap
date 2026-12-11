@@ -176,3 +176,18 @@ test('the full retail data shows its real gaps, with no chart of personal data',
   expect(charts).toHaveLength(8);
   await expectNoSeriousIssues(container);
 });
+
+test('a disabled default app says which cards are gone and links to the App Store', async () => {
+  server.use(http.get(`${API}/apps`, () => HttpResponse.json({ items: [
+    { id: 'data-insights', version: '1.0.0', publisher: 'ceap', summary: 's', runtime: 'declarative', provides: {}, installedByDefault: true, disabled: true },
+    { id: 'anomaly-watch', version: '1.0.0', publisher: 'ceap', summary: 's', runtime: 'declarative', provides: {}, installedByDefault: true, disabled: true },
+    { id: 'catalog-fill', version: '1.0.0', publisher: 'ceap', summary: 's', runtime: 'declarative', provides: {}, disabled: true },
+  ] })));
+  const { container } = renderApp('/data/online_retail_full');
+  expect(await screen.findByText(/Data insights is turned off, so this page no longer shows the column charts/)).toBeInTheDocument();
+  expect(screen.getByText(/Anomaly watch is turned off/)).toBeInTheDocument();
+  const links = screen.getAllByRole('link', { name: 'Open the app' });
+  expect(links.map((l) => l.getAttribute('href'))).toEqual(['/apps/data-insights', '/apps/anomaly-watch']);
+  expect(screen.queryByRole('table', { name: 'Filled and empty values per column' })).not.toBeInTheDocument();
+  await expectNoSeriousIssues(container);
+});

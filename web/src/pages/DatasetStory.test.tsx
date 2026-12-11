@@ -29,7 +29,8 @@ test('the dataset overview opens with the story and the data health card', async
   expect(rows[6]).toHaveTextContent('Under 0.1% of all rows');
   expect(rows[0]).toHaveTextContent('Explain only');
   expect(rows[2]).toHaveTextContent('Expected');
-  expect(rows[5]).toHaveTextContent('Auto-fill or Ask');
+  expect(rows[5]).toHaveTextContent('Auto-fill');
+  expect(rows[5]).toHaveTextContent('CEAP can fill about 86% of these from other rows of the same stock code.');
   expect(await within(health).findByRole('table')).toHaveTextContent('Rows affected per finding');
   await expectNoSeriousIssues(container);
 });
