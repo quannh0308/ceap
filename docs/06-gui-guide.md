@@ -49,9 +49,16 @@ what it needs, the top three gaps with their exact counts (for example
 checks, never from the language model. **Data health** follows: a bar chart
 of the findings by rows affected and one row per finding with its count,
 share, source (Built-in, Proposed or Learned), the change since the last
-version, the cheapest action that fits (such as "Auto-fill or Ask" or
+version, the cheapest action that fits (such as "Auto-fill", "Ask" or
 "Expected") with the reason, and "Fix it with a program", which opens the
-new program flow with the matching template or a drafted goal. Then come
+new program flow with the matching template or a drafted goal. For an
+empty column the reason says how well other rows fill it, measured on a
+hidden sample, for example "CEAP can fill about 86% of these from
+other rows of the same stock code". At 80% or more the fit is Auto-fill;
+below that it is Ask, or Explain only when no one can be asked. When a
+default app is turned off, a note at the top says which cards are gone
+(the charts and built-in checks for Data insights, the learned scan for
+Anomaly watch) and links to the app on the Apps page. Then come
 the roles, one chart per column and a sample value for each column, with
 personal data hidden. **Columns** shows what each column means
 (the record id, the time column, personal data), who proposed it (the
@@ -133,7 +140,8 @@ example sentences. "Save and leave" keeps the draft.
 You do: open Apps, open an app, press Install, check the access it asks
 for, and confirm. Then turn it on for a program on that program's Setup
 tab. You see: one card per app with an icon, its categories, whether it is
-installed and which programs use it. The app page says what it adds and,
+installed ("Installed by default" for Data insights and Anomaly watch),
+which programs use it and, for apps that run jobs, the cost per run. The app page says what it adds and,
 in plain words, what it may access; the install step shows that access
 again before anything changes. Secret settings are password fields: CEAP
 stores them in the secret store and shows only "set" or "not set" after

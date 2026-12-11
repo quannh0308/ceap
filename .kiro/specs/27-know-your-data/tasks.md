@@ -42,18 +42,15 @@ then fit and the GUI. Each task is one commit with its tests.
 - [ ] 6. Checkpoint: make check green
 
 - [ ] 7. Fit and fix
-  - [ ] 7.1 Fit from the chooser rules; predictability sample
+  - [x] 7.1 Fit from the chooser rules; predictability sample
   - [ ] 7.2 "Fix it with a program" into the new program flow;
     "Mark as expected"
-  - [ ] 7.3 Data health card; disabled-app notes (done: the card with the
-    fit chip, trend, source, "Fix it with a program" and the Data health
-    chart, and the App Store "Installed by default" label; left: the
-    disabled-app notes)
+  - [x] 7.3 Data health card; disabled-app notes, App Store cost per run
   - _Requirements: 3.1-3.4, 4.3_
 
 - [ ] 8. Final checkpoint
   - [ ] 8.1 `make check` green, coverage at or above 80%
   - [ ] 8.2 Deploy; re-ingest check on `online_retail_full` shows the
     findings in Requirement 6.2
-  - [ ] 8.3 Update docs 02, 05, 06, 08 and the guide screenshots
+  - [x] 8.3 Update docs 02, 03, 05, 06, 07, 08, README and the guide screenshots
   - _Requirements: 6.1, 6.2_

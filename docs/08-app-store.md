@@ -124,6 +124,38 @@ MCP tool installs, enables or uninstalls.
 2. `slack-ask`: Ask through Slack.
 3. `github-route`: Route a gap to a GitHub issue.
 4. `csv-url-connector`: pull a CSV from an HTTPS URL on a schedule.
+5. `data-insights` and `anomaly-watch` (milestone 27): the two default apps,
+   below.
+
+**Default apps.** A manifest with `default: true` is installed by the stage
+on its own. No deploy step seeds it: the API treats a default app with no
+install item as installed by `ceap`, and the App Store labels it
+"Installed by default". Uninstalling it writes a `disabled` install item;
+installing it again replaces that item. When a default app is off, the
+dataset page says which cards are gone and links to the app.
+
+| App | Adds | Cost per run |
+|---|---|---|
+| `data-insights` | the built-in checks and the column charts | part of the checks job, about $0.02 for a million rows |
+| `anomaly-watch` | the learned scan of unusual rows | about $0.05 for a million rows; skipped above the stage's row cap |
+
+```yaml
+app: anomaly-watch
+default: true
+costPerRun: About $0.05 per run for a million rows (2 Glue workers for about 3 minutes); datasets above the stage's row limit are skipped.
+provides:
+  checks:
+    - kind: anomaly
+  panels:
+    - name: findings
+```
+
+- **`checks`** lists the built-in check kinds an app adds (`not_empty`,
+  `unique_key`, `non_negative`, `pattern`, `fresh`, `volume`, `anomaly`).
+  A declarative app can only pick from this list; it cannot ship code that
+  runs over the data.
+- **`costPerRun`** is plain words that the App Store shows on the app's
+  card and page, so a person sees the cost before they keep an app on.
 
 ## 3. What are the alternatives?
 

@@ -204,9 +204,29 @@ rows.
 ### Fit
 
 `fit(finding)` reuses the chooser's action rules. Predictability for an
-empty-value finding: mask 5% of the filled rows (up to 10,000), try exact
-match fill and, when a model exists, the model; the share filled right is
-the estimate. Template match: an installed app's template whose gap query
+empty-value finding is measured in the checks job
+(`ceap_jobs/checks/predict.py`), only when the dataset has a one-column
+key and the column is neither the key nor personal data: a seeded 5%
+sample of the filled rows (at most 10,000, seed 7) is hidden, and each
+hidden value is filled the way `lookup_same_key` fills it, with the most
+common normalized value among the other rows of the same key. The share
+filled right is stored on the finding as `fillable` (4 decimals) and
+returned by the API. No model is tried yet: the model registry holds
+program models (fraud, response), none that predicts a column, so the
+exact match is the estimate. `check.FitFinding` reads it: at least 80% is
+Auto-fill ("CEAP can fill about 86% of these from other rows of the same
+stock code"), with the column's template when it is installed; below 80%
+it is Ask when the dataset has a personal-data column (someone to ask),
+else Explain only. Without a measured share the earlier rules apply. On
+dev, `online_retail_full` `description` measured 0.86; the checks job ran
+91 seconds and 183 DPU-seconds, about $0.02.
+
+When `data-insights` or `anomaly-watch` is disabled, the dataset Overview
+shows a warning note per app that names the cards that are gone (the
+column charts and built-in checks, or the learned scan) and links to the
+app's App Store page; the column charts are hidden while `data-insights`
+is off. The App Store card and app page show `costPerRun` as "Cost per
+run: ...". Template match: an installed app's template whose gap query
 targets the same column and failure.
 
 ### API
@@ -256,7 +276,7 @@ the dataset page, so its size warning limit is 600 kB. Demo mode carries
 |---|---|---|---|
 | Profile (extended) | Iceberg `profiles` table, two new string columns added by `ALTER TABLE` when missing | dataset, version, column | `histogram` JSON (`low`, `high`, 20 `counts`, `below`, `above`, `empty`) for number columns; `rows_per_day` JSON (`day`, `count`) for date and time columns |
 | Check | state table `CHECK#<dataset>` | `<checkId>` | kind, column, rule, source, status, explain |
-| Finding | state table `FINDING#<dataset>#<version>` (version zero-padded to 6 digits) | `<checkId>` (`<kind>:<column>`; `anomaly:rows` for the learned scan) | kind, column, source, failing, rows, share, examples (masked, JSON), previous, newest (fresh only), note (skipped learned scan), checkedAt |
+| Finding | state table `FINDING#<dataset>#<version>` (version zero-padded to 6 digits) | `<checkId>` (`<kind>:<column>`; `anomaly:rows` for the learned scan) | kind, column, source, failing, rows, share, examples (masked, JSON), previous, newest (fresh only), note (skipped learned scan), fillable (measured empty values only), checkedAt |
 | Schema (extended) | state table | | `summary` (one sentence, at most 300 characters), `about` and `goodFor` (3 points of at most 400 characters each, cut at a sentence end), `rowNoun`, reasons stored up to 2,000 characters each |
 
 The API returns the charts on `ColumnProfile` as `histogram` and
