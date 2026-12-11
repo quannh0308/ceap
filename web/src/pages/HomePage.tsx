@@ -55,7 +55,7 @@ function ProgramCard({ id }: { id: string }) {
   const title = goalTitle(readSpec(program.data.specYaml));
   return (
     <li>
-      <Link to={`/programs/${id}`} className="card-link" aria-label={`${title}, ${readableName(id)}`}>
+      <Link to={`/programs/${id}`} className="card-link">
         <Card variant="elevated">
           <h3>{title}</h3>
           <p className="muted">{readableName(id)}</p>

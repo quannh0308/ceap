@@ -69,10 +69,10 @@ keeps `make check` green.
 
 - [x] 11. Checkpoint: make check green
 
-- [ ] 12. Demo, guide and accessibility
-  - [ ] 12.1 Update demo handlers and the Playwright walk at 1280 and 390 px
-  - [ ] 12.2 axe checks in vitest and Playwright with no serious issue
-  - [ ] 12.3 New screenshots and `docs/06-gui-guide.md`
+- [x] 12. Demo, guide and accessibility
+  - [x] 12.1 Update demo handlers and the Playwright walk at 1280 and 390 px
+  - [x] 12.2 axe checks in vitest and Playwright with no serious issue
+  - [x] 12.3 New screenshots and `docs/06-gui-guide.md`
   - _Requirements: 8.3, 8.4, 10.1, 10.2, 10.3_
 
 - [ ] 13. Final checkpoint

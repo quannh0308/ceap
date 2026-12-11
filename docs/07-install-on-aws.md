@@ -130,8 +130,7 @@ aws cloudformation describe-stacks --stack-name ceap-dev-web \
 ```
 
 Open it, sign in with your email and the temporary password, and set a new
-password. Then follow the [GUI guide](06-gui-guide.md) from stage 2, Connect
-data. To try it on sample data first, upload `fixtures/online_retail.csv`
+password. Then follow the [GUI guide](06-gui-guide.md) from its Data section. To try it on sample data first, upload `fixtures/online_retail.csv`
 from this repo. On that sample, confirm `stock_code` as the entity key and
 `invoice_date` as the time column, then create catalog-fill from its
 template. A dry run finds 57 gaps: about 15 auto fills and 42 asks.
@@ -178,7 +177,7 @@ make mcp-local STAGE=dev
 ```
 
 Agents can read and draft. They can start or approve a run only with an
-approval token that you create on the GUI's **Agent tokens** page.
+approval token that you create in the GUI under **Settings > Agent access**.
 
 ## 7. Cost
 

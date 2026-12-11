@@ -100,7 +100,7 @@ Every URL in a connector's config must be `https` and its host must be in the
 app's network permissions.
 
 **Lifecycle:** the catalog lists apps (first from a folder in this repo, later
-from an S3 index). In the GUI App Store page, install shows the permissions
+from an S3 index). On the GUI's Apps page, install shows the permissions
 in plain words and installs only after the person confirms; it then records
 the manifest version, creates the signing key and deploys the app stack.
 `PUT /apps/{id}/config` stores plain settings on the install and secret

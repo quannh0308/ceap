@@ -1,0 +1,81 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+interface Stop {
+  name: string;
+  path: string;
+  heading: string | RegExp;
+}
+
+const STOPS: Stop[] = [
+  { name: 'home', path: '/', heading: /Good (morning|afternoon|evening)/ },
+  { name: 'data', path: '/data', heading: 'Data' },
+  { name: 'dataset', path: '/data/online_retail', heading: 'Online retail' },
+  { name: 'upload', path: '/data/new', heading: 'Upload a file' },
+  { name: 'programs', path: '/programs', heading: 'Programs' },
+  { name: 'program-overview', path: '/programs/catalog-fill', heading: 'Every stock code should have a correct description' },
+  { name: 'program-runs', path: '/programs/catalog-fill?tab=runs', heading: 'Every stock code should have a correct description' },
+  { name: 'program-setup', path: '/programs/catalog-fill?tab=setup', heading: 'Every stock code should have a correct description' },
+  { name: 'new-program', path: '/programs/new', heading: 'New program' },
+  { name: 'apps', path: '/apps', heading: 'Apps' },
+  { name: 'app', path: '/apps/slack-ask', heading: 'Slack ask' },
+  { name: 'models', path: '/settings/models', heading: 'Settings' },
+  { name: 'agents', path: '/settings/agents', heading: 'Settings' },
+  { name: 'about', path: '/settings/about', heading: 'Settings' },
+];
+
+async function openStop(page: Page, stop: Stop) {
+  await page.goto(stop.path);
+  await expect(page.getByText('Demo data')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: stop.heading })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+}
+
+async function openRun(page: Page) {
+  await page.goto('/programs/catalog-fill');
+  await page.getByRole('link', { name: 'Open the run' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+async function readSeriousIssues(page: Page): Promise<string[]> {
+  const results = await new AxeBuilder({ page }).analyze();
+  return results.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => `${v.id}: ${v.help} (${v.nodes.length})`);
+}
+
+for (const width of [1280, 390]) {
+  test(`the demo walk opens every page at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    for (const stop of STOPS) await openStop(page, stop);
+    await openRun(page);
+    await expect(page.getByRole('heading', { name: 'Where the records went' })).toBeVisible();
+  });
+}
+
+test('every demo page passes axe with no serious or critical issue', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  for (const stop of STOPS) {
+    await openStop(page, stop);
+    expect(await readSeriousIssues(page), stop.path).toEqual([]);
+  }
+  await openRun(page);
+  expect(await readSeriousIssues(page), 'run').toEqual([]);
+});
+
+test('screenshots of every page for the GUI guide', async ({ page }) => {
+  test.skip(!process.env.CEAP_SCREENSHOTS, 'run with make web-screenshots');
+  for (const [width, suffix] of [[1280, ''], [390, '-phone']] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const stop of STOPS) {
+      if (suffix && !['home', 'program-overview', 'new-program'].includes(stop.name)) continue;
+      await openStop(page, stop);
+      await page.screenshot({ path: `../docs/images/gui/${stop.name}${suffix}.png`, fullPage: !suffix });
+    }
+    if (suffix) continue;
+    await openRun(page);
+    await page.screenshot({ path: '../docs/images/gui/run.png', fullPage: true });
+  }
+});
