@@ -14,13 +14,13 @@ then fit and the GUI. Each task is one commit with its tests.
   - [x] 1.3 A failing test, then the fix, for each bug; list in `bugs.md`
   - _Requirements: 5.1-5.3_
 
-- [ ] 2. What this data is
-  - [ ] 2.1 Profile job: histogram buckets and rows per day
-  - [ ] 2.2 Proposer: summary sentence; stored with the schema
-  - [ ] 2.3 "What this data is" card and column charts
+- [x] 2. What this data is
+  - [x] 2.1 Profile job: histogram buckets and rows per day
+  - [x] 2.2 Proposer: summary sentence; stored with the schema
+  - [x] 2.3 "What this data is" card and column charts
   - _Requirements: 1.1-1.4_
 
-- [ ] 3. Checkpoint: make check green
+- [x] 3. Checkpoint: make check green
 
 - [ ] 4. Checks and findings (`data-insights`)
   - [ ] 4.1 Manifest `checks` contribution; default install on first deploy

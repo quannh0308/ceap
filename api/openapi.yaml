@@ -1375,6 +1375,9 @@ components:
           type: array
           items:
             type: string
+        summary:
+          type: [string, "null"]
+          description: One plain sentence on what the data is, from the proposal
         suggestedKey:
           type: array
           items:
@@ -1477,7 +1480,51 @@ components:
             $ref: "#/components/schemas/TopValue"
         masked:
           type: boolean
-          description: True for a PII column; min, max, mean and topValues are then null
+          description: True for a PII column; min, max, mean, topValues and histogram are then null
+        histogram:
+          oneOf:
+            - $ref: "#/components/schemas/Histogram"
+            - type: "null"
+          description: For number columns, 20 buckets between the 1st and 99th percentile
+        rowsPerDay:
+          type: [array, "null"]
+          description: For date and time columns, the row count per day
+          items:
+            $ref: "#/components/schemas/DayCount"
+    Histogram:
+      type: object
+      required: [low, high, counts, below, above, empty]
+      properties:
+        low:
+          type: number
+          format: double
+        high:
+          type: number
+          format: double
+        counts:
+          type: array
+          items:
+            type: integer
+            format: int64
+        below:
+          type: integer
+          format: int64
+        above:
+          type: integer
+          format: int64
+        empty:
+          type: integer
+          format: int64
+    DayCount:
+      type: object
+      required: [day, count]
+      properties:
+        day:
+          type: string
+          description: The day, yyyy-mm-dd
+        count:
+          type: integer
+          format: int64
     DatasetProfile:
       type: object
       required: [id, version, columns]

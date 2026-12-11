@@ -11,6 +11,7 @@ from pyspark.sql import types as st
 from ceap_jobs.ingest.job import main as ingest_main
 from ceap_jobs.profile.job import (
     ColumnProfile,
+    add_charts,
     profile_columns,
     run,
     write_profiles,
@@ -124,3 +125,48 @@ def test_run_profiles_the_retail_fixture(spark: SparkSession) -> None:
 def test_run_rejects_a_bad_dataset_id() -> None:
     with pytest.raises(SystemExit):
         run(["--dataset_id", "Bad-Id", "--dataset_version", "1"], FakeS3())
+
+
+def test_histogram_clips_outliers_and_counts_every_row(spark: SparkSession) -> None:
+    rows = [(float(i),) for i in range(1, 101)] + [(-5000.0,), (9000.0,), (None,)]
+    df = spark.createDataFrame(rows, "price double")
+    (p,) = add_charts(df, profile_columns(df))
+    hist = json.loads(p.histogram or "{}")
+    assert len(hist["counts"]) == 20
+    assert hist["below"] >= 1 and hist["above"] >= 1 and hist["empty"] == 1
+    assert sum(hist["counts"]) + hist["below"] + hist["above"] + hist["empty"] == 103
+    assert p.rows_per_day is None
+
+
+def test_rows_per_day_for_a_time_column(spark: SparkSession) -> None:
+    rows = [
+        (datetime(2010, 1, 1, 9),),
+        (datetime(2010, 1, 1, 17),),
+        (datetime(2010, 1, 3),),
+        (None,),
+    ]
+    df = spark.createDataFrame(rows, "at timestamp")
+    (p,) = add_charts(df, profile_columns(df))
+    assert json.loads(p.rows_per_day or "[]") == [
+        {"day": "2010-01-01", "count": 2},
+        {"day": "2010-01-03", "count": 1},
+    ]
+    assert p.histogram is None
+
+
+@settings(
+    max_examples=15, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+)
+@given(
+    hs.lists(hs.one_of(hs.none(), hs.floats(-1e6, 1e6, allow_nan=False)), min_size=1, max_size=40)
+)
+def test_histogram_buckets_add_up_to_the_row_count(
+    spark: SparkSession, values: list[float | None]
+) -> None:
+    df = spark.createDataFrame([(v,) for v in values], "v double")
+    (p,) = add_charts(df, profile_columns(df))
+    if p.histogram is None:
+        assert all(v is None for v in values)
+        return
+    hist = json.loads(p.histogram)
+    assert sum(hist["counts"]) + hist["below"] + hist["above"] + hist["empty"] == len(values)

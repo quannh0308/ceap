@@ -13,7 +13,8 @@ import (
 )
 
 const profileQuery = `SELECT column_name, data_type, row_count, null_count, non_null_count, distinct_count,
-  min_value, max_value, mean, json_format(CAST(top_values AS JSON)) AS top_values
+  min_value, max_value, mean, json_format(CAST(top_values AS JSON)) AS top_values,
+  histogram, rows_per_day
 FROM "%s"."ceap"."profiles"
 WHERE dataset_id = ? AND dataset_version = ?
 ORDER BY ordinal`
@@ -21,7 +22,7 @@ ORDER BY ordinal`
 const (
 	pollInterval = 500 * time.Millisecond
 	maxPolls     = 50
-	profileWidth = 10
+	profileWidth = 12
 )
 
 type AthenaAPI interface {
@@ -143,11 +144,34 @@ func parseProfileRow(row types.Row) (ColumnProfile, error) {
 	if err != nil {
 		return ColumnProfile{}, err
 	}
-	return ColumnProfile{
+	column := ColumnProfile{
 		Name: aws.ToString(cell(0)), Type: aws.ToString(cell(1)),
 		RowCount: counts[0], NullCount: counts[1], NonNullCount: counts[2], DistinctCount: counts[3],
 		Min: cell(6), Max: cell(7), Mean: mean, TopValues: values,
-	}, nil
+	}
+	if err := parseCharts(&column, cell(10), cell(11)); err != nil {
+		return ColumnProfile{}, err
+	}
+	return column, nil
+}
+
+func parseCharts(column *ColumnProfile, histogram, days *string) error {
+	charts := &Charts{}
+	if text := aws.ToString(histogram); text != "" {
+		charts.Histogram = &Histogram{}
+		if err := json.Unmarshal([]byte(text), charts.Histogram); err != nil {
+			return fmt.Errorf("parse histogram: %w", err)
+		}
+	}
+	if text := aws.ToString(days); text != "" {
+		if err := json.Unmarshal([]byte(text), &charts.RowsPerDay); err != nil {
+			return fmt.Errorf("parse rows per day: %w", err)
+		}
+	}
+	if charts.Histogram != nil || len(charts.RowsPerDay) > 0 {
+		column.Charts = charts
+	}
+	return nil
 }
 
 func parseTopValues(raw *string) ([]TopValue, error) {

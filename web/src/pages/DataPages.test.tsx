@@ -89,6 +89,28 @@ test('the overview shows sample values, the full explanation and connector state
   expect(screen.queryByText(/[A-Z]{4,}/, { selector: '.chip' })).not.toBeInTheDocument();
 });
 
+test('the overview says what the data is and charts every column', async () => {
+  const { container } = renderApp('/data/online_retail');
+  expect(await screen.findByText(/3,000 sales lines of an online shop/)).toBeInTheDocument();
+  const roles = screen.getByLabelText('Column roles');
+  expect(within(roles).getByText('Key: StockCode')).toBeInTheDocument();
+  expect(within(roles).getByText('Time: InvoiceDate')).toBeInTheDocument();
+  expect(within(roles).getByText('Personal data: Customer ID')).toBeInTheDocument();
+  expect(await screen.findByRole('img', { name: 'Spread of Quantity from 1 to 48' })).toBeInTheDocument();
+  expect(screen.getByText('61 below, 57 above the range shown')).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: /Rows per day of InvoiceDate, 2010-12-01 to 2010-12-06/ })).toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Most common values of StockCode' })).toBeInTheDocument();
+  expect(screen.getByText('Personal data: values are not shown.')).toBeInTheDocument();
+  expect(screen.getAllByText('0% empty').length).toBe(6);
+  await expectNoSeriousIssues(container);
+});
+
+test('without a summary the card builds one from the roles', async () => {
+  state.datasets.online_retail.schema.summary = null;
+  renderApp('/data/online_retail');
+  expect(await screen.findByText('3,000 rows, one subject per StockCode, dated by InvoiceDate.')).toBeInTheDocument();
+});
+
 test('a dataset still loading, failed or missing says so', async () => {
   server.use(http.get(`${API}/datasets/x`, () => HttpResponse.json({ ...state.datasets.online_retail, id: 'x', status: 'PROFILING' })));
   renderApp('/data/x');

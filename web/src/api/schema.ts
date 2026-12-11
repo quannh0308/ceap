@@ -780,6 +780,8 @@ export interface components {
                 [key: string]: string;
             };
             reasons: string[];
+            /** @description One plain sentence on what the data is, from the proposal */
+            summary?: string | null;
             suggestedKey: string[];
             confirmedBy: string | null;
             /** Format: date-time */
@@ -830,8 +832,31 @@ export interface components {
             /** Format: double */
             mean: number | null;
             topValues: components["schemas"]["TopValue"][] | null;
-            /** @description True for a PII column; min, max, mean and topValues are then null */
+            /** @description True for a PII column; min, max, mean, topValues and histogram are then null */
             masked: boolean;
+            /** @description For number columns, 20 buckets between the 1st and 99th percentile */
+            histogram?: components["schemas"]["Histogram"] | null;
+            /** @description For date and time columns, the row count per day */
+            rowsPerDay?: components["schemas"]["DayCount"][] | null;
+        };
+        Histogram: {
+            /** Format: double */
+            low: number;
+            /** Format: double */
+            high: number;
+            counts: number[];
+            /** Format: int64 */
+            below: number;
+            /** Format: int64 */
+            above: number;
+            /** Format: int64 */
+            empty: number;
+        };
+        DayCount: {
+            /** @description The day, yyyy-mm-dd */
+            day: string;
+            /** Format: int64 */
+            count: number;
         };
         DatasetProfile: {
             id: string;

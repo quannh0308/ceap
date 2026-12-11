@@ -49,7 +49,7 @@ func TestPatchDatasetSchemaConfirms(t *testing.T) {
 	want := map[string]any{
 		"status": "CONFIRMED", "source": "llm", "entityKey": []any{"stock_code"}, "timeColumn": "invoice_date",
 		"piiColumns": []any{"customer_id"}, "meanings": map[string]any{"stock_code": "product code"},
-		"reasons": []any{"stock_code repeats"}, "suggestedKey": []any{}, "confirmedBy": "user-sub-1",
+		"reasons": []any{"stock_code repeats"}, "summary": nil, "suggestedKey": []any{}, "confirmedBy": "user-sub-1",
 		"confirmedAt": "2026-12-10T10:00:00Z",
 	}
 	if code != http.StatusOK {

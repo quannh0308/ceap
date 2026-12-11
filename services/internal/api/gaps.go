@@ -68,7 +68,8 @@ func optionalString(v string) *string {
 
 func convertColumns(columns []dataset.ColumnProfile) []gen.ColumnProfile {
 	out := make([]gen.ColumnProfile, len(columns))
-	for i, c := range columns {
+	for i := range columns {
+		c := &columns[i]
 		out[i] = gen.ColumnProfile{
 			Name: c.Name, Type: c.Type, RowCount: c.RowCount, NullCount: c.NullCount,
 			NonNullCount: c.NonNullCount, DistinctCount: c.DistinctCount,
@@ -80,7 +81,23 @@ func convertColumns(columns []dataset.ColumnProfile) []gen.ColumnProfile {
 				top[j] = gen.TopValue{Value: v.Value, Count: v.Count}
 			}
 			out[i].TopValues = &top
+			out[i].Histogram = convertHistogram(c.Charts)
+		}
+		if c.Charts != nil && len(c.Charts.RowsPerDay) > 0 {
+			days := make([]gen.DayCount, len(c.Charts.RowsPerDay))
+			for j, d := range c.Charts.RowsPerDay {
+				days[j] = gen.DayCount{Day: d.Day, Count: d.Count}
+			}
+			out[i].RowsPerDay = &days
 		}
 	}
 	return out
+}
+
+func convertHistogram(c *dataset.Charts) *gen.Histogram {
+	if c == nil || c.Histogram == nil {
+		return nil
+	}
+	h := c.Histogram
+	return &gen.Histogram{Low: h.Low, High: h.High, Counts: append([]int64{}, h.Counts...), Below: h.Below, Above: h.Above, Empty: h.Empty}
 }

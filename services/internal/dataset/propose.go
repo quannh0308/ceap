@@ -122,9 +122,10 @@ func askLabeler(ctx context.Context, d ProposeDeps, in llm.PromptInput) (labels 
 func BuildPromptInput(cols []ColumnProfile, s Sample, pii []string) llm.PromptInput {
 	in := llm.PromptInput{Columns: make([]llm.Column, len(cols))}
 	order := make([]int, len(cols))
-	for i, c := range cols {
+	for i := range cols {
+		c := &cols[i]
 		order[i] = slices.Index(s.Columns, c.Name)
-		in.Columns[i] = convertColumn(c, c.Masked || slices.Contains(pii, c.Name))
+		in.Columns[i] = convertColumn(*c, c.Masked || slices.Contains(pii, c.Name))
 	}
 	for _, row := range s.Rows {
 		aligned := make([]string, len(cols))

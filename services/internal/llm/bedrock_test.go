@@ -153,3 +153,11 @@ func TestLabelSchemaKeepsALongReasonInFull(t *testing.T) {
 		t.Fatalf("reasons = %q, err = %v", got.Reasons, err)
 	}
 }
+
+func TestLabelSchemaKeepsTheSummary(t *testing.T) {
+	fake := &fakeConverser{replies: []reply{{out: toolOutput(SchemaToolName, map[string]any{"summary": "Sales lines\nof a shop."})}}}
+	got, err := newTestLabeler(fake).LabelSchema(context.Background(), retailPrompt)
+	if err != nil || got.Summary != "Sales lines of a shop." {
+		t.Fatalf("summary = %q, err = %v", got.Summary, err)
+	}
+}

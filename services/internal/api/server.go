@@ -256,7 +256,7 @@ func convertSchema(s dataset.Schema) gen.Schema {
 	copyList := func(v []string) []string { return append([]string{}, v...) }
 	out := gen.Schema{
 		Status: gen.SchemaStatus(s.Status), Source: toPointer(s.Source), EntityKey: copyList(s.EntityKey), TimeColumn: toPointer(s.TimeColumn),
-		PiiColumns: copyList(s.PIIColumns), Meanings: map[string]string{}, Reasons: copyList(s.Reasons),
+		PiiColumns: copyList(s.PIIColumns), Meanings: map[string]string{}, Reasons: copyList(s.Reasons), Summary: toPointer(s.Summary),
 		SuggestedKey: copyList(s.SuggestedKey), ConfirmedBy: toPointer(s.ConfirmedBy),
 	}
 	maps.Copy(out.Meanings, s.Meanings)

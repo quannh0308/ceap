@@ -1192,3 +1192,74 @@ details > summary {
   overflow-x: auto;
   max-width: 100%;
 }
+
+.column-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+
+.column-chart {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.column-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.column-chart-svg {
+  display: block;
+  width: 100%;
+  height: 4rem;
+  fill: var(--md-sys-color-primary);
+}
+
+.column-chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+}
+
+.column-chart-top {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.column-chart-top li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4rem auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.column-chart-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.column-chart-track {
+  height: 0.5rem;
+  border-radius: 4px;
+  background: var(--md-sys-color-surface-variant);
+}
+
+.column-chart-track span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--md-sys-color-primary);
+}

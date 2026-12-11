@@ -3,6 +3,8 @@
 | Bug | Page | Cause | Fix | Test |
 |---|---|---|---|---|
 | "Show more" shows the same cut text as before | Dataset Overview, "Why CEAP read it this way" | The proposer cut each schema reason at 200 characters before storing it, so the full text never reached the API | Store reasons up to 2,000 characters (`maxReasonLength` in `services/internal/llm/bedrock.go`) | `TestLabelSchemaKeepsALongReasonInFull` |
+| The run page test expected "2 days ago" and failed one day later | Run page (test only) | The demo run's date is fixed, but the test compared it with today's clock | Accept "yesterday" or any "N days ago" | `RunPage.test.tsx` 'a finished real run is titled with its goal' |
+| A personal-data column would show its chart | Dataset Overview, column charts | `MaskProfile` cleared values and top values but not the new charts | Mask the charts too | `ColumnChart` shows "Personal data: values are not shown"; `MaskProfile` clears `Charts` |
 
 ## Sweep
 

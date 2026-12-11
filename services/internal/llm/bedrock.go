@@ -21,6 +21,7 @@ const (
 	MaxMeaningLength = 60
 	maxReasons       = 5
 	maxReasonLength  = 2000
+	MaxSummaryLength = 300
 	retryDelay       = time.Second
 	maxOutputTokens  = 2000
 )
@@ -40,6 +41,7 @@ type SchemaLabels struct {
 	PIIColumns []string          `json:"piiColumns"`
 	Meanings   map[string]string `json:"meanings"`
 	Reasons    []string          `json:"reasons"`
+	Summary    string            `json:"summary"`
 }
 
 type BedrockLabeler struct {
@@ -97,7 +99,7 @@ func buildConverseInput(modelID string, p Prompt) *bedrockruntime.ConverseInput 
 		ToolConfig: &types.ToolConfiguration{
 			Tools: []types.Tool{&types.ToolMemberToolSpec{Value: types.ToolSpecification{
 				Name:        aws.String(SchemaToolName),
-				Description: aws.String("Propose the entity key, time column, PII columns and column meanings."),
+				Description: aws.String("Propose the entity key, time column, PII columns, column meanings and a one-sentence summary."),
 				InputSchema: &types.ToolInputSchemaMemberJson{Value: document.NewLazyDocument(buildToolInputSchema())},
 			}}},
 			ToolChoice: &types.ToolChoiceMemberTool{Value: types.SpecificToolChoice{Name: aws.String(SchemaToolName)}},
@@ -115,6 +117,7 @@ func buildToolInputSchema() map[string]any {
 			"piiColumns": list,
 			"meanings":   map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}},
 			"reasons":    list,
+			"summary":    map[string]any{"type": "string", "description": "One plain sentence: how many rows, of what, over which dates, one row per what."},
 		},
 		"required": []string{"entityKey", "timeColumn", "piiColumns", "meanings", "reasons"},
 	}
@@ -149,6 +152,7 @@ func cleanLabels(in SchemaLabels, columns []string) SchemaLabels {
 		EntityKey:  slices.DeleteFunc(slices.Clone(in.EntityKey), func(n string) bool { return !isKnown(n) }),
 		PIIColumns: slices.DeleteFunc(slices.Clone(in.PIIColumns), func(n string) bool { return !isKnown(n) }),
 		Meanings:   map[string]string{},
+		Summary:    CleanText(in.Summary, MaxSummaryLength),
 	}
 	if isKnown(in.TimeColumn) {
 		out.TimeColumn = in.TimeColumn

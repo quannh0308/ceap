@@ -50,7 +50,7 @@ func ConfirmSchema(ctx context.Context, repo Repository, profiles ProfileReader,
 	}
 	s := Schema{
 		Status: SchemaConfirmed, Source: latest.Schema.Source, EntityKey: req.EntityKey, TimeColumn: req.TimeColumn,
-		PIIColumns: req.PIIColumns, Meanings: req.Meanings, Reasons: latest.Schema.Reasons,
+		PIIColumns: req.PIIColumns, Meanings: req.Meanings, Reasons: latest.Schema.Reasons, Summary: latest.Schema.Summary,
 		ConfirmedBy: actor, ConfirmedAt: now.UTC().Truncate(time.Second),
 	}
 	if s.Source == "" {
@@ -64,7 +64,8 @@ func ConfirmSchema(ctx context.Context, repo Repository, profiles ProfileReader,
 
 func ValidateConfirmation(req Confirmation, cols []ColumnProfile) error {
 	types := map[string]string{}
-	for _, c := range cols {
+	for n := range cols {
+		c := &cols[n]
 		types[c.Name] = c.Type
 	}
 	findUnknown := func(names []string) string {

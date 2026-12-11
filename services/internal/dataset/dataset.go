@@ -111,6 +111,26 @@ type ColumnProfile struct {
 	Mean          *float64
 	TopValues     []TopValue
 	Masked        bool
+	Charts        *Charts
+}
+
+type Charts struct {
+	Histogram  *Histogram
+	RowsPerDay []DayCount
+}
+
+type Histogram struct {
+	Low    float64 `json:"low"`
+	High   float64 `json:"high"`
+	Counts []int64 `json:"counts"`
+	Below  int64   `json:"below"`
+	Above  int64   `json:"above"`
+	Empty  int64   `json:"empty"`
+}
+
+type DayCount struct {
+	Day   string `json:"day"`
+	Count int64  `json:"count"`
 }
 
 type Repository interface {
@@ -231,11 +251,11 @@ func ReadDatasetProfile(ctx context.Context, repo Repository, r ProfileReader, i
 
 func MaskProfile(cols []ColumnProfile, s Schema) []ColumnProfile {
 	out := make([]ColumnProfile, len(cols))
-	for i, c := range cols {
-		if slices.Contains(s.PIIColumns, c.Name) {
-			c.Min, c.Max, c.Mean, c.TopValues, c.Masked = nil, nil, nil, nil, true
+	copy(out, cols)
+	for i := range out {
+		if slices.Contains(s.PIIColumns, out[i].Name) {
+			out[i].Min, out[i].Max, out[i].Mean, out[i].TopValues, out[i].Charts, out[i].Masked = nil, nil, nil, nil, nil, true
 		}
-		out[i] = c
 	}
 	return out
 }

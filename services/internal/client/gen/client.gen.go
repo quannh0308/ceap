@@ -737,17 +737,23 @@ type CheckDecisionReason string
 type ColumnProfile struct {
 	DistinctCount int64 `json:"distinctCount"`
 
-	// Masked True for a PII column; min, max, mean and topValues are then null
-	Masked       bool        `json:"masked"`
-	Max          *string     `json:"max"`
-	Mean         *float64    `json:"mean"`
-	Min          *string     `json:"min"`
-	Name         string      `json:"name"`
-	NonNullCount int64       `json:"nonNullCount"`
-	NullCount    int64       `json:"nullCount"`
-	RowCount     int64       `json:"rowCount"`
-	TopValues    *[]TopValue `json:"topValues"`
-	Type         string      `json:"type"`
+	// Histogram For number columns, 20 buckets between the 1st and 99th percentile
+	Histogram *Histogram `json:"histogram"`
+
+	// Masked True for a PII column; min, max, mean, topValues and histogram are then null
+	Masked       bool     `json:"masked"`
+	Max          *string  `json:"max"`
+	Mean         *float64 `json:"mean"`
+	Min          *string  `json:"min"`
+	Name         string   `json:"name"`
+	NonNullCount int64    `json:"nonNullCount"`
+	NullCount    int64    `json:"nullCount"`
+	RowCount     int64    `json:"rowCount"`
+
+	// RowsPerDay For date and time columns, the row count per day
+	RowsPerDay *[]DayCount `json:"rowsPerDay"`
+	TopValues  *[]TopValue `json:"topValues"`
+	Type       string      `json:"type"`
 }
 
 // Connector defines model for Connector.
@@ -867,6 +873,14 @@ type DatasetUpload struct {
 	Version int           `json:"version"`
 }
 
+// DayCount defines model for DayCount.
+type DayCount struct {
+	Count int64 `json:"count"`
+
+	// Day The day, yyyy-mm-dd
+	Day string `json:"day"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Code    string `json:"code"`
@@ -930,6 +944,16 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// Histogram defines model for Histogram.
+type Histogram struct {
+	Above  int64   `json:"above"`
+	Below  int64   `json:"below"`
+	Counts []int64 `json:"counts"`
+	Empty  int64   `json:"empty"`
+	High   float64 `json:"high"`
+	Low    float64 `json:"low"`
+}
 
 // HoldConfig defines model for HoldConfig.
 type HoldConfig struct {
@@ -1402,7 +1426,10 @@ type Schema struct {
 	Source       *string      `json:"source"`
 	Status       SchemaStatus `json:"status"`
 	SuggestedKey []string     `json:"suggestedKey"`
-	TimeColumn   *string      `json:"timeColumn"`
+
+	// Summary One plain sentence on what the data is, from the proposal
+	Summary    *string `json:"summary"`
+	TimeColumn *string `json:"timeColumn"`
 }
 
 // SchemaConfirmation defines model for SchemaConfirmation.

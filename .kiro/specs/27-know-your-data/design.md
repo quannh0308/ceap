@@ -101,10 +101,15 @@ affected, each row with the fit chip and "Fix it with a program". A
 
 | Item | Where | Key | Fields |
 |---|---|---|---|
-| Profile (extended) | S3 profile JSON | dataset, version | histogram buckets, rows per day |
+| Profile (extended) | Iceberg `profiles` table, two new string columns added by `ALTER TABLE` when missing | dataset, version, column | `histogram` JSON (`low`, `high`, 20 `counts`, `below`, `above`, `empty`) for number columns; `rows_per_day` JSON (`day`, `count`) for date and time columns |
 | Check | state table `CHECK#<dataset>` | `<checkId>` | kind, column, rule, source, status, explain |
 | Finding | state table `FINDING#<dataset>#<version>` | `<checkId>` | failing, share, examples (masked), previous |
-| Schema (extended) | state table | | summary, full reasons |
+| Schema (extended) | state table | | `summary` (one sentence, at most 300 characters), reasons stored up to 2,000 characters each |
+
+The API returns the charts on `ColumnProfile` as `histogram` and
+`rowsPerDay`; both are null for a personal-data column. When the proposal
+has no summary, the GUI builds one from the row count, key and time
+column.
 
 ## Correctness Properties
 

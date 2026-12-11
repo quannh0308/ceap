@@ -26,12 +26,13 @@ type PIIHit struct {
 
 func DetectPIIColumns(cols []ColumnProfile, s Sample) []PIIHit {
 	var hits []PIIHit
-	for _, c := range cols {
+	for n := range cols {
+		c := &cols[n]
 		if hasNamePart(c.Name, piiNameParts) {
 			hits = append(hits, PIIHit{Column: c.Name, Reason: "name"})
 			continue
 		}
-		for _, v := range collectValues(c, s) {
+		for _, v := range collectValues(*c, s) {
 			if reason := matchPIIValue(v, c.Type); reason != "" {
 				hits = append(hits, PIIHit{Column: c.Name, Reason: reason})
 				break
