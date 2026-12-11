@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApi } from '../api/context';
@@ -8,7 +8,9 @@ import { saveDraft } from '../lib/draft';
 import { count, percent } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
+import { useSnackbar } from '../ui/Snackbar';
 import { Card, Skeleton } from '../ui/Surfaces';
+import { APPROVERS_ONLY, useCanReview } from './DatasetChecks';
 
 export type Insights = components['schemas']['DatasetInsights'];
 export type Finding = components['schemas']['Finding'];
@@ -74,7 +76,35 @@ function HealthRow({ datasetId, finding }: { datasetId: string; finding: Finding
       </div>
       {finding.fit && <p className="muted">{finding.fit.reason}</p>}
       <FixButton datasetId={datasetId} finding={finding} />
+      <MarkExpectedButton datasetId={datasetId} finding={finding} />
     </li>
+  );
+}
+
+function useMarkExpected(datasetId: string) {
+  const api = useApi();
+  const queries = useQueryClient();
+  const snack = useSnackbar();
+  return useMutation({
+    mutationFn: async (checkId: string) => readData(await api.POST('/datasets/{id}/findings/{checkId}/expected', { params: { path: { id: datasetId, checkId } } })),
+    onSuccess: () => {
+      snack('Marked as expected. It shows as Expected from now on.');
+      void queries.invalidateQueries({ queryKey: ['insights', datasetId] });
+      void queries.invalidateQueries({ queryKey: ['checks', datasetId] });
+    },
+    onError: (e) => snack(`Not marked: ${e.message}`),
+  });
+}
+
+function MarkExpectedButton({ datasetId, finding }: { datasetId: string; finding: Finding }) {
+  const mark = useMarkExpected(datasetId);
+  const canReview = useCanReview();
+  if (finding.fit?.kind !== 'explain') return null;
+  return (
+    <div>
+      <Button variant="text" icon="check" disabled={!canReview || mark.isPending} onClick={() => mark.mutate(finding.checkId)}>Mark as expected</Button>
+      {!canReview && <p className="muted">{APPROVERS_ONLY}</p>}
+    </div>
   );
 }
 

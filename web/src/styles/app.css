@@ -1282,3 +1282,21 @@ details > summary {
 .health-sentence {
   font-weight: 500;
 }
+
+.check-rule summary {
+  cursor: pointer;
+  color: var(--md-sys-color-primary);
+}
+
+.check-rule code {
+  display: block;
+  margin-top: var(--space-1);
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.check-edit {
+  display: grid;
+  gap: var(--space-2);
+}

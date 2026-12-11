@@ -11,12 +11,13 @@ import { Icon } from '../ui/Icon';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { TabPanel, Tabs, useTab } from '../ui/Tabs';
 import { RelativeTime, ShowMore } from '../ui/Text';
+import { DatasetChecks } from './DatasetChecks';
 import { DatasetColumns, exampleValue } from './DatasetColumns';
 import { DatasetStory } from './DatasetStory';
 import { DefaultAppNotes, useDisabledDefaults } from './DefaultAppNotes';
 import type { ColumnProfile, Dataset } from './schemaForm';
 
-const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'columns', label: 'Columns' }];
+const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'columns', label: 'Columns' }, { id: 'checks', label: 'Checks' }];
 
 function Explanation({ dataset }: { dataset: Dataset }) {
   const text = dataset.schema.reasons.join(' ');
@@ -101,6 +102,7 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
         {profile.isFetching && <Skeleton />}
         {tab === 'overview' && <Overview dataset={dataset} columns={columns} />}
         {tab === 'columns' && <DatasetColumns key={dataset.schema.status} dataset={dataset} columns={columns} />}
+        {tab === 'checks' && <DatasetChecks id={dataset.id} />}
       </TabPanel>
     </div>
   );
