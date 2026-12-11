@@ -149,6 +149,11 @@ ceap/
   Bedrock text model, one evaluation harness for models, prompts and fill
   methods, an operations agent that only proposes, and online scoring
   with a drift watch. Details in doc 09.
+- **Know your data (milestone 27):** after every dataset version CEAP
+  profiles it, runs built-in checks, checks the language model proposed and
+  a person accepted, and a learned anomaly scan, then proposes the cheapest
+  action for each finding. Two default-installed apps, `data-insights` and
+  `anomaly-watch`, provide the checks and charts.
 - **Scale and availability (milestone 26):** targets, today's limits,
   behaviour under high load and failure modes are in doc 10, with the
   load tests and game days that prove them.
@@ -157,7 +162,7 @@ ceap/
 
 ![Milestones](figures/fig5_timeline.png)
 
-**Total: about 72-96 focused days**, tests included, in 26 milestones with
+**Total: about 78-104 focused days**, tests included, in 27 milestones with
 3 gates. The milestones, their dependencies and the test plan are in doc 04,
 implementation plan, and each milestone has its spec in `.kiro/specs/`.
 

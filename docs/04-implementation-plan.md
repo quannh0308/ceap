@@ -2,7 +2,7 @@
 
 **Status:** draft for review, 2026-12-11.
 
-**Summary:** CEAP is built in 26 milestones. Each one is a feature a user
+**Summary:** CEAP is built in 27 milestones. Each one is a feature a user
 can see, with its own Kiro spec in `.kiro/specs/`. Milestones 1-8 build the
 core loop for Auto-fill and Ask and end at Gate A. Milestones 9-13 add
 agents, models, Hold, Fix and Route, and the full GUI. Milestones 14-17 add
@@ -11,7 +11,9 @@ for people with no engineering background. Milestones 19-25 make the
 distributed parts safe and add grounded Enrich, one evaluation harness, an
 operations agent and online scoring (`docs/09-reliability-and-ai.md`).
 Milestone 26 proves the scale and availability targets
-(`docs/10-scale-and-availability.md`). Total effort: about 72-96 focused
+(`docs/10-scale-and-availability.md`). Milestone 27 teaches CEAP to explain
+any dataset, find what is wrong with it and propose the fix; it is built
+right after 18. Total effort: about 78-104 focused
 days, tests included.
 
 ![Implementation plan](figures/fig5_timeline.png)
@@ -65,6 +67,9 @@ days, tests included.
 | 24 | An operations agent | get an explained proposal for every failed run or stuck item, and accept or dismiss it | 4-6 | 21, 23 |
 | 25 | Online scoring for any program | score a record when it arrives, in shadow first, with a drift watch | 3-4 | 23 |
 | 26 | Proven under load | run 10 million rows, hold the API latency target, and see SLO alarms and game day results | 3-4 | 21 |
+| 27 | Know your data | see what a dataset is, what is wrong with it (built-in, proposed and learned checks) and the proposed fix, with default-installed chart and check apps; GUI bug sweep | 6-8 | 18 |
+
+Milestone 27 is built next, before 19; the specs keep their numbers.
 
 Milestone 6 owns live runs and approval; milestone 7 adds approvers and
 reject. Milestones 9 and 12 do not wait for Gate B. Linking an existing S3
@@ -121,6 +126,7 @@ Gate A.
 | 24 | agent loop with a fake model, limits, proposals | no write tool except propose_change | a seeded failing run gets a proposal |
 | 25 | scorer, reload, split features, drift | online and batch features are equal | one day of shadow scores |
 | 26 | batches, fair share, alarms | each action has at most one result across batch retries | 10 million row run, k6 API test, four game days |
+| 27 | histograms, checks SQL, rule validation, anomaly scan, fit | bucket counts add up; a proposed rule never touches another table | findings on `online_retail_full` |
 
 ## 5. Risks
 

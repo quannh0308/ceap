@@ -34,6 +34,7 @@ arbiter, approved by a person and measured against the holdout.
 | Connector | a way to bring data in, ending in the normal ingest | pull a CSV from an HTTPS URL every day |
 | Model | a model definition and its features SQL | a churn propensity model |
 | Panel | a declarative readout widget (JSON, no code) | "fills per day" chart |
+| Check | a data check a dataset runs after each version (milestone 27) | "`quantity` is not negative" |
 
 **Each app is one folder with a manifest:**
 
