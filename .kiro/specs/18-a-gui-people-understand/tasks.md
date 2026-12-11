@@ -58,10 +58,10 @@ keeps `make check` green.
   - [x] 8.3 Practice run, Connect actions and Start with the dialog
   - _Requirements: 4.1-4.6_
 
-- [ ] 9. Data pages
-  - [ ] 9.1 Data list table, dataset page with Overview and Columns tabs,
+- [x] 9. Data pages
+  - [x] 9.1 Data list table, dataset page with Overview and Columns tabs,
     confirm and edit states, Show more
-  - [ ] 9.2 Upload with formats, size and what happens next
+  - [x] 9.2 Upload with formats, size and what happens next
   - _Requirements: 6.1-6.5_
 
 - [ ] 10. Apps pages in M3 with icons and categories
