@@ -30,7 +30,7 @@ test('the train state machine trains XGBoost on one ml.m5.large for at most an h
 
 test('the workflow reads the champion, runs the features and evaluate jobs and writes the decision', () => {
   const definition = readDefinition();
-  for (const state of ['ReadChampion', 'NextVersion', 'Features', 'Train', 'ScoreValidation', 'Evaluate', 'ReadMetrics', 'Promote', 'Reject', 'EmitPromoted']) {
+  for (const state of ['ReadChampion', 'NextVersion', 'Features', 'Train', 'ScoreValidation', 'Evaluate', 'ReadMetrics', 'ReadScores', 'Promote', 'Reject', 'EmitPromoted']) {
     expect(definition).toContain(`\\"${state}\\"`);
   }
   expect(definition).toContain('--model_artifact');
@@ -98,4 +98,11 @@ test('the train workflow may put the promoted event on the stage bus', () => {
   const actions = policies.flatMap((p) => p.Properties.PolicyDocument.Statement).flatMap((st) => [st.Action].flat());
   expect(actions).toContain('events:PutEvents');
   expect(actions).not.toContain('eventbridge:putEvents');
+});
+
+test('every version row carries the evaluation metrics the registry reads', () => {
+  const definition = readDefinition();
+  for (const name of ['valueAtBudget', 'championValue', 'precisionAtK', 'auc', 'lift']) expect(definition).toContain(`'${name}'`);
+  expect(definition).toContain('metrics.json');
+  expect(definition).toContain("'metrics': {'M'");
 });
