@@ -14,3 +14,10 @@ test('the guide links the deploy steps', () => {
   expect(guide).toContain('## Deploy and use it for real');
   expect(guide).toContain('](07-install-on-aws.md)');
 });
+
+test('the guide shows the App Store screens', () => {
+  expect(guide).toContain('## App Store');
+  for (const name of ['app-store', 'app-install', 'program-apps']) {
+    expect(guide).toContain(`](images/gui/${name}.png)`);
+  }
+});

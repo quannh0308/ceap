@@ -12,19 +12,17 @@ export function useApps() {
   return useQuery({ queryKey: ['apps'], queryFn: async () => readData(await api.GET('/apps')) });
 }
 
-function AppRow({ app }: { app: AppSummary }) {
+function AppCard({ app }: { app: AppSummary }) {
   return (
-    <tr>
-      <th><Link to={`/apps/${app.id}`}>{app.id}</Link></th>
-      <td>{app.summary}</td>
-      <td>{describeRuntime(app.runtime)}</td>
-      <td>
-        <ul className="plain-list">
-          {describeProvides(app.provides).map((line) => <li key={line}>{line}</li>)}
-        </ul>
-      </td>
-      <td>{app.installed ? <span className="pill pill-succeeded">Installed</span> : 'Not installed'}</td>
-    </tr>
+    <li aria-label={app.id} className="card app-card">
+      <h2><Link to={`/apps/${app.id}`}>{app.id}</Link></h2>
+      <p>{app.installed ? <span className="pill pill-succeeded">Installed</span> : <span className="pill">Not installed</span>}</p>
+      <p>{app.summary}</p>
+      <p className="muted">{describeRuntime(app.runtime)}</p>
+      <ul className="plain-list">
+        {describeProvides(app.provides).map((line) => <li key={line}>{line}</li>)}
+      </ul>
+    </li>
   );
 }
 
@@ -42,17 +40,9 @@ export function AppsPage() {
       {apps.isError && <p role="alert">{apps.error.message}</p>}
       {apps.data && apps.data.items.length === 0 && <p className="empty">The catalog has no apps.</p>}
       {apps.data && apps.data.items.length > 0 && (
-        <div className="table-scroll">
-          <table>
-            <caption>Apps</caption>
-            <thead>
-              <tr><th>App</th><th>What it does</th><th>How it runs</th><th>Provides</th><th>State</th></tr>
-            </thead>
-            <tbody>
-              {apps.data.items.map((a) => <AppRow key={a.id} app={a} />)}
-            </tbody>
-          </table>
-        </div>
+        <ul aria-label="Apps" className="app-grid">
+          {apps.data.items.map((a) => <AppCard key={a.id} app={a} />)}
+        </ul>
       )}
     </section>
   );

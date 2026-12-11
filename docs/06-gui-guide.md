@@ -4,7 +4,7 @@ The CEAP GUI walks the 8 stages of `03-customer-journey.md`. You can try it
 on your laptop with no AWS account: `make web-demo` serves it on
 http://127.0.0.1:5173 with a mock API over the committed fixtures. Every
 demo screen shows a "Demo data" badge in the top bar. The top bar links to
-Data, Programs, Models and Agent tokens, and the stepper on the left
+Data, Programs, Models, App Store and Agent tokens, and the stepper on the left
 highlights the current stage. Lists hide datasets and programs whose id
 starts with `smoke_` or `smoke-`; tick "Show test data" to see them. `make web-screenshots` takes the pictures below from that
 demo.
@@ -40,7 +40,8 @@ simple rules), the column profile with PII values hidden, then
 ## Stage 4: Set a goal
 
 You do: pick a template or type a goal, edit the form or the YAML, and
-save. You see: a short note on what a goal (a program) is, the goal in one
+save. The template list holds only templates of installed apps, with a link
+to the App Store. You see: a short note on what a goal (a program) is, the goal in one
 plain sentence, the form and YAML side by side, and each validation problem
 next to its field. The Programs list shows the same sentence for each
 program.
@@ -64,7 +65,10 @@ budgets or the holdout. Only those kinds show; `auto_fill` gets a card that
 says it needs no connection. Each form has one line of guidance with an
 example value. Email asks need an SES-verified sender; a webhook works
 without it. You see: `enabled` or the reason per executor, `secretSet`
-instead of any secret, and the test call result.
+instead of any secret, and the test call result. The "Apps for this
+program" card lists the apps enabled for this program, with a Disable
+button each, and enables another installed app. A program may use an
+`app:<id>/<name>` channel or method only when that app is enabled here.
 
 ![Stage 6](images/gui/stage-6.png)
 
@@ -92,6 +96,27 @@ with lift and AUC, "Not trained yet." for a model with no versions, and the
 execution id when training starts.
 
 ![Models](images/gui/models.png)
+
+## App Store
+
+You do: open App Store in the top bar, open an app, press Install and then
+Confirm install, fill in its settings, and enable it for a program on that
+program's Connect actions page. Uninstall asks first. You see: one card per
+app with its install state, how it runs (no code, its own function, or an
+outside service) and what it provides. The app page lists its settings and,
+in plain words, what it may access; the install step shows that access
+again before anything changes. Secret settings are password fields: CEAP
+stores them in the secret store and shows only "set" or "not set" after
+that. Uninstall disables the app in every program, removes its data
+connector schedules and deletes its secret settings. Only people in the user
+pool group `approvers` can install, configure, enable or uninstall apps;
+anyone else sees the reason. `make admin` adds a new admin to that group.
+
+![App Store](images/gui/app-store.png)
+
+![Install an app](images/gui/app-install.png)
+
+![Apps for a program](images/gui/program-apps.png)
 
 ## Deploy and use it for real
 
