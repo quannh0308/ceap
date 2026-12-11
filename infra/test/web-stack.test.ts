@@ -58,6 +58,14 @@ test('the web client uses the code flow with no secret', () => {
   foundation.hasResourceProperties('AWS::Cognito::UserPoolDomain', { Domain: 'ceap-test-123456789012' });
 });
 
+test('the web client keeps a sign-in for 7 days and may log out to the GUI', () => {
+  foundation.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+    ClientName: 'ceap-test-web',
+    RefreshTokenValidity: 7 * 24 * 60,
+    LogoutURLs: [Match.anyValue()],
+  });
+});
+
 test('the API allows CORS only for the CloudFront domain', () => {
   const apis = control.findResources('AWS::ApiGatewayV2::Api');
   const cors = Object.values(apis)[0].Properties.CorsConfiguration;

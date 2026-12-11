@@ -160,7 +160,7 @@ export class FoundationStack extends Stack {
         logoutUrls: [`${webUrl}/`],
       },
       idTokenValidity: Duration.hours(1),
-      refreshTokenValidity: Duration.days(1),
+      refreshTokenValidity: Duration.days(7),
     });
   }
 

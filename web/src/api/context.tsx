@@ -6,10 +6,15 @@ import { createApiClient, type ApiClient } from './client';
 const ApiContext = createContext<{ client: ApiClient; config: AppConfig } | null>(null);
 
 export function ApiProvider({ config, children }: { config: AppConfig; children: ReactNode }) {
-  const { idToken } = useSession();
+  const { idToken, renew } = useSession();
   const tokenRef = useRef(idToken);
   tokenRef.current = idToken;
-  const value = useMemo(() => ({ client: createApiClient(config.apiUrl, () => tokenRef.current), config }), [config]);
+  const renewRef = useRef(renew);
+  renewRef.current = renew;
+  const value = useMemo(
+    () => ({ client: createApiClient(config.apiUrl, () => tokenRef.current, () => renewRef.current()), config }),
+    [config],
+  );
   return <ApiContext.Provider value={value}>{children}</ApiContext.Provider>;
 }
 

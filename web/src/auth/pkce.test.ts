@@ -1,4 +1,4 @@
-import { encodeBase64Url, finishPkceSignIn, startPkceSignIn, browserPkceDeps } from './pkce';
+import { buildLogoutUrl, encodeBase64Url, finishPkceSignIn, refreshTokens, revokeToken, startPkceSignIn, browserPkceDeps } from './pkce';
 import { fakePkceDeps } from './fakes';
 
 const cfg = { clientId: 'c1', hostedUiDomain: 'https://auth.test', redirectUri: 'https://web.test/callback' };
@@ -55,4 +55,37 @@ test('browser deps keep the verifier in session storage, never local storage', a
   const deps = browserPkceDeps();
   expect(deps.storage).toBe(window.sessionStorage);
   expect(deps.randomBytes(4)).toHaveLength(4);
+});
+
+test('browser deps keep the refresh token in local storage', () => {
+  expect(browserPkceDeps().persistent).toBe(window.localStorage);
+});
+
+test('refresh sends the refresh grant and returns the new tokens', async () => {
+  let sent = '';
+  const fetchFn: typeof fetch = async (_url, init) => {
+    sent = String(init?.body);
+    return new Response(JSON.stringify({ id_token: 'id2', access_token: 'ac2' }));
+  };
+  expect(await refreshTokens(cfg, 'r1', fetchFn)).toEqual({ idToken: 'id2', accessToken: 'ac2', refreshToken: undefined });
+  expect(sent).toContain('grant_type=refresh_token');
+  expect(sent).toContain('refresh_token=r1');
+  await expect(refreshTokens(cfg, 'r1', async () => new Response('no', { status: 400 }))).rejects.toThrow('refresh 400');
+});
+
+test('revoke posts the token to the revoke endpoint', async () => {
+  let target = '';
+  await revokeToken(cfg, 'r1', async (url) => {
+    target = String(url);
+    return new Response('');
+  });
+  expect(target).toBe('https://auth.test/oauth2/revoke');
+  await expect(revokeToken(cfg, 'r1', async () => new Response('', { status: 400 }))).rejects.toThrow('revoke 400');
+});
+
+test('the logout link returns to the web origin', () => {
+  const url = new URL(buildLogoutUrl(cfg));
+  expect(url.pathname).toBe('/logout');
+  expect(url.searchParams.get('logout_uri')).toBe('https://web.test/');
+  expect(url.searchParams.get('client_id')).toBe('c1');
 });
