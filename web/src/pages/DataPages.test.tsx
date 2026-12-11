@@ -27,6 +27,23 @@ test('lists the datasets from GET /datasets', async () => {
   expect(screen.getAllByText(/version 1: READY, 3000 rows/, { selector: 'li' })).toHaveLength(2);
 });
 
+test('hides smoke test datasets until Show test data is ticked', async () => {
+  server.use(http.get(`${API}/datasets`, () => HttpResponse.json({ items: [
+    { id: 'online_retail', version: 1, status: 'READY', rowCount: 3 },
+    { id: 'smoke_retail_1', version: 1, status: 'READY', rowCount: 3 },
+    { id: 'smoke-orders', version: 1, status: 'READY', rowCount: 3 },
+  ] })));
+  renderApp('/datasets');
+  expect(await screen.findByRole('link', { name: 'online_retail' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'smoke_retail_1' })).toBeNull();
+  expect(screen.getByText('(2 hidden)')).toBeInTheDocument();
+  const stages = screen.getByRole('navigation', { name: 'Onboarding stages' });
+  expect(within(stages).getByRole('link', { name: /Confirm meaning/ })).toHaveAttribute('href', '/datasets/online_retail');
+  await userEvent.click(screen.getByLabelText(/Show test data/));
+  expect(screen.getByRole('link', { name: 'smoke_retail_1' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'smoke-orders' })).toBeInTheDocument();
+});
+
 test('shows an empty list and list errors', async () => {
   server.use(http.get(`${API}/datasets`, () => HttpResponse.json({ items: [] })));
   renderApp('/datasets');

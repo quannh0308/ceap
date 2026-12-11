@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useApi, useAppConfig } from '../api/context';
 import { readData } from '../api/result';
 import { useSession } from '../auth/session';
+import { preferRealIds } from '../lib/testData';
 import { buildStageLink, findStage, STAGES } from '../lib/stages';
 
 const LINKS: [string, string][] = [
@@ -43,7 +44,7 @@ function useNewestDataset(): string | undefined {
   const api = useApi();
   const { idToken } = useSession();
   const list = useQuery({ queryKey: ['datasets'], queryFn: async () => readData(await api.GET('/datasets')), enabled: idToken !== null });
-  return list.data?.items.at(-1)?.id;
+  return preferRealIds((list.data?.items ?? []).map((d) => d.id)).at(-1);
 }
 
 function Stepper() {
