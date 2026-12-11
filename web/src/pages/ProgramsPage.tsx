@@ -1,29 +1,36 @@
 import { Link } from 'react-router-dom';
-import { programStatus, readSpec, sortRuns, useProgram, useProgramIds, useProgramRuns } from '../api/queries';
+import { programStatus, readSpec, sortRuns, useProgram, useProgramIds, useProgramRuns, type RunSummary } from '../api/queries';
 import { goalTitle } from '../lib/sentences';
 import { label, readableName } from '../lib/words';
 import { LinkButton } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { RelativeTime } from '../ui/Text';
+import { NotRunCard } from './NotRunCard';
 import { STATUS_LABELS } from './ProgramPage';
 
 function ProgramItem({ id }: { id: string }) {
   const program = useProgram(id);
   const runs = useProgramRuns(id);
-  if (program.isPending) return <li><Card><Skeleton lines={2} /></Card></li>;
+  if (program.isPending || runs.isPending) return <li><Card><Skeleton lines={2} /></Card></li>;
   if (program.isError) return <li><Card><ErrorState error={program.error} /></Card></li>;
   const items = sortRuns(runs.data?.items ?? []);
-  const status = programStatus(items);
   const title = goalTitle(readSpec(program.data.specYaml));
+  const detail = `${readableName(id)}, uses ${readableName(program.data.datasetId)}`;
+  if (items.length === 0) return <NotRunCard id={id} title={title} detail={detail} />;
+  return <RunProgramCard id={id} title={title} detail={detail} items={items} />;
+}
+
+function RunProgramCard({ id, title, detail, items }: { id: string; title: string; detail: string; items: RunSummary[] }) {
+  const status = programStatus(items);
   return (
     <li>
       <Link to={`/programs/${id}`} className="card-link">
         <Card>
           <h3>{title}</h3>
-          <p className="muted">{readableName(id)}, uses {readableName(program.data.datasetId)}</p>
+          <p className="muted">{detail}</p>
           <div className="chip-row"><Chip tone={status === 'live' ? 'primary' : 'neutral'}>{STATUS_LABELS[status]}</Chip></div>
-          {items[0] && <p className="muted">Last {label(items[0].mode).toLowerCase()} <RelativeTime iso={items[0].startedAt} /></p>}
+          <p className="muted">Last {label(items[0].mode).toLowerCase()} <RelativeTime iso={items[0].startedAt} /></p>
         </Card>
       </Link>
     </li>

@@ -87,9 +87,9 @@ keeps `make check` green.
 - [ ] 14. Polish after the design review
   - [x] 14.1 Run funnel second bar: a heading line ("Of the N CEAP acted on")
     and one colour role per segment
-  - [ ] 14.2 Programs that have not run: "Not run yet" and a "Start a
+  - [x] 14.2 Programs that have not run: "Not run yet" and a "Start a
     practice run" text button to the Runs tab
-  - [ ] 14.3 Home: a filled "New program" button in the Your programs header
+  - [x] 14.3 Home: a filled "New program" button in the Your programs header
   - [ ] 14.4 Example records show the filled value (Auto-fill) and the
     question (Ask), "--" when absent
   - [ ] 14.5 Words: "control group" in app summaries, acronym casing in names

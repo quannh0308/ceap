@@ -113,6 +113,8 @@ test('program list shows goals first', async () => {
   renderApp('/programs');
   expect(await screen.findByRole('link', { name: /^Every order should get an answer/ })).toHaveAttribute('href', '/programs/review-request');
   expect(screen.getByRole('link', { name: 'New program' })).toHaveAttribute('href', '/programs/new');
+  expect(screen.getAllByText('Not run yet').length).toBeGreaterThan(0);
+  expect(screen.getAllByRole('link', { name: 'Start a practice run' })[0]).toHaveAttribute('href', expect.stringMatching(/^\/programs\/[a-z-]+\?tab=runs$/));
 });
 
 test('helpers', () => {
