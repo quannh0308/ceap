@@ -54,7 +54,7 @@ function ProgramCard({ id }: { id: string }) {
   const items = sortRuns(runs.data?.items ?? []);
   const title = goalTitle(readSpec(program.data.specYaml));
   const status = programStatus(items);
-  if (status === 'new') return <NotRunCard id={id} title={title} />;
+  if (status === 'new') return <NotRunCard id={id} title={title} elevated />;
   return (
     <li>
       <Link to={`/programs/${id}`} className="card-link">
