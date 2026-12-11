@@ -1,49 +1,58 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { useApi } from '../api/context';
-import { readData } from '../api/result';
+import { useApps, useProgramIds } from '../api/queries';
 import type { components } from '../api/schema';
-import { describeProvides, describeRuntime } from '../lib/apps';
+import { findTemplateUsers, listCategories } from '../lib/apps';
+import { readableName } from '../lib/words';
+import { Chip } from '../ui/Chip';
+import { Icon, type IconName } from '../ui/Icon';
+import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 
 type AppSummary = components['schemas']['AppSummary'];
 
-export function useApps() {
-  const api = useApi();
-  return useQuery({ queryKey: ['apps'], queryFn: async () => readData(await api.GET('/apps')) });
+const ICONS: Record<string, IconName> = { Templates: 'programs', 'Ask people': 'person', 'Data connector': 'link', Actions: 'bolt' };
+
+export function AppAvatar({ categories }: { categories: string[] }) {
+  return <span className="avatar"><Icon name={ICONS[categories[0]] ?? 'apps'} /></span>;
 }
 
-function AppCard({ app }: { app: AppSummary }) {
+export function describeInstall(app: AppSummary, users: string[]): string {
+  if (app.installed) return users.length > 0 ? `Installed. Used by ${users.map(readableName).join(', ')}.` : 'Installed.';
+  if (users.length > 0) return `Not installed. ${users.map(readableName).join(', ')} came from it earlier and still ${users.length === 1 ? 'works' : 'work'}.`;
+  return 'Not installed.';
+}
+
+function AppCard({ app, programIds }: { app: AppSummary; programIds: string[] }) {
+  const categories = listCategories(app.provides);
+  const users = findTemplateUsers(app.provides.templates, programIds);
   return (
-    <li aria-label={app.id} className="card app-card">
-      <h2><Link to={`/apps/${app.id}`}>{app.id}</Link></h2>
-      <p>{app.installed ? <span className="pill pill-succeeded">Installed</span> : <span className="pill">Not installed</span>}</p>
-      <p>{app.summary}</p>
-      <p className="muted">{describeRuntime(app.runtime)}</p>
-      <ul className="plain-list">
-        {describeProvides(app.provides).map((line) => <li key={line}>{line}</li>)}
-      </ul>
+    <li aria-label={app.id}>
+      <Link to={`/apps/${app.id}`} className="card-link" aria-label={`${readableName(app.id)}: ${app.summary}`}>
+        <Card variant="elevated">
+          <div className="toolbar"><AppAvatar categories={categories} /><h3>{readableName(app.id)}</h3></div>
+          <p>{app.summary}</p>
+          <div className="chip-row">
+            {categories.map((c) => <Chip key={c}>{c}</Chip>)}
+            <Chip tone={app.installed ? 'success' : 'neutral'}>{app.installed ? 'Installed' : 'Not installed'}</Chip>
+          </div>
+          <p className="muted">{describeInstall(app, users)}</p>
+        </Card>
+      </Link>
     </li>
   );
 }
 
 export function AppsPage() {
   const apps = useApps();
+  const { ids } = useProgramIds();
   return (
-    <section>
-      <h1>App Store</h1>
-      <p className="help">
-        An app adds program templates, ways to ask people, data connectors or other actions to CEAP. Install an app
-        here, then enable it for each program that should use it. Installing changes nothing in your programs on its
-        own, and only people in the approvers group can install or remove apps.
-      </p>
-      {apps.isPending && <p className="loading">Loading apps…</p>}
-      {apps.isError && <p role="alert">{apps.error.message}</p>}
-      {apps.data && apps.data.items.length === 0 && <p className="empty">The catalog has no apps.</p>}
+    <div className="page">
+      <PageHeader title="Apps" subtitle="Apps add ready-made programs, ways to ask people, data connectors and actions. Installing one changes no program; you turn it on per program." />
+      {apps.isPending && <Skeleton />}
+      {apps.isError && <ErrorState error={apps.error} onRetry={() => void apps.refetch()} />}
+      {apps.data && apps.data.items.length === 0 && <EmptyState icon="apps" title="No apps" text="The catalog has no apps." />}
       {apps.data && apps.data.items.length > 0 && (
-        <ul aria-label="Apps" className="app-grid">
-          {apps.data.items.map((a) => <AppCard key={a.id} app={a} />)}
-        </ul>
+        <ul aria-label="Apps" className="card-grid">{apps.data.items.map((a) => <AppCard key={a.id} app={a} programIds={ids} />)}</ul>
       )}
-    </section>
+    </div>
   );
 }
