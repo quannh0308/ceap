@@ -41,11 +41,11 @@ const ACTIONS: Record<string, (a: ActionSpec) => string> = {
   route: (a) => `send it to ${a.server ?? a.mode ?? 'a webhook'}${a.tool ? ` as ${a.tool.replaceAll('_', ' ')}` : ''}`,
 };
 
-function describeAction(a: ActionSpec): string {
+export function describeAction(a: ActionSpec): string {
   return ACTIONS[a.kind]?.(a) ?? a.kind;
 }
 
-function describeBudget(name: string, n: number): string {
+export function describeBudget(name: string, n: number): string {
   return BUDGETS[name]?.(n) ?? `${name.replaceAll('_', ' ')} ${n}`;
 }
 
@@ -57,7 +57,7 @@ function describeSuccess(spec: GoalSpec): string {
 
 function describeLimits(spec: GoalSpec): string[] {
   const budgets = Object.entries(spec.arbitration?.budget ?? {}).map(([name, n]) => describeBudget(name, n));
-  const holdout = spec.holdout === undefined ? [] : [`${Math.round(spec.holdout * 100)}% held out`];
+  const holdout = spec.holdout === undefined ? [] : [`${Math.round(spec.holdout * 100)}% kept as a control group`];
   return [...budgets, ...holdout];
 }
 

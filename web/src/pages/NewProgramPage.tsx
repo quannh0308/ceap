@@ -1,92 +1,108 @@
-import { GoalHelp, GoalSentence } from '../components/GoalHelp';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApi } from '../api/context';
 import type { ApiClient } from '../api/client';
 import { readData } from '../api/result';
-import { ProgramEditor } from '../components/ProgramEditor';
-import type { ParseProblem } from '../lib/programYaml';
-import { listInstalledTemplates } from '../lib/apps';
-import { useApps } from './AppsPage';
+import { clearDraft, loadDraft, saveDraft, type Draft } from '../lib/draft';
+import { Button } from '../ui/Button';
+import { Stepper } from '../ui/Charts';
+import { Banner, ErrorState, PageHeader } from '../ui/Surfaces';
+import { CheckPlan, ChooseData, ConnectStep, DescribeGoal, PracticeResult, StartStep } from './NewProgramSteps';
 
-class ProblemsError extends Error {
-  constructor(readonly problems: ParseProblem[]) {
-    super('the program has problems');
-  }
+export const STEPS = ['Choose data', 'Describe the goal', 'Check the plan', 'Practice run', 'Connect actions', 'Start'];
+
+const INTROS = [
+  'Which data should CEAP look after?',
+  'Say in one sentence what should be true for every record.',
+  'This is what CEAP understood. Nothing runs yet.',
+  'A practice run counts what CEAP would do. It changes nothing.',
+  'Tell CEAP where it may send questions or changes.',
+  'Ready. The first real run waits for an approver before anything is sent.',
+];
+
+interface Problem {
+  path?: string;
+  message: string;
 }
 
-async function saveProgram(api: ApiClient, specYaml: string, gapsSql: string) {
-  const result = await api.POST('/programs', { body: { specYaml, gapsSql } });
-  if (result.data) return result.data;
-  const details = (result.error as { details?: ParseProblem[]; message?: string } | undefined)?.details ?? [];
-  const problems = details.filter((d) => d.path !== undefined);
-  if (problems.length > 0) throw new ProblemsError(problems);
-  throw new Error((result.error as { message?: string } | undefined)?.message ?? `save failed with ${result.response.status}`);
+async function saveProgram(api: ApiClient, draft: Draft): Promise<string> {
+  const result = await api.POST('/programs', { body: { specYaml: draft.specYaml ?? '', gapsSql: draft.gapsSql ?? '' } });
+  if (result.data) return result.data.id;
+  const body = result.error as { message?: string; details?: Problem[] } | undefined;
+  const details = (body?.details ?? []).map((d) => d.message);
+  throw new Error([body?.message ?? `save failed with ${result.response.status}`, ...details].join('. '));
 }
 
-function TemplateHint({ templates }: { templates: string[] }) {
-  if (templates.length > 0) return <p className="hint">Templates come from installed apps. <Link to="/apps">Find more in the App Store.</Link></p>;
-  return <p className="hint">No installed app offers a template yet. <Link to="/apps">Install one in the App Store</Link>, or describe your goal.</p>;
+function useStepActions(draft: Draft, update: (patch: Partial<Draft>) => void) {
+  const api = useApi();
+  const draftPlan = useMutation({
+    mutationFn: async () => readData(await api.POST('/programs/draft', { body: draft.template ? { datasetId: draft.datasetId ?? '', template: draft.template } : { datasetId: draft.datasetId ?? '', goal: draft.goal ?? '' } })),
+    onSuccess: (d) => update({ step: 2, specYaml: d.specYaml, gapsSql: d.gapsSql }),
+  });
+  const save = useMutation({ mutationFn: () => saveProgram(api, draft), onSuccess: (programId) => update({ step: 3, programId }) });
+  const practice = useMutation({
+    mutationFn: async () => readData(await api.POST('/programs/{id}/preview', { params: { path: { id: draft.programId ?? '' } }, body: {} })),
+    onSuccess: (r) => update({ practiceRunId: r.runId }),
+  });
+  return { draftPlan, save, practice };
 }
 
-function DraftForm({ onDraft }: { onDraft: (body: { datasetId: string; template?: string; goal?: string }) => void }) {
-  const apps = useApps();
-  const templates = listInstalledTemplates(apps.data?.items ?? []);
-  const [datasetId, setDatasetId] = useState('');
-  const [template, setTemplate] = useState('');
-  const [goal, setGoal] = useState('');
-  return (
-    <form onSubmit={(e) => { e.preventDefault(); onDraft(template ? { datasetId, template } : { datasetId, goal }); }}>
-      <label>Dataset id <input value={datasetId} onChange={(e) => setDatasetId(e.target.value)} required /></label>
-      <label>
-        Template
-        <select value={template} onChange={(e) => setTemplate(e.target.value)}>
-          <option value="">none, use my goal</option>
-          {templates.map((t) => <option key={t} value={t}>{t}</option>)}
-        </select>
-      </label>
-      <TemplateHint templates={templates} />
-      <label>Goal <input value={goal} maxLength={500} disabled={template !== ''} onChange={(e) => setGoal(e.target.value)} /></label>
-      <button type="submit">Draft the program</button>
-    </form>
-  );
-}
-
-function SaveResult({ error, saved }: { error: Error | null; saved?: { id: string; version: number } }) {
-  if (error && !(error instanceof ProblemsError)) return <p role="alert">{error.message}</p>;
-  if (!saved) return null;
-  return (
-    <p role="status">
-      Saved {saved.id} version {saved.version}. <Link to={`/programs/${saved.id}/preview`}>Preview it</Link>
-    </p>
-  );
+function canGoOn(draft: Draft): boolean {
+  const checks = [Boolean(draft.datasetId), Boolean(draft.template || draft.goal?.trim()), true, Boolean(draft.practiceRunId), true, false];
+  return checks[draft.step] ?? false;
 }
 
 export function NewProgramPage() {
-  const api = useApi();
-  const [specYaml, setSpecYaml] = useState('');
-  const draft = useMutation({
-    mutationFn: async (body: { datasetId: string; template?: string; goal?: string }) => readData(await api.POST('/programs/draft', { body })),
-    onSuccess: (d) => setSpecYaml(d.specYaml),
-  });
-  const save = useMutation({ mutationFn: () => saveProgram(api, specYaml, draft.data?.gapsSql ?? '') });
-  const problems = save.error instanceof ProblemsError ? save.error.problems : [...(draft.data?.problems ?? [])];
+  const navigate = useNavigate();
+  const [draft, setDraft] = useState<Draft>(() => loadDraft());
+  const [resumed] = useState(() => draft.step > 0);
+  const update = (patch: Partial<Draft>) => setDraft((d) => { const next = { ...d, ...patch }; saveDraft(next); return next; });
+  const actions = useStepActions(draft, update);
+  const next = () => {
+    if (draft.step === 1) actions.draftPlan.mutate();
+    else if (draft.step === 2) actions.save.mutate();
+    else update({ step: draft.step + 1 });
+  };
+  const restart = () => { clearDraft(); setDraft({ step: 0 }); };
+  const error = actions.draftPlan.error ?? actions.save.error ?? actions.practice.error;
+  const busy = actions.draftPlan.isPending || actions.save.isPending;
   return (
-    <section>
-      <h1>Stage 4: Set a goal</h1>
-      <GoalHelp />
-      <DraftForm onDraft={(body) => draft.mutate(body)} />
-      {draft.isError && <p role="alert">{draft.error.message}</p>}
-      {draft.data && (
-        <>
-          <GoalSentence specYaml={specYaml} />
-          <ProgramEditor key={draft.data.specYaml} initialYaml={draft.data.specYaml} problems={problems} onChange={setSpecYaml} />
-          <details><summary>gaps.sql (read only)</summary><pre>{draft.data.gapsSql}</pre></details>
-          <button onClick={() => save.mutate()} disabled={save.isPending}>Save the program</button>
-        </>
-      )}
-      <SaveResult error={save.error} saved={save.data} />
-    </section>
+    <div className="flow">
+      <PageHeader title="New program" subtitle={INTROS[draft.step]} actions={<Button variant="text" onClick={() => navigate('/programs')}>Save and leave</Button>} />
+      <Stepper steps={STEPS} current={draft.step} />
+      {resumed && <Banner tone="info" icon="info" action={<Button variant="text" onClick={restart}>Start over</Button>}>You are back where you left off.</Banner>}
+      <h2>{STEPS[draft.step]}</h2>
+      <StepBody draft={draft} update={update} notes={readNotes(actions.draftPlan.data)} onPractice={() => actions.practice.mutate()} practicing={actions.practice.isPending} />
+      {error && <ErrorState error={error} />}
+      <div className="flow-nav">
+        <Button variant="outlined" icon="back" disabled={draft.step === 0} onClick={() => update({ step: draft.step - 1 })}>Back</Button>
+        {draft.step < STEPS.length - 1 && <Button onClick={next} disabled={!canGoOn(draft) || busy}>Next</Button>}
+      </div>
+    </div>
   );
+}
+
+interface StepProps {
+  draft: Draft;
+  update: (p: Partial<Draft>) => void;
+  notes: string[];
+  onPractice: () => void;
+  practicing: boolean;
+}
+
+export function readNotes(plan?: { problems: Problem[]; warnings: Problem[] }): string[] {
+  return [...(plan?.problems ?? []), ...(plan?.warnings ?? [])].map((p) => p.message);
+}
+
+function StepBody({ draft, update, notes, onPractice, practicing }: StepProps) {
+  const bodies: ReactNode[] = [
+    <ChooseData key="0" draft={draft} update={update} />,
+    <DescribeGoal key="1" draft={draft} update={update} />,
+    <CheckPlan key="2" draft={draft} problems={notes} />,
+    draft.practiceRunId ? <PracticeResult key="3" runId={draft.practiceRunId} /> : <Button key="3" icon="play" onClick={onPractice} disabled={practicing}>Start the practice run</Button>,
+    <ConnectStep key="4" draft={draft} />,
+    <StartStep key="5" draft={draft} />,
+  ];
+  return <>{bodies[draft.step]}</>;
 }

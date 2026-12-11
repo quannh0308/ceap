@@ -86,6 +86,7 @@ export function runQuery(api: ReturnType<typeof useApi>, id: string, pollMs?: nu
   return {
     queryKey: ['run', id],
     queryFn: async () => readData(await api.GET('/runs/{id}', { params: { path: { id } } })),
+    enabled: id !== '',
     refetchInterval: (q: { state: { data?: Run } }) => (pollMs && (!q.state.data || q.state.data.status === 'running') ? pollMs : false),
   };
 }
@@ -101,7 +102,11 @@ export function useRuns(ids: string[]) {
 
 export function useProgramActions(id: string) {
   const api = useApi();
-  return useQuery({ queryKey: ['program-actions', id], queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })) });
+  return useQuery({
+    queryKey: ['program-actions', id],
+    queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })),
+    enabled: id !== '',
+  });
 }
 
 export function useApps() {

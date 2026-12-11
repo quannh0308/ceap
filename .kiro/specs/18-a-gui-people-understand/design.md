@@ -104,10 +104,16 @@ title, Back and Next. Leaving keeps the draft in `localStorage` under
 |---|---|---|
 | Choose data | dataset picker cards, Upload a file | `GET /datasets` |
 | Describe the goal | multi-line field, example chips, template cards | `GET /apps`, `POST /programs/draft` |
-| Check the plan | the draft in plain words, "Show the files" | `POST /programs/{id}/check`, `POST /programs` |
+| Check the plan | the draft in plain words and its problems, "Show the files" | `POST /programs` (Next saves it) |
 | Practice run | funnel, example records, "Nothing was changed" | `POST /programs/{id}/preview`, `GET /runs/{id}` |
 | Connect actions | one card per action kind the program uses | `PUT /programs/{id}/actions` |
-| Start | summary, budgets, control group, "Start the first real run" dialog | `POST /programs/{id}/runs` |
+| Start | summary, budgets, control group, "Start a real run" dialog, or who may start it | `GET /programs/{id}/actions`, `POST /programs/{id}/runs` |
+
+`POST /programs/{id}/check` is the online fraud scorer, not a program
+check, so the plan step does not call it. The program files are shown read
+only; editing YAML in the GUI was removed. Whether the person may start
+the first real run comes from the ask approvers saved for the program
+(empty means anyone signed in) compared with the email in the id token.
 
 ### Run page
 

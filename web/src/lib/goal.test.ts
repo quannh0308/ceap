@@ -6,10 +6,10 @@ import reviewSpec from '../../../apps/review-request/template/program.yaml?raw';
 import { describeGoal, readActionKinds, type GoalSpec } from './goal';
 
 test.each([
-  [catalogSpec, 'Every stock code should have a description; fill it from matching rows when confident, else ask the catalog owner, at most 20 asks a day, 10% held out.'],
-  [reviewSpec, 'Every order id should get an answer; ask the customer, at most 1 ask per person a day, 10% held out.'],
-  [fraudSpec, 'Every transaction id should be checked for fraud; hold it, else ask the account holder, at most 3 asks per person a day, at most 500 holds a day, 5% held out.'],
-  [dataFixSpec, 'Every partition day should load in full; rerun the job ceap-{{stage}}-taxi-load, else send it to github as create issue, 2 reruns at a time, at most 10 reruns a day, 5% held out.'],
+  [catalogSpec, 'Every stock code should have a description; fill it from matching rows when confident, else ask the catalog owner, at most 20 asks a day, 10% kept as a control group.'],
+  [reviewSpec, 'Every order id should get an answer; ask the customer, at most 1 ask per person a day, 10% kept as a control group.'],
+  [fraudSpec, 'Every transaction id should be checked for fraud; hold it, else ask the account holder, at most 3 asks per person a day, at most 500 holds a day, 5% kept as a control group.'],
+  [dataFixSpec, 'Every partition day should load in full; rerun the job ceap-{{stage}}-taxi-load, else send it to github as create issue, 2 reruns at a time, at most 10 reruns a day, 5% kept as a control group.'],
 ])('describes each template goal in one sentence', (yaml, sentence) => {
   expect(describeGoal(parse(yaml) as GoalSpec)).toBe(sentence);
 });
