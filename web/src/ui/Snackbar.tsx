@@ -13,7 +13,7 @@ export function SnackbarProvider({ children, timeoutMs = 5000 }: { children: Rea
   return (
     <SnackbarContext.Provider value={show}>
       {children}
-      <div className="snackbar-host" aria-live="polite" role="status">
+      <div className="snackbar-host" aria-live="polite">
         {text && <div className="snackbar">{text}</div>}
       </div>
     </SnackbarContext.Provider>

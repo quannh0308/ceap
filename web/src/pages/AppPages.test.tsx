@@ -18,7 +18,7 @@ test('the App Store lists the catalog with how each app runs and its install sta
   const slack = within(list).getByRole('listitem', { name: 'slack-ask' });
   expect(slack).toHaveTextContent('Runs its own function in your account');
   expect(slack).toHaveTextContent('Not installed');
-  expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent('App Store');
+  expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent('Apps');
 });
 
 test('an empty catalog and a failed read both say so', async () => {

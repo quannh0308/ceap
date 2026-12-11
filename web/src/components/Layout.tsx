@@ -1,89 +1,39 @@
-import { useQuery } from '@tanstack/react-query';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useApi, useAppConfig } from '../api/context';
-import { readData } from '../api/result';
+import { Outlet } from 'react-router-dom';
+import { useAppConfig } from '../api/context';
 import { useSession } from '../auth/session';
-import { preferRealIds } from '../lib/testData';
-import { buildStageLink, findStage, STAGES } from '../lib/stages';
+import { AppShell } from '../ui/AppShell';
+import { Button } from '../ui/Button';
+import { Card, Skeleton } from '../ui/Surfaces';
 
-const LINKS: [string, string][] = [
-  ['/datasets', 'Data'],
-  ['/programs', 'Programs'],
-  ['/models', 'Models'],
-  ['/apps', 'App Store'],
-  ['/tokens', 'Agent tokens'],
-];
+function SignIn() {
+  const { signIn, error } = useSession();
+  return (
+    <div className="sign-in">
+      <Card title="Sign in to CEAP" variant="elevated">
+        <p>CEAP finds missing or wrong values in your data and fixes each one with the cheapest action that works.</p>
+        {error && <p role="alert">{error}</p>}
+        <Button onClick={signIn}>Sign in</Button>
+      </Card>
+    </div>
+  );
+}
 
-function TopBar() {
+function Account() {
   const config = useAppConfig();
   const { idToken, signOut } = useSession();
-  return (
-    <header className="topbar">
-      <Link to="/" className="brand">CEAP</Link>
-      {config.demo && (
-        <p role="status" className="demo-banner">
-          Demo data
-        </p>
-      )}
-      <nav aria-label="Main" className="topnav">
-        {LINKS.map(([to, label]) => (
-          <NavLink key={to} to={to}>
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-      {idToken && !config.demo && <button className="secondary" onClick={signOut}>Sign out</button>}
-    </header>
-  );
-}
-
-function stepState(stage: number, current: number | null): string {
-  if (current === null || stage > current) return 'todo';
-  return stage === current ? 'current' : 'done';
-}
-
-function useNewestDataset(): string | undefined {
-  const api = useApi();
-  const { idToken } = useSession();
-  const list = useQuery({ queryKey: ['datasets'], queryFn: async () => readData(await api.GET('/datasets')), enabled: idToken !== null });
-  return preferRealIds((list.data?.items ?? []).map((d) => d.id)).at(-1);
-}
-
-function Stepper() {
-  const path = useLocation().pathname;
-  const current = findStage(path);
-  const newest = useNewestDataset();
-  return (
-    <nav aria-label="Onboarding stages" className="sidebar">
-      <ol className="stepper">
-        {STAGES.map((name, i) => {
-          const stage = i + 1;
-          const state = stepState(stage, current);
-          return (
-            <li key={name}>
-              <Link to={buildStageLink(stage, path, newest)} className={`step step-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-                <span className="step-number" aria-hidden="true">{stage}</span>
-                <span className="step-name">{name}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
+  if (!idToken || config.demo) return null;
+  return <Button variant="text" onClick={signOut}>Sign out</Button>;
 }
 
 export function Layout() {
-  const { restoring } = useSession();
+  const config = useAppConfig();
+  const { idToken, restoring, error } = useSession();
+  if (restoring) return <div className="sign-in"><Skeleton label="Signing you in" /></div>;
+  if (!idToken && window.location.pathname === '/callback' && !error) return <div className="sign-in"><Skeleton label="Signing you in" /></div>;
+  if (!idToken) return <SignIn />;
   return (
-    <div className="app">
-      <TopBar />
-      <div className="body">
-        <Stepper />
-        <main className="content">
-          {restoring ? <p className="loading" role="status">Signing you in…</p> : <Outlet />}
-        </main>
-      </div>
-    </div>
+    <AppShell demo={config.demo} account={<Account />}>
+      <Outlet />
+    </AppShell>
   );
 }

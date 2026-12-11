@@ -26,11 +26,11 @@ keeps `make check` green.
   - [x] 2.3 Add `words.ts`, `format.ts` and `sentences.ts` with property tests
   - _Requirements: 2.1, 2.3, 2.4, 8.1, 8.2, 8.4, 8.5, 8.6_
 
-- [ ] 3. App shell and navigation
-  - [ ] 3.1 Navigation rail and bottom bar with Home, Data, Programs, Apps;
+- [x] 3. App shell and navigation
+  - [x] 3.1 Navigation rail and bottom bar with Home, Data, Programs, Apps;
     top app bar with Settings
-  - [ ] 3.2 Remove the stage list; add the route redirects
-  - [ ] 3.3 Settings page with Models, Agent access and About
+  - [x] 3.2 Remove the stage list; add the route redirects
+  - [x] 3.3 Settings page with Models, Agent access and About
   - _Requirements: 1.1, 1.2, 1.3, 1.6, 7.2, 7.3_
 
 - [ ] 4. Checkpoint: make check green, no page wider than the viewport

@@ -37,8 +37,6 @@ test('hides smoke test datasets until Show test data is ticked', async () => {
   expect(await screen.findByRole('link', { name: 'online_retail' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'smoke_retail_1' })).toBeNull();
   expect(screen.getByText('(2 hidden)')).toBeInTheDocument();
-  const stages = screen.getByRole('navigation', { name: 'Onboarding stages' });
-  expect(within(stages).getByRole('link', { name: /Confirm meaning/ })).toHaveAttribute('href', '/datasets/online_retail');
   await userEvent.click(screen.getByLabelText(/Show test data/));
   expect(screen.getByRole('link', { name: 'smoke_retail_1' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'smoke-orders' })).toBeInTheDocument();
@@ -116,13 +114,6 @@ test('a rules proposal says the language model gave no answer and lists its reas
   const proposal = await screen.findByRole('region', { name: 'Proposal' });
   expect(proposal).toHaveTextContent('the language model gave no answer');
   expect(within(proposal).getByRole('list', { name: 'Reasons' })).toHaveTextContent('no column is a key candidate');
-});
-
-test('the stepper opens the confirm page of the newest dataset', async () => {
-  renderApp('/datasets');
-  const stages = screen.getByRole('navigation', { name: 'Onboarding stages' });
-  await waitFor(() => expect(within(stages).getByRole('link', { name: /Confirm meaning/ })).toHaveAttribute('href', '/datasets/olist_orders'));
-  expect(screen.getByRole('heading', { name: 'Stage 2: Connect data' })).toBeInTheDocument();
 });
 
 test('saves the column table with PATCH and shows CONFIRMED', async () => {

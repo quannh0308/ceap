@@ -1,0 +1,120 @@
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { parse } from 'yaml';
+import type { GoalSpec } from '../lib/goal';
+import { preferRealIds } from '../lib/testData';
+import { useSession } from '../auth/session';
+import { useApi } from './context';
+import { readData } from './result';
+import type { components } from './schema';
+
+export type Program = components['schemas']['ProgramVersion'];
+export type Run = components['schemas']['Run'];
+export type RunSummary = components['schemas']['RunSummary'];
+export type Readout = components['schemas']['Readout'];
+export type DatasetSummary = components['schemas']['DatasetSummary'];
+export type ExecutorConfig = components['schemas']['ExecutorConfig'];
+
+export interface ProgramSpec extends GoalSpec {
+  program?: string;
+  dataset?: string;
+  eligibility?: { exclude?: string[]; cooldown_days?: number };
+  rank?: { model?: string };
+}
+
+export function readSpec(specYaml?: string): ProgramSpec {
+  try {
+    const spec = parse(specYaml ?? '') as ProgramSpec | null;
+    return spec && typeof spec === 'object' ? spec : {};
+  } catch {
+    return {};
+  }
+}
+
+export function useSignedIn(): boolean {
+  return useSession().idToken !== null;
+}
+
+export function useDatasets() {
+  const api = useApi();
+  return useQuery({ queryKey: ['datasets'], queryFn: async () => readData(await api.GET('/datasets')), enabled: useSignedIn() });
+}
+
+export function useDataset(id: string, pollMs?: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['dataset', id],
+    queryFn: async () => readData(await api.GET('/datasets/{id}', { params: { path: { id } } })),
+    refetchInterval: (q) => (pollMs && !['READY', 'FAILED'].includes(q.state.data?.status ?? '') ? pollMs : false),
+  });
+}
+
+export function useProgramList() {
+  const api = useApi();
+  return useQuery({ queryKey: ['programs'], queryFn: async () => readData(await api.GET('/programs')), enabled: useSignedIn() });
+}
+
+export function useProgramIds(): { loading: boolean; ids: string[] } {
+  const list = useProgramList();
+  return { loading: list.isPending, ids: preferRealIds((list.data?.items ?? []).map((p) => p.id)) };
+}
+
+export function programQuery(api: ReturnType<typeof useApi>, id: string) {
+  return { queryKey: ['program', id], queryFn: async () => readData(await api.GET('/programs/{id}', { params: { path: { id } } })) };
+}
+
+export function useProgram(id: string) {
+  return useQuery(programQuery(useApi(), id));
+}
+
+export function usePrograms(ids: string[]) {
+  const api = useApi();
+  return useQueries({ queries: ids.map((id) => programQuery(api, id)) });
+}
+
+export function runsQuery(api: ReturnType<typeof useApi>, id: string) {
+  return {
+    queryKey: ['program-runs', id],
+    queryFn: async () => readData(await api.GET('/programs/{id}/runs', { params: { path: { id }, query: { limit: 20 } } })),
+  };
+}
+
+export function useProgramRuns(id: string) {
+  return useQuery(runsQuery(useApi(), id));
+}
+
+export function runQuery(api: ReturnType<typeof useApi>, id: string, pollMs?: number) {
+  return {
+    queryKey: ['run', id],
+    queryFn: async () => readData(await api.GET('/runs/{id}', { params: { path: { id } } })),
+    refetchInterval: (q: { state: { data?: Run } }) => (pollMs && (!q.state.data || q.state.data.status === 'running') ? pollMs : false),
+  };
+}
+
+export function useRun(id: string, pollMs?: number) {
+  return useQuery(runQuery(useApi(), id, pollMs));
+}
+
+export function useRuns(ids: string[]) {
+  const api = useApi();
+  return useQueries({ queries: ids.map((id) => runQuery(api, id)) });
+}
+
+export function useProgramActions(id: string) {
+  const api = useApi();
+  return useQuery({ queryKey: ['program-actions', id], queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })) });
+}
+
+export function useApps() {
+  const api = useApi();
+  return useQuery({ queryKey: ['apps'], queryFn: async () => readData(await api.GET('/apps')), enabled: useSignedIn() });
+}
+
+export function latestRealRun(runs: RunSummary[]): RunSummary | undefined {
+  return [...runs].filter((r) => r.mode === 'live').sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+}
+
+export function realRunWindow(runs: RunSummary[], today: string): { from: string; to: string } | null {
+  const days = runs.filter((r) => r.mode === 'live').map((r) => r.startedAt.slice(0, 10)).sort();
+  if (days.length === 0) return null;
+  return { from: days[0], to: days[days.length - 1] > today ? days[days.length - 1] : today };
+}
