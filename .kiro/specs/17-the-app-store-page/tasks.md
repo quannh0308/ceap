@@ -26,8 +26,8 @@ MCP read tools and the guide. Each task is one commit with its tests.
   - [x] 4.1 Generate the tools and test them
   - _Requirements: 4.1, 4.2_
 
-- [ ] 5. Extend demo mode and the GUI guide
-  - [ ] 5.1 Add demo handlers, a Playwright walk and a guide section
+- [x] 5. Extend demo mode and the GUI guide
+  - [x] 5.1 Add demo handlers, a Playwright walk and a guide section
   - _Requirements: 5.2_
 
 - [ ] 6. Final checkpoint

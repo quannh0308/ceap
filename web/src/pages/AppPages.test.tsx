@@ -11,11 +11,11 @@ beforeEach(() => server.use(...buildDemoHandlers(API)));
 test('the App Store lists the catalog with how each app runs and its install state', async () => {
   renderApp('/apps');
   expect(await screen.findByRole('heading', { name: 'App Store' })).toBeInTheDocument();
-  const table = await screen.findByRole('table', { name: 'Apps' });
-  const catalog = within(table).getByRole('link', { name: 'catalog-fill' }).closest('tr') as HTMLElement;
+  const list = await screen.findByRole('list', { name: 'Apps' });
+  const catalog = within(list).getByRole('listitem', { name: 'catalog-fill' });
   expect(catalog).toHaveTextContent('Installed');
   expect(catalog).toHaveTextContent('Program templates: catalog-fill');
-  const slack = within(table).getByRole('link', { name: 'slack-ask' }).closest('tr') as HTMLElement;
+  const slack = within(list).getByRole('listitem', { name: 'slack-ask' });
   expect(slack).toHaveTextContent('Runs its own function in your account');
   expect(slack).toHaveTextContent('Not installed');
   expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent('App Store');

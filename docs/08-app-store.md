@@ -1,6 +1,6 @@
 # CEAP: App Store
 
-**Status:** draft for review, 2026-12-11.
+**Status:** built through milestone 17, 2026-12-11.
 
 **Summary:** An app is a versioned package that adds capabilities to CEAP
 without changing the core: program templates, new channels and methods for
@@ -100,10 +100,21 @@ Every URL in a connector's config must be `https` and its host must be in the
 app's network permissions.
 
 **Lifecycle:** the catalog lists apps (first from a folder in this repo, later
-from an S3 index). Install checks the manifest, shows the permissions,
-creates the secret slots and deploys the app stack. Enable connects the app
-to one program. Uninstall disables it in every program first, then removes
-the stack. Every step is in the audit log.
+from an S3 index). In the GUI App Store page, install shows the permissions
+in plain words and installs only after the person confirms; it then records
+the manifest version, creates the signing key and deploys the app stack.
+`PUT /apps/{id}/config` stores plain settings on the install and secret
+settings under `ceap/<stage>/app/<id>/<key>`; no response returns a secret
+value. Enable (`PUT /programs/{id}/apps/{appId}`) connects an installed app
+to one program, and a program may use an `app:` channel or method only when
+the app is enabled for it. The draft step offers only templates of installed
+apps. Uninstall disables the app in every program and removes its connector
+schedules first, then deletes its secret settings, its stack and the
+install. Only people in the user pool group `approvers` may install,
+configure, enable, disable or uninstall. Every install, configure, enable,
+disable and uninstall writes an audit entry (`AUDIT#<stage>`). Agents can
+read the catalog through the MCP tools `list_apps` and `explain_app`; no
+MCP tool installs, enables or uninstalls.
 
 **First-party apps we build ourselves:**
 

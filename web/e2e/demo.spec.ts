@@ -58,6 +58,44 @@ test('the demo lists the ranking models', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'fraud-risk' })).toContainText('Not trained yet.');
 });
 
+async function openProgramActions(page: Page) {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Programs' }).click();
+  await page.getByRole('row', { name: /catalog-fill/ }).getByRole('link', { name: 'Actions' }).click();
+}
+
+export async function walkAppStore(page: Page, shoot: (name: string) => Promise<void> = async () => undefined) {
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'App Store' }).click();
+  await expect(page.getByRole('list', { name: 'Apps' })).toContainText('slack-ask');
+  await shoot('app-store');
+  await page.getByRole('link', { name: 'slack-ask' }).click();
+  await page.getByRole('button', { name: 'Install' }).click();
+  await expect(page.getByText('Installing slack-ask gives it this access in this stage:')).toBeVisible();
+  await shoot('app-install');
+  await page.getByRole('button', { name: 'Confirm install' }).click();
+  await page.getByLabel('bot_token (secret, write-only, not set)').fill('demo-token');
+  await page.getByLabel('channel', { exact: true }).fill('#catalog');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByLabel('bot_token (secret, write-only, set)')).toHaveValue('');
+  await openProgramActions(page);
+  const card = page.getByRole('region', { name: 'Apps for this program' });
+  await card.getByLabel('Installed app').selectOption('slack-ask');
+  await card.getByRole('button', { name: 'Enable' }).click();
+  await expect(card.getByRole('button', { name: 'Disable slack-ask' })).toBeVisible();
+  await shoot('program-apps');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'App Store' }).click();
+  await page.getByRole('link', { name: 'slack-ask' }).click();
+  await page.getByRole('button', { name: 'Uninstall' }).click();
+  await page.getByRole('button', { name: 'Confirm uninstall' }).click();
+  await expect(page.getByRole('region', { name: 'Install' })).toBeVisible();
+  await openProgramActions(page);
+  await expect(page.getByRole('region', { name: 'Apps for this program' })).toContainText('No app is enabled for catalog-fill.');
+}
+
+test('the demo installs, configures, enables and uninstalls an app', async ({ page }) => {
+  await walkAppStore(page);
+});
+
 test('screenshots of every stage for the GUI guide', async ({ page }) => {
   test.skip(!process.env.CEAP_SCREENSHOTS, 'run with make web-screenshots');
   await page.setViewportSize({ width: 1200, height: 900 });
@@ -67,4 +105,7 @@ test('screenshots of every stage for the GUI guide', async ({ page }) => {
   await page.goto('/models');
   await expect(page.getByRole('region', { name: 'fraud-risk' })).toContainText('Not trained yet.');
   await page.screenshot({ path: '../docs/images/gui/models.png', fullPage: true });
+  await walkAppStore(page, async (name) => {
+    await page.screenshot({ path: `../docs/images/gui/${name}.png`, fullPage: true });
+  });
 });
