@@ -274,10 +274,18 @@ func (s *Server) checkTemplateInstalled(ctx context.Context, template string) er
 		return err
 	}
 	if !installed {
-		return fmt.Errorf("template %s belongs to app %s; install it on the App Store page first: %w", template, appID, ErrTemplateNotInstalled)
+		return &TemplateNotInstalledError{Template: template, AppID: appID}
 	}
 	return nil
 }
+
+type TemplateNotInstalledError struct{ Template, AppID string }
+
+func (e *TemplateNotInstalledError) Error() string {
+	return "template " + e.Template + " belongs to app " + e.AppID + ", which is not installed; install it on the App Store page first"
+}
+
+func (e *TemplateNotInstalledError) Unwrap() error { return ErrTemplateNotInstalled }
 
 func readApproverGroup(claims map[string]string) bool {
 	raw := strings.Trim(claims["cognito:groups"], "[]")

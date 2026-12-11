@@ -269,7 +269,8 @@ func TestDraftRefusesATemplateOfAnAppThatIsNotInstalled(t *testing.T) {
 	catalogDeps, reg := buildAppDeps(t, "sub-mia")
 	deps.Apps, deps.AppRegistry = catalogDeps.Apps, reg
 	body := `{"datasetId":"online_retail","template":"catalog-fill"}`
-	if code, out := serve(t, deps, http.MethodPost, "/programs/draft", body); code != http.StatusBadRequest || out["code"] != "app_not_installed" {
+	if code, out := serve(t, deps, http.MethodPost, "/programs/draft", body); code != http.StatusBadRequest || out["code"] != "app_not_installed" ||
+		out["message"] != "template catalog-fill belongs to app catalog-fill, which is not installed; install it on the App Store page first" {
 		t.Fatalf("code %d out %v", code, out)
 	}
 	reg.installs["catalog-fill"] = store.Install{AppID: "catalog-fill"}
