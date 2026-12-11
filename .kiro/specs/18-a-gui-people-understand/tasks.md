@@ -33,7 +33,7 @@ keeps `make check` green.
   - [x] 3.3 Settings page with Models, Agent access and About
   - _Requirements: 1.1, 1.2, 1.3, 1.6, 7.2, 7.3_
 
-- [ ] 4. Checkpoint: make check green, no page wider than the viewport
+- [x] 4. Checkpoint: make check green, no page wider than the viewport
 
 - [ ] 5. Home dashboard
   - [ ] 5.1 Attention items, program cards with result sentence, next run
