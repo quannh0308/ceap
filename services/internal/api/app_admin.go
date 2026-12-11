@@ -75,7 +75,7 @@ func (s *Server) EnableProgramApp(ctx context.Context, req gen.EnableProgramAppR
 	if err := s.deps.AppEnables.PutAppEnable(ctx, e); err != nil {
 		return nil, err
 	}
-	if err := s.writeAudit(ctx, person, "enable", enableTarget(req.Id, req.AppId)); err != nil {
+	if err := s.writeAudit(ctx, person, "enable", describeEnableTarget(req.Id, req.AppId)); err != nil {
 		return nil, err
 	}
 	return gen.EnableProgramApp204Response{}, nil
@@ -93,7 +93,7 @@ func (s *Server) DisableProgramApp(ctx context.Context, req gen.DisableProgramAp
 	if !found {
 		return nil, fmt.Errorf("disable %s for %s: %w", req.AppId, req.Id, ErrAppNotEnabled)
 	}
-	if err := s.writeAudit(ctx, person, "disable", enableTarget(req.Id, req.AppId)); err != nil {
+	if err := s.writeAudit(ctx, person, "disable", describeEnableTarget(req.Id, req.AppId)); err != nil {
 		return nil, err
 	}
 	return gen.DisableProgramApp204Response{}, nil
@@ -111,7 +111,7 @@ func (s *Server) ListProgramApps(ctx context.Context, req gen.ListProgramAppsReq
 	return gen.ListProgramApps200JSONResponse{Items: items}, nil
 }
 
-func enableTarget(programID, appID string) string {
+func describeEnableTarget(programID, appID string) string {
 	return "program:" + programID + "/app:" + appID
 }
 
@@ -226,7 +226,7 @@ func (s *Server) disableAppEverywhere(ctx context.Context, person, appID string)
 		if _, err := s.deps.AppEnables.DeleteAppEnable(ctx, e.ProgramID, appID); err != nil {
 			return err
 		}
-		if err := s.writeAudit(ctx, person, "disable", enableTarget(e.ProgramID, appID)); err != nil {
+		if err := s.writeAudit(ctx, person, "disable", describeEnableTarget(e.ProgramID, appID)); err != nil {
 			return err
 		}
 	}

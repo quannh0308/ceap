@@ -30,10 +30,10 @@ MCP read tools and the guide. Each task is one commit with its tests.
   - [x] 5.1 Add demo handlers, a Playwright walk and a guide section
   - _Requirements: 5.2_
 
-- [ ] 6. Final checkpoint
-  - [ ] 6.1 `make check` green with coverage at or above 80%
-  - [ ] 6.2 Smoke test install, enable and uninstall on dev
-  - [ ] 6.3 Self-review against `code-standards.md`
+- [x] 6. Final checkpoint
+  - [x] 6.1 `make check` green with coverage at or above 80%
+  - [x] 6.2 Smoke test install, enable and uninstall on dev
+  - [x] 6.3 Self-review against `code-standards.md`
   - _Requirements: 5.3, 5.4_
 
 ## Notes
