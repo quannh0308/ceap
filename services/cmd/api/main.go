@@ -12,6 +12,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/athena"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
+	"github.com/aws/aws-sdk-go-v2/service/cloudformation"
 	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
@@ -93,6 +94,10 @@ func loadCatalog() app.Catalog {
 	return catalog
 }
 
+func buildAppDeployer(awsCfg aws.Config) app.Deployer {
+	return app.Deployer{Stacks: cloudformation.NewFromConfig(awsCfg), Secrets: secretsmanager.NewFromConfig(awsCfg)}
+}
+
 func main() {
 	ctx := context.Background()
 	cfg, err := config.LoadConfig(os.Getenv)
@@ -111,7 +116,7 @@ func main() {
 		Profiles:  dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:   dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Programs:  store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(),
-		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage),
+		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage), NewSigningKey: app.NewSigningKey, AppDeployer: buildAppDeployer(awsCfg),
 		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
 		DatasetVersions: datasets,
 		Runs:            store.NewRuns(db, cfg.TableName), Catalog: store.NewCatalog(db, cfg.TableName),

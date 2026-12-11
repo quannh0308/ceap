@@ -122,3 +122,27 @@ func TestManifestRoundTrip(t *testing.T) {
 		}
 	})
 }
+
+func TestValidateManifestChecksExternalEndpoints(t *testing.T) {
+	cases := []struct {
+		runtime, endpoint string
+		ok                bool
+	}{
+		{RuntimeExternal, "https://hooks.example.com/ceap", true},
+		{RuntimeExternal, "http://hooks.example.com/ceap", false},
+		{RuntimeExternal, "", false},
+		{RuntimeLambda, "https://hooks.example.com/ceap", false},
+		{RuntimeLambda, "", true},
+	}
+	for _, c := range cases {
+		m := buildManifest()
+		m.Provides = Provides{Channels: []Channel{{Kind: "ask", Name: "hook", Runtime: c.runtime, Endpoint: c.endpoint}}}
+		got := ValidateManifest(&m, buildFiles())
+		if (len(got) == 0) != c.ok {
+			t.Errorf("%s %q: %v", c.runtime, c.endpoint, got)
+		}
+		if c.ok && m.Endpoint() != c.endpoint {
+			t.Errorf("endpoint %q", m.Endpoint())
+		}
+	}
+}

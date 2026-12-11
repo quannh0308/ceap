@@ -1,6 +1,7 @@
 import * as path from 'path';
 import { App } from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { listLambdaApps } from './app-stack';
 import { ControlStack, WebAccess } from './control-stack';
 import { DataStack } from './data-stack';
 import { FoundationStack } from './foundation-stack';
@@ -15,6 +16,7 @@ export const DEFAULT_PROPOSER_ASSET = path.join(__dirname, '..', '..', 'services
 export const DEFAULT_ARBITER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'arbiter');
 export const DEFAULT_EXECUTOR_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'executor');
 export const DEFAULT_WEB_DIST = path.join(__dirname, '..', '..', 'web', 'dist');
+export const DEFAULT_APPS_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'apps');
 export const DEFAULT_SCORER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'scorer');
 
 function loadCode(app: App, key: string, fallback: string): lambda.Code {
@@ -29,6 +31,14 @@ function loadCodes(app: App) {
     arbiterCode: loadCode(app, 'arbiterAsset', DEFAULT_ARBITER_ASSET),
     executorCode: loadCode(app, 'executorAsset', DEFAULT_EXECUTOR_ASSET),
     scorerCode: loadCode(app, 'scorerAsset', DEFAULT_SCORER_ASSET),
+  };
+}
+
+function loadApps(app: App) {
+  return {
+    appsAsset: app.node.tryGetContext('appsAsset') ?? DEFAULT_APPS_ASSET,
+    apps: listLambdaApps(),
+    version: app.node.tryGetContext('version') ?? 'dev',
   };
 }
 
@@ -84,7 +94,7 @@ export function buildApp(app: App): App {
     userPool: foundation.userPool,
     userPoolClient: foundation.userPoolClient,
     ...loadCodes(app),
-    version: app.node.tryGetContext('version') ?? 'dev',
+    ...loadApps(app),
     landing: foundation.landing,
     artifacts: foundation.artifacts,
     ingestJobName: data.jobs.ingestJobName,

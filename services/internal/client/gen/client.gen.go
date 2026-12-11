@@ -37,6 +37,27 @@ func (e AppDetailRuntime) Valid() bool {
 	}
 }
 
+// Defines values for AppInstallRuntime.
+const (
+	AppInstallRuntimeDeclarative AppInstallRuntime = "declarative"
+	AppInstallRuntimeExternal    AppInstallRuntime = "external"
+	AppInstallRuntimeLambda      AppInstallRuntime = "lambda"
+)
+
+// Valid indicates whether the value is a known member of the AppInstallRuntime enum.
+func (e AppInstallRuntime) Valid() bool {
+	switch e {
+	case AppInstallRuntimeDeclarative:
+		return true
+	case AppInstallRuntimeExternal:
+		return true
+	case AppInstallRuntimeLambda:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppPermissionSecrets.
 const (
 	Own AppPermissionSecrets = "own"
@@ -498,12 +519,21 @@ type AppDetailRuntime string
 
 // AppInstall defines model for AppInstall.
 type AppInstall struct {
-	AppId           string    `json:"appId"`
-	InstalledAt     time.Time `json:"installedAt"`
-	InstalledBy     string    `json:"installedBy"`
-	RegistryVersion int       `json:"registryVersion"`
-	Version         string    `json:"version"`
+	AppId           string             `json:"appId"`
+	InstalledAt     time.Time          `json:"installedAt"`
+	InstalledBy     string             `json:"installedBy"`
+	RegistryVersion int                `json:"registryVersion"`
+	Runtime         *AppInstallRuntime `json:"runtime,omitempty"`
+
+	// SigningKey The external app's signing key, shown only in the install response.
+	SigningKey  *string `json:"signingKey,omitempty"`
+	StackName   *string `json:"stackName,omitempty"`
+	StackStatus *string `json:"stackStatus,omitempty"`
+	Version     string  `json:"version"`
 }
+
+// AppInstallRuntime defines model for AppInstall.Runtime.
+type AppInstallRuntime string
 
 // AppList defines model for AppList.
 type AppList struct {
@@ -1549,7 +1579,7 @@ type ClientInterface interface {
 	// Corresponds with DELETE /apps/{id}/install (the `UninstallApp` operationId).
 	UninstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// InstallApp Install a declarative app in this stage
+	// InstallApp Install an app in this stage; a Lambda app deploys its own stack
 	//
 	// Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
 	InstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1846,7 +1876,7 @@ func (c *Client) UninstallApp(ctx context.Context, id string, reqEditors ...Requ
 	return c.Client.Do(req)
 }
 
-// InstallApp Install a declarative app in this stage
+// InstallApp Install an app in this stage; a Lambda app deploys its own stack
 //
 // Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
 func (c *Client) InstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3844,7 +3874,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /apps/{id}/install (the `UninstallApp` operationId).
 	UninstallAppWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*UninstallAppResponse, error)
 
-	// InstallAppWithResponse Install a declarative app in this stage
+	// InstallAppWithResponse Install an app in this stage; a Lambda app deploys its own stack
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4323,6 +4353,8 @@ type InstallAppResponse struct {
 	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Conflict
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -4348,6 +4380,11 @@ func (r InstallAppResponse) GetJSON404() *NotFound {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r InstallAppResponse) GetJSON409() *Conflict {
 	return r.JSON409
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r InstallAppResponse) GetJSON502() *BadGateway {
+	return r.JSON502
 }
 
 // GetBody returns the raw response body bytes
@@ -6023,7 +6060,7 @@ func (c *ClientWithResponses) UninstallAppWithResponse(ctx context.Context, id s
 	return ParseUninstallAppResponse(rsp)
 }
 
-// InstallAppWithResponse Install a declarative app in this stage
+// InstallAppWithResponse Install an app in this stage; a Lambda app deploys its own stack
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6707,6 +6744,13 @@ func ParseInstallAppResponse(rsp *http.Response) (*InstallAppResponse, error) {
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

@@ -12,6 +12,8 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
+import { AppTemplates, buildAppApiStatements, buildAppExecutorStatements } from './app-templates';
+import { LambdaApp } from './app-stack';
 import { AskResources, answerKeyName, listPublicRoutes } from './ask-resources';
 import { buildApiStatements, buildTrainArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
 import { NAMESPACE } from './data-stack';
@@ -70,6 +72,8 @@ export interface ControlStackProps extends StackProps {
   arbiterCode: lambda.Code;
   executorCode: lambda.Code;
   scorerCode: lambda.Code;
+  appsAsset: string;
+  apps: LambdaApp[];
   version: string;
   landing: s3.IBucket;
   artifacts: s3.IBucket;
@@ -108,6 +112,7 @@ export class ControlStack extends Stack {
   readonly run: RunWorkflow;
   readonly ask: AskResources;
   readonly scorer: Scorer;
+  readonly apps: AppTemplates;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
@@ -120,9 +125,12 @@ export class ControlStack extends Stack {
     this.ask = new AskResources(this, 'Ask', { config, key: props.key, removalPolicy });
     this.arbiter = this.createArbiterFunction(props);
     this.executor = this.createExecutorFunction(props);
+    this.apps = new AppTemplates(this, 'Apps', { ...props });
+    buildAppExecutorStatements(config).forEach((st) => this.executor.addToRolePolicy(st));
     const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, removalPolicy };
     this.run = new RunWorkflow(this, 'Run', runProps);
     const handler = this.createApiFunction(props);
+    buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts).forEach((st) => handler.addToRolePolicy(st));
     this.api = this.createHttpApi(props, handler);
     this.mcp = this.createMcpFunction(props);
     this.addMcpRoute(this.mcp);
@@ -201,6 +209,8 @@ export class ControlStack extends Stack {
       CEAP_RESULTS_STREAM: props.resultsStreamName,
       CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
       CEAP_TRAIN_STATE_MACHINE: buildTrainArn(config),
+      CEAP_APP_DEPLOYER_ROLE: this.apps.deployer.roleArn,
+      CEAP_APP_CODE_PREFIX: this.apps.prefix,
     };
   }
 

@@ -23,6 +23,8 @@ export const testConfig: StageConfig = {
   bedrockModelId: 'anthropic.claude-3-haiku-20240307-v1:0',
 };
 
+export const TEST_APPS = [{ id: 'slack-ask', hosts: ['slack.com'] }, { id: 'github-route', hosts: ['api.github.com'] }];
+
 export const env = { account: testConfig.account, region: testConfig.region };
 
 export function newCheckedApp(): App {
@@ -85,6 +87,8 @@ export function buildStacks(app: App): Stacks {
     userPool: foundation.userPool,
     userPoolClient: foundation.userPoolClient,
     ...fakeCodes(),
+    appsAsset: fakeApiAsset(),
+    apps: TEST_APPS,
     version: 'abc1234',
     landing: foundation.landing,
     artifacts: foundation.artifacts,

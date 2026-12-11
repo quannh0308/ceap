@@ -21,16 +21,16 @@ two first-party apps. Each task is one commit with its tests.
 
 - [x] 3. Checkpoint: make check green
 
-- [ ] 4. Add the per-app stack and Lambda install
-  - [ ] 4.1 Add the app stack construct and its synth to the artifacts
+- [x] 4. Add the per-app stack and Lambda install
+  - [x] 4.1 Add the app stack construct and its synth to the artifacts
     bucket
-  - [ ] 4.2 Install and uninstall Lambda apps through CloudFormation
-  - [ ] 4.3 CDK assertions, including the cross-app secret test
+  - [x] 4.2 Install and uninstall Lambda apps through CloudFormation
+  - [x] 4.3 CDK assertions, including the cross-app secret test
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 6.2_
 
-- [ ] 5. Add external apps
-  - [ ] 5.1 Store the endpoint and signing key at install
-  - [ ] 5.2 Tests for https only and the one-time key display
+- [x] 5. Add external apps
+  - [x] 5.1 Store the endpoint and signing key at install
+  - [x] 5.2 Tests for https only and the one-time key display
   - _Requirements: 4.1, 4.2_
 
 - [ ] 6. Ship `slack-ask` and `github-route`

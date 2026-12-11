@@ -88,7 +88,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Install a declarative app in this stage */
+        /** Install an app in this stage; a Lambda app deploys its own stack */
         post: operations["installApp"];
         /** Uninstall an app from this stage */
         delete: operations["uninstallApp"];
@@ -539,6 +539,12 @@ export interface components {
             installedBy: string;
             /** Format: date-time */
             installedAt: string;
+            /** @enum {string} */
+            runtime?: "declarative" | "lambda" | "external";
+            stackName?: string;
+            stackStatus?: string;
+            /** @description The external app's signing key, shown only in the install response. */
+            signingKey?: string;
         };
         TokenList: {
             items: components["schemas"]["Token"][];
@@ -1440,6 +1446,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            502: components["responses"]["BadGateway"];
         };
     };
     uninstallApp: {

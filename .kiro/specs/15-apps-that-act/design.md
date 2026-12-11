@@ -67,12 +67,27 @@ one result per `actionId` when the executor runs again.
 
 ### App stack
 
-`ceap-<stage>-app-<id>` holds one arm64 Lambda from the app zip, a role
-with `secretsmanager:GetSecretValue` on
+`ceap-<stage>-app-<id>` holds one arm64 Lambda, a log group and a role with
+`secretsmanager:GetSecretValue` on
 `arn:...:secret:ceap/<stage>/app/<id>/*` only, and an environment variable
-with the allowed hosts. Install calls CloudFormation `CreateStack` with the
-synthesized template from the artifacts bucket; uninstall calls
-`DeleteStack`.
+`CEAP_ALLOWED_HOSTS` with the manifest's `network` hosts. The template takes
+two parameters, `CodeBucket` and `CodeKey`, so it has no CDK assets. The
+control stack synthesizes one template per Lambda app in `apps/` and
+publishes it with the app's `handler.zip` to
+`apps/<version>/<id>/` in the artifacts bucket. Install writes the signing
+key, then calls CloudFormation `CreateStack` with that template URL and the
+`ceap-<stage>-app-deployer` role, which may create only `ceap-<stage>-app-`
+functions, roles and log groups. Uninstall calls `DeleteStack` and marks the
+signing key for deletion (7-day recovery window). An external app's install
+stores its manifest `endpoint` on the install item and returns the signing
+key once in the install response.
+
+### Egress allow list
+
+The app handlers send every outbound call through an HTTP transport that
+refuses any host not in `CEAP_ALLOWED_HOSTS`. A network egress proxy (VPC,
+NAT and a proxy fleet) would cost a fixed monthly amount per stage, so it
+is left for a later milestone.
 
 ### First-party apps
 
