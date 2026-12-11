@@ -81,6 +81,8 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | Executor config | `PROGRAM#<id>` | `EXECUTOR#<kind>` |
 | App version | `APP#<id>` | `VERSION#<n>` |
 | App install | `INSTALL#<stage>` | `APP#<id>` |
+| Connector link (milestone 16) | `DATASET#<id>` | `CONNECTOR#<appId>` |
+| Connector lock (milestone 16) | `DATASET#<id>` | `CONNECTOR#LOCK` |
 | App enable (milestone 17) | `PROGRAM#<id>` | `APP#<appId>` |
 
 Rules: version numbers are zero-padded to 6 digits (`VERSION#000001`), so

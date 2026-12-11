@@ -25,17 +25,27 @@ flowchart LR
 
 ```go
 type ConnectorRequest struct {
+    Contract         int
     RunID, DatasetID string
-    Upload           dataset.PresignedPost
+    Version          int
+    Upload           UploadTarget // presigned POST: url and form fields
+    MaxBytes         int64        // the stage's ingest size limit
     Config           map[string]string
 }
 
-func TriggerConnector(ctx context.Context, deps ConnectorDeps, appID, datasetID string, now time.Time) (string, error)
+func TriggerConnector(ctx context.Context, deps ConnectorDeps, appID, datasetID string, now time.Time) (ConnectorRun, error)
 ```
 
 `TriggerConnector` takes the lock, creates a dataset version in
-`PENDING_UPLOAD`, presigns the upload and calls the app through
-`DispatchAction`'s transport. The lock expires after 1 hour.
+`PENDING_UPLOAD`, presigns the upload and calls the app once, signed, through
+the channel contract's `Invoker` (no retries: the next scheduled run is the
+retry). It returns the run (id, version, `uploaded` or `failed`, reason) and
+records it on the connector link. A failed run marks its version `FAILED`
+with the reason, only while the version is still `PENDING_UPLOAD`. The lock
+is released when the run ends and expires after 1 hour if a run dies.
+
+A connector in the manifest names its schedule and runtime:
+`connectors: [{name, schedule: rate(...) | cron(...), runtime: lambda, handler}]`.
 
 `csv-url-connector` is a Go handler that streams the URL into the presigned
 POST with a size cap.

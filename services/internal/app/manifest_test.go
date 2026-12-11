@@ -146,3 +146,41 @@ func TestValidateManifestChecksExternalEndpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectorAppIsALambdaApp(t *testing.T) {
+	m := buildManifest()
+	m.Provides = Provides{Connectors: []Connector{{Name: "daily", Schedule: "cron(0 6 * * ? *)", Runtime: "lambda", Handler: "handler.zip"}}}
+	m.Permissions = []Permission{{Secrets: "own"}, {Network: []string{"data.example.org", "files.example.org"}}}
+	if got := ValidateManifest(&m, buildFiles()); len(got) != 0 {
+		t.Fatalf("problems: %v", got)
+	}
+	if m.Runtime() != RuntimeLambda {
+		t.Fatalf("runtime %s", m.Runtime())
+	}
+	if diff := cmp.Diff([]string{"data.example.org", "files.example.org"}, m.Hosts()); diff != "" {
+		t.Fatalf("hosts (-want +got):\n%s", diff)
+	}
+	for _, name := range []string{"", "daily"} {
+		if c, ok := m.FindConnector(name); !ok || c.Name != "daily" {
+			t.Fatalf("find %q = %+v %v", name, c, ok)
+		}
+	}
+	if _, ok := m.FindConnector("weekly"); ok {
+		t.Fatal("found a connector that is not there")
+	}
+}
+
+func TestValidateManifestConnectorRules(t *testing.T) {
+	cases := map[string]Connector{
+		"provides.connectors[0].name":     {Name: "X", Schedule: "rate(1 day)", Runtime: "lambda"},
+		"provides.connectors[0].schedule": {Name: "daily", Schedule: "every day", Runtime: "lambda"},
+		"provides.connectors[0].runtime":  {Name: "daily", Schedule: "rate(1 day)", Runtime: "external"},
+	}
+	for path, c := range cases {
+		m := buildManifest()
+		m.Provides.Connectors = []Connector{c}
+		if problems := ValidateManifest(&m, buildFiles()); len(problems) == 0 || problems[0].Path != path {
+			t.Errorf("want %s, got %v", path, problems)
+		}
+	}
+}
