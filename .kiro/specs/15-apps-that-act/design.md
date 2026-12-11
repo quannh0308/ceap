@@ -30,17 +30,22 @@ flowchart LR
 
 ```go
 type Invoker interface {
-    InvokeApp(ctx context.Context, target Target, body []byte) ([]byte, error)
+    InvokeApp(ctx context.Context, target Target, call SignedCall) ([]byte, error)
 }
 
 func SignBody(key, body []byte) string
-func DispatchAction(ctx context.Context, inv Invoker, keys SecretReader, req ChannelRequest) (ChannelReply, error)
+func DispatchAction(ctx context.Context, d Dispatcher, req ChannelRequest) (ChannelReply, error)
 func ParseChannelRef(ref string) (appID, name string, ok bool)
 ```
 
 `DispatchAction` marshals the request, signs it, calls with a 30 second
 timeout, retries 3 times with backoff on timeouts and 5xx, and checks the
-reply. `Target` is a Lambda name or an HTTPS URL.
+reply. `Target` is a Lambda name or an HTTPS URL. `SignedCall` carries the
+body and its signature: an HTTPS call sends the signature as the
+`X-Ceap-Signature` header, a Lambda call wraps both in
+`{ "headers": {...}, "body": "..." }`. The `Dispatcher` holds the invoker,
+the target and the app's signing key, read by the executor from
+`ceap/<stage>/app/<id>/signing-key`.
 
 ### Program validation
 
