@@ -109,6 +109,19 @@ def test_write_outcomes_replaces_the_rows_of_the_same_run_and_gap(spark: SparkSe
     assert len(rows) == 1 and rows[0]["success"]
 
 
+def test_write_outcomes_keeps_a_final_row_when_a_later_run_is_not_final(
+    spark: SparkSession,
+) -> None:
+    table = "local.ceap.outcomes_keep_final"
+    gaps, actions, results = build_frames(
+        spark, [build_gap("a")], [build_action("a")], [build_result("a", day(1))]
+    )
+    write_outcomes(spark, measure_answered(gaps, actions, results, AS_OF), table)
+    write_outcomes(spark, measure_answered(gaps, actions, results, date(2026, 12, 4)), table)
+    rows = spark.table(table).collect()
+    assert len(rows) == 1 and rows[0]["final"] and rows[0]["success"]
+
+
 class FakeQuerier:
     def __init__(self, items: list[dict[str, Any]]) -> None:
         self.items = items

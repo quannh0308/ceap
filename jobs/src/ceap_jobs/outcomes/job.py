@@ -305,7 +305,8 @@ def write_outcomes(spark: SparkSession, outcomes: DataFrame, table: str) -> int:
     spark.sql(
         f"MERGE INTO {table} t USING new_outcomes s "
         "ON t.run_id = s.run_id AND t.gap_id = s.gap_id "
-        "WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *"
+        "WHEN MATCHED AND (s.final OR NOT t.final) THEN UPDATE SET * "
+        "WHEN NOT MATCHED THEN INSERT *"
     )
     return rows.count()
 
