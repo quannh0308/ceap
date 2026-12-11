@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers } from '../demo/handlers';
@@ -15,27 +15,6 @@ async function draftCatalogFill() {
   await userEvent.click(screen.getByRole('button', { name: 'Draft the program' }));
   return (await screen.findByLabelText('program.yaml')) as HTMLTextAreaElement;
 }
-
-test('lists programs from GET /programs', async () => {
-  renderApp('/programs');
-  expect(await screen.findByText('catalog-fill', { selector: 'th' })).toBeInTheDocument();
-  expect(within(screen.getByRole('main')).getAllByRole('link', { name: 'Preview' })[0]).toHaveAttribute('href', '/programs/catalog-fill/preview');
-  expect(screen.getByRole('heading', { name: 'Stage 4: Set a goal' })).toBeInTheDocument();
-  expect(screen.getByText(/A goal is a program: one YAML file/)).toBeInTheDocument();
-  expect(await screen.findByText(/^Every stock code should have a description; fill it from matching rows when confident/)).toBeInTheDocument();
-});
-
-test('hides smoke test programs until Show test data is ticked', async () => {
-  server.use(http.get(`${API}/programs`, () => HttpResponse.json({ items: [
-    { id: 'catalog-fill', version: 1, dataset: 'online_retail' },
-    { id: 'smoke-catalog-fill', version: 1, dataset: 'smoke_retail' },
-  ] })));
-  renderApp('/programs');
-  expect(await screen.findByText('catalog-fill', { selector: 'th' })).toBeInTheDocument();
-  expect(screen.queryByText('smoke-catalog-fill', { selector: 'th' })).toBeNull();
-  await userEvent.click(screen.getByLabelText(/Show test data/));
-  expect(screen.getByText('smoke-catalog-fill', { selector: 'th' })).toBeInTheDocument();
-});
 
 test('a template draft shows the form and the YAML side by side', async () => {
   const yaml = await draftCatalogFill();

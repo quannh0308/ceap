@@ -1,0 +1,132 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { buildDemoHandlers, createDemoState, type DemoState } from '../demo/handlers';
+import { buildDemoReadout } from '../demo/readouts';
+import { seedDemoRuns } from '../demo/runs';
+import { expectNoSeriousIssues } from '../test/a11y';
+import { API, renderApp, server, useMockServer } from '../test/render';
+import { describeSaved, initialValues } from './ConnectActions';
+import { describeAppChoice } from './ProgramApps';
+import { computeWindow } from './ProgramOverview';
+import { actedOn } from './ProgramRuns';
+import { applyLimits } from './ProgramSetup';
+
+useMockServer();
+
+let state: DemoState;
+beforeEach(() => {
+  state = seedDemoRuns(createDemoState());
+  server.use(...buildDemoHandlers(API, state));
+});
+
+test('the overview leads with the result sentence, the bars and the latest run funnel', async () => {
+  const { container } = renderApp('/programs/catalog-fill');
+  expect(await screen.findByRole('heading', { name: 'Every stock code should have a correct description' })).toBeInTheDocument();
+  expect(screen.getByText('Catalog fill, uses Online retail')).toBeInTheDocument();
+  expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Runs', 'Setup']);
+  expect(await screen.findByText(/got a correct description 15 points more often than the control group \(6 to 24 points\)/)).toBeInTheDocument();
+  expect(screen.getByText('46%')).toBeInTheDocument();
+  const latest = await screen.findByRole('region', { name: 'Latest real run' });
+  expect(within(latest).getByText(/290 CEAP acts, 28 No action fits, 33 Control group, 351 in all/)).toBeInTheDocument();
+  expect(within(latest).getByText(/270 Done, 20 Over today/)).toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText('Window'), '7');
+  expect(screen.getByLabelText('Window')).toHaveValue('7');
+  await expectNoSeriousIssues(container);
+});
+
+test('too few outcomes explain the wait instead of 0%', async () => {
+  server.use(http.get(`${API}/programs/:id/readout`, () => HttpResponse.json({ ...buildDemoReadout('catalog-fill'), status: 'insufficient_data', lift: null, arms: { treated: { outcomes: 0, successes: 0, rate: 0 }, holdout: { outcomes: 0, successes: 0, rate: 0 } } })));
+  renderApp('/programs/catalog-fill');
+  expect(await screen.findByText(/Outcomes arrive after each run/)).toBeInTheDocument();
+  expect(screen.queryByText('0%')).not.toBeInTheDocument();
+});
+
+test('a program with no real run says when results come', async () => {
+  renderApp('/programs/fraud-check');
+  expect(await screen.findByText(/No real run yet/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Try a practice run' })).toHaveAttribute('href', '/programs/fraud-check?tab=runs');
+});
+
+test('the runs tab lists runs and asks before a real run', async () => {
+  renderApp('/programs/review-request?tab=runs');
+  expect(await screen.findByRole('tab', { name: 'Model' })).toBeInTheDocument();
+  const table = await screen.findByRole('region', { name: 'Run list' });
+  expect(await within(table).findByText('351 could act, 290 acted on')).toBeInTheDocument();
+  expect(within(table).getByRole('link', { name: 'Real run' })).toHaveAttribute('href', '/runs/r-seed-3');
+  await userEvent.click(screen.getByRole('button', { name: 'Start a real run' }));
+  const dialog = screen.getByRole('dialog', { name: 'Start a real run?' });
+  expect(dialog).toHaveTextContent('waits for an approver');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Start a real run' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Start the real run' }));
+  expect(await screen.findByText('Real run started.')).toBeInTheDocument();
+});
+
+test('a practice run starts from the runs tab', async () => {
+  renderApp('/programs/catalog-fill?tab=runs');
+  await userEvent.click(await screen.findByRole('button', { name: 'Practice run' }));
+  expect(await screen.findByText(/Practice run started/)).toBeInTheDocument();
+  expect(state.runs['r-demo-001'].mode).toBe('dry_run');
+});
+
+test('the setup tab shows saved state first and edits one section', async () => {
+  state.actions['catalog-fill'] = { ask: { channels: { webhook: { enabled: true, reason: '', secretSet: true, url: 'https://hooks.example.com/ask' } }, approvers: [], updatedAt: '2026-12-10T09:00:00Z' } };
+  renderApp('/programs/actions'.replace('actions', 'catalog-fill/actions'));
+  const ask = await screen.findByRole('region', { name: 'Ask connection' });
+  expect(within(ask).getByText(/https:\/\/hooks.example.com\/ask, secret set/)).toBeInTheDocument();
+  expect(within(ask).getByText('On')).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Auto-fill connection' })).toHaveTextContent('Needs no connection');
+  await userEvent.click(within(ask).getByRole('button', { name: 'Edit Ask' }));
+  expect(within(ask).getByLabelText('Webhook address')).toHaveValue('https://hooks.example.com/ask');
+  await userEvent.type(within(ask).getByLabelText('Email sender address'), 'asks@example.com');
+  await userEvent.click(within(ask).getByRole('button', { name: 'Save' }));
+  expect(await within(ask).findByText(/asks@example.com/)).toBeInTheDocument();
+  expect(screen.getByText('Discontinued')).toBeInTheDocument();
+  expect(screen.getByText('No app is on for this program.')).toBeInTheDocument();
+});
+
+test('budgets and the control group save a new version', async () => {
+  renderApp('/programs/catalog-fill?tab=setup');
+  const limits = await screen.findByRole('region', { name: 'Budgets and control group' });
+  expect(within(limits).getByText(/10% of records left alone/)).toBeInTheDocument();
+  await userEvent.click(within(limits).getByRole('button', { name: 'Edit limits' }));
+  const field = within(limits).getByLabelText(/Control group, percent/);
+  await userEvent.clear(field);
+  await userEvent.type(field, '20');
+  await userEvent.click(within(limits).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved as version 2.')).toBeInTheDocument();
+  expect(state.programs['catalog-fill'].specYaml).toMatch(/holdout: 0.2/);
+});
+
+test('apps can be turned on and off for one program', async () => {
+  renderApp('/programs/catalog-fill?tab=setup');
+  const card = await screen.findByRole('region', { name: 'Apps for this program' });
+  await userEvent.selectOptions(await within(card).findByLabelText('Installed app'), 'catalog-fill');
+  await userEvent.click(within(card).getByRole('button', { name: 'Turn on' }));
+  await userEvent.click(await within(card).findByRole('button', { name: 'Turn off Catalog fill' }));
+  expect(await within(card).findByText('No app is on for this program.')).toBeInTheDocument();
+});
+
+test('program list shows goals first', async () => {
+  renderApp('/programs');
+  expect(await screen.findByRole('link', { name: /Every order should get an answer, Review request/ })).toHaveAttribute('href', '/programs/review-request');
+  expect(screen.getByRole('link', { name: 'New program' })).toHaveAttribute('href', '/programs/new');
+});
+
+test('helpers', () => {
+  expect(computeWindow('7', [], '2026-12-11')).toEqual({ from: '2026-12-04', to: '2026-12-11' });
+  expect(computeWindow('real', [], '2026-12-11')).toBeNull();
+  expect(actedOn(undefined)).toBe(0);
+  expect(describeAppChoice([], [])).toBe('No app is installed yet.');
+  expect(describeAppChoice(['a'], ['a'])).toMatch(/Every installed app/);
+  expect(describeAppChoice(['a', 'b'], ['a'])).toBeNull();
+  expect(describeSaved('fix', { fix: { job: 'ceap-dev-taxi-load', enabled: false, reason: 'job_not_allowed' } })[0]).toEqual({ name: 'Rerun job', on: false, detail: 'ceap-dev-taxi-load' });
+  expect(describeSaved('hold', {})).toEqual([]);
+  expect(describeSaved('route', { route: { mode: 'webhook', url: 'https://x', enabled: true, reason: null, secretSet: false } })[0].detail).toBe('https://x');
+  expect(describeSaved('enrich', {})).toEqual([]);
+  expect(initialValues('route', {})).toEqual({ url: '' });
+  expect(initialValues('enrich', {})).toEqual({});
+  expect(applyLimits({ program: 'p', dataset: 'd' }, '', { asks_per_owner_per_day: '5' }).arbitration).toEqual({ budget: { asks_per_owner_per_day: 5 } });
+});

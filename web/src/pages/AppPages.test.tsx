@@ -107,32 +107,6 @@ test('an unknown app shows the error', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('app not found');
 });
 
-test('the program page enables and disables installed apps', async () => {
-  renderApp('/programs/catalog-fill/actions');
-  const card = await screen.findByRole('region', { name: 'Apps for this program' });
-  expect(await within(card).findByText('No app is enabled for catalog-fill.')).toBeInTheDocument();
-  const select = within(card).getByLabelText('Installed app');
-  expect(within(select).queryByRole('option', { name: 'slack-ask' })).toBeNull();
-  await userEvent.selectOptions(select, 'catalog-fill');
-  await userEvent.click(within(card).getByRole('button', { name: 'Enable' }));
-  expect(await within(card).findByRole('button', { name: 'Disable catalog-fill' })).toBeInTheDocument();
-  await userEvent.click(within(card).getByRole('button', { name: 'Disable catalog-fill' }));
-  expect(await within(card).findByText('No app is enabled for catalog-fill.')).toBeInTheDocument();
-});
-
-test('an enable error shows and all-enabled points to the App Store', async () => {
-  const state = createDemoState();
-  state.apps = createAppState(['catalog-fill']);
-  state.apps.enables['catalog-fill'] = [{ appId: 'catalog-fill', enabledBy: 'demo@example.com', enabledAt: 'now' }];
-  server.use(...buildDemoHandlers(API, state));
-  server.use(http.delete(`${API}/programs/:id/apps/:appId`, () => HttpResponse.json({ code: 'not_an_approver', message: 'not an approver', details: [] }, { status: 403 })));
-  renderApp('/programs/catalog-fill/actions');
-  const card = await screen.findByRole('region', { name: 'Apps for this program' });
-  expect(await within(card).findByText(/Every installed app is enabled/)).toBeInTheDocument();
-  await userEvent.click(within(card).getByRole('button', { name: 'Disable catalog-fill' }));
-  expect(await within(card).findByRole('alert')).toHaveTextContent('not an approver');
-});
-
 test('the goal page offers only templates of installed apps', async () => {
   renderApp('/programs/new');
   const select = screen.getByLabelText('Template');
