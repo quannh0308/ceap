@@ -1,0 +1,90 @@
+# Implementation Plan: A GUI people understand
+
+## Overview
+
+Backend facts first, then the design system, then the shell, then pages in
+the order a person meets them. Each task is one commit with its tests and
+keeps `make check` green.
+
+## Tasks
+
+- [ ] 1. Backend facts the pages need
+  - [ ] 1.1 Find and fix why the catalog-fill-full readout has no outcomes;
+    record the cause in the commit message
+  - [ ] 1.2 Add `DatasetSummary.updatedAt`
+  - [ ] 1.3 Add the funnel remainder to `Preview` so the funnel adds up
+  - [ ] 1.4 Add `GET /programs/{id}/actions` without secret values
+  - [ ] 1.5 Regenerate the web API types; Go tests for each change
+  - _Requirements: 9.1, 9.2, 9.3, 9.4_
+
+- [ ] 2. Material 3 design system
+  - [ ] 2.1 Replace `tokens.css` with M3 color roles (light and dark),
+    type scale, elevation, shape and motion tokens
+  - [ ] 2.2 Add `web/src/ui/` components: Button, Card, Chip, Tabs, Dialog,
+    Snackbar, DataTable, Skeleton, EmptyState, ErrorState, IdText,
+    RelativeTime
+  - [ ] 2.3 Add `words.ts`, `format.ts` and `sentences.ts` with property tests
+  - _Requirements: 2.1, 2.3, 2.4, 8.1, 8.2, 8.4, 8.5, 8.6_
+
+- [ ] 3. App shell and navigation
+  - [ ] 3.1 Navigation rail and bottom bar with Home, Data, Programs, Apps;
+    top app bar with Settings
+  - [ ] 3.2 Remove the stage list; add the route redirects
+  - [ ] 3.3 Settings page with Models, Agent access and About
+  - _Requirements: 1.1, 1.2, 1.3, 1.6, 7.2, 7.3_
+
+- [ ] 4. Checkpoint: make check green, no page wider than the viewport
+
+- [ ] 5. Home dashboard
+  - [ ] 5.1 Attention items, program cards with result sentence, next run
+  - [ ] 5.2 First-time empty state
+  - _Requirements: 1.4, 1.5_
+
+- [ ] 6. Program page
+  - [ ] 6.1 `/programs/:id` with Overview (result sentence, result bars,
+    window picker, funnel, waiting state)
+  - [ ] 6.2 Runs tab with the confirm dialog for a real run
+  - [ ] 6.3 Setup tab showing saved state with Edit per section
+  - [ ] 6.4 Model tab
+  - [ ] 6.5 Programs list as cards with goal first
+  - _Requirements: 3.1-3.7_
+
+- [ ] 7. Run page with the funnel and example records
+  - _Requirements: 5.1-5.4_
+
+- [ ] 8. New program flow
+  - [ ] 8.1 Six steps with progress, Back, Next and a saved draft
+  - [ ] 8.2 Dataset picker, goal examples and template cards, plain plan
+  - [ ] 8.3 Practice run, Connect actions and Start with the dialog
+  - _Requirements: 4.1-4.6_
+
+- [ ] 9. Data pages
+  - [ ] 9.1 Data list table, dataset page with Overview and Columns tabs,
+    confirm and edit states, Show more
+  - [ ] 9.2 Upload with formats, size and what happens next
+  - _Requirements: 6.1-6.5_
+
+- [ ] 10. Apps pages in M3 with icons and categories
+  - _Requirements: 7.1_
+
+- [ ] 11. Checkpoint: make check green
+
+- [ ] 12. Demo, guide and accessibility
+  - [ ] 12.1 Update demo handlers and the Playwright walk at 1280 and 390 px
+  - [ ] 12.2 axe checks in vitest and Playwright with no serious issue
+  - [ ] 12.3 New screenshots and `docs/06-gui-guide.md`
+  - _Requirements: 8.3, 8.4, 10.1, 10.2, 10.3_
+
+- [ ] 13. Final checkpoint
+  - [ ] 13.1 `make check` green with web coverage at or above 80%
+  - [ ] 13.2 Deploy the changed stacks to dev
+  - [ ] 13.3 Repeat the `ux-review.md` walk on the deployed site and fix
+    what still fails
+  - [ ] 13.4 Self-review against `code-standards.md`
+  - _Requirements: 10.1-10.3_
+
+## Notes
+
+- Depends on milestones 13-17 and on the sign-in fix of 2026-12-11.
+- No UI framework is added; the components are ours, styled with the M3
+  tokens.
