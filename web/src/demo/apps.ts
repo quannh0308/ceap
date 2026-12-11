@@ -70,11 +70,11 @@ export function findTemplateApp(state: AppState, template: string): string | und
   return state.catalog.find((a) => a.provides.templates.includes(template))?.id;
 }
 
-function error(status: number, code: string, message: string) {
+function buildError(status: number, code: string, message: string) {
   return HttpResponse.json({ code, message, details: [] }, { status });
 }
 
-function withInstall(state: AppState, app: AppDetail): AppDetail {
+function attachInstall(state: AppState, app: AppDetail): AppDetail {
   const installed = state.installs[app.id];
   return installed ? { ...app, installed } : { ...app, installed: undefined };
 }
@@ -93,27 +93,27 @@ function uninstall(state: AppState, id: string) {
 function buildCatalogHandlers(base: string, state: AppState): HttpHandler[] {
   const find = (id: unknown) => state.catalog.find((a) => a.id === String(id));
   return [
-    http.get(`${base}/apps`, () => HttpResponse.json({ items: state.catalog.map((a) => summarize(withInstall(state, a))) })),
+    http.get(`${base}/apps`, () => HttpResponse.json({ items: state.catalog.map((a) => summarize(attachInstall(state, a))) })),
     http.get(`${base}/apps/:id`, ({ params }) => {
       const app = find(params.id);
-      return app ? HttpResponse.json(withInstall(state, app)) : error(404, 'not_found', 'app not found');
+      return app ? HttpResponse.json(attachInstall(state, app)) : buildError(404, 'not_found', 'app not found');
     }),
     http.post(`${base}/apps/:id/install`, ({ params }) => {
       const app = find(params.id);
-      if (!app) return error(404, 'not_found', 'app not found');
-      if (state.installs[app.id]) return error(409, 'app_installed', 'app is already installed');
+      if (!app) return buildError(404, 'not_found', 'app not found');
+      if (state.installs[app.id]) return buildError(409, 'app_installed', 'app is already installed');
       state.installs[app.id] = buildInstall(app);
       const signingKey = app.runtime === 'external' ? { signingKey: 'demo-signing-key' } : {};
       return HttpResponse.json({ ...state.installs[app.id], ...signingKey });
     }),
     http.delete(`${base}/apps/:id/install`, ({ params }) => {
-      if (!state.installs[String(params.id)]) return error(404, 'not_found', 'app is not installed');
+      if (!state.installs[String(params.id)]) return buildError(404, 'not_found', 'app is not installed');
       uninstall(state, String(params.id));
       return new HttpResponse(null, { status: 204 });
     }),
     http.put(`${base}/apps/:id/config`, async ({ params, request }) => {
       const install = state.installs[String(params.id)];
-      if (!install) return error(404, 'not_found', 'app is not installed');
+      if (!install) return buildError(404, 'not_found', 'app is not installed');
       const body = (await request.json()) as { values?: Record<string, string>; secrets?: Record<string, string> };
       const secretsSet = [...new Set([...(install.secretsSet ?? []), ...Object.keys(body.secrets ?? {})])].sort();
       state.installs[install.appId] = { ...install, config: body.values ?? {}, secretsSet };
@@ -128,7 +128,7 @@ function buildEnableHandlers(base: string, state: AppState): HttpHandler[] {
     http.put(`${base}/programs/:id/apps/:appId`, ({ params }) => {
       const program = String(params.id);
       const appId = String(params.appId);
-      if (!state.installs[appId]) return error(400, 'app_not_installed', 'install the app in this stage before you enable it');
+      if (!state.installs[appId]) return buildError(400, 'app_not_installed', 'install the app in this stage before you enable it');
       const rest = (state.enables[program] ?? []).filter((e) => e.appId !== appId);
       state.enables[program] = [...rest, { appId, enabledBy: 'demo@example.com', enabledAt: '2026-12-10T09:10:00Z' }];
       return new HttpResponse(null, { status: 204 });
@@ -137,7 +137,7 @@ function buildEnableHandlers(base: string, state: AppState): HttpHandler[] {
       const program = String(params.id);
       const before = state.enables[program] ?? [];
       state.enables[program] = before.filter((e) => e.appId !== String(params.appId));
-      if (before.length === state.enables[program].length) return error(404, 'not_found', 'app is not enabled for the program');
+      if (before.length === state.enables[program].length) return buildError(404, 'not_found', 'app is not enabled for the program');
       return new HttpResponse(null, { status: 204 });
     }),
   ];
