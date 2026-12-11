@@ -24,12 +24,16 @@ Add the connector contract and trigger, the schedule and lock, then ship
   - [x] 4.1 Add the app with its manifest, handler and tests
   - _Requirements: 3.1, 3.2_
 
-- [ ] 5. Final checkpoint
-  - [ ] 5.1 `make check` green with coverage at or above 80%
-  - [ ] 5.2 Smoke test on dev
-  - [ ] 5.3 Self-review against `code-standards.md`
+- [x] 5. Final checkpoint
+  - [x] 5.1 `make check` green with coverage at or above 80%
+  - [x] 5.2 Smoke test on dev (`make smoke STAGE=dev SCENARIO=connector`)
+  - [x] 5.3 Self-review against `code-standards.md`
   - _Requirements: 4.2, 4.3_
 
 ## Notes
 
 - Depends on milestone 15 for the app stack and the signed transport.
+- The smoke test installs `csv-url-connector` if needed, pulls
+  `fixtures/online_retail.csv` from the repo's public raw URL (override with
+  `CEAP_SMOKE_CSV_URL`), checks a missing file gives a `FAILED` version with
+  the reason, then disables the connector and uninstalls what it installed.
