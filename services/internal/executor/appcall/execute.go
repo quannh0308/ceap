@@ -16,6 +16,7 @@ const (
 	ReasonAppFailed     = "app_failed"
 	ReasonBadReply      = "app_reply_invalid"
 	ReasonNoAnswer      = "app_no_answer"
+	askKind             = "ask"
 )
 
 type ActionStore interface {
@@ -42,6 +43,7 @@ type Deps struct {
 	Invoker  app.Invoker
 	Events   Publisher
 	Stage    string
+	Links    func(a store.Action) (answerURL, optOutURL string, err error)
 	Sleep    func(ctx context.Context, d time.Duration) error
 	Now      func() time.Time
 }
@@ -140,8 +142,7 @@ func executeAction(ctx context.Context, deps Deps, d app.Dispatcher, reason stri
 	next.Attempts = a.Attempts + 1
 	next.Status, next.Reason = store.StatusFailed, reason
 	if reason == "" {
-		reply, err := app.DispatchAction(ctx, d, buildRequest(a, call))
-		next.Status, next.Reason = settleReply(reply, err)
+		next.Status, next.Reason = dispatchOne(ctx, deps, d, a, call)
 	}
 	moved, err := deps.Actions.MoveAction(ctx, &next, store.StatusAllowed)
 	if err != nil {
@@ -155,6 +156,18 @@ func executeAction(ctx context.Context, deps Deps, d app.Dispatcher, reason stri
 		Status: next.Status, Delivered: next.Status == store.StatusExecuted, Reason: next.Reason,
 	}
 	return next.Status, deps.Events.Publish(ctx, EventActionExecuted, detail)
+}
+
+func dispatchOne(ctx context.Context, deps Deps, d app.Dispatcher, a store.Action, call Call) (status, reason string) {
+	req := buildRequest(a, call)
+	if deps.Links != nil && a.Kind == askKind {
+		answer, optOut, err := deps.Links(a)
+		if err != nil {
+			return store.StatusFailed, ReasonAppFailed
+		}
+		req.Gap["answerUrl"], req.Gap["optOutUrl"] = answer, optOut
+	}
+	return settleReply(app.DispatchAction(ctx, d, req))
 }
 
 func buildRequest(a store.Action, call Call) app.ChannelRequest {

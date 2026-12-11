@@ -33,8 +33,8 @@ two first-party apps. Each task is one commit with its tests.
   - [x] 5.2 Tests for https only and the one-time key display
   - _Requirements: 4.1, 4.2_
 
-- [ ] 6. Ship `slack-ask` and `github-route`
-  - [ ] 6.1 Add both apps with manifests, handlers and tests
+- [x] 6. Ship `slack-ask` and `github-route`
+  - [x] 6.1 Add both apps with manifests, handlers and tests
   - _Requirements: 5.1, 5.2_
 
 - [ ] 7. Final checkpoint

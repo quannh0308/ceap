@@ -1,0 +1,18 @@
+app: github-route
+version: 1.0.0
+publisher: ceap
+summary: Route a gap to one GitHub issue per action in a configured repository.
+contract: 1
+provides:
+  channels:
+    - kind: route
+      name: issue
+      runtime: lambda
+      handler: handler.zip
+config:
+  - key: token
+    secret: true
+  - key: repo
+permissions:
+  - secrets: own
+  - network: [api.github.com]

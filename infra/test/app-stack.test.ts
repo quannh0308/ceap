@@ -110,3 +110,7 @@ describe('the control stack', () => {
     });
   });
 });
+
+test('the repository ships slack-ask and github-route as Lambda apps', () => {
+  expect(listLambdaApps()).toEqual([{ id: 'github-route', hosts: ['api.github.com'] }, { id: 'slack-ask', hosts: ['slack.com'] }]);
+});

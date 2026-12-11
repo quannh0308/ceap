@@ -91,10 +91,20 @@ is left for a later milestone.
 
 ### First-party apps
 
-`apps/slack-ask/` (Go handler, bot token, `chat.postMessage`, Slack
-interaction answers forwarded to `POST /results`) and `apps/github-route/`
-(Go handler, `POST /repos/{owner}/{repo}/issues`, label `ceap:<actionId>`
-for idempotency).
+`apps/slack-ask/` and `apps/github-route/` hold the manifests. Their Go
+handlers live in the services module, `cmd/app-slack-ask` and
+`cmd/app-github-route`, on top of `internal/appkit` (signature check,
+egress allow list, replies); `make build-lambdas` zips them to
+`services/build/apps/<id>/handler.zip`.
+
+- `slack-ask` posts `chat.postMessage` with the bot token from
+  `ceap/<stage>/app/slack-ask/bot_token` to `config.channel` or
+  `config.default_channel`. For an `ask` action the executor adds the
+  signed `answerUrl` to the gap, and the message carries it as an Answer
+  button, so the answer comes back through `POST /results`.
+- `github-route` reads `ceap/<stage>/app/github-route/token`, looks for an
+  issue labelled `ceap:<actionId>` in `config.repo` and creates one only
+  when none exists.
 
 ## Data Models
 

@@ -27,12 +27,9 @@ func TestLoadCatalogReadsTheCommittedApps(t *testing.T) {
 	}
 	var ids []string
 	for _, e := range c.Apps() {
-		ids = append(ids, e.Manifest.App)
-		if e.Manifest.Runtime() != RuntimeDeclarative {
-			t.Fatalf("%s is not declarative", e.Manifest.App)
-		}
+		ids = append(ids, e.Manifest.App+":"+e.Manifest.Runtime())
 	}
-	if strings.Join(ids, ",") != "catalog-fill,data-fix,fraud-check,review-request" {
+	if strings.Join(ids, ",") != "catalog-fill:declarative,data-fix:declarative,fraud-check:declarative,github-route:lambda,review-request:declarative,slack-ask:lambda" {
 		t.Fatalf("apps = %v", ids)
 	}
 	raw, err := fs.ReadFile(c.TemplateFS(), "review-request/templates/email-subject.txt")

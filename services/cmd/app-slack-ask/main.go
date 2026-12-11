@@ -1,0 +1,32 @@
+package main
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"os"
+	"time"
+
+	"github.com/aws/aws-lambda-go/lambda"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+
+	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/appkit"
+	"github.com/quannh0308/ceap/services/internal/appkit/slackask"
+	"github.com/quannh0308/ceap/services/internal/executor/ask"
+)
+
+func main() {
+	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
+	if err != nil {
+		log.Fatalf("start slack-ask: %v", err)
+	}
+	secrets := &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)}
+	client := &http.Client{Timeout: 20 * time.Second, Transport: appkit.AllowHosts(http.DefaultTransport, appkit.ParseHosts(os.Getenv("CEAP_ALLOWED_HOSTS")))}
+	deps := slackask.Deps{HTTP: client, Secrets: secrets, Stage: os.Getenv("CEAP_STAGE"), APIURL: slackask.DefaultAPIURL}
+	h := appkit.Handler{Secrets: secrets, Stage: deps.Stage, AppID: slackask.AppID, Act: func(ctx context.Context, req app.ChannelRequest) (app.ChannelReply, error) {
+		return slackask.PostAsk(ctx, deps, req)
+	}}
+	lambda.Start(h.HandleEvent)
+}
