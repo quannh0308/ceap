@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
+import { preferRealIds } from '../lib/testData';
 import { computeProgress, findNextStep, type NextStep, type StageProgress } from '../lib/progress';
 
 export interface Progress {
@@ -25,6 +26,7 @@ export function useProgress(healthy: boolean): Progress {
   const input = { healthy, datasetIds, confirmedDatasetIds, programIds, runs: runs.flatMap((q) => q.data?.items ?? []) };
   const stages = computeProgress(input);
   const loading = datasets.isPending || programs.isPending || [...details, ...runs].some((q) => q.isPending);
-  const unconfirmed = datasetIds.filter((id) => !confirmedDatasetIds.includes(id));
-  return { loading, stages, next: findNextStep(stages, unconfirmed.at(-1) ?? datasetIds.at(-1), programIds[0]) };
+  const unconfirmed = preferRealIds(datasetIds.filter((id) => !confirmedDatasetIds.includes(id)));
+  const datasetId = unconfirmed.at(-1) ?? preferRealIds(datasetIds).at(-1);
+  return { loading, stages, next: findNextStep(stages, datasetId, preferRealIds(programIds)[0]) };
 }

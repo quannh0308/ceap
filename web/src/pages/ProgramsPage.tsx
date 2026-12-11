@@ -1,10 +1,13 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { parse } from 'yaml';
 import { Link } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
 import { StatusPill } from '../components/StatusPill';
+import { TestDataToggle } from '../components/TestDataToggle';
+import { filterTestData } from '../lib/testData';
 import { describeGoal, type GoalSpec } from '../lib/goal';
 
 function useGoals(ids: string[]): Record<string, string> {
@@ -49,6 +52,9 @@ function ProgramTable({ items }: { items: ProgramSummary[] }) {
 export function ProgramsPage() {
   const api = useApi();
   const list = useQuery({ queryKey: ['programs'], queryFn: async () => readData(await api.GET('/programs')) });
+  const [showTestData, setShowTestData] = useState(false);
+  const all = list.data?.items ?? [];
+  const items = filterTestData(all, showTestData);
   return (
     <section>
       <h1>Stage 4: Set a goal</h1>
@@ -59,10 +65,11 @@ export function ProgramsPage() {
       </p>
       <div className="toolbar">
         <Link className="button" to="/programs/new">Set a goal</Link>
+        <TestDataToggle checked={showTestData} onChange={setShowTestData} hidden={all.length - items.length} />
       </div>
       {list.isError && <p role="alert">{list.error.message}</p>}
       {list.isPending && <p className="loading">Loading programs…</p>}
-      {list.data && <ProgramTable items={list.data.items} />}
+      {list.data && <ProgramTable items={items} />}
     </section>
   );
 }
