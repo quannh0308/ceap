@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const PAGES = ['/', '/data', '/data/online_retail', '/data/online_retail?tab=columns', '/data/new', '/programs', '/programs/catalog-fill', '/programs/catalog-fill?tab=runs', '/programs/catalog-fill?tab=setup', '/programs/new', '/apps', '/apps/slack-ask', '/settings/models', '/settings/agents', '/settings/about'];
+const PAGES = ['/', '/data', '/data/online_retail', '/data/online_retail_full', '/data/online_retail?tab=columns', '/data/new', '/programs', '/programs/catalog-fill', '/programs/catalog-fill?tab=runs', '/programs/catalog-fill?tab=setup', '/programs/new', '/apps', '/apps/slack-ask', '/settings/models', '/settings/agents', '/settings/about'];
 const WIDTHS = [320, 390, 840, 1280];
 const SCHEMES = ['light', 'dark'] as const;
 

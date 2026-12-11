@@ -26,7 +26,7 @@ test('the flow walks from data to the first real run without typing an id', asyn
   const { container } = renderApp('/programs/new');
   expect(screen.getByRole('progressbar', { name: 'Step 1 of 6' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
-  await userEvent.click(await screen.findByRole('button', { name: /Online retail/ }));
+  await userEvent.click(await screen.findByRole('button', { name: /Online retail(?! full)/ }));
   await expectNoSeriousIssues(container);
   await next();
   await userEvent.click(screen.getByRole('button', { name: 'Every product should have a description' }));

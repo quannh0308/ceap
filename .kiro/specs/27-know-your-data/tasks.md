@@ -18,7 +18,7 @@ then fit and the GUI. Each task is one commit with its tests.
   - [x] 2.1 Profile job: histogram buckets and rows per day
   - [x] 2.2 Proposer: summary sentence; stored with the schema
   - [x] 2.3 "What this data is" card and column charts
-  - [ ] 2.4 Move the charts to Apache ECharts (`ui/Chart.tsx`, M3 theme,
+  - [x] 2.4 Move the charts to Apache ECharts (`ui/Chart.tsx`, M3 theme,
     lazy-loaded) with text fallbacks (Requirement 1.6)
   - [ ] 2.5 "About this data" story from the proposer, numbers from the
     findings, confirmed with the schema (Requirement 1.5)

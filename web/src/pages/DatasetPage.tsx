@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { useDatasets } from '../api/queries';
@@ -6,7 +7,6 @@ import { readData } from '../api/result';
 import { count } from '../lib/format';
 import { label, readableName } from '../lib/words';
 import { Chip, StatusChip } from '../ui/Chip';
-import { ColumnChart } from '../ui/ColumnChart';
 import { Icon } from '../ui/Icon';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { TabPanel, Tabs, useTab } from '../ui/Tabs';
@@ -42,16 +42,7 @@ function WhatItIs({ dataset }: { dataset: Dataset }) {
   );
 }
 
-function ColumnCharts({ columns }: { columns: ColumnProfile[] }) {
-  if (columns.length === 0) return null;
-  return (
-    <Card title="Each column at a glance">
-      <div className="column-chart-grid">
-        {columns.map((c) => <ColumnChart key={c.name} column={c} />)}
-      </div>
-    </Card>
-  );
-}
+const DatasetCharts = lazy(() => import('./DatasetCharts'));
 
 function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
   return (
@@ -64,7 +55,7 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
         </Banner>
       ))}
       <WhatItIs dataset={dataset} />
-      <ColumnCharts columns={columns} />
+      {columns.length > 0 && <Suspense fallback={<Skeleton label="Loading charts" />}><DatasetCharts columns={columns} /></Suspense>}
       <Card title="Sample values">
         <ul className="plain-list" aria-label="Sample values">
           {columns.map((c) => <li key={c.name}><strong>{c.name}</strong>: {exampleValue(c, dataset.schema.piiColumns.includes(c.name)) || 'empty'} <span className="muted">({count(c.distinctCount)} different values)</span></li>)}

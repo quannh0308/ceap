@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { count, dateTime, day, formatCell, money, percent, points, relative, shortId } from './format';
+import { compact, count, dateTime, day, formatCell, money, percent, points, relative, shortId } from './format';
 
 test('count adds thousands separators and parses back', () => {
   expect(count(1067371)).toBe('1,067,371');
@@ -38,4 +38,10 @@ test('dates, ids and cells', () => {
   expect(formatCell(16254)).toBe('16,254');
   expect(formatCell(null)).toBe('');
   expect(formatCell('x')).toBe('x');
+});
+
+test('compact shortens big numbers for axis labels', () => {
+  expect(compact(950)).toBe('950');
+  expect(compact(10_197)).toBe('10.2K');
+  expect(compact(1_067_371)).toBe('1.1M');
 });
