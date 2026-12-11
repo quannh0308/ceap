@@ -144,8 +144,18 @@ export function buildCompletenessOption(columns: ColumnProfile[], colors: ChartC
 
 type HealthFinding = Pick<components['schemas']['Finding'], 'checkId' | 'column' | 'kind' | 'failing'> & { fit?: { label: string } | null };
 
+const FINDING_NAMES: Record<string, (column: string) => string> = {
+  not_empty: (c) => `no ${c}`,
+  non_negative: (c) => `negative ${c}`,
+  pattern: (c) => `odd ${c}`,
+  unique_key: (c) => `repeated ${c}`,
+  volume: () => 'unusual days',
+  fresh: (c) => `stale ${c}`,
+};
+
 export function nameFinding(f: HealthFinding): string {
-  return `${f.column} · ${f.kind.replace(/_/g, ' ')}`;
+  const column = f.column.replace(/_id$/, '').replace(/_/g, ' ');
+  return (FINDING_NAMES[f.kind] ?? ((c: string) => `${f.kind.replace(/_/g, ' ')} ${c}`))(column);
 }
 
 export function buildHealthOption(findings: HealthFinding[], colors: ChartColors): ChartOption {

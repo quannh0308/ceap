@@ -28,6 +28,11 @@ export function describeTrend(f: Finding): string {
   return 'same as before';
 }
 
+export function describeShare(share: number): string {
+  if (share > 0 && share < 0.001) return 'Under 0.1% of all rows';
+  return `${percent(share)} of all rows`;
+}
+
 export function AboutThisData({ story }: { story: Insights['story'] }) {
   return (
     <Card title="About this data">
@@ -62,7 +67,7 @@ function HealthRow({ datasetId, finding }: { datasetId: string; finding: Finding
   return (
     <li className="health-row">
       <p className="health-sentence">{finding.sentence ?? finding.explain}</p>
-      <p className="muted">{count(finding.failing)} rows, {percent(finding.share)} of all{trend && `, ${trend}`}</p>
+      <p className="muted">{describeShare(finding.share)}{trend && `, ${trend}`}</p>
       <div className="chip-row">
         <Chip>{SOURCES[finding.source] ?? finding.source}</Chip>
         {finding.fit && <Chip tone={FIT_TONES[finding.fit.kind] ?? 'primary'}>{finding.fit.label}</Chip>}
