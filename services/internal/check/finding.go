@@ -53,11 +53,11 @@ func ExplainFinding(f Finding) string {
 	case "not_empty":
 		text = fmt.Sprintf("%s rows have no %s.", rows, humanName(col))
 	case "unique_key":
-		text = fmt.Sprintf("%s rows share a %s with another row, but the key is meant to be unique.", rows, humanName(col))
+		text = fmt.Sprintf("%s rows share their %s with another row, though it is meant to be unique.", rows, humanName(col))
 	case "non_negative":
 		text = fmt.Sprintf("%s rows have a negative %s.", rows, humanName(col))
 	case "pattern":
-		text = fmt.Sprintf("%s rows have a %s that does not look like the others.", rows, humanName(col))
+		text = fmt.Sprintf("In %s rows, the %s is shaped unlike the other values.", rows, humanName(col))
 	case "fresh":
 		text = fmt.Sprintf("The newest %s did not move forward since the previous version.", humanName(col))
 	case "volume":
