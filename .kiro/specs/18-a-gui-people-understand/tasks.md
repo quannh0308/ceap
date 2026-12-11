@@ -84,7 +84,7 @@ keeps `make check` green.
   - [x] 13.4 Self-review against `code-standards.md`
   - _Requirements: 10.1-10.3_
 
-- [ ] 14. Polish after the design review
+- [x] 14. Polish after the design review
   - [x] 14.1 Run funnel second bar: a heading line ("Of the N CEAP acted on")
     and one colour role per segment
   - [x] 14.2 Programs that have not run: "Not run yet" and a "Start a
@@ -96,7 +96,7 @@ keeps `make check` green.
     made from ids
   - [x] 14.6 Navigation rail reaches the bottom of long pages
   - [x] 14.7 README status line
-  - [ ] 14.8 `make check` green, new screenshots, deploy to dev, bundle check
+  - [x] 14.8 `make check` green, new screenshots, deploy to dev, bundle check
   - _Requirements: 5.3, 8.1, 8.2, 10.1_
 
 ## Notes
