@@ -79,6 +79,7 @@ pre {
 /* Shell */
 .shell {
   min-height: 100vh;
+  background: linear-gradient(to right, var(--md-sys-color-surface-container-low) var(--rail-width), transparent var(--rail-width));
 }
 
 .top-bar {
@@ -176,6 +177,10 @@ pre {
 }
 
 @media (max-width: 839px) {
+  .shell {
+    background: none;
+  }
+
   .nav-rail {
     top: auto;
     width: 100%;

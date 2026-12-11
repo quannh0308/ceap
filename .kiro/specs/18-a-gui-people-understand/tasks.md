@@ -94,8 +94,8 @@ keeps `make check` green.
     question (Ask), "--" when absent
   - [x] 14.5 Words: "control group" in app summaries, acronym casing in names
     made from ids
-  - [ ] 14.6 Navigation rail reaches the bottom of long pages
-  - [ ] 14.7 README status line
+  - [x] 14.6 Navigation rail reaches the bottom of long pages
+  - [x] 14.7 README status line
   - [ ] 14.8 `make check` green, new screenshots, deploy to dev, bundle check
   - _Requirements: 5.3, 8.1, 8.2, 10.1_
 
