@@ -187,6 +187,13 @@ approval token that you create in the GUI under **Settings > Agent access**.
   CloudWatch logs. Nothing bills by the hour.
 - **Per run:** cents on the sample data. Glue, Athena and SageMaker bill per
   use. Check the current prices for your region.
+- **Know your data:** every new dataset version runs two Glue jobs after
+  profiling: `ceap-<stage>-checks` (built-in checks and the fill share of
+  empty columns) and `ceap-<stage>-anomaly` (the learned scan). On the
+  1,067,371-row Online Retail II file they cost about $0.02 (183 DPU-seconds) and $0.04
+  a run. The anomaly job skips versions above `anomalyRowCap` rows, so a
+  very large file cannot run up its cost; turn `anomaly-watch` off in the
+  App Store to stop it altogether.
 - **Guard:** the stage's `monthlyBudgetUsd` creates an AWS Budgets alarm that
   emails `alarmEmail`.
 

@@ -28,6 +28,15 @@ lifecycle, whether or not it has its own row.
 | **Budget** | a daily cap that the arbiter enforces | scope (program or shared), key, cap, used | asks per owner per day: 20, used 7 |
 | **Executor config** | how one action kind reaches the outside world for one program | kind, target, secret reference, status (`ok`, `failing`) | `ask` by webhook, status `ok` |
 
+### Know: what the data is and what is wrong with it
+
+| Entity | What it is | Key fields | Example (invented) |
+|---|---|---|---|
+| **Story** | what one row is, what the data is good for, and what it needs; the language model words it, the counts come from the findings | about, good for, needs, source (`llm`, `rules`) | "Each row is one product line of an invoice" |
+| **Check** | a named rule over one dataset; built in, proposed by the language model, or learned | id (`<kind>:<column>`), kind, column, rule, source (`built_in`, `proposed`, `learned`), status | `not_empty:description`, built in |
+| **Finding** | the result of one check on one dataset version | check, failing rows, share, up to 5 masked examples, previous count, fillable share, fit | 4,382 rows have no description, 92% fillable |
+| **Fit** | the cheapest action kind that can close a finding, with a reason; computed when read | kind, label, reason, template, goal | Auto-fill with `catalog-fill` |
+
 ### Run: one pass of the flow
 
 | Entity | What it is | Key fields | Example (invented) |
@@ -57,6 +66,8 @@ lifecycle, whether or not it has its own row.
 | Action | `chosen` -> `held_out` or `queued` -> `executed` -> `result_captured`, or `failed` | arbiter, executor, result API |
 | Executor config | `unchecked` -> `ok` or `failing` | a test call when saved, and every failure |
 | Model version | `candidate` -> `champion` -> `retired` | the training workflow, by the promotion rule |
+| Check (proposed) | `proposed` -> `accepted`, `edited` or `rejected` | the language model proposes; a person decides |
+| Finding | written -> replaced on the next run of its check -> read with the previous version's count | the checks and anomaly jobs; a rerun gives the same items |
 
 A **preview** run stops after `arbitrated`. Nothing executes and no budget is
 used.
@@ -77,6 +88,9 @@ Every stored entity has one home. Iceberg tables live in namespace `ceap`.
 | DynamoDB | Run and its Approval | `PROGRAM#<id>` / `RUN#<runId>` |
 | DynamoDB | Action, with the losing proposals in `alternatives` | `RUN#<runId>` / `ACTION#<actionId>` |
 | DynamoDB | Model version record | `MODEL#<name>` / `VERSION#<n>` |
+| DynamoDB | Story, with the schema | on the Dataset record |
+| DynamoDB | Check (proposed and accepted) | `CHECK#<dataset>` / `<checkId>` |
+| DynamoDB | Finding | `FINDING#<dataset>#<version>` / `<checkId>` |
 | Iceberg | Gap | `gaps` (run, subject, gap type) |
 | Iceberg | Action, copied for analytics | `actions` |
 | Iceberg | Result | `results`, written by Firehose |
@@ -94,12 +108,19 @@ Every stored entity has one home. Iceberg tables live in namespace `ceap`.
 - **Readout** is computed from `outcomes` by an Athena query when it is asked
   for, and cached for 1 hour.
 - **Subject** is a key value inside the dataset, not a row of its own.
+- **Fit** is computed from a Finding and the installed apps each time the
+  dataset is read, so installing a template changes it at once. The
+  "what it needs" points of the Story are built the same way.
 
 ## 4. Relationships
 
 ```mermaid
 erDiagram
   DATASET ||--o{ COLUMN_PROFILE : has
+  DATASET ||--o| STORY : described_by
+  DATASET ||--o{ CHECK : checked_by
+  CHECK ||--o{ FINDING : finds
+  FINDING ||--o| FIT : proposes
   PROGRAM }o--|| DATASET : reads
   PROGRAM ||--|{ ACTION_OPTION : allows
   PROGRAM ||--o{ BUDGET : uses
@@ -126,3 +147,6 @@ erDiagram
   the exact spec that produced it.
 - A Model version becomes champion only by beating the current champion, or
   the rule, at the same budget.
+- A Finding's examples never show a personal-data value.
+- A proposed Check runs only after a person accepts it, and only if its rule
+  reads this dataset's columns and nothing else.

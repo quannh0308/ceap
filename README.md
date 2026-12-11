@@ -50,6 +50,15 @@ Every gap goes through the same seven steps.
 | Hold | hold a risky payment until it is confirmed |
 | Route | open an issue for the table owner |
 
+**Know your data.** Before any program, CEAP looks at every new dataset
+version: it writes a short story of what the data is, charts every column,
+runs built-in checks and a learned scan for unusual rows, and proposes the
+cheapest fix for each finding. For an empty column it measures how many
+hidden values other rows fill right, so "CEAP can fill about 86% of
+these" is a measurement, not a guess. Two apps installed by default,
+`data-insights` and `anomaly-watch`, do this; "Fix it with a program" turns
+a finding into a draft program.
+
 A new use case needs a YAML spec and a SQL file, and no new code:
 
 ```yaml

@@ -77,6 +77,39 @@ The examples are invented, to show how the entities relate.
   Raw files stay out of git, which respects the NC-SA licenses. Kaggle needs a
   free account token on your machine, never in the repo.
 
+### Know your data
+
+Every new dataset version runs one loop before any program exists:
+
+```mermaid
+flowchart LR
+  V[new version] --> P[profile job<br/>histograms, rows per day]
+  P --> L[proposer<br/>story, roles]
+  L --> C[checks job<br/>built-in checks,<br/>fill share]
+  C --> A[anomaly job<br/>isolation forest]
+  C --> F[(findings)]
+  A --> F
+  F --> G[dataset page<br/>story, charts,<br/>data health, fit]
+```
+
+- **Two default apps.** `data-insights` adds the built-in checks (empty
+  values, duplicate keys, negative amounts, odd code shapes, freshness, busy
+  days) and the column charts. `anomaly-watch` adds the learned scan. The
+  stage installs both; a person can turn either off in the App Store, and
+  the dataset page then says which cards are gone.
+- **One Glue pass per job.** The checks job counts every check in one
+  aggregate. The anomaly job fits an isolation forest on a sample of up to
+  1 million rows and scores every row; versions above `anomalyRowCap` are
+  skipped with a note.
+- **Fit reuses the chooser's rules.** For an empty value, the checks job
+  hides 5% of the filled rows (at most 10,000, seeded) and fills them from
+  other rows of the same key, the way `lookup_same_key` does. At 80% right
+  or more the fit is Auto-fill; below that it is Ask when the data names a
+  person, else Explain only. On `online_retail_full` the share for
+  `description` is 86%.
+- **An LLM words, code counts.** The story's "what it needs" numbers come
+  from the findings at read time, so they stay true after the next load.
+
 ## 5. Model training
 
 ![Model training](figures/fig4_training.png)

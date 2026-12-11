@@ -34,11 +34,17 @@ Times are targets on the sample data, not measurements.
 | 1 | Deploy | runs `cdk deploy` in her account and creates the admin user | creates the stacks, the lake and an empty program catalog | about 20 min |
 | 2 | Connect data | uploads `orders.csv` in the GUI, or links an S3 prefix | stores it as an Iceberg table and profiles every column with Athena | about 2 min |
 | 3 | Confirm meaning | checks the column table and fixes anything wrong | proposes the entity key (`stock_code`), the time column (`invoice_date`) and the PII columns (`customer_id`), from the profile and 20 masked rows | about 5 min |
+| 3a | First look | reads the dataset page | shows "About this data" (what one row is, what it is good for, the top 3 gaps with counts), the column charts and "Data health": each finding with its fit, for example "CEAP can fill about 86% of these from other rows of the same stock code" | about 2 min after the confirm |
 | 4 | Set a goal | picks the Catalog fill template, or types "every product should have a description" | drafts the YAML program, shown as a form and as YAML side by side | about 5 min |
 | 5 | Preview | reads the dry run | lists the gaps, the chosen action per gap, the budget use and the cost; nothing runs | about 1 min |
 | 6 | Connect actions | verifies her email domain, adds a webhook and names the approvers; budgets and the holdout come from the program spec in stage 4 | checks each executor with a test call and disables any that fail | about 15 min |
 | 7 | Approve | approves the first run | executes the actions within the budgets and logs every one | 1 click |
 | 8 | Results | reads the readout | shows closed gaps, auto-fill accuracy on masked rows, and the lift against the holdout | hours to days |
+
+**First value before any program:** at stage 3a Mia already sees that
+4,382 product lines have no description, that most can be filled from
+other rows, and that the negative quantities are cancellations, not errors.
+"Fix it with a program" opens stage 4 with the Catalog fill template.
 
 **Time to first value:** stage 5, the preview, about 30 minutes after the
 deploy finishes. Mia sees the real size of her gap before anything runs.
