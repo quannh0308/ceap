@@ -59,6 +59,7 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
       '--model_artifact': '{% $artifact %}', '--trees_key': "{% 'models/' & $model & '/' & $string($version) & '/trees.json' %}",
     }))
     .next(readMetrics(scope, props))
+    .next(readScores(scope, props))
     .next(decide);
   return read.next(known);
 }
@@ -167,10 +168,31 @@ function readMetrics(scope: Construct, props: TrainStateProps): tasks.CallAwsSer
   });
 }
 
+function readScores(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  return tasks.CallAwsService.jsonata(scope, 'ReadScores', {
+    service: 's3',
+    action: 'getObject',
+    parameters: { Bucket: props.artifacts.bucketName, Key: "{% $prefix & '/metrics.json' %}" },
+    iamResources: [props.artifacts.arnForObjects('features/*')],
+    assign: { scores: '{% $parse($states.result.Body) %}' },
+  });
+}
+
+const SCORE_FIELDS: [string, string][] = [
+  ['k', 'k'], ['valueAtBudget', 'value_at_budget'], ['championValue', 'champion_value'],
+  ['lift', 'lift'], ['precisionAtK', 'precision_at_k'], ['auc', 'auc'],
+];
+
+function metricsMap(): string {
+  const fields = SCORE_FIELDS.map(([name, key]) => `'${name}': {'N': $string($scores.${key} ? $scores.${key} : 0)}`);
+  return `{'M': {${fields.join(', ')}}}`;
+}
+
 function versionItem(status: string): string {
   return `{'pk': ${MODEL_PK}, 'sk': {'S': 'VERSION#' & $formatNumber($version, '000000')}, 'version': {'N': $string($version)}, `
     + `'program': {'S': $spec.program}, 'status': {'S': '${status}'}, 'artifactUri': {'S': $artifact}, `
-    + "'trainedAt': {'S': $states.context.State.EnteredTime}, 'reason': {'S': $decision.reason}}";
+    + "'trainedAt': {'S': $states.context.State.EnteredTime}, 'reason': {'S': $decision.reason}, "
+    + `'metrics': ${metricsMap()}}`;
 }
 
 function promote(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
