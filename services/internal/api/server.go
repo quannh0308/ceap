@@ -54,6 +54,7 @@ type Deps struct {
 	AppDeployer     AppDeployer
 	NewSigningKey   func() string
 	Approvers       ApproverCheck
+	Connectors      ConnectorDeps
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
@@ -130,7 +131,7 @@ func (s *Server) GetDataset(ctx context.Context, req gen.GetDatasetRequestObject
 		if err != nil {
 			return nil, err
 		}
-		return gen.GetDataset200JSONResponse(convertDataset(d)), nil
+		return s.attachConnectors(ctx, convertDataset(d))
 	}
 	d, columns, err := dataset.ReadDatasetProfile(ctx, s.deps.Datasets, s.deps.Profiles, req.Id)
 	if err != nil {
@@ -139,6 +140,15 @@ func (s *Server) GetDataset(ctx context.Context, req gen.GetDatasetRequestObject
 	out := convertDataset(d)
 	converted := convertColumns(columns)
 	out.Columns = &converted
+	return s.attachConnectors(ctx, out)
+}
+
+func (s *Server) attachConnectors(ctx context.Context, out gen.Dataset) (gen.GetDatasetResponseObject, error) {
+	connectors, err := s.readConnectors(ctx, out.Id)
+	if err != nil {
+		return nil, err
+	}
+	out.Connectors = connectors
 	return gen.GetDataset200JSONResponse(out), nil
 }
 

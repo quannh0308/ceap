@@ -130,6 +130,78 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /apps/{id}/connectors/{datasetId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: datasetId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: enableConnector
+      summary: Enable an installed app's connector for a dataset and create its schedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectorEnable"
+      responses:
+        "200":
+          description: The connector
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connector"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: disableConnector
+      summary: Disable the connector for a dataset and delete its schedule
+      responses:
+        "204":
+          description: The connector is disabled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /apps/{id}/connectors/{datasetId}/runs:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: datasetId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: runConnector
+      summary: Run the connector once now; the upload then goes through the normal ingest
+      responses:
+        "200":
+          description: The connector run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorRun"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /health:
     get:
       operationId: getHealth
@@ -929,6 +1001,45 @@ components:
           $ref: "#/components/schemas/AppProvides"
         installed:
           $ref: "#/components/schemas/AppInstall"
+    ConnectorEnable:
+      type: object
+      required: [config]
+      properties:
+        connector:
+          type: string
+          description: The connector name from the manifest; the first one when empty
+        config:
+          type: object
+          additionalProperties: { type: string }
+    Connector:
+      type: object
+      required: [appId, datasetId, name, schedule, scheduleName, config, enabledBy, enabledAt]
+      properties:
+        appId: { type: string }
+        datasetId: { type: string }
+        name: { type: string }
+        schedule: { type: string }
+        scheduleName: { type: string }
+        config:
+          type: object
+          additionalProperties: { type: string }
+        enabledBy: { type: string }
+        enabledAt: { type: string, format: date-time }
+        lastRun:
+          $ref: "#/components/schemas/ConnectorRun"
+    ConnectorRun:
+      type: object
+      required: [runId, appId, datasetId, version, status, reason, at]
+      properties:
+        runId: { type: string }
+        appId: { type: string }
+        datasetId: { type: string }
+        version:
+          type: integer
+          description: The dataset version the run created; 0 when it could not create one
+        status: { type: string, enum: [uploaded, failed] }
+        reason: { type: string }
+        at: { type: string, format: date-time }
     AppConfigKey:
       type: object
       required: [key, secret]
@@ -1173,6 +1284,11 @@ components:
           type: [string, "null"]
         schema:
           $ref: "#/components/schemas/Schema"
+        connectors:
+          type: array
+          description: The connectors that bring data into this dataset, with their last run
+          items:
+            $ref: "#/components/schemas/Connector"
         columns:
           type: array
           description: Column profiles, present when include is profile

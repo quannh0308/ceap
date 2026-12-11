@@ -17,10 +17,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/dataset"
 )
 
-const (
-	connectorPrefix = "CONNECTOR#"
-	connectorLock   = connectorPrefix + "LOCK"
-)
+const connectorLock = "LOCK"
 
 type Connectors struct {
 	client AppAPI
@@ -50,17 +47,17 @@ func NewConnectors(client AppAPI, table string) *Connectors {
 	return &Connectors{client: client, table: table}
 }
 
-func ConnectorKey(appID string) string { return connectorPrefix + appID }
+func ConnectorKey(datasetID string) string { return "CONNECTOR#" + datasetID }
 
 func (s *Connectors) key(datasetID, sk string) map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{
-		"pk": &types.AttributeValueMemberS{Value: DatasetKey(datasetID)}, "sk": &types.AttributeValueMemberS{Value: sk},
+		"pk": &types.AttributeValueMemberS{Value: ConnectorKey(datasetID)}, "sk": &types.AttributeValueMemberS{Value: sk},
 	}
 }
 
 func (s *Connectors) PutConnector(ctx context.Context, link app.ConnectorLink) error {
 	item, err := attributevalue.MarshalMap(connectorItem{
-		PK: DatasetKey(link.DatasetID), SK: ConnectorKey(link.AppID), AppID: link.AppID, Name: link.Name,
+		PK: ConnectorKey(link.DatasetID), SK: AppKey(link.AppID), AppID: link.AppID, Name: link.Name,
 		Schedule: link.Schedule, ScheduleName: link.ScheduleName, Runtime: link.Target.Runtime, Target: link.Target.Name,
 		Config: link.Config, EnabledBy: link.EnabledBy, EnabledAt: link.EnabledAt.UTC(),
 	})
@@ -74,7 +71,7 @@ func (s *Connectors) PutConnector(ctx context.Context, link app.ConnectorLink) e
 }
 
 func (s *Connectors) GetConnector(ctx context.Context, datasetID, appID string) (app.ConnectorLink, error) {
-	out, err := s.client.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(s.table), Key: s.key(datasetID, ConnectorKey(appID)), ConsistentRead: aws.Bool(true)})
+	out, err := s.client.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(s.table), Key: s.key(datasetID, AppKey(appID)), ConsistentRead: aws.Bool(true)})
 	if err != nil {
 		return app.ConnectorLink{}, fmt.Errorf("get connector %s for %s: %w", appID, datasetID, err)
 	}
@@ -86,11 +83,9 @@ func (s *Connectors) GetConnector(ctx context.Context, datasetID, appID string) 
 
 func (s *Connectors) ListConnectors(ctx context.Context, datasetID string) ([]app.ConnectorLink, error) {
 	out, err := s.client.Query(ctx, &dynamodb.QueryInput{
-		TableName:              aws.String(s.table),
-		KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :prefix)"),
-		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":pk": &types.AttributeValueMemberS{Value: DatasetKey(datasetID)}, ":prefix": &types.AttributeValueMemberS{Value: connectorPrefix},
-		},
+		TableName:                 aws.String(s.table),
+		KeyConditionExpression:    aws.String("pk = :pk"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":pk": &types.AttributeValueMemberS{Value: ConnectorKey(datasetID)}},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list connectors for %s: %w", datasetID, err)
@@ -128,7 +123,7 @@ func decodeConnector(datasetID string, raw map[string]types.AttributeValue) (app
 }
 
 func (s *Connectors) DeleteConnector(ctx context.Context, datasetID, appID string) error {
-	if _, err := s.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.table), Key: s.key(datasetID, ConnectorKey(appID))}); err != nil {
+	if _, err := s.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.table), Key: s.key(datasetID, AppKey(appID))}); err != nil {
 		return fmt.Errorf("delete connector %s for %s: %w", appID, datasetID, err)
 	}
 	return nil
@@ -168,7 +163,7 @@ func (s *Connectors) ReleaseConnectorLock(ctx context.Context, datasetID, runID 
 
 func (s *Connectors) RecordConnectorRun(ctx context.Context, run app.ConnectorRun) error {
 	_, err := s.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
-		TableName: aws.String(s.table), Key: s.key(run.DatasetID, ConnectorKey(run.AppID)),
+		TableName: aws.String(s.table), Key: s.key(run.DatasetID, AppKey(run.AppID)),
 		UpdateExpression:    aws.String("SET lastRunId = :id, lastStatus = :status, lastReason = :reason, lastVersion = :version, lastRunAt = :at"),
 		ConditionExpression: aws.String("attribute_exists(pk)"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{

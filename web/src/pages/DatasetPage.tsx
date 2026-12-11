@@ -59,12 +59,28 @@ function ColumnForm({ id, version, columns, initial }: { id: string; version: nu
   );
 }
 
+type Connector = NonNullable<Dataset['connectors']>[number];
+
+function ConnectorLine({ connector: c }: { connector: Connector }) {
+  const run = c.lastRun;
+  return (
+    <li>
+      {c.appId} ({c.schedule}): {run ? `last run ${run.status} at ${run.at}, version ${run.version}` : 'no run yet'}
+      {run?.status === 'failed' && <span role="alert"> {run.reason}</span>}
+    </li>
+  );
+}
+
 function DatasetSummary({ dataset: d, columns }: { dataset: Dataset; columns?: ColumnProfile[] }) {
   return (
     <>
       <p>
         Version {d.version}: {d.status}, {d.rowCount} rows, schema {d.schema.status}
       </p>
+      {d.reason && <p>Reason: {d.reason}</p>}
+      {d.connectors && d.connectors.length > 0 && (
+        <ul aria-label="Connectors">{d.connectors.map((c) => <ConnectorLine key={c.appId} connector={c} />)}</ul>
+      )}
       {d.status !== 'READY' && <p>The profile shows when the dataset is READY.</p>}
       {d.status === 'READY' && <SchemaProposal schema={d.schema} />}
       {columns && <ColumnForm id={d.id} version={d.version} columns={columns} initial={draftFromSchema(d.schema)} />}

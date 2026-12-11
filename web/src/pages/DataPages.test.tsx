@@ -161,3 +161,21 @@ test('a missing dataset shows the error', async () => {
   renderApp('/datasets/nope');
   expect(await screen.findByRole('alert')).toHaveTextContent('dataset not found');
 });
+
+test('shows the last connector failure on the dataset', async () => {
+  server.use(http.get(`${API}/datasets/online_retail`, () => HttpResponse.json({
+    id: 'online_retail', version: 3, status: 'FAILED', table: 'ceap.ds_online_retail', rowCount: 0, columnCount: 0,
+    reason: 'source returned status 404', schema: { status: 'NONE', entityKey: [], piiColumns: [], meanings: {}, reasons: [], suggestedKey: [] },
+    connectors: [
+      { appId: 'csv-url-connector', datasetId: 'online_retail', name: 'daily', schedule: 'rate(1 day)', scheduleName: 's', config: {}, enabledBy: 'sub', enabledAt: '2026-12-11T06:00:00Z',
+        lastRun: { runId: 'r1', appId: 'csv-url-connector', datasetId: 'online_retail', version: 3, status: 'failed', reason: 'source returned status 404', at: '2026-12-11T06:00:01Z' } },
+      { appId: 'other-connector', datasetId: 'online_retail', name: 'daily', schedule: 'rate(1 day)', scheduleName: 's2', config: {}, enabledBy: 'sub', enabledAt: '2026-12-11T06:00:00Z' },
+    ],
+  })));
+  renderApp('/datasets/online_retail');
+  const list = await screen.findByRole('list', { name: 'Connectors' });
+  expect(within(list).getByText(/csv-url-connector \(rate\(1 day\)\): last run failed at 2026-12-11T06:00:01Z, version 3/)).toBeInTheDocument();
+  expect(within(list).getByRole('alert')).toHaveTextContent('source returned status 404');
+  expect(within(list).getByText(/other-connector .*no run yet/)).toBeInTheDocument();
+  expect(screen.getByText('Reason: source returned status 404')).toBeInTheDocument();
+});

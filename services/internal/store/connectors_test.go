@@ -44,7 +44,7 @@ func TestConnectorLinkRoundTrips(t *testing.T) {
 	if err := s.PutConnector(ctx, sampleLink()); err != nil {
 		t.Fatal(err)
 	}
-	if readS(db.put.Item, "pk") != "DATASET#online_retail" || readS(db.put.Item, "sk") != "CONNECTOR#csv-url-connector" {
+	if readS(db.put.Item, "pk") != "CONNECTOR#online_retail" || readS(db.put.Item, "sk") != "APP#csv-url-connector" {
 		t.Fatalf("item %v", db.put.Item)
 	}
 	stored := db.put.Item
@@ -67,7 +67,7 @@ func TestConnectorLinkRoundTrips(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].AppID != "csv-url-connector" {
 		t.Fatalf("list %+v err %v", list, err)
 	}
-	if err := s.DeleteConnector(ctx, "online_retail", "csv-url-connector"); err != nil || readS(db.deleted.Key, "sk") != "CONNECTOR#csv-url-connector" {
+	if err := s.DeleteConnector(ctx, "online_retail", "csv-url-connector"); err != nil || readS(db.deleted.Key, "sk") != "APP#csv-url-connector" {
 		t.Fatalf("delete %v err %v", db.deleted, err)
 	}
 }
@@ -86,7 +86,7 @@ func TestConnectorLock(t *testing.T) {
 	if err := s.TakeConnectorLock(ctx, "online_retail", "run-1", enabledAt); err != nil {
 		t.Fatal(err)
 	}
-	if readS(db.put.Item, "sk") != "CONNECTOR#LOCK" || aws.ToString(db.put.ConditionExpression) != "attribute_not_exists(sk) OR expiresAt <= :now" {
+	if readS(db.put.Item, "sk") != "LOCK" || aws.ToString(db.put.ConditionExpression) != "attribute_not_exists(sk) OR expiresAt <= :now" {
 		t.Fatalf("put %+v", db.put)
 	}
 	var expires int64
@@ -117,7 +117,7 @@ func TestRecordConnectorRun(t *testing.T) {
 	if err := s.RecordConnectorRun(context.Background(), run); err != nil {
 		t.Fatal(err)
 	}
-	if readS(db.update.ExpressionAttributeValues, ":status") != "uploaded" || readS(db.update.Key, "sk") != "CONNECTOR#csv-url-connector" {
+	if readS(db.update.ExpressionAttributeValues, ":status") != "uploaded" || readS(db.update.Key, "sk") != "APP#csv-url-connector" {
 		t.Fatalf("update %+v", db.update)
 	}
 	db.updateErr = &types.ConditionalCheckFailedException{}

@@ -161,3 +161,11 @@ func readReplyReason(reply ChannelReply) string {
 	}
 	return "the connector replied " + reply.Status
 }
+
+func RunScheduledConnector(ctx context.Context, deps ConnectorDeps, ev ScheduledRun, now time.Time) (ConnectorRun, bool, error) {
+	run, err := TriggerConnector(ctx, deps, ev.AppID, ev.DatasetID, now)
+	if errors.Is(err, ErrConnectorBusy) {
+		return ConnectorRun{}, false, nil
+	}
+	return run, err == nil, err
+}

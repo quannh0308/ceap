@@ -240,6 +240,12 @@ func mapAppError(err error, body gen.Error) (int, gen.Error, bool) {
 	case errors.Is(err, app.ErrInstallFailed):
 		body.Code = "install_failed"
 		return http.StatusBadGateway, body, true
+	case errors.Is(err, app.ErrConnectorNotEnabled):
+		body.Code = "connector_not_enabled"
+		return http.StatusNotFound, body, true
+	case errors.Is(err, app.ErrConnectorBusy):
+		body.Code = "connector_busy"
+		return http.StatusConflict, body, true
 	}
 	return 0, body, false
 }

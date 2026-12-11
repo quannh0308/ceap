@@ -17,7 +17,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	"github.com/aws/aws-sdk-go-v2/service/firehose"
+	lambdasvc "github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/scheduler"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
@@ -98,6 +100,20 @@ func buildAppDeployer(awsCfg aws.Config) app.Deployer {
 	return app.Deployer{Stacks: cloudformation.NewFromConfig(awsCfg), Secrets: secretsmanager.NewFromConfig(awsCfg)}
 }
 
+func buildConnectorDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, datasets *store.Datasets, presigner dataset.Presigner) api.ConnectorDeps {
+	registry := store.NewConnectors(db, cfg.TableName)
+	run := app.ConnectorDeps{
+		Connectors: registry, Datasets: datasets, Versions: datasets, Presigner: presigner,
+		Invoker: app.Caller{Lambda: lambdasvc.NewFromConfig(awsCfg)}, Keys: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
+		Stage: cfg.Stage, NewRunID: gap.NewRunID,
+	}
+	if cfg.ConnectorTarget == "" || cfg.ConnectorRole == "" {
+		return api.ConnectorDeps{Run: run}
+	}
+	schedules := app.Scheduler{API: scheduler.NewFromConfig(awsCfg), TargetARN: cfg.ConnectorTarget, RoleARN: cfg.ConnectorRole}
+	return api.ConnectorDeps{Registry: registry, Schedules: schedules, Run: run}
+}
+
 func main() {
 	ctx := context.Background()
 	cfg, err := config.LoadConfig(os.Getenv)
@@ -110,12 +126,13 @@ func main() {
 	}
 	db, athenaClient := dynamodb.NewFromConfig(awsCfg), athena.NewFromConfig(awsCfg)
 	datasets, catalog := store.NewDatasets(db, cfg.TableName), loadCatalog()
+	presigner := dataset.NewS3Presigner(s3.NewPresignClient(s3.NewFromConfig(awsCfg)), cfg.LandingBucket)
 	deps := api.Deps{
 		Datasets:  datasets,
-		Presigner: dataset.NewS3Presigner(s3.NewPresignClient(s3.NewFromConfig(awsCfg)), cfg.LandingBucket),
-		Profiles:  dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
-		Sampler:   dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
-		Programs:  store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(),
+		Presigner: presigner, Connectors: buildConnectorDeps(awsCfg, cfg, db, datasets, presigner),
+		Profiles: dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Programs: store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(),
 		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage), NewSigningKey: app.NewSigningKey, AppDeployer: buildAppDeployer(awsCfg),
 		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
 		DatasetVersions: datasets,
@@ -130,15 +147,27 @@ func main() {
 		Counts:        store.NewActions(db, cfg.TableName),
 		ActionDetails: actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
 		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine)},
-		Readouts: api.ReadoutDeps{
-			Queries: readout.NewAthenaRunner(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
-			Extras: readout.ExtrasReader{
-				Runs: store.NewRuns(db, cfg.TableName), Configs: store.NewExecutors(db, cfg.TableName),
-				Objects: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket,
-			},
+		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient),
+	}
+	startLambda(awsCfg, cfg, deps)
+}
+
+func buildReadoutDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, athenaClient *athena.Client) api.ReadoutDeps {
+	return api.ReadoutDeps{
+		Queries: readout.NewAthenaRunner(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Extras: readout.ExtrasReader{
+			Runs: store.NewRuns(db, cfg.TableName), Configs: store.NewExecutors(db, cfg.TableName),
+			Objects: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket,
 		},
 	}
-	lambda.Start(httpadapter.NewV2(api.WithTestWebhook(cfg.Stage, buildTestWebhookDeps(awsCfg, cfg), api.NewHandler(cfg, deps))).ProxyWithContext)
+}
+
+func startLambda(awsCfg aws.Config, cfg config.Config, deps api.Deps) {
+	proxy := httpadapter.NewV2(api.WithTestWebhook(cfg.Stage, buildTestWebhookDeps(awsCfg, cfg), api.NewHandler(cfg, deps))).ProxyWithContext
+	runConnector := func(ctx context.Context, ev app.ScheduledRun, now time.Time) (app.ConnectorRun, bool, error) {
+		return app.RunScheduledConnector(ctx, deps.Connectors.Run, ev, now)
+	}
+	lambda.Start(routeEvent(proxy, runConnector, time.Now))
 }
 
 type actionDetails struct {

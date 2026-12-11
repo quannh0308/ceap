@@ -79,8 +79,9 @@ type Named struct {
 }
 
 type ConfigKey struct {
-	Key    string `yaml:"key"`
-	Secret bool   `yaml:"secret,omitempty"`
+	Key      string `yaml:"key"`
+	Secret   bool   `yaml:"secret,omitempty"`
+	Required bool   `yaml:"required,omitempty"`
 }
 
 type Permission struct {
