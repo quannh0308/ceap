@@ -31,8 +31,8 @@ then fit and the GUI. Each task is one commit with its tests.
     (the App Store label is a web task, with 7.3)
   - [x] 4.2 Built-in checks compiled to one Glue pass; findings items
   - [ ] 4.3 Proposed checks with rule validation; Checks tab to review
-    (done: `internal/check.ValidateRule` with its property test; left: the
-    proposer output, check items, routes and the Checks tab)
+    (done: rule validation, proposer output, `CHECK#` items, routes, the
+    checks job; left: the Checks tab in the GUI and demo handlers)
   - [x] 4.4 Trend against the previous version; attention item on growth
   - _Requirements: 2.1, 2.2, 2.4, 2.5, 4.1, 4.2_
 

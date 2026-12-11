@@ -130,9 +130,9 @@ func TestLabelSchemaFailures(t *testing.T) {
 	}
 }
 
-func TestNewBedrockLabelerUsesTheTwentySecondTimeout(t *testing.T) {
+func TestNewBedrockLabelerUsesTheLabelTimeout(t *testing.T) {
 	b := NewBedrockLabeler(&fakeConverser{}, "m")
-	if b.timeout != 20*time.Second {
+	if b.timeout != LabelTimeout {
 		t.Fatalf("timeout = %v", b.timeout)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

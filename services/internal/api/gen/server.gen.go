@@ -145,6 +145,27 @@ func (e CheckDecisionReason) Valid() bool {
 	}
 }
 
+// Defines values for CheckReviewAction.
+const (
+	CheckReviewActionAccept CheckReviewAction = "accept"
+	CheckReviewActionEdit   CheckReviewAction = "edit"
+	CheckReviewActionReject CheckReviewAction = "reject"
+)
+
+// Valid indicates whether the value is a known member of the CheckReviewAction enum.
+func (e CheckReviewAction) Valid() bool {
+	switch e {
+	case CheckReviewActionAccept:
+		return true
+	case CheckReviewActionEdit:
+		return true
+	case CheckReviewActionReject:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectorRunStatus.
 const (
 	ConnectorRunStatusFailed   ConnectorRunStatus = "failed"
@@ -157,6 +178,90 @@ func (e ConnectorRunStatus) Valid() bool {
 	case ConnectorRunStatusFailed:
 		return true
 	case ConnectorRunStatusUploaded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatasetCheckKind.
+const (
+	DatasetCheckKindAnomaly     DatasetCheckKind = "anomaly"
+	DatasetCheckKindExpected    DatasetCheckKind = "expected"
+	DatasetCheckKindFresh       DatasetCheckKind = "fresh"
+	DatasetCheckKindNonNegative DatasetCheckKind = "non_negative"
+	DatasetCheckKindNotEmpty    DatasetCheckKind = "not_empty"
+	DatasetCheckKindPattern     DatasetCheckKind = "pattern"
+	DatasetCheckKindRule        DatasetCheckKind = "rule"
+	DatasetCheckKindUniqueKey   DatasetCheckKind = "unique_key"
+	DatasetCheckKindVolume      DatasetCheckKind = "volume"
+)
+
+// Valid indicates whether the value is a known member of the DatasetCheckKind enum.
+func (e DatasetCheckKind) Valid() bool {
+	switch e {
+	case DatasetCheckKindAnomaly:
+		return true
+	case DatasetCheckKindExpected:
+		return true
+	case DatasetCheckKindFresh:
+		return true
+	case DatasetCheckKindNonNegative:
+		return true
+	case DatasetCheckKindNotEmpty:
+		return true
+	case DatasetCheckKindPattern:
+		return true
+	case DatasetCheckKindRule:
+		return true
+	case DatasetCheckKindUniqueKey:
+		return true
+	case DatasetCheckKindVolume:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatasetCheckSource.
+const (
+	DatasetCheckSourceBuiltIn  DatasetCheckSource = "built_in"
+	DatasetCheckSourceFinding  DatasetCheckSource = "finding"
+	DatasetCheckSourceProposed DatasetCheckSource = "proposed"
+)
+
+// Valid indicates whether the value is a known member of the DatasetCheckSource enum.
+func (e DatasetCheckSource) Valid() bool {
+	switch e {
+	case DatasetCheckSourceBuiltIn:
+		return true
+	case DatasetCheckSourceFinding:
+		return true
+	case DatasetCheckSourceProposed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatasetCheckStatus.
+const (
+	DatasetCheckStatusAccepted DatasetCheckStatus = "accepted"
+	DatasetCheckStatusBuiltIn  DatasetCheckStatus = "built_in"
+	DatasetCheckStatusProposed DatasetCheckStatus = "proposed"
+	DatasetCheckStatusRejected DatasetCheckStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the DatasetCheckStatus enum.
+func (e DatasetCheckStatus) Valid() bool {
+	switch e {
+	case DatasetCheckStatusAccepted:
+		return true
+	case DatasetCheckStatusBuiltIn:
+		return true
+	case DatasetCheckStatusProposed:
+		return true
+	case DatasetCheckStatusRejected:
 		return true
 	default:
 		return false
@@ -210,31 +315,37 @@ func (e DatasetStatus) Valid() bool {
 
 // Defines values for FindingKind.
 const (
-	Anomaly     FindingKind = "anomaly"
-	Fresh       FindingKind = "fresh"
-	NonNegative FindingKind = "non_negative"
-	NotEmpty    FindingKind = "not_empty"
-	Pattern     FindingKind = "pattern"
-	UniqueKey   FindingKind = "unique_key"
-	Volume      FindingKind = "volume"
+	FindingKindAnomaly     FindingKind = "anomaly"
+	FindingKindExpected    FindingKind = "expected"
+	FindingKindFresh       FindingKind = "fresh"
+	FindingKindNonNegative FindingKind = "non_negative"
+	FindingKindNotEmpty    FindingKind = "not_empty"
+	FindingKindPattern     FindingKind = "pattern"
+	FindingKindRule        FindingKind = "rule"
+	FindingKindUniqueKey   FindingKind = "unique_key"
+	FindingKindVolume      FindingKind = "volume"
 )
 
 // Valid indicates whether the value is a known member of the FindingKind enum.
 func (e FindingKind) Valid() bool {
 	switch e {
-	case Anomaly:
+	case FindingKindAnomaly:
 		return true
-	case Fresh:
+	case FindingKindExpected:
 		return true
-	case NonNegative:
+	case FindingKindFresh:
 		return true
-	case NotEmpty:
+	case FindingKindNonNegative:
 		return true
-	case Pattern:
+	case FindingKindNotEmpty:
 		return true
-	case UniqueKey:
+	case FindingKindPattern:
 		return true
-	case Volume:
+	case FindingKindRule:
+		return true
+	case FindingKindUniqueKey:
+		return true
+	case FindingKindVolume:
 		return true
 	default:
 		return false
@@ -243,19 +354,19 @@ func (e FindingKind) Valid() bool {
 
 // Defines values for FindingSource.
 const (
-	BuiltIn  FindingSource = "built_in"
-	Learned  FindingSource = "learned"
-	Proposed FindingSource = "proposed"
+	FindingSourceBuiltIn  FindingSource = "built_in"
+	FindingSourceLearned  FindingSource = "learned"
+	FindingSourceProposed FindingSource = "proposed"
 )
 
 // Valid indicates whether the value is a known member of the FindingSource enum.
 func (e FindingSource) Valid() bool {
 	switch e {
-	case BuiltIn:
+	case FindingSourceBuiltIn:
 		return true
-	case Learned:
+	case FindingSourceLearned:
 		return true
-	case Proposed:
+	case FindingSourceProposed:
 		return true
 	default:
 		return false
@@ -447,16 +558,16 @@ func (e RunStatus) Valid() bool {
 
 // Defines values for RunDecisionDecision.
 const (
-	Approve RunDecisionDecision = "approve"
-	Reject  RunDecisionDecision = "reject"
+	RunDecisionDecisionApprove RunDecisionDecision = "approve"
+	RunDecisionDecisionReject  RunDecisionDecision = "reject"
 )
 
 // Valid indicates whether the value is a known member of the RunDecisionDecision enum.
 func (e RunDecisionDecision) Valid() bool {
 	switch e {
-	case Approve:
+	case RunDecisionDecisionApprove:
 		return true
-	case Reject:
+	case RunDecisionDecisionReject:
 		return true
 	default:
 		return false
@@ -808,6 +919,17 @@ type CheckDecisionDecision string
 // CheckDecisionReason defines model for CheckDecision.Reason.
 type CheckDecisionReason string
 
+// CheckReview defines model for CheckReview.
+type CheckReview struct {
+	Action CheckReviewAction `json:"action"`
+
+	// Rule The new SQL condition, for edit
+	Rule *string `json:"rule,omitempty"`
+}
+
+// CheckReviewAction defines model for CheckReview.Action.
+type CheckReviewAction string
+
 // ChecksAccepted defines model for ChecksAccepted.
 type ChecksAccepted struct {
 	Id      string `json:"id"`
@@ -928,6 +1050,39 @@ type Dataset struct {
 	Status   DatasetStatus `json:"status"`
 	Table    string        `json:"table"`
 	Version  int           `json:"version"`
+}
+
+// DatasetCheck defines model for DatasetCheck.
+type DatasetCheck struct {
+	CheckId string `json:"checkId"`
+	Column  string `json:"column"`
+
+	// Covers The finding a "Mark as expected" check covers
+	Covers  *string          `json:"covers,omitempty"`
+	Explain string           `json:"explain"`
+	Kind    DatasetCheckKind `json:"kind"`
+
+	// Rule The SQL condition; empty for built-in checks and for a finding marked as expected
+	Rule   *string            `json:"rule,omitempty"`
+	Source DatasetCheckSource `json:"source"`
+	Status DatasetCheckStatus `json:"status"`
+}
+
+// DatasetCheckKind defines model for DatasetCheck.Kind.
+type DatasetCheckKind string
+
+// DatasetCheckSource defines model for DatasetCheck.Source.
+type DatasetCheckSource string
+
+// DatasetCheckStatus defines model for DatasetCheck.Status.
+type DatasetCheckStatus string
+
+// DatasetChecks defines model for DatasetChecks.
+type DatasetChecks struct {
+	Accepted []DatasetCheck `json:"accepted"`
+	BuiltIn  []DatasetCheck `json:"builtIn"`
+	Id       string         `json:"id"`
+	Proposed []DatasetCheck `json:"proposed"`
 }
 
 // DatasetFormat defines model for DatasetFormat.
@@ -1755,6 +1910,9 @@ type EnableConnectorJSONRequestBody = ConnectorEnable
 // PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
 type PostDatasetsJSONRequestBody = DatasetRegistration
 
+// ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
+type ReviewDatasetCheckJSONRequestBody = CheckReview
+
 // PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
 type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
 
@@ -1826,6 +1984,15 @@ type ServerInterface interface {
 	// GetDataset Read the latest version of a dataset, with its column profiles when include is profile
 	// (GET /datasets/{id})
 	GetDataset(w http.ResponseWriter, r *http.Request, id DatasetId, params GetDatasetParams)
+	// ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
+	// (GET /datasets/{id}/checks)
+	ListDatasetChecks(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// ReviewDatasetCheck Accept, edit or reject a proposed check (approvers group only)
+	// (PUT /datasets/{id}/checks/{checkId})
+	ReviewDatasetCheck(w http.ResponseWriter, r *http.Request, id DatasetId, checkId string)
+	// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
+	// (POST /datasets/{id}/findings/{checkId}/expected)
+	MarkFindingExpected(w http.ResponseWriter, r *http.Request, id DatasetId, checkId string)
 	// GetDatasetInsights Read what the checks found in the latest version of a dataset, with its summary and roles
 	// (GET /datasets/{id}/insights)
 	GetDatasetInsights(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -2238,6 +2405,102 @@ func (siw *ServerInterfaceWrapper) GetDataset(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDataset(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDatasetChecks operation middleware
+func (siw *ServerInterfaceWrapper) ListDatasetChecks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDatasetChecks(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewDatasetCheck operation middleware
+func (siw *ServerInterfaceWrapper) ReviewDatasetCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "checkId" -------------
+	var checkId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "checkId", r.PathValue("checkId"), &checkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "checkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewDatasetCheck(w, r, id, checkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkFindingExpected operation middleware
+func (siw *ServerInterfaceWrapper) MarkFindingExpected(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "checkId" -------------
+	var checkId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "checkId", r.PathValue("checkId"), &checkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "checkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkFindingExpected(w, r, id, checkId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3172,6 +3435,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/profile", wrapper.GetDatasetProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/insights", wrapper.GetDatasetInsights)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/insights/run", wrapper.RunDatasetChecks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/checks", wrapper.ListDatasetChecks)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/checks/{checkId}", wrapper.ReviewDatasetCheck)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/findings/{checkId}/expected", wrapper.MarkFindingExpected)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/datasets/{id}/schema", wrapper.PatchDatasetSchema)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs", wrapper.ListPrograms)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs", wrapper.PostPrograms)
@@ -3932,6 +4198,271 @@ func (response GetDataset404JSONResponse) VisitGetDatasetResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetChecksRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type ListDatasetChecksResponseObject interface {
+	VisitListDatasetChecksResponse(w http.ResponseWriter) error
+}
+
+type ListDatasetChecks200JSONResponse DatasetChecks
+
+func (response ListDatasetChecks200JSONResponse) VisitListDatasetChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetChecks400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListDatasetChecks400JSONResponse) VisitListDatasetChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetChecks401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListDatasetChecks401JSONResponse) VisitListDatasetChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetChecks404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListDatasetChecks404JSONResponse) VisitListDatasetChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetChecks502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response ListDatasetChecks502JSONResponse) VisitListDatasetChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDatasetCheckRequestObject struct {
+	Id      DatasetId `json:"id"`
+	CheckId string    `json:"checkId"`
+	Body    *ReviewDatasetCheckJSONRequestBody
+}
+
+type ReviewDatasetCheckResponseObject interface {
+	VisitReviewDatasetCheckResponse(w http.ResponseWriter) error
+}
+
+type ReviewDatasetCheck200JSONResponse DatasetCheck
+
+func (response ReviewDatasetCheck200JSONResponse) VisitReviewDatasetCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDatasetCheck400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReviewDatasetCheck400JSONResponse) VisitReviewDatasetCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDatasetCheck401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReviewDatasetCheck401JSONResponse) VisitReviewDatasetCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDatasetCheck403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReviewDatasetCheck403JSONResponse) VisitReviewDatasetCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDatasetCheck404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ReviewDatasetCheck404JSONResponse) VisitReviewDatasetCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDatasetCheck502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response ReviewDatasetCheck502JSONResponse) VisitReviewDatasetCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkFindingExpectedRequestObject struct {
+	Id      DatasetId `json:"id"`
+	CheckId string    `json:"checkId"`
+}
+
+type MarkFindingExpectedResponseObject interface {
+	VisitMarkFindingExpectedResponse(w http.ResponseWriter) error
+}
+
+type MarkFindingExpected200JSONResponse DatasetCheck
+
+func (response MarkFindingExpected200JSONResponse) VisitMarkFindingExpectedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkFindingExpected400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response MarkFindingExpected400JSONResponse) VisitMarkFindingExpectedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkFindingExpected401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response MarkFindingExpected401JSONResponse) VisitMarkFindingExpectedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkFindingExpected403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response MarkFindingExpected403JSONResponse) VisitMarkFindingExpectedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkFindingExpected404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response MarkFindingExpected404JSONResponse) VisitMarkFindingExpectedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkFindingExpected502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response MarkFindingExpected502JSONResponse) VisitMarkFindingExpectedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5899,6 +6430,15 @@ type StrictServerInterface interface {
 	// GetDataset Read the latest version of a dataset, with its column profiles when include is profile
 	// (GET /datasets/{id})
 	GetDataset(ctx context.Context, request GetDatasetRequestObject) (GetDatasetResponseObject, error)
+	// ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
+	// (GET /datasets/{id}/checks)
+	ListDatasetChecks(ctx context.Context, request ListDatasetChecksRequestObject) (ListDatasetChecksResponseObject, error)
+	// ReviewDatasetCheck Accept, edit or reject a proposed check (approvers group only)
+	// (PUT /datasets/{id}/checks/{checkId})
+	ReviewDatasetCheck(ctx context.Context, request ReviewDatasetCheckRequestObject) (ReviewDatasetCheckResponseObject, error)
+	// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
+	// (POST /datasets/{id}/findings/{checkId}/expected)
+	MarkFindingExpected(ctx context.Context, request MarkFindingExpectedRequestObject) (MarkFindingExpectedResponseObject, error)
 	// GetDatasetInsights Read what the checks found in the latest version of a dataset, with its summary and roles
 	// (GET /datasets/{id}/insights)
 	GetDatasetInsights(ctx context.Context, request GetDatasetInsightsRequestObject) (GetDatasetInsightsResponseObject, error)
@@ -6351,6 +6891,93 @@ func (sh *strictHandler) GetDataset(w http.ResponseWriter, r *http.Request, id D
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDatasetResponseObject); ok {
 		if err := validResponse.VisitGetDatasetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDatasetChecks operation middleware
+func (sh *strictHandler) ListDatasetChecks(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request ListDatasetChecksRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDatasetChecks(ctx, request.(ListDatasetChecksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDatasetChecks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDatasetChecksResponseObject); ok {
+		if err := validResponse.VisitListDatasetChecksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewDatasetCheck operation middleware
+func (sh *strictHandler) ReviewDatasetCheck(w http.ResponseWriter, r *http.Request, id DatasetId, checkId string) {
+	var request ReviewDatasetCheckRequestObject
+
+	request.Id = id
+	request.CheckId = checkId
+
+	var body ReviewDatasetCheckJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewDatasetCheck(ctx, request.(ReviewDatasetCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewDatasetCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewDatasetCheckResponseObject); ok {
+		if err := validResponse.VisitReviewDatasetCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarkFindingExpected operation middleware
+func (sh *strictHandler) MarkFindingExpected(w http.ResponseWriter, r *http.Request, id DatasetId, checkId string) {
+	var request MarkFindingExpectedRequestObject
+
+	request.Id = id
+	request.CheckId = checkId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MarkFindingExpected(ctx, request.(MarkFindingExpectedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkFindingExpected")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MarkFindingExpectedResponseObject); ok {
+		if err := validResponse.VisitMarkFindingExpectedResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

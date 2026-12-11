@@ -16,6 +16,7 @@ export interface StageConfig {
   monthlyBudgetUsd: number;
   removal: 'destroy' | 'retain';
   bedrockModelId: string;
+  proposerModelId: string;
   anomalyRowCap: number;
 }
 
@@ -50,10 +51,10 @@ function readRemoval(raw: Record<string, unknown>): 'destroy' | 'retain' {
   return value;
 }
 
-function readModelId(raw: Record<string, unknown>): string {
-  const value = raw.bedrockModelId ?? DEFAULT_BEDROCK_MODEL_ID;
+function readModelId(raw: Record<string, unknown>, key = 'bedrockModelId'): string {
+  const value = raw[key] ?? raw.bedrockModelId ?? DEFAULT_BEDROCK_MODEL_ID;
   if (typeof value !== 'string' || !MODEL_ID_RULE.test(value)) {
-    throw new Error(`stage config bedrockModelId must match ${MODEL_ID_RULE.source}`);
+    throw new Error(`stage config ${key} must match ${MODEL_ID_RULE.source}`);
   }
   return value;
 }
@@ -75,6 +76,7 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
     monthlyBudgetUsd: readBudget(raw),
     removal: readRemoval(raw),
     bedrockModelId: readModelId(raw),
+    proposerModelId: readModelId(raw, 'proposerModelId'),
     anomalyRowCap: readRowCap(raw),
   };
 }

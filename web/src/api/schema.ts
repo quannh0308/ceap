@@ -268,6 +268,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** List the built-in, proposed and accepted checks of a dataset */
+        get: operations["listDatasetChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/checks/{checkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                checkId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Accept, edit or reject a proposed check (approvers group only) */
+        put: operations["reviewDatasetCheck"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/findings/{checkId}/expected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                checkId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a finding as expected for future runs and programs on this dataset (approvers group only) */
+        post: operations["markFindingExpected"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/schema": {
         parameters: {
             query?: never;
@@ -890,7 +949,7 @@ export interface components {
             /** @example not_empty:description */
             checkId: string;
             /** @enum {string} */
-            kind: "not_empty" | "unique_key" | "non_negative" | "pattern" | "fresh" | "volume" | "anomaly";
+            kind: "not_empty" | "unique_key" | "non_negative" | "pattern" | "fresh" | "volume" | "anomaly" | "rule" | "expected";
             column: string;
             /** @description What the check found, in plain words */
             explain: string;
@@ -912,6 +971,33 @@ export interface components {
             /** @description The finding as one plain sentence without the trend, for the data health card */
             sentence?: string;
             fit?: components["schemas"]["FindingFit"];
+        };
+        DatasetCheck: {
+            checkId: string;
+            /** @enum {string} */
+            kind: "not_empty" | "unique_key" | "non_negative" | "pattern" | "fresh" | "volume" | "anomaly" | "rule" | "expected";
+            column: string;
+            /** @description The SQL condition; empty for built-in checks and for a finding marked as expected */
+            rule?: string;
+            explain: string;
+            /** @enum {string} */
+            source: "built_in" | "proposed" | "finding";
+            /** @enum {string} */
+            status: "built_in" | "proposed" | "accepted" | "rejected";
+            /** @description The finding a "Mark as expected" check covers */
+            covers?: string;
+        };
+        DatasetChecks: {
+            id: string;
+            builtIn: components["schemas"]["DatasetCheck"][];
+            proposed: components["schemas"]["DatasetCheck"][];
+            accepted: components["schemas"]["DatasetCheck"][];
+        };
+        CheckReview: {
+            /** @enum {string} */
+            action: "accept" | "edit" | "reject";
+            /** @description The new SQL condition, for edit */
+            rule?: string;
         };
         ChecksAccepted: {
             id: string;
@@ -2076,6 +2162,92 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    listDatasetChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checks, grouped by source and status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetChecks"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    reviewDatasetCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                checkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckReview"];
+            };
+        };
+        responses: {
+            /** @description The check after the review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetCheck"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    markFindingExpected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                checkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accepted expected check */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetCheck"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
         };
     };

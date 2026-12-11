@@ -129,12 +129,34 @@ personal-data column is Explain only, other empty values are Ask, negative
 values and load checks are Fix, other code shapes and busy days are Explain
 only, the learned scan is Hold.
 
+The proposer gets a `facts` block that CEAP computes: the row count, the
+time span by month, every column's distinct count, the top values of safe
+columns, the key, personal data, the top 5 findings, the template apps and
+the action kinds. The story may only reuse those numbers: `GroundStory`
+drops `about` and the summary (the deterministic sentences take over) when
+one number is not in the facts, and drops a `goodFor` point that has one.
+The proposer uses its own model, `proposerModelId` in the stage config
+(default: `bedrockModelId`); dev uses `amazon.nova-pro-v1:0` because Nova
+Lite misread the rows. At about 8,000 input and 1,500 output tokens a
+proposal costs about $0.011 with Nova Pro against $0.001 with Nova Lite.
+
+Proposed checks are stored as `CHECK#<dataset>` items with status
+`proposed`; a new proposal never overwrites a reviewed one (same rule, same
+id). `PUT /datasets/{id}/checks/{checkId}` accepts, edits (the rule is
+validated again) or rejects; "Mark as expected" stores an accepted
+`expected` check that `covers` the finding. The checks job runs accepted
+rules in its single pass (a `rule` counts rows where the rule is not true,
+an `expected` rule counts rows where it is), refuses a rule with `;`, a
+comment, a backtick or a read or write keyword outside quotes, and writes
+source `proposed`. An accepted `expected` rule makes every `pattern` and
+`non_negative` finding on a column it names "Expected".
+
 Cancellations are one named deterministic special case, not a proposed
 check: when a `pattern` finding on an invoice or order column has only
 examples of the form `C` plus digits, those rows are cancellations. That
 finding and a `non_negative` finding on a quantity column are then
-"Expected", and the story words them as one point. Proposed `expected`
-checks (task 4.3) replace this rule later.
+"Expected", and the story words them as one point. An accepted `expected`
+check replaces this rule; the special case stays as the fallback when there is none.
 
 "Fix it with a program" saves a draft (`step 1`, the dataset, and the
 template or the drafted goal) and opens `/programs/new`; with a template

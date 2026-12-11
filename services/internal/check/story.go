@@ -26,6 +26,7 @@ type Context struct {
 	KeyColumns   []string
 	Templates    []string
 	Cancellation string
+	Expected     map[string]string
 }
 
 var cancelCode = regexp.MustCompile(`^[Cc]\d+$`)
@@ -56,7 +57,13 @@ func isQuantityColumn(column string) bool {
 }
 
 func FitFinding(f Finding, c Context) Fit {
+	if reason, ok := findExpected(f, c); ok {
+		return Fit{Kind: "expected", Label: "Expected", Reason: reason}
+	}
 	switch f.Kind {
+	case KindRule:
+		return Fit{Kind: "fix", Label: "Fix", Reason: "These rows break an accepted rule; a data-fix program can correct or hold them.",
+			Goal: fmt.Sprintf("Fix the %s values that break the accepted rule", humanName(f.Column))}
 	case "not_empty":
 		return fitEmpty(f, c)
 	case "non_negative":
@@ -71,6 +78,17 @@ func FitFinding(f Finding, c Context) Fit {
 	}
 	return Fit{Kind: "hold", Label: "Hold", Reason: "These rows look unlike the rest; hold them for a person to review.",
 		Goal: "Hold the unusual " + plural(c) + " for a person to review"}
+}
+
+func findExpected(f Finding, c Context) (string, bool) {
+	if reason, ok := c.Expected[f.CheckID]; ok {
+		return reason, true
+	}
+	if f.Kind != "pattern" && f.Kind != "non_negative" && f.Kind != KindExpected {
+		return "", false
+	}
+	reason, ok := c.Expected["column:"+f.Column]
+	return reason, ok
 }
 
 func fitEmpty(f Finding, c Context) Fit {
@@ -177,6 +195,9 @@ func describeNeed(f Finding, c Context) string {
 		return fmt.Sprintf("%s %s are cancellations (the %s starts with C) and show negative quantities, which is expected.", formatCount(f.Failing), noun, humanName(f.Column))
 	case f.Kind == "non_negative" && c.Cancellation != "" && isQuantityColumn(f.Column):
 		return ""
+	}
+	if fit := FitFinding(f, c); fit.Kind == "expected" {
+		return fmt.Sprintf("%s %s are expected: %s", formatCount(f.Failing), noun, fit.Reason)
 	}
 	return DescribeFinding(f, c)
 }

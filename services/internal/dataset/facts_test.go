@@ -1,0 +1,74 @@
+package dataset
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/quannh0308/ceap/services/internal/check"
+	"github.com/quannh0308/ceap/services/internal/llm"
+)
+
+type memoryChecks struct{ list []check.Check }
+
+func (m *memoryChecks) ListChecks(context.Context, string) ([]check.Check, error) { return m.list, nil }
+
+func (m *memoryChecks) PutCheck(_ context.Context, _ string, c check.Check) error {
+	m.list = append(m.list, c)
+	return nil
+}
+
+func TestBuildFactsKeepsCountsAndHidesPersonalValues(t *testing.T) {
+	low, high := "2009-12-01 07:45:00", "2011-12-09 12:50:00"
+	cols := []ColumnProfile{
+		{Name: "invoice_date", Type: "timestamp", Min: &low, Max: &high, DistinctCount: 47635},
+		{Name: "country", Type: "string", DistinctCount: 43, TopValues: []TopValue{{Value: "United Kingdom"}, {Value: "EIRE"}}},
+		{Name: "customer_id", Type: "string", DistinctCount: 30, TopValues: []TopValue{{Value: "12346"}}},
+	}
+	findings := []check.Finding{{Kind: "not_empty", Column: "description", Failing: 4382}, {Kind: "fresh", Column: "x"}}
+	f := BuildFacts(Dataset{RowCount: 1067371}, cols, []string{"customer_id"}, findings, []string{"catalog-fill: fill"})
+	if f.Rows != "1,067,371" || f.From != "Dec 2009" || f.To != "Dec 2011" || len(f.Findings) != 1 || f.Findings[0].Rows != "4,382" {
+		t.Fatalf("facts %+v", f)
+	}
+	if len(f.TopValues) != 1 || f.TopValues[0].Column != "country" || f.Distinct[1].Count != "43" {
+		t.Fatalf("top values %+v distinct %+v", f.TopValues, f.Distinct)
+	}
+}
+
+func TestGroundStoryDropsAStoryWithANumberThatIsNotInTheFacts(t *testing.T) {
+	facts := `{"rows":"1,067,371","from":"Dec 2009","distinct":[{"column":"country","count":"43"}]}`
+	ok := Schema{About: []string{"1,067,371 product lines in 43 countries since Dec 2009."}, GoodFor: []string{"Filling 12 gaps", "Asking customers"}}
+	GroundStory(&ok, facts)
+	if len(ok.About) != 1 || len(ok.GoodFor) != 1 || ok.GoodFor[0] != "Asking customers" {
+		t.Fatalf("grounded %+v", ok)
+	}
+	bad := Schema{About: []string{"About 1.1 million lines in 42 countries."}, Summary: "x"}
+	GroundStory(&bad, facts)
+	if bad.About != nil || bad.Summary != "" || !strings.Contains(bad.Reasons[0], "not in the facts") {
+		t.Fatalf("bad %+v", bad)
+	}
+}
+
+func TestProposeSchemaSendsFactsAndStoresValidProposedChecks(t *testing.T) {
+	rig := newProposeRig(5)
+	store := &memoryChecks{list: []check.Check{{ID: check.ProposedCheckID("stock_code <> ''"), Status: check.StatusRejected}}}
+	rig.deps.Checks = store
+	rig.deps.Apps = []string{"catalog-fill: Fill missing descriptions"}
+	rig.labeler.labels.Checks = []llm.ProposedCheck{
+		{Kind: "rule", Column: "stock_code", Rule: "length(stock_code) >= 5", Explain: "Codes have five characters or more."},
+		{Kind: "rule", Column: "stock_code", Rule: "stock_code <> ''", Explain: "Rejected before."},
+		{Kind: "rule", Column: "stock_code", Rule: "stock_code IN (SELECT x FROM other)", Explain: "Reads another table."},
+	}
+	if _, err := ProposeSchema(context.Background(), rig.deps, "online_retail", 2); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(rig.labeler.prompts[0].User, `"facts":{"rows":"3,000"`) || !strings.Contains(rig.labeler.prompts[0].User, "catalog-fill") {
+		t.Fatalf("prompt %s", rig.labeler.prompts[0].User)
+	}
+	if len(store.list) != 2 || store.list[1].Rule != "length(stock_code) >= 5" || store.list[1].Status != check.StatusProposed {
+		t.Fatalf("stored %+v", store.list)
+	}
+	if !strings.Contains(rig.logs.String(), "proposed check dropped") {
+		t.Fatalf("logs %s", rig.logs)
+	}
+}

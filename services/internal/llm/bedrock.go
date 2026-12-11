@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	LabelTimeout     = 20 * time.Second
+	LabelTimeout     = 45 * time.Second
 	MaxMeaningLength = 60
 	maxReasons       = 5
 	maxReasonLength  = 2000
@@ -25,7 +25,7 @@ const (
 	MaxStoryPoints   = 3
 	MaxStoryLength   = 400
 	retryDelay       = time.Second
-	maxOutputTokens  = 2000
+	maxOutputTokens  = 4000
 )
 
 var (
@@ -45,6 +45,14 @@ type SchemaLabels struct {
 	Reasons    []string          `json:"reasons"`
 	Summary    string            `json:"summary"`
 	Story      Story             `json:"story"`
+	Checks     []ProposedCheck   `json:"checks"`
+}
+
+type ProposedCheck struct {
+	Kind    string `json:"kind"`
+	Column  string `json:"column"`
+	Rule    string `json:"rule"`
+	Explain string `json:"explain"`
 }
 
 type Story struct {
@@ -132,9 +140,19 @@ func buildToolInputSchema() map[string]any {
 				"properties": map[string]any{
 					"about":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "2 points of at most 35 words each, for a person new to the data: first what one row is, the size and the time span; then who and what it describes and where."},
 					"rowNoun": map[string]any{"type": "string", "description": "The smallest thing one row records, as a short singular noun, such as product line, trip or payment."},
-					"goodFor": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "3 short phrases of at most 8 words: jobs this data can serve, such as filling in product descriptions or asking customers about orders."},
+					"goodFor": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "2 or 3 short points tied to the apps and action kinds in the facts, such as filling in missing descriptions with catalog-fill."},
 				},
 			},
+			"checks": map[string]any{"type": "array", "maxItems": 10, "items": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"kind":    map[string]any{"type": "string", "enum": []string{"expected", "rule"}},
+					"column":  map[string]any{"type": "string"},
+					"rule":    map[string]any{"type": "string", "description": "One SQL boolean condition over this dataset's columns."},
+					"explain": map[string]any{"type": "string", "description": "One plain sentence on why the rule holds."},
+				},
+				"required": []string{"kind", "column", "rule", "explain"},
+			}},
 		},
 		"required": []string{"entityKey", "timeColumn", "piiColumns", "meanings", "reasons"},
 	}
@@ -171,6 +189,7 @@ func cleanLabels(in SchemaLabels, columns []string) SchemaLabels {
 		Meanings:   map[string]string{},
 		Summary:    CleanText(in.Summary, MaxSummaryLength),
 		Story:      Story{About: cleanPoints(in.Story.About), GoodFor: cleanPoints(in.Story.GoodFor), RowNoun: CleanText(in.Story.RowNoun, MaxMeaningLength)},
+		Checks:     cleanChecks(in.Checks),
 	}
 	if isKnown(in.TimeColumn) {
 		out.TimeColumn = in.TimeColumn
@@ -184,6 +203,15 @@ func cleanLabels(in SchemaLabels, columns []string) SchemaLabels {
 		if text := CleanText(reason, maxReasonLength); text != "" {
 			out.Reasons = append(out.Reasons, text)
 		}
+	}
+	return out
+}
+
+func cleanChecks(in []ProposedCheck) []ProposedCheck {
+	var out []ProposedCheck
+	for _, c := range in[:min(len(in), 10)] {
+		out = append(out, ProposedCheck{Kind: CleanText(c.Kind, 20), Column: CleanText(c.Column, 200),
+			Rule: CleanText(c.Rule, 500), Explain: CleanText(c.Explain, MaxStoryLength)})
 	}
 	return out
 }

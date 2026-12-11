@@ -146,8 +146,8 @@ export function buildTrainArn(config: StageConfig): string {
   return `arn:aws:states:${config.region}:${config.account}:stateMachine:ceap-${config.stage}-train`;
 }
 
-export function buildModelArn(config: StageConfig): string {
-  return `arn:aws:bedrock:${config.region}::foundation-model/${config.bedrockModelId}`;
+export function buildModelArn(config: StageConfig, modelId = config.bedrockModelId): string {
+  return `arn:aws:bedrock:${config.region}::foundation-model/${modelId}`;
 }
 
 export function buildProposerStatements(props: ApiAccessProps): iam.PolicyStatement[] {
@@ -156,8 +156,18 @@ export function buildProposerStatements(props: ApiAccessProps): iam.PolicyStatem
       actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
       resources: [props.table.tableArn],
     }),
+    new iam.PolicyStatement({
+      actions: ['dynamodb:Query'],
+      resources: [props.table.tableArn],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'CHECK#*'] } },
+    }),
+    new iam.PolicyStatement({
+      actions: ['dynamodb:PutItem'],
+      resources: [props.table.tableArn],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['CHECK#*'] } },
+    }),
     buildKeyStatement(props),
-    new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config)] }),
+    new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config, props.config.proposerModelId)] }),
     ...buildQueryStatements(props),
   ];
 }

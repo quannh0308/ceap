@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -21,6 +22,7 @@ from ceap_jobs.names import check_dataset_id
 from ceap_jobs.session import Catalog, build_session
 
 NAMESPACE = "ceap"
+UNSAFE_WORDS = ("select", "insert", "update", "delete", "drop", "create", "alter", "from", "join")
 MAX_EXAMPLES = 5
 MASK = "(personal data)"
 
@@ -103,12 +105,55 @@ def judge_fresh(newest: str | None, previous: Previous | None) -> int:
     return 1 if newest <= previous.newest else 0
 
 
+def is_safe_rule(rule: str) -> bool:
+    lowered = rule.lower()
+    if any(token in lowered for token in (";", "--", "/*", "`")):
+        return False
+    words = set(re.findall(r"[a-z_]+", re.sub(r"'(?:[^']|'')*'", "", lowered)))
+    return not words.intersection(UNSAFE_WORDS)
+
+
+def build_proposed(item: dict[str, Any], columns: list[str]) -> Check | None:
+    rule = item.get("rule", {}).get("S", "")
+    kind = item.get("kind", {}).get("S", "")
+    column = item.get("column", {}).get("S", "")
+    if not rule or kind not in ("rule", "expected") or column not in columns:
+        return None
+    if not is_safe_rule(rule):
+        return None
+    holds = sf.coalesce(sf.expr(rule), sf.lit(False))
+    condition = holds if kind == "expected" else ~holds
+    return Check(item["sk"]["S"], kind, column, condition, "proposed")
+
+
+def read_accepted(db: StateTable, table: str, dataset_id: str, columns: list[str]) -> list[Check]:
+    out: list[Check] = []
+    kwargs: dict[str, Any] = {
+        "TableName": table,
+        "KeyConditionExpression": "pk = :pk",
+        "ExpressionAttributeValues": {":pk": {"S": f"CHECK#{dataset_id}"}},
+    }
+    while True:
+        page = db.query(**kwargs)
+        for item in page.get("Items", []):
+            check = build_proposed(item, columns)
+            if check and item.get("status", {}).get("S") == "accepted":
+                out.append(check)
+        if not page.get("LastEvaluatedKey"):
+            return out
+        kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+
 def run_checks(
-    df: DataFrame, facts: list[ColumnFacts], roles: Roles, previous: dict[str, Previous]
+    df: DataFrame,
+    facts: list[ColumnFacts],
+    roles: Roles,
+    previous: dict[str, Previous],
+    proposed: list[Check] | None = None,
 ) -> list[Outcome]:
     shapes = find_dominant_shapes(df, find_code_columns(facts, roles))
     rows_hint = int(df.count())
-    checks = plan_checks(facts, roles, rows_hint, shapes)
+    checks = plan_checks(facts, roles, rows_hint, shapes) + list(proposed or [])
     flagged = flag_duplicates(df, roles, checks)
     rows, failing, newest = count_failing(flagged, checks, roles)
     outcomes = []
@@ -133,7 +178,7 @@ def build_item(
         "sk": {"S": o.check.check_id},
         "kind": {"S": o.check.kind},
         "column": {"S": o.check.column},
-        "source": {"S": "built_in"},
+        "source": {"S": o.check.source},
         "failing": {"N": str(o.failing)},
         "rows": {"N": str(o.rows)},
         "share": {"N": f"{share:.6f}"},
@@ -174,7 +219,7 @@ def write_findings(
     previous: dict[str, Previous],
 ) -> None:
     found = read_findings(db, table, dataset_id, version)
-    stale = {k for k, v in found.items() if v.source == "built_in"}
+    stale = {k for k, v in found.items() if v.source in ("built_in", "proposed")}
     for o in outcomes:
         item = build_item(dataset_id, version, o, previous.get(o.check.check_id))
         db.put_item(TableName=table, Item=item)
@@ -246,6 +291,7 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> l
     facts = read_facts(spark, f"{args.catalog}.{NAMESPACE}.profiles", df, ds, version)
     roles = read_roles(db, table, ds, version)
     previous = read_findings(db, table, ds, version - 1) if version > 1 else {}
-    outcomes = run_checks(df, facts, roles, previous)
+    columns = [n for n in df.columns if not n.startswith("_")]
+    outcomes = run_checks(df, facts, roles, previous, read_accepted(db, table, ds, columns))
     write_findings(db, table, ds, version, outcomes, previous)
     return outcomes

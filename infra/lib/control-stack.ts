@@ -319,7 +319,7 @@ export class ControlStack extends Stack {
       handler: 'bootstrap',
       code: props.proposerCode,
       memorySize: 256,
-      timeout: Duration.seconds(60),
+      timeout: Duration.seconds(120),
       role: this.createRole('ProposerRole', name, logGroup, statements),
       logGroup,
       environment: {
@@ -327,7 +327,7 @@ export class ControlStack extends Stack {
         CEAP_TABLE_NAME: this.table.tableName,
         CEAP_ATHENA_WORKGROUP: props.workgroup,
         CEAP_TABLE_CATALOG: props.tableCatalog,
-        CEAP_BEDROCK_MODEL_ID: config.bedrockModelId,
+        CEAP_BEDROCK_MODEL_ID: config.proposerModelId,
       },
     });
   }
