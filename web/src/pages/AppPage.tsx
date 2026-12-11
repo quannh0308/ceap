@@ -128,6 +128,7 @@ function AppDetailView({ app }: { app: AppDetail }) {
       <Card title="What it adds">
         <ul className="plain-list">{describeProvides(app.provides).map((line) => <li key={line}>{line}</li>)}</ul>
         <p className="muted">{describeRuntime(app.runtime)}. Version {app.version} from {app.publisher}.</p>
+        {app.costPerRun && <p>Cost per run: {app.costPerRun}</p>}
       </Card>
       <Card title="What it may access"><PermissionList app={app} /></Card>
       {app.installed ? <InstalledPanels app={app} /> : <InstallPanel app={app} />}
