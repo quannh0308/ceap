@@ -93,3 +93,35 @@ func TestCheckStatusAndSettleError(t *testing.T) {
 		t.Fatal("unencodable result accepted")
 	}
 }
+
+func signedConnectorEvent(key string, req app.ConnectorRequest) app.LambdaEvent {
+	body, _ := json.Marshal(req)
+	return app.LambdaEvent{Headers: map[string]string{app.SignatureHeader: app.SignBody([]byte(key), body)}, Body: string(body)}
+}
+
+func TestConnectorHandlerChecksTheSignatureBeforeFetching(t *testing.T) {
+	var fetched []string
+	h := ConnectorHandler{
+		Secrets: secrets{"ceap/dev/app/csv-url-connector/signing-key": "k"}, Stage: "dev", AppID: "csv-url-connector",
+		Fetch: func(_ context.Context, req app.ConnectorRequest) (app.ChannelReply, error) {
+			fetched = append(fetched, req.RunID)
+			return SentReply(map[string]int{"bytes": 1})
+		},
+	}
+	req := app.ConnectorRequest{Contract: 1, RunID: "r1", DatasetID: "d1", Upload: app.UploadTarget{URL: "https://landing.example.org/"}}
+	if reply, err := h.HandleEvent(context.Background(), signedConnectorEvent("k", req)); err != nil || reply.Status != app.StatusSent || len(fetched) != 1 {
+		t.Fatalf("reply %+v err %v", reply, err)
+	}
+	if reply, err := h.HandleEvent(context.Background(), signedConnectorEvent("other", req)); err != nil || reply.Status != app.StatusFailed || len(fetched) != 1 {
+		t.Fatalf("forged: reply %+v err %v", reply, err)
+	}
+	noUpload := req
+	noUpload.Upload.URL = ""
+	if reply, _ := h.HandleEvent(context.Background(), signedConnectorEvent("k", noUpload)); reply.Status != app.StatusFailed || len(fetched) != 1 {
+		t.Fatalf("no upload: %+v", reply)
+	}
+	h.AppID = "other"
+	if _, err := h.HandleEvent(context.Background(), signedConnectorEvent("k", req)); err == nil {
+		t.Fatal("missing key accepted")
+	}
+}

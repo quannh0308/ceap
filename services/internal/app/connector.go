@@ -12,7 +12,7 @@ import (
 
 const (
 	ConnectorLockTTL  = time.Hour
-	ConnectorTimeout  = 25 * time.Second
+	ConnectorTimeout  = 27 * time.Second
 	ConnectorFileName = "connector.csv"
 	RunUploaded       = "uploaded"
 	RunFailed         = "failed"

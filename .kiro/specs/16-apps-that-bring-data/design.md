@@ -48,7 +48,12 @@ A connector in the manifest names its schedule and runtime:
 `connectors: [{name, schedule: rate(...) | cron(...), runtime: lambda, handler}]`.
 
 `csv-url-connector` is a Go handler that streams the URL into the presigned
-POST with a size cap.
+POST with a size cap. It spools the file to the Lambda's temp folder (capped
+at `MaxBytes`), so the POST carries a `Content-Length` as S3 needs. Its HTTP
+client reaches only the URL's host, and only when that host is in the
+manifest's network permissions (`raw.githubusercontent.com` in this first
+version); enabling the connector checks the same rule, and the upload client
+reaches only the presigned POST's host. A redirect to any other host fails.
 
 ## Data Models
 

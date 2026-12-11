@@ -31,19 +31,52 @@ type Handler struct {
 }
 
 func (h Handler) HandleEvent(ctx context.Context, ev app.LambdaEvent) (app.ChannelReply, error) {
-	key, err := h.Secrets.GetSecret(ctx, app.SigningKeyName(h.Stage, h.AppID))
-	if err != nil {
-		return app.ChannelReply{}, fmt.Errorf("read signing key: %w", err)
-	}
-	body := []byte(ev.Body)
-	if !app.VerifySignature(key, body, ev.Headers[app.SignatureHeader]) {
-		return FailReply(ErrBadSignature), nil
+	if err := verifyEvent(ctx, h.Secrets, app.SigningKeyName(h.Stage, h.AppID), ev); err != nil {
+		return SettleSignature(err)
 	}
 	var req app.ChannelRequest
-	if err := json.Unmarshal(body, &req); err != nil || req.ActionID == "" || !app.AcceptsContract(req.Contract) {
+	if err := json.Unmarshal([]byte(ev.Body), &req); err != nil || req.ActionID == "" || !app.AcceptsContract(req.Contract) {
 		return FailReply(fmt.Errorf("decode request: %w", app.ErrBadReply)), nil
 	}
 	return h.Act(ctx, req)
+}
+
+type Fetch func(ctx context.Context, req app.ConnectorRequest) (app.ChannelReply, error)
+
+type ConnectorHandler struct {
+	Secrets SecretReader
+	Stage   string
+	AppID   string
+	Fetch   Fetch
+}
+
+func (h ConnectorHandler) HandleEvent(ctx context.Context, ev app.LambdaEvent) (app.ChannelReply, error) {
+	if err := verifyEvent(ctx, h.Secrets, app.SigningKeyName(h.Stage, h.AppID), ev); err != nil {
+		return SettleSignature(err)
+	}
+	var req app.ConnectorRequest
+	if err := json.Unmarshal([]byte(ev.Body), &req); err != nil || req.RunID == "" || req.Upload.URL == "" || !app.AcceptsContract(req.Contract) {
+		return FailReply(fmt.Errorf("decode connector request: %w", app.ErrBadReply)), nil
+	}
+	return h.Fetch(ctx, req)
+}
+
+func verifyEvent(ctx context.Context, secrets SecretReader, keyName string, ev app.LambdaEvent) error {
+	key, err := secrets.GetSecret(ctx, keyName)
+	if err != nil {
+		return fmt.Errorf("read signing key: %w", err)
+	}
+	if !app.VerifySignature(key, []byte(ev.Body), ev.Headers[app.SignatureHeader]) {
+		return ErrBadSignature
+	}
+	return nil
+}
+
+func SettleSignature(err error) (app.ChannelReply, error) {
+	if errors.Is(err, ErrBadSignature) {
+		return FailReply(err), nil
+	}
+	return app.ChannelReply{}, err
 }
 
 func SecretName(stage, appID, key string) string {

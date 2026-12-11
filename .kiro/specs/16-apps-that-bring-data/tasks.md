@@ -20,8 +20,8 @@ Add the connector contract and trigger, the schedule and lock, then ship
 
 - [x] 3. Checkpoint: make check green
 
-- [ ] 4. Ship `csv-url-connector`
-  - [ ] 4.1 Add the app with its manifest, handler and tests
+- [x] 4. Ship `csv-url-connector`
+  - [x] 4.1 Add the app with its manifest, handler and tests
   - _Requirements: 3.1, 3.2_
 
 - [ ] 5. Final checkpoint

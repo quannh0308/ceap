@@ -111,6 +111,20 @@ describe('the control stack', () => {
   });
 });
 
-test('the repository ships slack-ask and github-route as Lambda apps', () => {
-  expect(listLambdaApps()).toEqual([{ id: 'github-route', hosts: ['api.github.com'] }, { id: 'slack-ask', hosts: ['slack.com'] }]);
+test('the repository ships slack-ask, github-route and csv-url-connector as Lambda apps', () => {
+  expect(listLambdaApps()).toEqual([
+    { id: 'csv-url-connector', hosts: ['raw.githubusercontent.com'] },
+    { id: 'github-route', hosts: ['api.github.com'] },
+    { id: 'slack-ask', hosts: ['slack.com'] },
+  ]);
+});
+
+test('the csv-url-connector stack reaches only the hosts its manifest lists', () => {
+  const app = listLambdaApps().find((a) => a.id === 'csv-url-connector');
+  expect(app).toBeDefined();
+  const template = Template.fromJSON(synthAppTemplate('test', app!));
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'ceap-test-app-csv-url-connector',
+    Environment: { Variables: { CEAP_STAGE: 'test', CEAP_APP_ID: 'csv-url-connector', CEAP_ALLOWED_HOSTS: 'raw.githubusercontent.com' } },
+  });
 });
