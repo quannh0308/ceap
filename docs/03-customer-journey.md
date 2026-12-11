@@ -5,8 +5,9 @@ high-level design, first.
 
 **Summary:** A new customer reaches a first preview of real gaps in under
 30 minutes after deploy, with nothing executed. The first action runs only
-after a person approves it. The same 8 stages work from the GUI, the REST API
-or an AI agent, but some stages always need a person.
+after a person approves it. The same 8 stages work from the REST API or an AI
+agent, and the GUI covers them on its Home, Data, Programs and Apps pages
+(see the [GUI guide](06-gui-guide.md)); some stages always need a person.
 
 ![Onboarding journey](figures/fig6_journey.png)
 

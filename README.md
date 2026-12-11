@@ -157,8 +157,8 @@ See the [implementation plan](docs/04-implementation-plan.md).
   limits, behaviour under high load, failure modes and how we prove them.
 - [Install on AWS](docs/07-install-on-aws.md): account setup, deploy, first
   sign-in, cost and removal.
-- [GUI guide](docs/06-gui-guide.md): every screen of the GUI, stage by
-  stage, with screenshots.
+- [GUI guide](docs/06-gui-guide.md): every page of the GUI (Home, Data,
+  Programs, Apps, Settings), with screenshots.
 - [Customer journey](docs/03-customer-journey.md): how a new customer goes
   from deploy to a first preview and a first result, from the GUI, the API
   or an AI agent.

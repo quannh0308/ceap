@@ -26,7 +26,7 @@ function AppCard({ app, programIds }: { app: AppSummary; programIds: string[] })
   const users = findTemplateUsers(app.provides.templates, programIds);
   return (
     <li aria-label={app.id}>
-      <Link to={`/apps/${app.id}`} className="card-link" aria-label={`${readableName(app.id)}: ${app.summary}`}>
+      <Link to={`/apps/${app.id}`} className="card-link">
         <Card variant="elevated">
           <div className="toolbar"><AppAvatar categories={categories} /><h3>{readableName(app.id)}</h3></div>
           <p>{app.summary}</p>

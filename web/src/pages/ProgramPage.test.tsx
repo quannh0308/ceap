@@ -111,7 +111,7 @@ test('apps can be turned on and off for one program', async () => {
 
 test('program list shows goals first', async () => {
   renderApp('/programs');
-  expect(await screen.findByRole('link', { name: /Every order should get an answer, Review request/ })).toHaveAttribute('href', '/programs/review-request');
+  expect(await screen.findByRole('link', { name: /^Every order should get an answer/ })).toHaveAttribute('href', '/programs/review-request');
   expect(screen.getByRole('link', { name: 'New program' })).toHaveAttribute('href', '/programs/new');
 });
 

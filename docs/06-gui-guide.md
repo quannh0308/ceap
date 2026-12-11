@@ -1,122 +1,148 @@
 # GUI guide
 
-The CEAP GUI walks the 8 stages of `03-customer-journey.md`. You can try it
-on your laptop with no AWS account: `make web-demo` serves it on
+The CEAP GUI shows what CEAP did for your data and what needs you. You can
+try it on your laptop with no AWS account: `make web-demo` serves it on
 http://127.0.0.1:5173 with a mock API over the committed fixtures. Every
-demo screen shows a "Demo data" badge in the top bar. The top bar links to
-Data, Programs, Models, App Store and Agent tokens, and the stepper on the left
-highlights the current stage. Lists hide datasets and programs whose id
-starts with `smoke_` or `smoke-`; tick "Show test data" to see them. `make web-screenshots` takes the pictures below from that
-demo.
+demo screen shows a "Demo data" badge in the top bar. `make web-screenshots`
+takes the pictures below from that demo.
 
-## Stage 1: Deploy
+## Find your way
 
-You do: open the GUI and sign in. You see: the stage name, version and
-status from `GET /health`, a checklist of the 8 stages with done or not
-done, read from your datasets, programs and runs, and a "Next" card with a
-button to the first unfinished stage.
+The navigation has four places: **Home**, **Data**, **Programs** and
+**Apps**. On a wide screen they are a rail on the left; on a phone they are
+a bar at the bottom. The gear in the top bar opens **Settings**. Every page
+below the top level has a back link to its list, so you always know where
+you are. The words follow one table: a program is the thing you set up, a
+practice run changes nothing, a real run acts on your records, and the
+control group is the share of records CEAP leaves alone to measure the
+effect. Lists hide test datasets and programs whose id starts with `smoke_`
+or `smoke-`; tick "Show test data" to see them.
 
-![Stage 1](images/gui/stage-1.png)
+## Home
 
-## Stage 2: Connect data
+You do: open the GUI and sign in. You see: one sentence on what CEAP does,
+a "Needs you" list of the things only a person can do (columns to confirm,
+runs to approve, actions to connect), one card per program with its status,
+the records it acted on in the last 7 days and its latest result in plain
+words, and when results update next. With no program yet, Home offers
+"Set up your first program".
 
-You do: upload a CSV or Parquet file, or pick a dataset. You see: each
-dataset with its version, status and row count, and the upload status until
-`READY` or `FAILED`.
+![Home](images/gui/home.png)
 
-![Stage 2](images/gui/stage-2.png)
+![Home on a phone](images/gui/home-phone.png)
 
-## Stage 3: Confirm meaning
+## Data
 
-You do: check the proposed entity key, time column and PII columns, and
-save the column table. Stage 3 in the stepper opens the newest dataset. You
-see: the proposed roles and column notes, with who proposed them (the
+You do: open Data and pick a dataset, or press "Upload a file". You see:
+each dataset with its rows, columns, status and when it changed.
+
+![Data](images/gui/data.png)
+
+The dataset page has two tabs. **Overview** shows a sample value for each
+column, with personal data hidden. **Columns** shows what each column means
+(the record id, the time column, personal data), who proposed it (the
 language model, from the column profile and 20 masked sample rows, or
-simple rules), the column profile with PII values hidden, then
-`Schema: CONFIRMED`.
+simple rules) and why. While the meaning is not confirmed, the page shows
+"Needs your check" and a Confirm button; after that it shows the confirmed
+roles and no button.
 
-![Stage 3](images/gui/stage-3.png)
+![Dataset](images/gui/dataset.png)
 
-## Stage 4: Set a goal
+The upload page takes a CSV or Parquet file up to 1 GB with one header
+row, and says what happens next: CEAP loads the file, reads each column
+and suggests what it means, and you confirm those meanings.
 
-You do: pick a template or type a goal, edit the form or the YAML, and
-save. The template list holds only templates of installed apps, with a link
-to the App Store. You see: a short note on what a goal (a program) is, the goal in one
-plain sentence, the form and YAML side by side, and each validation problem
-next to its field. The Programs list shows the same sentence for each
-program.
+![Upload](images/gui/upload.png)
 
-![Stage 4](images/gui/stage-4.png)
+## Programs
 
-## Stage 5: Preview
+You do: open Programs and pick one, or press "New program". You see: one
+card per program, titled with its goal in one sentence.
 
-You do: click Preview. A preview is a dry run that changes nothing. You
-see: tiles for gaps found, eligible gaps, the holdout and the cost, each
-with a one-line caption, then eligibility removals, the chosen action per
-kind, budget use, the estimated cost, a "Sample gaps" table (subject,
-field, chosen action) and a warning for each disabled executor.
+![Programs](images/gui/programs.png)
 
-![Stage 5](images/gui/stage-5.png)
+A program page has three tabs. **Overview** answers "did it work?": the
+results for a time window you choose, the share of acted-on records that
+reached the goal next to the control group, the range of the true
+difference, and a summary of the latest real run. When there is not enough
+data yet, it says why.
 
-## Stage 6: Connect actions
+![Program overview](images/gui/program-overview.png)
 
-You do: fill in the form of each action kind the program uses, and change
-budgets or the holdout. Only those kinds show; `auto_fill` gets a card that
-says it needs no connection. Each form has one line of guidance with an
-example value. Email asks need an SES-verified sender; a webhook works
-without it. You see: `enabled` or the reason per executor, `secretSet`
-instead of any secret, and the test call result. The "Apps for this
-program" card lists the apps enabled for this program, with a Disable
-button each, and enables another installed app. A program may use an
-`app:<id>/<name>` channel or method only when that app is enabled here.
+**Runs** lists every run with its status and records, and holds the two
+buttons: "Practice run" shows what CEAP would do and changes nothing;
+"Start a real run" acts on your records after a person approves it.
 
-![Stage 6](images/gui/stage-6.png)
+![Program runs](images/gui/program-runs.png)
 
-## Stage 7: Approve
+**Setup** shows the saved state of the program: the data and what counts as
+missing, each action it may take and whether it is connected, the apps
+turned on for this program, the budgets and the control group. Each card
+has an Edit button; saving makes a new program version, and runs already
+done keep theirs. The program files (YAML and SQL) are folded away at the
+end.
 
-You do: start a live run and approve or reject it. You see: the preview
-totals and the run status as a coloured label. A person who is not an approver sees the
-reason and disabled buttons.
+![Program setup](images/gui/program-setup.png)
 
-![Stage 7](images/gui/stage-7.png)
+## A run
 
-## Stage 8: Results
+You do: open a run from the Runs tab or from "Open the run". You see: four
+numbers with a caption each (missing values found, could act on, acted on,
+cost), a bar of where the records went (CEAP acts, no action fits, control
+group) that adds up to the "could act on" number, what it did per action,
+and example records with what was missing and the action taken. A run that
+waits for approval shows Approve and Reject; a person who is not an
+approver sees the reason instead.
 
-You do: open the results page. You see: a table of the program's runs, and
-the readout with tiles for the treated rate, the holdout rate and the lift
-with its 95% interval, with the model, hold and fix sections when present.
+![Run](images/gui/run.png)
 
-![Stage 8](images/gui/stage-8.png)
+## New program
 
-## Models
+You do: press "New program" and follow six steps: choose data, describe the
+goal, check the plan, practice run, connect actions, start. Datasets and
+templates are offered as choices, not typed ids. The goal step suggests
+example sentences. "Save and leave" keeps the draft.
 
-You do: open Models in the top bar and press Train now. You see: each
-model named in a program's `rank.model`, its champion and latest version
-with lift and AUC, "Not trained yet." for a model with no versions, and the
-execution id when training starts.
+![New program](images/gui/new-program.png)
 
-![Models](images/gui/models.png)
+![New program on a phone](images/gui/new-program-phone.png)
 
-## App Store
+## Apps
 
-You do: open App Store in the top bar, open an app, press Install and then
-Confirm install, fill in its settings, and enable it for a program on that
-program's Connect actions page. Uninstall asks first. You see: one card per
-app with its install state, how it runs (no code, its own function, or an
-outside service) and what it provides. The app page lists its settings and,
+You do: open Apps, open an app, press Install, check the access it asks
+for, and confirm. Then turn it on for a program on that program's Setup
+tab. You see: one card per app with an icon, its categories, whether it is
+installed and which programs use it. The app page says what it adds and,
 in plain words, what it may access; the install step shows that access
 again before anything changes. Secret settings are password fields: CEAP
 stores them in the secret store and shows only "set" or "not set" after
-that. Uninstall disables the app in every program, removes its data
-connector schedules and deletes its secret settings. Only people in the user
-pool group `approvers` can install, configure, enable or uninstall apps;
-anyone else sees the reason. `make admin` adds a new admin to that group.
+that. Uninstall asks first, turns the app off in every program, removes its
+data connector schedules and deletes its secret settings. Only people in the
+user pool group `approvers` can install, configure, turn on or uninstall
+apps; anyone else sees the reason. `make admin` adds a new admin to that
+group.
 
-![App Store](images/gui/app-store.png)
+![Apps](images/gui/apps.png)
 
-![Install an app](images/gui/app-install.png)
+![An app](images/gui/app.png)
 
-![Apps for a program](images/gui/program-apps.png)
+## Settings
+
+The gear in the top bar opens Settings with three tabs. **Models** lists
+each ranking model a program uses, what it does, how much better it is
+than the simple rule at the same budget, and "Not trained yet." for a
+model with no versions. Train now shows only once a program has outcomes
+to learn from. **Agent access** explains what an AI agent may do without a
+person, lists your agent tokens with what each allows and how many uses are
+left, and creates a token for one program with plain choices ("Start a real
+run", "Approve a run"). The token is shown once. **About** shows the stage,
+the version and the API status.
+
+![Models](images/gui/models.png)
+
+![Agent access](images/gui/agents.png)
+
+![About](images/gui/about.png)
 
 ## Deploy and use it for real
 
