@@ -51,7 +51,7 @@ function ModelState({ name }: { name: string }) {
   if (model.isError) return <p role="alert">{model.error.message}</p>;
   if (!model.data) return <p>Not trained yet.</p>;
   return (
-    <dl className="plain-list">
+    <dl className="kv-list">
       <div><dt>Champion</dt><dd>{describeVersion(model.data.champion)}</dd></div>
       <div><dt>Latest</dt><dd>{describeVersion(model.data.versions[0])}</dd></div>
     </dl>

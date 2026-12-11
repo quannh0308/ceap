@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
+import { GoalHelp } from '../components/GoalHelp';
 import { StatusPill } from '../components/StatusPill';
 import { TestDataToggle } from '../components/TestDataToggle';
 import { filterTestData } from '../lib/testData';
@@ -58,11 +59,7 @@ export function ProgramsPage() {
   return (
     <section>
       <h1>Stage 4: Set a goal</h1>
-      <p className="help">
-        A goal is a program: one YAML file that says which rows have a gap, which actions may close it, the daily
-        budgets, the holdout share and how success is measured. The holdout is a share of gaps CEAP leaves alone on
-        purpose, so the results can show what the actions changed.
-      </p>
+      <GoalHelp />
       <div className="toolbar">
         <Link className="button" to="/programs/new">Set a goal</Link>
         <TestDataToggle checked={showTestData} onChange={setShowTestData} hidden={all.length - items.length} />

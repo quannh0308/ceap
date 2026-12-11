@@ -9,9 +9,11 @@ export async function walkStages(page: Page, shoot: (stage: number) => Promise<v
   await expect(page.getByRole('main').getByRole('link', { name: 'online_retail' })).toBeVisible();
   await shoot(2);
   await page.getByRole('main').getByRole('link', { name: 'online_retail' }).click();
+  await expect(page.getByText(/The language model proposed these roles/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save the column table' })).toBeVisible();
+  await shoot(3);
   await page.getByRole('button', { name: 'Save the column table' }).click();
   await expect(page.getByText('Schema: CONFIRMED')).toBeVisible();
-  await shoot(3);
   await page.goto('/programs/new');
   await page.getByLabel('Dataset id').fill('online_retail');
   await page.getByLabel('Template').selectOption('catalog-fill');
@@ -49,10 +51,20 @@ test('the demo serves review-request too', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Model' })).toBeVisible();
 });
 
+test('the demo lists the ranking models', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Models' }).click();
+  await expect(page.getByRole('region', { name: 'response-propensity' })).toContainText('champion');
+  await expect(page.getByRole('region', { name: 'fraud-risk' })).toContainText('Not trained yet.');
+});
+
 test('screenshots of every stage for the GUI guide', async ({ page }) => {
   test.skip(!process.env.CEAP_SCREENSHOTS, 'run with make web-screenshots');
   await page.setViewportSize({ width: 1200, height: 900 });
   await walkStages(page, async (stage) => {
     await page.screenshot({ path: `../docs/images/gui/stage-${stage}.png`, fullPage: true });
   });
+  await page.goto('/models');
+  await expect(page.getByRole('region', { name: 'fraud-risk' })).toContainText('Not trained yet.');
+  await page.screenshot({ path: '../docs/images/gui/models.png', fullPage: true });
 });

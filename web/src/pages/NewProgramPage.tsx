@@ -1,3 +1,4 @@
+import { GoalHelp, GoalSentence } from '../components/GoalHelp';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -66,10 +67,12 @@ export function NewProgramPage() {
   return (
     <section>
       <h1>Stage 4: Set a goal</h1>
+      <GoalHelp />
       <DraftForm onDraft={(body) => draft.mutate(body)} />
       {draft.isError && <p role="alert">{draft.error.message}</p>}
       {draft.data && (
         <>
+          <GoalSentence specYaml={specYaml} />
           <ProgramEditor key={draft.data.specYaml} initialYaml={draft.data.specYaml} problems={problems} onChange={setSpecYaml} />
           <details><summary>gaps.sql (read only)</summary><pre>{draft.data.gapsSql}</pre></details>
           <button onClick={() => save.mutate()} disabled={save.isPending}>Save the program</button>

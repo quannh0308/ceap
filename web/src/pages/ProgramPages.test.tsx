@@ -39,6 +39,8 @@ test('hides smoke test programs until Show test data is ticked', async () => {
 test('a template draft shows the form and the YAML side by side', async () => {
   const yaml = await draftCatalogFill();
   expect(yaml.value).toContain('program: catalog-fill');
+  expect(screen.getByText(/A goal is a program/)).toBeInTheDocument();
+  expect(screen.getByRole('note')).toHaveTextContent('In plain words: Every stock code should have a description');
   expect(screen.getByLabelText('Program')).toHaveValue('catalog-fill');
   expect(screen.getByLabelText('asks_per_owner_per_day')).toHaveValue(20);
   expect(screen.getByText(/select/i, { selector: 'pre' })).toBeInTheDocument();
