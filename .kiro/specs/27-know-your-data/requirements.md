@@ -1,0 +1,152 @@
+# Requirements Document
+
+## Introduction
+
+After this milestone, CEAP answers three questions for every dataset,
+without a program:
+
+1. **What is this data?** One plain sentence, the roles (key, time,
+   personal data), and a chart per column.
+2. **What is wrong or missing?** Findings from deterministic checks, from
+   checks the language model proposes and a person confirms, and from a
+   learned anomaly scan.
+3. **What would fix it?** For each finding, the cheapest action kind that
+   fits, how many records it touches, and a "Fix it with a program" button
+   that pre-fills the new program flow.
+
+Charts and checks come from two first-party apps that are installed by
+default: `data-insights` (checks and chart panels) and `anomaly-watch`
+(the learned scan). The milestone also fixes the GUI bugs found on the
+dataset page and in a bug sweep of every page. It is built right after
+milestone 18; specs 19-26 keep their numbers.
+
+Out of scope: streaming checks, checks across two datasets (joins), and
+charts a user designs.
+
+## Glossary
+
+- **Check:** a named, versioned rule over one dataset, for example
+  "`description` is not empty" or "`quantity` > 0 unless the invoice is a
+  cancellation". A check has a kind, a column, a rule and a source
+  (`built_in`, `proposed`, `learned`).
+- **Finding:** the result of one check on one dataset version: how many
+  rows fail, sample rows, and the trend against the previous version.
+- **Fit:** how well an action kind can close a finding, from the action
+  rules: Auto-fill when the value is predictable from other columns,
+  Ask when a person who knows the answer is known, Fix when the cause is a
+  load, Route when someone owns it, Hold when the record is risky, and
+  "Explain only" when the rows are valid but surprising.
+- **Default-installed app:** an app the stage installs on first deploy. A
+  person can disable it, and the GUI says what then stops working.
+
+## Requirements
+
+### Requirement 1: What is this data
+
+**User Story:** As a data owner, I want to see in one screen what my data
+is, so that I trust CEAP read it right.
+
+#### Acceptance Criteria
+
+1. THE dataset Overview SHALL open with a "What this data is" card: one
+   sentence (for example "1,067,371 sales lines of an online shop,
+   Dec 2009 to Dec 2011, one row per product line of an invoice"), and the
+   key, time and personal-data roles as chips.
+2. THE language model proposal SHALL include that sentence and SHALL be
+   confirmed with the schema; the full explanation SHALL be stored, not cut
+   at 200 characters.
+3. THE Overview SHALL show one chart per column: a histogram for numbers,
+   the top 10 values for text and codes, rows per day for the time column,
+   and the share of empty values on every chart.
+4. THE profile job SHALL add histogram buckets (20, robust to outliers by
+   clipping at the 1st and 99th percentiles and counting the rest as
+   "below" and "above") and rows per day to the profile.
+
+### Requirement 2: What is wrong or missing
+
+**User Story:** As a data owner, I want CEAP to find what is wrong with my
+data, so that I don't write the checks myself.
+
+#### Acceptance Criteria
+
+1. AFTER every profile, THE `data-insights` app SHALL run built-in checks
+   that it derives from the types and roles: empty values per column,
+   duplicate keys, values outside a type's sane range (negative counts and
+   prices), rare codes that do not match the column's usual pattern,
+   freshness of the time column, and a drop or jump in rows per day.
+2. THE language model SHALL propose up to 10 checks that need meaning, from
+   the profile and 20 masked sample rows (for example "invoices starting
+   with C are cancellations, so their negative quantities are expected");
+   each proposed check SHALL wait until a person accepts, edits or rejects
+   it, like the schema.
+3. THE `anomaly-watch` app SHALL score every row with an isolation forest
+   over the numeric columns and encoded codes, and SHALL report the rows
+   above the 99.9th percentile score as one finding with examples.
+4. EVERY finding SHALL show the failing row count and share, up to 5
+   example rows with personal data masked, the check in plain words, its
+   source (built-in, proposed, learned) and the change since the previous
+   version.
+5. A finding that grows by more than 50% between versions SHALL become an
+   attention item on Home.
+
+### Requirement 3: What would fix it
+
+**User Story:** As a data owner, I want a proposed fix for each finding,
+so that I go from a problem to a program in one click.
+
+#### Acceptance Criteria
+
+1. FOR each finding, THE System SHALL show the fit: the action kinds that
+   could close it, the cheapest first, with a reason in plain words.
+2. FOR an empty-value finding, THE System SHALL estimate how predictable
+   the column is from the others (the share of a 5% masked sample that an
+   exact match or the model fills right), and SHALL propose Auto-fill when
+   it is at least 80%, else Ask when a contact column exists.
+3. WHEN an installed app's template fits the finding, "Fix it with a
+   program" SHALL open the new program flow at "Check the plan" with that
+   template and the finding's rows; else it SHALL open "Describe the goal"
+   with a drafted goal sentence.
+4. A finding marked "Explain only" SHALL offer "Mark as expected", which
+   turns the check into an exclusion for future programs on this dataset.
+
+### Requirement 4: Default apps and panels
+
+**User Story:** As a new user, I want charts and checks to work right
+after deploy, so that I see value before I install anything.
+
+#### Acceptance Criteria
+
+1. THE stage SHALL install `data-insights` and `anomaly-watch` on first
+   deploy, and the App Store SHALL label them "Installed by default".
+2. THE app manifest SHALL gain `checks` (built-in check kinds a declarative
+   app can add) and use the existing `panels` contribution for the dataset
+   charts and the findings list.
+3. WHEN a default app is disabled, THE dataset page SHALL say which cards
+   are gone and link to the App Store.
+4. `anomaly-watch` SHALL show its cost per run in the App Store and SHALL
+   skip datasets above a row cap in the stage config (default 10 million).
+
+### Requirement 5: GUI bugs
+
+**User Story:** As any user, I want the GUI to work without surprises.
+
+#### Acceptance Criteria
+
+1. "Show more" on the dataset page SHALL show the full explanation
+   (today it shows the same truncated text).
+2. A bug sweep SHALL check every page in demo mode and on dev: no console
+   error, no failed request other than an expected 404, no dead link, no
+   text cut off at 320, 390, 840 and 1280 px, light and dark mode both
+   readable.
+3. EVERY bug found SHALL get a failing test first and then the fix; the
+   list SHALL be recorded in `bugs.md` in this spec folder.
+
+### Requirement 6: Quality
+
+#### Acceptance Criteria
+
+1. Coverage SHALL stay at or above 80% in every unit; property tests SHALL
+   cover check counting and histogram buckets.
+2. THE dev check SHALL run on `online_retail_full` and SHALL show at least
+   the findings: 4,382 empty descriptions, 243,007 rows without a customer,
+   negative quantities and prices, and non-product stock codes.
