@@ -25,7 +25,8 @@ test('the dataset overview opens with the story and the data health card', async
   const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
   const rows = within(within(health).getByRole('list', { name: 'Findings' })).getAllByRole('listitem');
   expect(rows).toHaveLength(7);
-  expect(rows[0]).toHaveTextContent('243,007 rows, 22.8% of all');
+  expect(rows[0]).toHaveTextContent('22.8% of all rows');
+  expect(rows[6]).toHaveTextContent('Under 0.1% of all rows');
   expect(rows[0]).toHaveTextContent('Explain only');
   expect(rows[2]).toHaveTextContent('Expected');
   expect(rows[5]).toHaveTextContent('Auto-fill or Ask');
@@ -67,7 +68,10 @@ test('the health chart lists the findings by rows affected', () => {
   const option = buildHealthOption(retailFullInsights.findings, { accent: '#000', muted: '#111', track: '#222', text: '#333', strong: '#444', line: '#555', tooltip: '#666', onTooltip: '#777' });
   const series = (option.series as { data: number[] }[])[0];
   expect(series.data[series.data.length - 1]).toBe(243_007);
-  expect(nameFinding(retailFullInsights.findings[0])).toBe('customer_id · not empty');
+  expect(nameFinding(retailFullInsights.findings[0])).toBe('no customer');
+  expect(nameFinding(retailFullInsights.findings[1])).toBe('unusual days');
+  expect(nameFinding({ ...retailFullInsights.findings[1], kind: 'fresh' })).toBe('stale invoice date');
+  expect(nameFinding({ ...retailFullInsights.findings[1], kind: 'other' as never })).toBe('other invoice date');
   const tooltip = option.tooltip as { valueFormatter: (v: unknown) => string };
   expect(tooltip.valueFormatter(1200)).toBe('1,200 rows');
 });
