@@ -37,6 +37,12 @@ test('the workflow reads the champion, runs the features and evaluate jobs and w
   expect(definition).toContain('/trees.json');
 });
 
+test('a training can run as of a given day, and defaults to the day it starts', () => {
+  const definition = readDefinition();
+  expect(definition).toContain('$exists($states.input.run_day) ? $states.input.run_day : $substring($states.context.Execution.StartTime, 0, 10)');
+  expect(definition).toContain('\\"--run_day\\":\\"{% $day %}\\"');
+});
+
 test('the SageMaker role reads features and writes models only in the artifacts bucket', () => {
   const roles = template.findResources('AWS::IAM::Role', { Properties: { AssumeRolePolicyDocument: { Statement: [Match.objectLike({ Principal: { Service: 'sagemaker.amazonaws.com' } })] } } });
   expect(Object.keys(roles)).toHaveLength(1);
