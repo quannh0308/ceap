@@ -1,0 +1,51 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useDatasets, useProgramList, type DatasetSummary } from '../api/queries';
+import { count } from '../lib/format';
+import { filterTestData } from '../lib/testData';
+import { readableName } from '../lib/words';
+import { LinkButton } from '../ui/Button';
+import { Chip, StatusChip } from '../ui/Chip';
+import { DataTable, type Column } from '../ui/DataTable';
+import { EmptyState, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
+import { RelativeTime } from '../ui/Text';
+
+export function groupUsers(programs: { id: string; dataset: string }[]): Map<string, string[]> {
+  const users = new Map<string, string[]>();
+  for (const p of programs) users.set(p.dataset, [...(users.get(p.dataset) ?? []), p.id]);
+  return users;
+}
+
+function buildColumns(users: Map<string, string[]>): Column<DatasetSummary>[] {
+  return [
+    { key: 'name', header: 'Name', render: (d) => <Link to={`/data/${d.id}`}>{readableName(d.id)}</Link> },
+    { key: 'rows', header: 'Rows', numeric: true, render: (d) => count(d.rowCount) },
+    { key: 'status', header: 'Status', render: (d) => <StatusChip status={d.status} /> },
+    { key: 'updated', header: 'Updated', render: (d) => <RelativeTime iso={d.updatedAt} /> },
+    { key: 'used', header: 'Used by', render: (d) => (users.get(d.id) ?? []).map(readableName).join(', ') || 'No program yet' },
+  ];
+}
+
+function DataBody({ items, loaded }: { items: DatasetSummary[]; loaded: boolean }) {
+  const programs = useProgramList();
+  if (loaded && items.length === 0) return <EmptyState icon="data" title="No data yet" text="Upload a CSV or Parquet file to start." action={<LinkButton to="/data/new">Upload a file</LinkButton>} />;
+  if (items.length === 0) return null;
+  return <DataTable caption="Datasets" columns={buildColumns(groupUsers(programs.data?.items ?? []))} rows={items} rowKey={(d) => d.id} />;
+}
+
+export function DataPage() {
+  const list = useDatasets();
+  const [showTest, setShowTest] = useState(false);
+  const all = list.data?.items ?? [];
+  const items = filterTestData(all, showTest);
+  const hidden = all.length - filterTestData(all, false).length;
+  return (
+    <div className="page">
+      <PageHeader title="Data" subtitle="The files CEAP reads. It never changes them; actions go to the places you connect." actions={<LinkButton to="/data/new" icon="upload">Upload a file</LinkButton>} />
+      {hidden > 0 && <div className="chip-row"><Chip onClick={() => setShowTest(!showTest)} selected={showTest}>Show test data ({hidden})</Chip></div>}
+      {list.isPending && <Skeleton />}
+      {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
+      <DataBody items={items} loaded={list.isSuccess} />
+    </div>
+  );
+}

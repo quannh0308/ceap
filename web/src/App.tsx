@@ -8,7 +8,7 @@ import type { AppConfig } from './config';
 import { AppPage } from './pages/AppPage';
 import { AppsPage } from './pages/AppsPage';
 import { DatasetPage } from './pages/DatasetPage';
-import { DatasetsPage } from './pages/DatasetsPage';
+import { DataPage } from './pages/DataPage';
 import { HomePage } from './pages/HomePage';
 import { NewProgramPage } from './pages/NewProgramPage';
 import { ProgramPage } from './pages/ProgramPage';
@@ -35,7 +35,7 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
-        <Route path="/data" element={<DatasetsPage />} />
+        <Route path="/data" element={<DataPage />} />
         <Route path="/data/new" element={<UploadPage />} />
         <Route path="/data/:id" element={<DatasetPage />} />
         <Route path="/programs" element={<ProgramsPage />} />
