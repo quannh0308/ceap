@@ -29,6 +29,7 @@ var wantTools = map[string]string{
 	"get_readout":     "GetProgramReadout",
 	"list_apps":       "ListApps",
 	"explain_app":     "GetApp",
+	"list_findings":   "GetDatasetInsights",
 }
 
 func findTool(t failer, name string) *Tool {

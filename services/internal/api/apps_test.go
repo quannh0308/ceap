@@ -30,11 +30,17 @@ func (f *fakeAppRegistry) RecordAppVersion(_ context.Context, v store.AppVersion
 }
 
 func (f *fakeAppRegistry) PutInstall(_ context.Context, in store.Install) error {
-	if _, ok := f.installs[in.AppID]; ok {
+	if old, ok := f.installs[in.AppID]; ok && !old.Disabled {
 		return store.ErrAppInstalled
 	}
 	f.installs[in.AppID] = in
 	return nil
+}
+
+func (f *fakeAppRegistry) DisableInstall(_ context.Context, in store.Install) error {
+	in.Disabled = true
+	f.installs[in.AppID] = in
+	return f.err
 }
 
 func (f *fakeAppRegistry) DeleteInstall(_ context.Context, id string) error {

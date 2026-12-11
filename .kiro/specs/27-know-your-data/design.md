@@ -37,13 +37,43 @@ flowchart LR
 | `fresh` | the time column | days since the newest value against the dataset's update rhythm |
 | `volume` | the time column | days whose row count is outside the median ± 3 MAD |
 
-Each check compiles to one Athena SQL statement over the dataset table;
-all checks of a version run as one Glue job, one pass over the data with
-one aggregate per check.
+All checks of a version run as one Glue job, `ceap-<stage>-checks`
+(`jobs/src/ceap_jobs/checks`). Every row check compiles to one Spark
+condition, and one aggregate pass counts them all, one sum per check.
+Three small reads come first: the row count, the shapes of the code
+columns, and (for `unique_key`) the keys that repeat. Then each failing
+check reads up to 5 example rows: the key, the time column and the checked
+column, with personal-data columns shown as "(personal data)".
+
+How each rule is read in code:
+
+- `pattern`: a value's shape maps digits to `9`, capitals to `A` and small
+  letters to `a`. Every shape that holds at least 5% of the column's values
+  is dominant; other values fail. A code column is a string column with at
+  least 100 distinct values, whose top values are at most 12 characters
+  long, and that is not personal data.
+- `non_negative`: numeric columns whose name has a word such as quantity,
+  amount, price, cost, total, fare or fee.
+- `unique_key`: a one-column key with at least 99% distinct values.
+- `fresh`: the update rhythm of a single version is unknown, so the check
+  fails when the newest time value did not move past the previous
+  version's newest; version 1 always passes.
+- `volume`: the rows on days outside the median ± 3 MAD (MAD at least 1),
+  from the profile's rows per day.
+
+The ingest workflow runs the job after the schema proposal (a failed check
+run still ends in Ready). Confirming the schema starts it again, and
+`POST /datasets/{id}/insights/run` starts it on demand. The job replaces
+the version's finding items, so a rerun gives the same items.
 
 An app manifest lists the built-in kinds it adds under `provides.checks`
 (`- kind: not_empty`), and `default: true` marks an app the stage installs
-on first deploy. `internal/check` holds the kind list and the rule check.
+on its own: the API treats a default app with no install item as installed
+(`installedBy: ceap`), so no deploy step seeds it. Uninstalling it writes
+a `disabled` install item; installing it again replaces that item.
+`GET /apps` and `GET /apps/{id}` return `installedByDefault` and
+`disabled`. `internal/check` holds the kind list, the rule check and the
+plain-words explanation of a finding.
 
 ### Proposed checks
 
@@ -90,7 +120,8 @@ targets the same column and failure.
 ### API
 
 ```text
-GET  /datasets/{id}/insights            -> summary, charts, findings, fits
+GET  /datasets/{id}/insights            -> summary, roles, findings (fits in task 7)
+POST /datasets/{id}/insights/run        -> start the checks job on demand
 GET  /datasets/{id}/checks              -> built-in, proposed (pending), accepted
 PUT  /datasets/{id}/checks/{checkId}    -> accept | edit | reject
 POST /datasets/{id}/findings/{id}/expected -> mark as expected
@@ -133,7 +164,7 @@ the dataset page, so its size warning limit is 600 kB. Demo mode carries
 |---|---|---|---|
 | Profile (extended) | Iceberg `profiles` table, two new string columns added by `ALTER TABLE` when missing | dataset, version, column | `histogram` JSON (`low`, `high`, 20 `counts`, `below`, `above`, `empty`) for number columns; `rows_per_day` JSON (`day`, `count`) for date and time columns |
 | Check | state table `CHECK#<dataset>` | `<checkId>` | kind, column, rule, source, status, explain |
-| Finding | state table `FINDING#<dataset>#<version>` | `<checkId>` | failing, share, examples (masked), previous |
+| Finding | state table `FINDING#<dataset>#<version>` (version zero-padded to 6 digits) | `<checkId>` (`<kind>:<column>`) | kind, column, source, failing, rows, share, examples (masked, JSON), previous, newest (fresh only), checkedAt |
 | Schema (extended) | state table | | `summary` (one sentence, at most 300 characters), reasons stored up to 2,000 characters each |
 
 The API returns the charts on `ColumnProfile` as `histogram` and

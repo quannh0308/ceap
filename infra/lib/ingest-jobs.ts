@@ -42,6 +42,7 @@ export class IngestJobs extends Construct {
   readonly trainJobName: string;
   readonly scoreJobName: string;
   readonly taxiLoadJobName: string;
+  readonly checksJobName: string;
 
   constructor(scope: Construct, id: string, props: IngestJobsProps) {
     super(scope, id);
@@ -72,6 +73,7 @@ export class IngestJobs extends Construct {
     };
     this.gapsJobName = this.createJob(config, 'gaps', gapsArgs, security, GAPS_TIMEOUT_MINUTES).ref;
     this.outcomesJobName = this.createJob(config, 'outcomes', gapsArgs, security).ref;
+    this.checksJobName = this.createJob(config, 'checks', { ...args, '--state_table': stateTableName(config) }, security).ref;
     const replayArgs = { ...gapsArgs, '--artifacts_bucket': props.artifacts.bucketName };
     this.replayJobName = this.createJob(config, 'replay', replayArgs, security).ref;
     this.featuresJobName = this.createJob(config, 'features', replayArgs, security).ref;
@@ -197,6 +199,12 @@ export function stateTableName(config: StageConfig): string {
   return `ceap-${config.stage}-state`;
 }
 
+export function checksJobName(config: StageConfig): string {
+  return `ceap-${config.stage}-checks`;
+}
+
+export const FINDING_PREFIX = 'FINDING#';
+
 export function busName(config: StageConfig): string {
   return `ceap-${config.stage}`;
 }
@@ -205,6 +213,11 @@ export function buildRunStatements(config: StageConfig): iam.PolicyStatement[] {
   const arn = (service: string, resource: string) => `arn:aws:${service}:${config.region}:${config.account}:${resource}`;
   return [
     new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:Query'], resources: [arn('dynamodb', `table/${stateTableName(config)}`)] }),
+    new iam.PolicyStatement({
+      actions: ['dynamodb:PutItem', 'dynamodb:DeleteItem'],
+      resources: [arn('dynamodb', `table/${stateTableName(config)}`)],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${FINDING_PREFIX}*`] } },
+    }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [arn('events', `event-bus/${busName(config)}`)] }),
   ];
 }

@@ -127,6 +127,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "list_findings",
+		Operation:   "GetDatasetInsights",
+		Description: "Read what the checks found in the latest version of a dataset, with its summary and roles",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetDatasetInsights(ctx, gen.GetDatasetInsightsRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetDatasetInsightsResponse)
+		},
+	},
+	{
 		Name:        "list_gaps",
 		Operation:   "GetRun",
 		Description: "Read a run and, once a dry run has chosen, its preview, with one page of gaps when include is gaps",

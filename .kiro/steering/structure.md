@@ -35,6 +35,7 @@ services/                   Go module github.com/quannh0308/ceap/services
 jobs/                       Python uv project, package ceap_jobs
   src/ceap_jobs/ingest      file to Iceberg
   src/ceap_jobs/profile     column profiles
+  src/ceap_jobs/checks      built-in data checks, findings (milestone 27)
   src/ceap_jobs/gaps        run a program's gap SQL, eligibility
   src/ceap_jobs/features    point-in-time features
   src/ceap_jobs/train       SageMaker training entry point
@@ -85,6 +86,7 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | Connector lock (milestone 16) | `CONNECTOR#<datasetId>` | `LOCK` |
 | App enable (milestone 17) | `PROGRAM#<id>` | `APP#<appId>` |
 | Audit entry (milestone 17) | `AUDIT#<stage>` | `AT#<time>#<id>` |
+| Finding (milestone 27) | `FINDING#<datasetId>#<version, 6 digits>` | `<kind>:<column>` |
 
 Rules: version numbers are zero-padded to 6 digits (`VERSION#000001`), so
 they sort. Index `gsi1` (`gsi1pk = RUN#<runId>`, `gsi1sk = RUN`) finds a run
@@ -98,7 +100,7 @@ links carry `gsi1pk = APP#<appId>#CONNECTORS`, so uninstall finds them. Budget k
 | Kind | Names |
 |---|---|
 | Step Functions | `ceap-<stage>-ingest`, `ceap-<stage>-run`, `ceap-<stage>-train` |
-| Glue jobs | `ceap-<stage>-ingest`, `-profile`, `-gaps`, `-outcomes`, `-replay`, `-taxi-load` |
+| Glue jobs | `ceap-<stage>-ingest`, `-profile`, `-gaps`, `-outcomes`, `-replay`, `-taxi-load`, `-checks` |
 | Firehose | `ceap-<stage>-actions`, `ceap-<stage>-results` |
 | Lambdas | `ceap-<stage>-api`, `-mcp`, `-arbiter`, `-executor`, `-scorer`, `-proposer` |
 | Schedules | `ceap-<stage>-outcomes-daily` |
@@ -133,7 +135,8 @@ links carry `gsi1pk = APP#<appId>#CONNECTORS`, so uninstall finds them. Budget k
 ## REST routes
 
 `GET /health`; `POST /datasets`, `GET /datasets/{id}`,
-`GET /datasets/{id}/profile`, `PATCH /datasets/{id}/schema`;
+`GET /datasets/{id}/profile`, `PATCH /datasets/{id}/schema`,
+`GET /datasets/{id}/insights`, `POST /datasets/{id}/insights/run` (milestone 27);
 `POST /programs`, `POST /programs/draft`, `GET /programs/{id}`,
 `POST /programs/{id}/preview`, `PUT /programs/{id}/actions`,
 `POST /programs/{id}/runs`, `GET /programs/{id}/readout`;
@@ -157,7 +160,7 @@ in milestone 17. App writes need the user pool group `approvers`.
 Read (milestone 9): `explain_dataset`, `list_gaps`, `draft_program`,
 `preview_actions`, `explain_action`, `get_readout`. Write (milestone 13,
 need a person's approval token): `start_run`, `approve_run`. Read (milestone 17):
-`list_apps`, `explain_app`.
+`list_apps`, `explain_app`. Read (milestone 27): `list_findings`.
 
 ## Milestone spec folders
 

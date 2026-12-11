@@ -16,6 +16,8 @@ import (
 
 var ErrRuntimeNotSupported = errors.New("this stage cannot deploy app code")
 
+const DefaultInstaller = "ceap"
+
 type AppDeployer interface {
 	CreateAppStack(ctx context.Context, req app.StackRequest) error
 	DeleteAppStack(ctx context.Context, name string) error
@@ -29,17 +31,18 @@ type AppRegistry interface {
 	DeleteInstall(ctx context.Context, appID string) error
 	ListInstalls(ctx context.Context) ([]store.Install, error)
 	SetInstallConfig(ctx context.Context, appID string, values map[string]string, secretsSet []string) error
+	DisableInstall(ctx context.Context, in store.Install) error
 }
 
 func (s *Server) ListApps(ctx context.Context, _ gen.ListAppsRequestObject) (gen.ListAppsResponseObject, error) {
-	installs, err := s.readInstalls(ctx)
+	installs, disabled, err := s.readAppStates(ctx)
 	if err != nil {
 		return nil, err
 	}
 	entries := s.deps.Apps.Apps()
 	items := make([]gen.AppSummary, 0, len(entries))
 	for i := range entries {
-		items = append(items, convertAppSummary(&entries[i].Manifest, installs))
+		items = append(items, convertAppSummary(&entries[i].Manifest, installs, disabled))
 	}
 	return gen.ListApps200JSONResponse{Items: items}, nil
 }
@@ -49,15 +52,16 @@ func (s *Server) GetApp(ctx context.Context, req gen.GetAppRequestObject) (gen.G
 	if err != nil {
 		return nil, err
 	}
-	installs, err := s.readInstalls(ctx)
+	installs, disabled, err := s.readAppStates(ctx)
 	if err != nil {
 		return nil, err
 	}
 	m := &entry.Manifest
-	sum := convertAppSummary(m, installs)
+	sum := convertAppSummary(m, installs, disabled)
 	detail := gen.AppDetail{
 		Id: sum.Id, Version: sum.Version, Publisher: sum.Publisher, Summary: sum.Summary, Runtime: gen.AppDetailRuntime(sum.Runtime),
 		Provides: sum.Provides, Installed: sum.Installed, ManifestYaml: string(entry.Raw),
+		InstalledByDefault: sum.InstalledByDefault, Disabled: sum.Disabled,
 	}
 	detail.Config = make([]gen.AppConfigKey, 0, len(m.Config))
 	for _, k := range m.Config {
@@ -141,7 +145,8 @@ func (s *Server) deployAppRuntime(ctx context.Context, m *app.Manifest, in *stor
 }
 
 func (s *Server) UninstallApp(ctx context.Context, req gen.UninstallAppRequestObject) (gen.UninstallAppResponseObject, error) {
-	if _, err := s.deps.Apps.FindApp(req.Id); err != nil {
+	entry, err := s.deps.Apps.FindApp(req.Id)
+	if err != nil {
 		return nil, err
 	}
 	person, err := s.checkAppApprover(ctx)
@@ -158,7 +163,7 @@ func (s *Server) UninstallApp(ctx context.Context, req gen.UninstallAppRequestOb
 	if err := s.removeAppEverywhere(ctx, person, in); err != nil {
 		return nil, err
 	}
-	if err := s.deps.AppRegistry.DeleteInstall(ctx, req.Id); err != nil {
+	if err := s.removeInstall(ctx, in, entry.Manifest.Default); err != nil {
 		return nil, err
 	}
 	if err := s.writeAudit(ctx, person, "uninstall", "app:"+req.Id); err != nil {
@@ -192,19 +197,49 @@ func (s *Server) removeAppRuntime(ctx context.Context, in store.Install) error {
 	return s.deps.AppDeployer.DeleteAppSecret(ctx, app.SigningKeyName(s.cfg.Stage, in.AppID))
 }
 
-func (s *Server) readInstalls(ctx context.Context) (map[string]store.Install, error) {
-	list, err := s.deps.AppRegistry.ListInstalls(ctx)
-	if err != nil {
-		return nil, err
+func (s *Server) removeInstall(ctx context.Context, in store.Install, byDefault bool) error {
+	if !byDefault {
+		return s.deps.AppRegistry.DeleteInstall(ctx, in.AppID)
 	}
-	installs := make(map[string]store.Install, len(list))
-	for i := range list {
-		installs[list[i].AppID] = list[i]
-	}
-	return installs, nil
+	in.ByDefault, in.Config, in.SecretsSet = false, nil, nil
+	return s.deps.AppRegistry.DisableInstall(ctx, in)
 }
 
-func convertAppSummary(m *app.Manifest, installs map[string]store.Install) gen.AppSummary {
+func (s *Server) readInstalls(ctx context.Context) (map[string]store.Install, error) {
+	installs, _, err := s.readAppStates(ctx)
+	return installs, err
+}
+
+func (s *Server) readAppStates(ctx context.Context) (installs map[string]store.Install, disabled map[string]bool, err error) {
+	list, err := s.deps.AppRegistry.ListInstalls(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	installs = make(map[string]store.Install, len(list))
+	disabled = map[string]bool{}
+	for i := range list {
+		if list[i].Disabled {
+			disabled[list[i].AppID] = true
+			continue
+		}
+		installs[list[i].AppID] = list[i]
+	}
+	s.addDefaultInstalls(installs, disabled)
+	return installs, disabled, nil
+}
+
+func (s *Server) addDefaultInstalls(installs map[string]store.Install, disabled map[string]bool) {
+	entries := s.deps.Apps.Apps()
+	for i := range entries {
+		m := &entries[i].Manifest
+		if _, ok := installs[m.App]; ok || !m.Default || disabled[m.App] {
+			continue
+		}
+		installs[m.App] = store.Install{AppID: m.App, Version: m.Version, InstalledBy: DefaultInstaller, InstalledAt: s.deps.Now().UTC(), Runtime: m.Runtime(), ByDefault: true}
+	}
+}
+
+func convertAppSummary(m *app.Manifest, installs map[string]store.Install, disabled map[string]bool) gen.AppSummary {
 	p := gen.AppProvides{
 		Templates: m.TemplateNames(), Channels: joinChannels(m.Provides.Channels), Methods: joinChannels(m.Provides.Methods),
 		Connectors: []string{}, Models: []string{}, Panels: []string{},
@@ -221,6 +256,10 @@ func convertAppSummary(m *app.Manifest, installs map[string]store.Install) gen.A
 	out := gen.AppSummary{
 		Id: m.App, Version: m.Version, Publisher: m.Publisher, Summary: m.Summary,
 		Runtime: gen.AppSummaryRuntime(m.Runtime()), Provides: p,
+	}
+	if m.Default {
+		byDefault, off := true, disabled[m.App]
+		out.InstalledByDefault, out.Disabled = &byDefault, &off
 	}
 	if in, ok := installs[m.App]; ok {
 		install := convertInstall(&in)
@@ -269,6 +308,9 @@ func mapAppError(err error, body gen.Error) (int, gen.Error, bool) {
 	case errors.Is(err, ErrRuntimeNotSupported):
 		body.Code = "runtime_not_supported"
 		return http.StatusBadRequest, body, true
+	case errors.Is(err, ErrChecksNotConfigured):
+		body.Code = "checks_not_configured"
+		return http.StatusConflict, body, true
 	case errors.Is(err, app.ErrInstallFailed):
 		body.Code = "install_failed"
 		return http.StatusBadGateway, body, true
@@ -307,7 +349,7 @@ func (a installedApps) CheckAppChannel(ctx context.Context, programID, appID, ki
 	if err != nil {
 		return "", err
 	}
-	if !slices.ContainsFunc(list, func(in store.Install) bool { return in.AppID == appID }) { //nolint:gocritic // the predicate signature is fixed
+	if !slices.ContainsFunc(list, func(in store.Install) bool { return in.AppID == appID && !in.Disabled }) { //nolint:gocritic // the predicate signature is fixed
 		return "app " + appID + " is not installed in this stage", nil
 	}
 	p := entry.Manifest.Provides

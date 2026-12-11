@@ -340,6 +340,52 @@ paths:
           $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/insights:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getDatasetInsights
+      x-mcp-tool: list_findings
+      x-mcp-access: read
+      summary: Read what the checks found in the latest version of a dataset, with its summary and roles
+      responses:
+        "200":
+          description: The summary, the roles and the findings, most rows affected first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetInsights"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/insights/run:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      operationId: runDatasetChecks
+      summary: Run the checks again on the latest ready version
+      responses:
+        "202":
+          description: The checks job started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChecksAccepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
   /datasets/{id}/schema:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -1105,6 +1151,12 @@ components:
         runtime: { type: string, enum: [declarative, lambda, external] }
         provides:
           $ref: "#/components/schemas/AppProvides"
+        installedByDefault:
+          type: boolean
+          description: The stage installs this app on its own; uninstalling it disables it
+        disabled:
+          type: boolean
+          description: A default app that a person uninstalled
         installed:
           $ref: "#/components/schemas/AppInstall"
     ConnectorEnable:
@@ -1407,6 +1459,74 @@ components:
           type: object
           additionalProperties:
             type: string
+    DatasetInsights:
+      type: object
+      required: [id, version, summary, roles, findings, checksRun]
+      properties:
+        id: { type: string }
+        version: { type: integer }
+        summary:
+          type: string
+          description: One sentence on what the data is; built from the roles when the proposer gave none
+        roles:
+          $ref: "#/components/schemas/DatasetRoles"
+        checksRun:
+          type: integer
+          description: How many checks ran on this version; 0 when the checks job has not run yet
+        findings:
+          type: array
+          description: The checks that failed on at least one row, most rows affected first
+          items:
+            $ref: "#/components/schemas/Finding"
+    DatasetRoles:
+      type: object
+      required: [entityKey, personalData]
+      properties:
+        entityKey:
+          type: array
+          items: { type: string }
+        timeColumn:
+          type: [string, "null"]
+        personalData:
+          type: array
+          items: { type: string }
+    Finding:
+      type: object
+      required: [checkId, kind, column, explain, source, failing, share, examples]
+      properties:
+        checkId: { type: string, example: "not_empty:description" }
+        kind:
+          type: string
+          enum: [not_empty, unique_key, non_negative, pattern, fresh, volume]
+        column: { type: string }
+        explain:
+          type: string
+          description: What the check found, in plain words
+        source:
+          type: string
+          enum: [built_in, proposed]
+        failing:
+          type: integer
+          format: int64
+        share:
+          type: number
+          description: Failing rows divided by all rows, from 0 to 1
+        examples:
+          type: array
+          description: Up to 5 rows that break the check; personal-data values are never shown
+          items:
+            type: object
+            additionalProperties: { type: string }
+        previous:
+          type: [integer, "null"]
+          format: int64
+          description: Failing rows in the previous version, null when there is none
+    ChecksAccepted:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string }
+        version: { type: integer }
     Dataset:
       type: object
       required: [id, version, status, table, rowCount, columnCount, reason, schema]
@@ -1438,6 +1558,11 @@ components:
           description: Column profiles, present when include is profile
           items:
             $ref: "#/components/schemas/ColumnProfile"
+        findings:
+          type: array
+          description: What the checks found in this version, most rows affected first
+          items:
+            $ref: "#/components/schemas/Finding"
     TopValue:
       type: object
       required: [value, count]

@@ -230,6 +230,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read what the checks found in the latest version of a dataset, with its summary and roles */
+        get: operations["getDatasetInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/insights/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the checks again on the latest ready version */
+        post: operations["runDatasetChecks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/schema": {
         parameters: {
             query?: never;
@@ -617,6 +655,10 @@ export interface components {
             /** @enum {string} */
             runtime: "declarative" | "lambda" | "external";
             provides: components["schemas"]["AppProvides"];
+            /** @description The stage installs this app on its own; uninstalling it disables it */
+            installedByDefault?: boolean;
+            /** @description A default app that a person uninstalled */
+            disabled?: boolean;
             installed?: components["schemas"]["AppInstall"];
         };
         ConnectorEnable: {
@@ -796,6 +838,50 @@ export interface components {
                 [key: string]: string;
             };
         };
+        DatasetInsights: {
+            id: string;
+            version: number;
+            /** @description One sentence on what the data is; built from the roles when the proposer gave none */
+            summary: string;
+            roles: components["schemas"]["DatasetRoles"];
+            /** @description How many checks ran on this version; 0 when the checks job has not run yet */
+            checksRun: number;
+            /** @description The checks that failed on at least one row, most rows affected first */
+            findings: components["schemas"]["Finding"][];
+        };
+        DatasetRoles: {
+            entityKey: string[];
+            timeColumn?: string | null;
+            personalData: string[];
+        };
+        Finding: {
+            /** @example not_empty:description */
+            checkId: string;
+            /** @enum {string} */
+            kind: "not_empty" | "unique_key" | "non_negative" | "pattern" | "fresh" | "volume";
+            column: string;
+            /** @description What the check found, in plain words */
+            explain: string;
+            /** @enum {string} */
+            source: "built_in" | "proposed";
+            /** Format: int64 */
+            failing: number;
+            /** @description Failing rows divided by all rows, from 0 to 1 */
+            share: number;
+            /** @description Up to 5 rows that break the check; personal-data values are never shown */
+            examples: {
+                [key: string]: string;
+            }[];
+            /**
+             * Format: int64
+             * @description Failing rows in the previous version, null when there is none
+             */
+            previous?: number | null;
+        };
+        ChecksAccepted: {
+            id: string;
+            version: number;
+        };
         Dataset: {
             id: string;
             version: number;
@@ -810,6 +896,8 @@ export interface components {
             connectors?: components["schemas"]["Connector"][];
             /** @description Column profiles, present when include is profile */
             columns?: components["schemas"]["ColumnProfile"][];
+            /** @description What the checks found in this version, most rows affected first */
+            findings?: components["schemas"]["Finding"][];
         };
         TopValue: {
             value: string;
@@ -1894,6 +1982,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatasetProfile"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    getDatasetInsights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary, the roles and the findings, most rows affected first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetInsights"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    runDatasetChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The checks job started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecksAccepted"];
                 };
             };
             400: components["responses"]["BadRequest"];

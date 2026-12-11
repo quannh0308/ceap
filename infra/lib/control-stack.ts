@@ -18,7 +18,7 @@ import { AskResources, answerKeyName, listPublicRoutes } from './ask-resources';
 import { buildApiStatements, buildTrainArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
 import { NAMESPACE } from './data-stack';
 import { pickRemovalPolicy } from './foundation-stack';
-import { busName, stateTableName } from './ingest-jobs';
+import { busName, checksJobName, stateTableName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
@@ -220,6 +220,7 @@ export class ControlStack extends Stack {
       CEAP_APP_CODE_PREFIX: this.apps.prefix,
       CEAP_CONNECTOR_TARGET_ARN: buildAppArns(config).api,
       CEAP_CONNECTOR_ROLE_ARN: this.apps.connectorScheduler.roleArn,
+      CEAP_CHECKS_JOB: checksJobName(config),
     };
   }
 

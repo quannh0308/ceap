@@ -1,0 +1,124 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"testing"
+
+	"github.com/quannh0308/ceap/services/internal/check"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+)
+
+type fakeFindings struct {
+	list []check.Finding
+	err  error
+}
+
+func (f fakeFindings) ListFindings(context.Context, string, int) ([]check.Finding, error) {
+	return f.list, f.err
+}
+
+type fakeChecks struct {
+	started []string
+	err     error
+}
+
+func (f *fakeChecks) StartChecks(_ context.Context, id string, _ int) error {
+	f.started = append(f.started, id)
+	return f.err
+}
+
+func retailFindings() []check.Finding {
+	prev := int64(4000)
+	return []check.Finding{
+		{CheckID: "not_empty:invoice", Kind: "not_empty", Column: "invoice", Rows: 10},
+		{CheckID: "non_negative:price", Kind: "non_negative", Column: "price", Failing: 5, Rows: 10, Share: 0.5, Examples: []map[string]string{{"price": "-1"}}},
+		{CheckID: "not_empty:description", Kind: "not_empty", Column: "description", Source: check.SourceBuiltIn, Failing: 4382, Rows: 10, Previous: &prev},
+	}
+}
+
+func TestGetDatasetInsightsListsTheFailingChecksFirst(t *testing.T) {
+	deps := schemaDeps(proposedRetail(), "sub-1")
+	deps.Findings = fakeFindings{list: retailFindings()}
+	code, body := serve(t, deps, http.MethodGet, "/datasets/online_retail/insights", "")
+	if code != http.StatusOK {
+		t.Fatalf("%d %v", code, body)
+	}
+	findings := body["findings"].([]any)
+	first := findings[0].(map[string]any)
+	if len(findings) != 2 || body["checksRun"] != 3.0 || first["checkId"] != "not_empty:description" || first["previous"] != 4000.0 {
+		t.Fatalf("body %v", body)
+	}
+	if first["explain"] != "4,382 rows have no description. That is up from 4,000 in the previous version." || first["source"] != "built_in" {
+		t.Fatalf("first %v", first)
+	}
+	roles := body["roles"].(map[string]any)
+	if roles["timeColumn"] != "invoice_date" || body["summary"] != "0 rows and 0 columns, about each stock code, dated by invoice date." {
+		t.Fatalf("roles %v summary %v", roles, body["summary"])
+	}
+}
+
+func TestGetDatasetInsightsBeforeTheChecksRan(t *testing.T) {
+	d := proposedRetail()
+	d.Schema.Summary = "Sales lines of an online shop."
+	code, body := serve(t, schemaDeps(d, "sub-1"), http.MethodGet, "/datasets/online_retail/insights", "")
+	if code != http.StatusOK || body["checksRun"] != 0.0 || len(body["findings"].([]any)) != 0 || body["summary"] != "Sales lines of an online shop." {
+		t.Fatalf("%d %v", code, body)
+	}
+	deps := schemaDeps(d, "sub-1")
+	deps.Findings = fakeFindings{err: errors.New("boom")}
+	if code, body := serve(t, deps, http.MethodGet, "/datasets/online_retail/insights", ""); code != http.StatusInternalServerError {
+		t.Fatalf("%d %v", code, body)
+	}
+}
+
+func TestGetDatasetCarriesTheFindings(t *testing.T) {
+	deps := schemaDeps(proposedRetail(), "sub-1")
+	deps.Findings = fakeFindings{list: retailFindings()}
+	code, body := serve(t, deps, http.MethodGet, "/datasets/online_retail", "")
+	if code != http.StatusOK || len(body["findings"].([]any)) != 2 {
+		t.Fatalf("%d %v", code, body)
+	}
+	deps.Findings = fakeFindings{err: errors.New("boom")}
+	if code, _ := serve(t, deps, http.MethodGet, "/datasets/online_retail", ""); code != http.StatusInternalServerError {
+		t.Fatalf("code %d", code)
+	}
+}
+
+func TestRunDatasetChecksStartsTheJob(t *testing.T) {
+	runner := &fakeChecks{}
+	deps := schemaDeps(proposedRetail(), "sub-1")
+	deps.Checks = runner
+	code, body := serve(t, deps, http.MethodPost, "/datasets/online_retail/insights/run", "")
+	if code != http.StatusAccepted || body["version"] != 2.0 || len(runner.started) != 1 {
+		t.Fatalf("%d %v %v", code, body, runner.started)
+	}
+	runner.err = errors.New("glue down")
+	if code, _ := serve(t, deps, http.MethodPost, "/datasets/online_retail/insights/run", ""); code != http.StatusInternalServerError {
+		t.Fatalf("code %d", code)
+	}
+}
+
+func TestRunDatasetChecksRefusals(t *testing.T) {
+	deps := schemaDeps(proposedRetail(), "sub-1")
+	if code, body := serve(t, deps, http.MethodPost, "/datasets/online_retail/insights/run", ""); code != http.StatusConflict || body["code"] != "checks_not_configured" {
+		t.Fatalf("%d %v", code, body)
+	}
+	busy := proposedRetail()
+	busy.Status = dataset.StatusProfiling
+	deps = schemaDeps(busy, "sub-1")
+	deps.Checks = &fakeChecks{}
+	if code, body := serve(t, deps, http.MethodPost, "/datasets/online_retail/insights/run", ""); code != http.StatusConflict {
+		t.Fatalf("%d %v", code, body)
+	}
+}
+
+func TestConfirmingTheSchemaStartsTheChecks(t *testing.T) {
+	runner := &fakeChecks{}
+	deps := schemaDeps(proposedRetail(), "user-sub-1")
+	deps.Checks = runner
+	if code, body := serve(t, deps, http.MethodPatch, "/datasets/online_retail/schema", confirmBody); code != http.StatusOK || len(runner.started) != 1 {
+		t.Fatalf("%d %v %v", code, body, runner.started)
+	}
+}

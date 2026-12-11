@@ -117,7 +117,7 @@ func buildDispatcher(ctx context.Context, deps Deps, appID string) (app.Dispatch
 	}
 	for i := range installs {
 		in := &installs[i]
-		if in.AppID != appID {
+		if in.AppID != appID || in.Disabled {
 			continue
 		}
 		key, err := deps.Secrets.GetSecret(ctx, app.SigningKeyName(deps.Stage, appID))

@@ -1,0 +1,248 @@
+import argparse
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, Protocol
+
+from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import functions as sf
+
+from ceap_jobs.checks.plan import (
+    Check,
+    ColumnFacts,
+    Roles,
+    find_code_columns,
+    find_dominant_shapes,
+    flag_duplicates,
+    plan_checks,
+    quote,
+)
+from ceap_jobs.names import check_dataset_id
+from ceap_jobs.session import Catalog, build_session
+
+NAMESPACE = "ceap"
+MAX_EXAMPLES = 5
+MASK = "(personal data)"
+
+
+@dataclass(frozen=True)
+class Outcome:
+    check: Check
+    failing: int
+    rows: int
+    examples: list[dict[str, str]]
+    newest: str | None = None
+
+
+@dataclass(frozen=True)
+class Previous:
+    failing: int
+    newest: str | None
+
+
+class StateTable(Protocol):
+    def get_item(self, **kwargs: Any) -> Any: ...
+
+    def query(self, **kwargs: Any) -> Any: ...
+
+    def put_item(self, **kwargs: Any) -> Any: ...
+
+    def delete_item(self, **kwargs: Any) -> Any: ...
+
+
+def finding_key(dataset_id: str, version: int) -> str:
+    return f"FINDING#{dataset_id}#{version:06d}"
+
+
+def count_failing(
+    df: DataFrame, checks: list[Check], roles: Roles
+) -> tuple[int, dict[str, int], str | None]:
+    aggs = [sf.count(sf.lit(1)).alias("rows")]
+    for n, c in enumerate(checks):
+        if c.condition is not None:
+            aggs.append(sf.sum(sf.when(c.condition, 1).otherwise(0)).alias(f"c{n}"))
+    if roles.time_column:
+        aggs.append(sf.max(quote(roles.time_column)).cast("string").alias("newest"))
+    first = df.agg(*aggs).first()
+    stats = first.asDict() if first else {}
+    failing = {
+        c.check_id: int(stats.get(f"c{n}") or 0)
+        for n, c in enumerate(checks)
+        if c.condition is not None
+    }
+    return int(stats.get("rows") or 0), failing, stats.get("newest")
+
+
+def pick_example_columns(check: Check, roles: Roles, columns: list[str]) -> list[str]:
+    wanted = [*roles.entity_key, roles.time_column or "", check.column]
+    out: list[str] = []
+    for name in wanted:
+        if name in columns and name not in out:
+            out.append(name)
+    return out
+
+
+def mask_row(row: dict[str, Any], personal: list[str]) -> dict[str, str]:
+    return {k: MASK if k in personal else ("" if v is None else str(v)) for k, v in row.items()}
+
+
+def find_examples(df: DataFrame, check: Check, roles: Roles) -> list[dict[str, str]]:
+    if check.condition is None:
+        return []
+    names = pick_example_columns(check, roles, df.columns)
+    shown = [quote(n).cast("string").alias(n) for n in names if n not in roles.personal]
+    hidden = [sf.lit(None).cast("string").alias(n) for n in names if n in roles.personal]
+    rows = df.where(check.condition).select(*shown, *hidden).limit(MAX_EXAMPLES).collect()
+    return [mask_row({n: r[n] for n in names}, roles.personal) for r in rows]
+
+
+def judge_fresh(newest: str | None, previous: Previous | None) -> int:
+    if previous is None or previous.newest is None or newest is None:
+        return 0
+    return 1 if newest <= previous.newest else 0
+
+
+def run_checks(
+    df: DataFrame, facts: list[ColumnFacts], roles: Roles, previous: dict[str, Previous]
+) -> list[Outcome]:
+    shapes = find_dominant_shapes(df, find_code_columns(facts, roles))
+    rows_hint = int(df.count())
+    checks = plan_checks(facts, roles, rows_hint, shapes)
+    flagged = flag_duplicates(df, roles, checks)
+    rows, failing, newest = count_failing(flagged, checks, roles)
+    outcomes = []
+    for c in checks:
+        if c.kind == "fresh":
+            outcomes.append(
+                Outcome(c, judge_fresh(newest, previous.get(c.check_id)), rows, [], newest)
+            )
+            continue
+        count = failing.get(c.check_id, 0)
+        examples = find_examples(flagged, c, roles) if count else []
+        outcomes.append(Outcome(c, count, rows, examples))
+    return outcomes
+
+
+def build_item(
+    dataset_id: str, version: int, o: Outcome, previous: Previous | None
+) -> dict[str, Any]:
+    share = o.failing / o.rows if o.rows else 0.0
+    item: dict[str, Any] = {
+        "pk": {"S": finding_key(dataset_id, version)},
+        "sk": {"S": o.check.check_id},
+        "kind": {"S": o.check.kind},
+        "column": {"S": o.check.column},
+        "source": {"S": "built_in"},
+        "failing": {"N": str(o.failing)},
+        "rows": {"N": str(o.rows)},
+        "share": {"N": f"{share:.6f}"},
+        "examples": {"S": json.dumps(o.examples)},
+        "checkedAt": {"S": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")},
+    }
+    if previous is not None:
+        item["previous"] = {"N": str(previous.failing)}
+    if o.newest is not None:
+        item["newest"] = {"S": o.newest}
+    return item
+
+
+def read_findings(db: StateTable, table: str, dataset_id: str, version: int) -> dict[str, Previous]:
+    out: dict[str, Previous] = {}
+    kwargs: dict[str, Any] = {
+        "TableName": table,
+        "KeyConditionExpression": "pk = :pk",
+        "ExpressionAttributeValues": {":pk": {"S": finding_key(dataset_id, version)}},
+    }
+    while True:
+        page = db.query(**kwargs)
+        for item in page.get("Items", []):
+            newest = item.get("newest", {}).get("S")
+            out[item["sk"]["S"]] = Previous(int(item["failing"]["N"]), newest)
+        if not page.get("LastEvaluatedKey"):
+            return out
+        kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+
+def write_findings(
+    db: StateTable,
+    table: str,
+    dataset_id: str,
+    version: int,
+    outcomes: list[Outcome],
+    previous: dict[str, Previous],
+) -> None:
+    stale = read_findings(db, table, dataset_id, version)
+    for o in outcomes:
+        item = build_item(dataset_id, version, o, previous.get(o.check.check_id))
+        db.put_item(TableName=table, Item=item)
+        stale.pop(o.check.check_id, None)
+    for check_id in stale:
+        key = {"pk": {"S": finding_key(dataset_id, version)}, "sk": {"S": check_id}}
+        db.delete_item(TableName=table, Key=key)
+
+
+def read_list(value: dict[str, Any] | None) -> list[str]:
+    return [str(v.get("S", "")) for v in (value or {}).get("L", [])]
+
+
+def read_roles(db: StateTable, table: str, dataset_id: str, version: int) -> Roles:
+    key = {"pk": {"S": f"DATASET#{dataset_id}"}, "sk": {"S": f"VERSION#{version:06d}"}}
+    item = db.get_item(TableName=table, Key=key, ConsistentRead=True).get("Item") or {}
+    schema = item.get("schema", {}).get("M", {})
+    time = schema.get("timeColumn", {}).get("S") or None
+    return Roles(read_list(schema.get("entityKey")), time, read_list(schema.get("piiColumns")))
+
+
+def read_facts(
+    spark: SparkSession, profiles: str, df: DataFrame, dataset_id: str, version: int
+) -> list[ColumnFacts]:
+    rows = {}
+    if spark.catalog.tableExists(profiles):
+        found = spark.table(profiles).where(
+            (sf.col("dataset_id") == dataset_id) & (sf.col("dataset_version") == version)
+        )
+        rows = {r["column_name"]: r.asDict(recursive=True) for r in found.collect()}
+    kinds = [(n, k) for n, k in df.dtypes if not n.startswith("_")]
+    return [build_facts(n, k, rows.get(n, {})) for n, k in kinds]
+
+
+def build_facts(name: str, kind: str, row: dict[str, Any]) -> ColumnFacts:
+    top = [str(t.get("value") or "") for t in row.get("top_values") or []]
+    mean_length = sum(len(v) for v in top) / len(top) if top else 0.0
+    days = json.loads(row.get("rows_per_day") or "[]")
+    return ColumnFacts(
+        name,
+        kind,
+        int(row.get("distinct_count") or 0),
+        mean_length,
+        [(str(d["day"]), int(d["count"])) for d in days],
+    )
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="ceap-checks")
+    parser.add_argument("--dataset_id", type=check_dataset_id, required=True)
+    parser.add_argument("--dataset_version", type=int, required=True)
+    parser.add_argument("--state_table", required=True)
+    parser.add_argument("--catalog", default="s3tablescatalog")
+    parser.add_argument("--catalog_id")
+    parser.add_argument("--warehouse")
+    args, _ = parser.parse_known_args(argv)
+    return args
+
+
+def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> list[Outcome]:
+    args = parse_args(argv)
+    spark = spark or build_session(
+        "ceap-checks", Catalog(args.catalog, args.catalog_id, args.warehouse)
+    )
+    ds, version, table = args.dataset_id, args.dataset_version, args.state_table
+    df = spark.table(f"{args.catalog}.{NAMESPACE}.ds_{ds}").where(
+        sf.col("_dataset_version") == version
+    )
+    facts = read_facts(spark, f"{args.catalog}.{NAMESPACE}.profiles", df, ds, version)
+    roles = read_roles(db, table, ds, version)
+    previous = read_findings(db, table, ds, version - 1) if version > 1 else {}
+    outcomes = run_checks(df, facts, roles, previous)
+    write_findings(db, table, ds, version, outcomes, previous)
+    return outcomes

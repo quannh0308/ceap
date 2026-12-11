@@ -1,0 +1,223 @@
+import json
+from typing import Any
+
+import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as hs
+from pyspark.sql import SparkSession
+
+from ceap_jobs.checks.job import (
+    MASK,
+    Previous,
+    build_item,
+    judge_fresh,
+    read_findings,
+    read_roles,
+    run,
+    run_checks,
+)
+from ceap_jobs.checks.plan import ColumnFacts, Roles, find_outlier_days, plan_checks
+from ceap_jobs.ingest.job import main as ingest_main
+from ceap_jobs.profile.job import run as profile_run
+from tests.ingest.test_job import FIXTURES
+
+
+class FakeDb:
+    def __init__(self, items: dict[tuple[str, str], dict[str, Any]] | None = None) -> None:
+        self.items = items or {}
+
+    def get_item(self, **kwargs: Any) -> dict[str, Any]:
+        key = (kwargs["Key"]["pk"]["S"], kwargs["Key"]["sk"]["S"])
+        item = self.items.get(key)
+        return {"Item": item} if item else {}
+
+    def query(self, **kwargs: Any) -> dict[str, Any]:
+        pk = kwargs["ExpressionAttributeValues"][":pk"]["S"]
+        found = [v for (p, _), v in sorted(self.items.items()) if p == pk]
+        return {"Items": found}
+
+    def put_item(self, **kwargs: Any) -> None:
+        item = kwargs["Item"]
+        self.items[(item["pk"]["S"], item["sk"]["S"])] = item
+
+    def delete_item(self, **kwargs: Any) -> None:
+        self.items.pop((kwargs["Key"]["pk"]["S"], kwargs["Key"]["sk"]["S"]), None)
+
+
+def schema_item(key: list[str], time: str, pii: list[str]) -> dict[str, Any]:
+    return {
+        "schema": {
+            "M": {
+                "entityKey": {"L": [{"S": k} for k in key]},
+                "timeColumn": {"S": time},
+                "piiColumns": {"L": [{"S": p} for p in pii]},
+            }
+        }
+    }
+
+
+RETAIL_ROLES = schema_item(["stock_code"], "invoice_date", ["customer_id"])
+
+
+@pytest.fixture(scope="module")
+def retail(spark: SparkSession) -> list[str]:
+    base = ["--dataset_id", "retail_checks", "--catalog", "local"]
+    source = ["--source_uri", str(FIXTURES / "online_retail.csv"), "--format", "csv"]
+    for version in ("1", "2"):
+        ingest_main([*base, "--dataset_version", version, *source])
+        profile_run([*base, "--dataset_version", version], NoS3())
+    return base
+
+
+class NoS3:
+    def put_object(self, **kwargs: Any) -> None:
+        raise AssertionError("no summary uri was given")
+
+
+def direct_counts(spark: SparkSession) -> dict[str, int]:
+    rows = spark.table("local.ceap.ds_retail_checks").where("_dataset_version = 1").collect()
+    return {
+        "not_empty:description": sum(1 for r in rows if not (r["description"] or "").strip()),
+        "not_empty:customer_id": sum(1 for r in rows if r["customer_id"] is None),
+        "non_negative:quantity": sum(
+            1 for r in rows if r["quantity"] is not None and r["quantity"] < 0
+        ),
+        "non_negative:price": sum(1 for r in rows if r["price"] is not None and r["price"] < 0),
+    }
+
+
+def test_run_writes_one_finding_per_check_with_direct_counts(
+    spark: SparkSession, retail: list[str]
+) -> None:
+    db = FakeDb({("DATASET#retail_checks", "VERSION#000001"): RETAIL_ROLES})
+    outcomes = run([*retail, "--dataset_version", "1", "--state_table", "t"], db, spark)
+    by_id = {o.check.check_id: o for o in outcomes}
+    for check_id, want in direct_counts(spark).items():
+        assert by_id[check_id].failing == want, check_id
+    item = db.items[("FINDING#retail_checks#000001", "not_empty:description")]
+    assert item["failing"]["N"] == str(by_id["not_empty:description"].failing)
+    assert item["rows"]["N"] == "3000"
+    assert "previous" not in item
+    assert {"fresh:invoice_date", "volume:invoice_date"} <= set(by_id)
+    customer = json.loads(
+        db.items[("FINDING#retail_checks#000001", "not_empty:customer_id")]["examples"]["S"]
+    )
+    assert customer and all(e["customer_id"] == MASK for e in customer)
+
+
+def test_a_rerun_and_the_next_version_carry_the_previous_counts(
+    spark: SparkSession, retail: list[str]
+) -> None:
+    db = FakeDb(
+        {
+            ("DATASET#retail_checks", "VERSION#000002"): RETAIL_ROLES,
+            ("FINDING#retail_checks#000002", "not_empty:gone"): {
+                "sk": {"S": "not_empty:gone"},
+                "failing": {"N": "1"},
+            },
+            ("FINDING#retail_checks#000001", "not_empty:description"): {
+                "sk": {"S": "not_empty:description"},
+                "failing": {"N": "7"},
+            },
+            ("FINDING#retail_checks#000001", "fresh:invoice_date"): {
+                "sk": {"S": "fresh:invoice_date"},
+                "failing": {"N": "0"},
+                "newest": {"S": "2099-01-01"},
+            },
+        }
+    )
+    run([*retail, "--dataset_version", "2", "--state_table", "t"], db, spark)
+    first = dict(db.items)
+    assert ("FINDING#retail_checks#000002", "not_empty:gone") not in db.items
+    assert (
+        db.items[("FINDING#retail_checks#000002", "not_empty:description")]["previous"]["N"] == "7"
+    )
+    assert db.items[("FINDING#retail_checks#000002", "fresh:invoice_date")]["failing"]["N"] == "1"
+    run([*retail, "--dataset_version", "2", "--state_table", "t"], db, spark)
+    strip = {k: {f: v for f, v in item.items() if f != "checkedAt"} for k, item in first.items()}
+    again = {k: {f: v for f, v in item.items() if f != "checkedAt"} for k, item in db.items.items()}
+    assert strip == again
+
+
+def test_pattern_flags_codes_outside_the_dominant_shapes(spark: SparkSession) -> None:
+    codes = [(f"{10000 + n}", f"{n}") for n in range(120)] + [("POST", "x"), ("85123A", "y")]
+    df = spark.createDataFrame(codes, "stock_code string, note string")
+    facts = [
+        ColumnFacts("stock_code", "string", 122, 5.0),
+        ColumnFacts("note", "string", 122, 30.0),
+    ]
+    outcomes = run_checks(df, facts, Roles(), {})
+    pattern = next(o for o in outcomes if o.check.check_id == "pattern:stock_code")
+    assert pattern.failing == 2
+    assert sorted(e["stock_code"] for e in pattern.examples) == ["85123A", "POST"]
+    assert not any(o.check.check_id == "pattern:note" for o in outcomes)
+
+
+def test_unique_key_counts_rows_that_share_a_key(spark: SparkSession) -> None:
+    rows = [(f"o{n}",) for n in range(200)] + [("o1",)]
+    df = spark.createDataFrame(rows, "order_id string")
+    facts = [ColumnFacts("order_id", "string", 200, 3.0)]
+    outcomes = run_checks(df, facts, Roles(entity_key=["order_id"]), {})
+    unique = next(o for o in outcomes if o.check.kind == "unique_key")
+    assert unique.failing == 2
+
+
+def test_volume_flags_days_far_from_the_median(spark: SparkSession) -> None:
+    days = [("2024-01-01", 10), ("2024-01-02", 11), ("2024-01-03", 9), ("2024-01-04", 100)]
+    assert find_outlier_days(days) == ["2024-01-04"]
+    assert find_outlier_days(days[:2]) == []
+    checks = plan_checks([ColumnFacts("at", "date", 4, 0, [])], Roles(time_column="at"), 4, {})
+    assert [c.kind for c in checks] == ["not_empty", "fresh"]
+
+
+def test_judge_fresh_and_build_item() -> None:
+    assert judge_fresh("2024-01-02", None) == 0
+    assert judge_fresh("2024-01-02", Previous(0, "2024-01-01")) == 0
+    assert judge_fresh("2024-01-01", Previous(0, "2024-01-01")) == 1
+    assert judge_fresh(None, Previous(0, "2024-01-01")) == 0
+
+
+def test_read_roles_and_findings_page() -> None:
+    db = FakeDb({("DATASET#d", "VERSION#000003"): schema_item(["k"], "t", ["email"])})
+    assert read_roles(db, "t", "d", 3) == Roles(["k"], "t", ["email"])
+    assert read_roles(db, "t", "d", 4) == Roles()
+
+    class Paged(FakeDb):
+        def query(self, **kwargs: Any) -> dict[str, Any]:
+            if "ExclusiveStartKey" in kwargs:
+                return {"Items": [{"sk": {"S": "b"}, "failing": {"N": "2"}}]}
+            return {
+                "Items": [{"sk": {"S": "a"}, "failing": {"N": "1"}}],
+                "LastEvaluatedKey": {"x": 1},
+            }
+
+    assert read_findings(Paged(), "t", "d", 1) == {"a": Previous(1, None), "b": Previous(2, None)}
+
+
+emails = hs.lists(
+    hs.tuples(
+        hs.from_regex(r"[a-z]{1,6}@x\.org", fullmatch=True), hs.sampled_from(["", "ok", None])
+    ),
+    min_size=1,
+    max_size=15,
+)
+
+
+@settings(
+    max_examples=15, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+)
+@given(rows=emails)
+def test_no_example_shows_a_personal_value(
+    spark: SparkSession, rows: list[tuple[str, str | None]]
+) -> None:
+    df = spark.createDataFrame(rows, "email string, note string")
+    facts = [ColumnFacts("email", "string", len(rows), 8.0), ColumnFacts("note", "string", 3, 2.0)]
+    outcomes = run_checks(df, facts, Roles(entity_key=["email"], personal=["email"]), {})
+    values = {e for e, _ in rows}
+    for o in outcomes:
+        for example in o.examples:
+            assert not values & set(example.values())
+    note = next(o for o in outcomes if o.check.check_id == "not_empty:note")
+    assert note.failing == sum(1 for _, n in rows if not (n or "").strip())
+    item = build_item("d", 1, note, None)
+    assert not any(v in item["examples"]["S"] for v in values)

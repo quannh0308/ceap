@@ -11,6 +11,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
@@ -58,6 +59,8 @@ type Deps struct {
 	AppEnables      AppEnableStore
 	Audit           AuditLog
 	IsAppApprover   func(context.Context) bool
+	Findings        check.FindingReader
+	Checks          check.Runner
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
@@ -155,6 +158,14 @@ func (s *Server) attachConnectors(ctx context.Context, out gen.Dataset) (gen.Get
 		return nil, err
 	}
 	out.Connectors = connectors
+	if s.deps.Findings != nil {
+		all, err := s.deps.Findings.ListFindings(ctx, out.Id, out.Version)
+		if err != nil {
+			return nil, err
+		}
+		findings := convertFindings(check.SelectFailing(all))
+		out.Findings = &findings
+	}
 	return gen.GetDataset200JSONResponse(out), nil
 }
 
@@ -181,6 +192,7 @@ func (s *Server) PatchDatasetSchema(ctx context.Context, req gen.PatchDatasetSch
 	if err != nil {
 		return nil, err
 	}
+	s.startChecksAfterConfirm(ctx, req.Id, req.Body.Version)
 	return gen.PatchDatasetSchema200JSONResponse(convertSchema(schema)), nil
 }
 
