@@ -2,6 +2,7 @@ export interface Stat {
   label: string;
   value: string;
   detail?: string;
+  caption?: string;
 }
 
 export function StatTiles({ label, stats }: { label: string; stats: Stat[] }) {
@@ -12,6 +13,7 @@ export function StatTiles({ label, stats }: { label: string; stats: Stat[] }) {
           <span className="stat-label">{s.label}</span>
           <span className="stat-value">{s.value}</span>
           {s.detail && <span className="stat-detail">{s.detail}</span>}
+          {s.caption && <span className="stat-caption">{s.caption}</span>}
         </li>
       ))}
     </ul>

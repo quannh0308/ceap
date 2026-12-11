@@ -21,7 +21,11 @@ export function buildDemoPreview(programId: string): Preview {
     budget: [{ key: ask, proposed: 98, cap: 20, daysNeeded: 5 }],
     holdoutEstimate: 33,
     cost: { usd: 0.42, glueDpuSeconds: 180, athenaBytes: 52428800, paidApiCalls: 0 },
-    sample: [{ gapId: 'g-1', subject: '22142', field: 'Description', eligible: true, proposed: 'auto_fill' }],
+    sample: [
+      { gapId: 'g-1', subject: '22142', field: 'Description', eligible: true, proposed: 'auto_fill' },
+      { gapId: 'g-2', subject: '84879', field: 'Description', eligible: true, proposed: 'ask' },
+      { gapId: 'g-3', subject: '21232', field: 'Description', eligible: false },
+    ],
   };
 }
 

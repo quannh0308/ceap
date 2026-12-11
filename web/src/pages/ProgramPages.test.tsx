@@ -19,6 +19,9 @@ test('lists programs from GET /programs', async () => {
   renderApp('/programs');
   expect(await screen.findByText('catalog-fill', { selector: 'th' })).toBeInTheDocument();
   expect(within(screen.getByRole('main')).getAllByRole('link', { name: 'Preview' })[0]).toHaveAttribute('href', '/programs/catalog-fill/preview');
+  expect(screen.getByRole('heading', { name: 'Stage 4: Set a goal' })).toBeInTheDocument();
+  expect(screen.getByText(/A goal is a program: one YAML file/)).toBeInTheDocument();
+  expect(await screen.findByText(/^Every stock code should have a description; fill it from matching rows when confident/)).toBeInTheDocument();
 });
 
 test('a template draft shows the form and the YAML side by side', async () => {

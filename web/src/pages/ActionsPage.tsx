@@ -2,8 +2,10 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { useApi } from '../api/context';
+import { parse } from 'yaml';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
+import { readActionKinds, type GoalSpec } from '../lib/goal';
 import { isProblems, programToYaml, readBudget, writeBudget, yamlToProgram, type ProgramForm } from '../lib/programYaml';
 
 type ConfigRequest = components['schemas']['ExecutorConfigRequest'];
@@ -49,23 +51,35 @@ function useSaveConfig(id: string) {
   });
 }
 
-function Field({ label, value, onChange, secret }: { label: string; value: string; onChange: (v: string) => void; secret?: boolean }) {
+interface FieldProps {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  secret?: boolean;
+  example?: string;
+}
+
+function Field({ label, value, onChange, secret, example }: FieldProps) {
   return (
     <label>
-      {label} <input type={secret ? 'password' : 'text'} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} />
+      {label} <input type={secret ? 'password' : 'text'} autoComplete="off" placeholder={example} value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }
 
-function ConfigForm({ title, onSubmit, children }: { title: string; onSubmit: () => void; children: ReactNode }) {
+function ConfigForm({ title, hint, onSubmit, children }: { title: string; hint: string; onSubmit: () => void; children: ReactNode }) {
   return (
     <form aria-label={title} onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
       <h2>{title}</h2>
+      <p className="hint">{hint}</p>
       {children}
       <button type="submit">Save {title}</button>
     </form>
   );
 }
+
+const ASK_HINT =
+  'Where CEAP sends a question. Email needs a sender address verified in Amazon SES, for example asks@example.com. A webhook works without it: CEAP posts each ask as JSON to the URL, for example https://hooks.example.com/ask. Approvers may approve the first live run.';
 
 function AskForm({ id }: { id: string }) {
   const save = useSaveConfig(id);
@@ -81,11 +95,11 @@ function AskForm({ id }: { id: string }) {
     setSecret('');
   };
   return (
-    <ConfigForm title="ask" onSubmit={submit}>
-      <Field label="Email from" value={from} onChange={setFrom} />
-      <Field label="Ask webhook URL" value={url} onChange={setUrl} />
+    <ConfigForm title="ask" hint={ASK_HINT} onSubmit={submit}>
+      <Field label="Email from" value={from} onChange={setFrom} example="asks@example.com" />
+      <Field label="Ask webhook URL" value={url} onChange={setUrl} example="https://hooks.example.com/ask" />
       <Field label="Ask webhook secret" value={secret} onChange={setSecret} secret />
-      <Field label="Approvers" value={approvers} onChange={setApprovers} />
+      <Field label="Approvers" value={approvers} onChange={setApprovers} example="ana@example.com, ben@example.com" />
       {save.isError && <p role="alert">{save.error.message}</p>}
       {save.data && <ConfigResult config={save.data} />}
     </ConfigForm>
@@ -101,8 +115,8 @@ function HoldForm({ id }: { id: string }) {
     setSecret('');
   };
   return (
-    <ConfigForm title="hold" onSubmit={submit}>
-      <Field label="Release webhook URL" value={url} onChange={setUrl} />
+    <ConfigForm title="hold" hint="The HTTPS URL CEAP calls to release a held item, for example https://pay.example.com/release." onSubmit={submit}>
+      <Field label="Release webhook URL" value={url} onChange={setUrl} example="https://pay.example.com/release" />
       <Field label="Release webhook secret" value={secret} onChange={setSecret} secret />
       {save.isError && <p role="alert">{save.error.message}</p>}
       {save.data && <ConfigResult config={save.data} />}
@@ -114,8 +128,8 @@ function FixForm({ id }: { id: string }) {
   const save = useSaveConfig(id);
   const [job, setJob] = useState('');
   return (
-    <ConfigForm title="fix" onSubmit={() => save.mutate({ fix: { job } })}>
-      <Field label="Glue job" value={job} onChange={setJob} />
+    <ConfigForm title="fix" hint="The Glue job CEAP reruns to fix a gap; its name starts with ceap-, for example ceap-dev-taxi-load." onSubmit={() => save.mutate({ fix: { job } })}>
+      <Field label="Glue job" value={job} onChange={setJob} example="ceap-dev-taxi-load" />
       {save.isError && <p role="alert">{save.error.message}</p>}
       {save.data && <ConfigResult config={save.data} />}
     </ConfigForm>
@@ -131,8 +145,8 @@ function RouteForm({ id }: { id: string }) {
     setSecret('');
   };
   return (
-    <ConfigForm title="route" onSubmit={submit}>
-      <Field label="Route webhook URL" value={url} onChange={setUrl} />
+    <ConfigForm title="route" hint="The HTTPS URL that gets each gap CEAP cannot close itself, for example https://hooks.example.com/issues. CEAP makes a test call when you save." onSubmit={submit}>
+      <Field label="Route webhook URL" value={url} onChange={setUrl} example="https://hooks.example.com/issues" />
       <Field label="Route webhook secret" value={secret} onChange={setSecret} secret />
       {save.isError && <p role="alert">{save.error.message}</p>}
       {save.data && <ConfigResult config={save.data} />}
@@ -165,7 +179,7 @@ function LimitsForm({ id }: { id: string }) {
   });
   if (!form) return null;
   return (
-    <ConfigForm title="budgets and holdout" onSubmit={() => save.mutate()}>
+    <ConfigForm title="budgets and holdout" hint="Saving makes a new program version. The holdout share is from 0.05 to 0.5, for example 0.1." onSubmit={() => save.mutate()}>
       <Field label="Holdout share" value={holdout === '' ? String(form.holdout ?? '') : holdout} onChange={setHoldout} />
       {Object.entries(readBudget(form)).map(([name, value]) => (
         <Field key={name} label={name} value={budgets[name] ?? String(value)} onChange={(v) => setBudgets({ ...budgets, [name]: v })} />
@@ -176,15 +190,50 @@ function LimitsForm({ id }: { id: string }) {
   );
 }
 
+function AutoFillCard() {
+  return (
+    <section aria-label="auto_fill" className="card">
+      <h2>auto_fill</h2>
+      <p className="hint">auto_fill needs no connection. CEAP fills the gap from matching rows of the same dataset when it is confident enough.</p>
+    </section>
+  );
+}
+
+const FORMS: Record<string, (props: { id: string }) => ReactNode> = {
+  auto_fill: AutoFillCard,
+  ask: AskForm,
+  hold: HoldForm,
+  fix: FixForm,
+  route: RouteForm,
+};
+
+function ActionCards({ id }: { id: string }) {
+  const api = useApi();
+  const program = useQuery({ queryKey: ['program', id], queryFn: async () => readData(await api.GET('/programs/{id}', { params: { path: { id } } })) });
+  if (program.isError) return <p role="alert">{program.error.message}</p>;
+  if (!program.data) return <p className="loading">Loading the program…</p>;
+  const kinds = readActionKinds(parse(program.data.specYaml) as GoalSpec);
+  if (kinds.length === 0) return <p className="muted">The program has no actions.</p>;
+  return (
+    <>
+      {kinds.map((kind) => {
+        const Form = FORMS[kind];
+        return Form ? <Form key={kind} id={id} /> : <p key={kind} className="muted">{kind} needs no connection here.</p>;
+      })}
+    </>
+  );
+}
+
 export function ActionsPage() {
   const { id = '' } = useParams();
   return (
     <section>
       <h1>Stage 6: Connect actions for {id}</h1>
-      <AskForm id={id} />
-      <HoldForm id={id} />
-      <FixForm id={id} />
-      <RouteForm id={id} />
+      <p className="help">
+        Each action in the program needs a place to act. Only the action kinds this program uses are shown. CEAP
+        tests each connection when you save it and keeps a failed one disabled, with the reason.
+      </p>
+      <ActionCards id={id} />
       <LimitsForm id={id} />
     </section>
   );

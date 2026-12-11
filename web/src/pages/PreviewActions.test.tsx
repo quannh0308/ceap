@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers } from '../demo/handlers';
@@ -21,10 +21,23 @@ test('preview polls GET /runs/{id} until it is done and shows the totals', async
   await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
   expect(await screen.findByText(/412 gaps in 3000 rows/)).toBeInTheDocument();
   expect(calls).toBeGreaterThanOrEqual(2);
-  expect(screen.getByText('auto_fill')).toBeInTheDocument();
+  expect(within(screen.getByLabelText('Chosen action')).getByText('auto_fill')).toBeInTheDocument();
   expect(screen.getByText('Estimated cost: $0.42')).toBeInTheDocument();
   expect(screen.getByText(/asks_per_owner_per_day: 98 proposed, cap 20/)).toBeInTheDocument();
   expect(screen.getByText('Holdout: about 33 subjects')).toBeInTheDocument();
+  expect(screen.getByText('Gaps left alone on purpose to measure the effect.')).toBeInTheDocument();
+  expect(screen.getByText(/A preview is a dry run that changes nothing/)).toBeInTheDocument();
+  const sample = screen.getByRole('table', { name: 'Sample gaps' });
+  expect(within(sample).getAllByRole('row')).toHaveLength(4);
+  expect(sample).toHaveTextContent('22142Descriptionauto_fill');
+  expect(sample).toHaveTextContent('21232Descriptionnot eligible');
+});
+
+test('a preview without a sample says so', async () => {
+  server.use(http.get(`${API}/runs/:id`, ({ params }) => HttpResponse.json({ runId: params.id, status: 'succeeded', preview: { ...buildDemoPreview('catalog-fill'), sample: [] }, error: null })));
+  renderApp('/programs/catalog-fill/preview');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+  expect(await screen.findByText('The preview has no sample gaps.')).toBeInTheDocument();
 });
 
 test('warns for each disabled executor with its reason', async () => {
@@ -51,7 +64,9 @@ test('the ask form sends channels and approvers and shows secretSet, never the s
     return HttpResponse.json({ ask: { channels: { webhook: { enabled: true, reason: '', secretSet: true }, email: { enabled: false, reason: 'sender_not_verified', secretSet: false } }, approvers: ['ana'], updatedAt: '2026-12-10T09:00:00Z' } });
   }));
   renderApp('/programs/catalog-fill/actions');
-  const form = screen.getByRole('form', { name: 'ask' });
+  const form = await screen.findByRole('form', { name: 'ask' });
+  expect(form).toHaveTextContent('Email needs a sender address verified in Amazon SES');
+  expect(form).toHaveTextContent('A webhook works without it');
   await userEvent.type(screen.getByLabelText('Email from'), 'ask@example.com');
   await userEvent.type(screen.getByLabelText('Ask webhook URL'), 'https://hooks.example.com/a');
   await userEvent.type(screen.getByLabelText('Ask webhook secret'), 's3cret-value');
@@ -67,14 +82,14 @@ test('the ask form sends channels and approvers and shows secretSet, never the s
 
 test('the fix form shows a disabled job with its reason', async () => {
   renderApp('/programs/data-fix/actions');
-  await userEvent.type(screen.getByLabelText('Glue job'), 'other-job');
+  await userEvent.type(await screen.findByLabelText('Glue job'), 'other-job');
   await userEvent.click(screen.getByRole('button', { name: 'Save fix' }));
   expect(await screen.findByText('fix: disabled: job_not_allowed')).toBeInTheDocument();
 });
 
 test('the route form shows the test call result', async () => {
   renderApp('/programs/data-fix/actions');
-  await userEvent.type(screen.getByLabelText('Route webhook URL'), 'https://hooks.example.com/r');
+  await userEvent.type(await screen.findByLabelText('Route webhook URL'), 'https://hooks.example.com/r');
   await userEvent.type(screen.getByLabelText('Route webhook secret'), 'abc');
   await userEvent.click(screen.getByRole('button', { name: 'Save route' }));
   expect(await screen.findByText('route: enabled (secret set)')).toBeInTheDocument();
@@ -88,7 +103,7 @@ test('the hold form sends the release webhook and hides its secret', async () =>
     return HttpResponse.json({ hold: { url: 'https://pay.example.com/release', enabled: true, reason: null, secretSet: true } });
   }));
   renderApp('/programs/fraud-check/actions');
-  const form = screen.getByRole('form', { name: 'hold' });
+  const form = await screen.findByRole('form', { name: 'hold' });
   await userEvent.type(screen.getByLabelText('Release webhook URL'), 'https://pay.example.com/release');
   await userEvent.type(screen.getByLabelText('Release webhook secret'), 'hold-secret');
   await userEvent.click(screen.getByRole('button', { name: 'Save hold' }));
@@ -100,7 +115,7 @@ test('the hold form sends the release webhook and hides its secret', async () =>
 
 test('the hold form shows a refused URL from the demo handler', async () => {
   renderApp('/programs/fraud-check/actions');
-  await userEvent.type(screen.getByLabelText('Release webhook URL'), 'http://pay.example.com');
+  await userEvent.type(await screen.findByLabelText('Release webhook URL'), 'http://pay.example.com');
   await userEvent.click(screen.getByRole('button', { name: 'Save hold' }));
   expect(await screen.findByText('hold: disabled: invalid_executor_config (secret not set)')).toBeInTheDocument();
 });
@@ -108,7 +123,7 @@ test('the hold form shows a refused URL from the demo handler', async () => {
 test('a failed save shows the error', async () => {
   server.use(http.put(`${API}/programs/:id/actions`, () => HttpResponse.json({ code: 'invalid_request', message: 'url must be https', details: [] }, { status: 400 })));
   renderApp('/programs/data-fix/actions');
-  await userEvent.click(screen.getByRole('button', { name: 'Save route' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Save route' }));
   expect(await screen.findByText('url must be https')).toBeInTheDocument();
 });
 
@@ -125,6 +140,24 @@ test('budget and holdout changes save a new program version', async () => {
   expect(await screen.findByText('Saved as version 2')).toBeInTheDocument();
   expect(spec).toContain('holdout: 0.2');
   expect(spec).toContain('asks_per_owner_per_day: 5');
+});
+
+test('connect actions shows only the kinds the program uses and an auto_fill card', async () => {
+  renderApp('/programs/catalog-fill/actions');
+  expect(await screen.findByRole('region', { name: 'auto_fill' })).toHaveTextContent('auto_fill needs no connection');
+  expect(screen.getByRole('form', { name: 'ask' })).toBeInTheDocument();
+  expect(screen.queryByRole('form', { name: 'hold' })).toBeNull();
+  expect(screen.queryByRole('form', { name: 'fix' })).toBeNull();
+  expect(screen.queryByRole('form', { name: 'route' })).toBeNull();
+  expect(screen.getByLabelText('Ask webhook URL')).toHaveAttribute('placeholder', 'https://hooks.example.com/ask');
+});
+
+test('connect actions shows a missing program and a program without actions', async () => {
+  renderApp('/programs/nope/actions');
+  expect(await screen.findByRole('alert')).toHaveTextContent('program not found');
+  server.use(http.get(`${API}/programs/:id`, () => HttpResponse.json({ id: 'bare', version: 1, hash: 'h', specYaml: 'program: bare\ndataset: d\nactions:\n  - kind: notify\n', gapsSql: '', datasetId: 'd', createdBy: 'x', createdAt: 'y' })));
+  renderApp('/programs/bare/actions');
+  expect(await screen.findByText('notify needs no connection here.')).toBeInTheDocument();
 });
 
 test('status lines and limits helpers', () => {
