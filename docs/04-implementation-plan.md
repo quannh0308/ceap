@@ -2,11 +2,12 @@
 
 **Status:** draft for review, 2026-12-11.
 
-**Summary:** CEAP is built in 17 milestones. Each one is a feature a user
+**Summary:** CEAP is built in 18 milestones. Each one is a feature a user
 can see, with its own Kiro spec in `.kiro/specs/`. Milestones 1-8 build the
 core loop for Auto-fill and Ask and end at Gate A. Milestones 9-13 add
 agents, models, Hold, Fix and Route, and the full GUI. Milestones 14-17 add
-the App Store (`docs/08-app-store.md`). Total effort: about 42-55 focused
+the App Store (`docs/08-app-store.md`). Milestone 18 redesigns the GUI
+for people with no engineering background. Total effort: about 47-62 focused
 days, tests included.
 
 ![Implementation plan](figures/fig5_timeline.png)
@@ -50,6 +51,7 @@ days, tests included.
 | 15 | Apps that act | Ask by Slack and Route to GitHub through app channels with their own stacks | 4-5 | 14 |
 | 16 | Apps that bring data | pull a CSV from an HTTPS URL on a schedule into the normal ingest | 2-3 | 15 |
 | 17 | The App Store page | browse, install, configure, enable and uninstall apps in the GUI | 3-4 | 16 |
+| 18 | A GUI people understand | one navigation, a home that answers "is it working?", one page per program, a guided setup flow, Material 3 look | 5-7 | 17 |
 
 Milestone 6 owns live runs and approval; milestone 7 adds approvers and
 reject. Milestones 9 and 12 do not wait for Gate B. Linking an existing S3
@@ -90,6 +92,7 @@ Gate A.
 | 15 | signing, dispatch, app stack | a retried action gives one result | Ask by Slack, Route to GitHub on test accounts |
 | 16 | connector trigger, lock, schedule | one connector run per dataset at a time | a fixture CSV from a URL reaches READY |
 | 17 | App Store pages, enable routes, MCP tools | | install, enable and uninstall on dev |
+| 18 | M3 design system, app shell, program page, setup flow, data pages | axe checks, Playwright at 1280 and 390 px | the UX review walk on dev |
 
 ## 5. Risks
 
