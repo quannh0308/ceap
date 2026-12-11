@@ -14,7 +14,7 @@ MCP read tools and the guide. Each task is one commit with its tests.
   - [x] 1.3 Handler tests and CDK assertions
   - _Requirements: 2.2, 2.3, 2.4, 3.1, 3.2_
 
-- [ ] 2. Checkpoint: make check green
+- [x] 2. Checkpoint: make check green
 
 - [ ] 3. Build the App Store pages
   - [ ] 3.1 Add `/apps` and `/apps/:id` with install, config and uninstall
