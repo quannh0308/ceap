@@ -47,8 +47,8 @@ func (f *fakeAppRegistry) DeleteInstall(_ context.Context, id string) error {
 
 func (f *fakeAppRegistry) ListInstalls(context.Context) ([]store.Install, error) {
 	out := []store.Install{}
-	for _, in := range f.installs {
-		out = append(out, in)
+	for id := range f.installs {
+		out = append(out, f.installs[id])
 	}
 	return out, f.err
 }
@@ -187,5 +187,32 @@ func TestAppRoutesReportRegistryErrors(t *testing.T) {
 		if code, _ := callApps(t, deps, tc[0], tc[1]); code != http.StatusInternalServerError {
 			t.Fatalf("%v: code %d", tc, code)
 		}
+	}
+}
+
+func TestInstalledAppsChecksCatalogInstallAndChannel(t *testing.T) {
+	deps, reg := buildAppDeps(t, "sub-mia")
+	s := &Server{deps: deps}
+	reg.installs["slack-ask"] = store.Install{AppID: "slack-ask"}
+	installed := s.buildInstalledApps()
+	cases := []struct{ id, kind, name, want string }{
+		{"slack-ask", "ask", "slack", ""},
+		{"slack-ask", "ask", "dm", "app slack-ask does not provide dm for ask"},
+		{"slack-ask", "route", "slack", "app slack-ask does not provide slack for route"},
+		{"catalog-fill", "ask", "slack", "app catalog-fill is not installed in this stage"},
+		{"none-app", "ask", "slack", "app none-app is not in the catalog"},
+	}
+	for _, c := range cases {
+		got, err := installed.CheckAppChannel(context.Background(), c.id, c.kind, c.name)
+		if err != nil || got != c.want {
+			t.Errorf("%v: got %q %v", c, got, err)
+		}
+	}
+	reg.err = errors.New("boom")
+	if _, err := installed.CheckAppChannel(context.Background(), "slack-ask", "ask", "slack"); err == nil {
+		t.Fatal("registry error lost")
+	}
+	if (&Server{}).buildInstalledApps() != nil {
+		t.Fatal("no registry must give no installed apps")
 	}
 }

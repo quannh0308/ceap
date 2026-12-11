@@ -1,0 +1,28 @@
+package main
+
+import (
+	"context"
+	"errors"
+
+	"github.com/quannh0308/ceap/services/internal/executor/appcall"
+)
+
+func executeAppKind(ctx context.Context, deps executeDeps, in executeInput) (sum any, handled bool, err error) {
+	run, err := readLiveRun(ctx, deps.runs, in.RunID)
+	if err != nil {
+		return nil, true, err
+	}
+	spec, err := readProgramAction(ctx, deps.programs, run, in.Kind)
+	if errors.Is(err, ErrNoExecutor) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, true, err
+	}
+	ref := spec.AppRef()
+	if ref == "" {
+		return nil, false, nil
+	}
+	out, err := appcall.ExecuteAppActions(ctx, deps.apps, run, appcall.Call{Kind: in.Kind, Ref: ref, Config: spec.Arguments})
+	return out, true, err
+}

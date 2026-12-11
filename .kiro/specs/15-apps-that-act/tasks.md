@@ -13,10 +13,10 @@ two first-party apps. Each task is one commit with its tests.
   - [x] 1.2 Tests with a fake invoker and the `rapid` tamper test
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
 
-- [ ] 2. Accept app channels in programs and the executor
-  - [ ] 2.1 Validate `app:<id>/<name>` against installed apps
-  - [ ] 2.2 Dispatch app channels in `cmd/executor` after approval
-  - [ ] 2.3 Tests, including one result per action under retries
+- [x] 2. Accept app channels in programs and the executor
+  - [x] 2.1 Validate `app:<id>/<name>` against installed apps
+  - [x] 2.2 Dispatch app channels in `cmd/executor` after approval
+  - [x] 2.3 Tests, including one result per action under retries
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 6.1_
 
 - [ ] 3. Checkpoint: make check green

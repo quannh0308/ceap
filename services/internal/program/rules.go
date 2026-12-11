@@ -115,6 +115,9 @@ func checkAction(r *report, path string, a Action) {
 	}
 	checkShare(r, path+".cost", a.Cost)
 	checkShare(r, path+".expected_response", a.ExpectedResponse)
+	if checkAppRef(r, path, &a) {
+		return
+	}
 	if !slices.Contains(kindsWithExecutor, a.Kind) {
 		r.addWarning(path+".kind", a.Kind+" has no executor yet; runs skip this action until one ships")
 	}

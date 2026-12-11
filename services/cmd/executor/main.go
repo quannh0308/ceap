@@ -16,16 +16,19 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	"github.com/aws/aws-sdk-go-v2/service/firehose"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
+	awslambda "github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
 
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/arbiter"
 	"github.com/quannh0308/ceap/services/internal/bus"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/executor/appcall"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
@@ -98,6 +101,16 @@ func buildRouteDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) r
 	}
 }
 
+func buildAppDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) appcall.Deps {
+	return appcall.Deps{
+		Actions: store.NewActions(db, cfg.TableName), Installs: store.NewApps(db, cfg.TableName, cfg.Stage),
+		Secrets: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
+		Invoker: app.Caller{Lambda: awslambda.NewFromConfig(awsCfg), HTTP: &http.Client{}},
+		Events:  bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName), Stage: cfg.Stage,
+		Sleep: dataset.SleepContext, Now: time.Now,
+	}
+}
+
 func addJitter(d time.Duration) time.Duration { return rand.N(d/4 + 1) }
 
 func main() {
@@ -128,6 +141,7 @@ func main() {
 		hold:      holdDeps,
 		fix:       buildFixDeps(awsCfg, cfg, db),
 		route:     buildRouteDeps(awsCfg, cfg, db),
+		apps:      buildAppDeps(awsCfg, cfg, db),
 		secrets:   &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
 		results: result.Deps{
 			Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName), Holds: holdDeps,
