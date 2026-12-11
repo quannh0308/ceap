@@ -42,7 +42,7 @@ under "Needs you".
 
 ![Data](images/gui/data.png)
 
-The dataset page has two tabs. **Overview** opens with **About this data**:
+The dataset page has three tabs. **Overview** opens with **About this data**:
 what one row is, the time span and size, what the data is good for, and
 what it needs, the top three gaps with their exact counts (for example
 "4,382 product lines have no description"). The counts come from the
@@ -51,7 +51,10 @@ of the findings by rows affected and one row per finding with its count,
 share, source (Built-in, Proposed or Learned), the change since the last
 version, the cheapest action that fits (such as "Auto-fill", "Ask" or
 "Expected") with the reason, and "Fix it with a program", which opens the
-new program flow with the matching template or a drafted goal. For an
+new program flow with the matching template or a drafted goal. A finding
+that fits Explain only has "Mark as expected": it stores an accepted check
+that covers the finding, a snackbar confirms it, and the finding shows as
+Expected from then on. For an
 empty column the reason says how well other rows fill it, measured on a
 hidden sample, for example "CEAP can fill about 86% of these from
 other rows of the same stock code". At 80% or more the fit is Auto-fill;
@@ -65,11 +68,25 @@ personal data hidden. **Columns** shows what each column means
 language model, from the column profile and 20 masked sample rows, or
 simple rules) and why. While the meaning is not confirmed, the page shows
 "Needs your check" and a Confirm button; after that it shows the confirmed
-roles and no button.
+roles and no button. **Checks** lists the checks in three cards.
+**Proposed, to review** holds the checks the language model wrote from
+the findings, each in plain words, the rule behind "Show the rule", and how
+many rows it matched when CEAP ran it once on the data (a rule that matched
+no row or every row, or only restated a column's smallest and largest
+value, was dropped before you see it). Accept, Edit or Reject each one;
+Edit opens the rule and the plain words, and CEAP checks the rule again
+before it saves. An accepted check runs with the built-in checks, so
+"Invoices starting with C are cancellations" turns the negative quantity
+and odd invoice findings into Expected. **Accepted** lists what you
+accepted or marked as expected, and **Built-in** the checks that run on
+every version. People outside the approvers group see the buttons greyed
+out and "Only approvers can review checks."
 
 ![Dataset](images/gui/dataset.png)
 
 ![Dataset on a phone](images/gui/dataset-phone.png)
+
+![Dataset checks](images/gui/dataset-checks.png)
 
 The upload page takes a CSV or Parquet file up to 1 GB with one header
 row, and says what happens next: CEAP loads the file, reads each column

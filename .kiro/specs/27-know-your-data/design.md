@@ -265,8 +265,18 @@ Dataset Overview, top to bottom: the "About this data" story (confirmed
 with the schema; its "what it needs" numbers come from the findings and the
 language model only words them), the role chips, the charts, then "Data
 health" sorted by rows affected, each row with the fit chip and "Fix it with
-a program". A "Checks" tab lists built-in, proposed (to review) and accepted
-checks.
+a program"; an Explain-only finding also has "Mark as expected" (POST
+`/datasets/{id}/findings/{checkId}/expected`, a snackbar on success). A
+"Checks" tab (`web/src/pages/DatasetChecks.tsx`) has three cards: Proposed,
+to review (plain explain, the rule in a `details` disclosure, the measured
+match count, Accept / Edit / Reject; Edit is a small form with the rule and
+the explain, validated by the server, whose 400 message shows under the
+form), Accepted, and Built-in (read only). Review buttons are enabled only
+when the id token's `cognito:groups` holds `approvers` (the demo token
+counts as one); others see them disabled with "Only approvers can review
+checks." The server still decides (403). Demo mode serves the three routes
+from `web/src/demo/checks.ts`, with three measured proposals for
+`online_retail_full`, the cancellation one first.
 
 Charts use Apache ECharts (owner decision, replacing the first cut's own
 SVG bars): it is a standard library, themeable, has accessible decal

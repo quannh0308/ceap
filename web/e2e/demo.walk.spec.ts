@@ -11,6 +11,7 @@ const STOPS: Stop[] = [
   { name: 'home', path: '/', heading: /Good (morning|afternoon|evening)/ },
   { name: 'data', path: '/data', heading: 'Data' },
   { name: 'dataset', path: '/data/online_retail_full', heading: 'Online retail full' },
+  { name: 'dataset-checks', path: '/data/online_retail_full?tab=checks', heading: 'Online retail full' },
   { name: 'upload', path: '/data/new', heading: 'Upload a file' },
   { name: 'programs', path: '/programs', heading: 'Programs' },
   { name: 'program-overview', path: '/programs/catalog-fill', heading: 'Every stock code should have a correct description' },
@@ -90,4 +91,17 @@ test('screenshots of every page for the GUI guide', async ({ page }) => {
     await openRun(page);
     await page.screenshot({ path: '../docs/images/gui/run.png', fullPage: true });
   }
+});
+
+test('the checks tab accepts the cancellation check and the finding turns proposed', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await openStop(page, STOPS[2]);
+  await page.getByRole('tab', { name: 'Checks' }).click();
+  const proposed = page.getByRole('list', { name: 'Proposed checks' }).getByRole('listitem').first();
+  await expect(proposed).toContainText('Matches 19,494 of 1,067,371 rows');
+  await proposed.getByText('Show the rule').click();
+  await expect(proposed.locator('code')).toHaveText("quantity < 0 AND invoice LIKE 'C%'");
+  await proposed.getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByText('Check accepted. It runs with the next checks.')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Accepted checks' })).toContainText('Invoices starting with C are cancellations');
 });

@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { components } from '../api/schema';
 import { parse } from 'yaml';
 import { buildDemoDatasets, demoColumns } from './fixtures';
+import { applyAccepted, buildCheckHandlers, createCheckState, type CheckState } from './checks';
 import { buildDemoInsights } from './insights';
 import { demoTemplates } from './programs';
 import { buildAppHandlers, createAppState, findTemplateApp, type AppState } from './apps';
@@ -21,6 +22,7 @@ export interface DemoState {
   tokens: components['schemas']['Token'][];
   actions: Record<string, components['schemas']['ExecutorConfig']>;
   apps: AppState;
+  checks: CheckState;
 }
 
 function buildProgram(id: string, version: number, specYaml: string, gapsSql: string): ProgramVersion {
@@ -30,7 +32,7 @@ function buildProgram(id: string, version: number, specYaml: string, gapsSql: st
 
 export function createDemoState(): DemoState {
   const programs = Object.fromEntries(Object.entries(demoTemplates).map(([id, t]) => [id, buildProgram(id, 1, t.specYaml, t.gapsSql)]));
-  return { datasets: buildDemoDatasets(), programs, runs: {}, nextRun: 0, tokens: [], actions: {}, apps: createAppState() };
+  return { datasets: buildDemoDatasets(), programs, runs: {}, nextRun: 0, tokens: [], actions: {}, apps: createAppState(), checks: createCheckState() };
 }
 
 function notFound(what: string) {
@@ -57,7 +59,7 @@ export function buildDatasetHandlers(base: string, state: DemoState): HttpHandle
     }),
     http.get(`${base}/datasets/:id/insights`, ({ params }) => {
       const d = state.datasets[String(params.id)];
-      return d ? HttpResponse.json(buildDemoInsights(d.id, d.version)) : notFound('dataset');
+      return d ? HttpResponse.json(applyAccepted(buildDemoInsights(d.id, d.version), state.checks[d.id] ?? [])) : notFound('dataset');
     }),
     http.get(`${base}/datasets/:id/profile`, ({ params }) => {
       const d = state.datasets[String(params.id)];
@@ -108,5 +110,5 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
 }
 
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildDatasetHandlers(base, state), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps)];
+  return [...buildDatasetHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps)];
 }
