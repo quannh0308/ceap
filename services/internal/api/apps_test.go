@@ -216,3 +216,117 @@ func TestInstalledAppsChecksCatalogInstallAndChannel(t *testing.T) {
 		t.Fatal("no registry must give no installed apps")
 	}
 }
+
+type fakeDeployer struct {
+	stacks   []app.StackRequest
+	deleted  []string
+	secrets  map[string]string
+	dropped  []string
+	stackErr error
+}
+
+func (f *fakeDeployer) CreateAppStack(_ context.Context, req app.StackRequest) error {
+	f.stacks = append(f.stacks, req)
+	return f.stackErr
+}
+
+func (f *fakeDeployer) DeleteAppStack(_ context.Context, name string) error {
+	f.deleted = append(f.deleted, name)
+	return nil
+}
+
+func (f *fakeDeployer) WriteAppSecret(_ context.Context, name string, value []byte) error {
+	f.secrets[name] = string(value)
+	return nil
+}
+
+func (f *fakeDeployer) DeleteAppSecret(_ context.Context, name string) error {
+	f.dropped = append(f.dropped, name)
+	return nil
+}
+
+const hookManifest = "app: hook-ask\nversion: 1.0.0\npublisher: ceap\nsummary: Ask through a hook.\ncontract: 1\n" +
+	"provides:\n  channels:\n    - kind: ask\n      name: hook\n      runtime: external\n      endpoint: https://hooks.example.com/ceap\n"
+
+func buildCodeAppDeps(t *testing.T) (Deps, *fakeAppRegistry, *fakeDeployer) {
+	t.Helper()
+	deps, reg := buildAppDeps(t, "sub-mia")
+	files := fstest.MapFS{"slack-ask/app.yaml": {Data: []byte(slackManifest)}, "hook-ask/app.yaml": {Data: []byte(hookManifest)}}
+	catalog, err := app.LoadCatalog(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dep := &fakeDeployer{secrets: map[string]string{}}
+	deps.Apps, deps.AppDeployer, deps.NewSigningKey = catalog, dep, func() string { return "key-1" }
+	return deps, reg, dep
+}
+
+func callCodeApps(t *testing.T, deps Deps, method, path string) (code int, out map[string]any) {
+	t.Helper()
+	deps.Now = func() time.Time { return fixedNow }
+	cfg := config.Config{Stage: "dev", ArtifactsBucket: "art", Region: "us-east-1", AppDeployerRole: "arn:role/deployer", AppCodePrefix: "apps/abc/"}
+	rec := httptest.NewRecorder()
+	NewHandler(cfg, deps).ServeHTTP(rec, httptest.NewRequest(method, path, http.NoBody))
+	out = map[string]any{}
+	if rec.Body.Len() > 0 {
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatalf("body %q: %v", rec.Body.String(), err)
+		}
+	}
+	return rec.Code, out
+}
+
+func TestInstallALambdaAppCreatesItsStackAndSigningKey(t *testing.T) {
+	deps, reg, dep := buildCodeAppDeps(t)
+	code, out := callCodeApps(t, deps, http.MethodPost, "/apps/slack-ask/install")
+	if code != http.StatusOK || out["stackName"] != "ceap-dev-app-slack-ask" || out["stackStatus"] != "CREATE_IN_PROGRESS" || out["signingKey"] != nil {
+		t.Fatalf("code %d out %v", code, out)
+	}
+	want := app.StackRequest{
+		Name: "ceap-dev-app-slack-ask", TemplateURL: "https://art.s3.us-east-1.amazonaws.com/apps/abc/slack-ask/template.json",
+		RoleARN: "arn:role/deployer", Parameters: map[string]string{"CodeBucket": "art", "CodeKey": "apps/abc/slack-ask/handler.zip"},
+	}
+	if diff := cmp.Diff([]app.StackRequest{want}, dep.stacks); diff != "" {
+		t.Fatal(diff)
+	}
+	if dep.secrets["ceap/dev/app/slack-ask/signing-key"] != "key-1" || reg.installs["slack-ask"].Runtime != app.RuntimeLambda {
+		t.Fatalf("secrets %v install %+v", dep.secrets, reg.installs["slack-ask"])
+	}
+	if code, _ := callCodeApps(t, deps, http.MethodPost, "/apps/slack-ask/install"); code != http.StatusConflict {
+		t.Fatalf("second install: %d", code)
+	}
+	if code, _ := callCodeApps(t, deps, http.MethodDelete, "/apps/slack-ask/install"); code != http.StatusNoContent {
+		t.Fatalf("uninstall: %d", code)
+	}
+	if len(dep.deleted) != 1 || dep.deleted[0] != "ceap-dev-app-slack-ask" || len(dep.dropped) != 1 || len(reg.installs) != 0 {
+		t.Fatalf("deleted %v dropped %v", dep.deleted, dep.dropped)
+	}
+}
+
+func TestInstallFailsWithInstallFailedWhenTheStackCannotBeCreated(t *testing.T) {
+	deps, reg, dep := buildCodeAppDeps(t)
+	dep.stackErr = app.ErrInstallFailed
+	code, out := callCodeApps(t, deps, http.MethodPost, "/apps/slack-ask/install")
+	if code != http.StatusBadGateway || out["code"] != "install_failed" || len(reg.installs) != 0 {
+		t.Fatalf("code %d out %v", code, out)
+	}
+}
+
+func TestInstallAnExternalAppShowsTheSigningKeyOnce(t *testing.T) {
+	deps, reg, dep := buildCodeAppDeps(t)
+	code, out := callCodeApps(t, deps, http.MethodPost, "/apps/hook-ask/install")
+	if code != http.StatusOK || out["signingKey"] != "key-1" || out["runtime"] != "external" || len(dep.stacks) != 0 {
+		t.Fatalf("code %d out %v", code, out)
+	}
+	if reg.installs["hook-ask"].Target != "https://hooks.example.com/ceap" {
+		t.Fatalf("install %+v", reg.installs["hook-ask"])
+	}
+	_, listed := callCodeApps(t, deps, http.MethodGet, "/apps/hook-ask")
+	installed, _ := listed["installed"].(map[string]any)
+	if installed == nil || installed["signingKey"] != nil {
+		t.Fatalf("listed %v", listed)
+	}
+	if code, _ := callCodeApps(t, deps, http.MethodDelete, "/apps/hook-ask/install"); code != http.StatusNoContent || len(dep.deleted) != 0 || len(dep.dropped) != 1 {
+		t.Fatalf("uninstall %d deleted %v dropped %v", code, dep.deleted, dep.dropped)
+	}
+}

@@ -66,7 +66,8 @@ test('the API allows CORS only for the CloudFront domain', () => {
 });
 
 test('the control stack writes the GUI config file', () => {
-  control.resourceCountIs('Custom::CDKBucketDeployment', 1);
+  control.resourceCountIs('Custom::CDKBucketDeployment', 2);
+  control.hasResourceProperties('Custom::CDKBucketDeployment', { DestinationBucketName: Match.anyValue(), Prune: false });
 });
 
 test('the content security policy allows only the API and hosted UI', () => {

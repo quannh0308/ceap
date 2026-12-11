@@ -71,14 +71,6 @@ type executed struct {
 	Reason    string `json:"reason,omitempty"`
 }
 
-func SigningKeyName(stage, appID string) string {
-	return "ceap/" + stage + "/app/" + appID + "/signing-key"
-}
-
-func FunctionName(stage, appID string) string {
-	return "ceap-" + stage + "-app-" + appID
-}
-
 func ExecuteAppActions(ctx context.Context, deps Deps, run store.Run, call Call) (Summary, error) {
 	appID, name, ok := app.ParseChannelRef(call.Ref)
 	if !ok {
@@ -126,7 +118,7 @@ func buildDispatcher(ctx context.Context, deps Deps, appID string) (app.Dispatch
 		if in.AppID != appID {
 			continue
 		}
-		key, err := deps.Secrets.GetSecret(ctx, SigningKeyName(deps.Stage, appID))
+		key, err := deps.Secrets.GetSecret(ctx, app.SigningKeyName(deps.Stage, appID))
 		if err != nil {
 			return app.Dispatcher{}, "", fmt.Errorf("read signing key of app %s: %w", appID, err)
 		}
@@ -139,7 +131,7 @@ func resolveTarget(stage string, in *store.Install) app.Target {
 	if in.Runtime == app.RuntimeExternal {
 		return app.Target{Runtime: app.TargetHTTPS, Name: in.Target}
 	}
-	return app.Target{Runtime: app.TargetLambda, Name: FunctionName(stage, in.AppID)}
+	return app.Target{Runtime: app.TargetLambda, Name: app.StackName(stage, in.AppID)}
 }
 
 func executeAction(ctx context.Context, deps Deps, d app.Dispatcher, reason string, a store.Action, call Call) (string, error) {

@@ -37,6 +37,10 @@ type Config struct {
 	SchedulerRole   string
 	APIURL          string
 	ConfigSet       string
+
+	Region          string
+	AppDeployerRole string
+	AppCodePrefix   string
 }
 
 func ValidateStage(name string) error {
@@ -86,6 +90,9 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		ResultsStream:   values["CEAP_RESULTS_STREAM"],
 		ArtifactsBucket: getenv("CEAP_ARTIFACTS_BUCKET"),
 		TrainMachine:    getenv("CEAP_TRAIN_STATE_MACHINE"),
+		Region:          getenv("AWS_REGION"),
+		AppDeployerRole: getenv("CEAP_APP_DEPLOYER_ROLE"),
+		AppCodePrefix:   getenv("CEAP_APP_CODE_PREFIX"),
 	}, nil
 }
 

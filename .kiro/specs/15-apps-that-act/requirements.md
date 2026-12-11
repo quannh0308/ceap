@@ -70,7 +70,8 @@ app cannot read another app's secrets or reach other hosts.
 2. THE System SHALL give the app Lambda no access to the state table, the
    lake or the bus.
 3. THE System SHALL limit outbound calls to the hosts in the manifest
-   `network` permission through an egress proxy allow list.
+   `network` permission through an egress allow list in the app's HTTP
+   transport.
 4. WHEN an app is uninstalled, THE System SHALL delete its stack and mark
    its secrets for deletion.
 

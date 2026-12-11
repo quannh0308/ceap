@@ -14,7 +14,14 @@ import (
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
-var ErrRuntimeNotSupported = errors.New("only declarative apps can be installed until milestone 15")
+var ErrRuntimeNotSupported = errors.New("this stage cannot deploy app code")
+
+type AppDeployer interface {
+	CreateAppStack(ctx context.Context, req app.StackRequest) error
+	DeleteAppStack(ctx context.Context, name string) error
+	WriteAppSecret(ctx context.Context, name string, value []byte) error
+	DeleteAppSecret(ctx context.Context, name string) error
+}
 
 type AppRegistry interface {
 	RecordAppVersion(ctx context.Context, v store.AppVersion) (int, error)
@@ -75,21 +82,58 @@ func (s *Server) InstallApp(ctx context.Context, req gen.InstallAppRequestObject
 	if person == "" {
 		return nil, dataset.ErrNoActor
 	}
-	if entry.Manifest.Runtime() != app.RuntimeDeclarative {
-		return nil, fmt.Errorf("install %s: %w", req.Id, ErrRuntimeNotSupported)
+	installs, err := s.readInstalls(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := installs[req.Id]; ok {
+		return nil, fmt.Errorf("install %s: %w", req.Id, store.ErrAppInstalled)
 	}
 	now := s.deps.Now().UTC()
-	registry, err := s.deps.AppRegistry.RecordAppVersion(ctx, store.AppVersion{
+	in := store.Install{AppID: req.Id, Version: entry.Manifest.Version, InstalledBy: person, InstalledAt: now, Runtime: entry.Manifest.Runtime()}
+	key, err := s.deployAppRuntime(ctx, &entry.Manifest, &in)
+	if err != nil {
+		return nil, err
+	}
+	in.Registry, err = s.deps.AppRegistry.RecordAppVersion(ctx, store.AppVersion{
 		AppID: req.Id, Version: entry.Manifest.Version, Hash: store.HashManifest(entry.Raw), ManifestYAML: string(entry.Raw), RecordedAt: now,
 	})
 	if err != nil {
 		return nil, err
 	}
-	in := store.Install{AppID: req.Id, Registry: registry, Version: entry.Manifest.Version, InstalledBy: person, InstalledAt: now}
 	if err := s.deps.AppRegistry.PutInstall(ctx, in); err != nil {
 		return nil, err
 	}
-	return gen.InstallApp200JSONResponse(convertInstall(&in)), nil
+	out := convertInstall(&in)
+	if in.Runtime == app.RuntimeExternal {
+		out.SigningKey = &key
+	}
+	return gen.InstallApp200JSONResponse(out), nil
+}
+
+func (s *Server) deployAppRuntime(ctx context.Context, m *app.Manifest, in *store.Install) (string, error) {
+	if in.Runtime == app.RuntimeDeclarative {
+		return "", nil
+	}
+	if s.deps.AppDeployer == nil {
+		return "", fmt.Errorf("install %s: %w", in.AppID, ErrRuntimeNotSupported)
+	}
+	key := s.deps.NewSigningKey()
+	if err := s.deps.AppDeployer.WriteAppSecret(ctx, app.SigningKeyName(s.cfg.Stage, in.AppID), []byte(key)); err != nil {
+		return "", err
+	}
+	if in.Runtime == app.RuntimeExternal {
+		in.Target = m.Endpoint()
+		return key, nil
+	}
+	in.StackName, in.StackStatus = app.StackName(s.cfg.Stage, in.AppID), app.StackCreating
+	base := s.cfg.AppCodePrefix + in.AppID + "/"
+	return key, s.deps.AppDeployer.CreateAppStack(ctx, app.StackRequest{
+		Name:        in.StackName,
+		TemplateURL: fmt.Sprintf("https://%s.s3.%s.amazonaws.com/%s%s", s.cfg.ArtifactsBucket, s.cfg.Region, base, app.TemplateFile),
+		RoleARN:     s.cfg.AppDeployerRole,
+		Parameters:  map[string]string{"CodeBucket": s.cfg.ArtifactsBucket, "CodeKey": base + app.HandlerFile},
+	})
 }
 
 func (s *Server) UninstallApp(ctx context.Context, req gen.UninstallAppRequestObject) (gen.UninstallAppResponseObject, error) {
@@ -99,10 +143,29 @@ func (s *Server) UninstallApp(ctx context.Context, req gen.UninstallAppRequestOb
 	if s.deps.Person(ctx) == "" {
 		return nil, dataset.ErrNoActor
 	}
+	installs, err := s.readInstalls(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.removeAppRuntime(ctx, installs[req.Id]); err != nil {
+		return nil, err
+	}
 	if err := s.deps.AppRegistry.DeleteInstall(ctx, req.Id); err != nil {
 		return nil, err
 	}
 	return gen.UninstallApp204Response{}, nil
+}
+
+func (s *Server) removeAppRuntime(ctx context.Context, in store.Install) error {
+	if in.Runtime == "" || in.Runtime == app.RuntimeDeclarative || s.deps.AppDeployer == nil {
+		return nil
+	}
+	if in.StackName != "" {
+		if err := s.deps.AppDeployer.DeleteAppStack(ctx, in.StackName); err != nil {
+			return err
+		}
+	}
+	return s.deps.AppDeployer.DeleteAppSecret(ctx, app.SigningKeyName(s.cfg.Stage, in.AppID))
 }
 
 func (s *Server) readInstalls(ctx context.Context) (map[string]store.Install, error) {
@@ -151,9 +214,16 @@ func joinChannels(channels []app.Channel) []string {
 }
 
 func convertInstall(in *store.Install) gen.AppInstall {
-	return gen.AppInstall{
+	out := gen.AppInstall{
 		AppId: in.AppID, Version: in.Version, RegistryVersion: in.Registry, InstalledBy: in.InstalledBy, InstalledAt: in.InstalledAt,
 	}
+	if in.Runtime != "" {
+		out.Runtime = (*gen.AppInstallRuntime)(&in.Runtime)
+	}
+	if in.StackName != "" {
+		out.StackName, out.StackStatus = &in.StackName, &in.StackStatus
+	}
+	return out
 }
 
 func mapAppError(err error, body gen.Error) (int, gen.Error, bool) {
@@ -167,6 +237,9 @@ func mapAppError(err error, body gen.Error) (int, gen.Error, bool) {
 	case errors.Is(err, ErrRuntimeNotSupported):
 		body.Code = "runtime_not_supported"
 		return http.StatusBadRequest, body, true
+	case errors.Is(err, app.ErrInstallFailed):
+		body.Code = "install_failed"
+		return http.StatusBadGateway, body, true
 	}
 	return 0, body, false
 }

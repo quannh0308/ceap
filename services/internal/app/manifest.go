@@ -59,10 +59,11 @@ type Template struct {
 }
 
 type Channel struct {
-	Kind    string `yaml:"kind"`
-	Name    string `yaml:"name"`
-	Runtime string `yaml:"runtime"`
-	Handler string `yaml:"handler,omitempty"`
+	Kind     string `yaml:"kind"`
+	Name     string `yaml:"name"`
+	Runtime  string `yaml:"runtime"`
+	Handler  string `yaml:"handler,omitempty"`
+	Endpoint string `yaml:"endpoint,omitempty"`
 }
 
 type Connector struct {
@@ -89,6 +90,15 @@ func (m *Manifest) Runtime() string {
 		return c.Runtime
 	}
 	return RuntimeDeclarative
+}
+
+func (m *Manifest) Endpoint() string {
+	for _, c := range slices.Concat(m.Provides.Channels, m.Provides.Methods) {
+		if c.Endpoint != "" {
+			return c.Endpoint
+		}
+	}
+	return ""
 }
 
 func (m *Manifest) TemplateNames() []string {
@@ -155,6 +165,8 @@ func checkProvides(c *checker, p *Provides) {
 		c.require(slices.Contains(program.ActionKinds, ch.Kind), at+".kind", "must be one of the action kinds")
 		c.require(idPattern.MatchString(ch.Name), at+".name", "must match "+idPattern.String())
 		c.require(slices.Contains(codeRuntimes, ch.Runtime), at+".runtime", "must be lambda or external")
+		c.require(ch.Runtime != RuntimeExternal || CheckEndpoint(ch.Endpoint) == nil, at+".endpoint", "must be an https URL for an external app")
+		c.require(ch.Runtime == RuntimeExternal || ch.Endpoint == "", at+".endpoint", "is only for external apps")
 	}
 }
 

@@ -51,6 +51,8 @@ type Deps struct {
 	Tokens          TokenStore
 	Apps            app.Catalog
 	AppRegistry     AppRegistry
+	AppDeployer     AppDeployer
+	NewSigningKey   func() string
 	Approvers       ApproverCheck
 
 	Now    func() time.Time

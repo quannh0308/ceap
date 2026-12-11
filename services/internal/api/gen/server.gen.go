@@ -40,6 +40,27 @@ func (e AppDetailRuntime) Valid() bool {
 	}
 }
 
+// Defines values for AppInstallRuntime.
+const (
+	AppInstallRuntimeDeclarative AppInstallRuntime = "declarative"
+	AppInstallRuntimeExternal    AppInstallRuntime = "external"
+	AppInstallRuntimeLambda      AppInstallRuntime = "lambda"
+)
+
+// Valid indicates whether the value is a known member of the AppInstallRuntime enum.
+func (e AppInstallRuntime) Valid() bool {
+	switch e {
+	case AppInstallRuntimeDeclarative:
+		return true
+	case AppInstallRuntimeExternal:
+		return true
+	case AppInstallRuntimeLambda:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppPermissionSecrets.
 const (
 	Own AppPermissionSecrets = "own"
@@ -501,12 +522,21 @@ type AppDetailRuntime string
 
 // AppInstall defines model for AppInstall.
 type AppInstall struct {
-	AppId           string    `json:"appId"`
-	InstalledAt     time.Time `json:"installedAt"`
-	InstalledBy     string    `json:"installedBy"`
-	RegistryVersion int       `json:"registryVersion"`
-	Version         string    `json:"version"`
+	AppId           string             `json:"appId"`
+	InstalledAt     time.Time          `json:"installedAt"`
+	InstalledBy     string             `json:"installedBy"`
+	RegistryVersion int                `json:"registryVersion"`
+	Runtime         *AppInstallRuntime `json:"runtime,omitempty"`
+
+	// SigningKey The external app's signing key, shown only in the install response.
+	SigningKey  *string `json:"signingKey,omitempty"`
+	StackName   *string `json:"stackName,omitempty"`
+	StackStatus *string `json:"stackStatus,omitempty"`
+	Version     string  `json:"version"`
 }
+
+// AppInstallRuntime defines model for AppInstall.Runtime.
+type AppInstallRuntime string
 
 // AppList defines model for AppList.
 type AppList struct {
@@ -1472,7 +1502,7 @@ type ServerInterface interface {
 	// UninstallApp Uninstall an app from this stage
 	// (DELETE /apps/{id}/install)
 	UninstallApp(w http.ResponseWriter, r *http.Request, id string)
-	// InstallApp Install a declarative app in this stage
+	// InstallApp Install an app in this stage; a Lambda app deploys its own stack
 	// (POST /apps/{id}/install)
 	InstallApp(w http.ResponseWriter, r *http.Request, id string)
 	// ListDatasets List the latest version of each dataset, at most 20
@@ -2802,6 +2832,20 @@ func (response InstallApp409JSONResponse) VisitInstallAppResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallApp502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response InstallApp502JSONResponse) VisitInstallAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4521,7 +4565,7 @@ type StrictServerInterface interface {
 	// UninstallApp Uninstall an app from this stage
 	// (DELETE /apps/{id}/install)
 	UninstallApp(ctx context.Context, request UninstallAppRequestObject) (UninstallAppResponseObject, error)
-	// InstallApp Install a declarative app in this stage
+	// InstallApp Install an app in this stage; a Lambda app deploys its own stack
 	// (POST /apps/{id}/install)
 	InstallApp(ctx context.Context, request InstallAppRequestObject) (InstallAppResponseObject, error)
 	// ListDatasets List the latest version of each dataset, at most 20

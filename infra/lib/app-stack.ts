@@ -1,0 +1,88 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { App, Aws, CfnParameter, DefaultStackSynthesizer, Duration, RemovalPolicy, Stack, StackProps, Validations } from 'aws-cdk-lib';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import { Construct } from 'constructs';
+
+export const APPS_DIR = path.join(__dirname, '..', '..', 'apps');
+export const APP_CODE_PREFIX = 'apps/';
+export const APP_TEMPLATE_FILE = 'template.json';
+export const APP_HANDLER_FILE = 'handler.zip';
+
+export interface LambdaApp {
+  id: string;
+  hosts: string[];
+}
+
+export interface AppStackProps extends StackProps {
+  stage: string;
+  app: LambdaApp;
+}
+
+export function appStackName(stage: string, id: string): string {
+  return `ceap-${stage}-app-${id}`;
+}
+
+export function appSecretPrefix(stage: string, id: string): string {
+  return `ceap/${stage}/app/${id}/`;
+}
+
+export function listLambdaApps(dir: string = APPS_DIR): LambdaApp[] {
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(dir, entry.name, 'app.yaml')))
+    .map((entry) => readLambdaApp(entry.name, fs.readFileSync(path.join(dir, entry.name, 'app.yaml'), 'utf8')))
+    .filter((app): app is LambdaApp => app !== undefined)
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function readLambdaApp(id: string, manifest: string): LambdaApp | undefined {
+  if (!/^\s+runtime:\s*lambda\s*$/m.test(manifest)) return undefined;
+  const network = /network:\s*\[([^\]]*)\]/.exec(manifest);
+  const hosts = network ? network[1].split(',').map((h) => h.trim()).filter((h) => h !== '') : [];
+  return { id, hosts };
+}
+
+export class AppStack extends Stack {
+  readonly role: iam.Role;
+  readonly fn: lambda.Function;
+
+  constructor(scope: Construct, id: string, props: AppStackProps) {
+    super(scope, id, props);
+    const name = appStackName(props.stage, props.app.id);
+    const bucket = new CfnParameter(this, 'CodeBucket', { type: 'String' });
+    const key = new CfnParameter(this, 'CodeKey', { type: 'String' });
+    const logGroup = new logs.LogGroup(this, 'Logs', {
+      logGroupName: `/aws/lambda/${name}`, retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY,
+    });
+    this.role = new iam.Role(this, 'Role', { roleName: `${name}-${Aws.REGION}`, assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
+    this.role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:CreateLogStream', 'logs:PutLogEvents'], resources: [logGroup.logGroupArn] }));
+    this.role.addToPolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [`arn:${Aws.PARTITION}:secretsmanager:${Aws.REGION}:${Aws.ACCOUNT_ID}:secret:${appSecretPrefix(props.stage, props.app.id)}*`],
+    }));
+    Validations.of(this.role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'The wildcard covers only this app\'s own secret prefix.' });
+    this.fn = new lambda.Function(this, 'Handler', {
+      functionName: name,
+      runtime: lambda.Runtime.PROVIDED_AL2023,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'bootstrap',
+      code: lambda.Code.fromBucket(s3.Bucket.fromBucketName(this, 'Code', bucket.valueAsString), key.valueAsString),
+      memorySize: 256,
+      timeout: Duration.seconds(25),
+      role: this.role,
+      logGroup,
+      environment: { CEAP_STAGE: props.stage, CEAP_APP_ID: props.app.id, CEAP_ALLOWED_HOSTS: props.app.hosts.join(',') },
+    });
+  }
+}
+
+export function synthAppTemplate(stage: string, app: LambdaApp): object {
+  const scope = new App();
+  const stack = new AppStack(scope, appStackName(stage, app.id), {
+    stage, app, synthesizer: new DefaultStackSynthesizer({ generateBootstrapVersionRule: false }),
+  });
+  return scope.synth().getStackArtifact(stack.artifactId).template;
+}

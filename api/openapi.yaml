@@ -102,7 +102,7 @@ paths:
           type: string
     post:
       operationId: installApp
-      summary: Install a declarative app in this stage
+      summary: Install an app in this stage; a Lambda app deploys its own stack
       responses:
         "200":
           description: The install
@@ -118,6 +118,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
     delete:
       operationId: uninstallApp
       summary: Uninstall an app from this stage
@@ -962,6 +964,12 @@ components:
         registryVersion: { type: integer }
         installedBy: { type: string }
         installedAt: { type: string, format: date-time }
+        runtime: { type: string, enum: [declarative, lambda, external] }
+        stackName: { type: string }
+        stackStatus: { type: string }
+        signingKey:
+          type: string
+          description: The external app's signing key, shown only in the install response.
     TokenList:
       type: object
       required: [items]
