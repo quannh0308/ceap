@@ -11,6 +11,10 @@ test('label uses the word table', () => {
   expect(label('__')).toBe('Unknown');
   expect(lower('dry_run')).toBe('practice run');
   expect(readableName('catalog-fill-full')).toBe('Catalog fill full');
+  expect(readableName('csv-url-connector')).toBe('CSV URL connector');
+  expect(readableName('github-route')).toBe('GitHub route');
+  expect(readableName('slack-ask')).toBe('Slack ask');
+  expect(readableName('nyc_taxi')).toBe('NYC taxi');
 });
 
 test('every label is plain words starting with a capital', () => {

@@ -92,7 +92,7 @@ keeps `make check` green.
   - [x] 14.3 Home: a filled "New program" button in the Your programs header
   - [x] 14.4 Example records show the filled value (Auto-fill) and the
     question (Ask), "--" when absent
-  - [ ] 14.5 Words: "control group" in app summaries, acronym casing in names
+  - [x] 14.5 Words: "control group" in app summaries, acronym casing in names
     made from ids
   - [ ] 14.6 Navigation rail reaches the bottom of long pages
   - [ ] 14.7 README status line

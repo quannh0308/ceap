@@ -1,7 +1,7 @@
 app: review-request
 version: 1.0.0
 publisher: ceap
-summary: Ask customers for a review after delivery, within budgets and with a holdout.
+summary: Ask customers for a review after delivery, within budgets and with a control group.
 contract: 1
 provides:
   templates:

@@ -85,7 +85,7 @@ test('the overview shows sample values, the full explanation and connector state
   expect((await screen.findAllByText(/120 different values/)).length).toBe(6);
   await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
   expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument();
-  expect(screen.getByText(/Updated by Csv url connector on a schedule. Last update failed./)).toBeInTheDocument();
+  expect(screen.getByText(/Updated by CSV URL connector on a schedule. Last update failed./)).toBeInTheDocument();
   expect(screen.queryByText(/[A-Z]{4,}/, { selector: '.chip' })).not.toBeInTheDocument();
 });
 
