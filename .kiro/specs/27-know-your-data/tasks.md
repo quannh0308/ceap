@@ -7,11 +7,11 @@ then fit and the GUI. Each task is one commit with its tests.
 
 ## Tasks
 
-- [ ] 1. GUI bug sweep and fixes
-  - [ ] 1.1 Store the full schema explanation; "Show more" shows it
-  - [ ] 1.2 Playwright sweep: console errors, failed requests, dead links,
+- [x] 1. GUI bug sweep and fixes
+  - [x] 1.1 Store the full schema explanation; "Show more" shows it
+  - [x] 1.2 Playwright sweep: console errors, failed requests, dead links,
     cut-off text at four widths, light and dark
-  - [ ] 1.3 A failing test, then the fix, for each bug; list in `bugs.md`
+  - [x] 1.3 A failing test, then the fix, for each bug; list in `bugs.md`
   - _Requirements: 5.1-5.3_
 
 - [ ] 2. What this data is
