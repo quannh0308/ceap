@@ -23,15 +23,16 @@ type Candidate struct {
 
 func DetectKeyCandidates(cols []ColumnProfile, pii []string) []Candidate {
 	var out []Candidate
-	for _, c := range cols {
+	for n := range cols {
+		c := &cols[n]
 		if c.Type != "string" && c.Type != "bigint" {
 			continue
 		}
-		if measureNullShare(c) > maxNullShare || measureDistinctRatio(c) < minDistinctRatio {
+		if measureNullShare(*c) > maxNullShare || measureDistinctRatio(*c) < minDistinctRatio {
 			continue
 		}
 		out = append(out, Candidate{
-			Column: c.Name, Type: c.Type, DistinctRatio: measureDistinctRatio(c),
+			Column: c.Name, Type: c.Type, DistinctRatio: measureDistinctRatio(*c),
 			Named: hasNamePart(c.Name, keyNameParts), PII: slices.Contains(pii, c.Name),
 		})
 	}
@@ -61,14 +62,15 @@ func compareFlag(a, b bool) int {
 
 func DetectTimeCandidates(cols []ColumnProfile) []Candidate {
 	var out []Candidate
-	for _, c := range cols {
+	for n := range cols {
+		c := &cols[n]
 		if c.Type != "timestamp" && c.Type != "date" {
 			continue
 		}
-		if measureNullShare(c) > maxNullShare {
+		if measureNullShare(*c) > maxNullShare {
 			continue
 		}
-		out = append(out, Candidate{Column: c.Name, Type: c.Type, DistinctRatio: measureDistinctRatio(c)})
+		out = append(out, Candidate{Column: c.Name, Type: c.Type, DistinctRatio: measureDistinctRatio(*c)})
 	}
 	return out
 }
@@ -79,7 +81,9 @@ func SuggestKeyPair(cols []ColumnProfile) []string {
 		return cmp.Compare(measureDistinctRatio(b), measureDistinctRatio(a))
 	})
 	var pair []string
-	for _, c := range sorted[:min(2, len(sorted))] {
+	top := sorted[:min(2, len(sorted))]
+	for n := range top {
+		c := &top[n]
 		pair = append(pair, c.Name)
 	}
 	return pair

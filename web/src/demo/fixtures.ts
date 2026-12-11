@@ -26,8 +26,8 @@ export const demoColumns: Record<string, ColumnProfile[]> = {
     buildColumn('Invoice', 'string', '489435'),
     buildColumn('StockCode', 'string', '22142'),
     buildColumn('Description', 'string', 'ZINC LACE BOX'),
-    buildColumn('Quantity', 'bigint', '3'),
-    buildColumn('InvoiceDate', 'timestamp', '2010-12-01 08:12:00'),
+    { ...buildColumn('Quantity', 'bigint', '3'), histogram: { low: 1, high: 48, counts: [610, 420, 380, 300, 260, 210, 150, 120, 90, 80, 60, 50, 40, 30, 25, 20, 15, 10, 8, 4], below: 61, above: 57, empty: 0 } },
+    { ...buildColumn('InvoiceDate', 'timestamp', '2010-12-01 08:12:00'), rowsPerDay: [{ day: '2010-12-01', count: 610 }, { day: '2010-12-02', count: 540 }, { day: '2010-12-03', count: 380 }, { day: '2010-12-05', count: 720 }, { day: '2010-12-06', count: 750 }] },
     buildColumn('Customer ID', 'string', null, true),
   ],
   olist_orders: [
@@ -56,6 +56,7 @@ function buildDataset(id: string, key: string, time: string, pii: string, meanin
       piiColumns: [pii],
       meanings,
       reasons: [],
+      summary: id === 'online_retail' ? '3,000 sales lines of an online shop, December 2010, one row per product line of an invoice.' : null,
       suggestedKey: [key],
       confirmedBy: null,
       confirmedAt: null,

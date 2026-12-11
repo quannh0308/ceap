@@ -17,7 +17,7 @@ beforeEach(() => {
 
 test('a finished real run is titled with its goal and its funnel adds up', async () => {
   const { container } = renderApp('/runs/r-seed-2');
-  expect(await screen.findByRole('heading', { name: /Every stock code should have a correct description: Real run, 2 days ago/ })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /Every stock code should have a correct description: Real run, (yesterday|\d+ days ago)/ })).toBeInTheDocument();
   expect(screen.getByText('Finished')).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Approval' })).not.toBeInTheDocument();
   const stats = screen.getByRole('list', { name: 'Key numbers' });

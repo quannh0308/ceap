@@ -55,16 +55,28 @@ func textRow(values ...*string) types.Row {
 	return row
 }
 
-func profileRow(name, top string, mean *string) types.Row {
-	return textRow(aws.String(name), aws.String("string"), aws.String("3000"), aws.String("61"),
+func profileRow(name, top string, mean *string, charts ...*string) types.Row {
+	row := textRow(aws.String(name), aws.String("string"), aws.String("3000"), aws.String("61"),
 		aws.String("2939"), aws.String("412"), aws.String("A"), aws.String("Z"), mean, aws.String(top))
+	for len(charts) < 2 {
+		charts = append(charts, nil)
+	}
+	return textRow(append(rowValues(row), charts...)...)
+}
+
+func rowValues(row types.Row) []*string {
+	values := make([]*string, len(row.Data))
+	for i, d := range row.Data {
+		values[i] = d.VarCharValue
+	}
+	return values
 }
 
 func twoPages() []*athena.GetQueryResultsOutput {
 	header := textRow(aws.String("column_name"))
 	return []*athena.GetQueryResultsOutput{
-		{ResultSet: &types.ResultSet{Rows: []types.Row{header, profileRow("description", `[{"value":"WHITE","count":38}]`, nil)}}, NextToken: aws.String("t")},
-		{ResultSet: &types.ResultSet{Rows: []types.Row{profileRow("price", "", aws.String("3.5"))}}},
+		{ResultSet: &types.ResultSet{Rows: []types.Row{header, profileRow("description", `[{"value":"WHITE","count":38}]`, nil, nil, aws.String(`[{"day":"2010-12-01","count":7}]`))}}, NextToken: aws.String("t")},
+		{ResultSet: &types.ResultSet{Rows: []types.Row{profileRow("price", "", aws.String("3.5"), aws.String(`{"low":1,"high":9,"counts":[4,5],"below":1,"above":2,"empty":0}`))}}},
 	}
 }
 
@@ -83,9 +95,11 @@ func TestAthenaProfileReaderReadsAllPages(t *testing.T) {
 	mean := 3.5
 	want := []ColumnProfile{
 		{Name: "description", Type: "string", RowCount: 3000, NullCount: 61, NonNullCount: 2939, DistinctCount: 412,
-			Min: aws.String("A"), Max: aws.String("Z"), TopValues: []TopValue{{Value: "WHITE", Count: 38}}},
+			Min: aws.String("A"), Max: aws.String("Z"), TopValues: []TopValue{{Value: "WHITE", Count: 38}},
+			Charts: &Charts{RowsPerDay: []DayCount{{Day: "2010-12-01", Count: 7}}}},
 		{Name: "price", Type: "string", RowCount: 3000, NullCount: 61, NonNullCount: 2939, DistinctCount: 412,
-			Min: aws.String("A"), Max: aws.String("Z"), Mean: &mean, TopValues: []TopValue{}},
+			Min: aws.String("A"), Max: aws.String("Z"), Mean: &mean, TopValues: []TopValue{},
+			Charts: &Charts{Histogram: &Histogram{Low: 1, High: 9, Counts: []int64{4, 5}, Below: 1, Above: 2}}},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("profile mismatch (-want +got):\n%s", diff)

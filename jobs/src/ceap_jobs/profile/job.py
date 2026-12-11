@@ -1,6 +1,6 @@
 import argparse
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -14,6 +14,9 @@ from ceap_jobs.session import Catalog, build_session
 NAMESPACE = "ceap"
 TOP_VALUES = 10
 NUMERIC_TYPES = ("tinyint", "smallint", "int", "bigint", "float", "double", "decimal")
+TIME_TYPES = ("date", "timestamp")
+BUCKETS = 20
+CLIP = (0.01, 0.99)
 
 PROFILE_SCHEMA = st.StructType(
     [
@@ -42,6 +45,8 @@ PROFILE_SCHEMA = st.StructType(
             True,
         ),
         st.StructField("profiled_at", st.TimestampType(), False),
+        st.StructField("histogram", st.StringType(), True),
+        st.StructField("rows_per_day", st.StringType(), True),
     ]
 )
 
@@ -58,6 +63,8 @@ class ColumnProfile:
     max_value: str | None
     mean: float | None
     top_values: list[tuple[str, int]]
+    histogram: str | None = None
+    rows_per_day: str | None = None
 
 
 class ObjectWriter(Protocol):
@@ -116,6 +123,55 @@ def find_top_values(df: DataFrame, names: list[str]) -> list[list[tuple[str, int
     return top
 
 
+def add_charts(df: DataFrame, profiles: list[ColumnProfile]) -> list[ColumnProfile]:
+    charted = []
+    for p in profiles:
+        if p.data_type.startswith(NUMERIC_TYPES) and p.non_null_count:
+            p = replace(p, histogram=json.dumps(build_histogram(df, p)))
+        elif p.data_type.startswith(TIME_TYPES) and p.non_null_count:
+            p = replace(p, rows_per_day=json.dumps(count_rows_per_day(df, p.column_name)))
+        charted.append(p)
+    return charted
+
+
+def build_histogram(df: DataFrame, p: ColumnProfile) -> dict[str, Any]:
+    col = sf.col(f"`{p.column_name}`").cast("double")
+    low, high = df.select(col.alias("v")).approxQuantile("v", list(CLIP), 0.001)
+    width = (high - low) / BUCKETS
+    index = (
+        sf.when(col.isNull(), sf.lit(-3))
+        .when(col < low, sf.lit(-1))
+        .when(col > high, sf.lit(-2))
+        .when(sf.lit(width) == 0, sf.lit(0))
+        .otherwise(sf.least(sf.floor((col - low) / width).cast("int"), sf.lit(BUCKETS - 1)))
+    )
+    found = {
+        int(r["b"]): int(r["count"])
+        for r in df.select(index.alias("b")).groupBy("b").count().collect()
+    }
+    return {
+        "low": low,
+        "high": high,
+        "counts": [found.get(n, 0) for n in range(BUCKETS)],
+        "below": found.get(-1, 0),
+        "above": found.get(-2, 0),
+        "empty": found.get(-3, 0),
+    }
+
+
+def count_rows_per_day(df: DataFrame, name: str) -> list[dict[str, Any]]:
+    day = sf.to_date(sf.col(f"`{name}`")).cast("string").alias("day")
+    counts = df.select(day).where(sf.col("day").isNotNull()).groupBy("day").count().orderBy("day")
+    return [{"day": r["day"], "count": int(r["count"])} for r in counts.collect()]
+
+
+def add_chart_columns(spark: SparkSession, table: str) -> None:
+    existing = {f.name for f in spark.table(table).schema.fields}
+    for name in ("histogram", "rows_per_day"):
+        if name not in existing:
+            spark.sql(f"ALTER TABLE {table} ADD COLUMN {name} string")
+
+
 def write_profiles(
     spark: SparkSession,
     profiles: list[ColumnProfile],
@@ -127,12 +183,13 @@ def write_profiles(
     rows = [
         (dataset_id, version, p.column_name, ordinal, p.data_type, p.row_count, p.null_count)
         + (p.non_null_count, p.distinct_count, p.min_value, p.max_value, p.mean)
-        + ([{"value": v, "count": c} for v, c in p.top_values], now)
+        + ([{"value": v, "count": c} for v, c in p.top_values], now, p.histogram, p.rows_per_day)
         for ordinal, p in enumerate(profiles, start=1)
     ]
     df = spark.createDataFrame(rows, PROFILE_SCHEMA)
     if not spark.catalog.tableExists(table):
         df.limit(0).writeTo(table).using("iceberg").partitionedBy(sf.col("dataset_id")).create()
+    add_chart_columns(spark, table)
     spark.sql(
         f"DELETE FROM {table} WHERE dataset_id = '{dataset_id}' "
         f"AND dataset_version = {int(version)}"
@@ -163,7 +220,7 @@ def main(argv: list[str]) -> tuple[int, int]:
     spark = build_session("ceap-profile", Catalog(args.catalog, args.catalog_id, args.warehouse))
     source = f"{args.catalog}.{NAMESPACE}.ds_{args.dataset_id}"
     df = spark.table(source).where(sf.col("_dataset_version") == args.dataset_version)
-    profiles = profile_columns(df)
+    profiles = add_charts(df, profile_columns(df))
     table = f"{args.catalog}.{NAMESPACE}.profiles"
     write_profiles(spark, profiles, args.dataset_id, args.dataset_version, table)
     rows = profiles[0].row_count if profiles else df.count()

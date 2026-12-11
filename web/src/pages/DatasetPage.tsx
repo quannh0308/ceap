@@ -5,7 +5,8 @@ import { useDatasets } from '../api/queries';
 import { readData } from '../api/result';
 import { count } from '../lib/format';
 import { label, readableName } from '../lib/words';
-import { StatusChip } from '../ui/Chip';
+import { Chip, StatusChip } from '../ui/Chip';
+import { ColumnChart } from '../ui/ColumnChart';
 import { Icon } from '../ui/Icon';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { TabPanel, Tabs, useTab } from '../ui/Tabs';
@@ -21,6 +22,37 @@ function Explanation({ dataset }: { dataset: Dataset }) {
   return <Card title="Why CEAP read it this way"><ShowMore text={text} /></Card>;
 }
 
+function describeData(dataset: Dataset): string {
+  if (dataset.schema.summary) return dataset.schema.summary;
+  const key = dataset.schema.entityKey.join(' and ');
+  return `${count(dataset.rowCount)} rows${key ? `, one subject per ${key}` : ''}${dataset.schema.timeColumn ? `, dated by ${dataset.schema.timeColumn}` : ''}.`;
+}
+
+function WhatItIs({ dataset }: { dataset: Dataset }) {
+  const { entityKey, timeColumn, piiColumns } = dataset.schema;
+  return (
+    <Card title="What this data is">
+      <p>{describeData(dataset)}</p>
+      <div className="chip-row" aria-label="Column roles">
+        {entityKey.map((c) => <Chip key={`k-${c}`} tone="primary">Key: {c}</Chip>)}
+        {timeColumn && <Chip>Time: {timeColumn}</Chip>}
+        {piiColumns.map((c) => <Chip key={`p-${c}`} tone="warning">Personal data: {c}</Chip>)}
+      </div>
+    </Card>
+  );
+}
+
+function ColumnCharts({ columns }: { columns: ColumnProfile[] }) {
+  if (columns.length === 0) return null;
+  return (
+    <Card title="Each column at a glance">
+      <div className="column-chart-grid">
+        {columns.map((c) => <ColumnChart key={c.name} column={c} />)}
+      </div>
+    </Card>
+  );
+}
+
 function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
   return (
     <>
@@ -31,6 +63,8 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
           Updated by {readableName(c.appId)} on a schedule. {c.lastRun ? `Last update ${label(c.lastRun.status).toLowerCase()}.` : 'No update yet.'}
         </Banner>
       ))}
+      <WhatItIs dataset={dataset} />
+      <ColumnCharts columns={columns} />
       <Card title="Sample values">
         <ul className="plain-list" aria-label="Sample values">
           {columns.map((c) => <li key={c.name}><strong>{c.name}</strong>: {exampleValue(c, dataset.schema.piiColumns.includes(c.name)) || 'empty'} <span className="muted">({count(c.distinctCount)} different values)</span></li>)}

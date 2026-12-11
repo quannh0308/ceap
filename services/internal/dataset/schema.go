@@ -33,6 +33,7 @@ type Schema struct {
 	PIIColumns   []string
 	Meanings     map[string]string
 	Reasons      []string
+	Summary      string
 	SuggestedKey []string
 	ConfirmedBy  string
 	ConfirmedAt  time.Time
@@ -71,6 +72,7 @@ func MergeProposal(rules RuleProposal, labels llm.SchemaLabels, ok bool) Schema 
 	if ok {
 		s.Source = SourceLLM
 		s.Reasons = slices.Clone(labels.Reasons)
+		s.Summary = labels.Summary
 		mergeLabels(&s, rules, labels)
 	}
 	s.EntityKey = chooseEntityKey(rules, labels.EntityKey, &s)
@@ -129,7 +131,8 @@ func chooseTimeColumn(rules RuleProposal, proposed string, s *Schema) string {
 func ReuseSchema(prev Schema, prevCols, cols []ColumnProfile) (next Schema, changed []string) {
 	mapTypes := func(cs []ColumnProfile) map[string]string {
 		m := map[string]string{}
-		for _, c := range cs {
+		for n := range cs {
+			c := &cs[n]
 			m[c.Name] = c.Type
 		}
 		return m

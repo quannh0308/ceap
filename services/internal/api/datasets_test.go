@@ -66,7 +66,7 @@ var fixedNow = time.Date(2026, 12, 10, 10, 0, 0, 0, time.UTC)
 func noneSchema() map[string]any {
 	return map[string]any{
 		"status": "NONE", "source": nil, "entityKey": []any{}, "timeColumn": nil, "piiColumns": []any{},
-		"meanings": map[string]any{}, "reasons": []any{}, "suggestedKey": []any{}, "confirmedBy": nil, "confirmedAt": nil,
+		"meanings": map[string]any{}, "reasons": []any{}, "summary": nil, "suggestedKey": []any{}, "confirmedBy": nil, "confirmedAt": nil,
 	}
 }
 
@@ -192,6 +192,7 @@ func TestGetDatasetProfile(t *testing.T) {
 	columns := []dataset.ColumnProfile{{
 		Name: "price", Type: "double", RowCount: 3000, NullCount: 0, NonNullCount: 3000, DistinctCount: 400,
 		Mean: &mean, TopValues: []dataset.TopValue{{Value: "2.10", Count: 40}},
+		Charts: &dataset.Charts{Histogram: &dataset.Histogram{Low: 1, High: 9, Counts: []int64{10, 20}, Below: 1, Above: 2}},
 	}}
 	deps := Deps{
 		Datasets: &fakeDatasets{latest: &dataset.Dataset{ID: "retail", Version: 1, Status: dataset.StatusReady}},
@@ -201,7 +202,9 @@ func TestGetDatasetProfile(t *testing.T) {
 	want := map[string]any{"id": "retail", "version": 1.0, "columns": []any{map[string]any{
 		"name": "price", "type": "double", "rowCount": 3000.0, "nullCount": 0.0, "nonNullCount": 3000.0,
 		"distinctCount": 400.0, "min": nil, "max": nil, "mean": 3.5, "masked": false,
-		"topValues": []any{map[string]any{"value": "2.10", "count": 40.0}},
+		"topValues":  []any{map[string]any{"value": "2.10", "count": 40.0}},
+		"histogram":  map[string]any{"low": 1.0, "high": 9.0, "counts": []any{10.0, 20.0}, "below": 1.0, "above": 2.0, "empty": 0.0},
+		"rowsPerDay": nil,
 	}}}
 	if code != http.StatusOK {
 		t.Fatalf("status = %d", code)
