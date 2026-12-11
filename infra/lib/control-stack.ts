@@ -49,6 +49,8 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/datasets', apigw.HttpMethod.POST],
   ['/datasets/{id}', apigw.HttpMethod.GET],
   ['/datasets/{id}/profile', apigw.HttpMethod.GET],
+  ['/datasets/{id}/insights', apigw.HttpMethod.GET],
+  ['/datasets/{id}/insights/run', apigw.HttpMethod.POST],
   ['/datasets/{id}/schema', apigw.HttpMethod.PATCH],
   ['/programs', apigw.HttpMethod.GET],
   ['/programs', apigw.HttpMethod.POST],
