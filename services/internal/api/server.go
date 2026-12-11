@@ -55,6 +55,9 @@ type Deps struct {
 	NewSigningKey   func() string
 	Approvers       ApproverCheck
 	Connectors      ConnectorDeps
+	AppEnables      AppEnableStore
+	Audit           AuditLog
+	IsAppApprover   func(context.Context) bool
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
@@ -87,6 +90,9 @@ func NewServer(cfg config.Config, deps Deps) *Server {
 	}
 	if deps.Person == nil {
 		deps.Person = readPersonSubject
+	}
+	if deps.IsAppApprover == nil {
+		deps.IsAppApprover = readApproverClaim
 	}
 	return &Server{cfg: cfg, deps: deps}
 }
@@ -208,6 +214,14 @@ func readPersonSubject(ctx context.Context) string {
 		return ""
 	}
 	return pickPerson(rc.Authorizer.JWT.Claims)
+}
+
+func readApproverClaim(ctx context.Context) bool {
+	rc, ok := core.GetAPIGatewayV2ContextFromContext(ctx)
+	if !ok || rc.Authorizer == nil || rc.Authorizer.JWT == nil {
+		return false
+	}
+	return readApproverGroup(rc.Authorizer.JWT.Claims)
 }
 
 func pickPerson(claims map[string]string) string {

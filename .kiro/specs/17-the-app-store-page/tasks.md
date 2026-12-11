@@ -7,11 +7,11 @@ MCP read tools and the guide. Each task is one commit with its tests.
 
 ## Tasks
 
-- [ ] 1. Add enable per program and the config route
-  - [ ] 1.1 Add the routes to `api/openapi.yaml` and regenerate
-  - [ ] 1.2 Add the handlers, the audit writes and the enabled-app check in
+- [x] 1. Add enable per program and the config route
+  - [x] 1.1 Add the routes to `api/openapi.yaml` and regenerate
+  - [x] 1.2 Add the handlers, the audit writes and the enabled-app check in
     program validation and the draft path
-  - [ ] 1.3 Handler tests and CDK assertions
+  - [x] 1.3 Handler tests and CDK assertions
   - _Requirements: 2.2, 2.3, 2.4, 3.1, 3.2_
 
 - [ ] 2. Checkpoint: make check green

@@ -12,7 +12,7 @@ const AppRefRule = `^app:[a-z][a-z0-9-]{2,39}/[a-z][a-z0-9-]{2,39}$`
 var appRefPattern = regexp.MustCompile(AppRefRule)
 
 type InstalledApps interface {
-	CheckAppChannel(ctx context.Context, appID, kind, name string) (string, error)
+	CheckAppChannel(ctx context.Context, programID, appID, kind, name string) (string, error)
 }
 
 type AppRef struct {
@@ -59,7 +59,7 @@ func ValidateAppRefs(ctx context.Context, s Spec, apps InstalledApps) ([]Problem
 			problems = append(problems, Problem{Path: ref.Path, Message: "app " + ref.AppID + " is not installed in this stage"})
 			continue
 		}
-		msg, err := apps.CheckAppChannel(ctx, ref.AppID, ref.Kind, ref.Name)
+		msg, err := apps.CheckAppChannel(ctx, s.Program, ref.AppID, ref.Kind, ref.Name)
 		if err != nil {
 			return nil, fmt.Errorf("check app %s: %w", ref.AppID, err)
 		}

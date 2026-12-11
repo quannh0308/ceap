@@ -10,6 +10,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/google/go-cmp/cmp"
 	"pgregory.net/rapid"
 )
 
@@ -116,7 +117,7 @@ func TestInstallLifecycle(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 	got, err := s.ListInstalls(ctx)
-	if err != nil || len(got) != 1 || got[0] != in {
+	if err != nil || len(got) != 1 || !cmp.Equal(got[0], in) {
 		t.Fatalf("installs %+v err %v", got, err)
 	}
 	if err := s.DeleteInstall(ctx, "catalog-fill"); err != nil {

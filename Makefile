@@ -139,3 +139,5 @@ admin: stage-check
 	aws cognito-idp admin-create-user --region $(REGION) --user-pool-id $(POOL_ID) --username "$(EMAIL)" \
 		--user-attributes Name=email,Value="$(EMAIL)" Name=email_verified,Value=true \
 		--desired-delivery-mediums EMAIL
+	aws cognito-idp admin-add-user-to-group --region $(REGION) --user-pool-id $(POOL_ID) --username "$(EMAIL)" \
+		--group-name approvers

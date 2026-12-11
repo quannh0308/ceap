@@ -15,6 +15,7 @@ type ConnectorRegistry interface {
 	PutConnector(ctx context.Context, link app.ConnectorLink) error
 	DeleteConnector(ctx context.Context, datasetID, appID string) error
 	ListConnectors(ctx context.Context, datasetID string) ([]app.ConnectorLink, error)
+	ListAppConnectors(ctx context.Context, appID string) ([]app.ConnectorLink, error)
 }
 
 type ConnectorScheduler interface {

@@ -25,6 +25,7 @@ type fixture struct {
 	dataset        dataset.Dataset
 	program        program.Version
 	runs           map[string]store.Run
+	catalog        app.Catalog
 }
 
 type fixtureDatasets struct{ f *fixture }
@@ -147,7 +148,12 @@ func newFixture(t failer, orderID, email string) *fixture {
 		t.Fatalf("%v", err)
 	}
 	sql, _ := fs.ReadFile(app.OpenTemplates(apps.Catalog), "review-request/gaps.sql")
+	catalog, err := app.LoadCatalog(apps.Catalog)
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
 	return &fixture{
+		catalog: catalog,
 		orderID: orderID, email: email,
 		dataset: dataset.Dataset{ID: "olist_orders", Version: 1, Status: dataset.StatusReady, RowCount: 4, ColumnCount: 5,
 			CreatedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Schema: dataset.Schema{Status: dataset.SchemaConfirmed,
@@ -158,9 +164,29 @@ func newFixture(t failer, orderID, email string) *fixture {
 	}
 }
 
+type fixtureInstalls struct{}
+
+func (fixtureInstalls) RecordAppVersion(context.Context, store.AppVersion) (int, error) {
+	return 1, nil
+}
+
+func (fixtureInstalls) PutInstall(context.Context, store.Install) error { return nil }
+
+func (fixtureInstalls) DeleteInstall(context.Context, string) error { return nil }
+
+func (fixtureInstalls) SetInstallConfig(context.Context, string, map[string]string, []string) error {
+	return nil
+}
+
+func (fixtureInstalls) ListInstalls(context.Context) ([]store.Install, error) {
+	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	return []store.Install{{AppID: "review-request", Registry: 1, Version: "1.0.0", InstalledBy: "sub-mia", InstalledAt: at}}, nil
+}
+
 func newFixtureServer(f *fixture) *api.Server {
 	ds := fixtureDatasets{f: f}
 	return api.NewServer(config.Config{Stage: "dev", Version: "test"}, api.Deps{
+		Apps: f.catalog, AppRegistry: fixtureInstalls{},
 		Datasets: ds, Profiles: ds, Programs: fixturePrograms{f: f}, Templates: app.OpenTemplates(apps.Catalog),
 		DatasetVersions: ds, Runs: fixtureRuns{f: f}, Starter: nopStarter{}, Events: nopStarter{},
 		NewID:         func() string { return "01JF3Q8M6Y4K2T9W0B5N7C1D3F" },

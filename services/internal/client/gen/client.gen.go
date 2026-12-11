@@ -514,6 +514,12 @@ type AppConfigKey struct {
 	Secret bool   `json:"secret"`
 }
 
+// AppConfigRequest defines model for AppConfigRequest.
+type AppConfigRequest struct {
+	Secrets *map[string]string `json:"secrets,omitempty"`
+	Values  *map[string]string `json:"values,omitempty"`
+}
+
 // AppDetail defines model for AppDetail.
 type AppDetail struct {
 	Config []AppConfigKey `json:"config"`
@@ -535,13 +541,31 @@ type AppDetail struct {
 // AppDetailRuntime defines model for AppDetail.Runtime.
 type AppDetailRuntime string
 
+// AppEnable defines model for AppEnable.
+type AppEnable struct {
+	AppId     string    `json:"appId"`
+	EnabledAt time.Time `json:"enabledAt"`
+	EnabledBy string    `json:"enabledBy"`
+}
+
+// AppEnableList defines model for AppEnableList.
+type AppEnableList struct {
+	Items []AppEnable `json:"items"`
+}
+
 // AppInstall defines model for AppInstall.
 type AppInstall struct {
-	AppId           string             `json:"appId"`
+	AppId string `json:"appId"`
+
+	// Config The app's plain config values
+	Config          *map[string]string `json:"config,omitempty"`
 	InstalledAt     time.Time          `json:"installedAt"`
 	InstalledBy     string             `json:"installedBy"`
 	RegistryVersion int                `json:"registryVersion"`
 	Runtime         *AppInstallRuntime `json:"runtime,omitempty"`
+
+	// SecretsSet The secret config keys that have a value; the values are never returned
+	SecretsSet *[]string `json:"secretsSet,omitempty"`
 
 	// SigningKey The external app's signing key, shown only in the install response.
 	SigningKey  *string `json:"signingKey,omitempty"`
@@ -1507,6 +1531,9 @@ type GetRunParams struct {
 // GetRunParamsInclude defines parameters for GetRun.
 type GetRunParamsInclude string
 
+// PutAppConfigJSONRequestBody defines body for PutAppConfig for application/json ContentType.
+type PutAppConfigJSONRequestBody = AppConfigRequest
+
 // EnableConnectorJSONRequestBody defines body for EnableConnector for application/json ContentType.
 type EnableConnectorJSONRequestBody = ConnectorEnable
 
@@ -1635,6 +1662,20 @@ type ClientInterface interface {
 	// Corresponds with GET /apps/{id} (the `GetApp` operationId).
 	GetApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PutAppConfigWithBody Set an installed app's config; secret values are write-only and stored in the secret store
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /apps/{id}/config (the `PutAppConfig` operationId).
+	PutAppConfigWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutAppConfig Set an installed app's config; secret values are write-only and stored in the secret store
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /apps/{id}/config (the `PutAppConfig` operationId).
+	PutAppConfig(ctx context.Context, id string, body PutAppConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DisableConnector Disable the connector for a dataset and delete its schedule
 	//
 	// Corresponds with DELETE /apps/{id}/connectors/{datasetId} (the `DisableConnector` operationId).
@@ -1659,7 +1700,7 @@ type ClientInterface interface {
 	// Corresponds with POST /apps/{id}/connectors/{datasetId}/runs (the `RunConnector` operationId).
 	RunConnector(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UninstallApp Uninstall an app from this stage
+	// UninstallApp Uninstall an app from this stage; it is first disabled in every program and its connectors are removed
 	//
 	// Corresponds with DELETE /apps/{id}/install (the `UninstallApp` operationId).
 	UninstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1778,6 +1819,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
 	PutProgramActions(ctx context.Context, id string, body PutProgramActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListProgramApps List the apps enabled for a program
+	//
+	// Corresponds with GET /programs/{id}/apps (the `ListProgramApps` operationId).
+	ListProgramApps(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DisableProgramApp Disable an app for one program
+	//
+	// Corresponds with DELETE /programs/{id}/apps/{appId} (the `DisableProgramApp` operationId).
+	DisableProgramApp(ctx context.Context, id string, appId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EnableProgramApp Enable an installed app for one program
+	//
+	// Corresponds with PUT /programs/{id}/apps/{appId} (the `EnableProgramApp` operationId).
+	EnableProgramApp(ctx context.Context, id string, appId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostProgramCheckWithBody Score one payment online and hold it when it is risky; served by the scorer Lambda
 	//
@@ -1946,6 +2002,40 @@ func (c *Client) GetApp(ctx context.Context, id string, reqEditors ...RequestEdi
 	return c.Client.Do(req)
 }
 
+// PutAppConfigWithBody Set an installed app's config; secret values are write-only and stored in the secret store
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /apps/{id}/config (the `PutAppConfig` operationId).
+func (c *Client) PutAppConfigWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAppConfigRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutAppConfig Set an installed app's config; secret values are write-only and stored in the secret store
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /apps/{id}/config (the `PutAppConfig` operationId).
+func (c *Client) PutAppConfig(ctx context.Context, id string, body PutAppConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAppConfigRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // DisableConnector Disable the connector for a dataset and delete its schedule
 //
 // Corresponds with DELETE /apps/{id}/connectors/{datasetId} (the `DisableConnector` operationId).
@@ -2010,7 +2100,7 @@ func (c *Client) RunConnector(ctx context.Context, id string, datasetId string, 
 	return c.Client.Do(req)
 }
 
-// UninstallApp Uninstall an app from this stage
+// UninstallApp Uninstall an app from this stage; it is first disabled in every program and its connectors are removed
 //
 // Corresponds with DELETE /apps/{id}/install (the `UninstallApp` operationId).
 func (c *Client) UninstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2320,6 +2410,51 @@ func (c *Client) PutProgramActionsWithBody(ctx context.Context, id string, conte
 // Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
 func (c *Client) PutProgramActions(ctx context.Context, id string, body PutProgramActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutProgramActionsRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListProgramApps List the apps enabled for a program
+//
+// Corresponds with GET /programs/{id}/apps (the `ListProgramApps` operationId).
+func (c *Client) ListProgramApps(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProgramAppsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DisableProgramApp Disable an app for one program
+//
+// Corresponds with DELETE /programs/{id}/apps/{appId} (the `DisableProgramApp` operationId).
+func (c *Client) DisableProgramApp(ctx context.Context, id string, appId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisableProgramAppRequest(c.Server, id, appId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EnableProgramApp Enable an installed app for one program
+//
+// Corresponds with PUT /programs/{id}/apps/{appId} (the `EnableProgramApp` operationId).
+func (c *Client) EnableProgramApp(ctx context.Context, id string, appId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEnableProgramAppRequest(c.Server, id, appId)
 	if err != nil {
 		return nil, err
 	}
@@ -2748,6 +2883,53 @@ func NewGetAppRequest(server string, id string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewPutAppConfigRequest calls the generic PutAppConfig builder with application/json body
+func NewPutAppConfigRequest(server string, id string, body PutAppConfigJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutAppConfigRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPutAppConfigRequestWithBody constructs an http.Request for the PutAppConfig method, with any body, and a specified content type
+func NewPutAppConfigRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/config"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -3475,6 +3657,122 @@ func NewPutProgramActionsRequestWithBody(server string, id string, contentType s
 	return req, nil
 }
 
+// NewListProgramAppsRequest constructs an http.Request for the ListProgramApps method
+func NewListProgramAppsRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/apps"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDisableProgramAppRequest constructs an http.Request for the DisableProgramApp method
+func NewDisableProgramAppRequest(server string, id string, appId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appId", appId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/apps/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewEnableProgramAppRequest constructs an http.Request for the EnableProgramApp method
+func NewEnableProgramAppRequest(server string, id string, appId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "appId", appId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/apps/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPostProgramCheckRequest calls the generic PostProgramCheck builder with application/json body
 func NewPostProgramCheckRequest(server string, id string, body PostProgramCheckJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -4152,6 +4450,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /apps/{id} (the `GetApp` operationId).
 	GetAppWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetAppResponse, error)
 
+	// PutAppConfigWithBodyWithResponse Set an installed app's config; secret values are write-only and stored in the secret store
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /apps/{id}/config (the `PutAppConfig` operationId).
+	PutAppConfigWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAppConfigResponse, error)
+
+	// PutAppConfigWithResponse Set an installed app's config; secret values are write-only and stored in the secret store
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /apps/{id}/config (the `PutAppConfig` operationId).
+	PutAppConfigWithResponse(ctx context.Context, id string, body PutAppConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*PutAppConfigResponse, error)
+
 	// DisableConnectorWithResponse Disable the connector for a dataset and delete its schedule
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -4180,7 +4492,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /apps/{id}/connectors/{datasetId}/runs (the `RunConnector` operationId).
 	RunConnectorWithResponse(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*RunConnectorResponse, error)
 
-	// UninstallAppWithResponse Uninstall an app from this stage
+	// UninstallAppWithResponse Uninstall an app from this stage; it is first disabled in every program and its connectors are removed
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4319,6 +4631,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /programs/{id}/actions (the `PutProgramActions` operationId).
 	PutProgramActionsWithResponse(ctx context.Context, id string, body PutProgramActionsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutProgramActionsResponse, error)
+
+	// ListProgramAppsWithResponse List the apps enabled for a program
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /programs/{id}/apps (the `ListProgramApps` operationId).
+	ListProgramAppsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ListProgramAppsResponse, error)
+
+	// DisableProgramAppWithResponse Disable an app for one program
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /programs/{id}/apps/{appId} (the `DisableProgramApp` operationId).
+	DisableProgramAppWithResponse(ctx context.Context, id string, appId string, reqEditors ...RequestEditorFn) (*DisableProgramAppResponse, error)
+
+	// EnableProgramAppWithResponse Enable an installed app for one program
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /programs/{id}/apps/{appId} (the `EnableProgramApp` operationId).
+	EnableProgramAppWithResponse(ctx context.Context, id string, appId string, reqEditors ...RequestEditorFn) (*EnableProgramAppResponse, error)
 
 	// PostProgramCheckWithBodyWithResponse Score one payment online and hold it when it is risky; served by the scorer Lambda
 	//
@@ -4605,6 +4938,68 @@ func (r GetAppResponse) ContentType() string {
 	return ""
 }
 
+type PutAppConfigResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutAppConfigResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutAppConfigResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutAppConfigResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutAppConfigResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PutAppConfigResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutAppConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutAppConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutAppConfigResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DisableConnectorResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -4782,6 +5177,8 @@ type UninstallAppResponse struct {
 	HTTPResponse *http.Response
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
 }
@@ -4789,6 +5186,11 @@ type UninstallAppResponse struct {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r UninstallAppResponse) GetJSON401() *Unauthorized {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UninstallAppResponse) GetJSON403() *Forbidden {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -4834,6 +5236,8 @@ type InstallAppResponse struct {
 	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
@@ -4855,6 +5259,11 @@ func (r InstallAppResponse) GetJSON400() *BadRequest {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r InstallAppResponse) GetJSON401() *Unauthorized {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r InstallAppResponse) GetJSON403() *Forbidden {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -5735,6 +6144,171 @@ func (r PutProgramActionsResponse) ContentType() string {
 	return ""
 }
 
+type ListProgramAppsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AppEnableList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProgramAppsResponse) GetJSON200() *AppEnableList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListProgramAppsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProgramAppsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProgramAppsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProgramAppsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProgramAppsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DisableProgramAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DisableProgramAppResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DisableProgramAppResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DisableProgramAppResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DisableProgramAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DisableProgramAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DisableProgramAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DisableProgramAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EnableProgramAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r EnableProgramAppResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EnableProgramAppResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r EnableProgramAppResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r EnableProgramAppResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r EnableProgramAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EnableProgramAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EnableProgramAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EnableProgramAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostProgramCheckResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -6532,6 +7106,32 @@ func (c *ClientWithResponses) GetAppWithResponse(ctx context.Context, id string,
 	return ParseGetAppResponse(rsp)
 }
 
+// PutAppConfigWithBodyWithResponse Set an installed app's config; secret values are write-only and stored in the secret store
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /apps/{id}/config (the `PutAppConfig` operationId).
+func (c *ClientWithResponses) PutAppConfigWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAppConfigResponse, error) {
+	rsp, err := c.PutAppConfigWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAppConfigResponse(rsp)
+}
+
+// PutAppConfigWithResponse Set an installed app's config; secret values are write-only and stored in the secret store
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /apps/{id}/config (the `PutAppConfig` operationId).
+func (c *ClientWithResponses) PutAppConfigWithResponse(ctx context.Context, id string, body PutAppConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*PutAppConfigResponse, error) {
+	rsp, err := c.PutAppConfig(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAppConfigResponse(rsp)
+}
+
 // DisableConnectorWithResponse Disable the connector for a dataset and delete its schedule
 //
 // Returns a wrapper object for the known response body format(s).
@@ -6584,7 +7184,7 @@ func (c *ClientWithResponses) RunConnectorWithResponse(ctx context.Context, id s
 	return ParseRunConnectorResponse(rsp)
 }
 
-// UninstallAppWithResponse Uninstall an app from this stage
+// UninstallAppWithResponse Uninstall an app from this stage; it is first disabled in every program and its connectors are removed
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6842,6 +7442,45 @@ func (c *ClientWithResponses) PutProgramActionsWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParsePutProgramActionsResponse(rsp)
+}
+
+// ListProgramAppsWithResponse List the apps enabled for a program
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /programs/{id}/apps (the `ListProgramApps` operationId).
+func (c *ClientWithResponses) ListProgramAppsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ListProgramAppsResponse, error) {
+	rsp, err := c.ListProgramApps(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProgramAppsResponse(rsp)
+}
+
+// DisableProgramAppWithResponse Disable an app for one program
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /programs/{id}/apps/{appId} (the `DisableProgramApp` operationId).
+func (c *ClientWithResponses) DisableProgramAppWithResponse(ctx context.Context, id string, appId string, reqEditors ...RequestEditorFn) (*DisableProgramAppResponse, error) {
+	rsp, err := c.DisableProgramApp(ctx, id, appId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisableProgramAppResponse(rsp)
+}
+
+// EnableProgramAppWithResponse Enable an installed app for one program
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /programs/{id}/apps/{appId} (the `EnableProgramApp` operationId).
+func (c *ClientWithResponses) EnableProgramAppWithResponse(ctx context.Context, id string, appId string, reqEditors ...RequestEditorFn) (*EnableProgramAppResponse, error) {
+	rsp, err := c.EnableProgramApp(ctx, id, appId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEnableProgramAppResponse(rsp)
 }
 
 // PostProgramCheckWithBodyWithResponse Score one payment online and hold it when it is risky; served by the scorer Lambda
@@ -7197,6 +7836,56 @@ func ParseGetAppResponse(rsp *http.Response) (*GetAppResponse, error) {
 	return response, nil
 }
 
+// ParsePutAppConfigResponse parses an HTTP response from a PutAppConfigWithResponse call
+func ParsePutAppConfigResponse(rsp *http.Response) (*PutAppConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutAppConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDisableConnectorResponse parses an HTTP response from a DisableConnectorWithResponse call
 func ParseDisableConnectorResponse(rsp *http.Response) (*DisableConnectorResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -7351,6 +8040,13 @@ func ParseUninstallAppResponse(rsp *http.Response) (*UninstallAppResponse, error
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -7397,6 +8093,13 @@ func ParseInstallAppResponse(rsp *http.Response) (*InstallAppResponse, error) {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound
@@ -8050,6 +8753,132 @@ func ParsePutProgramActionsResponse(rsp *http.Response) (*PutProgramActionsRespo
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProgramAppsResponse parses an HTTP response from a ListProgramAppsWithResponse call
+func ParseListProgramAppsResponse(rsp *http.Response) (*ListProgramAppsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProgramAppsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AppEnableList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDisableProgramAppResponse parses an HTTP response from a DisableProgramAppWithResponse call
+func ParseDisableProgramAppResponse(rsp *http.Response) (*DisableProgramAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DisableProgramAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEnableProgramAppResponse parses an HTTP response from a EnableProgramAppWithResponse call
+func ParseEnableProgramAppResponse(rsp *http.Response) (*EnableProgramAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EnableProgramAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound

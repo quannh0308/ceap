@@ -45,6 +45,16 @@ func (f *fakeAppRegistry) DeleteInstall(_ context.Context, id string) error {
 	return nil
 }
 
+func (f *fakeAppRegistry) SetInstallConfig(_ context.Context, id string, values map[string]string, set []string) error {
+	in, ok := f.installs[id]
+	if !ok {
+		return store.ErrAppNotInstalled
+	}
+	in.Config, in.SecretsSet = values, set
+	f.installs[id] = in
+	return f.err
+}
+
 func (f *fakeAppRegistry) ListInstalls(context.Context) ([]store.Install, error) {
 	out := []store.Install{}
 	for id := range f.installs {
@@ -68,7 +78,10 @@ func buildAppDeps(t *testing.T, person string) (Deps, *fakeAppRegistry) {
 		t.Fatal(err)
 	}
 	reg := &fakeAppRegistry{installs: map[string]store.Install{}}
-	return Deps{Apps: catalog, AppRegistry: reg, Person: func(context.Context) string { return person }}, reg
+	return Deps{
+		Apps: catalog, AppRegistry: reg, Person: func(context.Context) string { return person },
+		AppEnables: newFakeEnables(), Audit: &fakeAudit{}, IsAppApprover: func(context.Context) bool { return true }, NewID: func() string { return "a1" },
+	}, reg
 }
 
 func mustReadAppFiles(t *testing.T) fstest.MapFS {
@@ -194,23 +207,35 @@ func TestInstalledAppsChecksCatalogInstallAndChannel(t *testing.T) {
 	deps, reg := buildAppDeps(t, "sub-mia")
 	s := &Server{deps: deps}
 	reg.installs["slack-ask"] = store.Install{AppID: "slack-ask"}
+	enables := deps.AppEnables.(*fakeEnables)
+	enables.items["p1|slack-ask"] = store.AppEnable{ProgramID: "p1", AppID: "slack-ask"}
 	installed := s.buildInstalledApps()
 	cases := []struct{ id, kind, name, want string }{
 		{"slack-ask", "ask", "slack", ""},
 		{"slack-ask", "ask", "dm", "app slack-ask does not provide dm for ask"},
 		{"slack-ask", "route", "slack", "app slack-ask does not provide slack for route"},
 		{"catalog-fill", "ask", "slack", "app catalog-fill is not installed in this stage"},
+		{"slack-ask", "ask", "slack", "app slack-ask is not enabled for program p2; enable it on the program page"},
 		{"none-app", "ask", "slack", "app none-app is not in the catalog"},
 	}
-	for _, c := range cases {
-		got, err := installed.CheckAppChannel(context.Background(), c.id, c.kind, c.name)
+	for i, c := range cases {
+		programID := "p1"
+		if i == 4 {
+			programID = "p2"
+		}
+		got, err := installed.CheckAppChannel(context.Background(), programID, c.id, c.kind, c.name)
 		if err != nil || got != c.want {
 			t.Errorf("%v: got %q %v", c, got, err)
 		}
 	}
 	reg.err = errors.New("boom")
-	if _, err := installed.CheckAppChannel(context.Background(), "slack-ask", "ask", "slack"); err == nil {
+	if _, err := installed.CheckAppChannel(context.Background(), "p1", "slack-ask", "ask", "slack"); err == nil {
 		t.Fatal("registry error lost")
+	}
+	enables.err = errors.New("boom")
+	reg.err = nil
+	if _, err := installed.CheckAppChannel(context.Background(), "p1", "slack-ask", "ask", "slack"); err == nil {
+		t.Fatal("enable store error lost")
 	}
 	if (&Server{}).buildInstalledApps() != nil {
 		t.Fatal("no registry must give no installed apps")

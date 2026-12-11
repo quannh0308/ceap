@@ -52,3 +52,13 @@ func (f *fakeHandler) GetProgramReadout(_ context.Context, _ gen.GetProgramReado
 	f.calls = append(f.calls, "GetProgramReadout")
 	return gen.GetProgramReadout503JSONResponse{Body: gen.Error{Code: "readout_running", Message: "retry"}, Headers: gen.GetProgramReadout503ResponseHeaders{RetryAfter: 5}}, nil
 }
+
+func (f *fakeHandler) ListApps(context.Context, gen.ListAppsRequestObject) (gen.ListAppsResponseObject, error) {
+	f.calls = append(f.calls, "ListApps")
+	return gen.ListApps200JSONResponse{Items: []gen.AppSummary{}}, nil
+}
+
+func (f *fakeHandler) GetApp(_ context.Context, req gen.GetAppRequestObject) (gen.GetAppResponseObject, error) {
+	f.calls = append(f.calls, "GetApp")
+	return gen.GetApp200JSONResponse{Id: req.Id}, nil
+}

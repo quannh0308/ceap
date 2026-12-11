@@ -12,7 +12,7 @@ type fakeInstalled struct {
 	err      error
 }
 
-func (f fakeInstalled) CheckAppChannel(_ context.Context, appID, kind, name string) (string, error) {
+func (f fakeInstalled) CheckAppChannel(_ context.Context, _, appID, kind, name string) (string, error) {
 	if f.err != nil {
 		return "", f.err
 	}

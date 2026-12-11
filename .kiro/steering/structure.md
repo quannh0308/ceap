@@ -84,10 +84,12 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | Connector link (milestone 16) | `CONNECTOR#<datasetId>` | `APP#<appId>` |
 | Connector lock (milestone 16) | `CONNECTOR#<datasetId>` | `LOCK` |
 | App enable (milestone 17) | `PROGRAM#<id>` | `APP#<appId>` |
+| Audit entry (milestone 17) | `AUDIT#<stage>` | `AT#<time>#<id>` |
 
 Rules: version numbers are zero-padded to 6 digits (`VERSION#000001`), so
 they sort. Index `gsi1` (`gsi1pk = RUN#<runId>`, `gsi1sk = RUN`) finds a run
-by id. Budget keys: `BUDGET#shared#person:<hash>`,
+by id; app enables carry `gsi1pk = APP#<appId>#PROGRAMS` and connector
+links carry `gsi1pk = APP#<appId>#CONNECTORS`, so uninstall finds them. Budget keys: `BUDGET#shared#person:<hash>`,
 `BUDGET#<program>#owner:<key>`, `BUDGET#<program>#holds`,
 `BUDGET#shared#job_reruns_concurrent`.
 
@@ -141,7 +143,9 @@ by id. Budget keys: `BUDGET#shared#person:<hash>`,
 `POST /programs/{id}/check` (scorer, milestone 11); list routes and
 `/tokens` from milestone 13; `GET /apps`, `GET /apps/{id}`,
 `POST /apps/{id}/install`, `DELETE /apps/{id}/install` from milestone 14,
-and more routes under `/apps` in milestones 15-17.
+more routes under `/apps` in milestones 15-16, and `PUT /apps/{id}/config`,
+`GET /programs/{id}/apps`, `PUT` and `DELETE /programs/{id}/apps/{appId}`
+in milestone 17. App writes need the user pool group `approvers`.
 
 ## Events on bus `ceap-<stage>`, source `ceap`
 

@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/app"
-	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -28,6 +28,7 @@ type AppRegistry interface {
 	PutInstall(ctx context.Context, in store.Install) error
 	DeleteInstall(ctx context.Context, appID string) error
 	ListInstalls(ctx context.Context) ([]store.Install, error)
+	SetInstallConfig(ctx context.Context, appID string, values map[string]string, secretsSet []string) error
 }
 
 func (s *Server) ListApps(ctx context.Context, _ gen.ListAppsRequestObject) (gen.ListAppsResponseObject, error) {
@@ -78,9 +79,9 @@ func (s *Server) InstallApp(ctx context.Context, req gen.InstallAppRequestObject
 	if err != nil {
 		return nil, err
 	}
-	person := s.deps.Person(ctx)
-	if person == "" {
-		return nil, dataset.ErrNoActor
+	person, err := s.checkAppApprover(ctx)
+	if err != nil {
+		return nil, err
 	}
 	installs, err := s.readInstalls(ctx)
 	if err != nil {
@@ -102,6 +103,9 @@ func (s *Server) InstallApp(ctx context.Context, req gen.InstallAppRequestObject
 		return nil, err
 	}
 	if err := s.deps.AppRegistry.PutInstall(ctx, in); err != nil {
+		return nil, err
+	}
+	if err := s.writeAudit(ctx, person, "install", "app:"+req.Id); err != nil {
 		return nil, err
 	}
 	out := convertInstall(&in)
@@ -140,20 +144,40 @@ func (s *Server) UninstallApp(ctx context.Context, req gen.UninstallAppRequestOb
 	if _, err := s.deps.Apps.FindApp(req.Id); err != nil {
 		return nil, err
 	}
-	if s.deps.Person(ctx) == "" {
-		return nil, dataset.ErrNoActor
-	}
-	installs, err := s.readInstalls(ctx)
+	person, err := s.checkAppApprover(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.removeAppRuntime(ctx, installs[req.Id]); err != nil {
+	in, ok, err := s.readInstall(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, fmt.Errorf("uninstall %s: %w", req.Id, store.ErrAppNotInstalled)
+	}
+	if err := s.removeAppEverywhere(ctx, person, in); err != nil {
 		return nil, err
 	}
 	if err := s.deps.AppRegistry.DeleteInstall(ctx, req.Id); err != nil {
 		return nil, err
 	}
+	if err := s.writeAudit(ctx, person, "uninstall", "app:"+req.Id); err != nil {
+		return nil, err
+	}
 	return gen.UninstallApp204Response{}, nil
+}
+
+func (s *Server) removeAppEverywhere(ctx context.Context, person string, in store.Install) error {
+	if err := s.disableAppEverywhere(ctx, person, in.AppID); err != nil {
+		return err
+	}
+	if err := s.removeAppConnectors(ctx, in.AppID); err != nil {
+		return err
+	}
+	if err := s.removeConfigSecrets(ctx, in); err != nil {
+		return err
+	}
+	return s.removeAppRuntime(ctx, in)
 }
 
 func (s *Server) removeAppRuntime(ctx context.Context, in store.Install) error {
@@ -223,6 +247,14 @@ func convertInstall(in *store.Install) gen.AppInstall {
 	if in.StackName != "" {
 		out.StackName, out.StackStatus = &in.StackName, &in.StackStatus
 	}
+	if len(in.Config) > 0 {
+		values := maps.Clone(in.Config)
+		out.Config = &values
+	}
+	if len(in.SecretsSet) > 0 {
+		set := slices.Clone(in.SecretsSet)
+		out.SecretsSet = &set
+	}
 	return out
 }
 
@@ -253,16 +285,17 @@ func mapAppError(err error, body gen.Error) (int, gen.Error, bool) {
 type installedApps struct {
 	catalog  app.Catalog
 	registry AppRegistry
+	enables  AppEnableStore
 }
 
 func (s *Server) buildInstalledApps() program.InstalledApps {
-	if s.deps.AppRegistry == nil {
+	if s.deps.AppRegistry == nil || s.deps.AppEnables == nil {
 		return nil
 	}
-	return installedApps{catalog: s.deps.Apps, registry: s.deps.AppRegistry}
+	return installedApps{catalog: s.deps.Apps, registry: s.deps.AppRegistry, enables: s.deps.AppEnables}
 }
 
-func (a installedApps) CheckAppChannel(ctx context.Context, appID, kind, name string) (string, error) {
+func (a installedApps) CheckAppChannel(ctx context.Context, programID, appID, kind, name string) (string, error) {
 	entry, err := a.catalog.FindApp(appID)
 	if errors.Is(err, app.ErrUnknownApp) {
 		return "app " + appID + " is not in the catalog", nil
@@ -280,6 +313,17 @@ func (a installedApps) CheckAppChannel(ctx context.Context, appID, kind, name st
 	p := entry.Manifest.Provides
 	if !slices.ContainsFunc(slices.Concat(p.Channels, p.Methods), func(c app.Channel) bool { return c.Kind == kind && c.Name == name }) {
 		return fmt.Sprintf("app %s does not provide %s for %s", appID, name, kind), nil
+	}
+	return a.checkEnabled(ctx, programID, appID)
+}
+
+func (a installedApps) checkEnabled(ctx context.Context, programID, appID string) (string, error) {
+	enabled, err := a.enables.ListProgramApps(ctx, programID)
+	if err != nil {
+		return "", err
+	}
+	if !slices.ContainsFunc(enabled, func(e store.AppEnable) bool { return e.AppID == appID }) {
+		return "app " + appID + " is not enabled for program " + programID + "; enable it on the program page", nil
 	}
 	return "", nil
 }

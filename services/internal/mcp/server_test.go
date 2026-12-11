@@ -27,6 +27,8 @@ var wantTools = map[string]string{
 	"preview_actions": "PostProgramPreview",
 	"explain_action":  "GetRunAction",
 	"get_readout":     "GetProgramReadout",
+	"list_apps":       "ListApps",
+	"explain_app":     "GetApp",
 }
 
 func findTool(t failer, name string) *Tool {
@@ -221,6 +223,8 @@ func TestEachToolCallsItsHandler(t *testing.T) {
 		"preview_actions": `{"id":"p","body":{}}`,
 		"explain_action":  `{"runId":"r","actionId":"a"}`,
 		"get_readout":     `{"id":"p","query":{"from":"2026-12-01"}}`,
+		"list_apps":       `{}`,
+		"explain_app":     `{"id":"catalog-fill"}`,
 	}
 	h := &fakeHandler{action: gen.ActionDetail{ActionId: "a"}}
 	for name, a := range args {

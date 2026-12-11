@@ -73,6 +73,16 @@ func (f *fakeConnectorRegistry) ListConnectors(context.Context, string) ([]app.C
 	return out, f.listErr
 }
 
+func (f *fakeConnectorRegistry) ListAppConnectors(_ context.Context, appID string) ([]app.ConnectorLink, error) {
+	out := []app.ConnectorLink{}
+	for k := range f.links {
+		if f.links[k].AppID == appID {
+			out = append(out, f.links[k])
+		}
+	}
+	return out, f.listErr
+}
+
 type fakeConnectorSchedules struct {
 	put     []string
 	deleted []string

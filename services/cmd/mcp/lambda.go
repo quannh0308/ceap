@@ -47,7 +47,11 @@ func runLambda(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("start mcp: %w", err)
 	}
-	deps := buildRunDeps(awsCfg, cfg)
+	catalog, err := app.LoadCatalog(apps.Catalog)
+	if err != nil {
+		return fmt.Errorf("start mcp: %w", err)
+	}
+	deps := buildRunDeps(awsCfg, cfg, catalog)
 	srv := mcp.NewServer(api.NewServer(cfg, deps), buildTools(deps), cfg.Version, log)
 	lambda.StartWithOptions(httpadapter.NewV2(newHTTPHandler(srv)).ProxyWithContext, lambda.WithContext(ctx))
 	return nil
@@ -63,18 +67,19 @@ func buildTools(deps api.Deps) []mcp.Tool {
 	return append(tools, mcp.WriteTools(mcp.WriteDeps{Tokens: deps.Tokens, Approvers: deps.Approvers})...)
 }
 
-func buildRunDeps(awsCfg aws.Config, cfg config.Config) api.Deps {
+func buildRunDeps(awsCfg aws.Config, cfg config.Config, catalog app.Catalog) api.Deps {
 	db, athenaClient := dynamodb.NewFromConfig(awsCfg), athena.NewFromConfig(awsCfg)
 	datasets, executors := store.NewDatasets(db, cfg.TableName), store.NewExecutors(db, cfg.TableName)
 	runs := store.NewRuns(db, cfg.TableName)
 	return api.Deps{
+		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage),
 		Ask:    ask.ConnectDeps{Configs: executors},
 		Tokens: &api.DynamoTokens{Client: db, Table: cfg.TableName}, Approvers: api.ExecutorApprovers{Configs: executors},
 		Datasets:        datasets,
 		Profiles:        dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:         dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Programs:        store.NewPrograms(db, cfg.TableName),
-		Templates:       app.OpenTemplates(apps.Catalog),
+		Templates:       catalog.TemplateFS(),
 		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
 		DatasetVersions: datasets,
 		Runs:            runs,

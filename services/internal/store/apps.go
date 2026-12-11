@@ -34,15 +34,17 @@ type AppVersion struct {
 }
 
 type Install struct {
-	AppID       string    `dynamodbav:"appId"`
-	Registry    int       `dynamodbav:"registryVersion"`
-	Version     string    `dynamodbav:"version"`
-	InstalledBy string    `dynamodbav:"installedBy"`
-	InstalledAt time.Time `dynamodbav:"installedAt"`
-	Runtime     string    `dynamodbav:"runtime,omitempty"`
-	Target      string    `dynamodbav:"target,omitempty"`
-	StackName   string    `dynamodbav:"stackName,omitempty"`
-	StackStatus string    `dynamodbav:"stackStatus,omitempty"`
+	AppID       string            `dynamodbav:"appId"`
+	Registry    int               `dynamodbav:"registryVersion"`
+	Version     string            `dynamodbav:"version"`
+	InstalledBy string            `dynamodbav:"installedBy"`
+	InstalledAt time.Time         `dynamodbav:"installedAt"`
+	Runtime     string            `dynamodbav:"runtime,omitempty"`
+	Target      string            `dynamodbav:"target,omitempty"`
+	StackName   string            `dynamodbav:"stackName,omitempty"`
+	StackStatus string            `dynamodbav:"stackStatus,omitempty"`
+	Config      map[string]string `dynamodbav:"config,omitempty"`
+	SecretsSet  []string          `dynamodbav:"secretsSet,omitempty"`
 }
 
 type Apps struct {
@@ -168,4 +170,32 @@ func (s *Apps) ListInstalls(ctx context.Context) ([]Install, error) {
 		installs = append(installs, in)
 	}
 	return installs, nil
+}
+
+func (s *Apps) SetInstallConfig(ctx context.Context, appID string, values map[string]string, secretsSet []string) error {
+	config, err := attributevalue.Marshal(values)
+	if err != nil {
+		return fmt.Errorf("encode config of %s: %w", appID, err)
+	}
+	set, err := attributevalue.Marshal(secretsSet)
+	if err != nil {
+		return fmt.Errorf("encode config of %s: %w", appID, err)
+	}
+	_, err = s.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName: aws.String(s.table),
+		Key: map[string]types.AttributeValue{
+			"pk": &types.AttributeValueMemberS{Value: InstallKey(s.stage)}, "sk": &types.AttributeValueMemberS{Value: AppKey(appID)},
+		},
+		UpdateExpression:          aws.String("SET config = :c, secretsSet = :s"),
+		ConditionExpression:       aws.String("attribute_exists(pk)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":c": config, ":s": set},
+	})
+	var failed *types.ConditionalCheckFailedException
+	if errors.As(err, &failed) {
+		return fmt.Errorf("configure %s: %w", appID, ErrAppNotInstalled)
+	}
+	if err != nil {
+		return fmt.Errorf("configure %s: %w", appID, err)
+	}
+	return nil
 }

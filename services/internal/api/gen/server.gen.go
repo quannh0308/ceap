@@ -517,6 +517,12 @@ type AppConfigKey struct {
 	Secret bool   `json:"secret"`
 }
 
+// AppConfigRequest defines model for AppConfigRequest.
+type AppConfigRequest struct {
+	Secrets *map[string]string `json:"secrets,omitempty"`
+	Values  *map[string]string `json:"values,omitempty"`
+}
+
 // AppDetail defines model for AppDetail.
 type AppDetail struct {
 	Config []AppConfigKey `json:"config"`
@@ -538,13 +544,31 @@ type AppDetail struct {
 // AppDetailRuntime defines model for AppDetail.Runtime.
 type AppDetailRuntime string
 
+// AppEnable defines model for AppEnable.
+type AppEnable struct {
+	AppId     string    `json:"appId"`
+	EnabledAt time.Time `json:"enabledAt"`
+	EnabledBy string    `json:"enabledBy"`
+}
+
+// AppEnableList defines model for AppEnableList.
+type AppEnableList struct {
+	Items []AppEnable `json:"items"`
+}
+
 // AppInstall defines model for AppInstall.
 type AppInstall struct {
-	AppId           string             `json:"appId"`
+	AppId string `json:"appId"`
+
+	// Config The app's plain config values
+	Config          *map[string]string `json:"config,omitempty"`
 	InstalledAt     time.Time          `json:"installedAt"`
 	InstalledBy     string             `json:"installedBy"`
 	RegistryVersion int                `json:"registryVersion"`
 	Runtime         *AppInstallRuntime `json:"runtime,omitempty"`
+
+	// SecretsSet The secret config keys that have a value; the values are never returned
+	SecretsSet *[]string `json:"secretsSet,omitempty"`
 
 	// SigningKey The external app's signing key, shown only in the install response.
 	SigningKey  *string `json:"signingKey,omitempty"`
@@ -1510,6 +1534,9 @@ type GetRunParams struct {
 // GetRunParamsInclude defines parameters for GetRun.
 type GetRunParamsInclude string
 
+// PutAppConfigJSONRequestBody defines body for PutAppConfig for application/json ContentType.
+type PutAppConfigJSONRequestBody = AppConfigRequest
+
 // EnableConnectorJSONRequestBody defines body for EnableConnector for application/json ContentType.
 type EnableConnectorJSONRequestBody = ConnectorEnable
 
@@ -1560,6 +1587,9 @@ type ServerInterface interface {
 	// GetApp Read one app with its config keys, permissions and templates
 	// (GET /apps/{id})
 	GetApp(w http.ResponseWriter, r *http.Request, id string)
+	// PutAppConfig Set an installed app's config; secret values are write-only and stored in the secret store
+	// (PUT /apps/{id}/config)
+	PutAppConfig(w http.ResponseWriter, r *http.Request, id string)
 	// DisableConnector Disable the connector for a dataset and delete its schedule
 	// (DELETE /apps/{id}/connectors/{datasetId})
 	DisableConnector(w http.ResponseWriter, r *http.Request, id string, datasetId string)
@@ -1569,7 +1599,7 @@ type ServerInterface interface {
 	// RunConnector Run the connector once now; the upload then goes through the normal ingest
 	// (POST /apps/{id}/connectors/{datasetId}/runs)
 	RunConnector(w http.ResponseWriter, r *http.Request, id string, datasetId string)
-	// UninstallApp Uninstall an app from this stage
+	// UninstallApp Uninstall an app from this stage; it is first disabled in every program and its connectors are removed
 	// (DELETE /apps/{id}/install)
 	UninstallApp(w http.ResponseWriter, r *http.Request, id string)
 	// InstallApp Install an app in this stage; a Lambda app deploys its own stack
@@ -1614,6 +1644,15 @@ type ServerInterface interface {
 	// PutProgramActions Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
 	// (PUT /programs/{id}/actions)
 	PutProgramActions(w http.ResponseWriter, r *http.Request, id string)
+	// ListProgramApps List the apps enabled for a program
+	// (GET /programs/{id}/apps)
+	ListProgramApps(w http.ResponseWriter, r *http.Request, id string)
+	// DisableProgramApp Disable an app for one program
+	// (DELETE /programs/{id}/apps/{appId})
+	DisableProgramApp(w http.ResponseWriter, r *http.Request, id string, appId string)
+	// EnableProgramApp Enable an installed app for one program
+	// (PUT /programs/{id}/apps/{appId})
+	EnableProgramApp(w http.ResponseWriter, r *http.Request, id string, appId string)
 	// PostProgramCheck Score one payment online and hold it when it is risky; served by the scorer Lambda
 	// (POST /programs/{id}/check)
 	PostProgramCheck(w http.ResponseWriter, r *http.Request, id string)
@@ -1725,6 +1764,32 @@ func (siw *ServerInterfaceWrapper) GetApp(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetApp(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAppConfig operation middleware
+func (siw *ServerInterfaceWrapper) PutAppConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAppConfig(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2180,6 +2245,102 @@ func (siw *ServerInterfaceWrapper) PutProgramActions(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutProgramActions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProgramApps operation middleware
+func (siw *ServerInterfaceWrapper) ListProgramApps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProgramApps(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisableProgramApp operation middleware
+func (siw *ServerInterfaceWrapper) DisableProgramApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "appId" -------------
+	var appId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "appId", r.PathValue("appId"), &appId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "appId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableProgramApp(w, r, id, appId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EnableProgramApp operation middleware
+func (siw *ServerInterfaceWrapper) EnableProgramApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "appId" -------------
+	var appId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "appId", r.PathValue("appId"), &appId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "appId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EnableProgramApp(w, r, id, appId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2701,6 +2862,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps/{id}", wrapper.GetApp)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/apps/{id}/install", wrapper.UninstallApp)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{id}/install", wrapper.InstallApp)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/apps/{id}/config", wrapper.PutAppConfig)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}", wrapper.DisableConnector)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}", wrapper.EnableConnector)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}/runs", wrapper.RunConnector)
@@ -2716,6 +2878,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}", wrapper.GetProgram)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/preview", wrapper.PostProgramPreview)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/programs/{id}/actions", wrapper.PutProgramActions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/apps", wrapper.ListProgramApps)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/programs/{id}/apps/{appId}", wrapper.DisableProgramApp)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/programs/{id}/apps/{appId}", wrapper.EnableProgramApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/runs", wrapper.ListProgramRuns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/runs", wrapper.PostProgramRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/readout", wrapper.GetProgramReadout)
@@ -2881,6 +3046,79 @@ func (response GetApp401JSONResponse) VisitGetAppResponse(w http.ResponseWriter)
 type GetApp404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response GetApp404JSONResponse) VisitGetAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAppConfigRequestObject struct {
+	Id   string `json:"id"`
+	Body *PutAppConfigJSONRequestBody
+}
+
+type PutAppConfigResponseObject interface {
+	VisitPutAppConfigResponse(w http.ResponseWriter) error
+}
+
+type PutAppConfig204Response struct {
+}
+
+func (response PutAppConfig204Response) VisitPutAppConfigResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PutAppConfig400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PutAppConfig400JSONResponse) VisitPutAppConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAppConfig401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PutAppConfig401JSONResponse) VisitPutAppConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAppConfig403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response PutAppConfig403JSONResponse) VisitPutAppConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAppConfig404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PutAppConfig404JSONResponse) VisitPutAppConfigResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -3098,6 +3336,20 @@ func (response UninstallApp401JSONResponse) VisitUninstallAppResponse(w http.Res
 	return err
 }
 
+type UninstallApp403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UninstallApp403JSONResponse) VisitUninstallAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UninstallApp404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response UninstallApp404JSONResponse) VisitUninstallAppResponse(w http.ResponseWriter) error {
@@ -3158,6 +3410,20 @@ func (response InstallApp401JSONResponse) VisitInstallAppResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallApp403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response InstallApp403JSONResponse) VisitInstallAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4093,6 +4359,174 @@ func (response PutProgramActions404JSONResponse) VisitPutProgramActionsResponse(
 	return err
 }
 
+type ListProgramAppsRequestObject struct {
+	Id string `json:"id"`
+}
+
+type ListProgramAppsResponseObject interface {
+	VisitListProgramAppsResponse(w http.ResponseWriter) error
+}
+
+type ListProgramApps200JSONResponse AppEnableList
+
+func (response ListProgramApps200JSONResponse) VisitListProgramAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProgramApps401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListProgramApps401JSONResponse) VisitListProgramAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableProgramAppRequestObject struct {
+	Id    string `json:"id"`
+	AppId string `json:"appId"`
+}
+
+type DisableProgramAppResponseObject interface {
+	VisitDisableProgramAppResponse(w http.ResponseWriter) error
+}
+
+type DisableProgramApp204Response struct {
+}
+
+func (response DisableProgramApp204Response) VisitDisableProgramAppResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DisableProgramApp401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DisableProgramApp401JSONResponse) VisitDisableProgramAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableProgramApp403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DisableProgramApp403JSONResponse) VisitDisableProgramAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableProgramApp404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DisableProgramApp404JSONResponse) VisitDisableProgramAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableProgramAppRequestObject struct {
+	Id    string `json:"id"`
+	AppId string `json:"appId"`
+}
+
+type EnableProgramAppResponseObject interface {
+	VisitEnableProgramAppResponse(w http.ResponseWriter) error
+}
+
+type EnableProgramApp204Response struct {
+}
+
+func (response EnableProgramApp204Response) VisitEnableProgramAppResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type EnableProgramApp400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response EnableProgramApp400JSONResponse) VisitEnableProgramAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableProgramApp401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response EnableProgramApp401JSONResponse) VisitEnableProgramAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableProgramApp403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response EnableProgramApp403JSONResponse) VisitEnableProgramAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableProgramApp404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response EnableProgramApp404JSONResponse) VisitEnableProgramAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostProgramCheckRequestObject struct {
 	Id   string `json:"id"`
 	Body *PostProgramCheckJSONRequestBody
@@ -4916,6 +5350,9 @@ type StrictServerInterface interface {
 	// GetApp Read one app with its config keys, permissions and templates
 	// (GET /apps/{id})
 	GetApp(ctx context.Context, request GetAppRequestObject) (GetAppResponseObject, error)
+	// PutAppConfig Set an installed app's config; secret values are write-only and stored in the secret store
+	// (PUT /apps/{id}/config)
+	PutAppConfig(ctx context.Context, request PutAppConfigRequestObject) (PutAppConfigResponseObject, error)
 	// DisableConnector Disable the connector for a dataset and delete its schedule
 	// (DELETE /apps/{id}/connectors/{datasetId})
 	DisableConnector(ctx context.Context, request DisableConnectorRequestObject) (DisableConnectorResponseObject, error)
@@ -4925,7 +5362,7 @@ type StrictServerInterface interface {
 	// RunConnector Run the connector once now; the upload then goes through the normal ingest
 	// (POST /apps/{id}/connectors/{datasetId}/runs)
 	RunConnector(ctx context.Context, request RunConnectorRequestObject) (RunConnectorResponseObject, error)
-	// UninstallApp Uninstall an app from this stage
+	// UninstallApp Uninstall an app from this stage; it is first disabled in every program and its connectors are removed
 	// (DELETE /apps/{id}/install)
 	UninstallApp(ctx context.Context, request UninstallAppRequestObject) (UninstallAppResponseObject, error)
 	// InstallApp Install an app in this stage; a Lambda app deploys its own stack
@@ -4970,6 +5407,15 @@ type StrictServerInterface interface {
 	// PutProgramActions Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
 	// (PUT /programs/{id}/actions)
 	PutProgramActions(ctx context.Context, request PutProgramActionsRequestObject) (PutProgramActionsResponseObject, error)
+	// ListProgramApps List the apps enabled for a program
+	// (GET /programs/{id}/apps)
+	ListProgramApps(ctx context.Context, request ListProgramAppsRequestObject) (ListProgramAppsResponseObject, error)
+	// DisableProgramApp Disable an app for one program
+	// (DELETE /programs/{id}/apps/{appId})
+	DisableProgramApp(ctx context.Context, request DisableProgramAppRequestObject) (DisableProgramAppResponseObject, error)
+	// EnableProgramApp Enable an installed app for one program
+	// (PUT /programs/{id}/apps/{appId})
+	EnableProgramApp(ctx context.Context, request EnableProgramAppRequestObject) (EnableProgramAppResponseObject, error)
 	// PostProgramCheck Score one payment online and hold it when it is risky; served by the scorer Lambda
 	// (POST /programs/{id}/check)
 	PostProgramCheck(ctx context.Context, request PostProgramCheckRequestObject) (PostProgramCheckResponseObject, error)
@@ -5119,6 +5565,39 @@ func (sh *strictHandler) GetApp(w http.ResponseWriter, r *http.Request, id strin
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAppResponseObject); ok {
 		if err := validResponse.VisitGetAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAppConfig operation middleware
+func (sh *strictHandler) PutAppConfig(w http.ResponseWriter, r *http.Request, id string) {
+	var request PutAppConfigRequestObject
+
+	request.Id = id
+
+	var body PutAppConfigJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutAppConfig(ctx, request.(PutAppConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAppConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAppConfigResponseObject); ok {
+		if err := validResponse.VisitPutAppConfigResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5622,6 +6101,86 @@ func (sh *strictHandler) PutProgramActions(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutProgramActionsResponseObject); ok {
 		if err := validResponse.VisitPutProgramActionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProgramApps operation middleware
+func (sh *strictHandler) ListProgramApps(w http.ResponseWriter, r *http.Request, id string) {
+	var request ListProgramAppsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProgramApps(ctx, request.(ListProgramAppsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProgramApps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProgramAppsResponseObject); ok {
+		if err := validResponse.VisitListProgramAppsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisableProgramApp operation middleware
+func (sh *strictHandler) DisableProgramApp(w http.ResponseWriter, r *http.Request, id string, appId string) {
+	var request DisableProgramAppRequestObject
+
+	request.Id = id
+	request.AppId = appId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DisableProgramApp(ctx, request.(DisableProgramAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisableProgramApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisableProgramAppResponseObject); ok {
+		if err := validResponse.VisitDisableProgramAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EnableProgramApp operation middleware
+func (sh *strictHandler) EnableProgramApp(w http.ResponseWriter, r *http.Request, id string, appId string) {
+	var request EnableProgramAppRequestObject
+
+	request.Id = id
+	request.AppId = appId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EnableProgramApp(ctx, request.(EnableProgramAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EnableProgramApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EnableProgramAppResponseObject); ok {
+		if err := validResponse.VisitEnableProgramAppResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
