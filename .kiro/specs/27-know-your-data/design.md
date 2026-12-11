@@ -119,7 +119,7 @@ finding, `anomaly:rows`, source `learned`, kind `anomaly`.
   "usual" range of each number column.
 - Score: the fitted forest is broadcast and a pandas UDF scores every row.
   Rows above the 99.9th percentile score (`percentile_approx`) are the
-  finding; the 5 highest are its examples, ordered by score and key, with
+  finding; the 5 highest distinct rows are its examples, ordered by score and key, with
   personal-data columns dropped before the collect and shown as
   "(personal data)".
 - Why: each example has a `why` value naming up to two columns that made
@@ -136,8 +136,10 @@ has its own role: read the stage tables (Lake Formation SELECT and
 DESCRIBE), read the dataset item, and put items under `FINDING#` only. The
 checks job deletes only its own (`built_in`) stale items, so a rerun of
 either job keeps the other's finding. The manifest's `costPerRun` (shown
-by `GET /apps` as `costPerRun`) gives the estimate: about $0.10 a run, 2
-G.1X workers for about 6 minutes.
+by `GET /apps` as `costPerRun`) gives the estimate: about $0.05 a run.
+On dev, `online_retail_full` (1,067,371 rows) took 152 seconds of run time
+and 305 DPU-seconds, about $0.04 at $0.44 per DPU-hour, and found 1,074
+rows.
 
 ### Fit
 
