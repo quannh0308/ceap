@@ -17,10 +17,14 @@ from ceap_jobs.ingest.job import (
 
 ROOT = Path(__file__).parent.parent.parent.parent
 FIXTURES = ROOT / "fixtures"
-PROGRAMS = ROOT / "programs"
+APPS = ROOT / "apps"
 INGEST_DAY = date(2011, 1, 15)
 SECOND_INGEST_DAY = date(2011, 2, 1)
 SECOND_VERSION_ROWS = 10
+
+
+def template_dir(name: str) -> Path:
+    return APPS / name / "template"
 
 
 @dataclass(frozen=True)
@@ -34,8 +38,8 @@ class Template:
 
 
 def load_template(name: str) -> Template:
-    spec = yaml.safe_load((PROGRAMS / name / "program.yaml").read_text(encoding="utf-8"))
-    sql = (PROGRAMS / name / spec["gaps"]).read_text(encoding="utf-8")
+    spec = yaml.safe_load((template_dir(name) / "program.yaml").read_text(encoding="utf-8"))
+    sql = (template_dir(name) / spec["gaps"]).read_text(encoding="utf-8")
     return Template(
         program=spec["program"],
         dataset=spec["dataset"],

@@ -10,7 +10,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 	gluetypes "github.com/aws/aws-sdk-go-v2/service/glue/types"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
 )
 
@@ -82,7 +83,7 @@ func TestGlueJobsWrapsErrors(t *testing.T) {
 
 func TestExecuteFixesReadsTheProgramFixAction(t *testing.T) {
 	deps, _ := buildDeps(t, nil)
-	spec, err := fs.ReadFile(programs.Templates, "data-fix/program.yaml")
+	spec, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "data-fix/program.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

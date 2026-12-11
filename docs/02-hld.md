@@ -128,7 +128,7 @@ holdout. The README reports that lift.
 ceap/
   services/   Go module: cmd/api, cmd/mcp, cmd/arbiter, cmd/executor, cmd/scorer, cmd/ceap (CLI)
   jobs/       Python uv project: Glue jobs, training, data download
-  programs/   YAML specs, SQL and templates per program
+  apps/       app manifests; template apps hold a program spec, SQL and templates
   web/        React GUI (npm workspace)
   infra/      CDK app (npm workspace)
   fixtures/   seeded synthetic test data

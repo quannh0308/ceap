@@ -5,7 +5,8 @@ import (
 	"io/fs"
 	"testing"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/arbiter"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -19,7 +20,7 @@ func fixProposal(day string) chooser.Proposal {
 
 func TestArbitrateSendsFixesThroughTheRerunBudget(t *testing.T) {
 	deps, budgets, _, _ := stubArbitrateDeps(t)
-	spec, err := fs.ReadFile(programs.Templates, "data-fix/program.yaml")
+	spec, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "data-fix/program.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestArbitrateSendsFixesThroughTheRerunBudget(t *testing.T) {
 
 func TestArbitrateAllowsRoutesWithTheGapDetail(t *testing.T) {
 	deps, budgets, _, _ := stubArbitrateDeps(t)
-	spec, err := fs.ReadFile(programs.Templates, "data-fix/program.yaml")
+	spec, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "data-fix/program.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

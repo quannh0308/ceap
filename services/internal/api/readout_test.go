@@ -10,7 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/readout"
@@ -41,8 +42,8 @@ func (c cannedExtras) ReadExtras(context.Context, string, int) (readout.Extras, 
 
 func readoutDeps(t *testing.T, q cannedQueries, x cannedExtras) Deps {
 	t.Helper()
-	spec, _ := fs.ReadFile(programs.Templates, "review-request/program.yaml")
-	sql, _ := fs.ReadFile(programs.Templates, "review-request/gaps.sql")
+	spec, _ := fs.ReadFile(app.OpenTemplates(apps.Catalog), "review-request/program.yaml")
+	sql, _ := fs.ReadFile(app.OpenTemplates(apps.Catalog), "review-request/gaps.sql")
 	st := &memPrograms{versions: []program.Version{{ID: "review-request", Version: 1, SpecYAML: string(spec), GapsSQL: string(sql)}}}
 	return Deps{Programs: st, Readouts: ReadoutDeps{Queries: q, Extras: x}}
 }

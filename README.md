@@ -116,7 +116,7 @@ small seeded synthetic fixtures.
 ```text
 services/   Go module: API, MCP server, chooser, arbiter, executors, scorer, CLI
 jobs/       Python: Glue jobs, training, data download
-programs/   YAML specs, SQL and templates per program
+apps/       app manifests; template apps hold a program spec, SQL and templates
 web/        React GUI
 infra/      AWS CDK app
 fixtures/   seeded synthetic test data

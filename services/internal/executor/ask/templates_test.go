@@ -5,16 +5,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
 func TestReviewRequestTemplatesRender(t *testing.T) {
-	subject, err := fs.ReadFile(programs.Templates, "review-request/templates/email-subject.txt")
+	subject, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "review-request/templates/email-subject.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := fs.ReadFile(programs.Templates, "review-request/templates/email-body.txt")
+	body, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "review-request/templates/email-body.txt")
 	if err != nil {
 		t.Fatal(err)
 	}

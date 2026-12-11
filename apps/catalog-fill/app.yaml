@@ -1,0 +1,9 @@
+app: catalog-fill
+version: 1.0.0
+publisher: ceap
+summary: Find products without a description and fill them from data you already have, or ask the catalog owner.
+contract: 1
+provides:
+  templates:
+    - name: catalog-fill
+      dir: template

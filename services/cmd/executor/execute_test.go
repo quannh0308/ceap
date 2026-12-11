@@ -7,7 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
@@ -68,7 +69,7 @@ func (m *memWriter) EmitBatch(context.Context, string, []string, store.Run) erro
 
 func catalogSpec(t *testing.T) string {
 	t.Helper()
-	spec, err := fs.ReadFile(programs.Templates, "catalog-fill/program.yaml")
+	spec, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "catalog-fill/program.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

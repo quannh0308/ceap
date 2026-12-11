@@ -69,7 +69,7 @@ require (
 	github.com/oapi-codegen/oapi-codegen/v2 v2.9.0 // indirect
 	github.com/oasdiff/yaml v0.1.3 // indirect
 	github.com/oasdiff/yaml3 v0.0.16 // indirect
-	github.com/quannh0308/ceap/programs v0.0.0
+	github.com/quannh0308/ceap/apps v0.0.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	github.com/theory/jsonpath v0.12.3 // indirect
 	golang.org/x/mod v0.43.0 // indirect
@@ -81,4 +81,4 @@ require (
 
 tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 
-replace github.com/quannh0308/ceap/programs => ../programs
+replace github.com/quannh0308/ceap/apps => ../apps

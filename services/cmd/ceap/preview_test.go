@@ -13,7 +13,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/client"
 	"github.com/quannh0308/ceap/services/internal/client/gen"
 )
@@ -55,7 +56,7 @@ func buildRun(status string) gen.Run {
 
 func servePreview(t *testing.T, runs []gen.Run) (api *client.API, calls *[]string) {
 	t.Helper()
-	spec, _ := fs.ReadFile(programs.Templates, "catalog-fill/program.yaml")
+	spec, _ := fs.ReadFile(app.OpenTemplates(apps.Catalog), "catalog-fill/program.yaml")
 	var seen []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = append(seen, r.Method+" "+r.URL.RequestURI())

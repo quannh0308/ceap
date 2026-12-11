@@ -66,8 +66,8 @@ test('the ranked programs come from the program folders', () => {
 
 test('a program without a rank block is not ranked', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ceap-ml-'));
-  fs.mkdirSync(path.join(dir, 'plain'));
-  fs.writeFileSync(path.join(dir, 'plain', 'program.yaml'), 'program: plain\ndataset: d\n');
+  fs.mkdirSync(path.join(dir, 'plain', 'template'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'plain', 'template', 'program.yaml'), 'program: plain\ndataset: d\n');
   expect(listRankedPrograms(dir)).toEqual([]);
   expect(readBlock(['rank:', '  model: m', 'next: x'], 'rank')).toEqual({ model: 'm' });
 });

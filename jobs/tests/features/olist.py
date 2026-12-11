@@ -8,7 +8,8 @@ from ceap_jobs.features.job import FeatureProgram
 
 ROOT = Path(__file__).parent.parent.parent.parent
 FIXTURE = ROOT / "fixtures" / "olist_orders.csv"
-FEATURES_SQL = (ROOT / "programs" / "review-request" / "features.sql").read_text(encoding="utf-8")
+FEATURES_FILE = ROOT / "apps" / "review-request" / "template" / "features.sql"
+FEATURES_SQL = FEATURES_FILE.read_text(encoding="utf-8")
 ASK_DELAY = timedelta(days=7)
 PROGRAM = FeatureProgram(
     program="review-request",

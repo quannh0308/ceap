@@ -46,7 +46,7 @@ def test_rerun_gives_the_same_gaps(spark: SparkSession, taxi: str) -> None:
 
 
 def test_program_sql_matches_the_job(spark: SparkSession, taxi: str) -> None:
-    sql = (ROOT / "programs" / "data-fix" / "gaps.sql").read_text(encoding="utf-8")
+    sql = (ROOT / "apps" / "data-fix" / "template" / "gaps.sql").read_text(encoding="utf-8")
     df = spark.sql(render_gap_sql(sql, taxi, RUN_DAY))
     assert collect(df) == collect(find_broken_partitions(spark, taxi, RUN_DAY))
 
@@ -61,7 +61,7 @@ def test_trailing_median_uses_the_previous_days(spark: SparkSession) -> None:
 
 
 def test_program_sql_puts_the_route_fields_in_detail(spark: SparkSession, taxi: str) -> None:
-    sql = (ROOT / "programs" / "data-fix" / "gaps.sql").read_text(encoding="utf-8")
+    sql = (ROOT / "apps" / "data-fix" / "template" / "gaps.sql").read_text(encoding="utf-8")
     rows = spark.sql(render_gap_sql(sql, taxi, RUN_DAY)).orderBy("subject").collect()
     details = [json.loads(r.detail) for r in rows]
     assert details[0] == {

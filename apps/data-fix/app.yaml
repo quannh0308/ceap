@@ -1,0 +1,9 @@
+app: data-fix
+version: 1.0.0
+publisher: ceap
+summary: Rerun a broken data job, or route the gap to the owner of the data.
+contract: 1
+provides:
+  templates:
+    - name: data-fix
+      dir: template

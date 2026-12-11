@@ -10,7 +10,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/program"
@@ -197,7 +198,7 @@ func (fakeSampler) SampleRows(context.Context, dataset.Dataset, int) (dataset.Sa
 
 func draftDeps(st *memPrograms, ds *fakeDatasets, d fakeDrafter) Deps {
 	deps := programDeps(st, ds)
-	deps.Sampler, deps.Drafter, deps.Templates = fakeSampler{}, d, programs.Templates
+	deps.Sampler, deps.Drafter, deps.Templates = fakeSampler{}, d, app.OpenTemplates(apps.Catalog)
 	return deps
 }
 

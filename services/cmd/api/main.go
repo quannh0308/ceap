@@ -23,8 +23,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sns"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 
-	"github.com/quannh0308/ceap/programs"
+	"github.com/quannh0308/ceap/apps"
 	"github.com/quannh0308/ceap/services/internal/api"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/bus"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/config"
@@ -84,6 +85,14 @@ func buildHoldDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, se
 	}
 }
 
+func loadCatalog() app.Catalog {
+	catalog, err := app.LoadCatalog(apps.Catalog)
+	if err != nil {
+		log.Fatalf("start api: %v", err)
+	}
+	return catalog
+}
+
 func main() {
 	ctx := context.Background()
 	cfg, err := config.LoadConfig(os.Getenv)
@@ -102,7 +111,7 @@ func main() {
 		Profiles:        dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:         dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Programs:        store.NewPrograms(db, cfg.TableName),
-		Templates:       programs.Templates,
+		Templates:       loadCatalog().TemplateFS(),
 		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
 		DatasetVersions: datasets,
 		Runs:            store.NewRuns(db, cfg.TableName), Catalog: store.NewCatalog(db, cfg.TableName),

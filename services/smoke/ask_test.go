@@ -31,7 +31,7 @@ const (
 var (
 	ordersFixture   = filepath.Join("..", "..", "fixtures", "olist_orders.csv")
 	contactsFixture = filepath.Join("..", "..", "fixtures", "olist_contacts.csv")
-	reviewTemplates = filepath.Join("..", "..", "programs", "review-request", "templates")
+	reviewTemplates = filepath.Join("..", "..", "apps", "review-request", "template", "templates")
 )
 
 func confirmOrdersDataset(ctx context.Context, t *testing.T, api *client.API, id string) {
