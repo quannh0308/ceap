@@ -24,8 +24,10 @@ You do: open the GUI and sign in. You see: one sentence on what CEAP does,
 a "Needs you" list of the things only a person can do (columns to confirm,
 runs to approve, actions to connect), one card per program with its status,
 the records it acted on in the last 7 days and its latest result in plain
-words, and when results update next. With no program yet, Home offers
-"Set up your first program".
+words, and when results update next. A program that has not run yet says
+"Not run yet" and offers "Start a practice run". "New program" sits next to
+"Your programs". With no program yet, Home offers "Set up your first
+program".
 
 ![Home](images/gui/home.png)
 
@@ -57,7 +59,8 @@ and suggests what it means, and you confirm those meanings.
 ## Programs
 
 You do: open Programs and pick one, or press "New program". You see: one
-card per program, titled with its goal in one sentence.
+card per program, titled with its goal in one sentence. A program that has
+not run yet offers "Start a practice run", which opens its Runs tab.
 
 ![Programs](images/gui/programs.png)
 
@@ -88,9 +91,13 @@ end.
 
 You do: open a run from the Runs tab or from "Open the run". You see: four
 numbers with a caption each (missing values found, could act on, acted on,
-cost), a bar of where the records went (CEAP acts, no action fits, control
-group) that adds up to the "could act on" number, what it did per action,
-and example records with what was missing and the action taken. A run that
+cost), and two labelled bars of where the records went. The first, "All N
+records CEAP could act on", splits into CEAP acts, no action fits and the
+control group. The second, "Of the N CEAP acted on", splits into done, over
+today's budget, waiting and failed. Each part has its own colour. Then what
+it did per action, and example records with what was missing, the action,
+and what CEAP would do: the value an Auto-fill writes or the question an Ask
+sends ("--" when there is none). A run that
 waits for approval shows Approve and Reject; a person who is not an
 approver sees the reason instead.
 

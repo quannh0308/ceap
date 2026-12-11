@@ -80,7 +80,7 @@ export function lower(term: string): string {
 }
 
 export const ACRONYMS: Record<string, string> = {
-  api: 'API', csv: 'CSV', github: 'GitHub', id: 'ID', mcp: 'MCP', nyc: 'NYC', sms: 'SMS', sql: 'SQL', uci: 'UCI', url: 'URL',
+  api: 'API', csv: 'CSV', github: 'GitHub', id: 'ID', mcp: 'MCP', nyc: 'NYC', paysim: 'PaySim', sms: 'SMS', sql: 'SQL', uci: 'UCI', url: 'URL',
 };
 
 export function readableName(id: string): string {

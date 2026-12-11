@@ -15,6 +15,7 @@ test('label uses the word table', () => {
   expect(readableName('github-route')).toBe('GitHub route');
   expect(readableName('slack-ask')).toBe('Slack ask');
   expect(readableName('nyc_taxi')).toBe('NYC taxi');
+  expect(readableName('paysim')).toBe('PaySim');
 });
 
 test('every label is plain words starting with a capital', () => {
