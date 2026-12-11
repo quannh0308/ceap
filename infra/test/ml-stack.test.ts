@@ -92,3 +92,10 @@ test('SageMaker may write validation predictions under the features prefix and n
   expect(writes.length).toBe(1);
   expect(JSON.stringify(writes[0].Resource)).toContain('features/*/predictions/*');
 });
+
+test('the train workflow may put the promoted event on the stage bus', () => {
+  const policies = Object.values(template.findResources('AWS::IAM::Policy')) as { Properties: { PolicyDocument: { Statement: Record<string, unknown>[] } } }[];
+  const actions = policies.flatMap((p) => p.Properties.PolicyDocument.Statement).flatMap((st) => [st.Action].flat());
+  expect(actions).toContain('events:PutEvents');
+  expect(actions).not.toContain('eventbridge:putEvents');
+});

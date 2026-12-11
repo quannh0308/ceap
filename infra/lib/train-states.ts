@@ -201,6 +201,7 @@ function emitPromoted(scope: Construct, props: TrainStateProps): tasks.CallAwsSe
   return tasks.CallAwsService.jsonata(scope, 'EmitPromoted', {
     service: 'eventbridge',
     action: 'putEvents',
+    iamAction: 'events:PutEvents',
     parameters: {
       Entries: [{
         Source: 'ceap',
