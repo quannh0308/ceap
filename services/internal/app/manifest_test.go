@@ -57,6 +57,7 @@ func TestValidateManifestRules(t *testing.T) {
 		{"config key", func(m *Manifest) { m.Config = []ConfigKey{{Key: "Bad"}} }, "config[0].key"},
 		{"config duplicate", func(m *Manifest) { m.Config = []ConfigKey{{Key: "token"}, {Key: "token"}} }, "config[1].key"},
 		{"secrets scope", func(m *Manifest) { m.Permissions = []Permission{{Secrets: "all"}} }, "permissions[0].secrets"},
+		{"check kind", func(m *Manifest) { m.Provides.Checks = []CheckKind{{Kind: "not_empty"}, {Kind: "guess"}} }, "provides.checks[1].kind"},
 		{"network host", func(m *Manifest) { m.Permissions = []Permission{{Network: []string{"http://x"}}} }, "permissions[0].network[0]"},
 	}
 	for _, tc := range cases {
@@ -182,5 +183,13 @@ func TestValidateManifestConnectorRules(t *testing.T) {
 		if problems := ValidateManifest(&m, buildFiles()); len(problems) == 0 || problems[0].Path != path {
 			t.Errorf("want %s, got %v", path, problems)
 		}
+	}
+}
+
+func TestDataInsightsIsADefaultChecksApp(t *testing.T) {
+	m := Manifest{App: "data-insights", Version: "1.0.0", Publisher: "ceap", Summary: "checks", Contract: Contract, Default: true,
+		Provides: Provides{Checks: []CheckKind{{Kind: "not_empty"}, {Kind: "volume"}}}}
+	if problems := ValidateManifest(&m, buildFiles()); len(problems) != 0 {
+		t.Fatalf("problems = %v", problems)
 	}
 }

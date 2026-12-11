@@ -24,8 +24,12 @@ then fit and the GUI. Each task is one commit with its tests.
 
 - [ ] 4. Checks and findings (`data-insights`)
   - [ ] 4.1 Manifest `checks` contribution; default install on first deploy
+    (done: `checks` and `default` in the manifest, the `data-insights`
+    app.yaml; left: install on first deploy, App Store label)
   - [ ] 4.2 Built-in checks compiled to one Glue pass; findings items
   - [ ] 4.3 Proposed checks with rule validation; Checks tab to review
+    (done: `internal/check.ValidateRule` with its property test; left: the
+    proposer output, check items, routes and the Checks tab)
   - [ ] 4.4 Trend against the previous version; attention item on growth
   - _Requirements: 2.1, 2.2, 2.4, 2.5, 4.1, 4.2_
 
