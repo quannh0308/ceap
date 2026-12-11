@@ -7,7 +7,10 @@ import (
 	"strings"
 )
 
-const SourceBuiltIn = "built_in"
+const (
+	SourceBuiltIn = "built_in"
+	SourceLearned = "learned"
+)
 
 type Finding struct {
 	CheckID  string
@@ -19,6 +22,7 @@ type Finding struct {
 	Share    float64
 	Examples []map[string]string
 	Previous *int64
+	Note     string
 }
 
 type FindingReader interface {
@@ -31,9 +35,9 @@ type Runner interface {
 
 func SelectFailing(all []Finding) []Finding {
 	out := make([]Finding, 0, len(all))
-	for _, f := range all {
-		if f.Failing > 0 {
-			out = append(out, f)
+	for i := range all {
+		if all[i].Failing > 0 || all[i].Note != "" {
+			out = append(out, all[i])
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -46,6 +50,9 @@ func SelectFailing(all []Finding) []Finding {
 }
 
 func ExplainFinding(f Finding) string {
+	if f.Note != "" {
+		return f.Note
+	}
 	rows := formatCount(f.Failing)
 	col := f.Column
 	text := ""
@@ -60,6 +67,8 @@ func ExplainFinding(f Finding) string {
 		text = fmt.Sprintf("In %s rows, the %s is shaped unlike the other values.", rows, humanName(col))
 	case "fresh":
 		text = fmt.Sprintf("The newest %s did not move forward since the previous version.", humanName(col))
+	case "anomaly":
+		text = fmt.Sprintf("%s rows look unlike the rest of the data: their values together sit far from the usual ones.", rows)
 	case "volume":
 		text = fmt.Sprintf("%s rows fall on days with an unusual number of rows.", rows)
 	default:

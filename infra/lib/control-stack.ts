@@ -17,6 +17,7 @@ import { LambdaApp } from './app-stack';
 import { AskResources, answerKeyName, listPublicRoutes } from './ask-resources';
 import { buildApiStatements, buildTrainArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
 import { NAMESPACE } from './data-stack';
+import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
 import { busName, checksJobName, stateTableName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
@@ -223,6 +224,7 @@ export class ControlStack extends Stack {
       CEAP_CONNECTOR_TARGET_ARN: buildAppArns(config).api,
       CEAP_CONNECTOR_ROLE_ARN: this.apps.connectorScheduler.roleArn,
       CEAP_CHECKS_JOB: checksJobName(config),
+      CEAP_ANOMALY_JOB: anomalyJobName(config),
     };
   }
 

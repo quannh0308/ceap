@@ -21,6 +21,7 @@ export const testConfig: StageConfig = {
   monthlyBudgetUsd: 20,
   removal: 'destroy',
   bedrockModelId: 'anthropic.claude-3-haiku-20240307-v1:0',
+  anomalyRowCap: 10_000_000,
 };
 
 export const TEST_APPS = [{ id: 'slack-ask', hosts: ['slack.com'] }, { id: 'github-route', hosts: ['api.github.com'] }];

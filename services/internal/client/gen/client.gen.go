@@ -207,6 +207,7 @@ func (e DatasetStatus) Valid() bool {
 
 // Defines values for FindingKind.
 const (
+	Anomaly     FindingKind = "anomaly"
 	Fresh       FindingKind = "fresh"
 	NonNegative FindingKind = "non_negative"
 	NotEmpty    FindingKind = "not_empty"
@@ -218,6 +219,8 @@ const (
 // Valid indicates whether the value is a known member of the FindingKind enum.
 func (e FindingKind) Valid() bool {
 	switch e {
+	case Anomaly:
+		return true
 	case Fresh:
 		return true
 	case NonNegative:
@@ -238,6 +241,7 @@ func (e FindingKind) Valid() bool {
 // Defines values for FindingSource.
 const (
 	BuiltIn  FindingSource = "built_in"
+	Learned  FindingSource = "learned"
 	Proposed FindingSource = "proposed"
 )
 
@@ -245,6 +249,8 @@ const (
 func (e FindingSource) Valid() bool {
 	switch e {
 	case BuiltIn:
+		return true
+	case Learned:
 		return true
 	case Proposed:
 		return true
@@ -572,6 +578,9 @@ type AppConfigRequest struct {
 type AppDetail struct {
 	Config []AppConfigKey `json:"config"`
 
+	// CostPerRun What one run of the app costs in the stage's account, an estimate in plain words
+	CostPerRun *string `json:"costPerRun,omitempty"`
+
 	// Disabled A default app that a person uninstalled
 	Disabled *bool `json:"disabled,omitempty"`
 
@@ -660,6 +669,9 @@ type AppProvides struct {
 
 // AppSummary defines model for AppSummary.
 type AppSummary struct {
+	// CostPerRun What one run of the app costs in the stage's account, an estimate in plain words
+	CostPerRun *string `json:"costPerRun,omitempty"`
+
 	// Disabled A default app that a person uninstalled
 	Disabled *bool `json:"disabled,omitempty"`
 

@@ -22,12 +22,13 @@ describe('parseStageConfig', () => {
     expect(config.monthlyBudgetUsd).toBe(DEFAULT_BUDGET_USD);
     expect(config.removal).toBe('retain');
     expect(config.bedrockModelId).toBe(DEFAULT_BEDROCK_MODEL_ID);
+    expect(config.anomalyRowCap).toBe(10_000_000);
   });
 
   test('reads every field', () => {
     const model = 'anthropic.claude-3-5-haiku-20241022-v1:0';
-    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model });
-    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model });
+    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5 });
+    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5 });
   });
 
   test.each([
@@ -37,6 +38,7 @@ describe('parseStageConfig', () => {
     ['monthlyBudgetUsd', { ...base, monthlyBudgetUsd: 0 }],
     ['removal', { ...base, removal: 'keep' }],
     ['bedrockModelId', { ...base, bedrockModelId: 'claude' }],
+    ['anomalyRowCap', { ...base, anomalyRowCap: 1.5 }],
   ])('rejects a bad %s', (key, raw) => {
     expect(() => parseStageConfig('dev', raw)).toThrow(key);
   });

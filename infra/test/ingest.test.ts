@@ -29,6 +29,7 @@ test.each([
   ['profile', 30],
   ['gaps', 25],
   ['checks', 30],
+  ['anomaly', 30],
 ])('the %s Glue job runs Glue 5.0 on 2 G.1X workers for at most %d minutes', (name, minutes) => {
   data.hasResourceProperties('AWS::Glue::Job', {
     Name: `ceap-test-${name}`,
@@ -131,6 +132,7 @@ test('the workflow walks INGESTING, PROFILING and READY in order', () => {
     'MarkReady',
     'ProposeSchema',
     'RunChecks',
+    'RunAnomaly',
     'Ready',
   ]);
 });
@@ -138,7 +140,12 @@ test('the workflow walks INGESTING, PROFILING and READY in order', () => {
 test('a failed schema proposal and a failed check still end in Ready', () => {
   expect(definition.States.RecordSchemaFailure.Next).toBe('RunChecks');
   expect(definition.States.RunChecks.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'ChecksFailed' })]);
-  expect(definition.States.ChecksFailed.Next).toBe('Ready');
+  expect(definition.States.ChecksFailed.Next).toBe('RunAnomaly');
+  expect(definition.States.RunChecks.Next).toBe('RunAnomaly');
+  expect(definition.States.RunAnomaly.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'AnomalyFailed' })]);
+  expect(definition.States.AnomalyFailed.Next).toBe('Ready');
+  expect(definition.States.RunAnomaly.Next).toBe('Ready');
+  expect(definition.States.RunAnomaly.Arguments?.JobName).toBe('ceap-test-anomaly');
   expect(definition.States.RunChecks.Arguments?.JobName).toBe('ceap-test-checks');
 });
 
@@ -161,6 +168,37 @@ test('the checks job writes only finding items and the API may start only the ch
   control.hasResourceProperties('AWS::Lambda::Function', {
     FunctionName: 'ceap-test-api',
     Environment: { Variables: Match.objectLike({ CEAP_CHECKS_JOB: 'ceap-test-checks' }) },
+  });
+});
+
+test('the anomaly job has its own read-only role that writes only finding items', () => {
+  data.hasResourceProperties('AWS::Glue::Job', {
+    Name: 'ceap-test-anomaly',
+    Role: Match.anyValue(),
+    DefaultArguments: Match.objectLike({
+      '--state_table': 'ceap-test-state',
+      '--row_cap': '10000000',
+      '--additional-python-modules': 'scikit-learn==1.5.2',
+    }),
+  });
+  const statements = collectStatements(data, 'ceap-test-anomaly-eu-west-1');
+  const actions = statements.flatMap((s) => [s.Action].flat());
+  expect(actions.filter((a) => a.startsWith('dynamodb:')).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query']);
+  expect(actions.filter((a) => /^(s3tables|glue|s3):.*(Delete|Create|Update|Put)/.test(a) || a === 's3tables:*')).toEqual([]);
+  expect(statements).toContainEqual(
+    expect.objectContaining({
+      Action: 'dynamodb:PutItem',
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*'] } },
+    }),
+  );
+  data.hasResourceProperties('AWS::LakeFormation::PrincipalPermissions', {
+    Permissions: ['SELECT', 'DESCRIBE'],
+    Principal: { DataLakePrincipalIdentifier: Match.objectLike({ 'Fn::GetAtt': Match.arrayWith([Match.stringLikeRegexp('AnomalyJobRole')]) }) },
+  });
+  expect(JSON.stringify(control.findResources('AWS::IAM::Policy'))).toContain('job/ceap-test-anomaly');
+  control.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'ceap-test-api',
+    Environment: { Variables: Match.objectLike({ CEAP_ANOMALY_JOB: 'ceap-test-anomaly' }) },
   });
 });
 

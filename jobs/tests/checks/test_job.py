@@ -115,6 +115,11 @@ def test_a_rerun_and_the_next_version_carry_the_previous_counts(
                 "sk": {"S": "not_empty:gone"},
                 "failing": {"N": "1"},
             },
+            ("FINDING#retail_checks#000002", "anomaly:rows"): {
+                "sk": {"S": "anomaly:rows"},
+                "failing": {"N": "3"},
+                "source": {"S": "learned"},
+            },
             ("FINDING#retail_checks#000001", "not_empty:description"): {
                 "sk": {"S": "not_empty:description"},
                 "failing": {"N": "7"},
@@ -129,6 +134,7 @@ def test_a_rerun_and_the_next_version_carry_the_previous_counts(
     run([*retail, "--dataset_version", "2", "--state_table", "t"], db, spark)
     first = dict(db.items)
     assert ("FINDING#retail_checks#000002", "not_empty:gone") not in db.items
+    assert ("FINDING#retail_checks#000002", "anomaly:rows") in db.items
     assert (
         db.items[("FINDING#retail_checks#000002", "not_empty:description")]["previous"]["N"] == "7"
     )

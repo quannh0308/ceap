@@ -32,6 +32,7 @@ type findingItem struct {
 	Share    float64 `dynamodbav:"share"`
 	Examples string  `dynamodbav:"examples"`
 	Previous *int64  `dynamodbav:"previous,omitempty"`
+	Note     string  `dynamodbav:"note,omitempty"`
 }
 
 func NewFindings(client FindingAPI, table string) *Findings {
@@ -81,6 +82,6 @@ func decodeFinding(raw map[string]types.AttributeValue) (check.Finding, error) {
 	}
 	return check.Finding{
 		CheckID: item.CheckID, Kind: item.Kind, Column: item.Column, Source: item.Source, Failing: item.Failing,
-		Rows: item.Rows, Share: item.Share, Examples: examples, Previous: item.Previous,
+		Rows: item.Rows, Share: item.Share, Examples: examples, Previous: item.Previous, Note: item.Note,
 	}, nil
 }

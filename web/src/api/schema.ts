@@ -657,6 +657,8 @@ export interface components {
             provides: components["schemas"]["AppProvides"];
             /** @description The stage installs this app on its own; uninstalling it disables it */
             installedByDefault?: boolean;
+            /** @description What one run of the app costs in the stage's account, an estimate in plain words */
+            costPerRun?: string;
             /** @description A default app that a person uninstalled */
             disabled?: boolean;
             installed?: components["schemas"]["AppInstall"];
@@ -858,12 +860,12 @@ export interface components {
             /** @example not_empty:description */
             checkId: string;
             /** @enum {string} */
-            kind: "not_empty" | "unique_key" | "non_negative" | "pattern" | "fresh" | "volume";
+            kind: "not_empty" | "unique_key" | "non_negative" | "pattern" | "fresh" | "volume" | "anomaly";
             column: string;
             /** @description What the check found, in plain words */
             explain: string;
             /** @enum {string} */
-            source: "built_in" | "proposed";
+            source: "built_in" | "proposed" | "learned";
             /** Format: int64 */
             failing: number;
             /** @description Failing rows divided by all rows, from 0 to 1 */

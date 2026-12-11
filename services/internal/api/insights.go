@@ -96,7 +96,8 @@ func convertRoles(s dataset.Schema) gen.DatasetRoles {
 
 func convertFindings(list []check.Finding) []gen.Finding {
 	out := make([]gen.Finding, 0, len(list))
-	for _, f := range list {
+	for i := range list {
+		f := &list[i]
 		examples := make([]map[string]string, 0, len(f.Examples))
 		examples = append(examples, f.Examples...)
 		source := f.Source
@@ -104,7 +105,7 @@ func convertFindings(list []check.Finding) []gen.Finding {
 			source = check.SourceBuiltIn
 		}
 		out = append(out, gen.Finding{
-			CheckId: f.CheckID, Kind: gen.FindingKind(f.Kind), Column: f.Column, Explain: check.ExplainFinding(f),
+			CheckId: f.CheckID, Kind: gen.FindingKind(f.Kind), Column: f.Column, Explain: check.ExplainFinding(*f),
 			Source: gen.FindingSource(source), Failing: f.Failing, Share: float32(f.Share), Examples: examples, Previous: f.Previous,
 		})
 	}

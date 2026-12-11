@@ -38,6 +38,7 @@ class Outcome:
 class Previous:
     failing: int
     newest: str | None
+    source: str = "built_in"
 
 
 class StateTable(Protocol):
@@ -157,7 +158,8 @@ def read_findings(db: StateTable, table: str, dataset_id: str, version: int) -> 
         page = db.query(**kwargs)
         for item in page.get("Items", []):
             newest = item.get("newest", {}).get("S")
-            out[item["sk"]["S"]] = Previous(int(item["failing"]["N"]), newest)
+            source = item.get("source", {}).get("S") or "built_in"
+            out[item["sk"]["S"]] = Previous(int(item["failing"]["N"]), newest, source)
         if not page.get("LastEvaluatedKey"):
             return out
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
@@ -171,11 +173,12 @@ def write_findings(
     outcomes: list[Outcome],
     previous: dict[str, Previous],
 ) -> None:
-    stale = read_findings(db, table, dataset_id, version)
+    found = read_findings(db, table, dataset_id, version)
+    stale = {k for k, v in found.items() if v.source == "built_in"}
     for o in outcomes:
         item = build_item(dataset_id, version, o, previous.get(o.check.check_id))
         db.put_item(TableName=table, Item=item)
-        stale.pop(o.check.check_id, None)
+        stale.discard(o.check.check_id)
     for check_id in stale:
         key = {"pk": {"S": finding_key(dataset_id, version)}, "sk": {"S": check_id}}
         db.delete_item(TableName=table, Key=key)
