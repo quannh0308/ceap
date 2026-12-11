@@ -58,6 +58,9 @@ func (s *Server) PostProgramDraft(ctx context.Context, req gen.PostProgramDraftR
 	in := program.DraftRequest{DatasetID: req.Body.DatasetId}
 	if req.Body.Template != nil {
 		in.Template = *req.Body.Template
+		if err := s.checkTemplateInstalled(ctx, in.Template); err != nil {
+			return nil, err
+		}
 	}
 	if req.Body.Goal != nil {
 		in.Goal = *req.Body.Goal

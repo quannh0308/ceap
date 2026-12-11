@@ -86,6 +86,16 @@ func (c Catalog) FindApp(id string) (Entry, error) {
 	return Entry{}, fmt.Errorf("app %s: %w", id, ErrUnknownApp)
 }
 
+func (c Catalog) FindTemplateApp(template string) (string, bool) {
+	for i := range c.entries {
+		m := &c.entries[i].Manifest
+		if slices.Contains(m.TemplateNames(), template) {
+			return m.App, true
+		}
+	}
+	return "", false
+}
+
 func (c Catalog) TemplateFS() fs.FS {
 	return templateFS{templates: c.templates, files: c.files}
 }

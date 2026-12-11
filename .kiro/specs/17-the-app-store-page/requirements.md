@@ -13,6 +13,8 @@ app signing.
 
 - **Enable:** connecting an installed app to one program, so that the
   program may use its templates, channels, methods and panels.
+- **Approver:** a member of the user pool group `approvers`. Only an
+  approver may install, configure, enable, disable or uninstall an app.
 
 ## Requirements
 
@@ -40,7 +42,8 @@ the GUI, so that I need no CLI.
 2. THE System SHALL accept secret config values as write-only and store them
    under `ceap/<stage>/app/<id>/`.
 3. WHEN an approver uninstalls an app, THE System SHALL disable it in every
-   program first, then remove the install.
+   program and remove its connector schedules first, then remove the
+   install.
 4. THE System SHALL write every install, enable, disable and uninstall to
    the audit log.
 
@@ -53,8 +56,9 @@ that other programs are not affected.
 
 1. THE System SHALL add `PUT /programs/{id}/apps/{appId}` and
    `DELETE /programs/{id}/apps/{appId}`.
-2. WHEN a program uses an `app:` reference or an app template, THE System
-   SHALL require the app to be enabled for that program.
+2. WHEN a program uses an `app:` reference, THE System SHALL require the
+   app to be enabled for that program. WHEN a draft uses an app template,
+   THE System SHALL require the app to be installed.
 3. THE System SHALL show enabled apps on the program page and offer only
    templates of installed apps in the goal page.
 

@@ -134,6 +134,7 @@ func main() {
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Programs: store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(),
 		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage), NewSigningKey: app.NewSigningKey, AppDeployer: buildAppDeployer(awsCfg),
+		AppEnables: store.NewEnables(db, cfg.TableName), Audit: store.NewAudit(db, cfg.TableName, cfg.Stage),
 		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
 		DatasetVersions: datasets,
 		Runs:            store.NewRuns(db, cfg.TableName), Catalog: store.NewCatalog(db, cfg.TableName),

@@ -50,6 +50,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "explain_app",
+		Operation:   "GetApp",
+		Description: "Read one app with its config keys, permissions and templates",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id string `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetApp(ctx, gen.GetAppRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetAppResponse)
+		},
+	},
+	{
 		Name:        "explain_dataset",
 		Operation:   "GetDataset",
 		Description: "Read the latest version of a dataset, with its column profiles when include is profile",
@@ -87,6 +106,24 @@ var Tools = []Tool{
 				return describeError(err), nil
 			}
 			return recordResponse(resp.VisitGetProgramReadoutResponse)
+		},
+	},
+	{
+		Name:        "list_apps",
+		Operation:   "ListApps",
+		Description: "List the apps in the catalog with their install state in this stage",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{},"required":[],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+			}
+			if err := decodeArgs(args, &in); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListApps(ctx, gen.ListAppsRequestObject{})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListAppsResponse)
 		},
 	},
 	{

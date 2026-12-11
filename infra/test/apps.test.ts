@@ -4,17 +4,20 @@ import { buildStacks } from './helpers';
 
 const template = Template.fromStack(buildStacks(new App()).control);
 
-test.each(['GET /apps', 'GET /apps/{id}', 'POST /apps/{id}/install', 'DELETE /apps/{id}/install'])('the app route %s sits behind the JWT authorizer', (key) => {
+test.each([
+  'GET /apps', 'GET /apps/{id}', 'POST /apps/{id}/install', 'DELETE /apps/{id}/install', 'PUT /apps/{id}/config',
+  'GET /programs/{id}/apps', 'PUT /programs/{id}/apps/{appId}', 'DELETE /programs/{id}/apps/{appId}',
+])('the app route %s sits behind the JWT authorizer', (key) => {
   template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
 });
 
-test('the api Lambda may delete only its own stage\'s install items and the connector items', () => {
+test('the api Lambda may delete only install, connector and program-app items', () => {
   template.hasResourceProperties('AWS::IAM::Policy', {
     PolicyDocument: {
       Statement: Match.arrayWith([
         Match.objectLike({
           Action: 'dynamodb:DeleteItem',
-          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['INSTALL#test', 'CONNECTOR#*'] } },
+          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['INSTALL#test', 'CONNECTOR#*', 'PROGRAM#*'] } },
         }),
       ]),
     },

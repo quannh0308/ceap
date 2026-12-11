@@ -15,6 +15,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 
 	"github.com/quannh0308/ceap/services/internal/api"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/client"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/mcp"
@@ -147,7 +148,7 @@ func TestRunMainInLambdaModeFailsWithoutConfig(t *testing.T) {
 }
 
 func TestBuildRunDepsHasRunDepsButNoSendChannels(t *testing.T) {
-	deps := buildRunDeps(awsConfigForTest(), config.Config{TableName: "t"})
+	deps := buildRunDeps(awsConfigForTest(), config.Config{TableName: "t"}, app.Catalog{})
 	if deps.Ask.Sender != nil || deps.Ask.Secrets != nil || deps.Results.Results != nil || deps.Presigner != nil || deps.ActionDetails == nil {
 		t.Fatalf("send channels in deps = %+v", deps)
 	}
@@ -157,7 +158,7 @@ func TestBuildRunDepsHasRunDepsButNoSendChannels(t *testing.T) {
 }
 
 func TestBuildToolsAddsTheWriteTools(t *testing.T) {
-	tools := buildTools(buildRunDeps(awsConfigForTest(), config.Config{TableName: "t"}))
+	tools := buildTools(buildRunDeps(awsConfigForTest(), config.Config{TableName: "t"}, app.Catalog{}))
 	names := map[string]bool{}
 	for _, tool := range tools {
 		names[tool.Name] = true

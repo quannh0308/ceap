@@ -22,6 +22,8 @@ var fixtureCalls = map[string]map[string]any{
 	"preview_actions": {"id": "review-request", "body": map[string]any{"runDay": "2026-12-10"}},
 	"explain_action":  {"runId": fixtureRunID, "actionId": "a1"},
 	"get_readout":     {"id": "review-request", "query": map[string]any{"from": "2026-11-01", "to": "2026-12-09"}},
+	"list_apps":       {},
+	"explain_app":     {"id": "review-request"},
 }
 
 func connectClient(t failer, h gen.StrictServerInterface) *sdk.ClientSession {
@@ -53,7 +55,7 @@ func callEachTool(t failer, cs *sdk.ClientSession) map[string]string {
 	return out
 }
 
-func TestClientListsSixToolsAndCallsEach(t *testing.T) {
+func TestClientListsTheReadToolsAndCallsEach(t *testing.T) {
 	cs := connectClient(t, newFixtureServer(newFixture(t, "Ord9x01", "mia@example.org")))
 	defer cs.Close()
 	if info := cs.InitializeResult(); info.ServerInfo.Name != "ceap" || info.ServerInfo.Version != "test" || info.Capabilities.Tools == nil {
@@ -68,12 +70,29 @@ func TestClientListsSixToolsAndCallsEach(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if want := []string{"draft_program", "explain_action", "explain_dataset", "get_readout", "list_gaps", "preview_actions"}; !slices.Equal(names, want) {
+	if want := []string{"draft_program", "explain_action", "explain_app", "explain_dataset", "get_readout", "list_apps", "list_gaps", "preview_actions"}; !slices.Equal(names, want) {
 		t.Fatalf("tools = %v", names)
 	}
 	results := callEachTool(t, cs)
 	if !strings.Contains(results["preview_actions"], `"runId"`) || !strings.Contains(results["get_readout"], `"programId":"review-request"`) {
 		t.Fatalf("results = %v", results)
+	}
+	if !strings.Contains(results["list_apps"], `"id":"catalog-fill"`) || !strings.Contains(results["explain_app"], `"installedBy":"sub-mia"`) {
+		t.Fatalf("app results = %v %v", results["list_apps"], results["explain_app"])
+	}
+}
+
+func TestDraftProgramRefusesATemplateOfAnAppThatIsNotInstalled(t *testing.T) {
+	cs := connectClient(t, newFixtureServer(newFixture(t, "Ord9x01", "mia@example.org")))
+	defer cs.Close()
+	args := map[string]any{"body": map[string]any{"datasetId": "olist_orders", "template": "catalog-fill"}}
+	res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: "draft_program", Arguments: args})
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+	text, _ := res.Content[0].(*sdk.TextContent)
+	if !res.IsError || !strings.Contains(text.Text, "app_not_installed") {
+		t.Fatalf("result %v %s", res.IsError, text.Text)
 	}
 }
 

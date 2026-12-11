@@ -25,10 +25,19 @@ flowchart LR
 ### New REST routes
 
 ```text
-PUT    /apps/{id}/config                 -> 204
-PUT    /programs/{id}/apps/{appId}       -> 204 | 400 | 403
-DELETE /programs/{id}/apps/{appId}       -> 204 | 404
+PUT    /apps/{id}/config                 -> 204 | 400 | 403 | 404
+GET    /programs/{id}/apps               -> 200
+PUT    /programs/{id}/apps/{appId}       -> 204 | 400 | 403 | 404
+DELETE /programs/{id}/apps/{appId}       -> 204 | 403 | 404
 ```
+
+`GET /programs/{id}/apps` lists the enabled apps for the program page.
+Every write route, and install and uninstall, needs a person in the user
+pool group `approvers` (`make admin` adds new admins to it). Uninstall
+disables the app in every program, deletes its connector links and
+schedules and its secret config values, then deletes its stack and the
+install. A draft from a template of an app that is not installed fails
+with 400 `app_not_installed`.
 
 `PUT /apps/{id}/config` takes `{ "values": { "default_channel": "#ops" },
 "secrets": { "bot_token": "..." } }` and never returns secret values.
@@ -50,7 +59,9 @@ tools.
 
 | Item | pk | sk | Fields |
 |---|---|---|---|
-| App enable | `PROGRAM#<id>` | `APP#<appId>` | enabledBy, enabledAt |
+| App enable | `PROGRAM#<id>` | `APP#<appId>` | programId, appId, enabledBy, enabledAt; `gsi1pk = APP#<appId>#PROGRAMS` |
+| Install (extended) | `INSTALL#<stage>` | `APP#<appId>` | config (plain values), secretsSet (secret keys with a value) |
+| Connector link (extended) | `CONNECTOR#<datasetId>` | `APP#<appId>` | `gsi1pk = APP#<appId>#CONNECTORS` |
 | Audit entry | `AUDIT#<stage>` | `AT#<time>#<id>` | actor, action, target |
 
 ## Correctness Properties
@@ -64,8 +75,10 @@ tools.
 | Condition | Behaviour | Status |
 |---|---|---|
 | Enable an app that is not installed | no change | 400 `app_not_installed` |
+| Draft from a template of an app that is not installed | no draft | 400 `app_not_installed` |
+| Enable for a program that does not exist | no change | 404 `program_not_found` |
 | Program uses an app that is not enabled | program rejected | 400 with path |
-| Caller not an approver | no change | 403 |
+| Caller not in the `approvers` group | no change | 403 `not_an_approver` |
 
 ## Testing Strategy
 

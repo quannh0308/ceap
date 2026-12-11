@@ -64,6 +64,11 @@ test('the user pool has self sign-up off and a strong password policy', () => {
   });
 });
 
+test('the user pool has one approvers group that gates app installs', () => {
+  template.resourceCountIs('AWS::Cognito::UserPoolGroup', 1);
+  template.hasResourceProperties('AWS::Cognito::UserPoolGroup', { GroupName: 'approvers', UserPoolId: Match.anyValue() });
+});
+
 test('the app client signs in with a password and has no secret', () => {
   template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
     ClientName: 'ceap-test-cli',

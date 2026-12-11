@@ -27,6 +27,8 @@ type Connectors struct {
 type connectorItem struct {
 	PK           string            `dynamodbav:"pk"`
 	SK           string            `dynamodbav:"sk"`
+	GSI1PK       string            `dynamodbav:"gsi1pk"`
+	GSI1SK       string            `dynamodbav:"gsi1sk"`
 	AppID        string            `dynamodbav:"appId"`
 	Name         string            `dynamodbav:"name"`
 	Schedule     string            `dynamodbav:"schedule"`
@@ -49,6 +51,8 @@ func NewConnectors(client AppAPI, table string) *Connectors {
 
 func ConnectorKey(datasetID string) string { return "CONNECTOR#" + datasetID }
 
+func AppConnectorsKey(appID string) string { return AppKey(appID) + "#CONNECTORS" }
+
 func (s *Connectors) buildKey(datasetID, sk string) map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{
 		"pk": &types.AttributeValueMemberS{Value: ConnectorKey(datasetID)}, "sk": &types.AttributeValueMemberS{Value: sk},
@@ -57,7 +61,8 @@ func (s *Connectors) buildKey(datasetID, sk string) map[string]types.AttributeVa
 
 func (s *Connectors) PutConnector(ctx context.Context, link app.ConnectorLink) error {
 	item, err := attributevalue.MarshalMap(connectorItem{
-		PK: ConnectorKey(link.DatasetID), SK: AppKey(link.AppID), AppID: link.AppID, Name: link.Name,
+		PK: ConnectorKey(link.DatasetID), SK: AppKey(link.AppID), GSI1PK: AppConnectorsKey(link.AppID), GSI1SK: ConnectorKey(link.DatasetID),
+		AppID: link.AppID, Name: link.Name,
 		Schedule: link.Schedule, ScheduleName: link.ScheduleName, Runtime: link.Target.Runtime, Target: link.Target.Name,
 		Config: link.Config, EnabledBy: link.EnabledBy, EnabledAt: link.EnabledAt.UTC(),
 	})
@@ -96,6 +101,26 @@ func (s *Connectors) ListConnectors(ctx context.Context, datasetID string) ([]ap
 			continue
 		}
 		link, err := decodeConnector(datasetID, item)
+		if err != nil {
+			return nil, err
+		}
+		links = append(links, link)
+	}
+	return links, nil
+}
+
+func (s *Connectors) ListAppConnectors(ctx context.Context, appID string) ([]app.ConnectorLink, error) {
+	items, err := queryIndex(ctx, s.client, s.table, AppConnectorsKey(appID))
+	if err != nil {
+		return nil, fmt.Errorf("list connectors of %s: %w", appID, err)
+	}
+	links := make([]app.ConnectorLink, 0, len(items))
+	for _, item := range items {
+		pk, _ := item["pk"].(*types.AttributeValueMemberS)
+		if pk == nil {
+			continue
+		}
+		link, err := decodeConnector(strings.TrimPrefix(pk.Value, "CONNECTOR#"), item)
 		if err != nil {
 			return nil, err
 		}

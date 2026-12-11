@@ -7,6 +7,8 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { StageConfig } from './stage-config';
 
+export const APPROVER_GROUP = 'approvers';
+
 export interface FoundationStackProps extends StackProps {
   config: StageConfig;
   webUrl?: string;
@@ -124,6 +126,11 @@ export class FoundationStack extends Stack {
       },
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
       removalPolicy: pickRemovalPolicy(config),
+    });
+    new cognito.CfnUserPoolGroup(this, 'Approvers', {
+      userPoolId: pool.userPoolId,
+      groupName: APPROVER_GROUP,
+      description: 'People who may install, configure, enable and uninstall apps',
     });
     Validations.of(pool).acknowledge({
       id: 'AwsSolutions-COG2',

@@ -90,8 +90,27 @@ export interface paths {
         put?: never;
         /** Install an app in this stage; a Lambda app deploys its own stack */
         post: operations["installApp"];
-        /** Uninstall an app from this stage */
+        /** Uninstall an app from this stage; it is first disabled in every program and its connectors are removed */
         delete: operations["uninstallApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apps/{id}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set an installed app's config; secret values are write-only and stored in the secret store */
+        put: operations["putAppConfig"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -317,6 +336,46 @@ export interface paths {
         put: operations["putProgramActions"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/programs/{id}/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** List the apps enabled for a program */
+        get: operations["listProgramApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/programs/{id}/apps/{appId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Enable an installed app for one program */
+        put: operations["enableProgramApp"];
+        post?: never;
+        /** Disable an app for one program */
+        delete: operations["disableProgramApp"];
         options?: never;
         head?: never;
         patch?: never;
@@ -596,6 +655,23 @@ export interface components {
             key: string;
             secret: boolean;
         };
+        AppConfigRequest: {
+            values?: {
+                [key: string]: string;
+            };
+            secrets?: {
+                [key: string]: string;
+            };
+        };
+        AppEnable: {
+            appId: string;
+            enabledBy: string;
+            /** Format: date-time */
+            enabledAt: string;
+        };
+        AppEnableList: {
+            items: components["schemas"]["AppEnable"][];
+        };
         AppPermission: {
             /** @enum {string} */
             secrets?: "own";
@@ -615,6 +691,12 @@ export interface components {
             installedAt: string;
             /** @enum {string} */
             runtime?: "declarative" | "lambda" | "external";
+            /** @description The app's plain config values */
+            config?: {
+                [key: string]: string;
+            };
+            /** @description The secret config keys that have a value; the values are never returned */
+            secretsSet?: string[];
             stackName?: string;
             stackStatus?: string;
             /** @description The external app's signing key, shown only in the install response. */
@@ -1520,6 +1602,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             502: components["responses"]["BadGateway"];
@@ -1544,6 +1627,35 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putAppConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppConfigRequest"];
+            };
+        };
+        responses: {
+            /** @description The config is stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -1961,6 +2073,78 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listProgramApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The enabled apps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppEnableList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    enableProgramApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The app is enabled for the program */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    disableProgramApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                appId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The app is disabled for the program */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };

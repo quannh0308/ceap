@@ -62,6 +62,8 @@ paths:
   /apps:
     get:
       operationId: listApps
+      x-mcp-tool: list_apps
+      x-mcp-access: read
       summary: List the apps in the catalog with their install state in this stage
       responses:
         "200":
@@ -81,6 +83,8 @@ paths:
           type: string
     get:
       operationId: getApp
+      x-mcp-tool: explain_app
+      x-mcp-access: read
       summary: Read one app with its config keys, permissions and templates
       responses:
         "200":
@@ -114,6 +118,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -122,12 +128,41 @@ paths:
           $ref: "#/components/responses/BadGateway"
     delete:
       operationId: uninstallApp
-      summary: Uninstall an app from this stage
+      summary: Uninstall an app from this stage; it is first disabled in every program and its connectors are removed
       responses:
         "204":
           description: The app is uninstalled
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /apps/{id}/config:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: putAppConfig
+      summary: Set an installed app's config; secret values are write-only and stored in the secret store
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppConfigRequest"
+      responses:
+        "204":
+          description: The config is stored
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
   /apps/{id}/connectors/{datasetId}:
@@ -502,6 +537,63 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /programs/{id}/apps:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listProgramApps
+      summary: List the apps enabled for a program
+      responses:
+        "200":
+          description: The enabled apps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppEnableList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /programs/{id}/apps/{appId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: appId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: enableProgramApp
+      summary: Enable an installed app for one program
+      responses:
+        "204":
+          description: The app is enabled for the program
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: disableProgramApp
+      summary: Disable an app for one program
+      responses:
+        "204":
+          description: The app is disabled for the program
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
   /programs/{id}/runs:
@@ -1046,6 +1138,30 @@ components:
       properties:
         key: { type: string }
         secret: { type: boolean }
+    AppConfigRequest:
+      type: object
+      properties:
+        values:
+          type: object
+          additionalProperties: { type: string }
+        secrets:
+          type: object
+          additionalProperties: { type: string }
+    AppEnable:
+      type: object
+      required: [appId, enabledBy, enabledAt]
+      properties:
+        appId: { type: string }
+        enabledBy: { type: string }
+        enabledAt: { type: string, format: date-time }
+    AppEnableList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppEnable"
     AppPermission:
       type: object
       properties:
@@ -1076,6 +1192,14 @@ components:
         installedBy: { type: string }
         installedAt: { type: string, format: date-time }
         runtime: { type: string, enum: [declarative, lambda, external] }
+        config:
+          type: object
+          description: The app's plain config values
+          additionalProperties: { type: string }
+        secretsSet:
+          type: array
+          description: The secret config keys that have a value; the values are never returned
+          items: { type: string }
         stackName: { type: string }
         stackStatus: { type: string }
         signingKey:
