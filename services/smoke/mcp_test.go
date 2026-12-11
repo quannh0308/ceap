@@ -80,7 +80,7 @@ func TestMCPToolsOverHTTP(t *testing.T) {
 	cs := connectMCP(ctx, t)
 	defer cs.Close()
 	listed, err := cs.ListTools(ctx, nil)
-	if err != nil || len(listed.Tools) != 8 {
+	if err != nil || len(listed.Tools) != 10 {
 		t.Fatalf("tools = %+v err = %v", listed, err)
 	}
 	results := []string{
@@ -90,6 +90,11 @@ func TestMCPToolsOverHTTP(t *testing.T) {
 		callMCPTool(ctx, t, cs, "preview_actions", map[string]any{"id": programID}),
 		callMCPTool(ctx, t, cs, "explain_action", map[string]any{"runId": run.RunId, "actionId": actionID}),
 		callMCPTool(ctx, t, cs, "get_readout", map[string]any{"id": programID}),
+		callMCPTool(ctx, t, cs, "list_apps", map[string]any{}),
+		callMCPTool(ctx, t, cs, "explain_app", map[string]any{"id": "review-request"}),
+	}
+	if !strings.Contains(results[len(results)-2], `"id":"slack-ask"`) || !strings.Contains(results[len(results)-1], `"installedBy"`) {
+		t.Fatalf("app tools = %s %s", results[len(results)-2], results[len(results)-1])
 	}
 	for _, value := range readFixturePII(t) {
 		for i, text := range results {

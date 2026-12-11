@@ -43,6 +43,7 @@ func createFraudCheck(ctx context.Context, t *testing.T, api *client.API, datase
 	if d := uploadFixture(ctx, t, api, datasetID, paysimFixture); d.Status != gen.READY {
 		t.Fatalf("dataset = %+v, want READY", d)
 	}
+	installTemplateApp(ctx, t, "fraud-check")
 	template := "fraud-check"
 	draft, err := api.DraftProgram(ctx, gen.ProgramDraftRequest{DatasetId: datasetID, Template: &template})
 	if err != nil || len(draft.Problems) > 0 {

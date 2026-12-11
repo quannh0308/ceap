@@ -14,6 +14,7 @@ SMOKE_TEST_train := TestTrainingOfResponsePropensity
 SMOKE_TEST_fix := TestDataFixRerunsTheMissingPartition
 SMOKE_TEST_route := TestDataFixRoutesAGapOnceWithItsRowCounts
 SMOKE_TEST_connector := TestCSVURLConnectorBringsACSVToReady
+SMOKE_TEST_appstore := TestAppStoreInstallEnableAndUninstall
 SMOKE_RUN = $(if $(SCENARIO),-run '^$(SMOKE_TEST_$(SCENARIO))$$',)
 STAGE_RULE := ^[a-z][a-z0-9]{1,7}$$
 VERSION ?= $(shell git rev-parse --short HEAD)

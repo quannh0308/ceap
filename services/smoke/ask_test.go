@@ -54,6 +54,7 @@ func confirmOrdersDataset(ctx context.Context, t *testing.T, api *client.API, id
 
 func createReviewRequest(ctx context.Context, t *testing.T, api *client.API, datasetID, programID string) {
 	t.Helper()
+	installTemplateApp(ctx, t, "review-request")
 	template := "review-request"
 	draft, err := api.DraftProgram(ctx, gen.ProgramDraftRequest{DatasetId: datasetID, Template: &template})
 	if err != nil || len(draft.Problems) > 0 {
