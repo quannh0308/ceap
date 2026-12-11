@@ -41,6 +41,8 @@ type Config struct {
 	Region          string
 	AppDeployerRole string
 	AppCodePrefix   string
+	ConnectorTarget string
+	ConnectorRole   string
 }
 
 func ValidateStage(name string) error {
@@ -93,6 +95,8 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		Region:          getenv("AWS_REGION"),
 		AppDeployerRole: getenv("CEAP_APP_DEPLOYER_ROLE"),
 		AppCodePrefix:   getenv("CEAP_APP_CODE_PREFIX"),
+		ConnectorTarget: getenv("CEAP_CONNECTOR_TARGET_ARN"),
+		ConnectorRole:   getenv("CEAP_CONNECTOR_ROLE_ARN"),
 	}, nil
 }
 

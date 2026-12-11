@@ -54,8 +54,12 @@ POST with a size cap.
 
 | Item | pk | sk | Fields |
 |---|---|---|---|
-| Connector link | `DATASET#<id>` | `CONNECTOR#<appId>` | schedule, enabledBy, lastRunId, lastStatus |
-| Connector lock | `DATASET#<id>` | `CONNECTOR#LOCK` | runId, expiresAt |
+| Connector link | `CONNECTOR#<datasetId>` | `APP#<appId>` | schedule, target, config, enabledBy, lastRunId, lastStatus, lastReason |
+| Connector lock | `CONNECTOR#<datasetId>` | `LOCK` | runId, expiresAt |
+
+The connector items have their own partition, so the API role can delete
+them (`dynamodb:LeadingKeys` `CONNECTOR#*`) without being able to delete a
+dataset version.
 
 ## Correctness Properties
 

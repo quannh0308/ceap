@@ -145,6 +145,24 @@ func (e CheckDecisionReason) Valid() bool {
 	}
 }
 
+// Defines values for ConnectorRunStatus.
+const (
+	ConnectorRunStatusFailed   ConnectorRunStatus = "failed"
+	ConnectorRunStatusUploaded ConnectorRunStatus = "uploaded"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorRunStatus enum.
+func (e ConnectorRunStatus) Valid() bool {
+	switch e {
+	case ConnectorRunStatusFailed:
+		return true
+	case ConnectorRunStatusUploaded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatasetFormat.
 const (
 	Csv     DatasetFormat = "csv"
@@ -711,6 +729,43 @@ type ColumnProfile struct {
 	Type         string      `json:"type"`
 }
 
+// Connector defines model for Connector.
+type Connector struct {
+	AppId        string            `json:"appId"`
+	Config       map[string]string `json:"config"`
+	DatasetId    string            `json:"datasetId"`
+	EnabledAt    time.Time         `json:"enabledAt"`
+	EnabledBy    string            `json:"enabledBy"`
+	LastRun      *ConnectorRun     `json:"lastRun,omitempty"`
+	Name         string            `json:"name"`
+	Schedule     string            `json:"schedule"`
+	ScheduleName string            `json:"scheduleName"`
+}
+
+// ConnectorEnable defines model for ConnectorEnable.
+type ConnectorEnable struct {
+	Config map[string]string `json:"config"`
+
+	// Connector The connector name from the manifest; the first one when empty
+	Connector *string `json:"connector,omitempty"`
+}
+
+// ConnectorRun defines model for ConnectorRun.
+type ConnectorRun struct {
+	AppId     string             `json:"appId"`
+	At        time.Time          `json:"at"`
+	DatasetId string             `json:"datasetId"`
+	Reason    string             `json:"reason"`
+	RunId     string             `json:"runId"`
+	Status    ConnectorRunStatus `json:"status"`
+
+	// Version The dataset version the run created; 0 when it could not create one
+	Version int `json:"version"`
+}
+
+// ConnectorRunStatus defines model for ConnectorRun.Status.
+type ConnectorRunStatus string
+
 // ConsideredOption defines model for ConsideredOption.
 type ConsideredOption struct {
 	Available bool      `json:"available"`
@@ -734,14 +789,17 @@ type Dataset struct {
 	ColumnCount int `json:"columnCount"`
 
 	// Columns Column profiles, present when include is profile
-	Columns  *[]ColumnProfile `json:"columns,omitempty"`
-	Id       string           `json:"id"`
-	Reason   *string          `json:"reason"`
-	RowCount int64            `json:"rowCount"`
-	Schema   Schema           `json:"schema"`
-	Status   DatasetStatus    `json:"status"`
-	Table    string           `json:"table"`
-	Version  int              `json:"version"`
+	Columns *[]ColumnProfile `json:"columns,omitempty"`
+
+	// Connectors The connectors that bring data into this dataset, with their last run
+	Connectors *[]Connector  `json:"connectors,omitempty"`
+	Id         string        `json:"id"`
+	Reason     *string       `json:"reason"`
+	RowCount   int64         `json:"rowCount"`
+	Schema     Schema        `json:"schema"`
+	Status     DatasetStatus `json:"status"`
+	Table      string        `json:"table"`
+	Version    int           `json:"version"`
 }
 
 // DatasetFormat defines model for DatasetFormat.
@@ -1452,6 +1510,9 @@ type GetRunParams struct {
 // GetRunParamsInclude defines parameters for GetRun.
 type GetRunParamsInclude string
 
+// EnableConnectorJSONRequestBody defines body for EnableConnector for application/json ContentType.
+type EnableConnectorJSONRequestBody = ConnectorEnable
+
 // PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
 type PostDatasetsJSONRequestBody = DatasetRegistration
 
@@ -1499,6 +1560,15 @@ type ServerInterface interface {
 	// GetApp Read one app with its config keys, permissions and templates
 	// (GET /apps/{id})
 	GetApp(w http.ResponseWriter, r *http.Request, id string)
+	// DisableConnector Disable the connector for a dataset and delete its schedule
+	// (DELETE /apps/{id}/connectors/{datasetId})
+	DisableConnector(w http.ResponseWriter, r *http.Request, id string, datasetId string)
+	// EnableConnector Enable an installed app's connector for a dataset and create its schedule
+	// (PUT /apps/{id}/connectors/{datasetId})
+	EnableConnector(w http.ResponseWriter, r *http.Request, id string, datasetId string)
+	// RunConnector Run the connector once now; the upload then goes through the normal ingest
+	// (POST /apps/{id}/connectors/{datasetId}/runs)
+	RunConnector(w http.ResponseWriter, r *http.Request, id string, datasetId string)
 	// UninstallApp Uninstall an app from this stage
 	// (DELETE /apps/{id}/install)
 	UninstallApp(w http.ResponseWriter, r *http.Request, id string)
@@ -1655,6 +1725,111 @@ func (siw *ServerInterfaceWrapper) GetApp(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetApp(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisableConnector operation middleware
+func (siw *ServerInterfaceWrapper) DisableConnector(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datasetId" -------------
+	var datasetId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datasetId", r.PathValue("datasetId"), &datasetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datasetId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableConnector(w, r, id, datasetId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EnableConnector operation middleware
+func (siw *ServerInterfaceWrapper) EnableConnector(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datasetId" -------------
+	var datasetId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datasetId", r.PathValue("datasetId"), &datasetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datasetId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EnableConnector(w, r, id, datasetId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunConnector operation middleware
+func (siw *ServerInterfaceWrapper) RunConnector(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datasetId" -------------
+	var datasetId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datasetId", r.PathValue("datasetId"), &datasetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datasetId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunConnector(w, r, id, datasetId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2526,6 +2701,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps/{id}", wrapper.GetApp)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/apps/{id}/install", wrapper.UninstallApp)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{id}/install", wrapper.InstallApp)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}", wrapper.DisableConnector)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}", wrapper.EnableConnector)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}/runs", wrapper.RunConnector)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets", wrapper.ListDatasets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets", wrapper.PostDatasets)
@@ -2710,6 +2888,182 @@ func (response GetApp404JSONResponse) VisitGetAppResponse(w http.ResponseWriter)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableConnectorRequestObject struct {
+	Id        string `json:"id"`
+	DatasetId string `json:"datasetId"`
+}
+
+type DisableConnectorResponseObject interface {
+	VisitDisableConnectorResponse(w http.ResponseWriter) error
+}
+
+type DisableConnector204Response struct {
+}
+
+func (response DisableConnector204Response) VisitDisableConnectorResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DisableConnector401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DisableConnector401JSONResponse) VisitDisableConnectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableConnector404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DisableConnector404JSONResponse) VisitDisableConnectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableConnectorRequestObject struct {
+	Id        string `json:"id"`
+	DatasetId string `json:"datasetId"`
+	Body      *EnableConnectorJSONRequestBody
+}
+
+type EnableConnectorResponseObject interface {
+	VisitEnableConnectorResponse(w http.ResponseWriter) error
+}
+
+type EnableConnector200JSONResponse Connector
+
+func (response EnableConnector200JSONResponse) VisitEnableConnectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableConnector400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response EnableConnector400JSONResponse) VisitEnableConnectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableConnector401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response EnableConnector401JSONResponse) VisitEnableConnectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableConnector404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response EnableConnector404JSONResponse) VisitEnableConnectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunConnectorRequestObject struct {
+	Id        string `json:"id"`
+	DatasetId string `json:"datasetId"`
+}
+
+type RunConnectorResponseObject interface {
+	VisitRunConnectorResponse(w http.ResponseWriter) error
+}
+
+type RunConnector200JSONResponse ConnectorRun
+
+func (response RunConnector200JSONResponse) VisitRunConnectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunConnector401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RunConnector401JSONResponse) VisitRunConnectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunConnector404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RunConnector404JSONResponse) VisitRunConnectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunConnector409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RunConnector409JSONResponse) VisitRunConnectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4562,6 +4916,15 @@ type StrictServerInterface interface {
 	// GetApp Read one app with its config keys, permissions and templates
 	// (GET /apps/{id})
 	GetApp(ctx context.Context, request GetAppRequestObject) (GetAppResponseObject, error)
+	// DisableConnector Disable the connector for a dataset and delete its schedule
+	// (DELETE /apps/{id}/connectors/{datasetId})
+	DisableConnector(ctx context.Context, request DisableConnectorRequestObject) (DisableConnectorResponseObject, error)
+	// EnableConnector Enable an installed app's connector for a dataset and create its schedule
+	// (PUT /apps/{id}/connectors/{datasetId})
+	EnableConnector(ctx context.Context, request EnableConnectorRequestObject) (EnableConnectorResponseObject, error)
+	// RunConnector Run the connector once now; the upload then goes through the normal ingest
+	// (POST /apps/{id}/connectors/{datasetId}/runs)
+	RunConnector(ctx context.Context, request RunConnectorRequestObject) (RunConnectorResponseObject, error)
 	// UninstallApp Uninstall an app from this stage
 	// (DELETE /apps/{id}/install)
 	UninstallApp(ctx context.Context, request UninstallAppRequestObject) (UninstallAppResponseObject, error)
@@ -4756,6 +5119,94 @@ func (sh *strictHandler) GetApp(w http.ResponseWriter, r *http.Request, id strin
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAppResponseObject); ok {
 		if err := validResponse.VisitGetAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisableConnector operation middleware
+func (sh *strictHandler) DisableConnector(w http.ResponseWriter, r *http.Request, id string, datasetId string) {
+	var request DisableConnectorRequestObject
+
+	request.Id = id
+	request.DatasetId = datasetId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DisableConnector(ctx, request.(DisableConnectorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisableConnector")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisableConnectorResponseObject); ok {
+		if err := validResponse.VisitDisableConnectorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EnableConnector operation middleware
+func (sh *strictHandler) EnableConnector(w http.ResponseWriter, r *http.Request, id string, datasetId string) {
+	var request EnableConnectorRequestObject
+
+	request.Id = id
+	request.DatasetId = datasetId
+
+	var body EnableConnectorJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EnableConnector(ctx, request.(EnableConnectorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EnableConnector")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EnableConnectorResponseObject); ok {
+		if err := validResponse.VisitEnableConnectorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RunConnector operation middleware
+func (sh *strictHandler) RunConnector(w http.ResponseWriter, r *http.Request, id string, datasetId string) {
+	var request RunConnectorRequestObject
+
+	request.Id = id
+	request.DatasetId = datasetId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RunConnector(ctx, request.(RunConnectorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunConnector")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RunConnectorResponseObject); ok {
+		if err := validResponse.VisitRunConnectorResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

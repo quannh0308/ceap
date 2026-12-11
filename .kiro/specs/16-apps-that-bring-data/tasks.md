@@ -12,10 +12,10 @@ Add the connector contract and trigger, the schedule and lock, then ship
   - [x] 1.2 Tests with fakes and the `rapid` lock test
   - _Requirements: 1.1, 1.2, 1.3, 2.2, 4.1_
 
-- [ ] 2. Add connector schedules
-  - [ ] 2.1 Create and delete `ceap-<stage>-app-<id>-<dataset>` schedules
-  - [ ] 2.2 Show the last connector failure on the dataset
-  - [ ] 2.3 Tests and CDK assertions
+- [x] 2. Add connector schedules
+  - [x] 2.1 Create and delete `ceap-<stage>-app-<id>-<dataset>` schedules
+  - [x] 2.2 Show the last connector failure on the dataset
+  - [x] 2.3 Tests and CDK assertions
   - _Requirements: 2.1, 2.3_
 
 - [ ] 3. Checkpoint: make check green

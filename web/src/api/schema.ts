@@ -97,6 +97,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/apps/{id}/connectors/{datasetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                datasetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Enable an installed app's connector for a dataset and create its schedule */
+        put: operations["enableConnector"];
+        post?: never;
+        /** Disable the connector for a dataset and delete its schedule */
+        delete: operations["disableConnector"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apps/{id}/connectors/{datasetId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                datasetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the connector once now; the upload then goes through the normal ingest */
+        post: operations["runConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -518,6 +559,39 @@ export interface components {
             provides: components["schemas"]["AppProvides"];
             installed?: components["schemas"]["AppInstall"];
         };
+        ConnectorEnable: {
+            /** @description The connector name from the manifest; the first one when empty */
+            connector?: string;
+            config: {
+                [key: string]: string;
+            };
+        };
+        Connector: {
+            appId: string;
+            datasetId: string;
+            name: string;
+            schedule: string;
+            scheduleName: string;
+            config: {
+                [key: string]: string;
+            };
+            enabledBy: string;
+            /** Format: date-time */
+            enabledAt: string;
+            lastRun?: components["schemas"]["ConnectorRun"];
+        };
+        ConnectorRun: {
+            runId: string;
+            appId: string;
+            datasetId: string;
+            /** @description The dataset version the run created; 0 when it could not create one */
+            version: number;
+            /** @enum {string} */
+            status: "uploaded" | "failed";
+            reason: string;
+            /** Format: date-time */
+            at: string;
+        };
         AppConfigKey: {
             key: string;
             secret: boolean;
@@ -645,6 +719,8 @@ export interface components {
             columnCount: number;
             reason: string | null;
             schema: components["schemas"]["Schema"];
+            /** @description The connectors that bring data into this dataset, with their last run */
+            connectors?: components["schemas"]["Connector"][];
             /** @description Column profiles, present when include is profile */
             columns?: components["schemas"]["ColumnProfile"][];
         };
@@ -1469,6 +1545,85 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    enableConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                datasetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorEnable"];
+            };
+        };
+        responses: {
+            /** @description The connector */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connector"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    disableConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                datasetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connector is disabled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                datasetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connector run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getHealth: {

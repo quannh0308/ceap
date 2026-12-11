@@ -344,3 +344,19 @@ func raiseMax(most *atomic.Int64, now int64) {
 		}
 	}
 }
+
+func TestRunScheduledConnectorSkipsWhenBusy(t *testing.T) {
+	f := newConnectorFixture(replyWith(StatusSent, `{}`))
+	ev := ScheduledRun{AppID: "csv-url-connector", DatasetID: "online_retail"}
+	if run, ran, err := RunScheduledConnector(context.Background(), f.deps, ev, connectorNow); err != nil || !ran || run.Status != RunUploaded {
+		t.Fatalf("run %+v ran %v err %v", run, ran, err)
+	}
+	f.store.locks["online_retail"] = lockEntry{runID: "other", expiresAt: connectorNow.Add(time.Hour)}
+	if _, ran, err := RunScheduledConnector(context.Background(), f.deps, ev, connectorNow); err != nil || ran {
+		t.Fatalf("a held lock must skip the run: ran %v err %v", ran, err)
+	}
+	ev.DatasetID = "missing"
+	if _, ran, err := RunScheduledConnector(context.Background(), f.deps, ev, connectorNow); !errors.Is(err, ErrConnectorNotEnabled) || ran {
+		t.Fatalf("ran %v err %v", ran, err)
+	}
+}

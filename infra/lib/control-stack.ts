@@ -12,7 +12,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
-import { AppTemplates, buildAppApiStatements, buildAppExecutorStatements } from './app-templates';
+import { AppTemplates, buildAppApiStatements, buildAppArns, buildAppExecutorStatements } from './app-templates';
 import { LambdaApp } from './app-stack';
 import { AskResources, answerKeyName, listPublicRoutes } from './ask-resources';
 import { buildApiStatements, buildTrainArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
@@ -35,6 +35,9 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/apps/{id}', apigw.HttpMethod.GET],
   ['/apps/{id}/install', apigw.HttpMethod.POST],
   ['/apps/{id}/install', apigw.HttpMethod.DELETE],
+  ['/apps/{id}/connectors/{datasetId}', apigw.HttpMethod.PUT],
+  ['/apps/{id}/connectors/{datasetId}', apigw.HttpMethod.DELETE],
+  ['/apps/{id}/connectors/{datasetId}/runs', apigw.HttpMethod.POST],
   ['/tokens', apigw.HttpMethod.GET],
   ['/tokens', apigw.HttpMethod.POST],
   ['/tokens/{id}', apigw.HttpMethod.DELETE],
@@ -130,7 +133,7 @@ export class ControlStack extends Stack {
     const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, removalPolicy };
     this.run = new RunWorkflow(this, 'Run', runProps);
     const handler = this.createApiFunction(props);
-    buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts).forEach((st) => handler.addToRolePolicy(st));
+    buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
     this.api = this.createHttpApi(props, handler);
     this.mcp = this.createMcpFunction(props);
     this.addMcpRoute(this.mcp);
@@ -211,6 +214,8 @@ export class ControlStack extends Stack {
       CEAP_TRAIN_STATE_MACHINE: buildTrainArn(config),
       CEAP_APP_DEPLOYER_ROLE: this.apps.deployer.roleArn,
       CEAP_APP_CODE_PREFIX: this.apps.prefix,
+      CEAP_CONNECTOR_TARGET_ARN: buildAppArns(config).api,
+      CEAP_CONNECTOR_ROLE_ARN: this.apps.connectorScheduler.roleArn,
     };
   }
 

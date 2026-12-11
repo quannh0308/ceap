@@ -142,6 +142,24 @@ func (e CheckDecisionReason) Valid() bool {
 	}
 }
 
+// Defines values for ConnectorRunStatus.
+const (
+	ConnectorRunStatusFailed   ConnectorRunStatus = "failed"
+	ConnectorRunStatusUploaded ConnectorRunStatus = "uploaded"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorRunStatus enum.
+func (e ConnectorRunStatus) Valid() bool {
+	switch e {
+	case ConnectorRunStatusFailed:
+		return true
+	case ConnectorRunStatusUploaded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatasetFormat.
 const (
 	Csv     DatasetFormat = "csv"
@@ -708,6 +726,43 @@ type ColumnProfile struct {
 	Type         string      `json:"type"`
 }
 
+// Connector defines model for Connector.
+type Connector struct {
+	AppId        string            `json:"appId"`
+	Config       map[string]string `json:"config"`
+	DatasetId    string            `json:"datasetId"`
+	EnabledAt    time.Time         `json:"enabledAt"`
+	EnabledBy    string            `json:"enabledBy"`
+	LastRun      *ConnectorRun     `json:"lastRun,omitempty"`
+	Name         string            `json:"name"`
+	Schedule     string            `json:"schedule"`
+	ScheduleName string            `json:"scheduleName"`
+}
+
+// ConnectorEnable defines model for ConnectorEnable.
+type ConnectorEnable struct {
+	Config map[string]string `json:"config"`
+
+	// Connector The connector name from the manifest; the first one when empty
+	Connector *string `json:"connector,omitempty"`
+}
+
+// ConnectorRun defines model for ConnectorRun.
+type ConnectorRun struct {
+	AppId     string             `json:"appId"`
+	At        time.Time          `json:"at"`
+	DatasetId string             `json:"datasetId"`
+	Reason    string             `json:"reason"`
+	RunId     string             `json:"runId"`
+	Status    ConnectorRunStatus `json:"status"`
+
+	// Version The dataset version the run created; 0 when it could not create one
+	Version int `json:"version"`
+}
+
+// ConnectorRunStatus defines model for ConnectorRun.Status.
+type ConnectorRunStatus string
+
 // ConsideredOption defines model for ConsideredOption.
 type ConsideredOption struct {
 	Available bool      `json:"available"`
@@ -731,14 +786,17 @@ type Dataset struct {
 	ColumnCount int `json:"columnCount"`
 
 	// Columns Column profiles, present when include is profile
-	Columns  *[]ColumnProfile `json:"columns,omitempty"`
-	Id       string           `json:"id"`
-	Reason   *string          `json:"reason"`
-	RowCount int64            `json:"rowCount"`
-	Schema   Schema           `json:"schema"`
-	Status   DatasetStatus    `json:"status"`
-	Table    string           `json:"table"`
-	Version  int              `json:"version"`
+	Columns *[]ColumnProfile `json:"columns,omitempty"`
+
+	// Connectors The connectors that bring data into this dataset, with their last run
+	Connectors *[]Connector  `json:"connectors,omitempty"`
+	Id         string        `json:"id"`
+	Reason     *string       `json:"reason"`
+	RowCount   int64         `json:"rowCount"`
+	Schema     Schema        `json:"schema"`
+	Status     DatasetStatus `json:"status"`
+	Table      string        `json:"table"`
+	Version    int           `json:"version"`
 }
 
 // DatasetFormat defines model for DatasetFormat.
@@ -1449,6 +1507,9 @@ type GetRunParams struct {
 // GetRunParamsInclude defines parameters for GetRun.
 type GetRunParamsInclude string
 
+// EnableConnectorJSONRequestBody defines body for EnableConnector for application/json ContentType.
+type EnableConnectorJSONRequestBody = ConnectorEnable
+
 // PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
 type PostDatasetsJSONRequestBody = DatasetRegistration
 
@@ -1573,6 +1634,30 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /apps/{id} (the `GetApp` operationId).
 	GetApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DisableConnector Disable the connector for a dataset and delete its schedule
+	//
+	// Corresponds with DELETE /apps/{id}/connectors/{datasetId} (the `DisableConnector` operationId).
+	DisableConnector(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EnableConnectorWithBody Enable an installed app's connector for a dataset and create its schedule
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /apps/{id}/connectors/{datasetId} (the `EnableConnector` operationId).
+	EnableConnectorWithBody(ctx context.Context, id string, datasetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EnableConnector Enable an installed app's connector for a dataset and create its schedule
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /apps/{id}/connectors/{datasetId} (the `EnableConnector` operationId).
+	EnableConnector(ctx context.Context, id string, datasetId string, body EnableConnectorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RunConnector Run the connector once now; the upload then goes through the normal ingest
+	//
+	// Corresponds with POST /apps/{id}/connectors/{datasetId}/runs (the `RunConnector` operationId).
+	RunConnector(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UninstallApp Uninstall an app from this stage
 	//
@@ -1851,6 +1936,70 @@ func (c *Client) ListApps(ctx context.Context, reqEditors ...RequestEditorFn) (*
 // Corresponds with GET /apps/{id} (the `GetApp` operationId).
 func (c *Client) GetApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAppRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DisableConnector Disable the connector for a dataset and delete its schedule
+//
+// Corresponds with DELETE /apps/{id}/connectors/{datasetId} (the `DisableConnector` operationId).
+func (c *Client) DisableConnector(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisableConnectorRequest(c.Server, id, datasetId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EnableConnectorWithBody Enable an installed app's connector for a dataset and create its schedule
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /apps/{id}/connectors/{datasetId} (the `EnableConnector` operationId).
+func (c *Client) EnableConnectorWithBody(ctx context.Context, id string, datasetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEnableConnectorRequestWithBody(c.Server, id, datasetId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EnableConnector Enable an installed app's connector for a dataset and create its schedule
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /apps/{id}/connectors/{datasetId} (the `EnableConnector` operationId).
+func (c *Client) EnableConnector(ctx context.Context, id string, datasetId string, body EnableConnectorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEnableConnectorRequest(c.Server, id, datasetId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RunConnector Run the connector once now; the upload then goes through the normal ingest
+//
+// Corresponds with POST /apps/{id}/connectors/{datasetId}/runs (the `RunConnector` operationId).
+func (c *Client) RunConnector(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRunConnectorRequest(c.Server, id, datasetId)
 	if err != nil {
 		return nil, err
 	}
@@ -2596,6 +2745,142 @@ func NewGetAppRequest(server string, id string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDisableConnectorRequest constructs an http.Request for the DisableConnector method
+func NewDisableConnectorRequest(server string, id string, datasetId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datasetId", datasetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/connectors/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewEnableConnectorRequest calls the generic EnableConnector builder with application/json body
+func NewEnableConnectorRequest(server string, id string, datasetId string, body EnableConnectorJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewEnableConnectorRequestWithBody(server, id, datasetId, "application/json", bodyReader)
+}
+
+// NewEnableConnectorRequestWithBody constructs an http.Request for the EnableConnector method, with any body, and a specified content type
+func NewEnableConnectorRequestWithBody(server string, id string, datasetId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datasetId", datasetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/connectors/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRunConnectorRequest constructs an http.Request for the RunConnector method
+func NewRunConnectorRequest(server string, id string, datasetId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datasetId", datasetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/connectors/" + pathParam1 + "/runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -3867,6 +4152,34 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /apps/{id} (the `GetApp` operationId).
 	GetAppWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetAppResponse, error)
 
+	// DisableConnectorWithResponse Disable the connector for a dataset and delete its schedule
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /apps/{id}/connectors/{datasetId} (the `DisableConnector` operationId).
+	DisableConnectorWithResponse(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*DisableConnectorResponse, error)
+
+	// EnableConnectorWithBodyWithResponse Enable an installed app's connector for a dataset and create its schedule
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /apps/{id}/connectors/{datasetId} (the `EnableConnector` operationId).
+	EnableConnectorWithBodyWithResponse(ctx context.Context, id string, datasetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnableConnectorResponse, error)
+
+	// EnableConnectorWithResponse Enable an installed app's connector for a dataset and create its schedule
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /apps/{id}/connectors/{datasetId} (the `EnableConnector` operationId).
+	EnableConnectorWithResponse(ctx context.Context, id string, datasetId string, body EnableConnectorJSONRequestBody, reqEditors ...RequestEditorFn) (*EnableConnectorResponse, error)
+
+	// RunConnectorWithResponse Run the connector once now; the upload then goes through the normal ingest
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /apps/{id}/connectors/{datasetId}/runs (the `RunConnector` operationId).
+	RunConnectorWithResponse(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*RunConnectorResponse, error)
+
 	// UninstallAppWithResponse Uninstall an app from this stage
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -4286,6 +4599,178 @@ func (r GetAppResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DisableConnectorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DisableConnectorResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DisableConnectorResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DisableConnectorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DisableConnectorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DisableConnectorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DisableConnectorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EnableConnectorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Connector
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EnableConnectorResponse) GetJSON200() *Connector {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r EnableConnectorResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EnableConnectorResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r EnableConnectorResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r EnableConnectorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EnableConnectorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EnableConnectorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EnableConnectorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RunConnectorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorRun
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RunConnectorResponse) GetJSON200() *ConnectorRun {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RunConnectorResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RunConnectorResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RunConnectorResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RunConnectorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RunConnectorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RunConnectorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RunConnectorResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6047,6 +6532,58 @@ func (c *ClientWithResponses) GetAppWithResponse(ctx context.Context, id string,
 	return ParseGetAppResponse(rsp)
 }
 
+// DisableConnectorWithResponse Disable the connector for a dataset and delete its schedule
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /apps/{id}/connectors/{datasetId} (the `DisableConnector` operationId).
+func (c *ClientWithResponses) DisableConnectorWithResponse(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*DisableConnectorResponse, error) {
+	rsp, err := c.DisableConnector(ctx, id, datasetId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisableConnectorResponse(rsp)
+}
+
+// EnableConnectorWithBodyWithResponse Enable an installed app's connector for a dataset and create its schedule
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /apps/{id}/connectors/{datasetId} (the `EnableConnector` operationId).
+func (c *ClientWithResponses) EnableConnectorWithBodyWithResponse(ctx context.Context, id string, datasetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnableConnectorResponse, error) {
+	rsp, err := c.EnableConnectorWithBody(ctx, id, datasetId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEnableConnectorResponse(rsp)
+}
+
+// EnableConnectorWithResponse Enable an installed app's connector for a dataset and create its schedule
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /apps/{id}/connectors/{datasetId} (the `EnableConnector` operationId).
+func (c *ClientWithResponses) EnableConnectorWithResponse(ctx context.Context, id string, datasetId string, body EnableConnectorJSONRequestBody, reqEditors ...RequestEditorFn) (*EnableConnectorResponse, error) {
+	rsp, err := c.EnableConnector(ctx, id, datasetId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEnableConnectorResponse(rsp)
+}
+
+// RunConnectorWithResponse Run the connector once now; the upload then goes through the normal ingest
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /apps/{id}/connectors/{datasetId}/runs (the `RunConnector` operationId).
+func (c *ClientWithResponses) RunConnectorWithResponse(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*RunConnectorResponse, error) {
+	rsp, err := c.RunConnector(ctx, id, datasetId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRunConnectorResponse(rsp)
+}
+
 // UninstallAppWithResponse Uninstall an app from this stage
 //
 // Returns a wrapper object for the known response body format(s).
@@ -6654,6 +7191,136 @@ func ParseGetAppResponse(rsp *http.Response) (*GetAppResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDisableConnectorResponse parses an HTTP response from a DisableConnectorWithResponse call
+func ParseDisableConnectorResponse(rsp *http.Response) (*DisableConnectorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DisableConnectorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEnableConnectorResponse parses an HTTP response from a EnableConnectorWithResponse call
+func ParseEnableConnectorResponse(rsp *http.Response) (*EnableConnectorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EnableConnectorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Connector
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRunConnectorResponse parses an HTTP response from a RunConnectorWithResponse call
+func ParseRunConnectorResponse(rsp *http.Response) (*RunConnectorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RunConnectorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

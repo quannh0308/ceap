@@ -30,11 +30,14 @@ export function buildAppArns(config: StageConfig) {
     logs: `arn:${Aws.PARTITION}:logs:${config.region}:${config.account}:log-group:/aws/lambda/${prefix}*`,
     secrets: `arn:${Aws.PARTITION}:secretsmanager:${config.region}:${config.account}:secret:${appSecretPrefix(config.stage, '*')}*`,
     signingKeys: `arn:${Aws.PARTITION}:secretsmanager:${config.region}:${config.account}:secret:${appSecretPrefix(config.stage, '*')}signing-key-*`,
+    schedules: `arn:${Aws.PARTITION}:scheduler:${config.region}:${config.account}:schedule/default/${prefix}*`,
+    api: `arn:${Aws.PARTITION}:lambda:${config.region}:${config.account}:function:ceap-${config.stage}-api`,
   };
 }
 
 export class AppTemplates extends Construct {
   readonly deployer: iam.Role;
+  readonly connectorScheduler: iam.Role;
   readonly prefix: string;
 
   constructor(scope: Construct, id: string, props: AppTemplatesProps) {
@@ -49,6 +52,11 @@ export class AppTemplates extends Construct {
     });
     acknowledgeDeploymentLambda(deployment);
     this.deployer = this.createDeployer(props);
+    this.connectorScheduler = new iam.Role(this, 'ConnectorScheduler', {
+      roleName: `ceap-${props.config.stage}-connector-scheduler-${props.config.region}`,
+      assumedBy: new iam.ServicePrincipal('scheduler.amazonaws.com', { conditions: { StringEquals: { 'aws:SourceAccount': props.config.account } } }),
+    });
+    this.connectorScheduler.addToPolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [buildAppArns(props.config).api] }));
   }
 
   private createDeployer(props: AppTemplatesProps): iam.Role {
@@ -74,9 +82,12 @@ export class AppTemplates extends Construct {
   }
 }
 
-export function buildAppApiStatements(config: StageConfig, deployerArn: string, artifacts: s3.IBucket): iam.PolicyStatement[] {
+export function buildAppApiStatements(config: StageConfig, deployerArn: string, artifacts: s3.IBucket, schedulerArn: string): iam.PolicyStatement[] {
   const arns = buildAppArns(config);
   return [
+    new iam.PolicyStatement({ actions: ['scheduler:CreateSchedule', 'scheduler:UpdateSchedule', 'scheduler:DeleteSchedule'], resources: [arns.schedules] }),
+    new iam.PolicyStatement({ actions: ['iam:PassRole'], resources: [schedulerArn], conditions: { StringEquals: { 'iam:PassedToService': 'scheduler.amazonaws.com' } } }),
+    ...buildAppExecutorStatements(config),
     new iam.PolicyStatement({ actions: ['cloudformation:CreateStack', 'cloudformation:DeleteStack', 'cloudformation:DescribeStacks'], resources: [arns.stacks] }),
     new iam.PolicyStatement({ actions: ['iam:PassRole'], resources: [deployerArn] }),
     new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [artifacts.arnForObjects(`${APP_CODE_PREFIX}*`)] }),

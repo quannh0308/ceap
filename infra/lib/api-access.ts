@@ -107,7 +107,7 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
     new iam.PolicyStatement({
       actions: ['dynamodb:DeleteItem'],
       resources: [props.table.tableArn],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`INSTALL#${props.config.stage}`] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`INSTALL#${props.config.stage}`, 'CONNECTOR#*'] } },
     }),
     new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [props.runMachineArn] }),
     new iam.PolicyStatement({ actions: ['states:StartExecution', 'states:ListExecutions'], resources: [buildTrainArn(props.config)] }),

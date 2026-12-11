@@ -61,8 +61,8 @@ A program uses it like any built-in channel: `send: { channel: app:slack-ask/sla
 
 **Three runtimes, chosen per app:**
 
-- **Declarative:** templates, panels and connector schedules only. No code
-  runs, so install needs no review of code.
+- **Declarative:** templates and panels only. No code runs, so install
+  needs no review of code.
 - **Lambda:** CEAP deploys the app's zip into its own stack
   `ceap-<stage>-app-<id>`, with a role that can read only the app's own
   secrets and reach only the hosts its manifest lists.
@@ -80,6 +80,24 @@ X-Ceap-Signature: sha256=<hmac of body>
 
 Calls are idempotent by `actionId`, time out after 30 seconds and retry with
 backoff. Answers come back through the existing `POST /results`.
+
+**One contract for every connector:** a person enables a connector for one
+dataset (`PUT /apps/{id}/connectors/{datasetId}`), which creates the schedule
+`ceap-<stage>-app-<id>-<dataset>`. On each run the core takes a lock (one run
+per dataset), creates a dataset version in `PENDING_UPLOAD` and calls the app
+once, signed the same way:
+
+```text
+{ "runId": "...", "datasetId": "...", "version": 4, "maxBytes": ...,
+  "upload": { "url": "...", "fields": { ... } }, "config": { ... } }
+-> 200 { "status": "sent" | "failed", "result": { ... } }
+```
+
+The app can only write through that presigned POST, so the file always goes
+through the normal ingest, profiling and schema checks. A failed run marks
+its version `FAILED` with the reason; the last `READY` version stays in use.
+Every URL in a connector's config must be `https` and its host must be in the
+app's network permissions.
 
 **Lifecycle:** the catalog lists apps (first from a folder in this repo, later
 from an S3 index). Install checks the manifest, shows the permissions,

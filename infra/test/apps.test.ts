@@ -8,13 +8,13 @@ test.each(['GET /apps', 'GET /apps/{id}', 'POST /apps/{id}/install', 'DELETE /ap
   template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
 });
 
-test('the api Lambda may delete only the install items of its own stage', () => {
+test('the api Lambda may delete only its own stage\'s install items and the connector items', () => {
   template.hasResourceProperties('AWS::IAM::Policy', {
     PolicyDocument: {
       Statement: Match.arrayWith([
         Match.objectLike({
           Action: 'dynamodb:DeleteItem',
-          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['INSTALL#test'] } },
+          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['INSTALL#test', 'CONNECTOR#*'] } },
         }),
       ]),
     },
