@@ -92,7 +92,8 @@ test('GET /health sits behind the Cognito JWT authorizer', () => {
 
 test('every dataset route sits behind the JWT authorizer', () => {
   for (const key of ['POST /datasets', 'GET /datasets/{id}', 'GET /datasets/{id}/profile', 'PATCH /datasets/{id}/schema',
-    'GET /datasets/{id}/insights', 'POST /datasets/{id}/insights/run']) {
+    'GET /datasets/{id}/insights', 'POST /datasets/{id}/insights/run',
+    'GET /datasets/{id}/checks', 'PUT /datasets/{id}/checks/{checkId}', 'POST /datasets/{id}/findings/{checkId}/expected']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
   }
 });
