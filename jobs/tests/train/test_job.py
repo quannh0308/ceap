@@ -41,6 +41,16 @@ def build_rows(n: int, days: int = 100) -> list[dict[str, Any]]:
     ]
 
 
+def test_split_by_time_keeps_the_latest_fifth_when_all_rows_share_one_window() -> None:
+    rows = [
+        {"action_time": T0 + timedelta(minutes=i), "action_id": f"a{i:04d}", "label": i % 2}
+        for i in range(600)
+    ]
+    train, validation = split_by_time(list(reversed(rows)))
+    assert (len(train), len(validation)) == (480, 120)
+    assert max(r["action_time"] for r in train) < min(r["action_time"] for r in validation)
+
+
 def test_split_by_time_keeps_the_last_28_days_for_validation() -> None:
     train, validation = split_by_time(build_rows(600) + [{"action_time": T0, "label": None}])
     assert len(train) + len(validation) == 600
