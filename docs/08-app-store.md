@@ -1,0 +1,148 @@
+# CEAP: App Store
+
+**Status:** draft for review, 2026-12-11.
+
+**Summary:** An app is a versioned package that adds capabilities to CEAP
+without changing the core: program templates, new channels and methods for
+the six action kinds, data connectors, models and readout panels. Apps are
+installed per stage from a catalog and enabled per program. App code runs
+outside the core, as its own Lambda or behind a signed HTTPS endpoint, so an
+app can never skip the arbiter's budgets, the approval step or the holdout.
+
+![App Store](figures/fig8_appstore.png)
+
+## 1. What is the problem?
+
+- **Every new integration changes the core.** A Slack channel for Ask, a
+  Zendesk queue for Route or a Shopify import each needs Go code, IAM and a
+  redeploy of the control stack.
+- **The core grows with every customer.** Integrations nobody else needs end
+  up in the same binary as the arbiter and the chooser.
+- **Nobody else can build on CEAP.** There is no way to share a use case
+  ("catalog fill for Shopify stores") as one installable unit.
+
+## 2. What is the solution?
+
+**An app extends the six action kinds; it never adds a new way around them.**
+Every action an app performs is still chosen by the chooser, capped by the
+arbiter, approved by a person and measured against the holdout.
+
+| Extension point | What it adds | Example |
+|---|---|---|
+| Template | a program spec, its gap SQL and message templates | `catalog-fill`, `review-request` |
+| Channel or method | a new way for an existing kind to act | Ask by Slack, Route to GitHub, Enrich by geocoder |
+| Connector | a way to bring data in, ending in the normal ingest | pull a CSV from an HTTPS URL every day |
+| Model | a model definition and its features SQL | a churn propensity model |
+| Panel | a declarative readout widget (JSON, no code) | "fills per day" chart |
+
+**Each app is one folder with a manifest:**
+
+```yaml
+app: slack-ask
+version: 1.2.0
+publisher: ceap
+summary: Ask people through a Slack channel or direct message.
+provides:
+  channels:
+    - kind: ask
+      name: slack
+      runtime: lambda
+      handler: dist/handler.zip
+config:
+  - key: bot_token
+    secret: true
+  - key: default_channel
+permissions:
+  - secrets: own
+  - network: [slack.com]
+```
+
+A program uses it like any built-in channel: `send: { channel: app:slack-ask/slack }`.
+
+**Three runtimes, chosen per app:**
+
+- **Declarative:** templates, panels and connector schedules only. No code
+  runs, so install needs no review of code.
+- **Lambda:** CEAP deploys the app's zip into its own stack
+  `ceap-<stage>-app-<id>`, with a role that can read only the app's own
+  secrets and reach only the hosts its manifest lists.
+- **External:** the app runs anywhere, and CEAP calls its HTTPS endpoint with
+  an HMAC-signed request.
+
+**One contract for every channel or method:**
+
+```text
+POST <app endpoint or Lambda>
+X-Ceap-Signature: sha256=<hmac of body>
+{ "actionId": "...", "kind": "ask", "gap": { ... }, "config": { ... } }
+-> 200 { "status": "sent" | "filled" | "failed", "result": { ... } }
+```
+
+Calls are idempotent by `actionId`, time out after 30 seconds and retry with
+backoff. Answers come back through the existing `POST /results`.
+
+**Lifecycle:** the catalog lists apps (first from a folder in this repo, later
+from an S3 index). Install checks the manifest, shows the permissions,
+creates the secret slots and deploys the app stack. Enable connects the app
+to one program. Uninstall disables it in every program first, then removes
+the stack. Every step is in the audit log.
+
+**First-party apps we build ourselves:**
+
+1. `catalog-fill` and `review-request` move from built-in templates into
+   declarative apps. This proves the model without new features.
+2. `slack-ask`: Ask through Slack.
+3. `github-route`: Route a gap to a GitHub issue.
+4. `csv-url-connector`: pull a CSV from an HTTPS URL on a schedule.
+
+## 3. What are the alternatives?
+
+| | A. Manifest, code out of process (preferred) | B. In-process plugins | C. Templates only | D. CDK constructs users deploy |
+|---|---|---|---|---|
+| What it is | apps declare what they add; code runs in its own Lambda or endpoint | app code loaded into the core Lambdas | apps can only ship program templates | publish constructs; users wire them in their own CDK |
+| Safety | strong: own role, own secrets, core enforces budgets | weak: app code shares the core's role | strongest: no code | depends on the user |
+| Power | channels, methods, connectors, models, panels | everything | use cases only | everything |
+| Install experience | one click in the GUI | one click, plus a core redeploy | one click | write CDK, redeploy |
+| Effort | 12-16 days | 8-10 days | 3-4 days | 5-7 days |
+| Main risk | the contract needs care to stay stable | one bad app breaks or leaks the core | cannot add Slack or GitHub | no App Store at all |
+
+**Recommendation:** A. It is the only option that adds real integrations
+while the core keeps sole control of budgets, approval and the holdout.
+
+## 4. What are the trade-offs?
+
+- **A stable contract is a promise.** The channel and connector contracts are
+  versioned (`contract: 1`), and the core supports the previous version for
+  one release.
+- **Out-of-process calls are slower.** A Lambda hop adds about 50-200 ms per
+  action, which is small next to sending an email or a Slack message.
+- **Per-app stacks add deploy time.** Installing a Lambda app takes a few
+  minutes. Declarative apps install instantly.
+- **Public catalog later.** The first catalog lives in this repo, and only
+  apps from it can be installed. A public catalog needs signing and review,
+  which is out of scope for now.
+
+## 5. Plan
+
+**Total: 12-16 focused days**, tests included.
+
+| Milestone | Exit criteria | Days |
+|---|---|---|
+| 14 Apps as packages | manifest schema and validation, app registry, catalog from the repo folder, built-in templates moved into declarative apps | 3-4 |
+| 15 Apps that act | channel and method contract, per-app Lambda stack, `slack-ask` and `github-route`, signed external endpoints | 4-5 |
+| 16 Apps that bring data | connector contract, `csv-url-connector` on a schedule into the normal ingest | 2-3 |
+| 17 The App Store page | browse, install, configure, enable per program, uninstall; MCP tools `list_apps` and `explain_app` | 3-4 |
+
+**Risks:**
+
+- **Scope grows with every app idea.** Only the four first-party apps are in
+  scope until milestone 17 ships.
+- **Secrets leak between apps.** Each app gets its own Secrets Manager prefix
+  and IAM condition, and a CDK test checks that no app role can read another
+  app's secrets.
+
+## 6. Open decisions
+
+1. **Option A?** Yes or no.
+2. **Slack auth:** an incoming webhook (simple, one channel) or a bot token
+   (direct messages and answers back). Proposal: bot token.
