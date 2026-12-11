@@ -6,6 +6,8 @@ import type { PkceDeps } from './auth/pkce';
 import { Layout } from './components/Layout';
 import type { AppConfig } from './config';
 import { ActionsPage } from './pages/ActionsPage';
+import { AppPage } from './pages/AppPage';
+import { AppsPage } from './pages/AppsPage';
 import { DatasetPage } from './pages/DatasetPage';
 import { DatasetsPage } from './pages/DatasetsPage';
 import { HomePage } from './pages/HomePage';
@@ -40,6 +42,8 @@ export function AppRoutes() {
         <Route path="/programs/:id/results" element={<ResultsPage />} />
         <Route path="/runs/:id" element={<RunPage />} />
         <Route path="/models" element={<ModelsPage />} />
+        <Route path="/apps" element={<AppsPage />} />
+        <Route path="/apps/:id" element={<AppPage />} />
         <Route path="/tokens" element={<TokensPage />} />
         <Route path="*" element={<HomePage />} />
       </Route>

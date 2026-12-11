@@ -10,6 +10,7 @@ beforeEach(() => server.use(...buildDemoHandlers(API)));
 async function draftCatalogFill() {
   renderApp('/programs/new');
   await userEvent.type(screen.getByLabelText('Dataset id'), 'online_retail');
+  await screen.findByRole('option', { name: 'catalog-fill' });
   await userEvent.selectOptions(screen.getByLabelText('Template'), 'catalog-fill');
   await userEvent.click(screen.getByRole('button', { name: 'Draft the program' }));
   return (await screen.findByLabelText('program.yaml')) as HTMLTextAreaElement;
