@@ -1,0 +1,124 @@
+package app
+
+import (
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/google/go-cmp/cmp"
+	"pgregory.net/rapid"
+)
+
+const templateSpec = "program: sample\ndataset: d\ngaps: gaps.sql\nsubject: id\nactions:\n  - kind: ask\n    who: owner\n    channel: webhook\n"
+
+func buildFiles() fstest.MapFS {
+	return fstest.MapFS{
+		"template/program.yaml": {Data: []byte(templateSpec)},
+		"template/gaps.sql":     {Data: []byte("select 1")},
+	}
+}
+
+func buildManifest() Manifest {
+	return Manifest{
+		App: "sample-app", Version: "1.0.0", Publisher: "ceap", Summary: "A sample.", Contract: 1,
+		Provides: Provides{Templates: []Template{{Name: "sample", Dir: "template"}}},
+	}
+}
+
+func TestValidateManifestAcceptsATemplateApp(t *testing.T) {
+	m := buildManifest()
+	if got := ValidateManifest(&m, buildFiles()); len(got) != 0 {
+		t.Fatalf("problems: %v", got)
+	}
+	if m.Runtime() != RuntimeDeclarative {
+		t.Fatalf("runtime %s", m.Runtime())
+	}
+}
+
+func TestValidateManifestRules(t *testing.T) {
+	cases := []struct {
+		name string
+		edit func(*Manifest)
+		path string
+	}{
+		{"bad id", func(m *Manifest) { m.App = "A" }, "app"},
+		{"bad version", func(m *Manifest) { m.Version = "1.0" }, "version"},
+		{"no publisher", func(m *Manifest) { m.Publisher = "" }, "publisher"},
+		{"empty summary", func(m *Manifest) { m.Summary = "" }, "summary"},
+		{"long summary", func(m *Manifest) { m.Summary = strings.Repeat("a", 201) }, "summary"},
+		{"contract", func(m *Manifest) { m.Contract = 2 }, "contract"},
+		{"nothing provided", func(m *Manifest) { m.Provides = Provides{} }, "provides"},
+		{"channel kind", func(m *Manifest) { m.Provides.Channels = []Channel{{Kind: "call", Name: "slack", Runtime: "lambda"}} }, "provides.channels[0].kind"},
+		{"channel name", func(m *Manifest) { m.Provides.Channels = []Channel{{Kind: "ask", Name: "S", Runtime: "lambda"}} }, "provides.channels[0].name"},
+		{"method runtime", func(m *Manifest) { m.Provides.Methods = []Channel{{Kind: "enrich", Name: "geo", Runtime: "inline"}} }, "provides.methods[0].runtime"},
+		{"template name", func(m *Manifest) { m.Provides.Templates[0].Name = "X" }, "provides.templates[0].name"},
+		{"template dir outside", func(m *Manifest) { m.Provides.Templates[0].Dir = "../x" }, "provides.templates[0].dir"},
+		{"template dir missing", func(m *Manifest) { m.Provides.Templates[0].Dir = "other" }, "provides.templates[0].dir"},
+		{"config key", func(m *Manifest) { m.Config = []ConfigKey{{Key: "Bad"}} }, "config[0].key"},
+		{"config duplicate", func(m *Manifest) { m.Config = []ConfigKey{{Key: "token"}, {Key: "token"}} }, "config[1].key"},
+		{"secrets scope", func(m *Manifest) { m.Permissions = []Permission{{Secrets: "all"}} }, "permissions[0].secrets"},
+		{"network host", func(m *Manifest) { m.Permissions = []Permission{{Network: []string{"http://x"}}} }, "permissions[0].network[0]"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := buildManifest()
+			tc.edit(&m)
+			problems := ValidateManifest(&m, buildFiles())
+			if len(problems) == 0 || problems[0].Path != tc.path {
+				t.Fatalf("want %s, got %v", tc.path, problems)
+			}
+		})
+	}
+}
+
+func TestValidateManifestRejectsBadTemplateFiles(t *testing.T) {
+	m := buildManifest()
+	bad := fstest.MapFS{"template/program.yaml": {Data: []byte("nope: [")}}
+	if len(ValidateManifest(&m, bad)) == 0 {
+		t.Fatal("want a problem for an unparsable template")
+	}
+	noGaps := fstest.MapFS{"template/program.yaml": {Data: []byte(templateSpec)}}
+	if len(ValidateManifest(&m, noGaps)) == 0 {
+		t.Fatal("want a problem for a missing gaps file")
+	}
+}
+
+func TestRuntimeOfACodeApp(t *testing.T) {
+	m := buildManifest()
+	m.Provides.Channels = []Channel{{Kind: "ask", Name: "slack", Runtime: RuntimeLambda}}
+	m.Permissions = []Permission{{Secrets: "own", Network: []string{"slack.com"}}}
+	if got := ValidateManifest(&m, buildFiles()); len(got) != 0 {
+		t.Fatalf("problems: %v", got)
+	}
+	if m.Runtime() != RuntimeLambda {
+		t.Fatalf("runtime %s", m.Runtime())
+	}
+}
+
+func TestParseManifestErrors(t *testing.T) {
+	for _, raw := range []string{"", "app: x\nunknown: 1\n", "app: [\n"} {
+		if _, problems := ParseManifest([]byte(raw)); len(problems) == 0 {
+			t.Fatalf("want a problem for %q", raw)
+		}
+	}
+}
+
+func TestManifestRoundTrip(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		m := buildManifest()
+		m.App = rapid.StringMatching(`[a-z][a-z0-9-]{2,20}`).Draw(t, "app")
+		m.Summary = rapid.StringMatching(`[A-Za-z ]{1,50}`).Draw(t, "summary")
+		m.Config = []ConfigKey{{Key: "token", Secret: rapid.Bool().Draw(t, "secret")}}
+		raw, err := MarshalManifest(&m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, problems := ParseManifest(raw)
+		if len(problems) != 0 {
+			t.Fatalf("problems: %v", problems)
+		}
+		if diff := cmp.Diff(m, got); diff != "" {
+			t.Fatal(diff)
+		}
+	})
+}

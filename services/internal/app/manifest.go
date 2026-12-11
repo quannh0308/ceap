@@ -1,0 +1,206 @@
+package app
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"path"
+	"regexp"
+	"slices"
+	"unicode/utf8"
+
+	"go.yaml.in/yaml/v4"
+
+	"github.com/quannh0308/ceap/services/internal/program"
+)
+
+const (
+	ManifestFile       = "app.yaml"
+	Contract           = 1
+	RuntimeDeclarative = "declarative"
+	RuntimeLambda      = "lambda"
+	RuntimeExternal    = "external"
+	maxSummary         = 200
+)
+
+var (
+	idPattern      = regexp.MustCompile(`^[a-z][a-z0-9-]{2,39}$`)
+	versionPattern = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`)
+	keyPattern     = regexp.MustCompile(`^[a-z][a-z0-9_]{1,39}$`)
+	hostPattern    = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
+	codeRuntimes   = []string{RuntimeLambda, RuntimeExternal}
+)
+
+type Manifest struct {
+	App         string       `yaml:"app"`
+	Version     string       `yaml:"version"`
+	Publisher   string       `yaml:"publisher"`
+	Summary     string       `yaml:"summary"`
+	Contract    int          `yaml:"contract"`
+	Provides    Provides     `yaml:"provides"`
+	Config      []ConfigKey  `yaml:"config,omitempty"`
+	Permissions []Permission `yaml:"permissions,omitempty"`
+}
+
+type Provides struct {
+	Templates  []Template  `yaml:"templates,omitempty"`
+	Channels   []Channel   `yaml:"channels,omitempty"`
+	Methods    []Channel   `yaml:"methods,omitempty"`
+	Connectors []Connector `yaml:"connectors,omitempty"`
+	Models     []Named     `yaml:"models,omitempty"`
+	Panels     []Named     `yaml:"panels,omitempty"`
+}
+
+type Template struct {
+	Name string `yaml:"name"`
+	Dir  string `yaml:"dir"`
+}
+
+type Channel struct {
+	Kind    string `yaml:"kind"`
+	Name    string `yaml:"name"`
+	Runtime string `yaml:"runtime"`
+	Handler string `yaml:"handler,omitempty"`
+}
+
+type Connector struct {
+	Name     string `yaml:"name"`
+	Schedule string `yaml:"schedule"`
+}
+
+type Named struct {
+	Name string `yaml:"name"`
+}
+
+type ConfigKey struct {
+	Key    string `yaml:"key"`
+	Secret bool   `yaml:"secret,omitempty"`
+}
+
+type Permission struct {
+	Secrets string   `yaml:"secrets,omitempty"`
+	Network []string `yaml:"network,omitempty"`
+}
+
+func (m *Manifest) Runtime() string {
+	for _, c := range slices.Concat(m.Provides.Channels, m.Provides.Methods) {
+		return c.Runtime
+	}
+	return RuntimeDeclarative
+}
+
+func (m *Manifest) TemplateNames() []string {
+	names := make([]string, 0, len(m.Provides.Templates))
+	for _, t := range m.Provides.Templates {
+		names = append(names, t.Name)
+	}
+	return names
+}
+
+func ParseManifest(raw []byte) (Manifest, []program.Problem) {
+	var m Manifest
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	dec.KnownFields(true)
+	err := dec.Decode(&m)
+	if errors.Is(err, io.EOF) {
+		return m, []program.Problem{{Path: ManifestFile, Message: "is empty"}}
+	}
+	if err != nil {
+		return m, []program.Problem{{Path: ManifestFile, Message: err.Error()}}
+	}
+	return m, nil
+}
+
+func MarshalManifest(m *Manifest) ([]byte, error) {
+	out, err := yaml.Marshal(m)
+	if err != nil {
+		return nil, fmt.Errorf("marshal manifest %s: %w", m.App, err)
+	}
+	return out, nil
+}
+
+type checker struct{ problems []program.Problem }
+
+func (c *checker) require(ok bool, at, message string) {
+	if !ok {
+		c.problems = append(c.problems, program.Problem{Path: at, Message: message})
+	}
+}
+
+func ValidateManifest(m *Manifest, files fs.FS) []program.Problem {
+	c := &checker{}
+	c.require(idPattern.MatchString(m.App), "app", "must match "+idPattern.String())
+	c.require(versionPattern.MatchString(m.Version), "version", "must be a semantic version such as 1.2.0")
+	c.require(m.Publisher != "", "publisher", "is required")
+	n := utf8.RuneCountInString(m.Summary)
+	c.require(n >= 1 && n <= maxSummary, "summary", fmt.Sprintf("must be 1-%d characters", maxSummary))
+	c.require(m.Contract == Contract, "contract", fmt.Sprintf("must be %d", Contract))
+	checkProvides(c, &m.Provides)
+	checkTemplates(c, m.Provides.Templates, files)
+	checkConfig(c, m.Config)
+	checkPermissions(c, m.Permissions)
+	return c.problems
+}
+
+func checkProvides(c *checker, p *Provides) {
+	total := len(p.Templates) + len(p.Channels) + len(p.Methods) + len(p.Connectors) + len(p.Models) + len(p.Panels)
+	c.require(total > 0, "provides", "must list at least one template, channel, method, connector, model or panel")
+	for i, ch := range slices.Concat(p.Channels, p.Methods) {
+		at := fmt.Sprintf("provides.channels[%d]", i)
+		if i >= len(p.Channels) {
+			at = fmt.Sprintf("provides.methods[%d]", i-len(p.Channels))
+		}
+		c.require(slices.Contains(program.ActionKinds, ch.Kind), at+".kind", "must be one of the action kinds")
+		c.require(idPattern.MatchString(ch.Name), at+".name", "must match "+idPattern.String())
+		c.require(slices.Contains(codeRuntimes, ch.Runtime), at+".runtime", "must be lambda or external")
+	}
+}
+
+func checkTemplates(c *checker, templates []Template, files fs.FS) {
+	for i, t := range templates {
+		at := fmt.Sprintf("provides.templates[%d]", i)
+		c.require(idPattern.MatchString(t.Name), at+".name", "must match "+idPattern.String())
+		if !fs.ValidPath(t.Dir) || t.Dir == "." {
+			c.require(false, at+".dir", "must be a folder inside the app")
+			continue
+		}
+		c.require(readTemplate(files, t.Dir) == nil, at+".dir", "must hold a valid program.yaml and its gaps SQL")
+	}
+}
+
+func readTemplate(files fs.FS, dir string) error {
+	raw, err := fs.ReadFile(files, path.Join(dir, program.SpecFile))
+	if err != nil {
+		return fmt.Errorf("read template %s: %w", dir, err)
+	}
+	b, problems := program.ParseBundle(raw, nil)
+	if len(problems) > 0 {
+		return fmt.Errorf("parse template %s: %s", dir, problems[0].Message)
+	}
+	if _, err := fs.Stat(files, path.Join(dir, b.Spec.Gaps)); err != nil {
+		return fmt.Errorf("read template %s gaps: %w", dir, err)
+	}
+	return nil
+}
+
+func checkConfig(c *checker, keys []ConfigKey) {
+	seen := map[string]bool{}
+	for i, k := range keys {
+		at := fmt.Sprintf("config[%d].key", i)
+		c.require(keyPattern.MatchString(k.Key), at, "must match "+keyPattern.String())
+		c.require(!seen[k.Key], at, "must be unique")
+		seen[k.Key] = true
+	}
+}
+
+func checkPermissions(c *checker, perms []Permission) {
+	for i, p := range perms {
+		at := fmt.Sprintf("permissions[%d]", i)
+		c.require(p.Secrets == "" || p.Secrets == "own", at+".secrets", "must be own")
+		for j, h := range p.Network {
+			c.require(hostPattern.MatchString(h), fmt.Sprintf("%s.network[%d]", at, j), "must be a host name")
+		}
+	}
+}
