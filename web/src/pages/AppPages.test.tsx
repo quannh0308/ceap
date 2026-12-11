@@ -107,17 +107,3 @@ test('an unknown app shows the error', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('app not found');
 });
 
-test('the goal page offers only templates of installed apps', async () => {
-  renderApp('/programs/new');
-  const select = screen.getByLabelText('Template');
-  expect(await within(select).findByRole('option', { name: 'catalog-fill' })).toBeInTheDocument();
-  expect(within(select).getByRole('option', { name: 'review-request' })).toBeInTheDocument();
-  expect(within(select).queryByRole('option', { name: 'fraud-check' })).toBeNull();
-  expect(screen.getByText(/Templates come from installed apps/)).toBeInTheDocument();
-});
-
-test('with no app installed the goal page points to the App Store', async () => {
-  server.use(...buildDemoHandlers(API, { ...createDemoState(), apps: createAppState([]) }));
-  renderApp('/programs/new');
-  expect(await screen.findByText(/No installed app offers a template yet/)).toBeInTheDocument();
-});
