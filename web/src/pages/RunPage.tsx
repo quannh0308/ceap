@@ -1,59 +1,121 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { useApi } from '../api/context';
-import type { ApiClient } from '../api/client';
+import { useApi, useAppConfig } from '../api/context';
+import { readSpec, useProgram, useRun, type Run } from '../api/queries';
 import { describeError, readData } from '../api/result';
-import { PreviewTotals } from './PreviewPage';
+import type { components } from '../api/schema';
+import { count, money } from '../lib/format';
+import { buildActedSegments, buildEligibleSegments, countNotEligible, goalTitle } from '../lib/sentences';
+import { label, readableName } from '../lib/words';
+import { Button } from '../ui/Button';
+import { Funnel } from '../ui/Charts';
+import { Chip, StatusChip } from '../ui/Chip';
+import { DataTable, type Column } from '../ui/DataTable';
+import { Icon } from '../ui/Icon';
+import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
+import { useSnackbar } from '../ui/Snackbar';
+import { IdText, RelativeTime } from '../ui/Text';
+
+type Preview = components['schemas']['Preview'];
+type SampleGap = Preview['sample'][number];
 
 class ForbiddenError extends Error {}
 
-async function decideRun(api: ApiClient, id: string, decision: 'approve' | 'reject') {
+export function buildStats(run: Run, preview: Preview) {
+  const acted = Object.entries(preview.proposed).reduce((n, [k, v]) => (k === 'none' ? n : n + v), 0);
+  return [
+    { label: 'Missing values found', value: count(preview.gapsFound), caption: `In ${count(preview.datasetRows)} rows of data.` },
+    { label: 'Could act on', value: count(preview.eligibleGaps), caption: `${count(countNotEligible(preview))} were left out by the program's rules.` },
+    { label: run.mode === 'live' ? 'Acted on' : 'Would act on', value: count(acted), caption: 'Records that got an action.' },
+    { label: 'Cost', value: money(preview.cost.usd), caption: 'Estimated cloud cost of this run.' },
+  ];
+}
+
+function ActionChip({ gap }: { gap: SampleGap }) {
+  if (!gap.eligible) return <Chip>Left out by a rule</Chip>;
+  if (!gap.proposed || gap.proposed === 'none') return <Chip tone="warning">{label('none')}</Chip>;
+  return <Chip tone="primary">{label(gap.proposed)}</Chip>;
+}
+
+const SAMPLE_COLUMNS: Column<SampleGap>[] = [
+  { key: 'record', header: 'Record', render: (g) => (g.subject.length > 12 ? <IdText id={g.subject} what="record key" /> : g.subject) },
+  { key: 'missing', header: 'What was missing', render: (g) => g.field.replace(/_/g, ' ') },
+  { key: 'action', header: 'Action', render: (g) => <ActionChip gap={g} /> },
+];
+
+async function decideRun(api: ReturnType<typeof useApi>, id: string, decision: 'approve' | 'reject') {
   const result = await api.POST('/runs/{id}/approve', { params: { path: { id } }, body: { decision } });
   if (result.response.status === 403) throw new ForbiddenError(describeError(result));
   return readData(result);
 }
 
-function Decision({ runId }: { runId: string }) {
+function ApproveBar({ runId }: { runId: string }) {
   const api = useApi();
   const client = useQueryClient();
-  const [forbidden, setForbidden] = useState<string | null>(null);
+  const snack = useSnackbar();
   const decide = useMutation({
     mutationFn: (decision: 'approve' | 'reject') => decideRun(api, runId, decision),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['run', runId] }),
-    onError: (err) => err instanceof ForbiddenError && setForbidden(err.message),
+    onSuccess: (r) => { snack(r.status === 'rejected' ? 'Run rejected. Nothing was sent.' : 'Run approved. CEAP is acting now.'); void client.invalidateQueries({ queryKey: ['run', runId] }); },
   });
-  const disabled = forbidden !== null || decide.isPending;
+  const forbidden = decide.error instanceof ForbiddenError;
   return (
-    <div className="toolbar">
-      <button disabled={disabled} onClick={() => decide.mutate('approve')}>Approve</button>
-      <button className="secondary" disabled={disabled} onClick={() => decide.mutate('reject')}>Reject</button>
-      {forbidden && <p role="alert">You cannot approve this run: {forbidden}</p>}
-      {decide.isError && !forbidden && <p role="alert">{decide.error.message}</p>}
-      {decide.data && <p role="status">Run is now {decide.data.status}</p>}
+    <div className="approve-bar" role="region" aria-label="Approval">
+      <p>This is the first real run of the program. Nothing is sent until an approver says yes.</p>
+      <div className="toolbar">
+        <Button variant="outlined" disabled={forbidden || decide.isPending} onClick={() => decide.mutate('reject')}>Reject</Button>
+        <Button disabled={forbidden || decide.isPending} onClick={() => decide.mutate('approve')}>Approve</Button>
+      </div>
+      {forbidden && <Banner tone="warning" icon="person">Only the approvers named on this program can approve it. Ask one of them.</Banner>}
+      {decide.isError && !forbidden && <ErrorState error={decide.error} />}
+    </div>
+  );
+}
+
+function RunBody({ run, preview }: { run: Run; preview: Preview }) {
+  const kinds = Object.entries(preview.proposed).filter(([k, v]) => k !== 'none' && v > 0);
+  return (
+    <>
+      {run.mode === 'dry_run' && <Banner tone="info" icon="info">Nothing was changed. This practice run only counts what a real run would do.</Banner>}
+      <ul aria-label="Key numbers" className="stat-tiles">
+        {buildStats(run, preview).map((s) => (
+          <li key={s.label} className="stat-tile"><span className="stat-label">{s.label}</span><span className="stat-value">{s.value}</span><span className="stat-caption">{s.caption}</span></li>
+        ))}
+      </ul>
+      <Card title="Where the records went">
+        <Funnel label="Records CEAP could act on" segments={buildEligibleSegments(preview)} />
+        {run.counts && <Funnel label="What happened to them" segments={buildActedSegments(preview, run.counts)} />}
+      </Card>
+      <Card title="What it did">
+        <ul className="chip-row">{kinds.map(([k, v]) => <li key={k}><Chip tone="primary">{label(k)}: {count(v)}</Chip></li>)}</ul>
+      </Card>
+      <Card title="Example records">
+        <DataTable caption="Example records" columns={SAMPLE_COLUMNS} rows={preview.sample} rowKey={(g) => g.gapId} empty="This run has no example records." />
+      </Card>
+    </>
+  );
+}
+
+function RunView({ run }: { run: Run }) {
+  const program = useProgram(run.programId);
+  const title = program.data ? goalTitle(readSpec(program.data.specYaml)) : readableName(run.programId);
+  return (
+    <div className="page">
+      <Link to={`/programs/${run.programId}?tab=runs`} className="back-link"><Icon name="back" size={18} /> {readableName(run.programId)}</Link>
+      <PageHeader title={<>{title}: {label(run.mode)}, <RelativeTime iso={run.startedAt} /></>}>
+        <div className="chip-row"><StatusChip status={run.status} /><span className="muted">Run <IdText id={run.runId} what="run id" /></span></div>
+      </PageHeader>
+      {run.status === 'running' && <Skeleton label="The run is working" />}
+      {run.error && <ErrorState error={new Error(run.error.message)} />}
+      {run.preview && <RunBody run={run} preview={run.preview} />}
+      {run.status === 'awaiting_approval' && <ApproveBar runId={run.runId} />}
     </div>
   );
 }
 
 export function RunPage() {
   const { id = '' } = useParams();
-  const api = useApi();
-  const run = useQuery({ queryKey: ['run', id], queryFn: async () => readData(await api.GET('/runs/{id}', { params: { path: { id } } })) });
-  const r = run.data;
-  return (
-    <section>
-      <h1>Stage 7: Approve run {id}</h1>
-      {run.isError && <p role="alert">{run.error.message}</p>}
-      {r && (
-        <>
-          <p className="card">
-            {r.programId} version {r.programVersion}, {r.mode}: <strong className={`pill pill-${r.status}`}>{r.status}</strong>
-          </p>
-          {r.preview && <PreviewTotals preview={r.preview} />}
-          {r.status === 'awaiting_approval' && <Decision runId={id} />}
-          <Link className="button secondary" to={`/programs/${r.programId}/results`}>Results</Link>
-        </>
-      )}
-    </section>
-  );
+  const run = useRun(id, useAppConfig().pollMs ?? 5000);
+  if (run.isPending) return <div className="page"><Skeleton /></div>;
+  if (run.isError) return <div className="page"><ErrorState error={run.error} onRetry={() => void run.refetch()} /></div>;
+  return <RunView run={run.data} />;
 }

@@ -18,7 +18,7 @@ interface DataTableProps<T> {
 export function DataTable<T>({ caption, columns, rows, rowKey, empty = 'Nothing to show yet.' }: DataTableProps<T>) {
   const [head, ...rest] = columns;
   return (
-    <div className="table-wrap" tabIndex={0} role="region" aria-label={caption}>
+    <div className="table-wrap" tabIndex={0} role="region" aria-label={`${caption} table`}>
       <table className="data-table">
         <caption className="visually-hidden">{caption}</caption>
         <thead>

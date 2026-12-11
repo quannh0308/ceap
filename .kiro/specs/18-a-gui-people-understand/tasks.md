@@ -49,7 +49,7 @@ keeps `make check` green.
   - [x] 6.5 Programs list as cards with goal first
   - _Requirements: 3.1-3.7_
 
-- [ ] 7. Run page with the funnel and example records
+- [x] 7. Run page with the funnel and example records
   - _Requirements: 5.1-5.4_
 
 - [ ] 8. New program flow
