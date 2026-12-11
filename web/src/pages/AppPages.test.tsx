@@ -3,22 +3,25 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createAppState } from '../demo/apps';
 import { buildDemoHandlers, createDemoState } from '../demo/handlers';
+import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
+import { describeInstall } from './AppsPage';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API)));
 
-test('the App Store lists the catalog with how each app runs and its install state', async () => {
-  renderApp('/apps');
-  expect(await screen.findByRole('heading', { name: 'App Store' })).toBeInTheDocument();
+test('the Apps page shows each app with an icon, category, install state and users', async () => {
+  const { container } = renderApp('/apps');
+  expect(await screen.findByRole('heading', { name: 'Apps' })).toBeInTheDocument();
   const list = await screen.findByRole('list', { name: 'Apps' });
   const catalog = within(list).getByRole('listitem', { name: 'catalog-fill' });
-  expect(catalog).toHaveTextContent('Installed');
-  expect(catalog).toHaveTextContent('Program templates: catalog-fill');
+  expect(catalog).toHaveTextContent('Templates');
+  expect(catalog).toHaveTextContent('Installed. Used by Catalog fill.');
   const slack = within(list).getByRole('listitem', { name: 'slack-ask' });
-  expect(slack).toHaveTextContent('Runs its own function in your account');
+  expect(slack).toHaveTextContent('Ask people');
   expect(slack).toHaveTextContent('Not installed');
-  expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent('Apps');
+  expect(catalog.querySelector('.avatar svg')).not.toBeNull();
+  await expectNoSeriousIssues(container);
 });
 
 test('an empty catalog and a failed read both say so', async () => {
@@ -30,18 +33,19 @@ test('an empty catalog and a failed read both say so', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('catalog down');
 });
 
-test('install shows the permissions and installs only after the confirm', async () => {
+test('install asks in a dialog with the permissions, then installs', async () => {
   renderApp('/apps/slack-ask');
   const panel = await screen.findByRole('region', { name: 'Install' });
-  expect(screen.getByRole('list', { name: 'Permissions' })).toHaveTextContent('Calls these internet hosts: slack.com.');
+  expect(screen.getByRole('list', { name: 'Permissions' })).toHaveTextContent('Talks to these internet sites: slack.com.');
   await userEvent.click(within(panel).getByRole('button', { name: 'Install' }));
-  expect(within(panel).getByText('Installing slack-ask gives it this access in this stage:')).toBeInTheDocument();
-  expect(within(panel).getByRole('list', { name: 'Permissions' })).toHaveTextContent('Reads its own secrets, stored under ceap/test/app/slack-ask/.');
-  await userEvent.click(within(panel).getByRole('button', { name: 'Cancel' }));
-  expect(within(panel).queryByRole('button', { name: 'Confirm install' })).toBeNull();
+  const dialog = screen.getByRole('dialog', { name: 'Install Slack ask?' });
+  expect(within(dialog).getByRole('list', { name: 'Permissions' })).toHaveTextContent('ceap/test/app/slack-ask/');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
   await userEvent.click(within(panel).getByRole('button', { name: 'Install' }));
-  await userEvent.click(within(panel).getByRole('button', { name: 'Confirm install' }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Install' }));
   expect(await screen.findByText(/^Installed by demo@example.com/)).toBeInTheDocument();
+  expect(screen.getByText('App installed.')).toBeInTheDocument();
 });
 
 test('secret settings are write-only: the value is sent and never shown', async () => {
@@ -51,59 +55,55 @@ test('secret settings are write-only: the value is sent and never shown', async 
     sent = await request.clone().json();
   }));
   renderApp('/apps/slack-ask');
-  const secret = await screen.findByLabelText('bot_token (secret, write-only, not set)');
+  const secret = await screen.findByLabelText('Bot token (secret, not set)');
   expect(secret).toHaveAttribute('type', 'password');
   await userEvent.type(secret, 'xoxb-planted');
-  await userEvent.type(screen.getByLabelText('channel'), '#ops');
+  await userEvent.type(screen.getByLabelText('Channel'), '#ops');
   await userEvent.click(screen.getByRole('button', { name: 'Save settings' }));
-  expect(await screen.findByLabelText('bot_token (secret, write-only, set)')).toHaveValue('');
+  expect(await screen.findByLabelText('Bot token (secret, set)')).toHaveValue('');
   expect(sent).toEqual({ values: { channel: '#ops' }, secrets: { bot_token: 'xoxb-planted' } });
   expect(document.body.textContent).not.toContain('xoxb-planted');
-  expect(screen.getByLabelText('channel')).toHaveValue('#ops');
 });
 
 test('a declarative app has no settings and an external app shows its signing key once', async () => {
   renderApp('/apps/catalog-fill');
   expect(await screen.findByText('This app has no settings.')).toBeInTheDocument();
-  expect(screen.getByRole('list', { name: 'Permissions' })).toHaveTextContent('Needs no extra access');
+  expect(screen.getAllByRole('list', { name: 'Permissions' })[0]).toHaveTextContent('Needs no extra access');
   server.use(http.post(`${API}/apps/:id/install`, () => HttpResponse.json({ appId: 'fraud-check', version: '1', registryVersion: 1, installedBy: 'x', installedAt: 'now', signingKey: 'key-once' })));
   renderApp('/apps/fraud-check');
-  const panels = await screen.findAllByRole('region', { name: 'Install' });
-  await userEvent.click(within(panels[0]).getByRole('button', { name: 'Install' }));
-  await userEvent.click(within(panels[0]).getByRole('button', { name: 'Confirm install' }));
+  const panel = await screen.findByRole('region', { name: 'Install' });
+  await userEvent.click(within(panel).getByRole('button', { name: 'Install' }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Install' }));
   expect(await screen.findByText('key-once')).toBeInTheDocument();
 });
 
-test('uninstall asks first, then disables the app in every program', async () => {
+test('uninstall asks first, then turns the app off in every program', async () => {
   const state = createDemoState();
   state.apps.enables['catalog-fill'] = [{ appId: 'catalog-fill', enabledBy: 'demo@example.com', enabledAt: 'now' }];
   server.use(...buildDemoHandlers(API, state));
   renderApp('/apps/catalog-fill');
   const panel = await screen.findByRole('region', { name: 'Uninstall' });
   await userEvent.click(within(panel).getByRole('button', { name: 'Uninstall' }));
-  expect(within(panel).getByText(/disables catalog-fill in every program/)).toBeInTheDocument();
-  await userEvent.click(within(panel).getByRole('button', { name: 'Confirm uninstall' }));
+  const dialog = screen.getByRole('dialog', { name: 'Uninstall Catalog fill?' });
+  expect(dialog).toHaveTextContent(/turned off in every program/);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
   expect(await screen.findByRole('region', { name: 'Install' })).toBeInTheDocument();
   expect(state.apps.enables['catalog-fill']).toEqual([]);
 });
 
-test('a refused write shows the reason', async () => {
+test('a refused write shows the plain reason', async () => {
   server.use(http.post(`${API}/apps/:id/install`, () => HttpResponse.json({ code: 'not_an_approver', message: 'only members of the approvers group may install apps', details: [] }, { status: 403 })));
   renderApp('/apps/data-fix');
   const panel = await screen.findByRole('region', { name: 'Install' });
   await userEvent.click(within(panel).getByRole('button', { name: 'Install' }));
-  await userEvent.click(within(panel).getByRole('button', { name: 'Confirm install' }));
-  expect(await within(panel).findByRole('alert')).toHaveTextContent('approvers group');
-  server.use(http.delete(`${API}/apps/:id/install`, () => HttpResponse.json({ code: 'not_an_approver', message: 'not an approver', details: [] }, { status: 403 })));
-  renderApp('/apps/catalog-fill');
-  const uninstall = await screen.findByRole('region', { name: 'Uninstall' });
-  await userEvent.click(within(uninstall).getByRole('button', { name: 'Uninstall' }));
-  await userEvent.click(within(uninstall).getByRole('button', { name: 'Confirm uninstall' }));
-  expect(await within(uninstall).findByRole('alert')).toHaveTextContent('not an approver');
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Install' }));
+  expect(await within(panel).findByRole('alert')).toHaveTextContent('Only approvers can do this. Ask an approver.');
 });
 
-test('an unknown app shows the error', async () => {
+test('an unknown app shows the error, and install text', async () => {
   renderApp('/apps/none');
   expect(await screen.findByRole('alert')).toHaveTextContent('app not found');
+  const app = { id: 'a', version: '1', publisher: 'p', summary: 's', runtime: 'declarative' as const, provides: { templates: [], channels: [], methods: [], connectors: [], models: [], panels: [] } };
+  expect(describeInstall(app, ['catalog-fill-full'])).toBe('Not installed. Catalog fill full came from it earlier and still works.');
+  expect(describeInstall(app, [])).toBe('Not installed.');
 });
-

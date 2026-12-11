@@ -64,7 +64,7 @@ keeps `make check` green.
   - [x] 9.2 Upload with formats, size and what happens next
   - _Requirements: 6.1-6.5_
 
-- [ ] 10. Apps pages in M3 with icons and categories
+- [x] 10. Apps pages in M3 with icons and categories
   - _Requirements: 7.1_
 
 - [ ] 11. Checkpoint: make check green

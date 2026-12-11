@@ -1,12 +1,13 @@
 import type { components } from '../api/schema';
+import { readableName } from './words';
 
 type AppPermission = components['schemas']['AppPermission'];
 type AppProvides = components['schemas']['AppProvides'];
 type AppSummary = components['schemas']['AppSummary'];
 
 export function describePermission(p: AppPermission, appId: string, stage: string): string {
-  if (p.secrets === 'own') return `Reads its own secrets, stored under ceap/${stage}/app/${appId}/.`;
-  if (p.network && p.network.length > 0) return `Calls these internet hosts: ${p.network.join(', ')}.`;
+  if (p.secrets === 'own') return `Keeps its own secrets, such as a token, in your secret store (ceap/${stage}/app/${appId}/).`;
+  if (p.network && p.network.length > 0) return `Talks to these internet sites: ${p.network.join(', ')}.`;
   return 'Needs no extra access.';
 }
 
@@ -15,23 +16,31 @@ export function describePermissions(list: AppPermission[], appId: string, stage:
   return list.map((p) => describePermission(p, appId, stage));
 }
 
-const PROVIDE_LABELS: [keyof AppProvides, string][] = [
-  ['templates', 'Program templates'],
-  ['channels', 'Ask or send channels'],
-  ['methods', 'Methods'],
-  ['connectors', 'Data connectors'],
-  ['models', 'Models'],
-  ['panels', 'Panels'],
+const PROVIDE_LABELS: [keyof AppProvides, string, string][] = [
+  ['templates', 'Ready-made programs', 'Templates'],
+  ['channels', 'Ways to ask people', 'Ask people'],
+  ['methods', 'Actions', 'Actions'],
+  ['connectors', 'Data connectors', 'Data connector'],
+  ['models', 'Models', 'Models'],
+  ['panels', 'Panels', 'Panels'],
 ];
 
+function readPart(name: string): string {
+  return readableName(name.includes('/') ? name.split('/')[1] : name);
+}
+
 export function describeProvides(p: AppProvides): string[] {
-  return PROVIDE_LABELS.filter(([key]) => p[key].length > 0).map(([key, label]) => `${label}: ${p[key].join(', ')}`);
+  return PROVIDE_LABELS.filter(([key]) => p[key].length > 0).map(([key, text]) => `${text}: ${p[key].map(readPart).join(', ')}`);
+}
+
+export function listCategories(p: AppProvides): string[] {
+  return PROVIDE_LABELS.filter(([key]) => p[key].length > 0).map(([, , category]) => category);
 }
 
 const RUNTIME_LABELS: Record<AppSummary['runtime'], string> = {
-  declarative: 'No code (templates only)',
-  lambda: 'Runs its own function in your account',
-  external: 'Calls a service outside your account',
+  declarative: 'No code of its own',
+  lambda: 'Runs its own small function in your cloud account',
+  external: 'Calls a service outside your cloud account',
 };
 
 export function describeRuntime(runtime: AppSummary['runtime']): string {
@@ -40,4 +49,8 @@ export function describeRuntime(runtime: AppSummary['runtime']): string {
 
 export function listInstalledTemplates(apps: AppSummary[]): string[] {
   return apps.filter((a) => a.installed).flatMap((a) => a.provides.templates);
+}
+
+export function findTemplateUsers(templates: string[], programIds: string[]): string[] {
+  return programIds.filter((id) => templates.some((t) => id === t || id.startsWith(`${t}-`)));
 }
