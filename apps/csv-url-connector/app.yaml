@@ -1,0 +1,17 @@
+app: csv-url-connector
+version: 1.0.0
+publisher: ceap
+summary: Pull a CSV file from an https URL every day into a dataset, through the normal ingest.
+contract: 1
+provides:
+  connectors:
+    - name: daily
+      schedule: rate(1 day)
+      runtime: lambda
+      handler: handler.zip
+config:
+  - key: url
+    required: true
+permissions:
+  - secrets: own
+  - network: [raw.githubusercontent.com]
