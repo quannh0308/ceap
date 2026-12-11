@@ -35,3 +35,12 @@ test.each([
 ])('buildStageLink(%i, %s) is %s', (stage, path, link) => {
   expect(buildStageLink(stage, path)).toBe(link);
 });
+
+test.each([
+  ['/', 'online_retail', '/datasets/online_retail'],
+  ['/datasets/olist_orders', 'online_retail', '/datasets/olist_orders'],
+  ['/datasets/new', 'online_retail', '/datasets/online_retail'],
+  ['/datasets/new', undefined, '/datasets'],
+])('stage 3 from %s with newest %s links to %s', (path, newest, link) => {
+  expect(buildStageLink(3, path, newest)).toBe(link);
+});

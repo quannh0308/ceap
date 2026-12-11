@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
 import { DataTable } from '../components/DataTable';
+import { SchemaProposal } from './SchemaProposal';
 import { buildProfileRows, draftFromSchema, toggleName, type ColumnProfile, type Dataset, type SchemaDraft } from './schemaForm';
 
 function ColumnRow({ column, draft, onChange }: { column: string; draft: SchemaDraft; onChange: (d: SchemaDraft) => void }) {
@@ -65,6 +66,7 @@ function DatasetSummary({ dataset: d, columns }: { dataset: Dataset; columns?: C
         Version {d.version}: {d.status}, {d.rowCount} rows, schema {d.schema.status}
       </p>
       {d.status !== 'READY' && <p>The profile shows when the dataset is READY.</p>}
+      {d.status === 'READY' && <SchemaProposal schema={d.schema} />}
       {columns && <ColumnForm id={d.id} version={d.version} columns={columns} initial={draftFromSchema(d.schema)} />}
     </>
   );

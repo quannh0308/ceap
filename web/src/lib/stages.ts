@@ -24,10 +24,20 @@ function readProgramId(path: string): string | null {
 
 const PROGRAM_PAGES: Record<number, string> = { 5: 'preview', 6: 'actions', 7: 'results', 8: 'results' };
 
-export function buildStageLink(stage: number, path: string): string {
+function readDatasetId(path: string): string | null {
+  const match = /^\/datasets\/([^/]+)$/.exec(path);
+  return match && match[1] !== 'new' ? match[1] : null;
+}
+
+function buildDatasetLink(path: string, newestDataset?: string): string {
+  const id = readDatasetId(path) ?? newestDataset;
+  return id ? `/datasets/${id}` : '/datasets';
+}
+
+export function buildStageLink(stage: number, path: string, newestDataset?: string): string {
   if (stage === 1) return '/';
   if (stage === 2) return '/datasets/new';
-  if (stage === 3) return '/datasets';
+  if (stage === 3) return buildDatasetLink(path, newestDataset);
   const programId = readProgramId(path);
   if (stage === 4 || programId === null) return '/programs';
   return `/programs/${programId}/${PROGRAM_PAGES[stage]}`;

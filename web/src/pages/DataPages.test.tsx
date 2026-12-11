@@ -84,6 +84,28 @@ test('shows the profile, the proposed key, time and PII columns', async () => {
   expect(screen.getByLabelText('StockCode is key')).toBeChecked();
   expect(screen.getByLabelText('InvoiceDate is time')).toBeChecked();
   expect(screen.getByLabelText('Customer ID is PII')).toBeChecked();
+  expect(screen.getByRole('heading', { name: 'Stage 3: Confirm meaning of online_retail' })).toBeInTheDocument();
+  const proposal = screen.getByRole('region', { name: 'Proposal' });
+  expect(proposal).toHaveTextContent('The language model proposed these roles from the column profile and 20 masked sample rows.');
+  expect(proposal).toHaveTextContent('KeyStockCode');
+  expect(within(proposal).getByRole('list', { name: 'Column notes' })).toHaveTextContent('Description: product name');
+});
+
+test('a rules proposal says the language model gave no answer and lists its reasons', async () => {
+  server.use(http.get(`${API}/datasets/:id`, () => HttpResponse.json({
+    id: 'x', version: 1, status: 'READY', rowCount: 3, schema: { status: 'NEEDS_INPUT', source: 'rules', entityKey: [], suggestedKey: ['a'], timeColumn: null, piiColumns: [], meanings: {}, reasons: ['no column is a key candidate; confirm a key'] },
+  })));
+  renderApp('/datasets/x');
+  const proposal = await screen.findByRole('region', { name: 'Proposal' });
+  expect(proposal).toHaveTextContent('the language model gave no answer');
+  expect(within(proposal).getByRole('list', { name: 'Reasons' })).toHaveTextContent('no column is a key candidate');
+});
+
+test('the stepper opens the confirm page of the newest dataset', async () => {
+  renderApp('/datasets');
+  const stages = screen.getByRole('navigation', { name: 'Onboarding stages' });
+  await waitFor(() => expect(within(stages).getByRole('link', { name: /Confirm meaning/ })).toHaveAttribute('href', '/datasets/olist_orders'));
+  expect(screen.getByRole('heading', { name: 'Stage 2: Connect data' })).toBeInTheDocument();
 });
 
 test('saves the column table with PATCH and shows CONFIRMED', async () => {
@@ -93,7 +115,8 @@ test('saves the column table with PATCH and shows CONFIRMED', async () => {
     return HttpResponse.json({ status: 'CONFIRMED' });
   }));
   renderApp('/datasets/online_retail');
-  await userEvent.type(await screen.findByLabelText('Description meaning'), 'product text');
+  await userEvent.clear(await screen.findByLabelText('Description meaning'));
+  await userEvent.type(screen.getByLabelText('Description meaning'), 'product text');
   await userEvent.click(screen.getByLabelText('Invoice is key'));
   await userEvent.click(screen.getByLabelText('StockCode is key'));
   await userEvent.click(screen.getByRole('button', { name: 'Save the column table' }));

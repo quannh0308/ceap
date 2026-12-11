@@ -39,7 +39,7 @@ export const demoColumns: Record<string, ColumnProfile[]> = {
   ],
 };
 
-function buildDataset(id: string, key: string, time: string, pii: string): Dataset {
+function buildDataset(id: string, key: string, time: string, pii: string, meanings: Record<string, string>): Dataset {
   return {
     id,
     version: 1,
@@ -50,11 +50,11 @@ function buildDataset(id: string, key: string, time: string, pii: string): Datas
     reason: null,
     schema: {
       status: 'PROPOSED',
-      source: 'rules',
-      entityKey: [],
+      source: 'llm',
+      entityKey: [key],
       timeColumn: time,
       piiColumns: [pii],
-      meanings: {},
+      meanings,
       reasons: [],
       suggestedKey: [key],
       confirmedBy: null,
@@ -65,7 +65,7 @@ function buildDataset(id: string, key: string, time: string, pii: string): Datas
 
 export function buildDemoDatasets(): Record<string, Dataset> {
   return {
-    online_retail: buildDataset('online_retail', 'StockCode', 'InvoiceDate', 'Customer ID'),
-    olist_orders: buildDataset('olist_orders', 'order_id', 'order_purchase_timestamp', 'customer_id'),
+    online_retail: buildDataset('online_retail', 'StockCode', 'InvoiceDate', 'Customer ID', { StockCode: 'product code', Description: 'product name' }),
+    olist_orders: buildDataset('olist_orders', 'order_id', 'order_purchase_timestamp', 'customer_id', { review_score: 'stars from 1 to 5' }),
   };
 }
