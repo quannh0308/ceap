@@ -1,0 +1,68 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { buildDemoHandlers, createDemoState, type DemoState } from '../demo/handlers';
+import { seedDemoRuns } from '../demo/runs';
+import { expectNoSeriousIssues } from '../test/a11y';
+import { API, renderApp, server, useMockServer } from '../test/render';
+
+useMockServer();
+
+let state: DemoState;
+beforeEach(() => {
+  state = seedDemoRuns(createDemoState());
+  server.use(...buildDemoHandlers(API, state));
+});
+
+test('a finished real run is titled with its goal and its funnel adds up', async () => {
+  const { container } = renderApp('/runs/r-seed-2');
+  expect(await screen.findByRole('heading', { name: /Every stock code should have a correct description: Real run, 2 days ago/ })).toBeInTheDocument();
+  expect(screen.getByText('Finished')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Approval' })).not.toBeInTheDocument();
+  const stats = screen.getByRole('list', { name: 'Key numbers' });
+  expect(within(stats).getByText('412')).toBeInTheDocument();
+  expect(within(stats).getByText(/61 were left out/)).toBeInTheDocument();
+  expect(screen.getByText(/290 CEAP acts, 28 No action fits, 33 Control group, 351 in all/)).toBeInTheDocument();
+  expect(screen.getByText(/270 Done, 20 Over today\u2019s budget, 290 in all/)).toBeInTheDocument();
+  const examples = screen.getByRole('region', { name: 'Example records' });
+  expect(within(examples).getByText('Left out by a rule')).toBeInTheDocument();
+  expect(within(examples).getAllByText('Auto-fill').length).toBeGreaterThan(0);
+  await expectNoSeriousIssues(container);
+});
+
+test('a practice run says nothing was changed', async () => {
+  renderApp('/runs/r-seed-1');
+  expect(await screen.findByText(/Nothing was changed/)).toBeInTheDocument();
+  expect(screen.getByText('Would act on')).toBeInTheDocument();
+});
+
+test('a run waiting for approval shows the approve bar', async () => {
+  renderApp('/programs/catalog-fill?tab=runs');
+  await userEvent.click(await screen.findByRole('button', { name: 'Start a real run' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Start the real run' }));
+  const bar = await screen.findByRole('region', { name: 'Approval' });
+  await userEvent.click(within(bar).getByRole('button', { name: 'Approve' }));
+  expect(await screen.findByText('Run approved. CEAP is acting now.')).toBeInTheDocument();
+  expect(await screen.findByText('Finished')).toBeInTheDocument();
+});
+
+test('reject and a non-approver', async () => {
+  state.runs['r-x'] = { ...state.runs['r-seed-2'], runId: 'r-x', status: 'awaiting_approval' };
+  renderApp('/runs/r-x');
+  await userEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+  expect(await screen.findByText('Run rejected. Nothing was sent.')).toBeInTheDocument();
+  state.runs['r-y'] = { ...state.runs['r-seed-2'], runId: 'r-y', status: 'awaiting_approval' };
+  server.use(http.post(`${API}/runs/r-y/approve`, () => HttpResponse.json({ code: 'not_an_approver', message: 'not an approver', details: [] }, { status: 403 })));
+  renderApp('/runs/r-y');
+  await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+  expect(await screen.findByText(/Only the approvers named on this program/)).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: 'Approve' }).at(-1)).toBeDisabled();
+});
+
+test('a failed or missing run explains itself', async () => {
+  state.runs['r-f'] = { ...state.runs['r-seed-2'], runId: 'r-f', status: 'failed', preview: null, error: { code: 'too_many_gaps', message: 'the gap query found too many gaps' } };
+  renderApp('/runs/r-f');
+  expect(await screen.findByText(/the gap query found too many gaps/)).toBeInTheDocument();
+  renderApp('/runs/nope');
+  expect(await screen.findByText(/run not found/)).toBeInTheDocument();
+});

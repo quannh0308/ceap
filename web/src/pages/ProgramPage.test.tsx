@@ -51,7 +51,7 @@ test('a program with no real run says when results come', async () => {
 test('the runs tab lists runs and asks before a real run', async () => {
   renderApp('/programs/review-request?tab=runs');
   expect(await screen.findByRole('tab', { name: 'Model' })).toBeInTheDocument();
-  const table = await screen.findByRole('region', { name: 'Run list' });
+  const table = await screen.findByRole('region', { name: 'Runs table' });
   expect(await within(table).findByText('351 could act, 290 acted on')).toBeInTheDocument();
   expect(within(table).getByRole('link', { name: 'Real run' })).toHaveAttribute('href', '/runs/r-seed-3');
   await userEvent.click(screen.getByRole('button', { name: 'Start a real run' }));

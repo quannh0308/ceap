@@ -81,7 +81,7 @@ export function ProgramRuns({ id, runs, title }: { id: string; runs: RunSummary[
     <Card title="Runs" actions={actions}>
       <p className="muted">A practice run shows what CEAP would do and changes nothing. A real run acts on your records.</p>
       {practice.isError && <ErrorState error={practice.error} />}
-      <DataTable caption="Run list" columns={columns} rows={sorted} rowKey={(r) => r.runId} empty="No run yet. Start with a practice run." />
+      <DataTable caption="Runs" columns={columns} rows={sorted} rowKey={(r) => r.runId} empty="No run yet. Start with a practice run." />
     </Card>
   );
 }

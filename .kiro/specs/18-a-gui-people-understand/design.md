@@ -116,6 +116,10 @@ stay. A funnel, then "What it did" with a chip per action kind, then
 "Example records" as a table: record key (shortened, copy), what was
 missing, action chip, value filled or question asked. An approve bar
 appears at the bottom only when the status is `awaiting_approval`.
+Today the run data (`Preview.sample`) holds the record key, the field and
+the chosen action, not the filled value or the question text, so the table
+shows those three; a record left out by a rule and a record where no action
+fits get different chips.
 
 ### Data and dataset pages
 
