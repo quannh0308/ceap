@@ -8,7 +8,10 @@ import (
 	"strings"
 )
 
-const MaxNeeds = 3
+const (
+	MaxNeeds      = 3
+	FillableFloor = 0.8
+)
 
 // Fit is the cheapest action kind that can close a finding.
 type Fit struct {
@@ -97,6 +100,9 @@ func fitEmpty(f Finding, c Context) Fit {
 			Reason: fmt.Sprintf("With no %s there is no one to ask, so CEAP leaves these rows out of programs that ask people.", humanName(f.Column))}
 	}
 	goal := fmt.Sprintf("Fill the missing %s of %s", humanName(f.Column), plural(c))
+	if f.Fillable != nil {
+		return fitMeasured(f, c, goal)
+	}
 	if t := fillTemplates[strings.ToLower(f.Column)]; t != "" {
 		reason := fmt.Sprintf("The %s template copies the %s from other %s of the same item, and asks the owner when there is none.", t, humanName(f.Column), plural(c))
 		if !slices.Contains(c.Templates, t) {
@@ -105,6 +111,35 @@ func fitEmpty(f Finding, c Context) Fit {
 		return Fit{Kind: "auto_fill", Label: "Auto-fill or Ask", Template: t, Goal: goal, Reason: reason}
 	}
 	return Fit{Kind: "ask", Label: "Ask", Goal: goal, Reason: fmt.Sprintf("Ask the owner of each record for the %s.", humanName(f.Column))}
+}
+
+func fitMeasured(f Finding, c Context, goal string) Fit {
+	share := DescribeFillable(*f.Fillable)
+	if *f.Fillable >= FillableFloor {
+		fit := Fit{Kind: "auto_fill", Label: "Auto-fill", Goal: goal,
+			Reason: fmt.Sprintf("CEAP can fill about %s of these from other rows of the same %s.", share, keyName(c))}
+		if t := fillTemplates[strings.ToLower(f.Column)]; slices.Contains(c.Templates, t) {
+			fit.Template = t
+		}
+		return fit
+	}
+	if len(c.PIIColumns) > 0 {
+		return Fit{Kind: "ask", Label: "Ask", Goal: goal,
+			Reason: fmt.Sprintf("Other rows fill only about %s of these right, so ask the person behind each record for the %s.", share, humanName(f.Column))}
+	}
+	return Fit{Kind: "explain", Label: "Explain only",
+		Reason: fmt.Sprintf("Other rows fill only about %s of these right and there is no one to ask, so leave these rows out of programs that need the %s.", share, humanName(f.Column))}
+}
+
+func DescribeFillable(share float64) string {
+	return fmt.Sprintf("%d%%", int(math.Round(share*100)))
+}
+
+func keyName(c Context) string {
+	if len(c.KeyColumns) == 0 {
+		return "item"
+	}
+	return humanName(c.KeyColumns[0])
 }
 
 func fitNegative(f Finding, c Context) Fit {

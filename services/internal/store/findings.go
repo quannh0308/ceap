@@ -23,16 +23,17 @@ type Findings struct {
 }
 
 type findingItem struct {
-	CheckID  string  `dynamodbav:"sk"`
-	Kind     string  `dynamodbav:"kind"`
-	Column   string  `dynamodbav:"column"`
-	Source   string  `dynamodbav:"source"`
-	Failing  int64   `dynamodbav:"failing"`
-	Rows     int64   `dynamodbav:"rows"`
-	Share    float64 `dynamodbav:"share"`
-	Examples string  `dynamodbav:"examples"`
-	Previous *int64  `dynamodbav:"previous,omitempty"`
-	Note     string  `dynamodbav:"note,omitempty"`
+	CheckID  string   `dynamodbav:"sk"`
+	Kind     string   `dynamodbav:"kind"`
+	Column   string   `dynamodbav:"column"`
+	Source   string   `dynamodbav:"source"`
+	Failing  int64    `dynamodbav:"failing"`
+	Rows     int64    `dynamodbav:"rows"`
+	Share    float64  `dynamodbav:"share"`
+	Examples string   `dynamodbav:"examples"`
+	Previous *int64   `dynamodbav:"previous,omitempty"`
+	Note     string   `dynamodbav:"note,omitempty"`
+	Fillable *float64 `dynamodbav:"fillable,omitempty"`
 }
 
 func NewFindings(client FindingAPI, table string) *Findings {
@@ -83,5 +84,6 @@ func decodeFinding(raw map[string]types.AttributeValue) (check.Finding, error) {
 	return check.Finding{
 		CheckID: item.CheckID, Kind: item.Kind, Column: item.Column, Source: item.Source, Failing: item.Failing,
 		Rows: item.Rows, Share: item.Share, Examples: examples, Previous: item.Previous, Note: item.Note,
+		Fillable: item.Fillable,
 	}, nil
 }

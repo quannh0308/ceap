@@ -970,6 +970,8 @@ export interface components {
             previous?: number | null;
             /** @description The finding as one plain sentence without the trend, for the data health card */
             sentence?: string;
+            /** @description For an empty-value finding, the share of a 5% masked sample of filled rows that other rows of the same key fill right, from 0 to 1 */
+            fillable?: number | null;
             fit?: components["schemas"]["FindingFit"];
         };
         DatasetCheck: {

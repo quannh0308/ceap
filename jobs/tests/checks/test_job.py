@@ -100,6 +100,9 @@ def test_run_writes_one_finding_per_check_with_direct_counts(
     assert item["failing"]["N"] == str(by_id["not_empty:description"].failing)
     assert item["rows"]["N"] == "3000"
     assert "previous" not in item
+    assert 0.0 <= float(item["fillable"]["N"]) <= 1.0
+    customer_item = db.items[("FINDING#retail_checks#000001", "not_empty:customer_id")]
+    assert "fillable" not in customer_item
     assert {"fresh:invoice_date", "volume:invoice_date"} <= set(by_id)
     customer = json.loads(
         db.items[("FINDING#retail_checks#000001", "not_empty:customer_id")]["examples"]["S"]

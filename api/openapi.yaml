@@ -1649,6 +1649,9 @@ components:
         sentence:
           type: string
           description: The finding as one plain sentence without the trend, for the data health card
+        fillable:
+          type: [number, "null"]
+          description: For an empty-value finding, the share of a 5% masked sample of filled rows that other rows of the same key fill right, from 0 to 1
         fit:
           $ref: "#/components/schemas/FindingFit"
     DatasetCheck:

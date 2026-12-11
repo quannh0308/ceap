@@ -1195,10 +1195,13 @@ type Finding struct {
 	Examples []map[string]string `json:"examples"`
 
 	// Explain What the check found, in plain words
-	Explain string      `json:"explain"`
-	Failing int64       `json:"failing"`
-	Fit     *FindingFit `json:"fit,omitempty"`
-	Kind    FindingKind `json:"kind"`
+	Explain string `json:"explain"`
+	Failing int64  `json:"failing"`
+
+	// Fillable For an empty-value finding, the share of a 5% masked sample of filled rows that other rows of the same key fill right, from 0 to 1
+	Fillable *float32    `json:"fillable"`
+	Fit      *FindingFit `json:"fit,omitempty"`
+	Kind     FindingKind `json:"kind"`
 
 	// Previous Failing rows in the previous version, null when there is none
 	Previous *int64 `json:"previous"`
