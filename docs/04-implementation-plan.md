@@ -1,12 +1,13 @@
 # CEAP: implementation plan
 
-**Status:** draft for review, 2026-12-09.
+**Status:** draft for review, 2026-12-11.
 
-**Summary:** CEAP is built in 13 milestones. Each one is a feature a user
+**Summary:** CEAP is built in 17 milestones. Each one is a feature a user
 can see, with its own Kiro spec in `.kiro/specs/`. Milestones 1-8 build the
 core loop for Auto-fill and Ask and end at Gate A. Milestones 9-13 add
-agents, models, Hold, Fix and Route, and the full GUI. Total effort: about
-30-39 focused days, tests included.
+agents, models, Hold, Fix and Route, and the full GUI. Milestones 14-17 add
+the App Store (`docs/08-app-store.md`). Total effort: about 42-55 focused
+days, tests included.
 
 ![Implementation plan](figures/fig5_timeline.png)
 
@@ -45,6 +46,10 @@ agents, models, Hold, Fix and Route, and the full GUI. Total effort: about
 | 11 | Stop fraud while checking | hold risky payments and ask the account holder | 3 | 10 |
 | 12 | Fix broken data | rerun a broken job, or route the gap to its owner | 2-3 | 8 |
 | 13 | Run it from the GUI | do every step in the GUI, and approve from an agent with a token | 3-4 | 9, 11, 12 |
+| 14 | Apps as packages | list apps from a catalog, install declarative apps, and draft from app templates | 3-4 | 13 |
+| 15 | Apps that act | Ask by Slack and Route to GitHub through app channels with their own stacks | 4-5 | 14 |
+| 16 | Apps that bring data | pull a CSV from an HTTPS URL on a schedule into the normal ingest | 2-3 | 15 |
+| 17 | The App Store page | browse, install, configure, enable and uninstall apps in the GUI | 3-4 | 16 |
 
 Milestone 6 owns live runs and approval; milestone 7 adds approvers and
 reject. Milestones 9 and 12 do not wait for Gate B. Linking an existing S3
@@ -81,6 +86,10 @@ Gate A.
 | 11 | Hold executor, scorer, priority rules | a held item is never released without a result | fraud program on PaySim fixture |
 | 12 | Fix and Route executors, MCP client | a rerun is idempotent | rerun a failed fixture job; route to a test webhook |
 | 13 | GUI components, approval flow | | GUI end to end on the dev stage |
+| 14 | manifest rules, catalog, registry, app routes | a manifest survives a round trip | list and read apps on dev |
+| 15 | signing, dispatch, app stack | a retried action gives one result | Ask by Slack, Route to GitHub on test accounts |
+| 16 | connector trigger, lock, schedule | one connector run per dataset at a time | a fixture CSV from a URL reaches READY |
+| 17 | App Store pages, enable routes, MCP tools | | install, enable and uninstall on dev |
 
 ## 5. Risks
 

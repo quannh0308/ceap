@@ -127,10 +127,11 @@ docs/       design docs and figures
 
 ![Milestones](docs/figures/fig5_timeline.png)
 
-13 milestones, each a feature with its own Kiro spec in
+17 milestones, each a feature with its own Kiro spec in
 [.kiro/specs](.kiro/specs). Milestones 1-8 build the core loop for Auto-fill
 and Ask (Gate A). Milestones 9-13 add agents, models, fraud holds, data fixes
-and the full GUI. See the [implementation plan](docs/04-implementation-plan.md).
+and the full GUI. Milestones 14-17 add the [App Store](docs/08-app-store.md).
+See the [implementation plan](docs/04-implementation-plan.md).
 
 ## Docs
 
@@ -138,7 +139,7 @@ and the full GUI. See the [implementation plan](docs/04-implementation-plan.md).
   and the trade-offs.
 - [High-level design](docs/02-hld.md): architecture, program spec, data
   model, datasets, model training, API and MCP, tech stack and plan.
-- [Implementation plan](docs/04-implementation-plan.md): 13 milestones,
+- [Implementation plan](docs/04-implementation-plan.md): 17 milestones,
   gates, effort and the test plan per milestone.
 - [Entities](docs/05-entities.md): logic entities, data-store entities,
   lifecycles and the rules they keep.
