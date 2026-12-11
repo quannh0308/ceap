@@ -1,13 +1,18 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppConfig } from '../config';
-import { browserPkceDeps, finishPkceSignIn, startPkceSignIn, type PkceDeps } from './pkce';
+import { computeRenewDelay } from './jwt';
+import { browserPkceDeps, buildLogoutUrl, finishPkceSignIn, refreshTokens, revokeToken, startPkceSignIn, type PkceDeps } from './pkce';
 
 export interface Session {
   idToken: string | null;
   error: string | null;
+  restoring: boolean;
   signIn(): void;
   signOut(): void;
+  renew(): Promise<string | null>;
 }
+
+export const REFRESH_KEY = 'ceap.refresh';
 
 const SessionContext = createContext<Session | null>(null);
 
@@ -18,27 +23,93 @@ interface SessionProviderProps {
   initialToken?: string | null;
 }
 
-export function SessionProvider({ config, children, deps = browserPkceDeps(), initialToken = null }: SessionProviderProps) {
-  const [idToken, setIdToken] = useState<string | null>(initialToken);
-  const [error, setError] = useState<string | null>(null);
+type SetToken = (token: string | null) => void;
+
+function canRestore(config: AppConfig, deps: PkceDeps, initialToken: string | null): boolean {
+  if (config.demo || initialToken || window.location.pathname === '/callback') return false;
+  return deps.persistent.getItem(REFRESH_KEY) !== null;
+}
+
+function useRenew(config: AppConfig, deps: PkceDeps, setIdToken: SetToken): () => Promise<string | null> {
+  const inFlight = useRef<Promise<string | null> | null>(null);
+  return useCallback(() => {
+    const stored = deps.persistent.getItem(REFRESH_KEY);
+    if (inFlight.current) return inFlight.current;
+    if (!stored) return Promise.resolve(null);
+    inFlight.current = refreshTokens(config, stored, deps.fetchFn)
+      .then((tokens) => {
+        setIdToken(tokens.idToken);
+        return tokens.idToken;
+      })
+      .catch(() => {
+        deps.persistent.removeItem(REFRESH_KEY);
+        setIdToken(null);
+        return null;
+      })
+      .finally(() => {
+        inFlight.current = null;
+      });
+    return inFlight.current;
+  }, [config, deps, setIdToken]);
+}
+
+function useCallbackPage(config: AppConfig, deps: PkceDeps, setIdToken: SetToken, setError: (e: string) => void): void {
   useEffect(() => {
     const url = new URL(window.location.href);
     if (config.demo || url.pathname !== '/callback') return;
     finishPkceSignIn(config, url, deps)
       .then((tokens) => {
+        if (tokens.refreshToken) deps.persistent.setItem(REFRESH_KEY, tokens.refreshToken);
         setIdToken(tokens.idToken);
         window.history.replaceState(null, '', '/');
       })
       .catch((err: Error) => setError(err.message));
-  }, [config, deps]);
+  }, [config, deps, setIdToken, setError]);
+}
+
+function useScheduledRenewal(idToken: string | null, renew: () => Promise<string | null>): void {
+  useEffect(() => {
+    const delay = idToken ? computeRenewDelay(idToken, Date.now()) : null;
+    if (delay === null) return;
+    const timer = setTimeout(() => void renew(), delay);
+    return () => clearTimeout(timer);
+  }, [idToken, renew]);
+}
+
+async function endSession(config: AppConfig, deps: PkceDeps): Promise<void> {
+  const stored = deps.persistent.getItem(REFRESH_KEY);
+  deps.persistent.removeItem(REFRESH_KEY);
+  if (stored) await revokeToken(config, stored, deps.fetchFn).catch(() => undefined);
+  deps.navigate(buildLogoutUrl(config));
+}
+
+export function SessionProvider({ config, children, deps: given, initialToken = null }: SessionProviderProps) {
+  const [deps] = useState(() => given ?? browserPkceDeps());
+  const [idToken, setIdToken] = useState<string | null>(initialToken);
+  const [error, setError] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(() => canRestore(config, deps, initialToken));
+  const renew = useRenew(config, deps, setIdToken);
+  useCallbackPage(config, deps, setIdToken, setError);
+  useScheduledRenewal(idToken, renew);
+  const restoreOnce = useRef(restoring);
+  useEffect(() => {
+    if (!restoreOnce.current) return;
+    restoreOnce.current = false;
+    void renew().finally(() => setRestoring(false));
+  }, [renew]);
   const session = useMemo<Session>(
     () => ({
       idToken,
       error,
+      restoring,
+      renew,
       signIn: () => void startPkceSignIn(config, deps),
-      signOut: () => setIdToken(null),
+      signOut: () => {
+        setIdToken(null);
+        void endSession(config, deps);
+      },
     }),
-    [idToken, error, config, deps],
+    [idToken, error, restoring, renew, config, deps],
   );
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 }

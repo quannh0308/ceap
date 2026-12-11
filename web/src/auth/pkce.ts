@@ -10,6 +10,7 @@ export interface Tokens {
 
 export interface PkceDeps {
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+  persistent: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   randomBytes: (n: number) => Uint8Array;
   sha256: (data: Uint8Array<ArrayBuffer>) => Promise<ArrayBuffer>;
   navigate: (url: string) => void;
@@ -28,6 +29,7 @@ export function encodeBase64Url(bytes: Uint8Array): string {
 export function browserPkceDeps(): PkceDeps {
   return {
     storage: window.sessionStorage,
+    persistent: window.localStorage,
     randomBytes: (n) => crypto.getRandomValues(new Uint8Array(n)),
     sha256: (data) => crypto.subtle.digest('SHA-256', data),
     navigate: (url) => window.location.assign(url),
@@ -68,12 +70,30 @@ export async function finishPkceSignIn(cfg: AuthConfig, url: URL, deps: PkceDeps
     code,
     code_verifier: verifier,
   });
-  const response = await deps.fetchFn(`${cfg.hostedUiDomain}/oauth2/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
-  });
-  if (!response.ok) throw new Error(`sign-in: token exchange ${response.status}`);
+  return requestTokens(cfg, body, deps.fetchFn, 'sign-in: token exchange');
+}
+
+export function refreshTokens(cfg: AuthConfig, refreshToken: string, fetchFn: typeof fetch): Promise<Tokens> {
+  const body = new URLSearchParams({ grant_type: 'refresh_token', client_id: cfg.clientId, refresh_token: refreshToken });
+  return requestTokens(cfg, body, fetchFn, 'refresh');
+}
+
+export async function revokeToken(cfg: AuthConfig, refreshToken: string, fetchFn: typeof fetch): Promise<void> {
+  const body = new URLSearchParams({ client_id: cfg.clientId, token: refreshToken });
+  const response = await fetchFn(`${cfg.hostedUiDomain}/oauth2/revoke`, { method: 'POST', headers: FORM, body });
+  if (!response.ok) throw new Error(`sign-out: revoke ${response.status}`);
+}
+
+export function buildLogoutUrl(cfg: AuthConfig): string {
+  const query = new URLSearchParams({ client_id: cfg.clientId, logout_uri: `${new URL(cfg.redirectUri).origin}/` });
+  return `${cfg.hostedUiDomain}/logout?${query.toString()}`;
+}
+
+const FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
+
+async function requestTokens(cfg: AuthConfig, body: URLSearchParams, fetchFn: typeof fetch, what: string): Promise<Tokens> {
+  const response = await fetchFn(`${cfg.hostedUiDomain}/oauth2/token`, { method: 'POST', headers: FORM, body });
+  if (!response.ok) throw new Error(`${what} ${response.status}`);
   const json = (await response.json()) as { id_token: string; access_token: string; refresh_token?: string };
   return { idToken: json.id_token, accessToken: json.access_token, refreshToken: json.refresh_token };
 }

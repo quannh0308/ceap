@@ -74,13 +74,14 @@ function Stepper() {
 }
 
 export function Layout() {
+  const { restoring } = useSession();
   return (
     <div className="app">
       <TopBar />
       <div className="body">
         <Stepper />
         <main className="content">
-          <Outlet />
+          {restoring ? <p className="loading" role="status">Signing you in…</p> : <Outlet />}
         </main>
       </div>
     </div>
