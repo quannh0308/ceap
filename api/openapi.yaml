@@ -2169,6 +2169,12 @@ components:
           type: boolean
         proposed:
           type: string
+        value:
+          type: string
+          description: The value an Auto-fill would write.
+        question:
+          type: string
+          description: The question an Ask would send.
     Readout:
       type: object
       required: [programId, window, metric, status, arms, lift, kinds, autofill, budget, holdoutShare, replayed, replayAuc, organicFactor, warnings]

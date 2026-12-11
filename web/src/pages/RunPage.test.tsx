@@ -5,6 +5,7 @@ import { buildDemoHandlers, createDemoState, type DemoState } from '../demo/hand
 import { seedDemoRuns } from '../demo/runs';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
+import { describeChange } from './RunPage';
 
 useMockServer();
 
@@ -29,6 +30,9 @@ test('a finished real run is titled with its goal and its funnel adds up', async
   const examples = screen.getByRole('region', { name: 'Example records' });
   expect(within(examples).getByText('Left out by a rule')).toBeInTheDocument();
   expect(within(examples).getAllByText('Auto-fill').length).toBeGreaterThan(0);
+  expect(within(examples).getByText('Fill in \u201cCHRISTMAS CRAFT WHITE FAIRY\u201d')).toBeInTheDocument();
+  expect(within(examples).getByText('Ask \u201cCould you tell us the Description for 84879?\u201d')).toBeInTheDocument();
+  expect(within(examples).getByText('--')).toBeInTheDocument();
   await expectNoSeriousIssues(container);
 });
 
@@ -67,4 +71,9 @@ test('a failed or missing run explains itself', async () => {
   expect(await screen.findByText(/the gap query found too many gaps/)).toBeInTheDocument();
   renderApp('/runs/nope');
   expect(await screen.findByText(/run not found/)).toBeInTheDocument();
+});
+
+test('the change column shows -- when the run has no value or question', () => {
+  expect(describeChange({ gapId: 'a', subject: 's', field: 'f', eligible: true, proposed: 'auto_fill' })).toBe('--');
+  expect(describeChange({ gapId: 'a', subject: 's', field: 'f', eligible: true, proposed: 'hold' })).toBe('--');
 });

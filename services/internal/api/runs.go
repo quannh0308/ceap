@@ -149,9 +149,7 @@ func convertPreview(p *chooser.Preview) *gen.Preview {
 	}
 	for _, g := range p.Sample {
 		sample := gen.SampleGap{GapId: g.GapID, Subject: g.Subject, Field: g.Field, Eligible: g.Eligible}
-		if g.Proposed != "" {
-			sample.Proposed = &g.Proposed
-		}
+		sample.Proposed, sample.Value, sample.Question = optionalString(g.Proposed), optionalString(g.Value), optionalString(g.Question)
 		out.Sample = append(out.Sample, sample)
 	}
 	return out

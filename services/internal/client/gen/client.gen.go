@@ -1380,7 +1380,13 @@ type SampleGap struct {
 	Field    string  `json:"field"`
 	GapId    string  `json:"gapId"`
 	Proposed *string `json:"proposed,omitempty"`
+
+	// Question The question an Ask would send.
+	Question *string `json:"question,omitempty"`
 	Subject  string  `json:"subject"`
+
+	// Value The value an Auto-fill would write.
+	Value *string `json:"value,omitempty"`
 }
 
 // Schema defines model for Schema.

@@ -42,7 +42,7 @@ func TestSummarizePreviewCountsEveryTotal(t *testing.T) {
 		Cost:        PreviewCost{USD: 0.03, Cost: Cost{GlueDPUSeconds: 240, AthenaBytes: 10 << 20}},
 		Sample: []SampleGap{
 			{GapID: "a", Subject: "sa", Field: "f", Eligible: true, Proposed: "auto_fill"},
-			{GapID: "b", Subject: "sb", Field: "f", Eligible: true, Proposed: "ask"},
+			{GapID: "b", Subject: "sb", Field: "f", Eligible: true, Proposed: "ask", Question: "Could you tell us the f for sb?"},
 			{GapID: "c", Subject: "sa", Field: "f", Eligible: true, Proposed: "none"},
 			{GapID: "x9", Subject: "sx9", Field: "f"},
 		},
@@ -106,6 +106,19 @@ func TestSampleKeepsTheFirstTwentyGapsByID(t *testing.T) {
 	got := buildSample(gaps, nil)
 	if len(got) != MaxSampleGaps || got[0].GapID != "g0000000" || got[19].GapID != "g0000019" {
 		t.Fatalf("sample %v", got)
+	}
+}
+
+func TestSampleShowsTheFilledValueAndTheQuestion(t *testing.T) {
+	gaps := []Gap{{GapID: "a", Subject: "85123A", Field: "description"}, {GapID: "b", Subject: "o-9", Field: "review_score"}, {GapID: "c", Subject: "x", Field: "description"}}
+	props := []Proposal{{GapID: "a", Kind: kindAutoFill, Value: "WHITE HANGING HEART"}, {GapID: "b", Kind: kindAsk, Value: "ignored"}}
+	want := []SampleGap{
+		{GapID: "a", Subject: "85123A", Field: "description", Proposed: kindAutoFill, Value: "WHITE HANGING HEART"},
+		{GapID: "b", Subject: "o-9", Field: "review_score", Proposed: kindAsk, Question: "Could you tell us the review score for o-9?"},
+		{GapID: "c", Subject: "x", Field: "description"},
+	}
+	if diff := cmp.Diff(want, buildSample(gaps, props)); diff != "" {
+		t.Fatalf("sample (-want +got):\n%s", diff)
 	}
 }
 

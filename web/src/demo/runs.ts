@@ -35,8 +35,8 @@ export function buildDemoPreview(programId: string, mode: Run['mode'] = 'dry_run
     holdoutEstimate: 33,
     cost: { usd: 0.42, glueDpuSeconds: 180, athenaBytes: 52428800, paidApiCalls: 0 },
     sample: [
-      { gapId: 'g-1', subject: '22142', field: 'Description', eligible: true, proposed: 'auto_fill' },
-      { gapId: 'g-2', subject: '84879', field: 'Description', eligible: true, proposed: 'ask' },
+      { gapId: 'g-1', subject: '22142', field: 'Description', eligible: true, proposed: 'auto_fill', value: 'CHRISTMAS CRAFT WHITE FAIRY' },
+      { gapId: 'g-2', subject: '84879', field: 'Description', eligible: true, proposed: 'ask', question: 'Could you tell us the Description for 84879?' },
       { gapId: 'g-3', subject: '21232', field: 'Description', eligible: false },
     ],
   };

@@ -177,7 +177,7 @@ func finishedRun() store.Run {
 			Proposed:    map[string]int{"auto_fill": 50, "ask": 0, "none": 0}, Notes: map[string]int{"executor_missing": 50},
 			Budget: []chooser.BudgetUse{{Key: "asks_per_owner_per_day", Cap: 20}},
 			Cost:   chooser.PreviewCost{USD: 0.04, Cost: chooser.Cost{GlueDPUSeconds: 240, AthenaBytes: 10485760}},
-			Sample: []chooser.SampleGap{{GapID: "0a1b2c3d4e5f6071", Subject: "85123A", Field: "description", Eligible: true, Proposed: "auto_fill"}, {GapID: "0b", Subject: "x", Field: "description"}},
+			Sample: []chooser.SampleGap{{GapID: "0a1b2c3d4e5f6071", Subject: "85123A", Field: "description", Eligible: true, Proposed: "auto_fill", Value: "WHITE HANGING HEART"}, {GapID: "0b", Subject: "x", Field: "description"}},
 		},
 	}
 }
@@ -197,7 +197,8 @@ func TestGetRunReturnsThePreview(t *testing.T) {
 		t.Fatalf("cost (-want +got):\n%s", diff)
 	}
 	sample := preview["sample"].([]any)
-	if sample[0].(map[string]any)["proposed"] != "auto_fill" || sample[1].(map[string]any)["proposed"] != nil {
+	first, second := sample[0].(map[string]any), sample[1].(map[string]any)
+	if first["proposed"] != "auto_fill" || first["value"] != "WHITE HANGING HEART" || second["proposed"] != nil || second["question"] != nil {
 		t.Fatalf("sample %v", sample)
 	}
 	if preview["holdout"] != 0.0 {
