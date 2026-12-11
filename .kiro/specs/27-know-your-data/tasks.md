@@ -14,7 +14,7 @@ then fit and the GUI. Each task is one commit with its tests.
   - [x] 1.3 A failing test, then the fix, for each bug; list in `bugs.md`
   - _Requirements: 5.1-5.3_
 
-- [ ] 2. What this data is
+- [x] 2. What this data is
   - [x] 2.1 Profile job: histogram buckets and rows per day
   - [x] 2.2 Proposer: summary sentence; stored with the schema
   - [x] 2.3 "What this data is" card and column charts
@@ -26,13 +26,12 @@ then fit and the GUI. Each task is one commit with its tests.
 
 - [x] 3. Checkpoint: make check green
 
-- [ ] 4. Checks and findings (`data-insights`)
+- [x] 4. Checks and findings (`data-insights`)
   - [x] 4.1 Manifest `checks` contribution; default install on first deploy
     (the App Store label is a web task, with 7.3)
   - [x] 4.2 Built-in checks compiled to one Glue pass; findings items
-  - [ ] 4.3 Proposed checks with rule validation; Checks tab to review
-    (done: rule validation, proposer output, `CHECK#` items, routes, the
-    checks job; left: the Checks tab in the GUI and demo handlers)
+  - [x] 4.3 Proposed checks with rule validation, measured once on the data
+    (0% / 100% / min-max ranges dropped); Checks tab to review; demo handlers
   - [x] 4.4 Trend against the previous version; attention item on growth
   - _Requirements: 2.1, 2.2, 2.4, 2.5, 4.1, 4.2_
 
@@ -41,9 +40,9 @@ then fit and the GUI. Each task is one commit with its tests.
 
 - [ ] 6. Checkpoint: make check green
 
-- [ ] 7. Fit and fix
+- [x] 7. Fit and fix
   - [x] 7.1 Fit from the chooser rules; predictability sample
-  - [ ] 7.2 "Fix it with a program" into the new program flow;
+  - [x] 7.2 "Fix it with a program" into the new program flow;
     "Mark as expected"
   - [x] 7.3 Data health card; disabled-app notes, App Store cost per run
   - _Requirements: 3.1-3.4, 4.3_
