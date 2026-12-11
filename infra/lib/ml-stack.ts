@@ -71,6 +71,7 @@ export class MlStack extends Stack {
     role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject', 's3:PutObject'], resources: [props.artifacts.arnForObjects(`${MODELS_PREFIX}*`)] }));
     role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:ListBucket'], resources: [props.artifacts.bucketArn] }));
     role.addToPolicy(new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey', 'kms:Encrypt'], resources: [props.key.keyArn] }));
+    role.addToPolicy(volumeGrant(props.key));
     role.addToPolicy(new iam.PolicyStatement({
       actions: ['logs:CreateLogGroup', 'logs:CreateLogStream', 'logs:PutLogEvents', 'cloudwatch:PutMetricData', 'ecr:GetAuthorizationToken'],
       resources: ['*'],
@@ -98,9 +99,18 @@ export class MlStack extends Stack {
       resources: [arn('events', 'rule/StepFunctionsGetEventsForSageMaker*')],
     }));
     props.key.grantEncryptDecrypt(this.stateMachine);
+    this.stateMachine.addToRolePolicy(volumeGrant(props.key));
     Validations.of(role).acknowledge({
       id: 'AwsSolutions-IAM5',
       reason: 'SageMaker job and model names carry the ceap- prefix and a per-run suffix, Step Functions manages its SageMaker event rules by prefix, Glue job runs and the model items need wildcards, and X-Ray and log delivery need *.',
     });
   }
+}
+
+export function volumeGrant(key: kms.IKey): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    actions: ['kms:CreateGrant', 'kms:DescribeKey'],
+    resources: [key.keyArn],
+    conditions: { Bool: { 'kms:GrantIsForAWSResource': 'true' } },
+  });
 }
