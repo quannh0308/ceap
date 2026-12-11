@@ -59,7 +59,10 @@ def list_feature_columns(events: DataFrame) -> list[str]:
 
 def join_as_of(actions: DataFrame, events: DataFrame, key: str = EVENT_KEY) -> DataFrame:
     cols = list_feature_columns(events)
-    ev = events.select(sf.col(key).alias("_key"), sf.col(EVENT_TIME).alias("_event_time"), *cols)
+    ev = events.select(
+        sf.col(key).alias("_key"), sf.col(EVENT_TIME).cast("timestamp").alias("_event_time"), *cols
+    )
+    actions = actions.withColumn("action_time", sf.col("action_time").cast("timestamp"))
     joined = actions.join(
         ev, (actions[key] == ev["_key"]) & (ev["_event_time"] < actions["action_time"]), "left"
     )

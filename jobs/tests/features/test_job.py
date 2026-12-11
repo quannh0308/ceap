@@ -51,6 +51,17 @@ def test_join_as_of_uses_only_earlier_events(spark: SparkSession) -> None:
     assert row["days_since_last"] == 2.0
 
 
+def test_join_as_of_accepts_timestamps_without_time_zone(spark: SparkSession) -> None:
+    actions = spark.createDataFrame(
+        [("a1", "r", "g", "s", T0)], ACTIONS.replace("timestamp", "timestamp_ntz")
+    )
+    events = spark.createDataFrame(
+        [("s", T0 - timedelta(days=3), 2.0)], EVENTS.replace("timestamp", "timestamp_ntz")
+    )
+    row = join_as_of(actions, events).collect()[0]
+    assert (row["n_events"], row["days_since_last"]) == (1, 3.0)
+
+
 def test_attach_labels_keeps_treated_final_rows_only(spark: SparkSession) -> None:
     features = spark.createDataFrame(
         [("r", "g1"), ("r", "g2"), ("r", "g3")], "run_id string, gap_id string"
