@@ -22,9 +22,15 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 	if err != nil {
 		return nil, err
 	}
+	failing := check.SelectFailing(all)
+	c := s.buildFitContext(ctx, d, failing)
+	story, err := s.buildStory(ctx, d, failing, c)
+	if err != nil {
+		return nil, err
+	}
 	out := gen.DatasetInsights{
-		Id: d.ID, Version: d.Version, Summary: summarizeDataset(d), Roles: convertRoles(d.Schema),
-		ChecksRun: len(all), Findings: convertFindings(check.SelectFailing(all)),
+		Id: d.ID, Version: d.Version, Summary: summarizeDataset(d), Roles: convertRoles(d.Schema), Story: story,
+		ChecksRun: len(all), Findings: convertFindings(failing, c),
 	}
 	return gen.GetDatasetInsights200JSONResponse(out), nil
 }
@@ -94,12 +100,74 @@ func convertRoles(s dataset.Schema) gen.DatasetRoles {
 	return roles
 }
 
-func convertFindings(list []check.Finding) []gen.Finding {
+func (s *Server) buildFitContext(ctx context.Context, d dataset.Dataset, failing []check.Finding) check.Context {
+	return check.Context{
+		RowNoun: d.Schema.RowNoun, PIIColumns: d.Schema.PIIColumns, KeyColumns: d.Schema.EntityKey,
+		Templates: s.listInstalledTemplates(ctx), Cancellation: check.FindCancellations(failing),
+	}
+}
+
+func (s *Server) listInstalledTemplates(ctx context.Context) []string {
+	if s.deps.AppRegistry == nil {
+		return nil
+	}
+	installs, _, err := s.readAppStates(ctx)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	entries := s.deps.Apps.Apps()
+	for i := range entries {
+		if _, ok := installs[entries[i].Manifest.App]; ok {
+			out = append(out, entries[i].Manifest.TemplateNames()...)
+		}
+	}
+	return out
+}
+
+func (s *Server) buildStory(ctx context.Context, d dataset.Dataset, failing []check.Finding, c check.Context) (gen.DataStory, error) {
+	source := "llm"
+	if len(d.Schema.About) == 0 {
+		source = "rules"
+	}
+	var cols []dataset.ColumnProfile
+	if source == "rules" && s.deps.Profiles != nil {
+		read, err := s.deps.Profiles.ReadProfile(ctx, d.ID, d.Version)
+		if err != nil {
+			return gen.DataStory{}, err
+		}
+		cols = read
+	}
+	var fillable []string
+	for _, f := range failing {
+		if check.FitFinding(f, c).Template != "" {
+			fillable = append(fillable, f.Column)
+		}
+	}
+	return gen.DataStory{
+		About: dataset.DescribeDataset(d, cols), GoodFor: dataset.DescribeUses(d, fillable),
+		Needs: append([]string{}, check.BuildNeeds(failing, c)...), Source: source,
+	}, nil
+}
+
+func convertFit(fit check.Fit) *gen.FindingFit {
+	out := gen.FindingFit{Kind: fit.Kind, Label: fit.Label, Reason: fit.Reason}
+	if fit.Template != "" {
+		out.Template = &fit.Template
+	}
+	if fit.Goal != "" {
+		out.Goal = &fit.Goal
+	}
+	return &out
+}
+
+func convertFindings(list []check.Finding, c check.Context) []gen.Finding {
 	out := make([]gen.Finding, 0, len(list))
 	for i := range list {
 		f := &list[i]
 		examples := make([]map[string]string, 0, len(f.Examples))
 		examples = append(examples, f.Examples...)
+		sentence := check.DescribeFinding(f, c)
 		source := f.Source
 		if source == "" {
 			source = check.SourceBuiltIn
@@ -107,6 +175,7 @@ func convertFindings(list []check.Finding) []gen.Finding {
 		out = append(out, gen.Finding{
 			CheckId: f.CheckID, Kind: gen.FindingKind(f.Kind), Column: f.Column, Explain: check.ExplainFinding(*f),
 			Source: gen.FindingSource(source), Failing: f.Failing, Share: float32(f.Share), Examples: examples, Previous: f.Previous,
+			Sentence: &sentence, Fit: convertFit(check.FitFinding(f, c)),
 		})
 	}
 	return out

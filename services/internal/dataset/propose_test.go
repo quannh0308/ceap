@@ -141,3 +141,25 @@ func TestProposeSchemaFallsBackToRules(t *testing.T) {
 		})
 	}
 }
+
+func TestRefreshStoryKeepsTheConfirmedRoles(t *testing.T) {
+	rig := newProposeRig(20)
+	confirmed := Schema{Status: SchemaConfirmed, Source: SourceUser, EntityKey: []string{"invoice"}, ConfirmedBy: "sub-1"}
+	rig.repo.versions[2] = Dataset{ID: "online_retail", Version: 2, Status: StatusReady, Schema: confirmed}
+	rig.labeler.labels.Summary = "Sales lines."
+	rig.labeler.labels.Story = llm.Story{About: []string{"Each row is one product line."}, GoodFor: []string{"Filling descriptions"}, RowNoun: "product line"}
+	got, err := RefreshStory(context.Background(), rig.deps, "online_retail", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != SchemaConfirmed || got.EntityKey[0] != "invoice" || got.ConfirmedBy != "sub-1" || got.Summary != "Sales lines." || got.RowNoun != "product line" || got.About[0] != "Each row is one product line." {
+		t.Fatalf("schema = %+v", got)
+	}
+	rig.labeler.err = errors.New("down")
+	if _, err := RefreshStory(context.Background(), rig.deps, "online_retail", 2); !errors.Is(err, llm.ErrLabelFailed) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := RefreshStory(context.Background(), rig.deps, "missing", 9); err == nil {
+		t.Fatal("expected an error for a missing version")
+	}
+}

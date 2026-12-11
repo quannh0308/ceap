@@ -154,3 +154,31 @@ func convertColumn(c ColumnProfile, pii bool) llm.Column {
 	}
 	return out
 }
+
+func RefreshStory(ctx context.Context, d ProposeDeps, id string, version int) (Schema, error) {
+	v, err := d.Repo.GetDatasetVersion(ctx, id, version)
+	if err != nil {
+		return Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
+	}
+	cols, err := d.Profiles.ReadProfile(ctx, id, version)
+	if err != nil {
+		return Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
+	}
+	fresh, err := proposeFreshSchema(ctx, d, v, cols)
+	if err != nil {
+		return Schema{}, err
+	}
+	if fresh.Source != SourceLLM {
+		return v.Schema, fmt.Errorf("refresh story %s version %d: %w", id, version, llm.ErrLabelFailed)
+	}
+	schema := v.Schema
+	schema.Summary, schema.About, schema.GoodFor = fresh.Summary, fresh.About, fresh.GoodFor
+	if len(fresh.Reasons) > 0 {
+		schema.Reasons = fresh.Reasons
+	}
+	schema.RowNoun = fresh.RowNoun
+	if err := d.Repo.PutSchema(ctx, id, version, schema); err != nil {
+		return Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
+	}
+	return schema, nil
+}

@@ -11,6 +11,7 @@ interface Manifest {
   version: string;
   publisher: string;
   summary: string;
+  default?: boolean;
   provides?: {
     templates?: { name: string }[];
     channels?: { kind: string; name: string; runtime?: string }[];
@@ -43,6 +44,7 @@ function buildDetail(raw: string): AppDetail {
     config: (m.config ?? []).map((c) => ({ key: c.key, secret: c.secret === true })),
     permissions: m.permissions ?? [],
     manifestYaml: raw,
+    ...(m.default ? { installedByDefault: true, disabled: false } : {}),
   };
 }
 
@@ -62,7 +64,7 @@ function buildInstall(app: AppDetail): AppInstall {
 
 export function createAppState(installed: string[] = ['catalog-fill', 'review-request']): AppState {
   const catalog = buildDemoCatalog();
-  const installs = Object.fromEntries(catalog.filter((a) => installed.includes(a.id)).map((a) => [a.id, buildInstall(a)]));
+  const installs = Object.fromEntries(catalog.filter((a) => installed.includes(a.id) || a.installedByDefault).map((a) => [a.id, a.installedByDefault ? { ...buildInstall(a), installedBy: 'ceap' } : buildInstall(a)]));
   return { catalog, installs, enables: {} };
 }
 
@@ -80,10 +82,16 @@ function attachInstall(state: AppState, app: AppDetail): AppDetail {
 }
 
 function summarize(app: AppDetail) {
-  return { id: app.id, version: app.version, publisher: app.publisher, summary: app.summary, runtime: app.runtime, provides: app.provides, installed: app.installed };
+  return { id: app.id, version: app.version, publisher: app.publisher, summary: app.summary, runtime: app.runtime, provides: app.provides, installed: app.installed, installedByDefault: app.installedByDefault, disabled: app.disabled };
+}
+
+function markDisabled(state: AppState, id: string, disabled: boolean) {
+  const entry = state.catalog.find((a) => a.id === id);
+  if (entry?.installedByDefault) entry.disabled = disabled;
 }
 
 function uninstall(state: AppState, id: string) {
+  markDisabled(state, id, true);
   for (const program of Object.keys(state.enables)) {
     state.enables[program] = state.enables[program].filter((e) => e.appId !== id);
   }
@@ -103,6 +111,7 @@ function buildCatalogHandlers(base: string, state: AppState): HttpHandler[] {
       if (!app) return buildError(404, 'not_found', 'app not found');
       if (state.installs[app.id]) return buildError(409, 'app_installed', 'app is already installed');
       state.installs[app.id] = buildInstall(app);
+      markDisabled(state, app.id, false);
       const signingKey = app.runtime === 'external' ? { signingKey: 'demo-signing-key' } : {};
       return HttpResponse.json({ ...state.installs[app.id], ...signingKey });
     }),

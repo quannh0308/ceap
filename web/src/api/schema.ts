@@ -843,6 +843,7 @@ export interface components {
         DatasetInsights: {
             id: string;
             version: number;
+            story: components["schemas"]["DataStory"];
             /** @description One sentence on what the data is; built from the roles when the proposer gave none */
             summary: string;
             roles: components["schemas"]["DatasetRoles"];
@@ -850,6 +851,35 @@ export interface components {
             checksRun: number;
             /** @description The checks that failed on at least one row, most rows affected first */
             findings: components["schemas"]["Finding"][];
+        };
+        /** @description The "About this data" story; numbers in needs come from the findings, never from the language model */
+        DataStory: {
+            /** @description What one row is, who and what it describes, the time span and size */
+            about: string[];
+            /** @description Questions and programs the data can serve */
+            goodFor: string[];
+            /** @description Up to 3 gaps in plain words with exact counts, built from the findings at read time */
+            needs: string[];
+            /**
+             * @description llm when the proposer wrote about and goodFor, rules when CEAP built them from the profile
+             * @example llm
+             */
+            source: string;
+        };
+        FindingFit: {
+            /**
+             * @description The cheapest action kind that fits (auto_fill, ask, enrich, fix, hold, route, explain or expected); explain when the rows are valid but surprising, expected when a known rule explains them
+             * @example auto_fill
+             */
+            kind: string;
+            /** @example Auto-fill or Ask */
+            label: string;
+            /** @description Why this kind fits, in plain words */
+            reason: string;
+            /** @description An installed program template that closes this finding */
+            template?: string | null;
+            /** @description A drafted goal sentence for the new program flow */
+            goal?: string;
         };
         DatasetRoles: {
             entityKey: string[];
@@ -879,6 +909,9 @@ export interface components {
              * @description Failing rows in the previous version, null when there is none
              */
             previous?: number | null;
+            /** @description The finding as one plain sentence without the trend, for the data health card */
+            sentence?: string;
+            fit?: components["schemas"]["FindingFit"];
         };
         ChecksAccepted: {
             id: string;

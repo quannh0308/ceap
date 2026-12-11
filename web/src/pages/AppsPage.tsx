@@ -15,7 +15,13 @@ export function AppAvatar({ categories }: { categories: string[] }) {
   return <span className="avatar"><Icon name={ICONS[categories[0]] ?? 'apps'} /></span>;
 }
 
+export function installLabel(app: AppSummary): string {
+  if (!app.installed) return 'Not installed';
+  return app.installedByDefault ? 'Installed by default' : 'Installed';
+}
+
 export function describeInstall(app: AppSummary, users: string[]): string {
+  if (app.installed && app.installedByDefault) return 'Installed by default. CEAP turned it on for this stage.';
   if (app.installed) return users.length > 0 ? `Installed. Used by ${users.map(readableName).join(', ')}.` : 'Installed.';
   if (users.length > 0) return `Not installed. ${users.map(readableName).join(', ')} came from it earlier and still ${users.length === 1 ? 'works' : 'work'}.`;
   return 'Not installed.';
@@ -32,7 +38,7 @@ function AppCard({ app, programIds }: { app: AppSummary; programIds: string[] })
           <p>{app.summary}</p>
           <div className="chip-row">
             {categories.map((c) => <Chip key={c}>{c}</Chip>)}
-            <Chip tone={app.installed ? 'success' : 'neutral'}>{app.installed ? 'Installed' : 'Not installed'}</Chip>
+            <Chip tone={app.installed ? 'success' : 'neutral'}>{installLabel(app)}</Chip>
           </div>
           <p className="muted">{describeInstall(app, users)}</p>
         </Card>

@@ -22,6 +22,8 @@ const (
 	maxReasons       = 5
 	maxReasonLength  = 2000
 	MaxSummaryLength = 300
+	MaxStoryPoints   = 3
+	MaxStoryLength   = 400
 	retryDelay       = time.Second
 	maxOutputTokens  = 2000
 )
@@ -42,6 +44,13 @@ type SchemaLabels struct {
 	Meanings   map[string]string `json:"meanings"`
 	Reasons    []string          `json:"reasons"`
 	Summary    string            `json:"summary"`
+	Story      Story             `json:"story"`
+}
+
+type Story struct {
+	About   []string `json:"about"`
+	GoodFor []string `json:"goodFor"`
+	RowNoun string   `json:"rowNoun"`
 }
 
 type BedrockLabeler struct {
@@ -99,7 +108,7 @@ func buildConverseInput(modelID string, p Prompt) *bedrockruntime.ConverseInput 
 		ToolConfig: &types.ToolConfiguration{
 			Tools: []types.Tool{&types.ToolMemberToolSpec{Value: types.ToolSpecification{
 				Name:        aws.String(SchemaToolName),
-				Description: aws.String("Propose the entity key, time column, PII columns, column meanings and a one-sentence summary."),
+				Description: aws.String("Propose the entity key, time column, PII columns, column meanings, a one-sentence summary and a short story of the data."),
 				InputSchema: &types.ToolInputSchemaMemberJson{Value: document.NewLazyDocument(buildToolInputSchema())},
 			}}},
 			ToolChoice: &types.ToolChoiceMemberTool{Value: types.SpecificToolChoice{Name: aws.String(SchemaToolName)}},
@@ -118,6 +127,14 @@ func buildToolInputSchema() map[string]any {
 			"meanings":   map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}},
 			"reasons":    list,
 			"summary":    map[string]any{"type": "string", "description": "One plain sentence: how many rows, of what, over which dates, one row per what."},
+			"story": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"about":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "2 points of at most 35 words each, for a person new to the data: first what one row is, the size and the time span; then who and what it describes and where."},
+					"rowNoun": map[string]any{"type": "string", "description": "The smallest thing one row records, as a short singular noun, such as product line, trip or payment."},
+					"goodFor": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "3 short phrases of at most 8 words: jobs this data can serve, such as filling in product descriptions or asking customers about orders."},
+				},
+			},
 		},
 		"required": []string{"entityKey", "timeColumn", "piiColumns", "meanings", "reasons"},
 	}
@@ -153,6 +170,7 @@ func cleanLabels(in SchemaLabels, columns []string) SchemaLabels {
 		PIIColumns: slices.DeleteFunc(slices.Clone(in.PIIColumns), func(n string) bool { return !isKnown(n) }),
 		Meanings:   map[string]string{},
 		Summary:    CleanText(in.Summary, MaxSummaryLength),
+		Story:      Story{About: cleanPoints(in.Story.About), GoodFor: cleanPoints(in.Story.GoodFor), RowNoun: CleanText(in.Story.RowNoun, MaxMeaningLength)},
 	}
 	if isKnown(in.TimeColumn) {
 		out.TimeColumn = in.TimeColumn
@@ -168,6 +186,31 @@ func cleanLabels(in SchemaLabels, columns []string) SchemaLabels {
 		}
 	}
 	return out
+}
+
+func cleanPoints(in []string) []string {
+	var out []string
+	for _, point := range in {
+		if text := cutAtSentence(CleanText(point, 4*MaxStoryLength), MaxStoryLength); text != "" && len(out) < MaxStoryPoints {
+			out = append(out, text)
+		}
+	}
+	return out
+}
+
+func cutAtSentence(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	cut := string(runes[:limit])
+	if end := strings.LastIndex(cut, ". "); end > 0 {
+		return cut[:end+1]
+	}
+	if space := strings.LastIndex(cut, " "); space > 0 {
+		return cut[:space] + "…"
+	}
+	return cut
 }
 
 func CleanText(v string, limit int) string {

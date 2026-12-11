@@ -1,0 +1,73 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { buildDemoHandlers, createDemoState } from '../demo/handlers';
+import { retailFullInsights } from '../demo/insights';
+import { DRAFT_KEY } from '../lib/draft';
+import { expectNoSeriousIssues } from '../test/a11y';
+import { API, renderApp, server, useMockServer } from '../test/render';
+import { buildHealthOption, nameFinding } from '../ui/chartOptions';
+import { findGrowthItems } from './Attention';
+import { describeTrend } from './DatasetStory';
+
+useMockServer();
+beforeEach(() => {
+  localStorage.clear();
+  server.use(...buildDemoHandlers(API, createDemoState()));
+});
+
+test('the dataset overview opens with the story and the data health card', async () => {
+  const { container } = renderApp('/data/online_retail_full');
+  const about = (await screen.findByRole('heading', { name: 'About this data' })).closest('section') as HTMLElement;
+  expect(about).toHaveTextContent('1,067,371 lines from Dec 2009 to Dec 2011');
+  expect(about).toHaveTextContent('Good for: Filling in missing product descriptions');
+  expect(about).toHaveTextContent('4,382 product lines have no description.');
+  expect(about).toHaveTextContent('(243,007) has no customer');
+  const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
+  const rows = within(within(health).getByRole('list', { name: 'Findings' })).getAllByRole('listitem');
+  expect(rows).toHaveLength(7);
+  expect(rows[0]).toHaveTextContent('243,007 rows, 22.8% of all');
+  expect(rows[0]).toHaveTextContent('Explain only');
+  expect(rows[2]).toHaveTextContent('Expected');
+  expect(rows[5]).toHaveTextContent('Auto-fill or Ask');
+  expect(await within(health).findByRole('table')).toHaveTextContent('Rows affected per finding');
+  await expectNoSeriousIssues(container);
+});
+
+test('fix it with a program opens the new program flow with the template', async () => {
+  renderApp('/data/online_retail_full');
+  const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
+  const buttons = within(health).getAllByRole('button', { name: 'Fix it with a program' });
+  await userEvent.click(buttons[0]);
+  expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}')).toEqual({ step: 1, datasetId: 'online_retail_full', template: 'catalog-fill' });
+});
+
+test('a dataset with no checks run shows no story', async () => {
+  renderApp('/data/online_retail');
+  await screen.findByRole('heading', { name: 'What this data is' });
+  expect(screen.queryByRole('heading', { name: 'About this data' })).not.toBeInTheDocument();
+});
+
+test('describeTrend says which way the count moved', () => {
+  const f = retailFullInsights.findings[0];
+  expect(describeTrend({ ...f, previous: null })).toBe('');
+  expect(describeTrend({ ...f, previous: 100 })).toBe('up from 100');
+  expect(describeTrend({ ...f, previous: 300_000 })).toBe('down from 300,000');
+  expect(describeTrend({ ...f, previous: f.failing })).toBe('same as before');
+});
+
+test('a finding that grew by more than half becomes an attention item', () => {
+  const [a, b] = retailFullInsights.findings;
+  const items = findGrowthItems([{ ...retailFullInsights, findings: [{ ...a, previous: 100_000 }, { ...b, previous: 40_000 }] }]);
+  expect(items).toHaveLength(1);
+  expect(items[0].text).toContain('up from 100,000');
+  expect(items[0].to).toBe('/data/online_retail_full');
+});
+
+test('the health chart lists the findings by rows affected', () => {
+  const option = buildHealthOption(retailFullInsights.findings, { accent: '#000', muted: '#111', track: '#222', text: '#333', strong: '#444', line: '#555', tooltip: '#666', onTooltip: '#777' });
+  const series = (option.series as { data: number[] }[])[0];
+  expect(series.data[series.data.length - 1]).toBe(243_007);
+  expect(nameFinding(retailFullInsights.findings[0])).toBe('customer_id · not empty');
+  const tooltip = option.tooltip as { valueFormatter: (v: unknown) => string };
+  expect(tooltip.valueFormatter(1200)).toBe('1,200 rows');
+});

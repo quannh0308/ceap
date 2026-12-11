@@ -111,7 +111,7 @@ function InstalledPanels({ app }: { app: AppDetail }) {
   const at = app.installed?.installedAt ?? '';
   return (
     <>
-      <Banner tone="success" icon="check">Installed by {app.installed?.installedBy}{at && <>, <RelativeTime iso={at} /></>}. Turn it on for a program in that program&apos;s Setup tab.</Banner>
+      <Banner tone="success" icon="check">{app.installedByDefault ? 'Installed by default by CEAP' : `Installed by ${app.installed?.installedBy ?? ''}`}{at && <>, <RelativeTime iso={at} /></>}. Turn it on for a program in that program&apos;s Setup tab.</Banner>
       <Card title="Settings" label="Settings card"><ConfigForm app={app} /></Card>
       <UninstallPanel app={app} />
     </>
@@ -123,7 +123,7 @@ function AppDetailView({ app }: { app: AppDetail }) {
   return (
     <>
       <PageHeader title={readableName(app.id)} subtitle={app.summary}>
-        <div className="chip-row"><AppAvatar categories={categories} />{categories.map((c) => <Chip key={c}>{c}</Chip>)}</div>
+        <div className="chip-row"><AppAvatar categories={categories} />{categories.map((c) => <Chip key={c}>{c}</Chip>)}{app.installedByDefault && !app.disabled && <Chip tone="success">Installed by default</Chip>}</div>
       </PageHeader>
       <Card title="What it adds">
         <ul className="plain-list">{describeProvides(app.provides).map((line) => <li key={line}>{line}</li>)}</ul>

@@ -163,7 +163,7 @@ func (s *Server) attachConnectors(ctx context.Context, out gen.Dataset) (gen.Get
 		if err != nil {
 			return nil, err
 		}
-		findings := convertFindings(check.SelectFailing(all))
+		findings := convertFindings(check.SelectFailing(all), check.Context{Cancellation: check.FindCancellations(all)})
 		out.Findings = &findings
 	}
 	return gen.GetDataset200JSONResponse(out), nil

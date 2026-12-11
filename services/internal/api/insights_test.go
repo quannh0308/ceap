@@ -8,6 +8,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/store"
 )
 
 type fakeFindings struct {
@@ -120,5 +121,45 @@ func TestConfirmingTheSchemaStartsTheChecks(t *testing.T) {
 	deps.Checks = runner
 	if code, body := serve(t, deps, http.MethodPatch, "/datasets/online_retail/schema", confirmBody); code != http.StatusOK || len(runner.started) != 1 {
 		t.Fatalf("%d %v %v", code, body, runner.started)
+	}
+}
+
+func TestGetDatasetInsightsTellsTheStoryWithCountsFromTheFindings(t *testing.T) {
+	deps, reg := buildAppDeps(t, "sub-mia")
+	reg.installs["catalog-fill"] = store.Install{AppID: "catalog-fill", Version: "1.0.0"}
+	d := proposedRetail()
+	d.Schema.RowNoun = "product line"
+	d.Schema.About = []string{"Each row is one product line on an invoice of an online gift shop."}
+	d.Schema.GoodFor = []string{"Filling product descriptions"}
+	plain := schemaDeps(d, "sub-1")
+	deps.Datasets, deps.Profiles, deps.Actor = plain.Datasets, plain.Profiles, plain.Actor
+	deps.Findings = fakeFindings{list: append(retailFindings(), check.Finding{CheckID: "not_empty:customer_id", Kind: "not_empty", Column: "customer_id", Failing: 243007, Share: 0.227669})}
+	code, body := serve(t, deps, http.MethodGet, "/datasets/online_retail/insights", "")
+	if code != http.StatusOK {
+		t.Fatalf("%d %v", code, body)
+	}
+	story := body["story"].(map[string]any)
+	needs := story["needs"].([]any)
+	if story["source"] != "llm" || story["about"].([]any)[0] != d.Schema.About[0] || needs[0] != "4,382 product lines have no description." {
+		t.Fatalf("story %v", story)
+	}
+	first := body["findings"].([]any)[1].(map[string]any)
+	fit := first["fit"].(map[string]any)
+	if first["sentence"] != "4,382 product lines have no description." || fit["kind"] != "auto_fill" || fit["template"] != "catalog-fill" {
+		t.Fatalf("finding %v", first)
+	}
+}
+
+func TestGetDatasetInsightsBuildsAStoryWithoutTheLanguageModel(t *testing.T) {
+	deps := schemaDeps(proposedRetail(), "sub-1")
+	deps.Findings = fakeFindings{list: retailFindings()}
+	code, body := serve(t, deps, http.MethodGet, "/datasets/online_retail/insights", "")
+	story := body["story"].(map[string]any)
+	if code != http.StatusOK || story["source"] != "rules" || len(story["about"].([]any)) != 2 || story["needs"].([]any)[0] != "4,382 rows have no description." {
+		t.Fatalf("%d %v", code, story)
+	}
+	deps.Profiles = fakeProfiles{err: errors.New("boom")}
+	if code, _ := serve(t, deps, http.MethodGet, "/datasets/online_retail/insights", ""); code < 500 {
+		t.Fatalf("code %d", code)
 	}
 }

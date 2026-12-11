@@ -20,7 +20,7 @@ then fit and the GUI. Each task is one commit with its tests.
   - [x] 2.3 "What this data is" card and column charts
   - [x] 2.4 Move the charts to Apache ECharts (`ui/Chart.tsx`, M3 theme,
     lazy-loaded) with text fallbacks (Requirement 1.6)
-  - [ ] 2.5 "About this data" story from the proposer, numbers from the
+  - [x] 2.5 "About this data" story from the proposer, numbers from the
     findings, confirmed with the schema (Requirement 1.5)
   - _Requirements: 1.1-1.6_
 
@@ -33,7 +33,7 @@ then fit and the GUI. Each task is one commit with its tests.
   - [ ] 4.3 Proposed checks with rule validation; Checks tab to review
     (done: `internal/check.ValidateRule` with its property test; left: the
     proposer output, check items, routes and the Checks tab)
-  - [ ] 4.4 Trend against the previous version; attention item on growth
+  - [x] 4.4 Trend against the previous version; attention item on growth
   - _Requirements: 2.1, 2.2, 2.4, 2.5, 4.1, 4.2_
 
 - [x] 5. Learned scan (`anomaly-watch`)
@@ -45,7 +45,10 @@ then fit and the GUI. Each task is one commit with its tests.
   - [ ] 7.1 Fit from the chooser rules; predictability sample
   - [ ] 7.2 "Fix it with a program" into the new program flow;
     "Mark as expected"
-  - [ ] 7.3 Data health card; disabled-app notes
+  - [ ] 7.3 Data health card; disabled-app notes (done: the card with the
+    fit chip, trend, source, "Fix it with a program" and the Data health
+    chart, and the App Store "Installed by default" label; left: the
+    disabled-app notes)
   - _Requirements: 3.1-3.4, 4.3_
 
 - [ ] 8. Final checkpoint

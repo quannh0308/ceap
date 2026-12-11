@@ -4,6 +4,7 @@ import { useApi } from '../api/context';
 import { runsQuery, sortRuns, useApps, useDatasets, type ExecutorConfig, type RunSummary } from '../api/queries';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
+import { count } from '../lib/format';
 import { label, readableName } from '../lib/words';
 import { Icon } from '../ui/Icon';
 
@@ -33,6 +34,16 @@ export function findDatasetItems(datasets: Dataset[]): AttentionItem[] {
   });
 }
 
+type Insights = components['schemas']['DatasetInsights'];
+
+export function findGrowthItems(insights: Insights[]): AttentionItem[] {
+  return insights.flatMap((i) => i.findings.filter((f) => f.previous != null && f.previous > 0 && f.failing > f.previous * 1.5).map((f) => ({
+    key: `grow-${i.id}-${f.checkId}`,
+    text: `${readableName(i.id)}: ${f.sentence ?? f.explain} That is up from ${count(f.previous ?? 0)} in the previous version.`,
+    to: `/data/${i.id}`,
+  })));
+}
+
 export function listTurnedOff(config: ExecutorConfig): string[] {
   const asks = Object.entries(config.ask?.channels ?? {}).filter(([, c]) => !c.enabled).map(([name]) => label(name));
   const others = (['hold', 'fix', 'route'] as const).filter((kind) => config[kind] && !config[kind]?.enabled).map(label);
@@ -55,11 +66,13 @@ function useAttention(ids: string[]): AttentionItem[] {
   const apps = useApps();
   const ready = (datasets.data?.items ?? []).map((d) => d.id);
   const details = useQueries({ queries: ready.map((id) => ({ queryKey: ['dataset', id], queryFn: async () => readData(await api.GET('/datasets/{id}', { params: { path: { id } } })) })) });
+  const insights = useQueries({ queries: ready.map((id) => ({ queryKey: ['insights', id], queryFn: async () => readData(await api.GET('/datasets/{id}/insights', { params: { path: { id } } })) })) });
   const runs = useQueries({ queries: ids.map((id) => runsQuery(api, id)) });
   const configs = useQueries({ queries: ids.map((id) => ({ queryKey: ['program-actions', id], queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })) })) });
   return [
     ...ids.flatMap((id, i) => findRunItems(id, runs[i].data?.items ?? [])),
     ...findDatasetItems(details.flatMap((d) => (d.data ? [d.data] : []))),
+    ...findGrowthItems(insights.flatMap((d) => (d.data ? [d.data] : []))),
     ...ids.flatMap((id, i) => (configs[i].data ? findConnectionItems(id, configs[i].data) : [])),
     ...findAppItems(apps.data?.items ?? []),
   ];
