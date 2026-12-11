@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
 import { useSession } from '../auth/session';
+import type { NextStep } from '../lib/progress';
+import { useProgress } from './useProgress';
 
 export function HomePage() {
   const api = useApi();
@@ -33,21 +35,44 @@ export function HomePage() {
           <div><dt>Status</dt><dd>{health.data.status}</dd></div>
         </dl>
       )}
-      {health.data && <NextStep />}
+      {health.data && <Checklist />}
     </section>
   );
 }
 
-function NextStep() {
+function Checklist() {
+  const progress = useProgress(true);
+  if (progress.loading) return <p className="loading">Reading your progress…</p>;
+  return (
+    <>
+      <ol aria-label="Progress" className="card checklist">
+        {progress.stages.map((s) => (
+          <li key={s.stage} className={s.done ? 'check-done' : 'check-todo'}>
+            <span aria-hidden="true">{s.done ? '✓' : '○'}</span> {s.stage}. {s.name}: {s.done ? 'done' : 'not done'}
+          </li>
+        ))}
+      </ol>
+      {progress.next ? <NextCard step={progress.next} /> : <DoneCard />}
+    </>
+  );
+}
+
+function NextCard({ step }: { step: NextStep }) {
   return (
     <section aria-label="Next step" className="card next-step">
-      <h2>Next: connect your data</h2>
-      <p>
-        Upload a CSV file. CEAP stores it as a table, profiles every column, and asks the language model to
-        propose which column is the key, which one is the time and which ones hold personal data. You confirm
-        the proposal in the next stage.
-      </p>
-      <Link to="/datasets/new" className="button">Upload a dataset</Link>
+      <h2>{step.title}</h2>
+      <p>{step.text}</p>
+      <Link to={step.link} className="button">{step.button}</Link>
+    </section>
+  );
+}
+
+function DoneCard() {
+  return (
+    <section aria-label="Next step" className="card next-step">
+      <h2>All 8 stages are done</h2>
+      <p>Open Programs to preview a new version, start another live run or read the results.</p>
+      <Link to="/programs" className="button">Open Programs</Link>
     </section>
   );
 }
