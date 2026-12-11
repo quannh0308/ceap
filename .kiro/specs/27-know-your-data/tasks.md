@@ -14,11 +14,15 @@ then fit and the GUI. Each task is one commit with its tests.
   - [x] 1.3 A failing test, then the fix, for each bug; list in `bugs.md`
   - _Requirements: 5.1-5.3_
 
-- [x] 2. What this data is
+- [ ] 2. What this data is
   - [x] 2.1 Profile job: histogram buckets and rows per day
   - [x] 2.2 Proposer: summary sentence; stored with the schema
   - [x] 2.3 "What this data is" card and column charts
-  - _Requirements: 1.1-1.4_
+  - [ ] 2.4 Move the charts to Apache ECharts (`ui/Chart.tsx`, M3 theme,
+    lazy-loaded) with text fallbacks (Requirement 1.6)
+  - [ ] 2.5 "About this data" story from the proposer, numbers from the
+    findings, confirmed with the schema (Requirement 1.5)
+  - _Requirements: 1.1-1.6_
 
 - [x] 3. Checkpoint: make check green
 

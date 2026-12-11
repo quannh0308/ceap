@@ -61,6 +61,24 @@ is, so that I trust CEAP read it right.
 4. THE profile job SHALL add histogram buckets (20, robust to outliers by
    clipping at the 1st and 99th percentiles and counting the rest as
    "below" and "above") and rows per day to the profile.
+5. THE top of the Overview SHALL be an "About this data" story that the
+   proposer writes and the person confirms with the schema: 3-5 short
+   paragraphs or bullets in plain words, saying what one row is, who and
+   what it describes, the time span and size, what it is good for (the
+   questions and programs it can serve), and what it needs (the top 3 gaps
+   with counts, for example "4,382 product lines have no description",
+   "about 1 in 5 orders has no customer, so CEAP cannot ask anyone about
+   them", "returns and cancellations show as negative quantities; they are
+   expected, not errors"). The numbers in "what it needs" SHALL come from
+   the findings; the language model only words them. The role chips and
+   then the charts SHALL follow the story. The one-sentence summary of
+   criterion 1 is the fallback when there is no story yet.
+6. THE charts SHALL use Apache ECharts: a histogram with below and above
+   bars for numbers, a horizontal bar of the top 10 values for text and
+   codes, an area line of rows per day for the time column, a 100%
+   stacked bar of filled and empty per column ("Completeness"), and a
+   horizontal bar of findings by rows affected ("Data health"). Each chart
+   SHALL have a text or table fallback for screen readers.
 
 ### Requirement 2: What is wrong or missing
 
