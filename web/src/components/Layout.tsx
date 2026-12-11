@@ -9,6 +9,7 @@ import { buildStageLink, findStage, STAGES } from '../lib/stages';
 const LINKS: [string, string][] = [
   ['/datasets', 'Data'],
   ['/programs', 'Programs'],
+  ['/models', 'Models'],
   ['/tokens', 'Agent tokens'],
 ];
 

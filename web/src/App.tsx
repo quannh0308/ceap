@@ -9,6 +9,7 @@ import { ActionsPage } from './pages/ActionsPage';
 import { DatasetPage } from './pages/DatasetPage';
 import { DatasetsPage } from './pages/DatasetsPage';
 import { HomePage } from './pages/HomePage';
+import { ModelsPage } from './pages/ModelsPage';
 import { NewProgramPage } from './pages/NewProgramPage';
 import { PreviewPage } from './pages/PreviewPage';
 import { ProgramsPage } from './pages/ProgramsPage';
@@ -38,6 +39,7 @@ export function AppRoutes() {
         <Route path="/programs/:id/actions" element={<ActionsPage />} />
         <Route path="/programs/:id/results" element={<ResultsPage />} />
         <Route path="/runs/:id" element={<RunPage />} />
+        <Route path="/models" element={<ModelsPage />} />
         <Route path="/tokens" element={<TokensPage />} />
         <Route path="*" element={<HomePage />} />
       </Route>

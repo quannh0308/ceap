@@ -3,6 +3,7 @@ import type { components } from '../api/schema';
 import { parse } from 'yaml';
 import { buildDemoDatasets, demoColumns } from './fixtures';
 import { demoTemplates } from './programs';
+import { buildModelHandlers } from './models';
 import { buildRunHandlers } from './runs';
 
 type SchemaConfirmation = components['schemas']['SchemaConfirmation'];
@@ -95,5 +96,5 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
 }
 
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildDatasetHandlers(base, state), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state)];
+  return [...buildDatasetHandlers(base, state), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base)];
 }
