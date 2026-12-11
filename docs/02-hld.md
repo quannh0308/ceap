@@ -139,12 +139,26 @@ ceap/
   and one CI run tests it all.
 - **When to split:** only if a program pack gets an outside owner.
 
-## 9. Plan
+## 9. Reliability, AI actions and scale
+
+- **Reliability (milestones 19-21):** one idempotency key per action call,
+  rate limits per channel, long app calls through SQS with a dead-letter
+  queue, X-Ray traces across services, contract tests for apps and an
+  install saga. Details in doc 09.
+- **AI actions (milestones 22-25):** grounded Enrich with S3 Vectors and a
+  Bedrock text model, one evaluation harness for models, prompts and fill
+  methods, an operations agent that only proposes, and online scoring
+  with a drift watch. Details in doc 09.
+- **Scale and availability (milestone 26):** targets, today's limits,
+  behaviour under high load and failure modes are in doc 10, with the
+  load tests and game days that prove them.
+
+## 10. Plan
 
 ![Milestones](figures/fig5_timeline.png)
 
-**Total: about 30-39 focused days**, tests included, in 13 milestones with
-2 gates. The milestones, their dependencies and the test plan are in doc 04,
+**Total: about 72-96 focused days**, tests included, in 26 milestones with
+3 gates. The milestones, their dependencies and the test plan are in doc 04,
 implementation plan, and each milestone has its spec in `.kiro/specs/`.
 
 **Risks:**

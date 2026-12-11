@@ -127,10 +127,15 @@ docs/       design docs and figures
 
 ![Milestones](docs/figures/fig5_timeline.png)
 
-17 milestones, each a feature with its own Kiro spec in
+26 milestones, each a feature with its own Kiro spec in
 [.kiro/specs](.kiro/specs). Milestones 1-8 build the core loop for Auto-fill
 and Ask (Gate A). Milestones 9-13 add agents, models, fraud holds, data fixes
-and the full GUI. Milestones 14-17 add the [App Store](docs/08-app-store.md).
+and the full GUI. Milestones 14-17 add the [App Store](docs/08-app-store.md),
+and 18 redesigns the GUI. Milestones 19-25 add
+[reliability and AI actions](docs/09-reliability-and-ai.md): idempotent app
+calls, queues, tracing, grounded Enrich (RAG), one evaluation harness, an
+operations agent and online scoring. Milestone 26 proves
+[scale and availability](docs/10-scale-and-availability.md).
 See the [implementation plan](docs/04-implementation-plan.md).
 
 ## Docs
@@ -139,12 +144,17 @@ See the [implementation plan](docs/04-implementation-plan.md).
   and the trade-offs.
 - [High-level design](docs/02-hld.md): architecture, program spec, data
   model, datasets, model training, API and MCP, tech stack and plan.
-- [Implementation plan](docs/04-implementation-plan.md): 17 milestones,
+- [Implementation plan](docs/04-implementation-plan.md): 26 milestones,
   gates, effort and the test plan per milestone.
 - [Entities](docs/05-entities.md): logic entities, data-store entities,
   lifecycles and the rules they keep.
 - [App Store](docs/08-app-store.md): apps that add templates, channels,
   connectors, models and panels without changing the core.
+- [Reliability and AI actions](docs/09-reliability-and-ai.md): idempotent
+  app calls, queues, tracing, grounded Enrich, evaluation, an operations
+  agent and online scoring.
+- [Scale and availability](docs/10-scale-and-availability.md): targets,
+  limits, behaviour under high load, failure modes and how we prove them.
 - [Install on AWS](docs/07-install-on-aws.md): account setup, deploy, first
   sign-in, cost and removal.
 - [GUI guide](docs/06-gui-guide.md): every screen of the GUI, stage by

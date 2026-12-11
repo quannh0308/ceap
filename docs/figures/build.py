@@ -156,6 +156,26 @@ def timeline():
             ("12 Fix broken data", "Fix, Route, MCP client", "2-3 days", None),
             ("13 Run it from the GUI", "full GUI, MCP write tools", "3-4 days", None),
         ]),
+        ("Apps and GUI", [
+            ("14 Apps as packages", "catalog, declarative apps", "3-4 days", None),
+            ("15 Apps that act", "Slack, GitHub, app stacks", "4-5 days", None),
+            ("16 Apps that bring data", "CSV connector, schedules", "2-3 days", None),
+            ("17 The App Store page", "install, enable, uninstall", "3-4 days", None),
+            ("18 A GUI people understand", "Material 3, program page", "5-7 days", None),
+        ]),
+        ("Reliable", [
+            ("19 One side effect per action", "idempotency keys, rate limits", "3-4 days", None),
+            ("20 Long work off the API path", "SQS, worker, dead letters", "2-3 days", None),
+            ("21 One trace and safe installs", "X-Ray, contract tests, saga", "3-4 days", None),
+            ("26 Proven under load", "10M rows, SLOs, game days", "3-4 days", None),
+        ]),
+        ("AI actions", [
+            ("22 Grounded Enrich", "RAG with citations", "4-5 days", None),
+            ("23 One evaluation harness", "models, prompts, fill methods", "3-4 days", None),
+            ("Gate C", "grounded beats exact match", "", "GATE"),
+            ("24 An operations agent", "proposes, never acts", "4-6 days", None),
+            ("25 Online scoring", "shadow, drift watch", "3-4 days", None),
+        ]),
     ]
     body = ""
     for label, ms in rows_def:
@@ -167,8 +187,8 @@ def timeline():
                 parts.append(arrow())
         body += row(label, *parts)
     body += legend([("GATE", "go on only if this passes"),
-                    (None, "Effort = focused build days with AI help, tests included. Total about 30-39 days.")])
-    render("fig5_timeline", "Implementation plan: 13 milestones, 2 gates", body)
+                    (None, "Effort = focused build days with AI help, tests included. Total about 72-96 days.")])
+    render("fig5_timeline", "Implementation plan: 26 milestones, 3 gates", body)
 
 def journey():
     stages = [
