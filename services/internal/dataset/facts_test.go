@@ -120,10 +120,11 @@ func TestProposeSchemaDropsChecksWhenTheyCannotBeMeasured(t *testing.T) {
 
 func TestBuildFactsGivesFindingExamplesWithoutPersonalData(t *testing.T) {
 	findings := []check.Finding{{Kind: "pattern", Column: "invoice", Failing: 19494,
-		Examples: []map[string]string{{"invoice": "C489449", "customer_id": "16321"}, {"invoice": "C489459", "customer_id": ""}}}}
+		Examples: []map[string]string{{"invoice": "C489449", "stock_code": "22087"}, {"invoice": "C489449"}, {"invoice": "C489459"}}},
+		{Kind: "not_empty", Column: "customer_id", Failing: 3, Examples: []map[string]string{{"customer_id": "(personal data)"}}}}
 	f := BuildFacts(Dataset{RowCount: 10}, nil, []string{"customer_id"}, findings, nil)
 	got := strings.Join(f.Findings[0].Examples, ",")
-	if got != "invoice=C489449,invoice=C489459" {
+	if got != "C489449,C489459" || f.Findings[1].Examples != nil {
 		t.Fatalf("examples %q", got)
 	}
 }

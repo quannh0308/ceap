@@ -78,15 +78,15 @@ func BuildFacts(v Dataset, cols []ColumnProfile, pii []string, findings []check.
 
 func readExamples(f *check.Finding, pii []string) []string {
 	var out []string
+	if slices.Contains(pii, f.Column) {
+		return nil
+	}
 	for _, ex := range f.Examples {
-		for col, value := range ex {
-			if slices.Contains(pii, col) || value == "" || len(out) >= maxFactExamples {
-				continue
-			}
-			out = append(out, col+"="+value)
+		value := ex[f.Column]
+		if value != "" && !slices.Contains(out, value) && len(out) < maxFactExamples {
+			out = append(out, value)
 		}
 	}
-	slices.Sort(out)
 	return out
 }
 
