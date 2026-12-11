@@ -5,16 +5,14 @@ import { SessionProvider } from './auth/session';
 import type { PkceDeps } from './auth/pkce';
 import { Layout } from './components/Layout';
 import type { AppConfig } from './config';
-import { ActionsPage } from './pages/ActionsPage';
 import { AppPage } from './pages/AppPage';
 import { AppsPage } from './pages/AppsPage';
 import { DatasetPage } from './pages/DatasetPage';
 import { DatasetsPage } from './pages/DatasetsPage';
 import { HomePage } from './pages/HomePage';
 import { NewProgramPage } from './pages/NewProgramPage';
-import { PreviewPage } from './pages/PreviewPage';
+import { ProgramPage } from './pages/ProgramPage';
 import { ProgramsPage } from './pages/ProgramsPage';
-import { ResultsPage } from './pages/ResultsPage';
 import { RunPage } from './pages/RunPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SnackbarProvider } from './ui/Snackbar';
@@ -42,9 +40,9 @@ export function AppRoutes() {
         <Route path="/data/:id" element={<DatasetPage />} />
         <Route path="/programs" element={<ProgramsPage />} />
         <Route path="/programs/new" element={<NewProgramPage />} />
-        <Route path="/programs/:id" element={<ResultsPage />} />
-        <Route path="/programs/:id/preview" element={<PreviewPage />} />
-        <Route path="/programs/:id/actions" element={<ActionsPage />} />
+        <Route path="/programs/:id" element={<ProgramPage />} />
+        <Route path="/programs/:id/preview" element={<Redirect to={(id) => `/programs/${id}?tab=runs`} />} />
+        <Route path="/programs/:id/actions" element={<Redirect to={(id) => `/programs/${id}?tab=setup`} />} />
         <Route path="/programs/:id/results" element={<Redirect to={(id) => `/programs/${id}`} />} />
         <Route path="/runs/:id" element={<RunPage />} />
         <Route path="/apps" element={<AppsPage />} />

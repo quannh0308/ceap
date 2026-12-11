@@ -40,13 +40,13 @@ keeps `make check` green.
   - [x] 5.2 First-time empty state
   - _Requirements: 1.4, 1.5_
 
-- [ ] 6. Program page
-  - [ ] 6.1 `/programs/:id` with Overview (result sentence, result bars,
+- [x] 6. Program page
+  - [x] 6.1 `/programs/:id` with Overview (result sentence, result bars,
     window picker, funnel, waiting state)
-  - [ ] 6.2 Runs tab with the confirm dialog for a real run
-  - [ ] 6.3 Setup tab showing saved state with Edit per section
-  - [ ] 6.4 Model tab
-  - [ ] 6.5 Programs list as cards with goal first
+  - [x] 6.2 Runs tab with the confirm dialog for a real run
+  - [x] 6.3 Setup tab showing saved state with Edit per section
+  - [x] 6.4 Model tab
+  - [x] 6.5 Programs list as cards with goal first
   - _Requirements: 3.1-3.7_
 
 - [ ] 7. Run page with the funnel and example records

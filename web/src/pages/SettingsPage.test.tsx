@@ -5,7 +5,7 @@ import { buildDemoHandlers, createDemoState } from '../demo/handlers';
 import { seedDemoRuns } from '../demo/runs';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
-import { describeModel } from './SettingsPage';
+import { describeModel } from './ModelCard';
 
 useMockServer();
 

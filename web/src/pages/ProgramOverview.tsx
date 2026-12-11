@@ -1,0 +1,108 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { latestRealRun, realRunWindow, today, useDataset, useReadout, useRun, type Readout, type RunSummary } from '../api/queries';
+import { count, day, percent } from '../lib/format';
+import { buildActedSegments, buildEligibleSegments, describeFunnel, resultSentence, waitingSentence } from '../lib/sentences';
+import { label } from '../lib/words';
+import { LinkButton } from '../ui/Button';
+import { Funnel, ResultBars } from '../ui/Charts';
+import { Chip } from '../ui/Chip';
+import { Icon } from '../ui/Icon';
+import { Banner, Card, ErrorState, Skeleton } from '../ui/Surfaces';
+import { RelativeTime } from '../ui/Text';
+
+export type WindowChoice = 'real' | '7' | '28' | '90';
+
+const CHOICES: [WindowChoice, string][] = [['real', 'All real runs'], ['7', 'Last 7 days'], ['28', 'Last 28 days'], ['90', 'Last 90 days']];
+
+export function computeWindow(choice: WindowChoice, runs: RunSummary[], now: string): { from: string; to: string } | null {
+  if (choice === 'real') return realRunWindow(runs, now);
+  const from = new Date(Date.parse(`${now}T00:00:00Z`) - Number(choice) * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  return { from, to: now };
+}
+
+function KindChips({ readout }: { readout: Readout }) {
+  if (readout.kinds.length === 0) return null;
+  return (
+    <ul className="chip-row" aria-label="What CEAP did">
+      {readout.kinds.map((k) => <li key={k.kind}><Chip tone="primary">{label(k.kind)}: {count(k.executed)} done, {percent(k.successRate)} worked</Chip></li>)}
+    </ul>
+  );
+}
+
+function ResultView({ readout }: { readout: Readout }) {
+  const sentence = resultSentence(readout);
+  const { treated, holdout } = readout.arms;
+  if (!sentence) return <Banner tone="info" icon="schedule"><p>{waitingSentence(readout)}</p></Banner>;
+  return (
+    <>
+      <p className="result-sentence">{sentence}</p>
+      <ResultBars treated={{ label: 'Acted on', ...treated }} control={{ label: 'Control group', ...holdout }} ci={readout.lift ? [readout.lift.ci95[0], readout.lift.ci95[1]] : undefined} />
+      <KindChips readout={readout} />
+    </>
+  );
+}
+
+function Results({ id, runs }: { id: string; runs: RunSummary[] }) {
+  const [choice, setChoice] = useState<WindowChoice>('real');
+  const window = computeWindow(choice, runs, today());
+  const readout = useReadout(id, window);
+  if (!window) return <Card title="Results"><p>No real run yet. The result shows after the first real run and its wait time.</p></Card>;
+  const picker = (
+    <label className="field">Window
+      <select value={choice} onChange={(e) => setChoice(e.target.value as WindowChoice)}>
+        {CHOICES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      </select>
+    </label>
+  );
+  return (
+    <Card title="Results" actions={picker}>
+      <p className="muted">Runs from {day(window.from)} to {day(window.to)}.</p>
+      {readout.isPending && <Skeleton label="Results are being calculated" />}
+      {readout.isError && <ErrorState error={readout.error} onRetry={() => void readout.refetch()} />}
+      {readout.data && <ResultView readout={readout.data} />}
+    </Card>
+  );
+}
+
+function LatestRun({ runId }: { runId: string }) {
+  const run = useRun(runId);
+  if (!run.data?.preview) return <Skeleton lines={2} />;
+  const { preview, counts } = run.data;
+  return (
+    <Card title={<>Latest real run, <RelativeTime iso={run.data.startedAt} /></>} label="Latest real run">
+      <p>{describeFunnel(preview)}</p>
+      <Funnel label="Records CEAP could act on" segments={buildEligibleSegments(preview)} />
+      {counts && <Funnel label="What happened to them" segments={buildActedSegments(preview, counts)} />}
+      <LinkButton to={`/runs/${runId}`} variant="text" icon="chevron">Open the run</LinkButton>
+    </Card>
+  );
+}
+
+export function SetupChecklist({ id, datasetId, runs }: { id: string; datasetId: string; runs: RunSummary[] }) {
+  const dataset = useDataset(datasetId);
+  const steps: [string, boolean, string][] = [
+    ['Confirm what the columns mean', dataset.data?.schema.status === 'CONFIRMED', `/data/${datasetId}?tab=columns`],
+    ['Try a practice run', runs.some((r) => r.mode === 'dry_run' && r.status === 'succeeded'), `/programs/${id}?tab=runs`],
+    ['Connect the actions', false, `/programs/${id}?tab=setup`],
+    ['Start the first real run', false, `/programs/${id}?tab=runs`],
+  ];
+  return (
+    <Card title="Before the first real run">
+      <ol className="plain-list">
+        {steps.map(([text, done, to]) => <li key={text}>{done ? <><Icon name="check" size={16} /> {text}, done</> : <Link to={to}>{text}</Link>}</li>)}
+      </ol>
+    </Card>
+  );
+}
+
+export function ProgramOverview({ id, datasetId, runs }: { id: string; datasetId: string; runs: RunSummary[] }) {
+  const latest = latestRealRun(runs);
+  return (
+    <>
+      {!latest && <SetupChecklist id={id} datasetId={datasetId} runs={runs} />}
+      <Results id={id} runs={runs} />
+      {latest && <LatestRun runId={latest.runId} />}
+    </>
+  );
+}
