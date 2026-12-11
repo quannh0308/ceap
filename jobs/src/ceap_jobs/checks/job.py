@@ -18,6 +18,7 @@ from ceap_jobs.checks.plan import (
     plan_checks,
     quote,
 )
+from ceap_jobs.checks.predict import measure_fillable
 from ceap_jobs.names import check_dataset_id
 from ceap_jobs.session import Catalog, build_session
 
@@ -34,6 +35,7 @@ class Outcome:
     rows: int
     examples: list[dict[str, str]]
     newest: str | None = None
+    fillable: float | None = None
 
 
 @dataclass(frozen=True)
@@ -164,8 +166,12 @@ def run_checks(
             )
             continue
         count = failing.get(c.check_id, 0)
-        examples = find_examples(flagged, c, roles) if count else []
-        outcomes.append(Outcome(c, count, rows, examples))
+        if not count:
+            outcomes.append(Outcome(c, 0, rows, []))
+            continue
+        examples = find_examples(flagged, c, roles)
+        fillable = measure_fillable(df, c, roles)
+        outcomes.append(Outcome(c, count, rows, examples, fillable=fillable))
     return outcomes
 
 
@@ -189,6 +195,8 @@ def build_item(
         item["previous"] = {"N": str(previous.failing)}
     if o.newest is not None:
         item["newest"] = {"S": o.newest}
+    if o.fillable is not None:
+        item["fillable"] = {"N": f"{o.fillable:.4f}"}
     return item
 
 

@@ -1,6 +1,7 @@
 package check
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -76,6 +77,40 @@ func TestFitFinding(t *testing.T) {
 	}
 	if fit := FitFinding(Finding{Kind: "non_negative", Column: "quantity"}, Context{}); fit.Kind != "fix" {
 		t.Fatalf("without cancellations %+v", fit)
+	}
+}
+
+func TestFitFindingReadsTheMeasuredFillShare(t *testing.T) {
+	share := func(v float64) *float64 { return &v }
+	c := retailContext()
+	c.KeyColumns = []string{"stock_code"}
+	tests := []struct {
+		name     string
+		f        Finding
+		c        Context
+		kind     string
+		template string
+		reason   string
+	}{
+		{"high share with the template", Finding{Kind: "not_empty", Column: "description", Fillable: share(0.92)}, c, "auto_fill", "catalog-fill", "about 92% of these"},
+		{"high share without a template", Finding{Kind: "not_empty", Column: "color", Fillable: share(0.8)}, c, "auto_fill", "", "same stock code"},
+		{"low share with a contact", Finding{Kind: "not_empty", Column: "description", Fillable: share(0.4)}, c, "ask", "", "about 40%"},
+		{"low share and no one to ask", Finding{Kind: "not_empty", Column: "description", Fillable: share(0.1)}, Context{}, "explain", "", "no one to ask"},
+		{"no key", Finding{Kind: "not_empty", Column: "color", Fillable: share(0.95)}, Context{}, "auto_fill", "", "same item"},
+	}
+	for _, tt := range tests {
+		fit := FitFinding(tt.f, tt.c)
+		if fit.Kind != tt.kind || fit.Template != tt.template || !strings.Contains(fit.Reason, tt.reason) {
+			t.Errorf("%s: %+v", tt.name, fit)
+		}
+	}
+}
+
+func TestDescribeFillableRoundsToAPercent(t *testing.T) {
+	for share, want := range map[float64]string{0: "0%", 0.915: "92%", 1: "100%", 0.004: "0%"} {
+		if got := DescribeFillable(share); got != want {
+			t.Errorf("%v: %q", share, got)
+		}
 	}
 }
 

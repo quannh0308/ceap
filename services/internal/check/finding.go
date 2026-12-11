@@ -23,6 +23,7 @@ type Finding struct {
 	Examples []map[string]string
 	Previous *int64
 	Note     string
+	Fillable *float64
 }
 
 type FindingReader interface {
