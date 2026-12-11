@@ -8,9 +8,9 @@ two first-party apps. Each task is one commit with its tests.
 
 ## Tasks
 
-- [ ] 1. Add the channel contract
-  - [ ] 1.1 Add `SignBody`, `DispatchAction` and `ParseChannelRef`
-  - [ ] 1.2 Tests with a fake invoker and the `rapid` tamper test
+- [x] 1. Add the channel contract
+  - [x] 1.1 Add `SignBody`, `DispatchAction` and `ParseChannelRef`
+  - [x] 1.2 Tests with a fake invoker and the `rapid` tamper test
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
 
 - [ ] 2. Accept app channels in programs and the executor
