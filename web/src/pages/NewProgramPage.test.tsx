@@ -80,6 +80,13 @@ test('save errors show in plain words', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('invalid program. holdout must be from 0.05 to 0.5');
 });
 
+test('with no app installed the goal step points to Apps', async () => {
+  state.apps.installs = {};
+  saveDraft({ step: 1, datasetId: 'online_retail' });
+  renderApp('/programs/new');
+  expect(await screen.findByRole('link', { name: 'Find them in Apps.' })).toHaveAttribute('href', '/apps');
+});
+
 test('draft storage and helpers', () => {
   const store = new Map<string, string>();
   const fake = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
