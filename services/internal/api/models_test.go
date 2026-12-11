@@ -43,7 +43,9 @@ func serveModel(t *testing.T, method, path string, busy bool) (status int, body 
 		{Version: 2, Program: "review-request", Status: model.StatusRejected, Metrics: model.Metrics{K: 20, Lift: 0.004}},
 		{Version: 1, Program: "review-request", Status: model.StatusChampion, Metrics: model.Metrics{K: 20, Lift: 0.15}},
 	}}
-	deps := Deps{Models: ModelDeps{Registry: reg, Trainer: fakeTrainer{busy: busy}}}
+	ranked := program.Version{ID: "fraud-check", SpecYAML: "program: fraud-check\nrank:\n  model: fraud-score\n"}
+	catalog := &fakeCatalog{programs: []program.Version{ranked}}
+	deps := Deps{Models: ModelDeps{Registry: reg, Trainer: fakeTrainer{busy: busy}}, Catalog: catalog}
 	rec := httptest.NewRecorder()
 	NewHandler(config.Config{}, deps).ServeHTTP(rec, httptest.NewRequest(method, path, http.NoBody))
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
@@ -62,6 +64,7 @@ func TestModelRoutes(t *testing.T) {
 		{"get", http.MethodGet, "/models/response-propensity", false, http.StatusOK, "program", "review-request"},
 		{"get unknown", http.MethodGet, "/models/ghost", false, http.StatusNotFound, "code", "model_not_found"},
 		{"train", http.MethodPost, "/models/response-propensity/train", false, http.StatusAccepted, "executionId", "exec-response-propensity-review-request"},
+		{"train first time", http.MethodPost, "/models/fraud-score/train", false, http.StatusAccepted, "executionId", "exec-fraud-score-fraud-check"},
 		{"train unknown", http.MethodPost, "/models/ghost/train", false, http.StatusNotFound, "code", "model_not_found"},
 		{"train busy", http.MethodPost, "/models/response-propensity/train", true, http.StatusConflict, "code", "training_in_progress"},
 	}

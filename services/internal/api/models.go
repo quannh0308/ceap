@@ -31,7 +31,7 @@ func (s *Server) GetModel(ctx context.Context, req gen.GetModelRequestObject) (g
 }
 
 func (s *Server) PostModelTraining(ctx context.Context, req gen.PostModelTrainingRequestObject) (gen.PostModelTrainingResponseObject, error) {
-	id, err := model.StartTraining(ctx, s.deps.Models.Registry, s.deps.Models.Trainer, req.Name)
+	id, err := model.StartTraining(ctx, s.deps.Models.Registry, s.deps.Catalog, s.deps.Models.Trainer, req.Name)
 	if err != nil {
 		return nil, err
 	}
