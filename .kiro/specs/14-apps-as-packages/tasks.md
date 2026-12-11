@@ -8,10 +8,10 @@ install routes. Each task is one commit with its tests.
 
 ## Tasks
 
-- [ ] 1. Add the manifest schema and validation
-  - [ ] 1.1 Add `internal/app` with `Manifest`, `ParseManifest` and
+- [x] 1. Add the manifest schema and validation
+  - [x] 1.1 Add `internal/app` with `Manifest`, `ParseManifest` and
     `ValidateManifest`
-  - [ ] 1.2 Table tests for every rule and a `rapid` round trip test
+  - [x] 1.2 Table tests for every rule and a `rapid` round trip test
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 7.1_
 
 - [ ] 2. Move the templates into declarative apps
