@@ -62,6 +62,14 @@ export function buildActedSegments(preview: Preview, counts: RunCounts): Segment
   return [...done, { key: 'chosen', label: 'Not decided yet', count: rest }].filter((s) => s.count > 0);
 }
 
+export function eligibleHeading(preview: Preview): string {
+  return `All ${count(preview.eligibleGaps)} records CEAP could act on`;
+}
+
+export function actedHeading(preview: Preview): string {
+  return `Of the ${count(sum(preview.proposed, ['none']))} CEAP acted on`;
+}
+
 export function countNotEligible(preview: Preview): number {
   return Math.max(0, preview.gapsFound - preview.eligibleGaps);
 }

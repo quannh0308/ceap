@@ -881,6 +881,47 @@ details > summary {
   background: var(--md-sys-color-error);
 }
 
+.funnel + .funnel {
+  margin-top: var(--space-4);
+}
+
+.funnel-heading {
+  font: var(--md-sys-typescale-title-small);
+  margin: 0 0 var(--space-2);
+}
+
+.funnel-seg-acted {
+  background: var(--md-sys-color-primary);
+}
+
+.funnel-seg-none {
+  background: var(--md-sys-color-secondary);
+}
+
+.funnel-seg-holdout {
+  background: var(--md-sys-color-outline);
+}
+
+.funnel-seg-executed {
+  background: var(--md-sys-color-success);
+}
+
+.funnel-seg-deferred {
+  background: var(--md-sys-color-warning);
+}
+
+.funnel-seg-allowed {
+  background: var(--md-sys-color-tertiary);
+}
+
+.funnel-seg-failed {
+  background: var(--md-sys-color-error);
+}
+
+.funnel-seg-chosen {
+  background: var(--md-sys-color-on-surface-variant);
+}
+
 .funnel-legend {
   display: flex;
   flex-wrap: wrap;

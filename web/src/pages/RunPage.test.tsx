@@ -24,6 +24,8 @@ test('a finished real run is titled with its goal and its funnel adds up', async
   expect(within(stats).getByText(/61 were left out/)).toBeInTheDocument();
   expect(screen.getByText(/290 CEAP acts, 28 No action fits, 33 Control group, 351 in all/)).toBeInTheDocument();
   expect(screen.getByText(/270 Done, 20 Over today\u2019s budget, 290 in all/)).toBeInTheDocument();
+  expect(screen.getByText('Of the 290 CEAP acted on')).toBeInTheDocument();
+  expect(screen.getByText('All 351 records CEAP could act on')).toBeInTheDocument();
   const examples = screen.getByRole('region', { name: 'Example records' });
   expect(within(examples).getByText('Left out by a rule')).toBeInTheDocument();
   expect(within(examples).getAllByText('Auto-fill').length).toBeGreaterThan(0);
