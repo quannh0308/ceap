@@ -79,6 +79,10 @@ export function lower(term: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
+export const ACRONYMS: Record<string, string> = {
+  api: 'API', csv: 'CSV', github: 'GitHub', id: 'ID', mcp: 'MCP', nyc: 'NYC', sms: 'SMS', sql: 'SQL', uci: 'UCI', url: 'URL',
+};
+
 export function readableName(id: string): string {
-  return toSentence(id.replace(/-/g, ' '));
+  return toSentence(id.replace(/-/g, ' ')).split(' ').map((w) => ACRONYMS[w.toLowerCase()] ?? w).join(' ');
 }
