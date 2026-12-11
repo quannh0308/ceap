@@ -37,10 +37,10 @@ two first-party apps. Each task is one commit with its tests.
   - [x] 6.1 Add both apps with manifests, handlers and tests
   - _Requirements: 5.1, 5.2_
 
-- [ ] 7. Final checkpoint
-  - [ ] 7.1 `make check` green with coverage at or above 80%
-  - [ ] 7.2 Smoke tests for both apps on dev
-  - [ ] 7.3 Self-review against `code-standards.md`
+- [x] 7. Final checkpoint
+  - [x] 7.1 `make check` green with coverage at or above 80%
+  - [ ] 7.2 Smoke tests for both apps on dev (written, not run: no Slack token or test GitHub repo in the dev stage)
+  - [x] 7.3 Self-review against `code-standards.md`
   - _Requirements: 6.3, 6.4_
 
 ## Notes
