@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useAppConfig } from '../api/context';
+import { useApi, useAppConfig } from '../api/context';
+import { readData } from '../api/result';
 import { useSession } from '../auth/session';
 import { buildStageLink, findStage, STAGES } from '../lib/stages';
 
@@ -37,9 +39,17 @@ function stepState(stage: number, current: number | null): string {
   return stage === current ? 'current' : 'done';
 }
 
+function useNewestDataset(): string | undefined {
+  const api = useApi();
+  const { idToken } = useSession();
+  const list = useQuery({ queryKey: ['datasets'], queryFn: async () => readData(await api.GET('/datasets')), enabled: idToken !== null });
+  return list.data?.items.at(-1)?.id;
+}
+
 function Stepper() {
   const path = useLocation().pathname;
   const current = findStage(path);
+  const newest = useNewestDataset();
   return (
     <nav aria-label="Onboarding stages" className="sidebar">
       <ol className="stepper">
@@ -48,7 +58,7 @@ function Stepper() {
           const state = stepState(stage, current);
           return (
             <li key={name}>
-              <Link to={buildStageLink(stage, path)} className={`step step-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+              <Link to={buildStageLink(stage, path, newest)} className={`step step-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
                 <span className="step-number" aria-hidden="true">{stage}</span>
                 <span className="step-name">{name}</span>
               </Link>
