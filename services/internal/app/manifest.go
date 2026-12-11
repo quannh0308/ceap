@@ -9,10 +9,12 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v4"
 
+	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
@@ -40,6 +42,7 @@ type Manifest struct {
 	Publisher   string       `yaml:"publisher"`
 	Summary     string       `yaml:"summary"`
 	Contract    int          `yaml:"contract"`
+	Default     bool         `yaml:"default,omitempty"`
 	Provides    Provides     `yaml:"provides"`
 	Config      []ConfigKey  `yaml:"config,omitempty"`
 	Permissions []Permission `yaml:"permissions,omitempty"`
@@ -52,6 +55,11 @@ type Provides struct {
 	Connectors []Connector `yaml:"connectors,omitempty"`
 	Models     []Named     `yaml:"models,omitempty"`
 	Panels     []Named     `yaml:"panels,omitempty"`
+	Checks     []CheckKind `yaml:"checks,omitempty"`
+}
+
+type CheckKind struct {
+	Kind string `yaml:"kind"`
 }
 
 type Template struct {
@@ -179,8 +187,11 @@ func ValidateManifest(m *Manifest, files fs.FS) []program.Problem {
 }
 
 func checkProvides(c *checker, p *Provides) {
-	total := len(p.Templates) + len(p.Channels) + len(p.Methods) + len(p.Connectors) + len(p.Models) + len(p.Panels)
-	c.require(total > 0, "provides", "must list at least one template, channel, method, connector, model or panel")
+	total := len(p.Templates) + len(p.Channels) + len(p.Methods) + len(p.Connectors) + len(p.Models) + len(p.Panels) + len(p.Checks)
+	c.require(total > 0, "provides", "must list at least one template, channel, method, connector, model, panel or check")
+	for i, k := range p.Checks {
+		c.require(slices.Contains(check.BuiltInKinds, k.Kind), fmt.Sprintf("provides.checks[%d].kind", i), "must be one of "+strings.Join(check.BuiltInKinds, ", "))
+	}
 	for i, ch := range slices.Concat(p.Channels, p.Methods) {
 		at := fmt.Sprintf("provides.channels[%d]", i)
 		if i >= len(p.Channels) {

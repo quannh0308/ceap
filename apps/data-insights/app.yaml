@@ -1,0 +1,17 @@
+app: data-insights
+version: 1.0.0
+publisher: ceap
+summary: Checks every dataset after each load and charts its columns, so you see what is wrong or missing before you write a program.
+contract: 1
+default: true
+provides:
+  checks:
+    - kind: not_empty
+    - kind: unique_key
+    - kind: non_negative
+    - kind: pattern
+    - kind: fresh
+    - kind: volume
+  panels:
+    - name: column_charts
+    - name: findings

@@ -41,6 +41,10 @@ Each check compiles to one Athena SQL statement over the dataset table;
 all checks of a version run as one Glue job, one pass over the data with
 one aggregate per check.
 
+An app manifest lists the built-in kinds it adds under `provides.checks`
+(`- kind: not_empty`), and `default: true` marks an app the stage installs
+on first deploy. `internal/check` holds the kind list and the rule check.
+
 ### Proposed checks
 
 The proposer prompt (milestone 3) gains a second output, `checks`:
@@ -61,7 +65,12 @@ The proposer prompt (milestone 3) gains a second output, `checks`:
 
 A rule is checked before it is shown: it must parse as a SQL boolean over
 this dataset's columns only, with no subquery, function call outside an
-allow list, or write. Rejected rules are dropped with the reason logged.
+allow list, or write. Rejected rules are dropped with the reason logged. The check reads the rule
+as tokens: quoted strings, numbers, operators, `"quoted"` or bare column
+names of this dataset, a keyword list, and functions from the allow list
+(`regexp_like`, `length`, `lower`, `upper`, `trim`, `coalesce`, `abs`,
+`substr`, `cast`, `round`). Anything else, a `;`, a comment, unbalanced
+parentheses or a rule with no comparison is refused.
 
 ### anomaly-watch
 
