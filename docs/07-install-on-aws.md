@@ -130,7 +130,8 @@ aws cloudformation describe-stacks --stack-name ceap-dev-web \
 ```
 
 Open it, sign in with your email and the temporary password, and set a new
-password. Then follow the [GUI guide](06-gui-guide.md) from its Data section. To try it on sample data first, upload `fixtures/online_retail.csv`
+password. Then follow the [GUI guide](06-gui-guide.md) from its Data section.
+To try it on sample data first, upload `fixtures/online_retail.csv`
 from this repo. On that sample, confirm `stock_code` as the entity key and
 `invoice_date` as the time column, then create catalog-fill from its
 template. A dry run finds 57 gaps: about 15 auto fills and 42 asks.

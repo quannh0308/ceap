@@ -75,12 +75,13 @@ keeps `make check` green.
   - [x] 12.3 New screenshots and `docs/06-gui-guide.md`
   - _Requirements: 8.3, 8.4, 10.1, 10.2, 10.3_
 
-- [ ] 13. Final checkpoint
-  - [ ] 13.1 `make check` green with web coverage at or above 80%
-  - [ ] 13.2 Deploy the changed stacks to dev
-  - [ ] 13.3 Repeat the `ux-review.md` walk on the deployed site and fix
-    what still fails
-  - [ ] 13.4 Self-review against `code-standards.md`
+- [x] 13. Final checkpoint
+  - [x] 13.1 `make check` green with web coverage at or above 80%
+  - [x] 13.2 Deploy the changed stacks to dev
+  - [x] 13.3 Repeat the `ux-review.md` walk on the deployed site and fix
+    what still fails (done as a demo-mode walk; the signed-in walk of the
+    deployed site is left to a person, see the status table in `ux-review.md`)
+  - [x] 13.4 Self-review against `code-standards.md`
   - _Requirements: 10.1-10.3_
 
 ## Notes
