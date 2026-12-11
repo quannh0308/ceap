@@ -32,6 +32,7 @@ func confirmRetailDataset(ctx context.Context, t *testing.T, api *client.API, id
 
 func draftFromTemplate(ctx context.Context, t *testing.T, api *client.API, datasetID, programID string) gen.ProgramDraft {
 	t.Helper()
+	installTemplateApp(ctx, t, "catalog-fill")
 	template := "catalog-fill"
 	draft, err := api.DraftProgram(ctx, gen.ProgramDraftRequest{DatasetId: datasetID, Template: &template})
 	if err != nil {
@@ -40,8 +41,12 @@ func draftFromTemplate(ctx context.Context, t *testing.T, api *client.API, datas
 	if len(draft.Problems) > 0 || !strings.Contains(draft.SpecYaml, "subject: stock_code") {
 		t.Fatalf("draft = %+v", draft)
 	}
-	draft.SpecYaml = strings.Replace(draft.SpecYaml, "program: catalog-fill", "program: "+programID, 1)
+	draft.SpecYaml = replaceProgramID(draft.SpecYaml, programID)
 	return draft
+}
+
+func replaceProgramID(specYAML, programID string) string {
+	return strings.Replace(specYAML, "program: catalog-fill", "program: "+programID, 1)
 }
 
 func TestCreateCatalogFillAndDraftFromAGoal(t *testing.T) {
