@@ -50,6 +50,8 @@ roles and no button.
 
 ![Dataset](images/gui/dataset.png)
 
+![Dataset on a phone](images/gui/dataset-phone.png)
+
 The upload page takes a CSV or Parquet file up to 1 GB with one header
 row, and says what happens next: CEAP loads the file, reads each column
 and suggests what it means, and you confirm those meanings.

@@ -4,6 +4,7 @@ import fc from 'fast-check';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState, type DemoState } from '../demo/handlers';
 import { expectNoSeriousIssues } from '../test/a11y';
+import { charts } from '../test/echarts';
 import { API, renderApp, server, useMockServer } from '../test/render';
 import { describeSource, exampleValue, HIDDEN, listColumns } from './DatasetColumns';
 import { groupUsers } from './DataPage';
@@ -96,12 +97,17 @@ test('the overview says what the data is and charts every column', async () => {
   expect(within(roles).getByText('Key: StockCode')).toBeInTheDocument();
   expect(within(roles).getByText('Time: InvoiceDate')).toBeInTheDocument();
   expect(within(roles).getByText('Personal data: Customer ID')).toBeInTheDocument();
-  expect(await screen.findByRole('img', { name: 'Spread of Quantity from 1 to 48' })).toBeInTheDocument();
-  expect(screen.getByText('61 below, 57 above the range shown')).toBeInTheDocument();
-  expect(screen.getByRole('img', { name: /Rows per day of InvoiceDate, 2010-12-01 to 2010-12-06/ })).toBeInTheDocument();
-  expect(screen.getByRole('list', { name: 'Most common values of StockCode' })).toBeInTheDocument();
+  const spread = await screen.findByRole('table', { name: 'Rows of Quantity by range' });
+  expect(within(spread).getByRole('row', { name: 'Below 1 61' })).toBeInTheDocument();
+  expect(within(spread).getByRole('row', { name: 'Above 48 57' })).toBeInTheDocument();
+  expect(screen.getByText('61 below 1 and 57 above 48, in grey.')).toBeInTheDocument();
+  expect(within(screen.getByRole('table', { name: 'Rows of InvoiceDate by month' })).getByRole('row', { name: '2010-12 3,000' })).toBeInTheDocument();
+  expect(screen.getByRole('table', { name: 'Most common values of StockCode' })).toHaveTextContent('22142');
   expect(screen.getByText('Personal data: values are not shown.')).toBeInTheDocument();
   expect(screen.getAllByText('0% empty').length).toBe(6);
+  expect(screen.getByText('Every column is filled in every row.')).toBeInTheDocument();
+  expect(charts).toHaveLength(6);
+  expect(charts.map((c) => (c.options[0].aria as { label: { description: string } }).label.description)).toContain('Spread of Quantity from 1 to 48');
   await expectNoSeriousIssues(container);
 });
 
@@ -156,4 +162,17 @@ test('helpers', () => {
   expect(describeSource(null)).toMatch(/Simple rules/);
   expect(exampleValue(undefined)).toBe('');
   expect(listColumns(state.datasets.online_retail, [])).toEqual(['StockCode', 'Description']);
+});
+
+test('the full retail data shows its real gaps, with no chart of personal data', async () => {
+  const { container } = renderApp('/data/online_retail_full');
+  const table = await screen.findByRole('table', { name: 'Filled and empty values per column' });
+  expect(within(table).getByRole('row', { name: 'description 99.6% 4,382' })).toBeInTheDocument();
+  expect(within(table).getByRole('row', { name: 'customer_id 77.2% 243,007' })).toBeInTheDocument();
+  expect(screen.getByText('2 of 8 columns have empty values. Grey shows the empty share.')).toBeInTheDocument();
+  expect(screen.getByText('604 days with rows, 2009-12-01 to 2011-12-09.')).toBeInTheDocument();
+  expect(screen.getByText('9,668 below -3 and 10,197 above 108, in grey.')).toBeInTheDocument();
+  expect(screen.queryByRole('table', { name: /customer_id/ })).not.toBeInTheDocument();
+  expect(charts).toHaveLength(8);
+  await expectNoSeriousIssues(container);
 });

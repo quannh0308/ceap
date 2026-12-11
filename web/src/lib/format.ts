@@ -1,4 +1,5 @@
 const COUNT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 });
+const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const USD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 });
 const RELATIVE = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' });
 const DATE_TIME = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
@@ -15,6 +16,10 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 
 export function count(n: number): string {
   return COUNT.format(n);
+}
+
+export function compact(n: number): string {
+  return COMPACT.format(n);
 }
 
 export function percent(share: number): string {

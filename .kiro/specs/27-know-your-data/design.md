@@ -118,9 +118,14 @@ page loads the charts with `React.lazy`, so the main bundle stays small.
 Charts: histogram (bar) with below and above bars, top 10 values
 (horizontal bar), rows per day (area line), Completeness (100% stacked
 bar of filled and empty per column) and Data health (horizontal bar of
-findings by rows affected). Same margins, the M3 type scale, formatted
-tooltips, one accent hue per chart. Each chart has a text or table
-fallback.
+findings by rows affected, built with the findings in task 7.3). Same
+margins, the M3 type scale, formatted tooltips, one accent hue per chart;
+below, above and empty shares use the muted outline role with a hatch
+decal, so they read without color. Each chart has a visually hidden table
+fallback. Only bar, line, grid, tooltip, aria and the SVG renderer are
+registered; the chart chunk is about 540 kB (180 kB gzip) and loads only on
+the dataset page, so its size warning limit is 600 kB. Demo mode carries
+`online_retail_full` with the real shape of the public file.
 
 ## Data Models
 
@@ -162,7 +167,9 @@ column.
   on the fixture; Go tests for routes, rule validation and fit; property
   tests for the four properties.
 - Web tests for the cards, charts and Checks tab with vitest-axe; unit
-  tests mock `echarts` and assert the text or table fallback.
+  tests mock `echarts/core` (in the test setup) and assert the table
+  fallback and the option objects, plus a property test that histogram
+  buckets keep every row.
 - Bug sweep: Playwright with console and request listeners on every page,
   four widths, both color schemes; each bug gets a failing test first.
 - Dev: ingest check on `online_retail_full` with the findings in

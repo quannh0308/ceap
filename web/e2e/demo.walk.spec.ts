@@ -10,7 +10,7 @@ interface Stop {
 const STOPS: Stop[] = [
   { name: 'home', path: '/', heading: /Good (morning|afternoon|evening)/ },
   { name: 'data', path: '/data', heading: 'Data' },
-  { name: 'dataset', path: '/data/online_retail', heading: 'Online retail' },
+  { name: 'dataset', path: '/data/online_retail_full', heading: 'Online retail full' },
   { name: 'upload', path: '/data/new', heading: 'Upload a file' },
   { name: 'programs', path: '/programs', heading: 'Programs' },
   { name: 'program-overview', path: '/programs/catalog-fill', heading: 'Every stock code should have a correct description' },
@@ -82,7 +82,7 @@ test('screenshots of every page for the GUI guide', async ({ page }) => {
   for (const [width, suffix] of [[1280, ''], [390, '-phone']] as const) {
     await page.setViewportSize({ width, height: 844 });
     for (const stop of STOPS) {
-      if (suffix && !['home', 'program-overview', 'new-program'].includes(stop.name)) continue;
+      if (suffix && !['home', 'dataset', 'program-overview', 'new-program'].includes(stop.name)) continue;
       await openStop(page, stop);
       await page.screenshot({ path: `../docs/images/gui/${stop.name}${suffix}.png`, fullPage: !suffix });
     }
