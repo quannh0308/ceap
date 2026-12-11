@@ -852,10 +852,11 @@ type DatasetStatus string
 
 // DatasetSummary defines model for DatasetSummary.
 type DatasetSummary struct {
-	Id       string        `json:"id"`
-	RowCount int64         `json:"rowCount"`
-	Status   DatasetStatus `json:"status"`
-	Version  int           `json:"version"`
+	Id        string        `json:"id"`
+	RowCount  int64         `json:"rowCount"`
+	Status    DatasetStatus `json:"status"`
+	UpdatedAt time.Time     `json:"updatedAt"`
+	Version   int           `json:"version"`
 }
 
 // DatasetUpload defines model for DatasetUpload.
@@ -1056,6 +1057,9 @@ type Preview struct {
 	EligibleGaps     int         `json:"eligibleGaps"`
 	EligibleSubjects int         `json:"eligibleSubjects"`
 	GapsFound        int         `json:"gapsFound"`
+
+	// Holdout Eligible gaps held back as the control group in a live run, 0 in a dry run; eligibleGaps equals the sum of proposed plus holdout
+	Holdout int `json:"holdout"`
 
 	// HoldoutEstimate An estimate, eligible subjects times the holdout share
 	HoldoutEstimate int            `json:"holdoutEstimate"`
@@ -1806,6 +1810,11 @@ type ClientInterface interface {
 	// Corresponds with GET /programs/{id} (the `GetProgram` operationId).
 	GetProgram(ctx context.Context, id string, params *GetProgramParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetProgramActions Read the saved executor connections of a program; secret values are never returned
+	//
+	// Corresponds with GET /programs/{id}/actions (the `GetProgramActions` operationId).
+	GetProgramActions(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PutProgramActionsWithBody Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
 	//
 	// Takes any type of body and a specified content type.
@@ -2376,6 +2385,21 @@ func (c *Client) PostProgramDraft(ctx context.Context, body PostProgramDraftJSON
 // Corresponds with GET /programs/{id} (the `GetProgram` operationId).
 func (c *Client) GetProgram(ctx context.Context, id string, params *GetProgramParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProgramRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProgramActions Read the saved executor connections of a program; secret values are never returned
+//
+// Corresponds with GET /programs/{id}/actions (the `GetProgramActions` operationId).
+func (c *Client) GetProgramActions(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProgramActionsRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -3610,6 +3634,40 @@ func NewGetProgramRequest(server string, id string, params *GetProgramParams) (*
 	return req, nil
 }
 
+// NewGetProgramActionsRequest constructs an http.Request for the GetProgramActions method
+func NewGetProgramActionsRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/actions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPutProgramActionsRequest calls the generic PutProgramActions builder with application/json body
 func NewPutProgramActionsRequest(server string, id string, body PutProgramActionsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -4617,6 +4675,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /programs/{id} (the `GetProgram` operationId).
 	GetProgramWithResponse(ctx context.Context, id string, params *GetProgramParams, reqEditors ...RequestEditorFn) (*GetProgramResponse, error)
+
+	// GetProgramActionsWithResponse Read the saved executor connections of a program; secret values are never returned
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /programs/{id}/actions (the `GetProgramActions` operationId).
+	GetProgramActionsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetProgramActionsResponse, error)
 
 	// PutProgramActionsWithBodyWithResponse Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
 	//
@@ -6082,6 +6147,61 @@ func (r GetProgramResponse) ContentType() string {
 	return ""
 }
 
+type GetProgramActionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExecutorConfig
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProgramActionsResponse) GetJSON200() *ExecutorConfig {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetProgramActionsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetProgramActionsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProgramActionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProgramActionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProgramActionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProgramActionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PutProgramActionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -7418,6 +7538,19 @@ func (c *ClientWithResponses) GetProgramWithResponse(ctx context.Context, id str
 	return ParseGetProgramResponse(rsp)
 }
 
+// GetProgramActionsWithResponse Read the saved executor connections of a program; secret values are never returned
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /programs/{id}/actions (the `GetProgramActions` operationId).
+func (c *ClientWithResponses) GetProgramActionsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetProgramActionsResponse, error) {
+	rsp, err := c.GetProgramActions(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProgramActionsResponse(rsp)
+}
+
 // PutProgramActionsWithBodyWithResponse Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -8699,6 +8832,46 @@ func ParseGetProgramResponse(rsp *http.Response) (*GetProgramResponse, error) {
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProgramActionsResponse parses an HTTP response from a GetProgramActionsWithResponse call
+func ParseGetProgramActionsResponse(rsp *http.Response) (*GetProgramActionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProgramActionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExecutorConfig
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

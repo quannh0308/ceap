@@ -855,10 +855,11 @@ type DatasetStatus string
 
 // DatasetSummary defines model for DatasetSummary.
 type DatasetSummary struct {
-	Id       string        `json:"id"`
-	RowCount int64         `json:"rowCount"`
-	Status   DatasetStatus `json:"status"`
-	Version  int           `json:"version"`
+	Id        string        `json:"id"`
+	RowCount  int64         `json:"rowCount"`
+	Status    DatasetStatus `json:"status"`
+	UpdatedAt time.Time     `json:"updatedAt"`
+	Version   int           `json:"version"`
 }
 
 // DatasetUpload defines model for DatasetUpload.
@@ -1059,6 +1060,9 @@ type Preview struct {
 	EligibleGaps     int         `json:"eligibleGaps"`
 	EligibleSubjects int         `json:"eligibleSubjects"`
 	GapsFound        int         `json:"gapsFound"`
+
+	// Holdout Eligible gaps held back as the control group in a live run, 0 in a dry run; eligibleGaps equals the sum of proposed plus holdout
+	Holdout int `json:"holdout"`
 
 	// HoldoutEstimate An estimate, eligible subjects times the holdout share
 	HoldoutEstimate int            `json:"holdoutEstimate"`
@@ -1641,6 +1645,9 @@ type ServerInterface interface {
 	// GetProgram Read the latest version of a program, or the version named by the query
 	// (GET /programs/{id})
 	GetProgram(w http.ResponseWriter, r *http.Request, id string, params GetProgramParams)
+	// GetProgramActions Read the saved executor connections of a program; secret values are never returned
+	// (GET /programs/{id}/actions)
+	GetProgramActions(w http.ResponseWriter, r *http.Request, id string)
 	// PutProgramActions Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
 	// (PUT /programs/{id}/actions)
 	PutProgramActions(w http.ResponseWriter, r *http.Request, id string)
@@ -2219,6 +2226,32 @@ func (siw *ServerInterfaceWrapper) GetProgram(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProgram(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProgramActions operation middleware
+func (siw *ServerInterfaceWrapper) GetProgramActions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProgramActions(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2877,6 +2910,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/draft", wrapper.PostProgramDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}", wrapper.GetProgram)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/preview", wrapper.PostProgramPreview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/actions", wrapper.GetProgramActions)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/programs/{id}/actions", wrapper.PutProgramActions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/apps", wrapper.ListProgramApps)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/programs/{id}/apps/{appId}", wrapper.DisableProgramApp)
@@ -4294,6 +4328,56 @@ func (response GetProgram404JSONResponse) VisitGetProgramResponse(w http.Respons
 	return err
 }
 
+type GetProgramActionsRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetProgramActionsResponseObject interface {
+	VisitGetProgramActionsResponse(w http.ResponseWriter) error
+}
+
+type GetProgramActions200JSONResponse ExecutorConfig
+
+func (response GetProgramActions200JSONResponse) VisitGetProgramActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProgramActions401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetProgramActions401JSONResponse) VisitGetProgramActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProgramActions404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetProgramActions404JSONResponse) VisitGetProgramActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PutProgramActionsRequestObject struct {
 	Id   string `json:"id"`
 	Body *PutProgramActionsJSONRequestBody
@@ -5404,6 +5488,9 @@ type StrictServerInterface interface {
 	// GetProgram Read the latest version of a program, or the version named by the query
 	// (GET /programs/{id})
 	GetProgram(ctx context.Context, request GetProgramRequestObject) (GetProgramResponseObject, error)
+	// GetProgramActions Read the saved executor connections of a program; secret values are never returned
+	// (GET /programs/{id}/actions)
+	GetProgramActions(ctx context.Context, request GetProgramActionsRequestObject) (GetProgramActionsResponseObject, error)
 	// PutProgramActions Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
 	// (PUT /programs/{id}/actions)
 	PutProgramActions(ctx context.Context, request PutProgramActionsRequestObject) (PutProgramActionsResponseObject, error)
@@ -6068,6 +6155,32 @@ func (sh *strictHandler) GetProgram(w http.ResponseWriter, r *http.Request, id s
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProgramResponseObject); ok {
 		if err := validResponse.VisitGetProgramResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProgramActions operation middleware
+func (sh *strictHandler) GetProgramActions(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetProgramActionsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProgramActions(ctx, request.(GetProgramActionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProgramActions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProgramActionsResponseObject); ok {
+		if err := validResponse.VisitGetProgramActionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

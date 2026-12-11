@@ -517,6 +517,20 @@ paths:
         required: true
         schema:
           type: string
+    get:
+      operationId: getProgramActions
+      summary: Read the saved executor connections of a program; secret values are never returned
+      responses:
+        "200":
+          description: One entry per connected action kind; a kind that was never connected is absent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExecutorConfig"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
     put:
       operationId: putProgramActions
       summary: Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled
@@ -1223,7 +1237,7 @@ components:
             $ref: "#/components/schemas/DatasetSummary"
     DatasetSummary:
       type: object
-      required: [id, version, status, rowCount]
+      required: [id, version, status, rowCount, updatedAt]
       properties:
         id:
           type: string
@@ -1234,6 +1248,9 @@ components:
         rowCount:
           type: integer
           format: int64
+        updatedAt:
+          type: string
+          format: date-time
     ProgramList:
       type: object
       required: [items]
@@ -2070,7 +2087,7 @@ components:
           type: string
     Preview:
       type: object
-      required: [datasetRows, gapsFound, subjects, eligibleGaps, eligibleSubjects, notEligible, proposed, notes, budget, holdoutEstimate, cost, sample]
+      required: [datasetRows, gapsFound, subjects, eligibleGaps, eligibleSubjects, notEligible, proposed, holdout, notes, budget, holdoutEstimate, cost, sample]
       properties:
         datasetRows:
           type: integer
@@ -2098,6 +2115,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BudgetUse"
+        holdout:
+          type: integer
+          description: Eligible gaps held back as the control group in a live run, 0 in a dry run; eligibleGaps equals the sum of proposed plus holdout
         holdoutEstimate:
           type: integer
           description: An estimate, eligible subjects times the holdout share

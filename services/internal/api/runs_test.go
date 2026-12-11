@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"pgregory.net/rapid"
 	"testing"
 	"time"
 
@@ -199,6 +200,9 @@ func TestGetRunReturnsThePreview(t *testing.T) {
 	if sample[0].(map[string]any)["proposed"] != "auto_fill" || sample[1].(map[string]any)["proposed"] != nil {
 		t.Fatalf("sample %v", sample)
 	}
+	if preview["holdout"] != 0.0 {
+		t.Fatalf("holdout %v", preview["holdout"])
+	}
 	budget := []any{map[string]any{"key": "asks_per_owner_per_day", "proposed": 0.0, "cap": 20.0, "daysNeeded": 0.0}}
 	if diff := cmp.Diff(budget, preview["budget"]); diff != "" {
 		t.Fatalf("budget (-want +got):\n%s", diff)
@@ -254,4 +258,19 @@ func TestGetRunReturnsTheAutofillSection(t *testing.T) {
 	if _, body = serve(t, runDeps(runs, nil, nil), http.MethodGet, "/runs/"+testRunID, ""); body["autofill"] != nil {
 		t.Fatalf("a run without a preview has no autofill: %v", body["autofill"])
 	}
+}
+
+func TestCountHeldOutMakesTheFunnelAddUp(t *testing.T) {
+	rapid.Check(t, func(rt *rapid.T) {
+		proposed := rapid.MapOf(rapid.SampledFrom([]string{"ask", "auto_fill", "none"}), rapid.IntRange(0, 5000)).Draw(rt, "proposed")
+		held := rapid.IntRange(0, 5000).Draw(rt, "held")
+		acted := 0
+		for _, n := range proposed {
+			acted += n
+		}
+		p := convertPreview(&chooser.Preview{EligibleGaps: acted + held, Proposed: proposed})
+		if p.Holdout != held {
+			rt.Fatalf("holdout %d, want %d", p.Holdout, held)
+		}
+	})
 }

@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -123,4 +125,57 @@ func TestPutProgramActionsErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+type kindExecutors map[string]store.ExecutorConfig
+
+func (k kindExecutors) PutExecutorConfig(context.Context, store.ExecutorConfig) error { return nil }
+
+func (k kindExecutors) GetExecutorConfig(_ context.Context, _, kind string) (store.ExecutorConfig, error) {
+	c, ok := k[kind]
+	if !ok {
+		return store.ExecutorConfig{}, store.ErrExecutorNotConnected
+	}
+	return c, nil
+}
+
+func TestGetProgramActionsReturnsSavedStateWithoutSecrets(t *testing.T) {
+	deps, _ := actionDeps()
+	deps.Ask.Configs = kindExecutors{
+		"ask":   {Channels: map[string]store.Channel{"webhook": {Enabled: true, URL: "https://hooks.example/a", SecretSet: true}}, Approvers: []string{"mia"}},
+		"hold":  {Channels: map[string]store.Channel{"webhook": {Enabled: false, Reason: "timeout", URL: "https://hooks.example/h"}}},
+		"route": {Route: &store.RouteConfig{Mode: "webhook", URL: "https://hooks.example/r", SecretArn: "arn:secret", Enabled: true}},
+	}
+	code, body := serve(t, deps, http.MethodGet, "/programs/review-request/actions", "")
+	if code != http.StatusOK {
+		t.Fatalf("status %d, body %v", code, body)
+	}
+	webhook := body["ask"].(map[string]any)["channels"].(map[string]any)["webhook"].(map[string]any)
+	route := body["route"].(map[string]any)
+	hold := body["hold"].(map[string]any)
+	if webhook["secretSet"] != true || route["secretSet"] != true || hold["reason"] != "timeout" || body["fix"] != nil {
+		t.Fatalf("body %v", body)
+	}
+	if raw, _ := json.Marshal(body); strings.Contains(string(raw), "arn:secret") {
+		t.Fatalf("secret leaked: %s", raw)
+	}
+}
+
+func TestGetProgramActionsErrors(t *testing.T) {
+	deps, _ := actionDeps()
+	deps.Programs = &memPrograms{}
+	if code, body := serve(t, deps, http.MethodGet, "/programs/review-request/actions", ""); code != http.StatusNotFound {
+		t.Fatalf("missing program: status %d, body %v", code, body)
+	}
+	deps, _ = actionDeps()
+	deps.Ask.Configs = failingExecutors{}
+	if code, _ := serve(t, deps, http.MethodGet, "/programs/review-request/actions", ""); code != http.StatusInternalServerError {
+		t.Fatalf("store error: status %d", code)
+	}
+}
+
+type failingExecutors struct{ kindExecutors }
+
+func (failingExecutors) GetExecutorConfig(context.Context, string, string) (store.ExecutorConfig, error) {
+	return store.ExecutorConfig{}, errors.New("boom")
 }

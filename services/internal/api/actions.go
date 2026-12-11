@@ -2,10 +2,15 @@ package api
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/executor/fix"
+	"github.com/quannh0308/ceap/services/internal/executor/hold"
+	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -80,4 +85,40 @@ func (s *Server) PutProgramActions(ctx context.Context, req gen.PutProgramAction
 		return nil, err
 	}
 	return gen.PutProgramActions200JSONResponse(out), nil
+}
+
+func (s *Server) GetProgramActions(ctx context.Context, req gen.GetProgramActionsRequestObject) (gen.GetProgramActionsResponseObject, error) {
+	if _, err := s.deps.Programs.GetLatestProgram(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	out := gen.ExecutorConfig{}
+	for _, kind := range []string{ask.Kind, fix.Kind, route.Kind, hold.Kind} {
+		cfg, err := s.deps.Ask.Configs.GetExecutorConfig(ctx, req.Id, kind)
+		if errors.Is(err, store.ErrExecutorNotConnected) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read the %s connection of %s: %w", kind, req.Id, err)
+		}
+		fillExecutorConfig(kind, cfg, &out)
+	}
+	return gen.GetProgramActions200JSONResponse(out), nil
+}
+
+func fillExecutorConfig(kind string, cfg store.ExecutorConfig, out *gen.ExecutorConfig) {
+	switch kind {
+	case ask.Kind:
+		out.Ask = convertExecutorConfig(cfg).Ask
+	case fix.Kind:
+		if cfg.Fix != nil {
+			out.Fix = &gen.FixConfig{Job: cfg.Fix.Job, Enabled: cfg.Fix.Enabled, Reason: cfg.Fix.Reason}
+		}
+	case route.Kind:
+		if cfg.Route != nil {
+			out.Route = convertRouteConfig(cfg.Route)
+		}
+	case hold.Kind:
+		ch := cfg.Channels["webhook"]
+		out.Hold = &gen.HoldConfig{Url: ch.URL, Enabled: ch.Enabled, Reason: ch.Reason, SecretSet: ch.SecretSet}
+	}
 }

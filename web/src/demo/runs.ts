@@ -19,6 +19,7 @@ export function buildDemoPreview(programId: string): Preview {
     proposed: programId === 'catalog-fill' ? { auto_fill: 220, ask: 98, none: 33 } : { ask: 318, none: 33 },
     notes: { not_worth_cost: 33, channel_not_connected: 12 },
     budget: [{ key: ask, proposed: 98, cap: 20, daysNeeded: 5 }],
+    holdout: 0,
     holdoutEstimate: 33,
     cost: { usd: 0.42, glueDpuSeconds: 180, athenaBytes: 52428800, paidApiCalls: 0 },
     sample: [
