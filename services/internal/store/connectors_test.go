@@ -62,7 +62,7 @@ func TestConnectorLinkRoundTrips(t *testing.T) {
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("link (-want +got):\n%s", diff)
 	}
-	db.items = []map[string]types.AttributeValue{stored, s.key("online_retail", connectorLock)}
+	db.items = []map[string]types.AttributeValue{stored, s.buildKey("online_retail", connectorLock)}
 	list, err := s.ListConnectors(ctx, "online_retail")
 	if err != nil || len(list) != 1 || list[0].AppID != "csv-url-connector" {
 		t.Fatalf("list %+v err %v", list, err)

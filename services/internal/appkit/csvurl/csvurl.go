@@ -64,7 +64,7 @@ func checkURL(raw string) (*url.URL, error) {
 	return u, nil
 }
 
-func clientFor(deps Deps, host string) *http.Client {
+func buildClient(deps Deps, host string) *http.Client {
 	return &http.Client{Timeout: CallTimeout, Transport: appkit.AllowHosts(deps.Transport, []string{host})}
 }
 
@@ -73,7 +73,7 @@ func download(ctx context.Context, deps Deps, src *url.URL, maxBytes int64) (*os
 	if err != nil {
 		return nil, 0, fmt.Errorf("build source request: %w", err)
 	}
-	resp, err := clientFor(deps, src.Hostname()).Do(req)
+	resp, err := buildClient(deps, src.Hostname()).Do(req)
 	if err != nil {
 		return nil, 0, fmt.Errorf("fetch source: %w", err)
 	}
@@ -124,7 +124,7 @@ func upload(ctx context.Context, deps Deps, target app.UploadTarget, file *os.Fi
 	}
 	req.ContentLength = int64(len(head)) + size + int64(len(tail))
 	req.Header.Set("Content-Type", contentType)
-	resp, err := clientFor(deps, dest.Hostname()).Do(req)
+	resp, err := buildClient(deps, dest.Hostname()).Do(req)
 	if err != nil {
 		return fmt.Errorf("upload: %w", err)
 	}

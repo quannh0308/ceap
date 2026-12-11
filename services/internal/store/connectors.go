@@ -49,7 +49,7 @@ func NewConnectors(client AppAPI, table string) *Connectors {
 
 func ConnectorKey(datasetID string) string { return "CONNECTOR#" + datasetID }
 
-func (s *Connectors) key(datasetID, sk string) map[string]types.AttributeValue {
+func (s *Connectors) buildKey(datasetID, sk string) map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{
 		"pk": &types.AttributeValueMemberS{Value: ConnectorKey(datasetID)}, "sk": &types.AttributeValueMemberS{Value: sk},
 	}
@@ -71,7 +71,7 @@ func (s *Connectors) PutConnector(ctx context.Context, link app.ConnectorLink) e
 }
 
 func (s *Connectors) GetConnector(ctx context.Context, datasetID, appID string) (app.ConnectorLink, error) {
-	out, err := s.client.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(s.table), Key: s.key(datasetID, AppKey(appID)), ConsistentRead: aws.Bool(true)})
+	out, err := s.client.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(s.table), Key: s.buildKey(datasetID, AppKey(appID)), ConsistentRead: aws.Bool(true)})
 	if err != nil {
 		return app.ConnectorLink{}, fmt.Errorf("get connector %s for %s: %w", appID, datasetID, err)
 	}
@@ -123,14 +123,14 @@ func decodeConnector(datasetID string, raw map[string]types.AttributeValue) (app
 }
 
 func (s *Connectors) DeleteConnector(ctx context.Context, datasetID, appID string) error {
-	if _, err := s.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.table), Key: s.key(datasetID, AppKey(appID))}); err != nil {
+	if _, err := s.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.table), Key: s.buildKey(datasetID, AppKey(appID))}); err != nil {
 		return fmt.Errorf("delete connector %s for %s: %w", appID, datasetID, err)
 	}
 	return nil
 }
 
 func (s *Connectors) TakeConnectorLock(ctx context.Context, datasetID, runID string, now time.Time) error {
-	item := s.key(datasetID, connectorLock)
+	item := s.buildKey(datasetID, connectorLock)
 	item["runId"] = &types.AttributeValueMemberS{Value: runID}
 	item["expiresAt"] = &types.AttributeValueMemberN{Value: strconv.FormatInt(now.Add(app.ConnectorLockTTL).Unix(), 10)}
 	_, err := s.client.PutItem(ctx, &dynamodb.PutItemInput{
@@ -150,7 +150,7 @@ func (s *Connectors) TakeConnectorLock(ctx context.Context, datasetID, runID str
 
 func (s *Connectors) ReleaseConnectorLock(ctx context.Context, datasetID, runID string) error {
 	_, err := s.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{
-		TableName: aws.String(s.table), Key: s.key(datasetID, connectorLock),
+		TableName: aws.String(s.table), Key: s.buildKey(datasetID, connectorLock),
 		ConditionExpression:       aws.String("runId = :run"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{":run": &types.AttributeValueMemberS{Value: runID}},
 	})
@@ -163,7 +163,7 @@ func (s *Connectors) ReleaseConnectorLock(ctx context.Context, datasetID, runID 
 
 func (s *Connectors) RecordConnectorRun(ctx context.Context, run app.ConnectorRun) error {
 	_, err := s.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
-		TableName: aws.String(s.table), Key: s.key(run.DatasetID, AppKey(run.AppID)),
+		TableName: aws.String(s.table), Key: s.buildKey(run.DatasetID, AppKey(run.AppID)),
 		UpdateExpression:    aws.String("SET lastRunId = :id, lastStatus = :status, lastReason = :reason, lastVersion = :version, lastRunAt = :at"),
 		ConditionExpression: aws.String("attribute_exists(pk)"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{
