@@ -141,15 +141,16 @@ def test_a_rerun_and_the_next_version_carry_the_previous_counts(
 
 def test_pattern_flags_codes_outside_the_dominant_shapes(spark: SparkSession) -> None:
     codes = [(f"{10000 + n}", f"{n}") for n in range(120)] + [("POST", "x"), ("85123A", "y")]
+    codes += [(f"{20000 + n}b", "z") for n in range(10)] + [("9-1", "w")]
     df = spark.createDataFrame(codes, "stock_code string, note string")
     facts = [
-        ColumnFacts("stock_code", "string", 122, 5.0),
-        ColumnFacts("note", "string", 122, 30.0),
+        ColumnFacts("stock_code", "string", 133, 5.0),
+        ColumnFacts("note", "string", 133, 30.0),
     ]
     outcomes = run_checks(df, facts, Roles(), {})
     pattern = next(o for o in outcomes if o.check.check_id == "pattern:stock_code")
     assert pattern.failing == 2
-    assert sorted(e["stock_code"] for e in pattern.examples) == ["85123A", "POST"]
+    assert sorted(e["stock_code"] for e in pattern.examples) == ["9-1", "POST"]
     assert not any(o.check.check_id == "pattern:note" for o in outcomes)
 
 
@@ -165,6 +166,9 @@ def test_unique_key_counts_rows_that_share_a_key(spark: SparkSession) -> None:
 def test_volume_flags_days_far_from_the_median(spark: SparkSession) -> None:
     days = [("2024-01-01", 10), ("2024-01-02", 11), ("2024-01-03", 9), ("2024-01-04", 100)]
     assert find_outlier_days(days) == ["2024-01-04"]
+    steady = [(f"2024-02-{n:02d}", 1000 + 100 * (n % 2)) for n in range(1, 21)]
+    assert find_outlier_days(steady) == []
+    assert find_outlier_days([*steady, ("2024-03-01", 10)]) == ["2024-03-01"]
     assert find_outlier_days(days[:2]) == []
     checks = plan_checks([ColumnFacts("at", "date", 4, 0, [])], Roles(time_column="at"), 4, {})
     assert [c.kind for c in checks] == ["not_empty", "fresh"]

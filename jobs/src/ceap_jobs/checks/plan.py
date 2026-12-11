@@ -1,3 +1,4 @@
+import math
 import statistics
 from dataclasses import dataclass, field
 
@@ -24,6 +25,7 @@ CODE_MAX_LENGTH = 12
 SHAPE_MIN_SHARE = 0.05
 UNIQUE_SHARE = 0.99
 MAD_LIMIT = 3.0
+MAD_SCALE = 1.4826
 DUP_FLAG = "_ceap_dup"
 
 
@@ -57,8 +59,7 @@ def quote(name: str) -> Column:
 
 def find_shape(col: Column) -> Column:
     digits = sf.regexp_replace(col.cast("string"), "[0-9]", "9")
-    upper = sf.regexp_replace(digits, "[A-Z]", "A")
-    return sf.regexp_replace(upper, "[a-z]", "a")
+    return sf.regexp_replace(digits, "[A-Za-z]", "A")
 
 
 def is_amount(facts: ColumnFacts) -> bool:
@@ -100,10 +101,10 @@ def build_pattern(name: str, shapes: list[str]) -> Check:
 def find_outlier_days(days: list[tuple[str, int]]) -> list[str]:
     if len(days) < 3:
         return []
-    counts = [c for _, c in days]
-    median = statistics.median(counts)
-    mad = max(statistics.median(abs(c - median) for c in counts), 1.0)
-    return [d for d, c in days if abs(c - median) > MAD_LIMIT * mad]
+    logs = [math.log(max(c, 1)) for _, c in days]
+    median = statistics.median(logs)
+    mad = max(MAD_SCALE * statistics.median(abs(v - median) for v in logs), 0.01)
+    return [d for (d, _), v in zip(days, logs, strict=True) if abs(v - median) > MAD_LIMIT * mad]
 
 
 def build_volume(name: str, days: list[tuple[str, int]]) -> Check | None:
