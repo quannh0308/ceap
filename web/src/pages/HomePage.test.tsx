@@ -3,8 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { API, renderApp, server, useMockServer } from '../test/render';
 import { fakePkceDeps } from '../auth/fakes';
+import { buildDemoHandlers, createDemoState } from '../demo/handlers';
+import { seedDemoRuns } from '../demo/runs';
 
 useMockServer();
+beforeEach(() => server.use(...buildDemoHandlers(API)));
 
 test('shows the stage from GET /health when signed in', async () => {
   server.use(http.get(`${API}/health`, () => HttpResponse.json({ status: 'ok', stage: 'dev', version: 'abc1234' })));
@@ -41,12 +44,29 @@ test('demo mode shows the banner and needs no sign-in', async () => {
   expect(await screen.findByText('demo')).toBeInTheDocument();
 });
 
-test('a signed-in user sees the next step and links for every stage', async () => {
-  server.use(http.get(`${API}/health`, () => HttpResponse.json({ status: 'ok', stage: 'dev', version: 'v' })));
+test('a fresh deployment has only stage 1 done and points at the upload', async () => {
+  server.use(http.get(`${API}/datasets`, () => HttpResponse.json({ items: [] })), http.get(`${API}/programs`, () => HttpResponse.json({ items: [] })));
   renderApp('/');
   const next = await screen.findByRole('region', { name: 'Next step' });
   expect(next).toHaveTextContent('Next: connect your data');
   expect(screen.getByRole('link', { name: 'Upload a dataset' })).toHaveAttribute('href', '/datasets/new');
-  const stages = screen.getByRole('navigation', { name: 'Onboarding stages' });
-  expect(stages.querySelectorAll('a')).toHaveLength(8);
+  expect(screen.getByRole('list', { name: 'Progress' })).toHaveTextContent('1. Deploy: done');
+  expect(screen.getByRole('navigation', { name: 'Onboarding stages' }).querySelectorAll('a')).toHaveLength(8);
+});
+
+test('datasets with a proposed schema make stage 3 next', async () => {
+  renderApp('/');
+  const next = await screen.findByRole('region', { name: 'Next step' });
+  expect(next).toHaveTextContent('Next: confirm what the columns mean');
+  expect(screen.getByRole('link', { name: 'Confirm the columns' })).toHaveAttribute('href', '/datasets/olist_orders');
+  expect(screen.getByRole('list', { name: 'Progress' })).toHaveTextContent('2. Connect data: done');
+});
+
+test('a seeded demo with a confirmed dataset shows every stage done', async () => {
+  const state = seedDemoRuns(createDemoState());
+  state.datasets.online_retail.schema.status = 'CONFIRMED';
+  server.use(...buildDemoHandlers(API, state));
+  renderApp('/');
+  expect(await screen.findByText('All 8 stages are done')).toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Progress' })).not.toHaveTextContent('not done');
 });
