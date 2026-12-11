@@ -9,6 +9,7 @@ import (
 	"github.com/quannh0308/ceap/apps"
 	"github.com/quannh0308/ceap/services/internal/api"
 	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -174,6 +175,8 @@ func (fixtureInstalls) PutInstall(context.Context, store.Install) error { return
 
 func (fixtureInstalls) DeleteInstall(context.Context, string) error { return nil }
 
+func (fixtureInstalls) DisableInstall(context.Context, store.Install) error { return nil }
+
 func (fixtureInstalls) SetInstallConfig(context.Context, string, map[string]string, []string) error {
 	return nil
 }
@@ -183,10 +186,19 @@ func (fixtureInstalls) ListInstalls(context.Context) ([]store.Install, error) {
 	return []store.Install{{AppID: "review-request", Registry: 1, Version: "1.0.0", InstalledBy: "sub-mia", InstalledAt: at}}, nil
 }
 
+type fixtureFindings struct{}
+
+func (fixtureFindings) ListFindings(context.Context, string, int) ([]check.Finding, error) {
+	return []check.Finding{
+		{CheckID: "not_empty:review_score", Kind: "not_empty", Column: "review_score", Source: check.SourceBuiltIn, Failing: 2, Rows: 10, Share: 0.2, Examples: []map[string]string{}},
+		{CheckID: "not_empty:order_id", Kind: "not_empty", Column: "order_id", Failing: 0, Rows: 10},
+	}, nil
+}
+
 func newFixtureServer(f *fixture) *api.Server {
 	ds := fixtureDatasets{f: f}
 	return api.NewServer(config.Config{Stage: "dev", Version: "test"}, api.Deps{
-		Apps: f.catalog, AppRegistry: fixtureInstalls{},
+		Apps: f.catalog, AppRegistry: fixtureInstalls{}, Findings: fixtureFindings{},
 		Datasets: ds, Profiles: ds, Programs: fixturePrograms{f: f}, Templates: app.OpenTemplates(apps.Catalog),
 		DatasetVersions: ds, Runs: fixtureRuns{f: f}, Starter: nopStarter{}, Events: nopStarter{},
 		NewID:         func() string { return "01JF3Q8M6Y4K2T9W0B5N7C1D3F" },

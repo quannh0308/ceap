@@ -9,7 +9,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
-import { GLUE_TIMEOUT_MINUTES, SUMMARY_PREFIX, UPLOADS_PREFIX } from './ingest-jobs';
+import { GLUE_TIMEOUT_MINUTES, SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
 
@@ -79,6 +79,7 @@ export class IngestWorkflow extends Construct {
 
   private buildDefinition(props: IngestWorkflowProps): sfn.IChainable {
     const ready = new sfn.Succeed(this, 'Ready');
+    const checks = this.runChecks(props, ready);
     const failed = this.markStatus(props, 'RecordFailure', 'FAILED', { reason: FAILURE_REASON });
     failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: '{% $states.input.Error %}' }));
     const catchInto = (task: sfn.TaskStateBase): sfn.TaskStateBase =>
@@ -94,8 +95,22 @@ export class IngestWorkflow extends Construct {
       .next(catchInto(this.runJob(props.profileJobName, 'RunProfile', { '--summary_uri': buildSummaryUri(props.artifacts) })))
       .next(catchInto(this.readSummary(props)))
       .next(catchInto(this.markStatus(props, 'MarkReady', 'READY', READY_COUNTS)))
-      .next(this.proposeSchema(props, ready))
-      .next(ready);
+      .next(this.proposeSchema(props, checks))
+      .next(checks);
+  }
+
+  private runChecks(props: IngestWorkflowProps, ready: sfn.IChainable): tasks.GlueStartJobRun {
+    const checks = tasks.GlueStartJobRun.jsonata(this, 'RunChecks', {
+      glueJobName: checksJobName(props.config),
+      integrationPattern: sfn.IntegrationPattern.RUN_JOB,
+      taskTimeout: sfn.Timeout.duration(Duration.minutes(GLUE_TIMEOUT_MINUTES)),
+      arguments: sfn.TaskInput.fromObject({ '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}' }),
+    });
+    const failed = sfn.Pass.jsonata(this, 'ChecksFailed');
+    failed.next(ready);
+    checks.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    checks.next(ready);
+    return checks;
   }
 
   private proposeSchema(props: IngestWorkflowProps, ready: sfn.IChainable): sfn.TaskStateBase {

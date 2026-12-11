@@ -24,6 +24,7 @@ var fixtureCalls = map[string]map[string]any{
 	"get_readout":     {"id": "review-request", "query": map[string]any{"from": "2026-11-01", "to": "2026-12-09"}},
 	"list_apps":       {},
 	"explain_app":     {"id": "review-request"},
+	"list_findings":   {"id": "olist_orders"},
 }
 
 func connectClient(t failer, h gen.StrictServerInterface) *sdk.ClientSession {
@@ -70,12 +71,15 @@ func TestClientListsTheReadToolsAndCallsEach(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if want := []string{"draft_program", "explain_action", "explain_app", "explain_dataset", "get_readout", "list_apps", "list_gaps", "preview_actions"}; !slices.Equal(names, want) {
+	if want := []string{"draft_program", "explain_action", "explain_app", "explain_dataset", "get_readout", "list_apps", "list_findings", "list_gaps", "preview_actions"}; !slices.Equal(names, want) {
 		t.Fatalf("tools = %v", names)
 	}
 	results := callEachTool(t, cs)
 	if !strings.Contains(results["preview_actions"], `"runId"`) || !strings.Contains(results["get_readout"], `"programId":"review-request"`) {
 		t.Fatalf("results = %v", results)
+	}
+	if !strings.Contains(results["list_findings"], `"explain":"2 rows have no review score."`) || !strings.Contains(results["explain_dataset"], `"findings":[`) {
+		t.Fatalf("finding results = %v %v", results["list_findings"], results["explain_dataset"])
 	}
 	if !strings.Contains(results["list_apps"], `"id":"catalog-fill"`) || !strings.Contains(results["explain_app"], `"installedBy":"sub-mia"`) {
 		t.Fatalf("app results = %v %v", results["list_apps"], results["explain_app"])

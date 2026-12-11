@@ -1,0 +1,101 @@
+package check
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+const SourceBuiltIn = "built_in"
+
+type Finding struct {
+	CheckID  string
+	Kind     string
+	Column   string
+	Source   string
+	Failing  int64
+	Rows     int64
+	Share    float64
+	Examples []map[string]string
+	Previous *int64
+}
+
+type FindingReader interface {
+	ListFindings(ctx context.Context, datasetID string, version int) ([]Finding, error)
+}
+
+type Runner interface {
+	StartChecks(ctx context.Context, datasetID string, version int) error
+}
+
+func SelectFailing(all []Finding) []Finding {
+	out := make([]Finding, 0, len(all))
+	for _, f := range all {
+		if f.Failing > 0 {
+			out = append(out, f)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Failing != out[j].Failing {
+			return out[i].Failing > out[j].Failing
+		}
+		return out[i].CheckID < out[j].CheckID
+	})
+	return out
+}
+
+func ExplainFinding(f Finding) string {
+	rows := formatCount(f.Failing)
+	col := f.Column
+	text := ""
+	switch f.Kind {
+	case "not_empty":
+		text = fmt.Sprintf("%s rows have no %s.", rows, humanName(col))
+	case "unique_key":
+		text = fmt.Sprintf("%s rows share a %s with another row, but the key is meant to be unique.", rows, humanName(col))
+	case "non_negative":
+		text = fmt.Sprintf("%s rows have a negative %s.", rows, humanName(col))
+	case "pattern":
+		text = fmt.Sprintf("%s rows have a %s that does not look like the others.", rows, humanName(col))
+	case "fresh":
+		text = fmt.Sprintf("The newest %s did not move forward since the previous version.", humanName(col))
+	case "volume":
+		text = fmt.Sprintf("%s rows fall on days with an unusual number of rows.", rows)
+	default:
+		text = fmt.Sprintf("%s rows break the check on %s.", rows, humanName(col))
+	}
+	return text + describeTrend(f)
+}
+
+func describeTrend(f Finding) string {
+	if f.Previous == nil {
+		return ""
+	}
+	switch {
+	case f.Failing > *f.Previous:
+		return fmt.Sprintf(" That is up from %s in the previous version.", formatCount(*f.Previous))
+	case f.Failing < *f.Previous:
+		return fmt.Sprintf(" That is down from %s in the previous version.", formatCount(*f.Previous))
+	}
+	return " The same as in the previous version."
+}
+
+func humanName(column string) string {
+	return strings.ReplaceAll(strings.TrimSpace(column), "_", " ")
+}
+
+func formatCount(n int64) string {
+	s := fmt.Sprintf("%d", n)
+	if n < 0 {
+		return s
+	}
+	var b strings.Builder
+	for i, r := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}

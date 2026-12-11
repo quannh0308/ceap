@@ -205,6 +205,54 @@ func (e DatasetStatus) Valid() bool {
 	}
 }
 
+// Defines values for FindingKind.
+const (
+	Fresh       FindingKind = "fresh"
+	NonNegative FindingKind = "non_negative"
+	NotEmpty    FindingKind = "not_empty"
+	Pattern     FindingKind = "pattern"
+	UniqueKey   FindingKind = "unique_key"
+	Volume      FindingKind = "volume"
+)
+
+// Valid indicates whether the value is a known member of the FindingKind enum.
+func (e FindingKind) Valid() bool {
+	switch e {
+	case Fresh:
+		return true
+	case NonNegative:
+		return true
+	case NotEmpty:
+		return true
+	case Pattern:
+		return true
+	case UniqueKey:
+		return true
+	case Volume:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FindingSource.
+const (
+	BuiltIn  FindingSource = "built_in"
+	Proposed FindingSource = "proposed"
+)
+
+// Valid indicates whether the value is a known member of the FindingSource enum.
+func (e FindingSource) Valid() bool {
+	switch e {
+	case BuiltIn:
+		return true
+	case Proposed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	HealthStatusOk HealthStatus = "ok"
@@ -524,15 +572,21 @@ type AppConfigRequest struct {
 type AppDetail struct {
 	Config []AppConfigKey `json:"config"`
 
+	// Disabled A default app that a person uninstalled
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Id Example: catalog-fill
-	Id           string           `json:"id"`
-	Installed    *AppInstall      `json:"installed,omitempty"`
-	ManifestYaml string           `json:"manifestYaml"`
-	Permissions  []AppPermission  `json:"permissions"`
-	Provides     AppProvides      `json:"provides"`
-	Publisher    string           `json:"publisher"`
-	Runtime      AppDetailRuntime `json:"runtime"`
-	Summary      string           `json:"summary"`
+	Id        string      `json:"id"`
+	Installed *AppInstall `json:"installed,omitempty"`
+
+	// InstalledByDefault The stage installs this app on its own; uninstalling it disables it
+	InstalledByDefault *bool            `json:"installedByDefault,omitempty"`
+	ManifestYaml       string           `json:"manifestYaml"`
+	Permissions        []AppPermission  `json:"permissions"`
+	Provides           AppProvides      `json:"provides"`
+	Publisher          string           `json:"publisher"`
+	Runtime            AppDetailRuntime `json:"runtime"`
+	Summary            string           `json:"summary"`
 
 	// Version Example: 1.0.0
 	Version string `json:"version"`
@@ -606,13 +660,19 @@ type AppProvides struct {
 
 // AppSummary defines model for AppSummary.
 type AppSummary struct {
+	// Disabled A default app that a person uninstalled
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Id Example: catalog-fill
-	Id        string            `json:"id"`
-	Installed *AppInstall       `json:"installed,omitempty"`
-	Provides  AppProvides       `json:"provides"`
-	Publisher string            `json:"publisher"`
-	Runtime   AppSummaryRuntime `json:"runtime"`
-	Summary   string            `json:"summary"`
+	Id        string      `json:"id"`
+	Installed *AppInstall `json:"installed,omitempty"`
+
+	// InstalledByDefault The stage installs this app on its own; uninstalling it disables it
+	InstalledByDefault *bool             `json:"installedByDefault,omitempty"`
+	Provides           AppProvides       `json:"provides"`
+	Publisher          string            `json:"publisher"`
+	Runtime            AppSummaryRuntime `json:"runtime"`
+	Summary            string            `json:"summary"`
 
 	// Version Example: 1.0.0
 	Version string `json:"version"`
@@ -733,6 +793,12 @@ type CheckDecisionDecision string
 // CheckDecisionReason defines model for CheckDecision.Reason.
 type CheckDecisionReason string
 
+// ChecksAccepted defines model for ChecksAccepted.
+type ChecksAccepted struct {
+	Id      string `json:"id"`
+	Version int    `json:"version"`
+}
+
 // ColumnProfile defines model for ColumnProfile.
 type ColumnProfile struct {
 	DistinctCount int64 `json:"distinctCount"`
@@ -819,18 +885,36 @@ type Dataset struct {
 	Columns *[]ColumnProfile `json:"columns,omitempty"`
 
 	// Connectors The connectors that bring data into this dataset, with their last run
-	Connectors *[]Connector  `json:"connectors,omitempty"`
-	Id         string        `json:"id"`
-	Reason     *string       `json:"reason"`
-	RowCount   int64         `json:"rowCount"`
-	Schema     Schema        `json:"schema"`
-	Status     DatasetStatus `json:"status"`
-	Table      string        `json:"table"`
-	Version    int           `json:"version"`
+	Connectors *[]Connector `json:"connectors,omitempty"`
+
+	// Findings What the checks found in this version, most rows affected first
+	Findings *[]Finding    `json:"findings,omitempty"`
+	Id       string        `json:"id"`
+	Reason   *string       `json:"reason"`
+	RowCount int64         `json:"rowCount"`
+	Schema   Schema        `json:"schema"`
+	Status   DatasetStatus `json:"status"`
+	Table    string        `json:"table"`
+	Version  int           `json:"version"`
 }
 
 // DatasetFormat defines model for DatasetFormat.
 type DatasetFormat string
+
+// DatasetInsights defines model for DatasetInsights.
+type DatasetInsights struct {
+	// ChecksRun How many checks ran on this version; 0 when the checks job has not run yet
+	ChecksRun int `json:"checksRun"`
+
+	// Findings The checks that failed on at least one row, most rows affected first
+	Findings []Finding    `json:"findings"`
+	Id       string       `json:"id"`
+	Roles    DatasetRoles `json:"roles"`
+
+	// Summary One sentence on what the data is; built from the roles when the proposer gave none
+	Summary string `json:"summary"`
+	Version int    `json:"version"`
+}
 
 // DatasetList defines model for DatasetList.
 type DatasetList struct {
@@ -851,6 +935,13 @@ type DatasetRegistration struct {
 
 	// Id Must match ^[a-z][a-z0-9_]{1,39}$
 	Id string `json:"id"`
+}
+
+// DatasetRoles defines model for DatasetRoles.
+type DatasetRoles struct {
+	EntityKey    []string `json:"entityKey"`
+	PersonalData []string `json:"personalData"`
+	TimeColumn   *string  `json:"timeColumn"`
 }
 
 // DatasetStatus defines model for DatasetStatus.
@@ -903,6 +994,34 @@ type ExecutorConfigRequest struct {
 	Hold  *HoldConfigRequest  `json:"hold,omitempty"`
 	Route *RouteConfigRequest `json:"route,omitempty"`
 }
+
+// Finding defines model for Finding.
+type Finding struct {
+	// CheckId Example: not_empty:description
+	CheckId string `json:"checkId"`
+	Column  string `json:"column"`
+
+	// Examples Up to 5 rows that break the check; personal-data values are never shown
+	Examples []map[string]string `json:"examples"`
+
+	// Explain What the check found, in plain words
+	Explain string      `json:"explain"`
+	Failing int64       `json:"failing"`
+	Kind    FindingKind `json:"kind"`
+
+	// Previous Failing rows in the previous version, null when there is none
+	Previous *int64 `json:"previous"`
+
+	// Share Failing rows divided by all rows, from 0 to 1
+	Share  float32       `json:"share"`
+	Source FindingSource `json:"source"`
+}
+
+// FindingKind defines model for Finding.Kind.
+type FindingKind string
+
+// FindingSource defines model for Finding.Source.
+type FindingSource string
 
 // FixConfig defines model for FixConfig.
 type FixConfig struct {
@@ -1771,6 +1890,16 @@ type ClientInterface interface {
 	// Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
 	GetDataset(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDatasetInsights Read what the checks found in the latest version of a dataset, with its summary and roles
+	//
+	// Corresponds with GET /datasets/{id}/insights (the `GetDatasetInsights` operationId).
+	GetDatasetInsights(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RunDatasetChecks Run the checks again on the latest ready version
+	//
+	// Corresponds with POST /datasets/{id}/insights/run (the `RunDatasetChecks` operationId).
+	RunDatasetChecks(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDatasetProfile Read the column profile of the latest ready version
 	//
 	// Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
@@ -2226,6 +2355,36 @@ func (c *Client) PostDatasets(ctx context.Context, body PostDatasetsJSONRequestB
 // Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
 func (c *Client) GetDataset(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDatasetRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDatasetInsights Read what the checks found in the latest version of a dataset, with its summary and roles
+//
+// Corresponds with GET /datasets/{id}/insights (the `GetDatasetInsights` operationId).
+func (c *Client) GetDatasetInsights(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDatasetInsightsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RunDatasetChecks Run the checks again on the latest ready version
+//
+// Corresponds with POST /datasets/{id}/insights/run (the `RunDatasetChecks` operationId).
+func (c *Client) RunDatasetChecks(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRunDatasetChecksRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -3316,6 +3475,74 @@ func NewGetDatasetRequest(server string, id DatasetId, params *GetDatasetParams)
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDatasetInsightsRequest constructs an http.Request for the GetDatasetInsights method
+func NewGetDatasetInsightsRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/insights"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRunDatasetChecksRequest constructs an http.Request for the RunDatasetChecks method
+func NewRunDatasetChecksRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/insights/run"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -4625,6 +4852,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
 	GetDatasetWithResponse(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*GetDatasetResponse, error)
 
+	// GetDatasetInsightsWithResponse Read what the checks found in the latest version of a dataset, with its summary and roles
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/insights (the `GetDatasetInsights` operationId).
+	GetDatasetInsightsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetInsightsResponse, error)
+
+	// RunDatasetChecksWithResponse Run the checks again on the latest ready version
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/insights/run (the `RunDatasetChecks` operationId).
+	RunDatasetChecksWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*RunDatasetChecksResponse, error)
+
 	// GetDatasetProfileWithResponse Read the column profile of the latest ready version
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -5574,6 +5815,151 @@ func (r GetDatasetResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDatasetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDatasetInsightsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatasetInsights
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDatasetInsightsResponse) GetJSON200() *DatasetInsights {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetDatasetInsightsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetDatasetInsightsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDatasetInsightsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetDatasetInsightsResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDatasetInsightsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDatasetInsightsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDatasetInsightsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDatasetInsightsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RunDatasetChecksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *ChecksAccepted
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r RunDatasetChecksResponse) GetJSON202() *ChecksAccepted {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RunDatasetChecksResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RunDatasetChecksResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RunDatasetChecksResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RunDatasetChecksResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r RunDatasetChecksResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r RunDatasetChecksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RunDatasetChecksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RunDatasetChecksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RunDatasetChecksResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7415,6 +7801,32 @@ func (c *ClientWithResponses) GetDatasetWithResponse(ctx context.Context, id Dat
 	return ParseGetDatasetResponse(rsp)
 }
 
+// GetDatasetInsightsWithResponse Read what the checks found in the latest version of a dataset, with its summary and roles
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/insights (the `GetDatasetInsights` operationId).
+func (c *ClientWithResponses) GetDatasetInsightsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetInsightsResponse, error) {
+	rsp, err := c.GetDatasetInsights(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDatasetInsightsResponse(rsp)
+}
+
+// RunDatasetChecksWithResponse Run the checks again on the latest ready version
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/insights/run (the `RunDatasetChecks` operationId).
+func (c *ClientWithResponses) RunDatasetChecksWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*RunDatasetChecksResponse, error) {
+	rsp, err := c.RunDatasetChecks(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRunDatasetChecksResponse(rsp)
+}
+
 // GetDatasetProfileWithResponse Read the column profile of the latest ready version
 //
 // Returns a wrapper object for the known response body format(s).
@@ -8414,6 +8826,121 @@ func ParseGetDatasetResponse(rsp *http.Response) (*GetDatasetResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDatasetInsightsResponse parses an HTTP response from a GetDatasetInsightsWithResponse call
+func ParseGetDatasetInsightsResponse(rsp *http.Response) (*GetDatasetInsightsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDatasetInsightsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatasetInsights
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRunDatasetChecksResponse parses an HTTP response from a RunDatasetChecksWithResponse call
+func ParseRunDatasetChecksResponse(rsp *http.Response) (*RunDatasetChecksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RunDatasetChecksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest ChecksAccepted
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

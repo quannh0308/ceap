@@ -28,6 +28,7 @@ test.each([
   ['ingest', 30],
   ['profile', 30],
   ['gaps', 25],
+  ['checks', 30],
 ])('the %s Glue job runs Glue 5.0 on 2 G.1X workers for at most %d minutes', (name, minutes) => {
   data.hasResourceProperties('AWS::Glue::Job', {
     Name: `ceap-test-${name}`,
@@ -129,8 +130,38 @@ test('the workflow walks INGESTING, PROFILING and READY in order', () => {
     'ReadSummary',
     'MarkReady',
     'ProposeSchema',
+    'RunChecks',
     'Ready',
   ]);
+});
+
+test('a failed schema proposal and a failed check still end in Ready', () => {
+  expect(definition.States.RecordSchemaFailure.Next).toBe('RunChecks');
+  expect(definition.States.RunChecks.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'ChecksFailed' })]);
+  expect(definition.States.ChecksFailed.Next).toBe('Ready');
+  expect(definition.States.RunChecks.Arguments?.JobName).toBe('ceap-test-checks');
+});
+
+test('the checks job writes only finding items and the API may start only the checks job', () => {
+  data.hasResourceProperties('AWS::Glue::Job', {
+    Name: 'ceap-test-checks',
+    DefaultArguments: Match.objectLike({ '--state_table': 'ceap-test-state' }),
+  });
+  const statements = collectStatements(data, 'ceap-test-glue-eu-west-1');
+  const writes = statements.filter((s) => [s.Action].flat().some((a) => a === 'dynamodb:PutItem' || a === 'dynamodb:DeleteItem'));
+  expect(writes).toEqual([
+    expect.objectContaining({
+      Action: ['dynamodb:PutItem', 'dynamodb:DeleteItem'],
+      Resource: 'arn:aws:dynamodb:eu-west-1:123456789012:table/ceap-test-state',
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*'] } },
+    }),
+  ]);
+  const api = JSON.stringify(control.findResources('AWS::IAM::Policy'));
+  expect(api).toContain('job/ceap-test-checks');
+  control.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'ceap-test-api',
+    Environment: { Variables: Match.objectLike({ CEAP_CHECKS_JOB: 'ceap-test-checks' }) },
+  });
 });
 
 test.each(['RunIngest', 'MarkProfiling', 'RunProfile', 'ReadSummary', 'MarkReady'])('%s catches every error into RecordFailure', (name) => {

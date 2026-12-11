@@ -27,10 +27,9 @@ then fit and the GUI. Each task is one commit with its tests.
 - [x] 3. Checkpoint: make check green
 
 - [ ] 4. Checks and findings (`data-insights`)
-  - [ ] 4.1 Manifest `checks` contribution; default install on first deploy
-    (done: `checks` and `default` in the manifest, the `data-insights`
-    app.yaml; left: install on first deploy, App Store label)
-  - [ ] 4.2 Built-in checks compiled to one Glue pass; findings items
+  - [x] 4.1 Manifest `checks` contribution; default install on first deploy
+    (the App Store label is a web task, with 7.3)
+  - [x] 4.2 Built-in checks compiled to one Glue pass; findings items
   - [ ] 4.3 Proposed checks with rule validation; Checks tab to review
     (done: `internal/check.ValidateRule` with its property test; left: the
     proposer output, check items, routes and the Checks tab)

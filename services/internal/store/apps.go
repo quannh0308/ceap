@@ -45,6 +45,8 @@ type Install struct {
 	StackStatus string            `dynamodbav:"stackStatus,omitempty"`
 	Config      map[string]string `dynamodbav:"config,omitempty"`
 	SecretsSet  []string          `dynamodbav:"secretsSet,omitempty"`
+	Disabled    bool              `dynamodbav:"disabled,omitempty"`
+	ByDefault   bool              `dynamodbav:"-"`
 }
 
 type Apps struct {
@@ -120,7 +122,8 @@ func (s *Apps) PutInstall(ctx context.Context, in Install) error {
 	item["pk"] = &types.AttributeValueMemberS{Value: InstallKey(s.stage)}
 	item["sk"] = &types.AttributeValueMemberS{Value: AppKey(in.AppID)}
 	_, err = s.client.PutItem(ctx, &dynamodb.PutItemInput{
-		TableName: aws.String(s.table), Item: item, ConditionExpression: aws.String("attribute_not_exists(pk)"),
+		TableName: aws.String(s.table), Item: item, ConditionExpression: aws.String("attribute_not_exists(pk) OR disabled = :t"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":t": &types.AttributeValueMemberBOOL{Value: true}},
 	})
 	var failed *types.ConditionalCheckFailedException
 	if errors.As(err, &failed) {
@@ -128,6 +131,20 @@ func (s *Apps) PutInstall(ctx context.Context, in Install) error {
 	}
 	if err != nil {
 		return fmt.Errorf("install %s: %w", in.AppID, err)
+	}
+	return nil
+}
+
+func (s *Apps) DisableInstall(ctx context.Context, in Install) error {
+	in.Disabled = true
+	item, err := attributevalue.MarshalMap(in)
+	if err != nil {
+		return fmt.Errorf("encode disabled install %s: %w", in.AppID, err)
+	}
+	item["pk"] = &types.AttributeValueMemberS{Value: InstallKey(s.stage)}
+	item["sk"] = &types.AttributeValueMemberS{Value: AppKey(in.AppID)}
+	if _, err := s.client.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(s.table), Item: item}); err != nil {
+		return fmt.Errorf("disable %s: %w", in.AppID, err)
 	}
 	return nil
 }
