@@ -33,7 +33,8 @@ var cancelCode = regexp.MustCompile(`^[Cc]\d+$`)
 var fillTemplates = map[string]string{"description": "catalog-fill"}
 
 func FindCancellations(findings []Finding) string {
-	for _, f := range findings {
+	for i := range findings {
+		f := &findings[i]
 		if f.Kind != "pattern" || !isOrderColumn(f.Column) || len(f.Examples) == 0 {
 			continue
 		}
@@ -132,18 +133,20 @@ func DescribeFinding(f Finding, c Context) string {
 	case "volume":
 		return fmt.Sprintf("%s %s fall on days with an unusual number of %s.", rows, noun, noun)
 	}
-	return ExplainFinding(Finding{Kind: f.Kind, Column: f.Column, Failing: f.Failing})
+	plain := f
+	plain.Previous = nil
+	return ExplainFinding(plain)
 }
 
 func BuildNeeds(findings []Finding, c Context) []string {
 	ranked := slices.Clone(findings)
 	slices.SortStableFunc(ranked, func(a, b Finding) int { return rankNeed(a, c) - rankNeed(b, c) })
 	var out []string
-	for _, f := range ranked {
+	for i := range ranked {
 		if len(out) == MaxNeeds {
 			break
 		}
-		if text := describeNeed(f, c); text != "" && !slices.Contains(out, text) {
+		if text := describeNeed(ranked[i], c); text != "" && !slices.Contains(out, text) {
 			out = append(out, text)
 		}
 	}
