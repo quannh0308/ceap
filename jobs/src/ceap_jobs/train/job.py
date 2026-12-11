@@ -11,6 +11,7 @@ from typing import Any, Protocol
 from ceap_jobs.train.trees import export_trees
 
 VALIDATION_DAYS = 28
+VALIDATION_SHARE = 0.2
 MIN_LABELS = 500
 CHAMPION = "champion"
 REJECTED = "rejected"
@@ -58,9 +59,11 @@ def split_by_time(
         raise TrainError("not_enough_labels", f"{len(labelled)} labelled rows, need {MIN_LABELS}")
     last: datetime = labelled[-1]["action_time"]
     start = last - timedelta(days=validation_days)
-    return [r for r in labelled if r["action_time"] <= start], [
-        r for r in labelled if r["action_time"] > start
-    ]
+    train = [r for r in labelled if r["action_time"] <= start]
+    if not train:
+        cut = len(labelled) - max(1, int(len(labelled) * VALIDATION_SHARE))
+        return labelled[:cut], labelled[cut:]
+    return train, labelled[len(train) :]
 
 
 def rank_top(scores: Sequence[float], k: int) -> list[int]:
