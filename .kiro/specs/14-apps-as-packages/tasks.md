@@ -24,10 +24,10 @@ install routes. Each task is one commit with its tests.
   - [x] 2.4 Catalog tests on the committed folder and on bad folders
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3, 3.4_
 
-- [ ] 3. Add the app registry
-  - [ ] 3.1 Add `store.Apps` with `RecordAppVersion`, `PutInstall`,
+- [x] 3. Add the app registry
+  - [x] 3.1 Add `store.Apps` with `RecordAppVersion`, `PutInstall`,
     `DeleteInstall` and `ListInstalls`
-  - [ ] 3.2 Store tests with a fake DynamoDB and a `rapid` version test
+  - [x] 3.2 Store tests with a fake DynamoDB and a `rapid` version test
   - _Requirements: 4.1, 4.2, 4.3_
 
 - [ ] 4. Checkpoint: make check green

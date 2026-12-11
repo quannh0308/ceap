@@ -1,0 +1,167 @@
+package store
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+)
+
+var (
+	ErrAppInstalled    = errors.New("app is already installed")
+	ErrAppNotInstalled = errors.New("app is not installed")
+)
+
+type AppAPI interface {
+	DynamoAPI
+	DeleteItem(ctx context.Context, in *dynamodb.DeleteItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.DeleteItemOutput, error)
+}
+
+type AppVersion struct {
+	AppID        string    `dynamodbav:"appId"`
+	Registry     int       `dynamodbav:"registryVersion"`
+	Version      string    `dynamodbav:"version"`
+	Hash         string    `dynamodbav:"hash"`
+	ManifestYAML string    `dynamodbav:"manifestYaml"`
+	RecordedAt   time.Time `dynamodbav:"recordedAt"`
+}
+
+type Install struct {
+	AppID       string    `dynamodbav:"appId"`
+	Registry    int       `dynamodbav:"registryVersion"`
+	Version     string    `dynamodbav:"version"`
+	InstalledBy string    `dynamodbav:"installedBy"`
+	InstalledAt time.Time `dynamodbav:"installedAt"`
+}
+
+type Apps struct {
+	client AppAPI
+	table  string
+	stage  string
+}
+
+func NewApps(client AppAPI, table, stage string) *Apps {
+	return &Apps{client: client, table: table, stage: stage}
+}
+
+func AppKey(id string) string { return "APP#" + id }
+
+func InstallKey(stage string) string { return "INSTALL#" + stage }
+
+func HashManifest(raw []byte) string {
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+func (s *Apps) RecordAppVersion(ctx context.Context, v AppVersion) (int, error) {
+	latest, found, err := s.readLatestAppVersion(ctx, v.AppID)
+	if err != nil {
+		return 0, err
+	}
+	if found && latest.Hash == v.Hash {
+		return latest.Registry, nil
+	}
+	v.Registry = latest.Registry + 1
+	item, err := attributevalue.MarshalMap(v)
+	if err != nil {
+		return 0, fmt.Errorf("encode app %s: %w", v.AppID, err)
+	}
+	item["pk"] = &types.AttributeValueMemberS{Value: AppKey(v.AppID)}
+	item["sk"] = &types.AttributeValueMemberS{Value: VersionKey(v.Registry)}
+	_, err = s.client.PutItem(ctx, &dynamodb.PutItemInput{
+		TableName: aws.String(s.table), Item: item, ConditionExpression: aws.String("attribute_not_exists(pk)"),
+	})
+	if err != nil {
+		return 0, fmt.Errorf("record app %s version %d: %w", v.AppID, v.Registry, err)
+	}
+	return v.Registry, nil
+}
+
+func (s *Apps) readLatestAppVersion(ctx context.Context, id string) (AppVersion, bool, error) {
+	out, err := s.client.Query(ctx, &dynamodb.QueryInput{
+		TableName:              aws.String(s.table),
+		KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :v)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk": &types.AttributeValueMemberS{Value: AppKey(id)}, ":v": &types.AttributeValueMemberS{Value: "VERSION#"},
+		},
+		ScanIndexForward: aws.Bool(false), Limit: aws.Int32(1),
+	})
+	if err != nil {
+		return AppVersion{}, false, fmt.Errorf("read app %s versions: %w", id, err)
+	}
+	if len(out.Items) == 0 {
+		return AppVersion{}, false, nil
+	}
+	var v AppVersion
+	if err := attributevalue.UnmarshalMap(out.Items[0], &v); err != nil {
+		return AppVersion{}, false, fmt.Errorf("decode app %s version: %w", id, err)
+	}
+	return v, true, nil
+}
+
+func (s *Apps) PutInstall(ctx context.Context, in Install) error {
+	item, err := attributevalue.MarshalMap(in)
+	if err != nil {
+		return fmt.Errorf("encode install %s: %w", in.AppID, err)
+	}
+	item["pk"] = &types.AttributeValueMemberS{Value: InstallKey(s.stage)}
+	item["sk"] = &types.AttributeValueMemberS{Value: AppKey(in.AppID)}
+	_, err = s.client.PutItem(ctx, &dynamodb.PutItemInput{
+		TableName: aws.String(s.table), Item: item, ConditionExpression: aws.String("attribute_not_exists(pk)"),
+	})
+	var failed *types.ConditionalCheckFailedException
+	if errors.As(err, &failed) {
+		return fmt.Errorf("install %s: %w", in.AppID, ErrAppInstalled)
+	}
+	if err != nil {
+		return fmt.Errorf("install %s: %w", in.AppID, err)
+	}
+	return nil
+}
+
+func (s *Apps) DeleteInstall(ctx context.Context, appID string) error {
+	_, err := s.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{
+		TableName: aws.String(s.table),
+		Key: map[string]types.AttributeValue{
+			"pk": &types.AttributeValueMemberS{Value: InstallKey(s.stage)}, "sk": &types.AttributeValueMemberS{Value: AppKey(appID)},
+		},
+		ConditionExpression: aws.String("attribute_exists(pk)"),
+	})
+	var failed *types.ConditionalCheckFailedException
+	if errors.As(err, &failed) {
+		return fmt.Errorf("uninstall %s: %w", appID, ErrAppNotInstalled)
+	}
+	if err != nil {
+		return fmt.Errorf("uninstall %s: %w", appID, err)
+	}
+	return nil
+}
+
+func (s *Apps) ListInstalls(ctx context.Context) ([]Install, error) {
+	out, err := s.client.Query(ctx, &dynamodb.QueryInput{
+		TableName:              aws.String(s.table),
+		KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :app)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk": &types.AttributeValueMemberS{Value: InstallKey(s.stage)}, ":app": &types.AttributeValueMemberS{Value: "APP#"},
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list installs: %w", err)
+	}
+	installs := make([]Install, 0, len(out.Items))
+	for _, raw := range out.Items {
+		var in Install
+		if err := attributevalue.UnmarshalMap(raw, &in); err != nil {
+			return nil, fmt.Errorf("decode install: %w", err)
+		}
+		installs = append(installs, in)
+	}
+	return installs, nil
+}
