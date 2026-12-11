@@ -103,6 +103,7 @@ Edit `infra/stages/dev.json`:
 | `monthlyBudgetUsd` | the monthly budget that triggers the alarm | `20` |
 | `removal` | `destroy` to delete data with the stacks, `retain` to keep it | `retain` |
 | `bedrockModelId` | an on-demand Bedrock model | `amazon.nova-lite-v1:0` |
+| `anomalyRowCap` | the most rows the learned scan (`anomaly-watch`) reads; bigger versions are skipped | `10000000` |
 
 The stage name (`dev` here) must be 2-8 lowercase letters or digits,
 starting with a letter. Stage files are git-ignored, so your account id stays

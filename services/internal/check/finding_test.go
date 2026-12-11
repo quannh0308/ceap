@@ -18,6 +18,8 @@ func TestExplainFinding(t *testing.T) {
 		{Finding{Kind: "pattern", Column: "stock_code", Failing: 6093}, "In 6,093 rows, the stock code is shaped unlike the other values."},
 		{Finding{Kind: "fresh", Column: "invoice_date", Failing: 1}, "The newest invoice date did not move forward since the previous version."},
 		{Finding{Kind: "volume", Column: "invoice_date", Failing: 1200}, "1,200 rows fall on days with an unusual number of rows."},
+		{Finding{Kind: "anomaly", Failing: 1068}, "1,068 rows look unlike the rest of the data: their values together sit far from the usual ones."},
+		{Finding{Kind: "anomaly", Note: "Skipped: too big."}, "Skipped: too big."},
 		{Finding{Kind: "rule", Column: "price", Failing: 3}, "3 rows break the check on price."},
 		{Finding{Kind: "not_empty", Column: "x", Failing: 5, Previous: &same}, "5 rows have no x. The same as in the previous version."},
 		{Finding{Kind: "not_empty", Column: "x", Failing: 5, Previous: &up}, "5 rows have no x. That is up from 1 in the previous version."},
@@ -51,4 +53,11 @@ func TestSelectFailingKeepsOnlyFailingChecksMostRowsFirst(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestSelectFailingKeepsANotedFinding(t *testing.T) {
+	got := SelectFailing([]Finding{{CheckID: "a"}, {CheckID: "anomaly:rows", Note: "Skipped."}})
+	if len(got) != 1 || got[0].CheckID != "anomaly:rows" {
+		t.Fatalf("got %v", got)
+	}
 }

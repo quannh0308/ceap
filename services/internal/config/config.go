@@ -44,6 +44,7 @@ type Config struct {
 	ConnectorTarget string
 	ConnectorRole   string
 	ChecksJob       string
+	AnomalyJob      string
 }
 
 func ValidateStage(name string) error {
@@ -99,6 +100,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		ConnectorTarget: getenv("CEAP_CONNECTOR_TARGET_ARN"),
 		ConnectorRole:   getenv("CEAP_CONNECTOR_ROLE_ARN"),
 		ChecksJob:       getenv("CEAP_CHECKS_JOB"),
+		AnomalyJob:      getenv("CEAP_ANOMALY_JOB"),
 	}, nil
 }
 

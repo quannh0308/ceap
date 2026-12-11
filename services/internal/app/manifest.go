@@ -43,6 +43,7 @@ type Manifest struct {
 	Summary     string       `yaml:"summary"`
 	Contract    int          `yaml:"contract"`
 	Default     bool         `yaml:"default,omitempty"`
+	CostPerRun  string       `yaml:"costPerRun,omitempty"`
 	Provides    Provides     `yaml:"provides"`
 	Config      []ConfigKey  `yaml:"config,omitempty"`
 	Permissions []Permission `yaml:"permissions,omitempty"`
@@ -190,7 +191,8 @@ func checkProvides(c *checker, p *Provides) {
 	total := len(p.Templates) + len(p.Channels) + len(p.Methods) + len(p.Connectors) + len(p.Models) + len(p.Panels) + len(p.Checks)
 	c.require(total > 0, "provides", "must list at least one template, channel, method, connector, model, panel or check")
 	for i, k := range p.Checks {
-		c.require(slices.Contains(check.BuiltInKinds, k.Kind), fmt.Sprintf("provides.checks[%d].kind", i), "must be one of "+strings.Join(check.BuiltInKinds, ", "))
+		kinds := slices.Concat(check.BuiltInKinds, check.LearnedKinds)
+		c.require(slices.Contains(kinds, k.Kind), fmt.Sprintf("provides.checks[%d].kind", i), "must be one of "+strings.Join(kinds, ", "))
 	}
 	for i, ch := range slices.Concat(p.Channels, p.Methods) {
 		at := fmt.Sprintf("provides.channels[%d]", i)

@@ -193,3 +193,15 @@ func TestDataInsightsIsADefaultChecksApp(t *testing.T) {
 		t.Fatalf("problems = %v", problems)
 	}
 }
+
+func TestAnomalyWatchIsADefaultLearnedApp(t *testing.T) {
+	m := Manifest{App: "anomaly-watch", Version: "1.0.0", Publisher: "ceap", Summary: "learned", Contract: Contract, Default: true,
+		CostPerRun: "About $0.10", Provides: Provides{Checks: []CheckKind{{Kind: "anomaly"}}}}
+	if problems := ValidateManifest(&m, buildFiles()); len(problems) != 0 {
+		t.Fatalf("problems = %v", problems)
+	}
+	m.Provides.Checks = []CheckKind{{Kind: "magic"}}
+	if problems := ValidateManifest(&m, buildFiles()); len(problems) != 1 {
+		t.Fatalf("problems = %v", problems)
+	}
+}

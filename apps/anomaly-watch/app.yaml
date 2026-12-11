@@ -1,0 +1,12 @@
+app: anomaly-watch
+version: 1.0.0
+publisher: ceap
+summary: Learns what usual rows look like in each dataset and points out the rare rows that look unlike the rest, with the columns that make them unusual.
+contract: 1
+default: true
+costPerRun: About $0.10 per run (2 Glue workers for about 6 minutes); datasets above the stage's row limit are skipped.
+provides:
+  checks:
+    - kind: anomaly
+  panels:
+    - name: findings

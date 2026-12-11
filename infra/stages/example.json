@@ -4,5 +4,6 @@
   "alarmEmail": "ops@example.com",
   "monthlyBudgetUsd": 20,
   "removal": "destroy",
-  "bedrockModelId": "amazon.nova-lite-v1:0"
+  "bedrockModelId": "amazon.nova-lite-v1:0",
+  "anomalyRowCap": 10000000
 }

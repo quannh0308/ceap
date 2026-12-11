@@ -36,7 +36,7 @@ then fit and the GUI. Each task is one commit with its tests.
   - [ ] 4.4 Trend against the previous version; attention item on growth
   - _Requirements: 2.1, 2.2, 2.4, 2.5, 4.1, 4.2_
 
-- [ ] 5. Learned scan (`anomaly-watch`)
+- [x] 5. Learned scan (`anomaly-watch`)
   - _Requirements: 2.3, 4.4_
 
 - [ ] 6. Checkpoint: make check green

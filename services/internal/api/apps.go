@@ -61,7 +61,7 @@ func (s *Server) GetApp(ctx context.Context, req gen.GetAppRequestObject) (gen.G
 	detail := gen.AppDetail{
 		Id: sum.Id, Version: sum.Version, Publisher: sum.Publisher, Summary: sum.Summary, Runtime: gen.AppDetailRuntime(sum.Runtime),
 		Provides: sum.Provides, Installed: sum.Installed, ManifestYaml: string(entry.Raw),
-		InstalledByDefault: sum.InstalledByDefault, Disabled: sum.Disabled,
+		InstalledByDefault: sum.InstalledByDefault, Disabled: sum.Disabled, CostPerRun: sum.CostPerRun,
 	}
 	detail.Config = make([]gen.AppConfigKey, 0, len(m.Config))
 	for _, k := range m.Config {
@@ -260,6 +260,9 @@ func convertAppSummary(m *app.Manifest, installs map[string]store.Install, disab
 	if m.Default {
 		byDefault, off := true, disabled[m.App]
 		out.InstalledByDefault, out.Disabled = &byDefault, &off
+	}
+	if m.CostPerRun != "" {
+		out.CostPerRun = &m.CostPerRun
 	}
 	if in, ok := installs[m.App]; ok {
 		install := convertInstall(&in)

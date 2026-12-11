@@ -4,6 +4,7 @@ import { App } from 'aws-cdk-lib';
 
 export const STAGE_RULE = /^[a-z][a-z0-9]{1,7}$/;
 export const DEFAULT_BUDGET_USD = 20;
+export const DEFAULT_ANOMALY_ROW_CAP = 10_000_000;
 export const DEFAULT_BEDROCK_MODEL_ID = 'amazon.nova-lite-v1:0';
 const MODEL_ID_RULE = /^[a-z0-9-]+\.[A-Za-z0-9.:-]+$/;
 
@@ -15,6 +16,7 @@ export interface StageConfig {
   monthlyBudgetUsd: number;
   removal: 'destroy' | 'retain';
   bedrockModelId: string;
+  anomalyRowCap: number;
 }
 
 export function validateStage(stage: string | undefined): string {
@@ -56,6 +58,14 @@ function readModelId(raw: Record<string, unknown>): string {
   return value;
 }
 
+function readRowCap(raw: Record<string, unknown>): number {
+  const value = raw.anomalyRowCap ?? DEFAULT_ANOMALY_ROW_CAP;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw new Error('stage config anomalyRowCap must be a positive whole number');
+  }
+  return value;
+}
+
 export function parseStageConfig(stage: string, raw: Record<string, unknown>): StageConfig {
   return {
     stage: validateStage(stage),
@@ -65,6 +75,7 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
     monthlyBudgetUsd: readBudget(raw),
     removal: readRemoval(raw),
     bedrockModelId: readModelId(raw),
+    anomalyRowCap: readRowCap(raw),
   };
 }
 

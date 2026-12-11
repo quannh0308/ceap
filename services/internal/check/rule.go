@@ -12,6 +12,8 @@ const MaxRuleLength = 500
 
 var BuiltInKinds = []string{"not_empty", "unique_key", "non_negative", "pattern", "fresh", "volume"}
 
+var LearnedKinds = []string{"anomaly"}
+
 var ErrBadRule = errors.New("check rule is not allowed")
 
 var (

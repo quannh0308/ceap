@@ -4,9 +4,10 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import { Construct } from 'constructs';
+import { AnomalyJob } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
 import { IngestJobs, TABLE_CATALOG } from './ingest-jobs';
-import { JOB_DATABASE_PERMISSIONS, JOB_TABLE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
+import { JOB_DATABASE_PERMISSIONS, JOB_TABLE_PERMISSIONS, READER_TABLE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
 import { LakeTables } from './lake-tables';
 import { OutcomeSchedules } from './outcome-schedules';
 import { StageConfig } from './stage-config';
@@ -26,6 +27,7 @@ export class DataStack extends Stack {
   readonly workgroup: string;
   readonly tableCatalog: string;
   readonly jobs: IngestJobs;
+  readonly anomaly: AnomalyJob;
   readonly lake: LakeTables;
 
   constructor(scope: Construct, id: string, props: DataStackProps) {
@@ -56,6 +58,10 @@ export class DataStack extends Stack {
     const jobGrant = { config, tableBucketName, database: NAMESPACE, roleArn: this.jobs.role.roleArn };
     grantDatabase(this, 'JobDatabaseGrant', { ...jobGrant, permissions: JOB_DATABASE_PERMISSIONS }).addResourceDependency(namespace);
     grantTables(this, 'JobTablesGrant', { ...jobGrant, permissions: JOB_TABLE_PERMISSIONS }).addResourceDependency(namespace);
+    this.anomaly = new AnomalyJob(this, 'AnomalyJob', { config, key, tableBucketArn: this.tableBucketArn, tableBucketName, securityConfiguration: this.jobs.securityConfiguration });
+    const anomalyGrant = { config, tableBucketName, database: NAMESPACE, roleArn: this.anomaly.role.roleArn };
+    grantDatabase(this, 'AnomalyDatabaseGrant', { ...anomalyGrant, permissions: ['DESCRIBE'] }).addResourceDependency(namespace);
+    grantTables(this, 'AnomalyTablesGrant', { ...anomalyGrant, permissions: READER_TABLE_PERMISSIONS }).addResourceDependency(namespace);
     this.lake = new LakeTables(this, 'Lake', { config, key, artifacts, tableBucketArn: this.tableBucketArn, tableBucketName, namespace });
     new OutcomeSchedules(this, 'OutcomeSchedules', {
       config,

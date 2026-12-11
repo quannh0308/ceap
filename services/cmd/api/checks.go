@@ -18,16 +18,18 @@ type glueStarter interface {
 
 type glueChecks struct {
 	client glueStarter
-	job    string
+	jobs   []string
 }
 
 func (g glueChecks) StartChecks(ctx context.Context, datasetID string, version int) error {
-	_, err := g.client.StartJobRun(ctx, &glue.StartJobRunInput{
-		JobName:   aws.String(g.job),
-		Arguments: map[string]string{"--dataset_id": datasetID, "--dataset_version": strconv.Itoa(version)},
-	})
-	if err != nil {
-		return fmt.Errorf("start checks of %s version %d: %w", datasetID, version, err)
+	for _, job := range g.jobs {
+		_, err := g.client.StartJobRun(ctx, &glue.StartJobRunInput{
+			JobName:   aws.String(job),
+			Arguments: map[string]string{"--dataset_id": datasetID, "--dataset_version": strconv.Itoa(version)},
+		})
+		if err != nil {
+			return fmt.Errorf("start %s on %s version %d: %w", job, datasetID, version, err)
+		}
 	}
 	return nil
 }
@@ -36,5 +38,9 @@ func buildChecksRunner(awsCfg aws.Config, cfg config.Config) check.Runner {
 	if cfg.ChecksJob == "" {
 		return nil
 	}
-	return glueChecks{client: glue.NewFromConfig(awsCfg), job: cfg.ChecksJob}
+	jobs := []string{cfg.ChecksJob}
+	if cfg.AnomalyJob != "" {
+		jobs = append(jobs, cfg.AnomalyJob)
+	}
+	return glueChecks{client: glue.NewFromConfig(awsCfg), jobs: jobs}
 }

@@ -105,10 +105,39 @@ parentheses or a rule with no comparison is refused.
 
 ### anomaly-watch
 
-A Glue Python shell job with scikit-learn: sample up to 1 million rows,
-fit an isolation forest on numeric columns plus frequency-encoded codes,
-score every row in Spark with the fitted trees (broadcast), write the top
-0.1% as findings. Personal-data columns are never features.
+A Glue 5.0 Spark job, `ceap-<stage>-anomaly` (`jobs/src/ceap_jobs/anomaly`),
+with scikit-learn 1.5.2 from `--additional-python-modules`. It writes one
+finding, `anomaly:rows`, source `learned`, kind `anomaly`.
+
+- Features: number columns cast to double, and code columns (string, at
+  least 2 and at most half as many distinct values as rows) encoded as the
+  share of rows that hold the value. Personal-data columns, the key and the
+  time column are never features.
+- Fit: a seeded sample of up to 1 million rows goes to the driver; an
+  isolation forest (100 trees, seed 7) is fitted on it, with empty values
+  set to the sample median. The sample's 5th and 95th percentiles are the
+  "usual" range of each number column.
+- Score: the fitted forest is broadcast and a pandas UDF scores every row.
+  Rows above the 99.9th percentile score (`percentile_approx`) are the
+  finding; the 5 highest are its examples, ordered by score and key, with
+  personal-data columns dropped before the collect and shown as
+  "(personal data)".
+- Why: each example has a `why` value naming up to two columns that made
+  it unusual, for example "quantity 80,995 is far above the usual 1 to 24"
+  or "stock code 'POST' is rare: 12 of 1,067,371 rows".
+- Skips: a version above the stage's `anomalyRowCap` (stage config,
+  default 10,000,000, passed as `--row_cap`), or with no feature column,
+  gets a finding with failing 0 and a `note` that says why; the API shows
+  the note as the finding's explanation.
+
+The ingest workflow runs it after the checks job (a failure still ends in
+Ready), and `POST /datasets/{id}/insights/run` starts both jobs. The job
+has its own role: read the stage tables (Lake Formation SELECT and
+DESCRIBE), read the dataset item, and put items under `FINDING#` only. The
+checks job deletes only its own (`built_in`) stale items, so a rerun of
+either job keeps the other's finding. The manifest's `costPerRun` (shown
+by `GET /apps` as `costPerRun`) gives the estimate: about $0.10 a run, 2
+G.1X workers for about 6 minutes.
 
 ### Fit
 
@@ -165,7 +194,7 @@ the dataset page, so its size warning limit is 600 kB. Demo mode carries
 |---|---|---|---|
 | Profile (extended) | Iceberg `profiles` table, two new string columns added by `ALTER TABLE` when missing | dataset, version, column | `histogram` JSON (`low`, `high`, 20 `counts`, `below`, `above`, `empty`) for number columns; `rows_per_day` JSON (`day`, `count`) for date and time columns |
 | Check | state table `CHECK#<dataset>` | `<checkId>` | kind, column, rule, source, status, explain |
-| Finding | state table `FINDING#<dataset>#<version>` (version zero-padded to 6 digits) | `<checkId>` (`<kind>:<column>`) | kind, column, source, failing, rows, share, examples (masked, JSON), previous, newest (fresh only), checkedAt |
+| Finding | state table `FINDING#<dataset>#<version>` (version zero-padded to 6 digits) | `<checkId>` (`<kind>:<column>`; `anomaly:rows` for the learned scan) | kind, column, source, failing, rows, share, examples (masked, JSON), previous, newest (fresh only), note (skipped learned scan), checkedAt |
 | Schema (extended) | state table | | `summary` (one sentence, at most 300 characters), reasons stored up to 2,000 characters each |
 
 The API returns the charts on `ColumnProfile` as `histogram` and

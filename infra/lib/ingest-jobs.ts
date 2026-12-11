@@ -43,12 +43,14 @@ export class IngestJobs extends Construct {
   readonly scoreJobName: string;
   readonly taxiLoadJobName: string;
   readonly checksJobName: string;
+  readonly securityConfiguration: string;
 
   constructor(scope: Construct, id: string, props: IngestJobsProps) {
     super(scope, id);
     const { config } = props;
     this.role = this.createRole(props);
     const security = this.createSecurityConfiguration(props);
+    this.securityConfiguration = security;
     const library = new assets.Asset(this, 'Library', {
       path: path.join(JOBS_DIR, 'src'),
       exclude: ['**/__pycache__', '**/*.pyc'],

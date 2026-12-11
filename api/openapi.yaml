@@ -1154,6 +1154,9 @@ components:
         installedByDefault:
           type: boolean
           description: The stage installs this app on its own; uninstalling it disables it
+        costPerRun:
+          type: string
+          description: What one run of the app costs in the stage's account, an estimate in plain words
         disabled:
           type: boolean
           description: A default app that a person uninstalled
@@ -1497,14 +1500,14 @@ components:
         checkId: { type: string, example: "not_empty:description" }
         kind:
           type: string
-          enum: [not_empty, unique_key, non_negative, pattern, fresh, volume]
+          enum: [not_empty, unique_key, non_negative, pattern, fresh, volume, anomaly]
         column: { type: string }
         explain:
           type: string
           description: What the check found, in plain words
         source:
           type: string
-          enum: [built_in, proposed]
+          enum: [built_in, proposed, learned]
         failing:
           type: integer
           format: int64
