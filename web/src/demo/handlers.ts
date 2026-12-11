@@ -3,6 +3,7 @@ import type { components } from '../api/schema';
 import { parse } from 'yaml';
 import { buildDemoDatasets, demoColumns } from './fixtures';
 import { demoTemplates } from './programs';
+import { buildAppHandlers, createAppState, findTemplateApp, type AppState } from './apps';
 import { buildModelHandlers } from './models';
 import { buildRunHandlers } from './runs';
 
@@ -17,6 +18,7 @@ export interface DemoState {
   runs: Record<string, components['schemas']['Run']>;
   nextRun: number;
   tokens: components['schemas']['Token'][];
+  apps: AppState;
 }
 
 function buildProgram(id: string, version: number, specYaml: string, gapsSql: string): ProgramVersion {
@@ -26,7 +28,7 @@ function buildProgram(id: string, version: number, specYaml: string, gapsSql: st
 
 export function createDemoState(): DemoState {
   const programs = Object.fromEntries(Object.entries(demoTemplates).map(([id, t]) => [id, buildProgram(id, 1, t.specYaml, t.gapsSql)]));
-  return { datasets: buildDemoDatasets(), programs, runs: {}, nextRun: 0, tokens: [] };
+  return { datasets: buildDemoDatasets(), programs, runs: {}, nextRun: 0, tokens: [], apps: createAppState() };
 }
 
 function notFound(what: string) {
@@ -84,6 +86,10 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
     ),
     http.post(`${base}/programs/draft`, async ({ request }) => {
       const body = (await request.json()) as { template?: string; goal?: string };
+      const appId = body.template ? findTemplateApp(state.apps, body.template) : undefined;
+      if (appId && !state.apps.installs[appId]) {
+        return HttpResponse.json({ code: 'app_not_installed', message: `template ${body.template} belongs to app ${appId}; install it on the App Store page first`, details: [] }, { status: 400 });
+      }
       const template = demoTemplates[body.template ?? (body.goal?.includes('review') ? 'review-request' : 'catalog-fill')];
       return template ? HttpResponse.json({ ...template, problems: [], warnings: [] }) : notFound('template');
     }),
@@ -96,5 +102,5 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
 }
 
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildDatasetHandlers(base, state), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base)];
+  return [...buildDatasetHandlers(base, state), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps)];
 }

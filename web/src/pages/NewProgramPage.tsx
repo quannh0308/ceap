@@ -7,8 +7,8 @@ import type { ApiClient } from '../api/client';
 import { readData } from '../api/result';
 import { ProgramEditor } from '../components/ProgramEditor';
 import type { ParseProblem } from '../lib/programYaml';
-
-export const TEMPLATES = ['catalog-fill', 'review-request', 'fraud-check', 'data-fix'];
+import { listInstalledTemplates } from '../lib/apps';
+import { useApps } from './AppsPage';
 
 class ProblemsError extends Error {
   constructor(readonly problems: ParseProblem[]) {
@@ -25,7 +25,14 @@ async function saveProgram(api: ApiClient, specYaml: string, gapsSql: string) {
   throw new Error((result.error as { message?: string } | undefined)?.message ?? `save failed with ${result.response.status}`);
 }
 
+function TemplateHint({ templates }: { templates: string[] }) {
+  if (templates.length > 0) return <p className="hint">Templates come from installed apps. <Link to="/apps">Find more in the App Store.</Link></p>;
+  return <p className="hint">No installed app offers a template yet. <Link to="/apps">Install one in the App Store</Link>, or describe your goal.</p>;
+}
+
 function DraftForm({ onDraft }: { onDraft: (body: { datasetId: string; template?: string; goal?: string }) => void }) {
+  const apps = useApps();
+  const templates = listInstalledTemplates(apps.data?.items ?? []);
   const [datasetId, setDatasetId] = useState('');
   const [template, setTemplate] = useState('');
   const [goal, setGoal] = useState('');
@@ -36,9 +43,10 @@ function DraftForm({ onDraft }: { onDraft: (body: { datasetId: string; template?
         Template
         <select value={template} onChange={(e) => setTemplate(e.target.value)}>
           <option value="">none, use my goal</option>
-          {TEMPLATES.map((t) => <option key={t} value={t}>{t}</option>)}
+          {templates.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
       </label>
+      <TemplateHint templates={templates} />
       <label>Goal <input value={goal} maxLength={500} disabled={template !== ''} onChange={(e) => setGoal(e.target.value)} /></label>
       <button type="submit">Draft the program</button>
     </form>

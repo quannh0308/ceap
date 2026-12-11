@@ -5,6 +5,7 @@ import { useApi } from '../api/context';
 import { parse } from 'yaml';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
+import { ProgramApps } from '../components/ProgramApps';
 import { readActionKinds, type GoalSpec } from '../lib/goal';
 import { isProblems, programToYaml, readBudget, writeBudget, yamlToProgram, type ProgramForm } from '../lib/programYaml';
 
@@ -234,6 +235,7 @@ export function ActionsPage() {
         tests each connection when you save it and keeps a failed one disabled, with the reason.
       </p>
       <ActionCards id={id} />
+      <ProgramApps id={id} />
       <LimitsForm id={id} />
     </section>
   );

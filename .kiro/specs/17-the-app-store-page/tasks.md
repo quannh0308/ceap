@@ -16,14 +16,14 @@ MCP read tools and the guide. Each task is one commit with its tests.
 
 - [x] 2. Checkpoint: make check green
 
-- [ ] 3. Build the App Store pages
-  - [ ] 3.1 Add `/apps` and `/apps/:id` with install, config and uninstall
-  - [ ] 3.2 Show enabled apps on the program page and filter templates
-  - [ ] 3.3 Component tests with `msw`
+- [x] 3. Build the App Store pages
+  - [x] 3.1 Add `/apps` and `/apps/:id` with install, config and uninstall
+  - [x] 3.2 Show enabled apps on the program page and filter templates
+  - [x] 3.3 Component tests with `msw`
   - _Requirements: 1.1, 1.2, 2.1, 3.3, 5.1_
 
-- [ ] 4. Add `list_apps` and `explain_app`
-  - [ ] 4.1 Generate the tools and test them
+- [x] 4. Add `list_apps` and `explain_app`
+  - [x] 4.1 Generate the tools and test them
   - _Requirements: 4.1, 4.2_
 
 - [ ] 5. Extend demo mode and the GUI guide
