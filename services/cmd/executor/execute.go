@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/executor/appcall"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
@@ -62,10 +63,16 @@ type executeDeps struct {
 	secrets   secretReader
 	results   result.Deps
 	jobs      result.JobDeps
+	apps      appcall.Deps
 	now       func() time.Time
 }
 
 func executeKind(ctx context.Context, deps executeDeps, in executeInput) (any, error) {
+	if in.Event == "" && deps.apps.Invoker != nil {
+		if sum, handled, err := executeAppKind(ctx, deps, in); handled {
+			return sum, err
+		}
+	}
 	switch in.Kind {
 	case autofill.Kind:
 		return executeFills(ctx, deps, in)

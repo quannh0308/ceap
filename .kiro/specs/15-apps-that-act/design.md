@@ -49,9 +49,21 @@ the target and the app's signing key, read by the executor from
 
 ### Program validation
 
-`program.ValidateRules` gains a check through an `InstalledApps` reader: an
-`app:` reference must name an installed app that provides that name for the
-action's kind.
+`program.ValidateRules` checks the shape of an `app:` reference in an
+action's `channel` or `method` and skips the built-in list for that field.
+`program.CreateProgram` then checks every reference through an
+`InstalledApps` reader (`Submission.Apps`): it must name an installed app
+that provides that name for the action's kind. The action's `arguments` map
+is sent as the contract's `config`.
+
+### Executor
+
+`internal/executor/appcall` runs the allowed actions of one kind of a live
+run through the app. The executor takes this path before the built-in kinds
+when the program's action for that kind names an `app:` reference. A Lambda
+app's target is `ceap-<stage>-app-<id>`; an external app's target is the
+endpoint stored on its install. The conditional move from `allowed` keeps
+one result per `actionId` when the executor runs again.
 
 ### App stack
 

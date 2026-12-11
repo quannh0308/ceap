@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -33,6 +34,7 @@ type Submission struct {
 	Actor    string
 	Stage    string
 	Now      time.Time
+	Apps     InstalledApps
 }
 
 type Created struct {
@@ -83,11 +85,15 @@ func validateSubmission(ctx context.Context, ds DatasetReader, sub Submission) (
 			return Bundle{}, nil, err
 		}
 	}
+	appProblems, err := ValidateAppRefs(ctx, b.Spec, sub.Apps)
+	if err != nil {
+		return Bundle{}, nil, err
+	}
 	_, schemaProblems, err := checkDataset(ctx, ds, b)
 	if err != nil {
 		return Bundle{}, nil, err
 	}
-	if problems = sortProblems(append(problems, schemaProblems...)); len(problems) > 0 {
+	if problems = sortProblems(slices.Concat(problems, appProblems, schemaProblems)); len(problems) > 0 {
 		return Bundle{}, nil, &ProblemsError{Problems: problems}
 	}
 	return b, warnings, nil

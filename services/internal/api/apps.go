@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -109,8 +111,8 @@ func (s *Server) readInstalls(ctx context.Context) (map[string]store.Install, er
 		return nil, err
 	}
 	installs := make(map[string]store.Install, len(list))
-	for _, in := range list {
-		installs[in.AppID] = in
+	for i := range list {
+		installs[list[i].AppID] = list[i]
 	}
 	return installs, nil
 }
@@ -167,4 +169,38 @@ func mapAppError(err error, body gen.Error) (int, gen.Error, bool) {
 		return http.StatusBadRequest, body, true
 	}
 	return 0, body, false
+}
+
+type installedApps struct {
+	catalog  app.Catalog
+	registry AppRegistry
+}
+
+func (s *Server) buildInstalledApps() program.InstalledApps {
+	if s.deps.AppRegistry == nil {
+		return nil
+	}
+	return installedApps{catalog: s.deps.Apps, registry: s.deps.AppRegistry}
+}
+
+func (a installedApps) CheckAppChannel(ctx context.Context, appID, kind, name string) (string, error) {
+	entry, err := a.catalog.FindApp(appID)
+	if errors.Is(err, app.ErrUnknownApp) {
+		return "app " + appID + " is not in the catalog", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	list, err := a.registry.ListInstalls(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !slices.ContainsFunc(list, func(in store.Install) bool { return in.AppID == appID }) { //nolint:gocritic // the predicate signature is fixed
+		return "app " + appID + " is not installed in this stage", nil
+	}
+	p := entry.Manifest.Provides
+	if !slices.ContainsFunc(slices.Concat(p.Channels, p.Methods), func(c app.Channel) bool { return c.Kind == kind && c.Name == name }) {
+		return fmt.Sprintf("app %s does not provide %s for %s", appID, name, kind), nil
+	}
+	return "", nil
 }

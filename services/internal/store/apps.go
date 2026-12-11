@@ -39,6 +39,10 @@ type Install struct {
 	Version     string    `dynamodbav:"version"`
 	InstalledBy string    `dynamodbav:"installedBy"`
 	InstalledAt time.Time `dynamodbav:"installedAt"`
+	Runtime     string    `dynamodbav:"runtime,omitempty"`
+	Target      string    `dynamodbav:"target,omitempty"`
+	StackName   string    `dynamodbav:"stackName,omitempty"`
+	StackStatus string    `dynamodbav:"stackStatus,omitempty"`
 }
 
 type Apps struct {
