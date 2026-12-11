@@ -35,9 +35,9 @@ keeps `make check` green.
 
 - [x] 4. Checkpoint: make check green, no page wider than the viewport
 
-- [ ] 5. Home dashboard
-  - [ ] 5.1 Attention items, program cards with result sentence, next run
-  - [ ] 5.2 First-time empty state
+- [x] 5. Home dashboard
+  - [x] 5.1 Attention items, program cards with result sentence, next run
+  - [x] 5.2 First-time empty state
   - _Requirements: 1.4, 1.5_
 
 - [ ] 6. Program page

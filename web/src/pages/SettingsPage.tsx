@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../api/context';
-import { readSpec, useProgramIds, usePrograms, useProgramRuns, realRunWindow } from '../api/queries';
+import { readSpec, realRunWindow, today, useProgramIds, usePrograms, useProgramRuns, useReadout } from '../api/queries';
 import { describeError, readData } from '../api/result';
 import type { components } from '../api/schema';
 import { percent } from '../lib/format';
@@ -45,14 +45,9 @@ function useModel(name: string) {
 }
 
 function useHasOutcomes(programId: string): boolean | undefined {
-  const api = useApi();
   const runs = useProgramRuns(programId);
-  const window = runs.data ? realRunWindow(runs.data.items, new Date().toISOString().slice(0, 10)) : null;
-  const readout = useQuery({
-    queryKey: ['readout', programId, window?.from, window?.to],
-    queryFn: async () => readData(await api.GET('/programs/{id}/readout', { params: { path: { id: programId }, query: window ?? {} } })),
-    enabled: window !== null,
-  });
+  const window = runs.data ? realRunWindow(runs.data.items, today()) : null;
+  const readout = useReadout(programId, window);
   if (runs.data && window === null) return false;
   if (!readout.data) return undefined;
   return readout.data.arms.treated.outcomes + readout.data.arms.holdout.outcomes > 0;

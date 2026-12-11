@@ -1,0 +1,59 @@
+import { screen, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { buildDemoHandlers, createDemoState } from '../demo/handlers';
+import { seedDemoRuns } from '../demo/runs';
+import { expectNoSeriousIssues } from '../test/a11y';
+import { API, renderApp, server, useMockServer } from '../test/render';
+import { findAppItems, findConnectionItems, findRunItems } from './Attention';
+import { greet, hoursToNextUpdate } from './HomePage';
+
+useMockServer();
+
+test('home shows what needs you, then a card per program with its result', async () => {
+  const state = seedDemoRuns(createDemoState());
+  state.programs = { 'catalog-fill': state.programs['catalog-fill'], 'review-request': state.programs['review-request'] };
+  state.actions['review-request'] = { ask: { channels: { webhook: { enabled: false, reason: 'timeout', secretSet: false } }, approvers: [], updatedAt: '2026-12-10T09:00:00Z' } };
+  server.use(...buildDemoHandlers(API, state));
+  const { container } = renderApp('/');
+  const needs = await screen.findByRole('heading', { name: /Needs you/ });
+  const list = within(needs.closest('section') as HTMLElement);
+  expect((await list.findByText('Online retail needs its columns confirmed')).closest('a')).toHaveAttribute('href', '/data/online_retail?tab=columns');
+  expect(await list.findByText(/Review request: Webhook is turned off/)).toBeInTheDocument();
+  const card = await screen.findByRole('link', { name: /Every stock code should have a correct description/ });
+  expect(card).toHaveAttribute('href', '/programs/catalog-fill');
+  expect(within(card).getByText('Live')).toBeInTheDocument();
+  expect(await within(card).findByText('270')).toBeInTheDocument();
+  expect(await within(card).findByText(/15 points more often than the control group/)).toBeInTheDocument();
+  expect(screen.getByText(/Results update every day at 02:00 UTC/)).toBeInTheDocument();
+  expect(screen.queryByText(/version|stage/i)).not.toBeInTheDocument();
+  await expectNoSeriousIssues(container);
+});
+
+test('a first-time person sees three steps and one button', async () => {
+  server.use(http.get(`${API}/programs`, () => HttpResponse.json({ items: [] })), ...buildDemoHandlers(API));
+  renderApp('/');
+  expect(await screen.findByRole('heading', { name: 'Start here' })).toBeInTheDocument();
+  expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  expect(screen.getByRole('link', { name: 'Set up your first program' })).toHaveAttribute('href', '/programs/new');
+});
+
+test('attention helpers find runs, connections and apps', () => {
+  const run = (status: string) => [{ runId: 'r1', mode: 'live', status, startedAt: '2026-12-10T00:00:00Z' }];
+  expect(findRunItems('review-request', run('awaiting_approval'))[0].text).toBe('A real run of Review request waits for approval');
+  expect(findRunItems('review-request', run('failed'))[0].text).toBe('The latest real run of Review request failed');
+  expect(findRunItems('x', run('succeeded'))).toEqual([]);
+  expect(findRunItems('x', [])).toEqual([]);
+  expect(findConnectionItems('p', { hold: { url: 'u', enabled: false, reason: 'x', secretSet: false }, fix: { job: 'j', enabled: false, reason: 'x' } })[0].text).toMatch(/Hold, Fix is turned off/);
+  expect(findConnectionItems('p', {})).toEqual([]);
+  const app = { id: 'slack-ask', version: '1', publisher: 'p', summary: 's', runtime: 'lambda' as const, provides: { templates: [], channels: [], methods: [], connectors: [], models: [], panels: [] } };
+  expect(findAppItems([{ ...app, installed: { appId: 'slack-ask', version: '1', registryVersion: 1, installedBy: 'a', installedAt: 'b', stackStatus: 'CREATE_FAILED' } }])[0].to).toBe('/apps/slack-ask');
+  expect(findAppItems([app])).toEqual([]);
+});
+
+test('greeting and the next update', () => {
+  expect(greet(8)).toBe('Good morning');
+  expect(greet(13)).toBe('Good afternoon');
+  expect(greet(20)).toBe('Good evening');
+  expect(hoursToNextUpdate(new Date('2026-12-11T01:00:00Z'))).toBe(1);
+  expect(hoursToNextUpdate(new Date('2026-12-11T03:00:00Z'))).toBe(23);
+});

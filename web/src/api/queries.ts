@@ -118,3 +118,28 @@ export function realRunWindow(runs: RunSummary[], today: string): { from: string
   if (days.length === 0) return null;
   return { from: days[0], to: days[days.length - 1] > today ? days[days.length - 1] : today };
 }
+
+export function readoutQuery(api: ReturnType<typeof useApi>, id: string, window: { from: string; to: string } | null) {
+  return {
+    queryKey: ['readout', id, window?.from, window?.to],
+    queryFn: async () => readData(await api.GET('/programs/{id}/readout', { params: { path: { id }, query: window ?? {} } })),
+    enabled: window !== null,
+  };
+}
+
+export function useReadout(id: string, window: { from: string; to: string } | null) {
+  return useQuery(readoutQuery(useApi(), id, window));
+}
+
+export function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function sortRuns(runs: RunSummary[]): RunSummary[] {
+  return [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+}
+
+export function programStatus(runs: RunSummary[]): 'live' | 'practice' | 'new' {
+  if (runs.some((r) => r.mode === 'live')) return 'live';
+  return runs.length > 0 ? 'practice' : 'new';
+}

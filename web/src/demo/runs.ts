@@ -7,7 +7,19 @@ type Run = components['schemas']['Run'];
 type Preview = components['schemas']['Preview'];
 type ConfigRequest = components['schemas']['ExecutorConfigRequest'];
 
-export function buildDemoPreview(programId: string): Preview {
+const PROPOSED: Record<string, Record<Run['mode'], Record<string, number>>> = {
+  'catalog-fill': { dry_run: { auto_fill: 220, ask: 98, none: 33 }, live: { auto_fill: 200, ask: 90, none: 28 } },
+  other: { dry_run: { ask: 318, none: 33 }, live: { ask: 290, none: 28 } },
+};
+
+export function buildDemoCounts(preview: Preview, status: Run['status']): Run['counts'] {
+  const acted = Object.entries(preview.proposed).reduce((n, [k, v]) => (k === 'none' ? n : n + v), 0);
+  const base = { gaps: preview.gapsFound, none: preview.proposed.none ?? 0, allowed: 0, deferred: 0, executed: 0, failed: 0, answered: 0 };
+  if (status === 'awaiting_approval') return { ...base, allowed: acted };
+  return { ...base, executed: acted - 20, deferred: 20, answered: Math.round((acted - 20) * 0.4) };
+}
+
+export function buildDemoPreview(programId: string, mode: Run['mode'] = 'dry_run'): Preview {
   const ask = programId === 'catalog-fill' ? 'asks_per_owner_per_day' : 'asks_per_person_per_day';
   return {
     datasetRows: 3000,
@@ -16,10 +28,10 @@ export function buildDemoPreview(programId: string): Preview {
     eligibleGaps: 351,
     eligibleSubjects: 330,
     notEligible: { discontinued: 41, too_recent: 20 },
-    proposed: programId === 'catalog-fill' ? { auto_fill: 220, ask: 98, none: 33 } : { ask: 318, none: 33 },
+    proposed: (PROPOSED[programId] ?? PROPOSED.other)[mode],
     notes: { not_worth_cost: 33, channel_not_connected: 12 },
     budget: [{ key: ask, proposed: 98, cap: 20, daysNeeded: 5 }],
-    holdout: 0,
+    holdout: mode === 'live' ? 33 : 0,
     holdoutEstimate: 33,
     cost: { usd: 0.42, glueDpuSeconds: 180, athenaBytes: 52428800, paidApiCalls: 0 },
     sample: [
@@ -36,24 +48,32 @@ function buildRun(state: DemoState, programId: string, mode: Run['mode'], status
   const run: Run = {
     runId, programId, programVersion: state.programs[programId]?.version ?? 1, datasetVersion: 1, mode, status,
     runDay: '2026-12-10', startedAt: `2026-12-10T09:${String(state.nextRun).padStart(2, '0')}:00Z`,
-    preview: buildDemoPreview(programId), error: null,
+    preview: buildDemoPreview(programId, mode), error: null,
   };
+  if (mode === 'live' && run.preview) run.counts = buildDemoCounts(run.preview, status);
   state.runs[runId] = run;
   state.lastRunStatus = { ...state.lastRunStatus, [programId]: status };
   return run;
 }
 
-export function seedDemoRuns(state: DemoState): DemoState {
+function daysAgo(now: number, days: number, hour: number): string {
+  const d = new Date(now - days * 24 * 3600 * 1000);
+  return `${d.toISOString().slice(0, 10)}T${String(hour).padStart(2, '0')}:00:00Z`;
+}
+
+export function seedDemoRuns(state: DemoState, now: number = Date.now()): DemoState {
   const seeds: Array<[string, Run['mode'], Run['status'], string]> = [
-    ['catalog-fill', 'dry_run', 'succeeded', '2026-12-08T09:00:00Z'],
-    ['catalog-fill', 'live', 'succeeded', '2026-12-09T09:00:00Z'],
-    ['review-request', 'live', 'succeeded', '2026-12-09T10:00:00Z'],
+    ['catalog-fill', 'dry_run', 'succeeded', daysAgo(now, 3, 9)],
+    ['catalog-fill', 'live', 'succeeded', daysAgo(now, 2, 9)],
+    ['review-request', 'live', 'succeeded', daysAgo(now, 2, 10)],
   ];
   seeds.forEach(([programId, mode, status, startedAt], i) => {
     const runId = `r-seed-${i + 1}`;
+    const preview = buildDemoPreview(programId, mode);
     state.runs[runId] = {
       runId, programId, programVersion: state.programs[programId]?.version ?? 1, datasetVersion: 1, mode, status,
-      runDay: startedAt.slice(0, 10), startedAt, preview: buildDemoPreview(programId), error: null,
+      runDay: startedAt.slice(0, 10), startedAt, finishedAt: startedAt.replace(':00:00Z', ':04:00Z'), preview, error: null,
+      ...(mode === 'live' ? { counts: buildDemoCounts(preview, status), approvedBy: 'demo@example.com' } : {}),
     };
   });
   return state;
@@ -104,12 +124,18 @@ export function buildRunHandlers(base: string, state: DemoState): HttpHandler[] 
       if (!run || run.status !== 'awaiting_approval') return HttpResponse.json({ code: 'run_not_awaiting_approval', message: 'the run is not awaiting approval', details: [] }, { status: 409 });
       const body = (await request.json().catch(() => ({}))) as { decision?: string };
       run.status = body.decision === 'reject' ? 'rejected' : 'succeeded';
+      if (run.preview && run.status === 'succeeded') run.counts = buildDemoCounts(run.preview, run.status);
       state.lastRunStatus = { ...state.lastRunStatus, [run.programId]: run.status };
       return HttpResponse.json({ runId: run.runId, status: run.status, approvedBy: 'demo@example.com', approvedAt: '2026-12-10T09:30:00Z' });
     }),
     http.get(`${base}/programs/:id/readout`, ({ params }) => HttpResponse.json(buildDemoReadout(String(params.id)))),
     ...buildTokenHandlers(base, state),
-    http.put(`${base}/programs/:id/actions`, async ({ request }) => HttpResponse.json(buildConfig((await request.json()) as ConfigRequest))),
+    http.get(`${base}/programs/:id/actions`, ({ params }) => HttpResponse.json(state.actions[String(params.id)] ?? {})),
+    http.put(`${base}/programs/:id/actions`, async ({ params, request }) => {
+      const id = String(params.id);
+      state.actions[id] = { ...state.actions[id], ...buildConfig((await request.json()) as ConfigRequest) };
+      return HttpResponse.json(state.actions[id]);
+    }),
   ];
 }
 
