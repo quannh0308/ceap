@@ -19,7 +19,7 @@ two first-party apps. Each task is one commit with its tests.
   - [x] 2.3 Tests, including one result per action under retries
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 6.1_
 
-- [ ] 3. Checkpoint: make check green
+- [x] 3. Checkpoint: make check green
 
 - [ ] 4. Add the per-app stack and Lambda install
   - [ ] 4.1 Add the app stack construct and its synth to the artifacts
