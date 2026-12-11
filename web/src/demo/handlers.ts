@@ -18,6 +18,7 @@ export interface DemoState {
   runs: Record<string, components['schemas']['Run']>;
   nextRun: number;
   tokens: components['schemas']['Token'][];
+  actions: Record<string, components['schemas']['ExecutorConfig']>;
   apps: AppState;
 }
 
@@ -28,7 +29,7 @@ function buildProgram(id: string, version: number, specYaml: string, gapsSql: st
 
 export function createDemoState(): DemoState {
   const programs = Object.fromEntries(Object.entries(demoTemplates).map(([id, t]) => [id, buildProgram(id, 1, t.specYaml, t.gapsSql)]));
-  return { datasets: buildDemoDatasets(), programs, runs: {}, nextRun: 0, tokens: [], apps: createAppState() };
+  return { datasets: buildDemoDatasets(), programs, runs: {}, nextRun: 0, tokens: [], actions: {}, apps: createAppState() };
 }
 
 function notFound(what: string) {

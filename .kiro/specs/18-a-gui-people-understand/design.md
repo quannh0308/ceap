@@ -85,6 +85,11 @@ Latest real run, 2 days ago
   2,000 rows > 751 missing > 542 can act > 488 asked . 54 control group
 ```
 
+Programs have no run schedule of their own (a person or an agent starts
+each run), so the home page shows when results next update: the daily
+outcomes job at 02:00 UTC. A program card counts the records acted on in
+the real runs of the last 7 days.
+
 The funnel is one horizontal bar of segments with labels under it. Every
 segment count comes from the run's preview, and the segments add up
 (Requirement 5.2).

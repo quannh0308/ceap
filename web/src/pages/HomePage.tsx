@@ -1,9 +1,104 @@
-import { PageHeader } from '../ui/Surfaces';
+import { Link } from 'react-router-dom';
+import { programStatus, readSpec, realRunWindow, sortRuns, today, useProgram, useProgramIds, useProgramRuns, useReadout, useRuns, type RunSummary } from '../api/queries';
+import { count } from '../lib/format';
+import { goalTitle, resultSentence } from '../lib/sentences';
+import { readableName } from '../lib/words';
+import { LinkButton } from '../ui/Button';
+import { Chip } from '../ui/Chip';
+import { Icon } from '../ui/Icon';
+import { Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
+import { Attention } from './Attention';
+
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+
+export function greet(hour: number): string {
+  if (hour < 12) return 'Good morning';
+  return hour < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+export function hoursToNextUpdate(now: Date, hourUtc = 2): number {
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hourUtc));
+  if (next.getTime() <= now.getTime()) next.setUTCDate(next.getUTCDate() + 1);
+  return Math.ceil((next.getTime() - now.getTime()) / 3600_000);
+}
+
+const STATUS_CHIPS = {
+  live: <Chip tone="primary">Live</Chip>,
+  practice: <Chip tone="warning">Practice runs only</Chip>,
+  new: <Chip>Not run yet</Chip>,
+};
+
+function recentRealRuns(runs: RunSummary[], now: number): string[] {
+  return runs.filter((r) => r.mode === 'live' && now - Date.parse(r.startedAt) < WEEK_MS).map((r) => r.runId);
+}
+
+function FixedThisWeek({ runIds }: { runIds: string[] }) {
+  const runs = useRuns(runIds);
+  if (runs.some((r) => r.isPending)) return <Skeleton lines={1} label="Counting this week" />;
+  const done = runs.reduce((n, r) => n + (r.data?.counts?.executed ?? 0), 0);
+  return <p><strong>{count(done)}</strong> records acted on in the last 7 days</p>;
+}
+
+function LatestResult({ id, runs }: { id: string; runs: RunSummary[] }) {
+  const readout = useReadout(id, realRunWindow(runs, today()));
+  if (!readout.data) return null;
+  const sentence = resultSentence(readout.data);
+  return <p className="muted">{sentence ?? 'Waiting for outcomes before the first result.'}</p>;
+}
+
+function ProgramCard({ id }: { id: string }) {
+  const program = useProgram(id);
+  const runs = useProgramRuns(id);
+  if (program.isPending || runs.isPending) return <li><Card><Skeleton /></Card></li>;
+  if (program.isError) return <li><Card><ErrorState error={program.error} /></Card></li>;
+  const items = sortRuns(runs.data?.items ?? []);
+  const title = goalTitle(readSpec(program.data.specYaml));
+  return (
+    <li>
+      <Link to={`/programs/${id}`} className="card-link" aria-label={`${title}, ${readableName(id)}`}>
+        <Card variant="elevated">
+          <h3>{title}</h3>
+          <p className="muted">{readableName(id)}</p>
+          <div className="chip-row">{STATUS_CHIPS[programStatus(items)]}</div>
+          <FixedThisWeek runIds={recentRealRuns(items, Date.now())} />
+          <LatestResult id={id} runs={items} />
+        </Card>
+      </Link>
+    </li>
+  );
+}
+
+function FirstTime() {
+  return (
+    <Card variant="filled" title="Start here">
+      <ol className="plain-list">
+        <li>Add your data: upload a CSV or Parquet file.</li>
+        <li>Describe a goal in one sentence, for example &ldquo;every product should have a description&rdquo;.</li>
+        <li>Try a practice run. It shows what CEAP would do and changes nothing.</li>
+      </ol>
+      <LinkButton to="/programs/new" icon="add">Set up your first program</LinkButton>
+    </Card>
+  );
+}
 
 export function HomePage() {
+  const { loading, ids } = useProgramIds();
+  const now = new Date();
   return (
     <div className="page">
-      <PageHeader title="Home" subtitle="CEAP finds missing or wrong values in your data and fixes them." />
+      <PageHeader title={greet(now.getHours())} subtitle="CEAP finds missing or wrong values in your data and fixes each one with the cheapest action that works." />
+      {loading && <Skeleton />}
+      {!loading && ids.length === 0 && <FirstTime />}
+      {!loading && ids.length > 0 && (
+        <>
+          <Attention programIds={ids} />
+          <section aria-labelledby="your-programs">
+            <h2 id="your-programs">Your programs</h2>
+            <ul className="card-grid">{ids.map((id) => <ProgramCard key={id} id={id} />)}</ul>
+          </section>
+          <p className="muted"><Icon name="schedule" size={18} /> Results update every day at 02:00 UTC, next in {hoursToNextUpdate(now)} h.</p>
+        </>
+      )}
     </div>
   );
 }

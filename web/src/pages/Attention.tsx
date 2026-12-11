@@ -1,0 +1,87 @@
+import { useQueries } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { useApi } from '../api/context';
+import { runsQuery, sortRuns, useApps, useDatasets, type ExecutorConfig, type RunSummary } from '../api/queries';
+import { readData } from '../api/result';
+import type { components } from '../api/schema';
+import { label, readableName } from '../lib/words';
+import { Icon } from '../ui/Icon';
+
+type Dataset = components['schemas']['Dataset'];
+type AppSummary = components['schemas']['AppSummary'];
+
+export interface AttentionItem {
+  key: string;
+  text: string;
+  to: string;
+}
+
+export function findRunItems(id: string, runs: RunSummary[]): AttentionItem[] {
+  const latest = sortRuns(runs)[0];
+  if (!latest) return [];
+  const kind = label(latest.mode).toLowerCase();
+  if (latest.status === 'awaiting_approval') return [{ key: `run-${latest.runId}`, text: `A ${kind} of ${readableName(id)} waits for approval`, to: `/runs/${latest.runId}` }];
+  if (latest.status === 'failed') return [{ key: `run-${latest.runId}`, text: `The latest ${kind} of ${readableName(id)} failed`, to: `/runs/${latest.runId}` }];
+  return [];
+}
+
+export function findDatasetItems(datasets: Dataset[]): AttentionItem[] {
+  return datasets.flatMap((d) => {
+    if (d.status === 'FAILED') return [{ key: `ds-${d.id}`, text: `Loading ${readableName(d.id)} failed`, to: `/data/${d.id}` }];
+    if (d.status === 'READY' && d.schema.status !== 'CONFIRMED') return [{ key: `ds-${d.id}`, text: `${readableName(d.id)} needs its columns confirmed`, to: `/data/${d.id}?tab=columns` }];
+    return [];
+  });
+}
+
+export function listTurnedOff(config: ExecutorConfig): string[] {
+  const asks = Object.entries(config.ask?.channels ?? {}).filter(([, c]) => !c.enabled).map(([name]) => label(name));
+  const others = (['hold', 'fix', 'route'] as const).filter((kind) => config[kind] && !config[kind]?.enabled).map(label);
+  return [...asks, ...others];
+}
+
+export function findConnectionItems(id: string, config: ExecutorConfig): AttentionItem[] {
+  const off = listTurnedOff(config);
+  if (off.length === 0) return [];
+  return [{ key: `conn-${id}`, text: `${readableName(id)}: ${off.join(', ')} is turned off because its test failed`, to: `/programs/${id}?tab=setup` }];
+}
+
+export function findAppItems(apps: AppSummary[]): AttentionItem[] {
+  return apps.filter((a) => /FAILED/.test(a.installed?.stackStatus ?? '')).map((a) => ({ key: `app-${a.id}`, text: `Installing ${readableName(a.id)} failed`, to: `/apps/${a.id}` }));
+}
+
+function useAttention(ids: string[]): AttentionItem[] {
+  const api = useApi();
+  const datasets = useDatasets();
+  const apps = useApps();
+  const ready = (datasets.data?.items ?? []).map((d) => d.id);
+  const details = useQueries({ queries: ready.map((id) => ({ queryKey: ['dataset', id], queryFn: async () => readData(await api.GET('/datasets/{id}', { params: { path: { id } } })) })) });
+  const runs = useQueries({ queries: ids.map((id) => runsQuery(api, id)) });
+  const configs = useQueries({ queries: ids.map((id) => ({ queryKey: ['program-actions', id], queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })) })) });
+  return [
+    ...ids.flatMap((id, i) => findRunItems(id, runs[i].data?.items ?? [])),
+    ...findDatasetItems(details.flatMap((d) => (d.data ? [d.data] : []))),
+    ...ids.flatMap((id, i) => (configs[i].data ? findConnectionItems(id, configs[i].data) : [])),
+    ...findAppItems(apps.data?.items ?? []),
+  ];
+}
+
+export function Attention({ programIds }: { programIds: string[] }) {
+  const items = useAttention(programIds);
+  if (items.length === 0) return <p className="muted"><Icon name="check" size={18} /> Nothing needs you right now.</p>;
+  return (
+    <section aria-labelledby="needs-you">
+      <h2 id="needs-you">Needs you ({items.length})</h2>
+      <ul className="list-items">
+        {items.map((item) => (
+          <li key={item.key}>
+            <Link to={item.to} className="list-item">
+              <span className="attention"><Icon name="error" /></span>
+              <span className="list-item-text">{item.text}</span>
+              <Icon name="chevron" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
