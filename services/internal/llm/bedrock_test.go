@@ -144,3 +144,12 @@ func TestNewBedrockLabelerUsesTheTwentySecondTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestLabelSchemaKeepsALongReasonInFull(t *testing.T) {
+	long := strings.TrimSpace(strings.Repeat("stock_code repeats once per product line of an invoice. ", 12))
+	fake := &fakeConverser{replies: []reply{{out: toolOutput(SchemaToolName, map[string]any{"reasons": []string{long}})}}}
+	got, err := newTestLabeler(fake).LabelSchema(context.Background(), retailPrompt)
+	if err != nil || len(got.Reasons) != 1 || got.Reasons[0] != long {
+		t.Fatalf("reasons = %q, err = %v", got.Reasons, err)
+	}
+}

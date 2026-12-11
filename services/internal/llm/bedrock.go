@@ -20,7 +20,7 @@ const (
 	LabelTimeout     = 20 * time.Second
 	MaxMeaningLength = 60
 	maxReasons       = 5
-	maxReasonLength  = 200
+	maxReasonLength  = 2000
 	retryDelay       = time.Second
 	maxOutputTokens  = 2000
 )
