@@ -101,3 +101,45 @@ four stat cards with captions are the best part and the pattern to keep.
   first screen; the page scrolls sideways.
 - Card titles mix lower case ("ask", "budgets and holdout") and title case.
 - The sign-in did not survive a reload (fixed separately on 2026-12-11).
+
+## Status after milestone 18
+
+Checked on 2026-12-11 by a Playwright walk of every page in demo mode at
+1280 and 390 px (`web/e2e/demo.walk.spec.ts`), axe on every page, and the
+screenshots in `docs/images/gui/`. The signed-in walk of the deployed site
+is still to be done by a person.
+
+| Finding | Status | Where |
+|---|---|---|
+| 1. Top bar and 8-stage list shown side by side | Fixed | One navigation: rail at 840 px and up, bottom bar below (`ui/AppShell`) |
+| 1. "Data" opens "Stage 2: Connect data" | Fixed | Page titles match the navigation: Data, Programs, Apps, Settings |
+| 1. Home shows stage, version, status and the 8 stages again | Fixed | Home has "Needs you" and program cards; stage and version moved to Settings > About |
+| 1. No product sentence | Fixed | Home and the sign-in card |
+| 2. Engineer words (YAML, dry_run, live, holdout, lift, AUC, champion, budget keys) | Mostly fixed | Word table in `lib/words`: practice run, real run, control group; YAML folded under "The program files". Not fixed: app summaries from `apps/*/app.yaml` still say "holdout" |
+| 2. Status words in capitals | Fixed | Chips: Ready, Needs your check, Finished, Live |
+| 2. "goal" and "program" for one thing | Fixed | Program everywhere; the goal is the program's title sentence |
+| 2. Raw ids as titles and links | Mostly fixed | Readable names and goal titles; run id kept as a secondary copyable line. Not fixed: names made from ids read "Csv url connector", "Github route" |
+| 2. Numbers without separators, ISO times with Z | Fixed | `lib/format`: 3,000; relative times ("2 days ago") |
+| 3. Results look like a failure and explain nothing | Fixed | Program Overview tab: result sentence, acted-on vs control group bars, range, or the reason when data is short; readout cause fixed in task 1.1 (backend) |
+| 3. Run table and "Start a live run" first on a read page | Fixed | Run buttons moved to the Runs tab, with one line on practice vs real |
+| 4. Run funnel leaves 13 gaps unlabelled | Fixed | "Where the records went" adds up to "Could act on" (290 + 28 + 33 = 351), task 1.3 |
+| 4. Unclear whether the holdout is inside the asks | Fixed | Control group is its own segment of the funnel bar |
+| 4. "542 proposed, cap 1, 1 days needed" | Fixed | Second bar: Done and "Over today's budget" |
+| 5. Dataset page says "Fix and confirm" when already confirmed | Fixed | Chip shows the state; Confirm shows only while it needs a check |
+| 5. Finished run titled "Stage 7: Approve" | Fixed | Title "Real run, 2 days ago" with a Finished chip; Approve only while awaiting approval |
+| 5. Connect actions hides the saved state | Fixed | Setup tab reads `GET /programs/{id}/actions` and shows "Not connected yet" or the saved target; Edit opens the form |
+| 5. "No app is enabled" next to "Every installed app is enabled" | Fixed | Setup tab: "No app is on for this program." and a choice of installed apps |
+| 5. Apps "Not installed" although programs use their templates | Fixed | Card says "Not installed. Data fix came from it earlier and still works." |
+| 5. Models offers "Train now" with no labels | Fixed | Train now shows only when the program has outcomes |
+| 6. Dataset page shows no rows, types or examples | Fixed | Overview tab sample values (personal data hidden); Columns tab |
+| 6. Sample gaps never show the value filled or the question asked | Not fixed | Run page "Example records" shows record, what was missing and the action only |
+| 6. "none" and "not eligible" look alike | Fixed | "Left out by a rule" chip |
+| 6. No picture of the flow | Fixed | Funnel bars on the run page and the program Overview |
+| 7. Dataset id typed as free text | Fixed | New program step 1 offers dataset cards |
+| 7. Goal is a one-line box with no examples | Fixed | New program "Describe the goal" step with example sentences |
+| 7. Agent tokens: free text, raw permission names, no list | Fixed | Settings > Agent access: program choice, "Start a real run", "Approve a run", token list |
+| 7. Upload says nothing about formats or next steps | Fixed | Upload page: CSV or Parquet up to 1 GB, "What happens next" |
+| 8. Programs table wider than its card | Fixed | Program cards; Playwright check: no page wider than 320, 390, 840 or 1280 px |
+| 8. Top bar wraps at 390 px, page scrolls sideways | Fixed | Bottom navigation bar; same Playwright check |
+| 8. Card titles mix lower case and title case | Fixed | Sentence case: "Auto-fill", "Ask", "Budgets and control group" |
+| 8. Sign-in does not survive a reload | Fixed | Fixed separately on 2026-12-11 |
