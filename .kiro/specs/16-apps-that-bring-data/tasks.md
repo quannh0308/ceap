@@ -7,9 +7,9 @@ Add the connector contract and trigger, the schedule and lock, then ship
 
 ## Tasks
 
-- [ ] 1. Add the connector contract and trigger
-  - [ ] 1.1 Add `TriggerConnector` with the lock and the presigned upload
-  - [ ] 1.2 Tests with fakes and the `rapid` lock test
+- [x] 1. Add the connector contract and trigger
+  - [x] 1.1 Add `TriggerConnector` with the lock and the presigned upload
+  - [x] 1.2 Tests with fakes and the `rapid` lock test
   - _Requirements: 1.1, 1.2, 1.3, 2.2, 4.1_
 
 - [ ] 2. Add connector schedules

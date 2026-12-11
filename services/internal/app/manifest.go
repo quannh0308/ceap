@@ -26,11 +26,12 @@ const (
 )
 
 var (
-	idPattern      = regexp.MustCompile(`^[a-z][a-z0-9-]{2,39}$`)
-	versionPattern = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`)
-	keyPattern     = regexp.MustCompile(`^[a-z][a-z0-9_]{1,39}$`)
-	hostPattern    = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
-	codeRuntimes   = []string{RuntimeLambda, RuntimeExternal}
+	idPattern       = regexp.MustCompile(`^[a-z][a-z0-9-]{2,39}$`)
+	versionPattern  = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`)
+	keyPattern      = regexp.MustCompile(`^[a-z][a-z0-9_]{1,39}$`)
+	schedulePattern = regexp.MustCompile(`^(rate|cron)\([^()]{1,200}\)$`)
+	hostPattern     = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
+	codeRuntimes    = []string{RuntimeLambda, RuntimeExternal}
 )
 
 type Manifest struct {
@@ -69,6 +70,8 @@ type Channel struct {
 type Connector struct {
 	Name     string `yaml:"name"`
 	Schedule string `yaml:"schedule"`
+	Runtime  string `yaml:"runtime"`
+	Handler  string `yaml:"handler,omitempty"`
 }
 
 type Named struct {
@@ -89,7 +92,27 @@ func (m *Manifest) Runtime() string {
 	for _, c := range slices.Concat(m.Provides.Channels, m.Provides.Methods) {
 		return c.Runtime
 	}
+	for _, c := range m.Provides.Connectors {
+		return c.Runtime
+	}
 	return RuntimeDeclarative
+}
+
+func (m *Manifest) Hosts() []string {
+	var hosts []string
+	for _, p := range m.Permissions {
+		hosts = append(hosts, p.Network...)
+	}
+	return hosts
+}
+
+func (m *Manifest) FindConnector(name string) (Connector, bool) {
+	for _, c := range m.Provides.Connectors {
+		if name == "" || c.Name == name {
+			return c, true
+		}
+	}
+	return Connector{}, false
 }
 
 func (m *Manifest) Endpoint() string {
@@ -167,6 +190,12 @@ func checkProvides(c *checker, p *Provides) {
 		c.require(slices.Contains(codeRuntimes, ch.Runtime), at+".runtime", "must be lambda or external")
 		c.require(ch.Runtime != RuntimeExternal || CheckEndpoint(ch.Endpoint) == nil, at+".endpoint", "must be an https URL for an external app")
 		c.require(ch.Runtime == RuntimeExternal || ch.Endpoint == "", at+".endpoint", "is only for external apps")
+	}
+	for i, cn := range p.Connectors {
+		at := fmt.Sprintf("provides.connectors[%d]", i)
+		c.require(idPattern.MatchString(cn.Name), at+".name", "must match "+idPattern.String())
+		c.require(schedulePattern.MatchString(cn.Schedule), at+".schedule", "must be a rate(...) or cron(...) expression")
+		c.require(cn.Runtime == RuntimeLambda, at+".runtime", "must be lambda")
 	}
 }
 
