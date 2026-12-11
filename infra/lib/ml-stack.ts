@@ -69,6 +69,7 @@ export class MlStack extends Stack {
     });
     role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.artifacts.arnForObjects(`${FEATURES_PREFIX}*`)] }));
     role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject', 's3:PutObject'], resources: [props.artifacts.arnForObjects(`${MODELS_PREFIX}*`)] }));
+    role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [props.artifacts.arnForObjects(`${FEATURES_PREFIX}*/predictions/*`)] }));
     role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:ListBucket'], resources: [props.artifacts.bucketArn] }));
     role.addToPolicy(new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey', 'kms:Encrypt'], resources: [props.key.keyArn] }));
     role.addToPolicy(volumeGrant(props.key));
@@ -79,7 +80,7 @@ export class MlStack extends Stack {
     role.addToPolicy(new iam.PolicyStatement({ actions: ['ecr:BatchGetImage', 'ecr:GetDownloadUrlForLayer'], resources: ['arn:aws:ecr:*:*:repository/sagemaker-xgboost'] }));
     Validations.of(role).acknowledge({
       id: 'AwsSolutions-IAM5',
-      reason: 'SageMaker reads only the features prefix and writes only the models prefix; logs, metrics and the ECR token need *, and the built-in XGBoost image lives in an AWS-owned account.',
+      reason: 'SageMaker reads only the features prefix and writes only the models prefix and validation predictions; logs, metrics and the ECR token need *, and the built-in XGBoost image lives in an AWS-owned account.',
     });
     return role;
   }

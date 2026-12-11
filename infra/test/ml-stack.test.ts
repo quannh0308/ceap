@@ -84,3 +84,11 @@ test('SageMaker and the train workflow may create KMS grants only for AWS resour
   expect(grants.length).toBe(2);
   for (const st of grants) expect(st.Condition).toEqual({ Bool: { 'kms:GrantIsForAWSResource': 'true' } });
 });
+
+test('SageMaker may write validation predictions under the features prefix and nothing else there', () => {
+  const policies = Object.values(template.findResources('AWS::IAM::Policy')) as { Properties: { PolicyDocument: { Statement: Record<string, unknown>[] } } }[];
+  const writes = policies.flatMap((p) => p.Properties.PolicyDocument.Statement)
+    .filter((st) => st.Action === 's3:PutObject' && JSON.stringify(st.Resource).includes('features/'));
+  expect(writes.length).toBe(1);
+  expect(JSON.stringify(writes[0].Resource)).toContain('features/*/predictions/*');
+});
