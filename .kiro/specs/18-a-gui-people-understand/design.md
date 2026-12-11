@@ -170,6 +170,13 @@ The old `--color-*` names are removed; every component reads the M3 roles.
 | `IdText` | | 8 characters + copy button |
 | `RelativeTime` | | `<time>` with title |
 
+The components are grouped by kind in a few files: `Button.tsx` (Button,
+LinkButton, IconButton), `Surfaces.tsx` (Card, Banner, Skeleton,
+EmptyState, ErrorState, PageHeader), `Text.tsx` (IdText, RelativeTime,
+ShowMore), `Charts.tsx` (Funnel, ResultBars, Stepper), and one file each
+for Chip, Tabs, Dialog, Snackbar, DataTable, Icon and AppShell. Icons are
+inline SVG paths; no icon font is loaded.
+
 ### Words and formats, `web/src/lib/`
 
 - `words.ts`: one `Record<string, string>` from engine term to plain

@@ -17,13 +17,13 @@ keeps `make check` green.
   - [x] 1.5 Regenerate the web API types; Go tests for each change
   - _Requirements: 9.1, 9.2, 9.3, 9.4_
 
-- [ ] 2. Material 3 design system
-  - [ ] 2.1 Replace `tokens.css` with M3 color roles (light and dark),
+- [x] 2. Material 3 design system
+  - [x] 2.1 Replace `tokens.css` with M3 color roles (light and dark),
     type scale, elevation, shape and motion tokens
-  - [ ] 2.2 Add `web/src/ui/` components: Button, Card, Chip, Tabs, Dialog,
+  - [x] 2.2 Add `web/src/ui/` components: Button, Card, Chip, Tabs, Dialog,
     Snackbar, DataTable, Skeleton, EmptyState, ErrorState, IdText,
     RelativeTime
-  - [ ] 2.3 Add `words.ts`, `format.ts` and `sentences.ts` with property tests
+  - [x] 2.3 Add `words.ts`, `format.ts` and `sentences.ts` with property tests
   - _Requirements: 2.1, 2.3, 2.4, 8.1, 8.2, 8.4, 8.5, 8.6_
 
 - [ ] 3. App shell and navigation
