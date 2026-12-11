@@ -29,6 +29,7 @@ services/                   Go module github.com/quannh0308/ceap/services
   internal/api              handlers for generated OpenAPI server
   internal/mcp              MCP tools, mapped to internal/api handlers
   internal/config           stage config loading
+  internal/app              app manifests, catalog, channel contract (milestone 14)
   internal/client           generated REST client, sign-in, token store
   smoke/                    Go smoke tests, build tag smoke
 jobs/                       Python uv project, package ceap_jobs
@@ -40,7 +41,7 @@ jobs/                       Python uv project, package ceap_jobs
   src/ceap_jobs/score       batch scoring
   src/ceap_jobs/outcomes    outcomes and holdout readouts
   src/ceap_jobs/data        public dataset download, fixture generator
-programs/<name>/            program.yaml, gaps.sql, templates/
+apps/<id>/                  app.yaml; template apps hold template/program.yaml, gaps.sql, templates/
 web/                        React GUI
 infra/                      CDK app
 fixtures/                   generated synthetic data, committed, small
@@ -59,6 +60,7 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | `ceap-<stage>-control` | HTTP API, Lambdas, DynamoDB table, Step Functions, EventBridge bus |
 | `ceap-<stage>-ml` | SageMaker role, training workflow, Scheduler (from milestone 10) |
 | `ceap-<stage>-web` | GUI bucket and CloudFront (from milestone 13) |
+| `ceap-<stage>-app-<id>` | one Lambda app's function and role (from milestone 15) |
 
 ## DynamoDB table `ceap-<stage>-state`
 
@@ -77,6 +79,9 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | Budget use | `BUDGET#<program or shared>#<key>` | `DAY#<yyyy-mm-dd>` |
 | Model | `MODEL#<name>` | `VERSION#<n>` |
 | Executor config | `PROGRAM#<id>` | `EXECUTOR#<kind>` |
+| App version | `APP#<id>` | `VERSION#<n>` |
+| App install | `INSTALL#<stage>` | `APP#<id>` |
+| App enable (milestone 17) | `PROGRAM#<id>` | `APP#<appId>` |
 
 Rules: version numbers are zero-padded to 6 digits (`VERSION#000001`), so
 they sort. Index `gsi1` (`gsi1pk = RUN#<runId>`, `gsi1sk = RUN`) finds a run
@@ -94,13 +99,15 @@ by id. Budget keys: `BUDGET#shared#person:<hash>`,
 | Lambdas | `ceap-<stage>-api`, `-mcp`, `-arbiter`, `-executor`, `-scorer`, `-proposer` |
 | Schedules | `ceap-<stage>-outcomes-daily` |
 | SES | configuration set `ceap-<stage>-asks` |
-| Secrets | `ceap/<stage>/answer-token-key`, `ceap/<stage>/program/<id>/<kind>` |
+| Secrets | `ceap/<stage>/answer-token-key`, `ceap/<stage>/program/<id>/<kind>`, `ceap/<stage>/app/<id>/<key>` |
 | Stage config | `infra/stages/<stage>.json` |
 
 ## Shared value lists
 
 - Action kinds: `ask`, `auto_fill`, `enrich`, `fix`, `hold`, `route`.
 - Ask channels: `email`, `sms`, `push`, `webhook`.
+- App channel or method reference: `app:<id>/<name>` (milestone 15).
+- App runtimes: `declarative`, `lambda`, `external`. App contract: `1`.
 - Budget keys in a program: `asks_per_owner_per_day`,
   `asks_per_person_per_day`, `api_spend_usd_per_day`, `holds_per_day`,
   `job_reruns_concurrent`, `job_reruns_per_day`.
@@ -130,7 +137,9 @@ by id. Budget keys: `BUDGET#shared#person:<hash>`,
 `GET /models/{name}`, `POST /models/{name}/train`;
 `GET /answer?token=` (public, answer token); `ANY /mcp`;
 `POST /programs/{id}/check` (scorer, milestone 11); list routes and
-`/tokens` from milestone 13.
+`/tokens` from milestone 13; `GET /apps`, `GET /apps/{id}`,
+`POST /apps/{id}/install`, `DELETE /apps/{id}/install` from milestone 14,
+and more routes under `/apps` in milestones 15-17.
 
 ## Events on bus `ceap-<stage>`, source `ceap`
 
@@ -141,7 +150,8 @@ by id. Budget keys: `BUDGET#shared#person:<hash>`,
 
 Read (milestone 9): `explain_dataset`, `list_gaps`, `draft_program`,
 `preview_actions`, `explain_action`, `get_readout`. Write (milestone 13,
-need a person's approval token): `start_run`, `approve_run`.
+need a person's approval token): `start_run`, `approve_run`. Read (milestone 17):
+`list_apps`, `explain_app`.
 
 ## Milestone spec folders
 

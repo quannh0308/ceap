@@ -1,0 +1,99 @@
+# Design Document: Apps that act
+
+## Overview
+
+The executor gains one dispatch path: when an action's channel is
+`app:<id>/<name>`, it calls the app through the channel contract instead of
+a built-in sender. Install of a Lambda app deploys a small CDK stack from a
+template the control stack ships; install of an external app stores its
+endpoint and signing key. The core keeps all decisions; the app only
+performs the action.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  ARB[arbiter allowed] --> EX[cmd/executor]
+  EX --> DISP[internal/app Dispatch]
+  DISP -->|lambda:Invoke| AL[ceap-stage-app-id Lambda]
+  DISP -->|HTTPS signed| EXT[external endpoint]
+  AL --> SM[(secrets ceap/stage/app/id/)]
+  AL --> PROXY[egress allow list]
+  PROXY --> SLACK[slack.com api.github.com]
+  AL -.answer.-> RES[POST /results]
+  INST[POST /apps/id/install] --> CFN[CloudFormation app stack]
+```
+
+## Components and Interfaces
+
+### `services/internal/app` (dispatch)
+
+```go
+type Invoker interface {
+    InvokeApp(ctx context.Context, target Target, body []byte) ([]byte, error)
+}
+
+func SignBody(key, body []byte) string
+func DispatchAction(ctx context.Context, inv Invoker, keys SecretReader, req ChannelRequest) (ChannelReply, error)
+func ParseChannelRef(ref string) (appID, name string, ok bool)
+```
+
+`DispatchAction` marshals the request, signs it, calls with a 30 second
+timeout, retries 3 times with backoff on timeouts and 5xx, and checks the
+reply. `Target` is a Lambda name or an HTTPS URL.
+
+### Program validation
+
+`program.ValidateRules` gains a check through an `InstalledApps` reader: an
+`app:` reference must name an installed app that provides that name for the
+action's kind.
+
+### App stack
+
+`ceap-<stage>-app-<id>` holds one arm64 Lambda from the app zip, a role
+with `secretsmanager:GetSecretValue` on
+`arn:...:secret:ceap/<stage>/app/<id>/*` only, and an environment variable
+with the allowed hosts. Install calls CloudFormation `CreateStack` with the
+synthesized template from the artifacts bucket; uninstall calls
+`DeleteStack`.
+
+### First-party apps
+
+`apps/slack-ask/` (Go handler, bot token, `chat.postMessage`, Slack
+interaction answers forwarded to `POST /results`) and `apps/github-route/`
+(Go handler, `POST /repos/{owner}/{repo}/issues`, label `ceap:<actionId>`
+for idempotency).
+
+## Data Models
+
+| Item | pk | sk | Fields |
+|---|---|---|---|
+| App install (extended) | `INSTALL#<stage>` | `APP#<id>` | runtime, target, stackName, stackStatus |
+| App call | `RUN#<runId>` | `ACTION#<actionId>#APPCALL` | appId, attempts, lastStatus |
+
+## Correctness Properties
+
+1. For any body and key, the app's check of `SignBody` succeeds and any
+   changed byte fails. (Requirements 1.2)
+2. For any sequence of timeouts and retries, at most one result is stored
+   per `actionId`. (Requirements 1.3)
+3. For any two apps, neither role can read the other's secret prefix.
+   (Requirements 3.1)
+
+## Error Handling
+
+| Condition | Behaviour | Status |
+|---|---|---|
+| App times out 4 times | action `failed`, run continues | `ActionExecuted` failed |
+| Reply not in contract | action `failed` | `ActionExecuted` failed |
+| App not installed | program rejected | 400 with path |
+| Stack create fails | install `failed`, stack rolled back | 502 `install_failed` |
+
+## Testing Strategy
+
+- **Go unit:** signing, dispatch with a fake invoker, reply checks, channel
+  reference parsing, validation with a fake installed-apps reader.
+- **Go property (`rapid`):** signature tamper; one result per action.
+- **CDK assertions:** app stack role scope, no state table access, cross-app
+  secret test.
+- **Smoke:** `slack-ask` and `github-route` against test accounts.
