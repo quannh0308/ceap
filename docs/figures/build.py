@@ -234,6 +234,31 @@ def entities():
     render("fig7_entities", "CEAP entities: define, run, learn", body)
 
 
+def appstore():
+    body = (
+        row("Install",
+            group("Catalog", "grey", stack(card("App folder", "app.yaml + assets", glyph="doc", color="grey"),
+                                           card("Later: S3 index", "signed apps", icon="s3"))),
+            arrow("install"),
+            group("Control plane", "purple",
+                  card("App registry", "validate, permissions, secrets", icon="ddb"), arrow(),
+                  card("Enable per program", "program spec names app:&lt;id&gt;", glyph="check", color="purple")),
+            arrow("deploy"),
+            group("Per-app stack", "teal", card("ceap-&lt;stage&gt;-app-&lt;id&gt;", "own role, own secrets", icon="lambda"))) +
+        row("Run",
+            group("Core decides", "purple",
+                  card("Chooser", "picks kind and channel", glyph="chart", color="purple"), arrow(),
+                  card("Arbiter", "budgets, holdout", glyph="gate", color="orange"), arrow(),
+                  card("Approval", "a person says yes", glyph="check", color="amber")),
+            arrow("signed call"),
+            group("App acts", "teal", stack(card("Lambda app", "e.g. slack-ask", icon="lambda"),
+                                            card("External app", "HTTPS + HMAC", glyph="plug", color="teal"))),
+            arrow("result"),
+            group("Capture", "amber", card("POST /results", "answers, fills, statuses", glyph="doc", color="amber"))) +
+        legend([(None, "Apps extend the six action kinds. The core keeps budgets, approval and the holdout.")]))
+    render("fig8_appstore", "App Store: install once, act only through the core", body)
+
+
 if __name__ == "__main__":
     loop()
     architecture()
@@ -242,3 +267,4 @@ if __name__ == "__main__":
     timeline()
     journey()
     entities()
+    appstore()

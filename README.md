@@ -142,6 +142,8 @@ and the full GUI. See the [implementation plan](docs/04-implementation-plan.md).
   gates, effort and the test plan per milestone.
 - [Entities](docs/05-entities.md): logic entities, data-store entities,
   lifecycles and the rules they keep.
+- [App Store](docs/08-app-store.md): apps that add templates, channels,
+  connectors, models and panels without changing the core.
 - [Install on AWS](docs/07-install-on-aws.md): account setup, deploy, first
   sign-in, cost and removal.
 - [GUI guide](docs/06-gui-guide.md): every screen of the GUI, stage by
