@@ -102,8 +102,12 @@ def find_examples(
     failing = int(above.count())
     order = [sf.col(SCORE).desc(), *[quote(k).asc() for k in roles.entity_key]]
     top = above.drop(*[p for p in roles.personal if p in scored.columns]).orderBy(*order)
-    picked = top.limit(MAX_EXAMPLES).collect() if failing else []
-    examples = [build_example(r.asDict(), fitted, roles, rows) for r in picked]
+    picked = top.limit(MAX_EXAMPLES * 5).collect() if failing else []
+    examples: list[dict[str, str]] = []
+    for r in picked:
+        example = build_example(r.asDict(), fitted, roles, rows)
+        if example not in examples and len(examples) < MAX_EXAMPLES:
+            examples.append(example)
     return failing, examples
 
 

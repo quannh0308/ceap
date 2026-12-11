@@ -46,6 +46,7 @@ def test_run_writes_one_learned_finding_without_personal_values(
     assert 1 <= outcome.failing <= 10
     examples = json.loads(item["examples"]["S"])
     assert 1 <= len(examples) <= 5
+    assert len({json.dumps(e, sort_keys=True) for e in examples}) == len(examples)
     assert all(e["why"] and e.get("customer_id", MASK) == MASK for e in examples)
     customers = {
         str(r["customer_id"]) for r in spark.table("local.ceap.ds_retail_anomaly").collect()
