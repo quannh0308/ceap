@@ -13,9 +13,9 @@ func TestExplainFinding(t *testing.T) {
 		want string
 	}{
 		{Finding{Kind: "not_empty", Column: "customer_id", Failing: 243007}, "243,007 rows have no customer id."},
-		{Finding{Kind: "unique_key", Column: "order_id", Failing: 2}, "2 rows share a order id with another row, but the key is meant to be unique."},
+		{Finding{Kind: "unique_key", Column: "order_id", Failing: 2}, "2 rows share their order id with another row, though it is meant to be unique."},
 		{Finding{Kind: "non_negative", Column: "quantity", Failing: 22950}, "22,950 rows have a negative quantity."},
-		{Finding{Kind: "pattern", Column: "stock_code", Failing: 6093}, "6,093 rows have a stock code that does not look like the others."},
+		{Finding{Kind: "pattern", Column: "stock_code", Failing: 6093}, "In 6,093 rows, the stock code is shaped unlike the other values."},
 		{Finding{Kind: "fresh", Column: "invoice_date", Failing: 1}, "The newest invoice date did not move forward since the previous version."},
 		{Finding{Kind: "volume", Column: "invoice_date", Failing: 1200}, "1,200 rows fall on days with an unusual number of rows."},
 		{Finding{Kind: "rule", Column: "price", Failing: 3}, "3 rows break the check on price."},
