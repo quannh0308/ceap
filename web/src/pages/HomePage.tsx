@@ -8,6 +8,7 @@ import { Chip } from '../ui/Chip';
 import { Icon } from '../ui/Icon';
 import { Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { Attention } from './Attention';
+import { NotRunCard } from './NotRunCard';
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 
@@ -25,7 +26,6 @@ export function hoursToNextUpdate(now: Date, hourUtc = 2): number {
 const STATUS_CHIPS = {
   live: <Chip tone="primary">Live</Chip>,
   practice: <Chip tone="warning">Practice runs only</Chip>,
-  new: <Chip>Not run yet</Chip>,
 };
 
 function recentRealRuns(runs: RunSummary[], now: number): string[] {
@@ -53,13 +53,15 @@ function ProgramCard({ id }: { id: string }) {
   if (program.isError) return <li><Card><ErrorState error={program.error} /></Card></li>;
   const items = sortRuns(runs.data?.items ?? []);
   const title = goalTitle(readSpec(program.data.specYaml));
+  const status = programStatus(items);
+  if (status === 'new') return <NotRunCard id={id} title={title} />;
   return (
     <li>
       <Link to={`/programs/${id}`} className="card-link">
         <Card variant="elevated">
           <h3>{title}</h3>
           <p className="muted">{readableName(id)}</p>
-          <div className="chip-row">{STATUS_CHIPS[programStatus(items)]}</div>
+          <div className="chip-row">{STATUS_CHIPS[status]}</div>
           <FixedThisWeek runIds={recentRealRuns(items, Date.now())} />
           <LatestResult id={id} runs={items} />
         </Card>
@@ -93,7 +95,10 @@ export function HomePage() {
         <>
           <Attention programIds={ids} />
           <section aria-labelledby="your-programs">
-            <h2 id="your-programs">Your programs</h2>
+            <div className="section-header">
+              <h2 id="your-programs">Your programs</h2>
+              <LinkButton to="/programs/new" icon="add">New program</LinkButton>
+            </div>
             <ul className="card-grid">{ids.map((id) => <ProgramCard key={id} id={id} />)}</ul>
           </section>
           <p className="muted"><Icon name="schedule" size={18} /> Results update every day at 02:00 UTC, next in {hoursToNextUpdate(now)} h.</p>

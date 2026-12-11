@@ -29,6 +29,18 @@ test('home shows what needs you, then a card per program with its result', async
   await expectNoSeriousIssues(container);
 });
 
+test('a program that has not run offers a practice run, and the header offers a new program', async () => {
+  server.use(...buildDemoHandlers(API));
+  const { container } = renderApp('/');
+  const button = await screen.findByRole('link', { name: 'Start a practice run' }, { timeout: 3000 });
+  expect(screen.getAllByRole('link', { name: 'Start a practice run' }).map((a) => a.getAttribute('href'))).toContain('/programs/catalog-fill?tab=runs');
+  expect(button.closest('li')).toHaveTextContent('Not run yet');
+  expect(screen.queryByText(/records acted on in the last 7 days/)).not.toBeInTheDocument();
+  const header = screen.getByRole('heading', { name: 'Your programs' }).parentElement as HTMLElement;
+  expect(within(header).getByRole('link', { name: 'New program' })).toHaveAttribute('href', '/programs/new');
+  await expectNoSeriousIssues(container);
+});
+
 test('a first-time person sees three steps and one button', async () => {
   server.use(http.get(`${API}/programs`, () => HttpResponse.json({ items: [] })), ...buildDemoHandlers(API));
   renderApp('/');
