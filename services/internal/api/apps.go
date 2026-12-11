@@ -1,0 +1,170 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/store"
+)
+
+var ErrRuntimeNotSupported = errors.New("only declarative apps can be installed until milestone 15")
+
+type AppRegistry interface {
+	RecordAppVersion(ctx context.Context, v store.AppVersion) (int, error)
+	PutInstall(ctx context.Context, in store.Install) error
+	DeleteInstall(ctx context.Context, appID string) error
+	ListInstalls(ctx context.Context) ([]store.Install, error)
+}
+
+func (s *Server) ListApps(ctx context.Context, _ gen.ListAppsRequestObject) (gen.ListAppsResponseObject, error) {
+	installs, err := s.readInstalls(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entries := s.deps.Apps.Apps()
+	items := make([]gen.AppSummary, 0, len(entries))
+	for i := range entries {
+		items = append(items, convertAppSummary(&entries[i].Manifest, installs))
+	}
+	return gen.ListApps200JSONResponse{Items: items}, nil
+}
+
+func (s *Server) GetApp(ctx context.Context, req gen.GetAppRequestObject) (gen.GetAppResponseObject, error) {
+	entry, err := s.deps.Apps.FindApp(req.Id)
+	if err != nil {
+		return nil, err
+	}
+	installs, err := s.readInstalls(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m := &entry.Manifest
+	sum := convertAppSummary(m, installs)
+	detail := gen.AppDetail{
+		Id: sum.Id, Version: sum.Version, Publisher: sum.Publisher, Summary: sum.Summary, Runtime: gen.AppDetailRuntime(sum.Runtime),
+		Provides: sum.Provides, Installed: sum.Installed, ManifestYaml: string(entry.Raw),
+	}
+	detail.Config = make([]gen.AppConfigKey, 0, len(m.Config))
+	for _, k := range m.Config {
+		detail.Config = append(detail.Config, gen.AppConfigKey{Key: k.Key, Secret: k.Secret})
+	}
+	detail.Permissions = make([]gen.AppPermission, 0, len(m.Permissions))
+	for _, p := range m.Permissions {
+		perm := gen.AppPermission{Network: &p.Network}
+		if p.Secrets != "" {
+			perm.Secrets = (*gen.AppPermissionSecrets)(&p.Secrets)
+		}
+		detail.Permissions = append(detail.Permissions, perm)
+	}
+	return gen.GetApp200JSONResponse(detail), nil
+}
+
+func (s *Server) InstallApp(ctx context.Context, req gen.InstallAppRequestObject) (gen.InstallAppResponseObject, error) {
+	entry, err := s.deps.Apps.FindApp(req.Id)
+	if err != nil {
+		return nil, err
+	}
+	person := s.deps.Person(ctx)
+	if person == "" {
+		return nil, dataset.ErrNoActor
+	}
+	if entry.Manifest.Runtime() != app.RuntimeDeclarative {
+		return nil, fmt.Errorf("install %s: %w", req.Id, ErrRuntimeNotSupported)
+	}
+	now := s.deps.Now().UTC()
+	registry, err := s.deps.AppRegistry.RecordAppVersion(ctx, store.AppVersion{
+		AppID: req.Id, Version: entry.Manifest.Version, Hash: store.HashManifest(entry.Raw), ManifestYAML: string(entry.Raw), RecordedAt: now,
+	})
+	if err != nil {
+		return nil, err
+	}
+	in := store.Install{AppID: req.Id, Registry: registry, Version: entry.Manifest.Version, InstalledBy: person, InstalledAt: now}
+	if err := s.deps.AppRegistry.PutInstall(ctx, in); err != nil {
+		return nil, err
+	}
+	return gen.InstallApp200JSONResponse(convertInstall(&in)), nil
+}
+
+func (s *Server) UninstallApp(ctx context.Context, req gen.UninstallAppRequestObject) (gen.UninstallAppResponseObject, error) {
+	if _, err := s.deps.Apps.FindApp(req.Id); err != nil {
+		return nil, err
+	}
+	if s.deps.Person(ctx) == "" {
+		return nil, dataset.ErrNoActor
+	}
+	if err := s.deps.AppRegistry.DeleteInstall(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	return gen.UninstallApp204Response{}, nil
+}
+
+func (s *Server) readInstalls(ctx context.Context) (map[string]store.Install, error) {
+	list, err := s.deps.AppRegistry.ListInstalls(ctx)
+	if err != nil {
+		return nil, err
+	}
+	installs := make(map[string]store.Install, len(list))
+	for _, in := range list {
+		installs[in.AppID] = in
+	}
+	return installs, nil
+}
+
+func convertAppSummary(m *app.Manifest, installs map[string]store.Install) gen.AppSummary {
+	p := gen.AppProvides{
+		Templates: m.TemplateNames(), Channels: joinChannels(m.Provides.Channels), Methods: joinChannels(m.Provides.Methods),
+		Connectors: []string{}, Models: []string{}, Panels: []string{},
+	}
+	for _, c := range m.Provides.Connectors {
+		p.Connectors = append(p.Connectors, c.Name)
+	}
+	for _, n := range m.Provides.Models {
+		p.Models = append(p.Models, n.Name)
+	}
+	for _, n := range m.Provides.Panels {
+		p.Panels = append(p.Panels, n.Name)
+	}
+	out := gen.AppSummary{
+		Id: m.App, Version: m.Version, Publisher: m.Publisher, Summary: m.Summary,
+		Runtime: gen.AppSummaryRuntime(m.Runtime()), Provides: p,
+	}
+	if in, ok := installs[m.App]; ok {
+		install := convertInstall(&in)
+		out.Installed = &install
+	}
+	return out
+}
+
+func joinChannels(channels []app.Channel) []string {
+	out := make([]string, 0, len(channels))
+	for _, c := range channels {
+		out = append(out, c.Kind+"/"+c.Name)
+	}
+	return out
+}
+
+func convertInstall(in *store.Install) gen.AppInstall {
+	return gen.AppInstall{
+		AppId: in.AppID, Version: in.Version, RegistryVersion: in.Registry, InstalledBy: in.InstalledBy, InstalledAt: in.InstalledAt,
+	}
+}
+
+func mapAppError(err error, body gen.Error) (int, gen.Error, bool) {
+	switch {
+	case errors.Is(err, app.ErrUnknownApp), errors.Is(err, store.ErrAppNotInstalled):
+		body.Code = "not_found"
+		return http.StatusNotFound, body, true
+	case errors.Is(err, store.ErrAppInstalled):
+		body.Code = "app_installed"
+		return http.StatusConflict, body, true
+	case errors.Is(err, ErrRuntimeNotSupported):
+		body.Code = "runtime_not_supported"
+		return http.StatusBadRequest, body, true
+	}
+	return 0, body, false
+}

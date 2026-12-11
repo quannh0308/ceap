@@ -2,7 +2,7 @@ const js = require('@eslint/js');
 const tseslint = require('typescript-eslint');
 
 module.exports = tseslint.config(
-  { ignores: ['node_modules/**', 'cdk.out/**', 'coverage/**', 'test/lint-cases/**'] },
+  { ignores: ['node_modules/**', 'cdk.out*/**', 'coverage/**', 'test/lint-cases/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

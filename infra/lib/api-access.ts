@@ -104,6 +104,11 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
       resources: [props.table.tableArn],
     }),
     new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi1`] }),
+    new iam.PolicyStatement({
+      actions: ['dynamodb:DeleteItem'],
+      resources: [props.table.tableArn],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`INSTALL#${props.config.stage}`] } },
+    }),
     new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [props.runMachineArn] }),
     new iam.PolicyStatement({ actions: ['states:StartExecution', 'states:ListExecutions'], resources: [buildTrainArn(props.config)] }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),

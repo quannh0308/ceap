@@ -10,6 +10,7 @@ import (
 	"github.com/awslabs/aws-lambda-go-api-proxy/core"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
@@ -48,6 +49,8 @@ type Deps struct {
 	Checker         PaymentChecker
 	Catalog         Catalog
 	Tokens          TokenStore
+	Apps            app.Catalog
+	AppRegistry     AppRegistry
 	Approvers       ApproverCheck
 
 	Now    func() time.Time

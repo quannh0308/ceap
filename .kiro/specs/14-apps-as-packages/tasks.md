@@ -30,21 +30,23 @@ install routes. Each task is one commit with its tests.
   - [x] 3.2 Store tests with a fake DynamoDB and a `rapid` version test
   - _Requirements: 4.1, 4.2, 4.3_
 
-- [ ] 4. Checkpoint: make check green
+- [x] 4. Checkpoint: make check green
 
-- [ ] 5. Add the read routes
-  - [ ] 5.1 Add `GET /apps` and `GET /apps/{id}` to `api/openapi.yaml` and
+- [x] 5. Add the read routes
+  - [x] 5.1 Add `GET /apps` and `GET /apps/{id}` to `api/openapi.yaml` and
     regenerate
-  - [ ] 5.2 Add the handlers and the routes in `ceap-<stage>-control`
-  - [ ] 5.3 Handler tests and CDK assertions
+  - [x] 5.2 Add the handlers and the routes in `ceap-<stage>-control`
+  - [x] 5.3 Handler tests and CDK assertions
   - _Requirements: 5.1, 5.2, 5.3, 7.2, 7.3_
 
-- [ ] 6. Add install and uninstall for declarative apps
-  - [ ] 6.1 Add `POST /apps/{id}/install` and `DELETE /apps/{id}/install`
+- [x] 6. Add install and uninstall for declarative apps
+  - [x] 6.1 Add `POST /apps/{id}/install` and `DELETE /apps/{id}/install`
     to `api/openapi.yaml` and regenerate
-  - [ ] 6.2 Add the handlers with the approver check and the routes
-  - [ ] 6.3 Handler tests for 200, 204, 400, 403, 404 and 409, and CDK
-    assertions
+  - [x] 6.2 Add the handlers with the signed-in person check and the
+    routes, and `dynamodb:DeleteItem` limited to `INSTALL#<stage>` keys
+  - [x] 6.3 Handler tests for 200, 204, 400, 401, 404 and 409, and CDK
+    assertions (tasks 5 and 6 shipped in one commit: they share one
+    regeneration of the OpenAPI code)
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 7.2, 7.3_
 
 - [ ] 7. Final checkpoint

@@ -19,6 +19,63 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AppDetailRuntime.
+const (
+	AppDetailRuntimeDeclarative AppDetailRuntime = "declarative"
+	AppDetailRuntimeExternal    AppDetailRuntime = "external"
+	AppDetailRuntimeLambda      AppDetailRuntime = "lambda"
+)
+
+// Valid indicates whether the value is a known member of the AppDetailRuntime enum.
+func (e AppDetailRuntime) Valid() bool {
+	switch e {
+	case AppDetailRuntimeDeclarative:
+		return true
+	case AppDetailRuntimeExternal:
+		return true
+	case AppDetailRuntimeLambda:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppPermissionSecrets.
+const (
+	Own AppPermissionSecrets = "own"
+)
+
+// Valid indicates whether the value is a known member of the AppPermissionSecrets enum.
+func (e AppPermissionSecrets) Valid() bool {
+	switch e {
+	case Own:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppSummaryRuntime.
+const (
+	AppSummaryRuntimeDeclarative AppSummaryRuntime = "declarative"
+	AppSummaryRuntimeExternal    AppSummaryRuntime = "external"
+	AppSummaryRuntimeLambda      AppSummaryRuntime = "lambda"
+)
+
+// Valid indicates whether the value is a known member of the AppSummaryRuntime enum.
+func (e AppSummaryRuntime) Valid() bool {
+	switch e {
+	case AppSummaryRuntimeDeclarative:
+		return true
+	case AppSummaryRuntimeExternal:
+		return true
+	case AppSummaryRuntimeLambda:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckDecisionDecision.
 const (
 	Allow CheckDecisionDecision = "allow"
@@ -414,6 +471,86 @@ type ActionResult struct {
 	Kind       string    `json:"kind"`
 	Source     string    `json:"source"`
 }
+
+// AppConfigKey defines model for AppConfigKey.
+type AppConfigKey struct {
+	Key    string `json:"key"`
+	Secret bool   `json:"secret"`
+}
+
+// AppDetail defines model for AppDetail.
+type AppDetail struct {
+	Config []AppConfigKey `json:"config"`
+
+	// Id Example: catalog-fill
+	Id           string           `json:"id"`
+	Installed    *AppInstall      `json:"installed,omitempty"`
+	ManifestYaml string           `json:"manifestYaml"`
+	Permissions  []AppPermission  `json:"permissions"`
+	Provides     AppProvides      `json:"provides"`
+	Publisher    string           `json:"publisher"`
+	Runtime      AppDetailRuntime `json:"runtime"`
+	Summary      string           `json:"summary"`
+
+	// Version Example: 1.0.0
+	Version string `json:"version"`
+}
+
+// AppDetailRuntime defines model for AppDetail.Runtime.
+type AppDetailRuntime string
+
+// AppInstall defines model for AppInstall.
+type AppInstall struct {
+	AppId           string    `json:"appId"`
+	InstalledAt     time.Time `json:"installedAt"`
+	InstalledBy     string    `json:"installedBy"`
+	RegistryVersion int       `json:"registryVersion"`
+	Version         string    `json:"version"`
+}
+
+// AppList defines model for AppList.
+type AppList struct {
+	Items []AppSummary `json:"items"`
+}
+
+// AppPermission defines model for AppPermission.
+type AppPermission struct {
+	Network *[]string             `json:"network,omitempty"`
+	Secrets *AppPermissionSecrets `json:"secrets,omitempty"`
+}
+
+// AppPermissionSecrets defines model for AppPermission.Secrets.
+type AppPermissionSecrets string
+
+// AppProvides defines model for AppProvides.
+type AppProvides struct {
+	// Channels kind/name of each channel
+	Channels   []string `json:"channels"`
+	Connectors []string `json:"connectors"`
+
+	// Methods kind/name of each method
+	Methods   []string `json:"methods"`
+	Models    []string `json:"models"`
+	Panels    []string `json:"panels"`
+	Templates []string `json:"templates"`
+}
+
+// AppSummary defines model for AppSummary.
+type AppSummary struct {
+	// Id Example: catalog-fill
+	Id        string            `json:"id"`
+	Installed *AppInstall       `json:"installed,omitempty"`
+	Provides  AppProvides       `json:"provides"`
+	Publisher string            `json:"publisher"`
+	Runtime   AppSummaryRuntime `json:"runtime"`
+	Summary   string            `json:"summary"`
+
+	// Version Example: 1.0.0
+	Version string `json:"version"`
+}
+
+// AppSummaryRuntime defines model for AppSummary.Runtime.
+type AppSummaryRuntime string
 
 // ArmStats defines model for ArmStats.
 type ArmStats struct {
@@ -1326,6 +1463,18 @@ type ServerInterface interface {
 	// GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
 	// (GET /answer)
 	GetAnswerPage(w http.ResponseWriter, r *http.Request, params GetAnswerPageParams)
+	// ListApps List the apps in the catalog with their install state in this stage
+	// (GET /apps)
+	ListApps(w http.ResponseWriter, r *http.Request)
+	// GetApp Read one app with its config keys, permissions and templates
+	// (GET /apps/{id})
+	GetApp(w http.ResponseWriter, r *http.Request, id string)
+	// UninstallApp Uninstall an app from this stage
+	// (DELETE /apps/{id}/install)
+	UninstallApp(w http.ResponseWriter, r *http.Request, id string)
+	// InstallApp Install a declarative app in this stage
+	// (POST /apps/{id}/install)
+	InstallApp(w http.ResponseWriter, r *http.Request, id string)
 	// ListDatasets List the latest version of each dataset, at most 20
 	// (GET /datasets)
 	ListDatasets(w http.ResponseWriter, r *http.Request)
@@ -1436,6 +1585,98 @@ func (siw *ServerInterfaceWrapper) GetAnswerPage(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAnswerPage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListApps operation middleware
+func (siw *ServerInterfaceWrapper) ListApps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetApp operation middleware
+func (siw *ServerInterfaceWrapper) GetApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetApp(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UninstallApp operation middleware
+func (siw *ServerInterfaceWrapper) UninstallApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UninstallApp(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallApp operation middleware
+func (siw *ServerInterfaceWrapper) InstallApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallApp(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2251,6 +2492,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tokens", wrapper.ListTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tokens", wrapper.PostTokens)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/tokens/{id}", wrapper.DeleteToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.ListApps)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps/{id}", wrapper.GetApp)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/apps/{id}/install", wrapper.UninstallApp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{id}/install", wrapper.InstallApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets", wrapper.ListDatasets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets", wrapper.PostDatasets)
@@ -2350,6 +2595,213 @@ func (response GetAnswerPage410JSONResponse) VisitGetAnswerPageResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(410)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAppsRequestObject struct {
+}
+
+type ListAppsResponseObject interface {
+	VisitListAppsResponse(w http.ResponseWriter) error
+}
+
+type ListApps200JSONResponse AppList
+
+func (response ListApps200JSONResponse) VisitListAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListApps401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListApps401JSONResponse) VisitListAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetAppResponseObject interface {
+	VisitGetAppResponse(w http.ResponseWriter) error
+}
+
+type GetApp200JSONResponse AppDetail
+
+func (response GetApp200JSONResponse) VisitGetAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApp401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetApp401JSONResponse) VisitGetAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApp404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetApp404JSONResponse) VisitGetAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UninstallAppRequestObject struct {
+	Id string `json:"id"`
+}
+
+type UninstallAppResponseObject interface {
+	VisitUninstallAppResponse(w http.ResponseWriter) error
+}
+
+type UninstallApp204Response struct {
+}
+
+func (response UninstallApp204Response) VisitUninstallAppResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UninstallApp401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UninstallApp401JSONResponse) VisitUninstallAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UninstallApp404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UninstallApp404JSONResponse) VisitUninstallAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallAppRequestObject struct {
+	Id string `json:"id"`
+}
+
+type InstallAppResponseObject interface {
+	VisitInstallAppResponse(w http.ResponseWriter) error
+}
+
+type InstallApp200JSONResponse AppInstall
+
+func (response InstallApp200JSONResponse) VisitInstallAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallApp400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response InstallApp400JSONResponse) VisitInstallAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallApp401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response InstallApp401JSONResponse) VisitInstallAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallApp404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response InstallApp404JSONResponse) VisitInstallAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallApp409JSONResponse struct{ ConflictJSONResponse }
+
+func (response InstallApp409JSONResponse) VisitInstallAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4060,6 +4512,18 @@ type StrictServerInterface interface {
 	// GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
 	// (GET /answer)
 	GetAnswerPage(ctx context.Context, request GetAnswerPageRequestObject) (GetAnswerPageResponseObject, error)
+	// ListApps List the apps in the catalog with their install state in this stage
+	// (GET /apps)
+	ListApps(ctx context.Context, request ListAppsRequestObject) (ListAppsResponseObject, error)
+	// GetApp Read one app with its config keys, permissions and templates
+	// (GET /apps/{id})
+	GetApp(ctx context.Context, request GetAppRequestObject) (GetAppResponseObject, error)
+	// UninstallApp Uninstall an app from this stage
+	// (DELETE /apps/{id}/install)
+	UninstallApp(ctx context.Context, request UninstallAppRequestObject) (UninstallAppResponseObject, error)
+	// InstallApp Install a declarative app in this stage
+	// (POST /apps/{id}/install)
+	InstallApp(ctx context.Context, request InstallAppRequestObject) (InstallAppResponseObject, error)
 	// ListDatasets List the latest version of each dataset, at most 20
 	// (GET /datasets)
 	ListDatasets(ctx context.Context, request ListDatasetsRequestObject) (ListDatasetsResponseObject, error)
@@ -4198,6 +4662,108 @@ func (sh *strictHandler) GetAnswerPage(w http.ResponseWriter, r *http.Request, p
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAnswerPageResponseObject); ok {
 		if err := validResponse.VisitGetAnswerPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListApps operation middleware
+func (sh *strictHandler) ListApps(w http.ResponseWriter, r *http.Request) {
+	var request ListAppsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListApps(ctx, request.(ListAppsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListApps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAppsResponseObject); ok {
+		if err := validResponse.VisitListAppsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetApp operation middleware
+func (sh *strictHandler) GetApp(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetAppRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetApp(ctx, request.(GetAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppResponseObject); ok {
+		if err := validResponse.VisitGetAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UninstallApp operation middleware
+func (sh *strictHandler) UninstallApp(w http.ResponseWriter, r *http.Request, id string) {
+	var request UninstallAppRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UninstallApp(ctx, request.(UninstallAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UninstallApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UninstallAppResponseObject); ok {
+		if err := validResponse.VisitUninstallAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InstallApp operation middleware
+func (sh *strictHandler) InstallApp(w http.ResponseWriter, r *http.Request, id string) {
+	var request InstallAppRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InstallApp(ctx, request.(InstallAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InstallApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InstallAppResponseObject); ok {
+		if err := validResponse.VisitInstallAppResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

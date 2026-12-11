@@ -22,9 +22,10 @@ test('every program route sits behind the JWT authorizer', () => {
   }
 });
 
-test('the API may put and query items on the state table and query only gsi1', () => {
+test('the API may put and query items on the state table, query only gsi1 and delete only installs', () => {
   const dynamo = statements.filter(hasPrefix('dynamodb:'));
-  expect(dynamo).toHaveLength(2);
+  expect(dynamo).toHaveLength(3);
+  expect(dynamo[2]).toEqual(expect.objectContaining({ Action: 'dynamodb:DeleteItem' }));
   expect(dynamo[1]).toEqual(expect.objectContaining({ Action: 'dynamodb:Query' }));
   expect(JSON.stringify(dynamo[1].Resource)).toContain('/index/gsi1');
   expect(dynamo[0].Action).toEqual(expect.arrayContaining(['dynamodb:PutItem', 'dynamodb:Query']));

@@ -16,6 +16,63 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AppDetailRuntime.
+const (
+	AppDetailRuntimeDeclarative AppDetailRuntime = "declarative"
+	AppDetailRuntimeExternal    AppDetailRuntime = "external"
+	AppDetailRuntimeLambda      AppDetailRuntime = "lambda"
+)
+
+// Valid indicates whether the value is a known member of the AppDetailRuntime enum.
+func (e AppDetailRuntime) Valid() bool {
+	switch e {
+	case AppDetailRuntimeDeclarative:
+		return true
+	case AppDetailRuntimeExternal:
+		return true
+	case AppDetailRuntimeLambda:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppPermissionSecrets.
+const (
+	Own AppPermissionSecrets = "own"
+)
+
+// Valid indicates whether the value is a known member of the AppPermissionSecrets enum.
+func (e AppPermissionSecrets) Valid() bool {
+	switch e {
+	case Own:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppSummaryRuntime.
+const (
+	AppSummaryRuntimeDeclarative AppSummaryRuntime = "declarative"
+	AppSummaryRuntimeExternal    AppSummaryRuntime = "external"
+	AppSummaryRuntimeLambda      AppSummaryRuntime = "lambda"
+)
+
+// Valid indicates whether the value is a known member of the AppSummaryRuntime enum.
+func (e AppSummaryRuntime) Valid() bool {
+	switch e {
+	case AppSummaryRuntimeDeclarative:
+		return true
+	case AppSummaryRuntimeExternal:
+		return true
+	case AppSummaryRuntimeLambda:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckDecisionDecision.
 const (
 	Allow CheckDecisionDecision = "allow"
@@ -411,6 +468,86 @@ type ActionResult struct {
 	Kind       string    `json:"kind"`
 	Source     string    `json:"source"`
 }
+
+// AppConfigKey defines model for AppConfigKey.
+type AppConfigKey struct {
+	Key    string `json:"key"`
+	Secret bool   `json:"secret"`
+}
+
+// AppDetail defines model for AppDetail.
+type AppDetail struct {
+	Config []AppConfigKey `json:"config"`
+
+	// Id Example: catalog-fill
+	Id           string           `json:"id"`
+	Installed    *AppInstall      `json:"installed,omitempty"`
+	ManifestYaml string           `json:"manifestYaml"`
+	Permissions  []AppPermission  `json:"permissions"`
+	Provides     AppProvides      `json:"provides"`
+	Publisher    string           `json:"publisher"`
+	Runtime      AppDetailRuntime `json:"runtime"`
+	Summary      string           `json:"summary"`
+
+	// Version Example: 1.0.0
+	Version string `json:"version"`
+}
+
+// AppDetailRuntime defines model for AppDetail.Runtime.
+type AppDetailRuntime string
+
+// AppInstall defines model for AppInstall.
+type AppInstall struct {
+	AppId           string    `json:"appId"`
+	InstalledAt     time.Time `json:"installedAt"`
+	InstalledBy     string    `json:"installedBy"`
+	RegistryVersion int       `json:"registryVersion"`
+	Version         string    `json:"version"`
+}
+
+// AppList defines model for AppList.
+type AppList struct {
+	Items []AppSummary `json:"items"`
+}
+
+// AppPermission defines model for AppPermission.
+type AppPermission struct {
+	Network *[]string             `json:"network,omitempty"`
+	Secrets *AppPermissionSecrets `json:"secrets,omitempty"`
+}
+
+// AppPermissionSecrets defines model for AppPermission.Secrets.
+type AppPermissionSecrets string
+
+// AppProvides defines model for AppProvides.
+type AppProvides struct {
+	// Channels kind/name of each channel
+	Channels   []string `json:"channels"`
+	Connectors []string `json:"connectors"`
+
+	// Methods kind/name of each method
+	Methods   []string `json:"methods"`
+	Models    []string `json:"models"`
+	Panels    []string `json:"panels"`
+	Templates []string `json:"templates"`
+}
+
+// AppSummary defines model for AppSummary.
+type AppSummary struct {
+	// Id Example: catalog-fill
+	Id        string            `json:"id"`
+	Installed *AppInstall       `json:"installed,omitempty"`
+	Provides  AppProvides       `json:"provides"`
+	Publisher string            `json:"publisher"`
+	Runtime   AppSummaryRuntime `json:"runtime"`
+	Summary   string            `json:"summary"`
+
+	// Version Example: 1.0.0
+	Version string `json:"version"`
+}
+
+// AppSummaryRuntime defines model for AppSummary.Runtime.
+type AppSummaryRuntime string
 
 // ArmStats defines model for ArmStats.
 type ArmStats struct {
@@ -1397,6 +1534,26 @@ type ClientInterface interface {
 	// Corresponds with GET /answer (the `GetAnswerPage` operationId).
 	GetAnswerPage(ctx context.Context, params *GetAnswerPageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListApps List the apps in the catalog with their install state in this stage
+	//
+	// Corresponds with GET /apps (the `ListApps` operationId).
+	ListApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetApp Read one app with its config keys, permissions and templates
+	//
+	// Corresponds with GET /apps/{id} (the `GetApp` operationId).
+	GetApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UninstallApp Uninstall an app from this stage
+	//
+	// Corresponds with DELETE /apps/{id}/install (the `UninstallApp` operationId).
+	UninstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallApp Install a declarative app in this stage
+	//
+	// Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
+	InstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListDatasets List the latest version of each dataset, at most 20
 	//
 	// Corresponds with GET /datasets (the `ListDatasets` operationId).
@@ -1634,6 +1791,66 @@ type ClientInterface interface {
 // Corresponds with GET /answer (the `GetAnswerPage` operationId).
 func (c *Client) GetAnswerPage(ctx context.Context, params *GetAnswerPageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAnswerPageRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListApps List the apps in the catalog with their install state in this stage
+//
+// Corresponds with GET /apps (the `ListApps` operationId).
+func (c *Client) ListApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAppsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetApp Read one app with its config keys, permissions and templates
+//
+// Corresponds with GET /apps/{id} (the `GetApp` operationId).
+func (c *Client) GetApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAppRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UninstallApp Uninstall an app from this stage
+//
+// Corresponds with DELETE /apps/{id}/install (the `UninstallApp` operationId).
+func (c *Client) UninstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUninstallAppRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallApp Install a declarative app in this stage
+//
+// Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
+func (c *Client) InstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallAppRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -2288,6 +2505,135 @@ func NewGetAnswerPageRequest(server string, params *GetAnswerPageParams) (*http.
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListAppsRequest constructs an http.Request for the ListApps method
+func NewListAppsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAppRequest constructs an http.Request for the GetApp method
+func NewGetAppRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUninstallAppRequest constructs an http.Request for the UninstallApp method
+func NewUninstallAppRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/install"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewInstallAppRequest constructs an http.Request for the InstallApp method
+func NewInstallAppRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/apps/" + pathParam0 + "/install"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -3477,6 +3823,34 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /answer (the `GetAnswerPage` operationId).
 	GetAnswerPageWithResponse(ctx context.Context, params *GetAnswerPageParams, reqEditors ...RequestEditorFn) (*GetAnswerPageResponse, error)
 
+	// ListAppsWithResponse List the apps in the catalog with their install state in this stage
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /apps (the `ListApps` operationId).
+	ListAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAppsResponse, error)
+
+	// GetAppWithResponse Read one app with its config keys, permissions and templates
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /apps/{id} (the `GetApp` operationId).
+	GetAppWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetAppResponse, error)
+
+	// UninstallAppWithResponse Uninstall an app from this stage
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /apps/{id}/install (the `UninstallApp` operationId).
+	UninstallAppWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*UninstallAppResponse, error)
+
+	// InstallAppWithResponse Install a declarative app in this stage
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
+	InstallAppWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*InstallAppResponse, error)
+
 	// ListDatasetsWithResponse List the latest version of each dataset, at most 20
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -3779,6 +4153,226 @@ func (r GetAnswerPageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAnswerPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAppsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AppList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAppsResponse) GetJSON200() *AppList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListAppsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAppsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAppsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAppsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAppsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AppDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAppResponse) GetJSON200() *AppDetail {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetAppResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetAppResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UninstallAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UninstallAppResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UninstallAppResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r UninstallAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UninstallAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UninstallAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UninstallAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InstallAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AppInstall
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r InstallAppResponse) GetJSON200() *AppInstall {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r InstallAppResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r InstallAppResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r InstallAppResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r InstallAppResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r InstallAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InstallAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InstallAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InstallAppResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5390,6 +5984,58 @@ func (c *ClientWithResponses) GetAnswerPageWithResponse(ctx context.Context, par
 	return ParseGetAnswerPageResponse(rsp)
 }
 
+// ListAppsWithResponse List the apps in the catalog with their install state in this stage
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /apps (the `ListApps` operationId).
+func (c *ClientWithResponses) ListAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAppsResponse, error) {
+	rsp, err := c.ListApps(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAppsResponse(rsp)
+}
+
+// GetAppWithResponse Read one app with its config keys, permissions and templates
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /apps/{id} (the `GetApp` operationId).
+func (c *ClientWithResponses) GetAppWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetAppResponse, error) {
+	rsp, err := c.GetApp(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAppResponse(rsp)
+}
+
+// UninstallAppWithResponse Uninstall an app from this stage
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /apps/{id}/install (the `UninstallApp` operationId).
+func (c *ClientWithResponses) UninstallAppWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*UninstallAppResponse, error) {
+	rsp, err := c.UninstallApp(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUninstallAppResponse(rsp)
+}
+
+// InstallAppWithResponse Install a declarative app in this stage
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
+func (c *ClientWithResponses) InstallAppWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*InstallAppResponse, error) {
+	rsp, err := c.InstallApp(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallAppResponse(rsp)
+}
+
 // ListDatasetsWithResponse List the latest version of each dataset, at most 20
 //
 // Returns a wrapper object for the known response body format(s).
@@ -5898,6 +6544,169 @@ func ParseGetAnswerPageResponse(rsp *http.Response) (*GetAnswerPageResponse, err
 			return nil, err
 		}
 		response.JSON410 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAppsResponse parses an HTTP response from a ListAppsWithResponse call
+func ParseListAppsResponse(rsp *http.Response) (*ListAppsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAppsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AppList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAppResponse parses an HTTP response from a GetAppWithResponse call
+func ParseGetAppResponse(rsp *http.Response) (*GetAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AppDetail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUninstallAppResponse parses an HTTP response from a UninstallAppWithResponse call
+func ParseUninstallAppResponse(rsp *http.Response) (*UninstallAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UninstallAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInstallAppResponse parses an HTTP response from a InstallAppWithResponse call
+func ParseInstallAppResponse(rsp *http.Response) (*InstallAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InstallAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AppInstall
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
