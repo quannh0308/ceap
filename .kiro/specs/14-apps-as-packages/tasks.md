@@ -49,10 +49,11 @@ install routes. Each task is one commit with its tests.
     regeneration of the OpenAPI code)
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 7.2, 7.3_
 
-- [ ] 7. Final checkpoint
-  - [ ] 7.1 `make check` green with coverage at or above 80%
-  - [ ] 7.2 Add `services/smoke/apps_test.go` and run it against dev
-  - [ ] 7.3 Self-review against `code-standards.md`
+- [x] 7. Final checkpoint
+  - [x] 7.1 `make check` green with coverage at or above 80%
+  - [x] 7.2 Add `services/smoke/apps_test.go` and run it against dev
+    (passed on dev after deploying `ceap-dev-control`)
+  - [x] 7.3 Self-review against `code-standards.md`
   - _Requirements: 7.4, 7.5_
 
 ## Notes
