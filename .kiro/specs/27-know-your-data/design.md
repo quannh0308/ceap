@@ -101,10 +101,26 @@ MCP read tools: `explain_dataset` gains summary and findings;
 
 ### GUI
 
-Dataset Overview: "What this data is", charts grid (one small chart per
-column, our own SVG components), "Data health" list sorted by rows
-affected, each row with the fit chip and "Fix it with a program". A
-"Checks" tab lists built-in, proposed (to review) and accepted checks.
+Dataset Overview, top to bottom: the "About this data" story (confirmed
+with the schema; its "what it needs" numbers come from the findings and the
+language model only words them), the role chips, the charts, then "Data
+health" sorted by rows affected, each row with the fit chip and "Fix it with
+a program". A "Checks" tab lists built-in, proposed (to review) and accepted
+checks.
+
+Charts use Apache ECharts (owner decision, replacing the first cut's own
+SVG bars): it is a standard library, themeable, has accessible decal
+patterns and an SVG renderer, and tree-shakes through `echarts/core`. One
+wrapper, `web/src/ui/Chart.tsx`, does init, a resize observer, dispose,
+`aria` with decals and `renderer: 'svg'`. One M3 theme is built at run time
+from the computed CSS variables, so light and dark both work. The dataset
+page loads the charts with `React.lazy`, so the main bundle stays small.
+Charts: histogram (bar) with below and above bars, top 10 values
+(horizontal bar), rows per day (area line), Completeness (100% stacked
+bar of filled and empty per column) and Data health (horizontal bar of
+findings by rows affected). Same margins, the M3 type scale, formatted
+tooltips, one accent hue per chart. Each chart has a text or table
+fallback.
 
 ## Data Models
 
@@ -145,7 +161,8 @@ column.
 - Python tests for histograms, checks SQL generation and the anomaly job
   on the fixture; Go tests for routes, rule validation and fit; property
   tests for the four properties.
-- Web tests for the cards, charts and Checks tab with axe.
+- Web tests for the cards, charts and Checks tab with vitest-axe; unit
+  tests mock `echarts` and assert the text or table fallback.
 - Bug sweep: Playwright with console and request listeners on every page,
   four widths, both color schemes; each bug gets a failing test first.
 - Dev: ingest check on `online_retail_full` with the findings in
