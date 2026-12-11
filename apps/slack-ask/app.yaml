@@ -1,0 +1,19 @@
+app: slack-ask
+version: 1.0.0
+publisher: ceap
+summary: Ask people through a Slack channel with a bot token; answers come back through the answer link.
+contract: 1
+provides:
+  channels:
+    - kind: ask
+      name: slack
+      runtime: lambda
+      handler: handler.zip
+config:
+  - key: bot_token
+    secret: true
+  - key: channel
+  - key: default_channel
+permissions:
+  - secrets: own
+  - network: [slack.com]

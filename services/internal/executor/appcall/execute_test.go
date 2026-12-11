@@ -190,3 +190,24 @@ func TestOneResultPerActionUnderRetries(t *testing.T) {
 		}
 	})
 }
+
+func TestExecuteAppActionsAddsAnswerLinksToAsks(t *testing.T) {
+	acts, inv := newActions(), &appFake{replies: []string{`{"status":"sent"}`}}
+	deps := newDeps(acts, inv, &events{})
+	deps.Links = func(store.Action) (string, string, error) {
+		return "https://api/answer?token=t", "https://api/answer?token=t&stop=1", nil
+	}
+	if _, err := ExecuteAppActions(context.Background(), deps, run, slackCall); err != nil {
+		t.Fatal(err)
+	}
+	var req app.ChannelRequest
+	if err := json.Unmarshal(inv.calls[0].Body, &req); err != nil || req.Gap["answerUrl"] != "https://api/answer?token=t" {
+		t.Fatalf("request %+v %v", req, err)
+	}
+	acts = newActions()
+	deps = newDeps(acts, inv, &events{})
+	deps.Links = func(store.Action) (string, string, error) { return "", "", errors.New("not https") }
+	if sum, err := ExecuteAppActions(context.Background(), deps, run, slackCall); err != nil || sum.Failed != 1 {
+		t.Fatalf("sum %+v err %v", sum, err)
+	}
+}

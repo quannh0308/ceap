@@ -17,6 +17,9 @@ func TestEveryTemplatePassesTheRules(t *testing.T) {
 	}
 	var names []string
 	for _, d := range dirs {
+		if _, err := fs.Stat(apps.Catalog, path.Join(d.Name(), "template")); err != nil {
+			continue
+		}
 		names = append(names, d.Name())
 		spec, err := fs.ReadFile(catalogTemplates{}, path.Join(d.Name(), "program.yaml"))
 		if err != nil {

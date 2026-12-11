@@ -101,8 +101,12 @@ func buildRouteDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) r
 	}
 }
 
-func buildAppDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) appcall.Deps {
+func buildAppDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, links func(store.Action) (ask.AnswerLinks, error)) appcall.Deps {
 	return appcall.Deps{
+		Links: func(a store.Action) (answerURL, optOutURL string, err error) {
+			l, err := links(a)
+			return l.AnswerURL, l.OptOutURL, err
+		},
 		Actions: store.NewActions(db, cfg.TableName), Installs: store.NewApps(db, cfg.TableName, cfg.Stage),
 		Secrets: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
 		Invoker: app.Caller{Lambda: awslambda.NewFromConfig(awsCfg), HTTP: &http.Client{}},
@@ -130,18 +134,18 @@ func main() {
 		chooser.NewProposalWriter(fh, cfg.ActionsStream, dataset.SleepContext),
 		bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 	)
-	holdDeps := buildHoldDeps(awsCfg, cfg, db)
+	holdDeps, askDeps := buildHoldDeps(awsCfg, cfg, db), buildAskDeps(ctx, awsCfg, cfg, db, writer)
 	deps := executeDeps{
 		runs:      store.NewRuns(db, cfg.TableName),
 		programs:  store.NewPrograms(db, cfg.TableName),
 		files:     chooser.NewProposalFiles(s3.NewFromConfig(awsCfg), cfg.ArtifactsBucket),
 		writer:    writer,
 		executors: store.NewExecutors(db, cfg.TableName),
-		ask:       buildAskDeps(ctx, awsCfg, cfg, db, writer),
+		ask:       askDeps,
 		hold:      holdDeps,
 		fix:       buildFixDeps(awsCfg, cfg, db),
 		route:     buildRouteDeps(awsCfg, cfg, db),
-		apps:      buildAppDeps(awsCfg, cfg, db),
+		apps:      buildAppDeps(awsCfg, cfg, db, askDeps.Links),
 		secrets:   &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
 		results: result.Deps{
 			Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName), Holds: holdDeps,
