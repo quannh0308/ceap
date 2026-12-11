@@ -1,0 +1,84 @@
+export const WORDS: Record<string, string> = {
+  ask: 'Ask',
+  auto_fill: 'Auto-fill',
+  enrich: 'Enrich',
+  fix: 'Fix',
+  hold: 'Hold',
+  route: 'Route',
+  none: 'No action fits',
+  dry_run: 'Practice run',
+  live: 'Real run',
+  running: 'Running',
+  awaiting_approval: 'Waits for approval',
+  rejected: 'Rejected',
+  succeeded: 'Finished',
+  failed: 'Failed',
+  treated: 'Acted on',
+  holdout: 'Control group',
+  chosen: 'Chosen',
+  allowed: 'Waiting to send',
+  deferred: 'Over today\u2019s budget',
+  held_out: 'Control group',
+  sending: 'Sending',
+  executed: 'Done',
+  PENDING_UPLOAD: 'Waiting for the file',
+  INGESTING: 'Loading',
+  PROFILING: 'Reading the columns',
+  READY: 'Ready',
+  FAILED: 'Failed',
+  NONE: 'Not read yet',
+  PROPOSED: 'Needs your check',
+  NEEDS_INPUT: 'Needs your input',
+  CONFIRMED: 'Confirmed',
+  ok: 'Result ready',
+  insufficient_data: 'Waiting for outcomes',
+  cooldown: 'Asked recently',
+  'exclude:discontinued': 'Discontinued',
+  'exclude:not_delivered': 'Not delivered',
+  'exclude:too_recent': 'Too recent',
+  description_present_and_correct: 'A correct description',
+  answered: 'An answer',
+  loss_vs_holdout: 'Less fraud loss',
+  time_to_fix: 'Faster fixes',
+  asks_per_owner_per_day: 'Asks per owner each day',
+  asks_per_person_per_day: 'Asks per person each day',
+  api_spend_usd_per_day: 'Paid lookups each day (USD)',
+  holds_per_day: 'Holds each day',
+  job_reruns_concurrent: 'Reruns at the same time',
+  job_reruns_per_day: 'Reruns each day',
+  executor_missing: 'The action is not connected',
+  channel_not_connected: 'The channel is not connected',
+  not_worth_cost: 'Costs more than it is worth',
+  email: 'Email',
+  sms: 'Text message',
+  push: 'Push notification',
+  webhook: 'Webhook',
+  start_run: 'Start a real run',
+  approve_run: 'Approve a run',
+  candidate: 'Candidate',
+  champion: 'In use',
+  retired: 'Retired',
+  key: 'Key',
+  time: 'Time',
+  pii: 'Personal data',
+};
+
+function toSentence(term: string): string {
+  const text = term.replace(/^[a-z]+:(?=[a-zA-Z])/, '').replace(/[_:\-/]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (text === '') return 'Unknown';
+  const lower = text === text.toUpperCase() ? text.toLowerCase() : text;
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+export function label(term: string): string {
+  return WORDS[term] ?? toSentence(term);
+}
+
+export function lower(term: string): string {
+  const text = label(term);
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+export function readableName(id: string): string {
+  return toSentence(id.replace(/-/g, ' '));
+}
