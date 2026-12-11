@@ -90,7 +90,7 @@ keeps `make check` green.
   - [x] 14.2 Programs that have not run: "Not run yet" and a "Start a
     practice run" text button to the Runs tab
   - [x] 14.3 Home: a filled "New program" button in the Your programs header
-  - [ ] 14.4 Example records show the filled value (Auto-fill) and the
+  - [x] 14.4 Example records show the filled value (Auto-fill) and the
     question (Ask), "--" when absent
   - [ ] 14.5 Words: "control group" in app summaries, acronym casing in names
     made from ids

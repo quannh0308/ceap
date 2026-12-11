@@ -1195,6 +1195,10 @@ export interface components {
             field: string;
             eligible: boolean;
             proposed?: string;
+            /** @description The value an Auto-fill would write. */
+            value?: string;
+            /** @description The question an Ask would send. */
+            question?: string;
         };
         Readout: {
             model?: components["schemas"]["ReadoutModel"];

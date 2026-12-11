@@ -41,7 +41,14 @@ const SAMPLE_COLUMNS: Column<SampleGap>[] = [
   { key: 'record', header: 'Record', render: (g) => (g.subject.length > 12 ? <IdText id={g.subject} what="record key" /> : g.subject) },
   { key: 'missing', header: 'What was missing', render: (g) => g.field.replace(/_/g, ' ') },
   { key: 'action', header: 'Action', render: (g) => <ActionChip gap={g} /> },
+  { key: 'change', header: 'What CEAP would do', render: (g) => describeChange(g) },
 ];
+
+export function describeChange(g: SampleGap): string {
+  if (g.proposed === 'auto_fill' && g.value) return `Fill in \u201c${g.value}\u201d`;
+  if (g.proposed === 'ask' && g.question) return `Ask \u201c${g.question}\u201d`;
+  return '--';
+}
 
 async function decideRun(api: ReturnType<typeof useApi>, id: string, decision: 'approve' | 'reject') {
   const result = await api.POST('/runs/{id}/approve', { params: { path: { id } }, body: { decision } });

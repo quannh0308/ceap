@@ -1,6 +1,7 @@
 package chooser
 
 import (
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -52,6 +53,7 @@ type BudgetUse struct {
 
 type SampleGap struct {
 	GapID, Subject, Field, Proposed string
+	Value, Question                 string
 	Eligible                        bool
 }
 
@@ -164,15 +166,30 @@ func countBudgetUse(key, kind string, budgetCap float64, props []Proposal) Budge
 }
 
 func buildSample(gaps []Gap, props []Proposal) []SampleGap {
-	kinds := make(map[string]string, len(props))
+	byGap := make(map[string]*Proposal, len(props))
 	for i := range props {
-		kinds[props[i].GapID] = props[i].Kind
+		byGap[props[i].GapID] = &props[i]
 	}
 	sorted := slices.Clone(gaps)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].GapID < sorted[j].GapID })
 	out := make([]SampleGap, 0, min(len(sorted), MaxSampleGaps))
 	for _, g := range sorted[:min(len(sorted), MaxSampleGaps)] {
-		out = append(out, SampleGap{GapID: g.GapID, Subject: g.Subject, Field: g.Field, Eligible: g.Eligible, Proposed: kinds[g.GapID]})
+		out = append(out, describeSample(g, byGap[g.GapID]))
 	}
 	return out
+}
+
+func describeSample(g Gap, p *Proposal) SampleGap {
+	s := SampleGap{GapID: g.GapID, Subject: g.Subject, Field: g.Field, Eligible: g.Eligible}
+	if p == nil {
+		return s
+	}
+	s.Proposed = p.Kind
+	switch p.Kind {
+	case kindAutoFill:
+		s.Value = p.Value
+	case kindAsk:
+		s.Question = fmt.Sprintf("Could you tell us the %s for %s?", strings.ReplaceAll(g.Field, "_", " "), g.Subject)
+	}
+	return s
 }
