@@ -125,13 +125,21 @@ func convertAutofill(a *chooser.AutofillSummary) *gen.AutofillSummary {
 	return out
 }
 
+func countHeldOut(p *chooser.Preview) int {
+	acted := 0
+	for _, n := range p.Proposed {
+		acted += n
+	}
+	return max(p.EligibleGaps-acted, 0)
+}
+
 func convertPreview(p *chooser.Preview) *gen.Preview {
 	if p == nil {
 		return nil
 	}
 	out := &gen.Preview{
 		DatasetRows: p.DatasetRows, GapsFound: p.GapsFound, Subjects: p.Subjects, EligibleGaps: p.EligibleGaps,
-		EligibleSubjects: p.EligibleSubjects, HoldoutEstimate: p.HoldoutEstimate,
+		EligibleSubjects: p.EligibleSubjects, HoldoutEstimate: p.HoldoutEstimate, Holdout: countHeldOut(p),
 		NotEligible: maps.Clone(p.NotEligible), Proposed: maps.Clone(p.Proposed), Notes: maps.Clone(p.Notes),
 		Budget: []gen.BudgetUse{}, Sample: []gen.SampleGap{},
 		Cost: gen.PreviewCost{Usd: p.Cost.USD, GlueDpuSeconds: p.Cost.GlueDPUSeconds, AthenaBytes: p.Cost.AthenaBytes, PaidApiCalls: p.Cost.PaidAPICalls},

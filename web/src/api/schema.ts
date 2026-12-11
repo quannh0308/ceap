@@ -331,7 +331,8 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /** Read the saved executor connections of a program; secret values are never returned */
+        get: operations["getProgramActions"];
         /** Connect the executor of an action kind to a program; each channel is tested and stored enabled or disabled */
         put: operations["putProgramActions"];
         post?: never;
@@ -714,6 +715,8 @@ export interface components {
             status: components["schemas"]["DatasetStatus"];
             /** Format: int64 */
             rowCount: number;
+            /** Format: date-time */
+            updatedAt: string;
         };
         ProgramList: {
             items: components["schemas"]["ProgramSummary"][];
@@ -1163,6 +1166,8 @@ export interface components {
                 [key: string]: number;
             };
             budget: components["schemas"]["BudgetUse"][];
+            /** @description Eligible gaps held back as the control group in a live run, 0 in a dry run; eligibleGaps equals the sum of proposed plus holdout */
+            holdout: number;
             /** @description An estimate, eligible subjects times the holdout share */
             holdoutEstimate: number;
             cost: components["schemas"]["PreviewCost"];
@@ -2045,6 +2050,30 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getProgramActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per connected action kind; a kind that was never connected is absent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutorConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     putProgramActions: {

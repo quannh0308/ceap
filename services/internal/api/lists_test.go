@@ -45,7 +45,7 @@ var listStarted = time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 
 func newListCatalog() *fakeCatalog {
 	return &fakeCatalog{
-		datasets: []dataset.Dataset{{ID: "online_retail", Version: 2, Status: dataset.StatusReady, RowCount: 3000}},
+		datasets: []dataset.Dataset{{ID: "online_retail", Version: 2, Status: dataset.StatusReady, RowCount: 3000, UpdatedAt: time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC)}},
 		programs: []program.Version{{ID: "review-request", Version: 3, DatasetID: "online_retail"}, {ID: "catalog-fill", Version: 1, DatasetID: "catalog"}},
 		runs: map[string][]store.Run{
 			"review-request": {{RunID: "r2", Mode: "live", Status: "awaiting_approval", StartedAt: listStarted}},
@@ -68,7 +68,7 @@ func TestListRoutesReturnTheirItems(t *testing.T) {
 		path string
 		want []any
 	}{
-		{"/datasets", []any{map[string]any{"id": "online_retail", "version": 2.0, "status": "READY", "rowCount": 3000.0}}},
+		{"/datasets", []any{map[string]any{"id": "online_retail", "version": 2.0, "status": "READY", "rowCount": 3000.0, "updatedAt": "2026-12-09T08:00:00Z"}}},
 		{"/programs", []any{
 			map[string]any{"id": "review-request", "version": 3.0, "dataset": "online_retail", "lastRunStatus": "awaiting_approval"},
 			map[string]any{"id": "catalog-fill", "version": 1.0, "dataset": "catalog"},

@@ -39,7 +39,7 @@ export function buildDatasetHandlers(base: string, state: DemoState): HttpHandle
   return [
     http.get(`${base}/health`, () => HttpResponse.json({ status: 'ok', stage: 'demo', version: 'demo' })),
     http.get(`${base}/datasets`, () =>
-      HttpResponse.json({ items: Object.values(state.datasets).map(({ id, version, status, rowCount }) => ({ id, version, status, rowCount })) }),
+      HttpResponse.json({ items: Object.values(state.datasets).map(({ id, version, status, rowCount }) => ({ id, version, status, rowCount, updatedAt: '2026-12-10T08:00:00Z' })) }),
     ),
     http.post(`${base}/datasets`, async ({ request }) => {
       const body = (await request.json()) as { id: string; fileName: string };

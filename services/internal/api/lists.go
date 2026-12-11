@@ -24,7 +24,7 @@ func (s *Server) ListDatasets(ctx context.Context, _ gen.ListDatasetsRequestObje
 	items := make([]gen.DatasetSummary, 0, len(datasets))
 	for i := range datasets {
 		d := &datasets[i]
-		items = append(items, gen.DatasetSummary{Id: d.ID, Version: d.Version, Status: gen.DatasetStatus(d.Status), RowCount: d.RowCount})
+		items = append(items, gen.DatasetSummary{Id: d.ID, Version: d.Version, Status: gen.DatasetStatus(d.Status), RowCount: d.RowCount, UpdatedAt: d.UpdatedAt.UTC()})
 	}
 	return gen.ListDatasets200JSONResponse{Items: items}, nil
 }

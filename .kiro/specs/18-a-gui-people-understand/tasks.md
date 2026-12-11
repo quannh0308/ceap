@@ -8,13 +8,13 @@ keeps `make check` green.
 
 ## Tasks
 
-- [ ] 1. Backend facts the pages need
+- [x] 1. Backend facts the pages need
   - [x] 1.1 Find and fix why the catalog-fill-full readout has no outcomes;
     record the cause in the commit message
-  - [ ] 1.2 Add `DatasetSummary.updatedAt`
-  - [ ] 1.3 Add the funnel remainder to `Preview` so the funnel adds up
-  - [ ] 1.4 Add `GET /programs/{id}/actions` without secret values
-  - [ ] 1.5 Regenerate the web API types; Go tests for each change
+  - [x] 1.2 Add `DatasetSummary.updatedAt`
+  - [x] 1.3 Add the funnel remainder to `Preview` so the funnel adds up
+  - [x] 1.4 Add `GET /programs/{id}/actions` without secret values
+  - [x] 1.5 Regenerate the web API types; Go tests for each change
   - _Requirements: 9.1, 9.2, 9.3, 9.4_
 
 - [ ] 2. Material 3 design system

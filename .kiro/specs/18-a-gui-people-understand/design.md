@@ -185,14 +185,21 @@ The old `--color-*` names are removed; every component reads the M3 roles.
 | Change | Where |
 |---|---|
 | `DatasetSummary.updatedAt` | `api/openapi.yaml`, dataset store, list handler |
-| Funnel remainder in `Preview` (`deferred` map of reason to count, e.g. `budget`) | executor preview, `api/openapi.yaml` |
+| Funnel remainder in `Preview`: `holdout`, the exact eligible gaps held back in a live run (0 in a dry run) | run handler, `api/openapi.yaml` |
 | `GET /programs/{id}/actions` with saved state, no secrets | API handler, `api/openapi.yaml` |
-| Readout of catalog-fill-full returns no outcomes | investigate the outcomes job and readout query first, fix the cause |
+| Readout of catalog-fill-full returns no outcomes | the daily outcomes run replaced final outcomes with non-final ones; the MERGE now keeps a final row |
+
+The unlabelled 13 gaps on the run page were the difference between the
+holdout estimate (subjects times the share, 134) and the gaps really held
+back (147). `holdout` is computed as `eligibleGaps - sum(proposed)`, so it
+is exact for every stored run, old ones included. Budget deferrals happen
+later, in arbitration, and the run page reads them from `counts.deferred`.
 
 ## Correctness Properties
 
-1. For any preview, `eligibleGaps = sum(proposed) + holdoutEstimate +
-   sum(deferred)`. (Requirements 5.2, 9.2)
+1. For any preview, `eligibleGaps = sum(proposed) + holdout`; on the run
+   page `sum(proposed without none) = executed + deferred + allowed +
+   failed`. (Requirements 5.2, 9.2)
 2. For any engine term, `label(term)` is non-empty, contains no `_` or
    `:`, and starts with a capital letter. (Requirement 2.1)
 3. For any count `n`, `count(n)` parses back to `n` in the `en` locale.
