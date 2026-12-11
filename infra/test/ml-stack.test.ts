@@ -77,3 +77,10 @@ test('a program without a rank block is not ranked', () => {
   expect(listRankedPrograms(dir)).toEqual([]);
   expect(readBlock(['rank:', '  model: m', 'next: x'], 'rank')).toEqual({ model: 'm' });
 });
+
+test('SageMaker and the train workflow may create KMS grants only for AWS resources', () => {
+  const policies = Object.values(template.findResources('AWS::IAM::Policy')) as { Properties: { PolicyDocument: { Statement: Record<string, unknown>[] } } }[];
+  const grants = policies.flatMap((p) => p.Properties.PolicyDocument.Statement).filter((st) => JSON.stringify(st.Action).includes('kms:CreateGrant'));
+  expect(grants.length).toBe(2);
+  for (const st of grants) expect(st.Condition).toEqual({ Bool: { 'kms:GrantIsForAWSResource': 'true' } });
+});
