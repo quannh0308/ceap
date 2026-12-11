@@ -923,6 +923,9 @@ type CheckDecisionReason string
 type CheckReview struct {
 	Action CheckReviewAction `json:"action"`
 
+	// Explain The new plain-words explanation, for edit
+	Explain *string `json:"explain,omitempty"`
+
 	// Rule The new SQL condition, for edit
 	Rule *string `json:"rule,omitempty"`
 }
@@ -1061,6 +1064,12 @@ type DatasetCheck struct {
 	Covers  *string          `json:"covers,omitempty"`
 	Explain string           `json:"explain"`
 	Kind    DatasetCheckKind `json:"kind"`
+
+	// Matches Rows the rule matched when it was proposed (a rule that matches no row or every row is dropped)
+	Matches *int64 `json:"matches,omitempty"`
+
+	// Rows Rows counted with matches
+	Rows *int64 `json:"rows,omitempty"`
 
 	// Rule The SQL condition; empty for built-in checks and for a finding marked as expected
 	Rule   *string            `json:"rule,omitempty"`

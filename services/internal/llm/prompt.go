@@ -26,7 +26,10 @@ const (
 		"story.about has exactly 3 points of at most 35 words: first what one row is; then who, what and where, with the counts from the facts, such as how many countries, customers and products; then the time span by month and year and the size. " +
 		"story.goodFor has 2 or 3 points that tie the data to the apps and action kinds listed in the facts, such as filling in missing descriptions with catalog-fill or asking customers about their orders; ids and personal data cannot be filled in, so never suggest that. " +
 		"Use only numbers that appear in the facts, copied exactly with thousands separators; never compute or round a number. " +
-		"In checks, propose up to 10 SQL rules over this dataset's columns only, each with a plain one-sentence explain: kind expected for rows that look wrong but are normal (such as cancellations with negative quantities), kind rule for a condition every valid row meets. " +
+		"In checks, propose up to 10 SQL rules that explain or sharpen the findings in the facts (each has a kind, a column, a failing row count and example values), each with a plain one-sentence explain. " +
+		"Use kind expected for rows that look wrong but are normal, such as quantity < 0 AND invoice LIKE 'C%' because invoices starting with C are cancellations, so their quantities are negative. " +
+		"Use kind rule for a condition every valid row meets that a finding hints at, such as product codes being five digits with an optional letter while codes like POST, DOT or M are fees or notes. " +
+		"A useful rule matches some rows and not others; never restate a column's min and max, never write a range every row passes, and never write a rule that no row matches. " +
 		"A rule is one boolean condition using columns, literals, comparisons, LIKE, IN, IS NULL and only the functions regexp_like, length, lower, upper, trim, coalesce, abs, substr, cast and round; no subquery, no other table, no write. " +
 		"Answer only by calling the tool " + SchemaToolName + "."
 )

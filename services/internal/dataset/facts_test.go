@@ -72,3 +72,66 @@ func TestProposeSchemaSendsFactsAndStoresValidProposedChecks(t *testing.T) {
 		t.Fatalf("logs %s", rig.logs)
 	}
 }
+
+type fakeCounter struct {
+	rows    int64
+	matches []int64
+	err     error
+	rules   []string
+}
+
+func (f *fakeCounter) CountMatches(_ context.Context, _ Dataset, rules []string) (rows int64, matches []int64, err error) {
+	f.rules = rules
+	return f.rows, f.matches, f.err
+}
+
+func TestProposeSchemaKeepsOnlyChecksThatSplitTheRows(t *testing.T) {
+	rig := newProposeRig(5)
+	store := &memoryChecks{}
+	counter := &fakeCounter{rows: 3000, matches: []int64{3000, 61}}
+	rig.deps.Checks, rig.deps.Counter = store, counter
+	rig.labeler.labels.Checks = []llm.ProposedCheck{
+		{Kind: "rule", Column: "stock_code", Rule: "length(stock_code) >= 0", Explain: "Every row."},
+		{Kind: "expected", Column: "stock_code", Rule: "stock_code LIKE 'C%'", Explain: "Cancellations."},
+	}
+	if _, err := ProposeSchema(context.Background(), rig.deps, "online_retail", 2); err != nil {
+		t.Fatal(err)
+	}
+	if len(counter.rules) != 2 || len(store.list) != 1 || *store.list[0].Matches != 61 || store.list[0].Rows != 3000 {
+		t.Fatalf("stored %+v rules %v", store.list, counter.rules)
+	}
+	if !strings.Contains(rig.logs.String(), "tells nothing") {
+		t.Fatalf("logs %s", rig.logs)
+	}
+}
+
+func TestProposeSchemaDropsChecksWhenTheyCannotBeMeasured(t *testing.T) {
+	rig := newProposeRig(5)
+	store := &memoryChecks{}
+	rig.deps.Checks, rig.deps.Counter = store, &fakeCounter{err: ErrQueryFailed}
+	rig.labeler.labels.Checks = []llm.ProposedCheck{{Kind: "rule", Column: "stock_code", Rule: "stock_code <> ''", Explain: "x"}}
+	if _, err := ProposeSchema(context.Background(), rig.deps, "online_retail", 2); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.list) != 0 {
+		t.Fatalf("stored %+v", store.list)
+	}
+}
+
+func TestBuildFactsGivesFindingExamplesWithoutPersonalData(t *testing.T) {
+	findings := []check.Finding{{Kind: "pattern", Column: "invoice", Failing: 19494,
+		Examples: []map[string]string{{"invoice": "C489449", "customer_id": "16321"}, {"invoice": "C489459", "customer_id": ""}}}}
+	f := BuildFacts(Dataset{RowCount: 10}, nil, []string{"customer_id"}, findings, nil)
+	got := strings.Join(f.Findings[0].Examples, ",")
+	if got != "invoice=C489449,invoice=C489459" {
+		t.Fatalf("examples %q", got)
+	}
+}
+
+func TestReadBoundsSkipsTextColumns(t *testing.T) {
+	lo, hi, word := "-80995", "80995", "A"
+	b := ReadBounds([]ColumnProfile{{Name: "quantity", Min: &lo, Max: &hi}, {Name: "country", Min: &word, Max: &word}, {Name: "x"}})
+	if len(b) != 1 || b["quantity"].Min != -80995 {
+		t.Fatalf("bounds %+v", b)
+	}
+}

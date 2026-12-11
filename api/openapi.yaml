@@ -1676,6 +1676,14 @@ components:
         covers:
           type: string
           description: The finding a "Mark as expected" check covers
+        matches:
+          type: integer
+          format: int64
+          description: Rows the rule matched when it was proposed (a rule that matches no row or every row is dropped)
+        rows:
+          type: integer
+          format: int64
+          description: Rows counted with matches
     DatasetChecks:
       type: object
       required: [id, builtIn, proposed, accepted]
@@ -1701,6 +1709,10 @@ components:
           type: string
           maxLength: 500
           description: The new SQL condition, for edit
+        explain:
+          type: string
+          maxLength: 400
+          description: The new plain-words explanation, for edit
     ChecksAccepted:
       type: object
       required: [id, version]

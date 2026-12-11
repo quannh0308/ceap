@@ -34,8 +34,9 @@ func checkDeps(store *fakeCheckStore, approver bool) Deps {
 }
 
 func proposedCheck() check.Check {
+	matches := int64(12)
 	return check.Check{ID: "proposed:abc", Kind: check.KindExpected, Column: "price", Rule: "price < 0", Explain: "Refunds.",
-		Source: check.SourceProposed, Status: check.StatusProposed}
+		Source: check.SourceProposed, Status: check.StatusProposed, Matches: &matches, Rows: 3000}
 }
 
 func TestListDatasetChecksGroupsBySourceAndStatus(t *testing.T) {
@@ -51,7 +52,7 @@ func TestListDatasetChecksGroupsBySourceAndStatus(t *testing.T) {
 	if len(body["builtIn"].([]any)) != len(check.BuiltInKinds) || len(body["proposed"].([]any)) != 1 || len(body["accepted"].([]any)) != 1 {
 		t.Fatalf("body %v", body)
 	}
-	if first := body["proposed"].([]any)[0].(map[string]any); first["rule"] != "price < 0" || first["status"] != "proposed" {
+	if first := body["proposed"].([]any)[0].(map[string]any); first["rule"] != "price < 0" || first["status"] != "proposed" || first["matches"] != 12.0 || first["rows"] != 3000.0 {
 		t.Fatalf("first %v", first)
 	}
 	store.err = errors.New("boom")
@@ -84,6 +85,11 @@ func TestReviewDatasetCheck(t *testing.T) {
 				t.Fatalf("stored %v", store.put)
 			}
 		})
+	}
+	edited := &fakeCheckStore{list: []check.Check{proposedCheck()}}
+	_, body := serve(t, checkDeps(edited, true), http.MethodPut, "/datasets/online_retail/checks/proposed:abc", `{"action":"edit","rule":"length(stock_code) = 6","explain":"Codes have six characters."}`)
+	if body["explain"] != "Codes have six characters." || body["matches"] != nil {
+		t.Fatalf("edited %v", body)
 	}
 	store := &fakeCheckStore{}
 	if code, _ := serve(t, checkDeps(store, true), http.MethodPut, "/datasets/online_retail/checks/proposed:zzz", `{"action":"accept"}`); code != http.StatusNotFound {

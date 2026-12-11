@@ -103,6 +103,23 @@ names of this dataset, a keyword list, and functions from the allow list
 `substr`, `cast`, `round`). Anything else, a `;`, a comment, unbalanced
 parentheses or a rule with no comparison is refused.
 
+The proposer sees the current findings in the facts block (kind, column,
+failing count and up to 6 example values, personal data left out) and is
+asked for checks that explain or sharpen them, never a restated min and
+max. A model still writes useless rules (on dev, Nova Pro once proposed
+four ranges such as `quantity >= -80995 AND quantity <= 80995`), so code
+decides after `ValidateRule`: one Athena query,
+`SELECT count(*), count_if(<rule 1>), ... FROM ds_<id> WHERE _dataset_version = ?`,
+counts every candidate (when the combined query fails, each rule runs
+alone and a rule that fails alone is dropped). A candidate is dropped when
+it matches 0 rows or every row, or when it is a plain range on one column
+(comparisons with numbers joined by `AND`, or `BETWEEN`) that holds at the
+column's profile min and max (`check.FilterUseful`, `check.IsPlainRange`).
+The kept check stores `matches` and `rows`; an edit clears `matches`
+because the new rule was not measured. When the count query cannot run,
+no proposed check is stored that time. The dropped rules and reasons are
+logged.
+
 ### About this data and the fit
 
 The proposer returns `story` with the schema proposal: `about` (1-3
@@ -143,7 +160,7 @@ proposal costs about $0.011 with Nova Pro against $0.001 with Nova Lite.
 Proposed checks are stored as `CHECK#<dataset>` items with status
 `proposed`; a new proposal never overwrites a reviewed one (same rule, same
 id). `PUT /datasets/{id}/checks/{checkId}` accepts, edits (the rule is
-validated again) or rejects; "Mark as expected" stores an accepted
+validated again; the explanation may change too) or rejects; "Mark as expected" stores an accepted
 `expected` check that `covers` the finding. The checks job runs accepted
 rules in its single pass (a `rule` counts rows where the rule is not true,
 an `expected` rule counts rows where it is), refuses a rule with `;`, a
@@ -275,7 +292,7 @@ the dataset page, so its size warning limit is 600 kB. Demo mode carries
 | Item | Where | Key | Fields |
 |---|---|---|---|
 | Profile (extended) | Iceberg `profiles` table, two new string columns added by `ALTER TABLE` when missing | dataset, version, column | `histogram` JSON (`low`, `high`, 20 `counts`, `below`, `above`, `empty`) for number columns; `rows_per_day` JSON (`day`, `count`) for date and time columns |
-| Check | state table `CHECK#<dataset>` | `<checkId>` | kind, column, rule, source, status, explain |
+| Check | state table `CHECK#<dataset>` | `<checkId>` | kind, column, rule, source, status, explain, covers, matches, rows |
 | Finding | state table `FINDING#<dataset>#<version>` (version zero-padded to 6 digits) | `<checkId>` (`<kind>:<column>`; `anomaly:rows` for the learned scan) | kind, column, source, failing, rows, share, examples (masked, JSON), previous, newest (fresh only), note (skipped learned scan), fillable (measured empty values only), checkedAt |
 | Schema (extended) | state table | | `summary` (one sentence, at most 300 characters), `about` and `goodFor` (3 points of at most 400 characters each, cut at a sentence end), `rowNoun`, reasons stored up to 2,000 characters each |
 
