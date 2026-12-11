@@ -67,7 +67,7 @@ keeps `make check` green.
 - [x] 10. Apps pages in M3 with icons and categories
   - _Requirements: 7.1_
 
-- [ ] 11. Checkpoint: make check green
+- [x] 11. Checkpoint: make check green
 
 - [ ] 12. Demo, guide and accessibility
   - [ ] 12.1 Update demo handlers and the Playwright walk at 1280 and 390 px
