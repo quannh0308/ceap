@@ -386,6 +386,87 @@ paths:
           $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/checks:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: listDatasetChecks
+      summary: List the built-in, proposed and accepted checks of a dataset
+      responses:
+        "200":
+          description: The checks, grouped by source and status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetChecks"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/checks/{checkId}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - name: checkId
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 200 }
+    put:
+      operationId: reviewDatasetCheck
+      summary: Accept, edit or reject a proposed check (approvers group only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckReview"
+      responses:
+        "200":
+          description: The check after the review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetCheck"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/findings/{checkId}/expected:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - name: checkId
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 200 }
+    post:
+      operationId: markFindingExpected
+      summary: Mark a finding as expected for future runs and programs on this dataset (approvers group only)
+      responses:
+        "200":
+          description: The accepted expected check
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetCheck"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
   /datasets/{id}/schema:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -1541,7 +1622,7 @@ components:
         checkId: { type: string, example: "not_empty:description" }
         kind:
           type: string
-          enum: [not_empty, unique_key, non_negative, pattern, fresh, volume, anomaly]
+          enum: [not_empty, unique_key, non_negative, pattern, fresh, volume, anomaly, rule, expected]
         column: { type: string }
         explain:
           type: string
@@ -1570,6 +1651,53 @@ components:
           description: The finding as one plain sentence without the trend, for the data health card
         fit:
           $ref: "#/components/schemas/FindingFit"
+    DatasetCheck:
+      type: object
+      required: [checkId, kind, column, explain, source, status]
+      properties:
+        checkId: { type: string }
+        kind:
+          type: string
+          enum: [not_empty, unique_key, non_negative, pattern, fresh, volume, anomaly, rule, expected]
+        column: { type: string }
+        rule:
+          type: string
+          description: The SQL condition; empty for built-in checks and for a finding marked as expected
+        explain: { type: string }
+        source:
+          type: string
+          enum: [built_in, proposed, finding]
+        status:
+          type: string
+          enum: [built_in, proposed, accepted, rejected]
+        covers:
+          type: string
+          description: The finding a "Mark as expected" check covers
+    DatasetChecks:
+      type: object
+      required: [id, builtIn, proposed, accepted]
+      properties:
+        id: { type: string }
+        builtIn:
+          type: array
+          items: { $ref: "#/components/schemas/DatasetCheck" }
+        proposed:
+          type: array
+          items: { $ref: "#/components/schemas/DatasetCheck" }
+        accepted:
+          type: array
+          items: { $ref: "#/components/schemas/DatasetCheck" }
+    CheckReview:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [accept, edit, reject]
+        rule:
+          type: string
+          maxLength: 500
+          description: The new SQL condition, for edit
     ChecksAccepted:
       type: object
       required: [id, version]

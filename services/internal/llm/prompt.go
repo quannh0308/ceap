@@ -15,17 +15,19 @@ const (
 	MaxMaskedLength  = 24
 	MaxSafeDistinct  = 50
 	SchemaToolName   = "propose_schema"
-	schemaSystemText = "You label the columns of one tabular dataset. You see a column profile and at most 20 sample rows. " +
+	schemaSystemText = "You label the columns of one tabular dataset. You see a column profile, at most 20 sample rows and a facts block that CEAP computed. " +
 		"Masked values replace each letter with a or A and each digit with 9. " +
 		"Pick the entity key (one or two columns that name the subject a row is about), the time column that orders events, " +
 		"the columns that hold personal data, and a meaning of at most 60 characters for each column. " +
 		"Give 2 to 4 reasons: why you chose the key, the time column and the personal data, each naming the columns and the evidence. " +
-		"Write the summary and the story in plain words for a person who has never seen the data, as a careful analyst would explain it to a new colleague. " +
+		"Write the summary and the story in plain everyday words for a person who has never seen the data, as a careful analyst would explain it to a new colleague. " +
 		"Work out what one row really is from the key, the repeats and the sample rows: a row is often one line of a larger record, such as one product line on an invoice, not the whole record. " +
-		"In story.about say what one row is, what business or activity the data comes from, who and what it describes, and its time span by month and year and its size; " +
-		"use only numbers that appear in the profile, written with thousands separators, and name how many distinct places a country or city column holds. " +
-		"Keep each point short: at most 35 words. " +
-		"In story.goodFor name concrete jobs the data supports, such as filling in missing values, asking people about their records, or spotting returns; ids and personal data cannot be filled in, so never suggest that. " +
+		"story.rowNoun is that thing as a short everyday phrase, such as product line on an invoice, taxi trip or card payment. " +
+		"story.about has exactly 3 points of at most 35 words: first what one row is; then who, what and where, with the counts from the facts, such as how many countries, customers and products; then the time span by month and year and the size. " +
+		"story.goodFor has 2 or 3 points that tie the data to the apps and action kinds listed in the facts, such as filling in missing descriptions with catalog-fill or asking customers about their orders; ids and personal data cannot be filled in, so never suggest that. " +
+		"Use only numbers that appear in the facts, copied exactly with thousands separators; never compute or round a number. " +
+		"In checks, propose up to 10 SQL rules over this dataset's columns only, each with a plain one-sentence explain: kind expected for rows that look wrong but are normal (such as cancellations with negative quantities), kind rule for a condition every valid row meets. " +
+		"A rule is one boolean condition using columns, literals, comparisons, LIKE, IN, IS NULL and only the functions regexp_like, length, lower, upper, trim, coalesce, abs, substr, cast and round; no subquery, no other table, no write. " +
 		"Answer only by calling the tool " + SchemaToolName + "."
 )
 
@@ -46,6 +48,7 @@ type Column struct {
 type PromptInput struct {
 	Columns []Column
 	Rows    [][]string
+	Facts   any
 }
 
 type Prompt struct {
@@ -79,7 +82,7 @@ func IsSafe(c Column) bool {
 }
 
 func MaskColumns(in PromptInput) PromptInput {
-	out := PromptInput{Columns: make([]Column, len(in.Columns)), Rows: make([][]string, len(in.Rows))}
+	out := PromptInput{Columns: make([]Column, len(in.Columns)), Rows: make([][]string, len(in.Rows)), Facts: in.Facts}
 	for i, row := range in.Rows {
 		out.Rows[i] = slices.Clone(row)
 	}
@@ -152,9 +155,10 @@ func BuildSchemaPrompt(in PromptInput) (Prompt, error) {
 	}
 	masked := MaskColumns(in)
 	body := struct {
+		Facts   any            `json:"facts,omitempty"`
 		Columns []PromptColumn `json:"columns"`
 		Rows    [][]string     `json:"rows"`
-	}{Columns: DescribeColumns(masked.Columns), Rows: masked.Rows}
+	}{Facts: in.Facts, Columns: DescribeColumns(masked.Columns), Rows: masked.Rows}
 	names := make([]string, len(masked.Columns))
 	for i, c := range masked.Columns {
 		names[i] = c.Name

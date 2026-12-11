@@ -142,6 +142,27 @@ func (e CheckDecisionReason) Valid() bool {
 	}
 }
 
+// Defines values for CheckReviewAction.
+const (
+	CheckReviewActionAccept CheckReviewAction = "accept"
+	CheckReviewActionEdit   CheckReviewAction = "edit"
+	CheckReviewActionReject CheckReviewAction = "reject"
+)
+
+// Valid indicates whether the value is a known member of the CheckReviewAction enum.
+func (e CheckReviewAction) Valid() bool {
+	switch e {
+	case CheckReviewActionAccept:
+		return true
+	case CheckReviewActionEdit:
+		return true
+	case CheckReviewActionReject:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectorRunStatus.
 const (
 	ConnectorRunStatusFailed   ConnectorRunStatus = "failed"
@@ -154,6 +175,90 @@ func (e ConnectorRunStatus) Valid() bool {
 	case ConnectorRunStatusFailed:
 		return true
 	case ConnectorRunStatusUploaded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatasetCheckKind.
+const (
+	DatasetCheckKindAnomaly     DatasetCheckKind = "anomaly"
+	DatasetCheckKindExpected    DatasetCheckKind = "expected"
+	DatasetCheckKindFresh       DatasetCheckKind = "fresh"
+	DatasetCheckKindNonNegative DatasetCheckKind = "non_negative"
+	DatasetCheckKindNotEmpty    DatasetCheckKind = "not_empty"
+	DatasetCheckKindPattern     DatasetCheckKind = "pattern"
+	DatasetCheckKindRule        DatasetCheckKind = "rule"
+	DatasetCheckKindUniqueKey   DatasetCheckKind = "unique_key"
+	DatasetCheckKindVolume      DatasetCheckKind = "volume"
+)
+
+// Valid indicates whether the value is a known member of the DatasetCheckKind enum.
+func (e DatasetCheckKind) Valid() bool {
+	switch e {
+	case DatasetCheckKindAnomaly:
+		return true
+	case DatasetCheckKindExpected:
+		return true
+	case DatasetCheckKindFresh:
+		return true
+	case DatasetCheckKindNonNegative:
+		return true
+	case DatasetCheckKindNotEmpty:
+		return true
+	case DatasetCheckKindPattern:
+		return true
+	case DatasetCheckKindRule:
+		return true
+	case DatasetCheckKindUniqueKey:
+		return true
+	case DatasetCheckKindVolume:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatasetCheckSource.
+const (
+	DatasetCheckSourceBuiltIn  DatasetCheckSource = "built_in"
+	DatasetCheckSourceFinding  DatasetCheckSource = "finding"
+	DatasetCheckSourceProposed DatasetCheckSource = "proposed"
+)
+
+// Valid indicates whether the value is a known member of the DatasetCheckSource enum.
+func (e DatasetCheckSource) Valid() bool {
+	switch e {
+	case DatasetCheckSourceBuiltIn:
+		return true
+	case DatasetCheckSourceFinding:
+		return true
+	case DatasetCheckSourceProposed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatasetCheckStatus.
+const (
+	DatasetCheckStatusAccepted DatasetCheckStatus = "accepted"
+	DatasetCheckStatusBuiltIn  DatasetCheckStatus = "built_in"
+	DatasetCheckStatusProposed DatasetCheckStatus = "proposed"
+	DatasetCheckStatusRejected DatasetCheckStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the DatasetCheckStatus enum.
+func (e DatasetCheckStatus) Valid() bool {
+	switch e {
+	case DatasetCheckStatusAccepted:
+		return true
+	case DatasetCheckStatusBuiltIn:
+		return true
+	case DatasetCheckStatusProposed:
+		return true
+	case DatasetCheckStatusRejected:
 		return true
 	default:
 		return false
@@ -207,31 +312,37 @@ func (e DatasetStatus) Valid() bool {
 
 // Defines values for FindingKind.
 const (
-	Anomaly     FindingKind = "anomaly"
-	Fresh       FindingKind = "fresh"
-	NonNegative FindingKind = "non_negative"
-	NotEmpty    FindingKind = "not_empty"
-	Pattern     FindingKind = "pattern"
-	UniqueKey   FindingKind = "unique_key"
-	Volume      FindingKind = "volume"
+	FindingKindAnomaly     FindingKind = "anomaly"
+	FindingKindExpected    FindingKind = "expected"
+	FindingKindFresh       FindingKind = "fresh"
+	FindingKindNonNegative FindingKind = "non_negative"
+	FindingKindNotEmpty    FindingKind = "not_empty"
+	FindingKindPattern     FindingKind = "pattern"
+	FindingKindRule        FindingKind = "rule"
+	FindingKindUniqueKey   FindingKind = "unique_key"
+	FindingKindVolume      FindingKind = "volume"
 )
 
 // Valid indicates whether the value is a known member of the FindingKind enum.
 func (e FindingKind) Valid() bool {
 	switch e {
-	case Anomaly:
+	case FindingKindAnomaly:
 		return true
-	case Fresh:
+	case FindingKindExpected:
 		return true
-	case NonNegative:
+	case FindingKindFresh:
 		return true
-	case NotEmpty:
+	case FindingKindNonNegative:
 		return true
-	case Pattern:
+	case FindingKindNotEmpty:
 		return true
-	case UniqueKey:
+	case FindingKindPattern:
 		return true
-	case Volume:
+	case FindingKindRule:
+		return true
+	case FindingKindUniqueKey:
+		return true
+	case FindingKindVolume:
 		return true
 	default:
 		return false
@@ -240,19 +351,19 @@ func (e FindingKind) Valid() bool {
 
 // Defines values for FindingSource.
 const (
-	BuiltIn  FindingSource = "built_in"
-	Learned  FindingSource = "learned"
-	Proposed FindingSource = "proposed"
+	FindingSourceBuiltIn  FindingSource = "built_in"
+	FindingSourceLearned  FindingSource = "learned"
+	FindingSourceProposed FindingSource = "proposed"
 )
 
 // Valid indicates whether the value is a known member of the FindingSource enum.
 func (e FindingSource) Valid() bool {
 	switch e {
-	case BuiltIn:
+	case FindingSourceBuiltIn:
 		return true
-	case Learned:
+	case FindingSourceLearned:
 		return true
-	case Proposed:
+	case FindingSourceProposed:
 		return true
 	default:
 		return false
@@ -444,16 +555,16 @@ func (e RunStatus) Valid() bool {
 
 // Defines values for RunDecisionDecision.
 const (
-	Approve RunDecisionDecision = "approve"
-	Reject  RunDecisionDecision = "reject"
+	RunDecisionDecisionApprove RunDecisionDecision = "approve"
+	RunDecisionDecisionReject  RunDecisionDecision = "reject"
 )
 
 // Valid indicates whether the value is a known member of the RunDecisionDecision enum.
 func (e RunDecisionDecision) Valid() bool {
 	switch e {
-	case Approve:
+	case RunDecisionDecisionApprove:
 		return true
-	case Reject:
+	case RunDecisionDecisionReject:
 		return true
 	default:
 		return false
@@ -805,6 +916,17 @@ type CheckDecisionDecision string
 // CheckDecisionReason defines model for CheckDecision.Reason.
 type CheckDecisionReason string
 
+// CheckReview defines model for CheckReview.
+type CheckReview struct {
+	Action CheckReviewAction `json:"action"`
+
+	// Rule The new SQL condition, for edit
+	Rule *string `json:"rule,omitempty"`
+}
+
+// CheckReviewAction defines model for CheckReview.Action.
+type CheckReviewAction string
+
 // ChecksAccepted defines model for ChecksAccepted.
 type ChecksAccepted struct {
 	Id      string `json:"id"`
@@ -925,6 +1047,39 @@ type Dataset struct {
 	Status   DatasetStatus `json:"status"`
 	Table    string        `json:"table"`
 	Version  int           `json:"version"`
+}
+
+// DatasetCheck defines model for DatasetCheck.
+type DatasetCheck struct {
+	CheckId string `json:"checkId"`
+	Column  string `json:"column"`
+
+	// Covers The finding a "Mark as expected" check covers
+	Covers  *string          `json:"covers,omitempty"`
+	Explain string           `json:"explain"`
+	Kind    DatasetCheckKind `json:"kind"`
+
+	// Rule The SQL condition; empty for built-in checks and for a finding marked as expected
+	Rule   *string            `json:"rule,omitempty"`
+	Source DatasetCheckSource `json:"source"`
+	Status DatasetCheckStatus `json:"status"`
+}
+
+// DatasetCheckKind defines model for DatasetCheck.Kind.
+type DatasetCheckKind string
+
+// DatasetCheckSource defines model for DatasetCheck.Source.
+type DatasetCheckSource string
+
+// DatasetCheckStatus defines model for DatasetCheck.Status.
+type DatasetCheckStatus string
+
+// DatasetChecks defines model for DatasetChecks.
+type DatasetChecks struct {
+	Accepted []DatasetCheck `json:"accepted"`
+	BuiltIn  []DatasetCheck `json:"builtIn"`
+	Id       string         `json:"id"`
+	Proposed []DatasetCheck `json:"proposed"`
 }
 
 // DatasetFormat defines model for DatasetFormat.
@@ -1752,6 +1907,9 @@ type EnableConnectorJSONRequestBody = ConnectorEnable
 // PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
 type PostDatasetsJSONRequestBody = DatasetRegistration
 
+// ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
+type ReviewDatasetCheckJSONRequestBody = CheckReview
+
 // PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
 type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
 
@@ -1945,6 +2103,30 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
 	GetDataset(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
+	//
+	// Corresponds with GET /datasets/{id}/checks (the `ListDatasetChecks` operationId).
+	ListDatasetChecks(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviewDatasetCheckWithBody Accept, edit or reject a proposed check (approvers group only)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
+	ReviewDatasetCheckWithBody(ctx context.Context, id DatasetId, checkId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviewDatasetCheck Accept, edit or reject a proposed check (approvers group only)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
+	ReviewDatasetCheck(ctx context.Context, id DatasetId, checkId string, body ReviewDatasetCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
+	//
+	// Corresponds with POST /datasets/{id}/findings/{checkId}/expected (the `MarkFindingExpected` operationId).
+	MarkFindingExpected(ctx context.Context, id DatasetId, checkId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDatasetInsights Read what the checks found in the latest version of a dataset, with its summary and roles
 	//
@@ -2411,6 +2593,70 @@ func (c *Client) PostDatasets(ctx context.Context, body PostDatasetsJSONRequestB
 // Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
 func (c *Client) GetDataset(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDatasetRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
+//
+// Corresponds with GET /datasets/{id}/checks (the `ListDatasetChecks` operationId).
+func (c *Client) ListDatasetChecks(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatasetChecksRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviewDatasetCheckWithBody Accept, edit or reject a proposed check (approvers group only)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
+func (c *Client) ReviewDatasetCheckWithBody(ctx context.Context, id DatasetId, checkId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviewDatasetCheckRequestWithBody(c.Server, id, checkId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviewDatasetCheck Accept, edit or reject a proposed check (approvers group only)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
+func (c *Client) ReviewDatasetCheck(ctx context.Context, id DatasetId, checkId string, body ReviewDatasetCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviewDatasetCheckRequest(c.Server, id, checkId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
+//
+// Corresponds with POST /datasets/{id}/findings/{checkId}/expected (the `MarkFindingExpected` operationId).
+func (c *Client) MarkFindingExpected(ctx context.Context, id DatasetId, checkId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkFindingExpectedRequest(c.Server, id, checkId)
 	if err != nil {
 		return nil, err
 	}
@@ -3531,6 +3777,135 @@ func NewGetDatasetRequest(server string, id DatasetId, params *GetDatasetParams)
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListDatasetChecksRequest constructs an http.Request for the ListDatasetChecks method
+func NewListDatasetChecksRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/checks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReviewDatasetCheckRequest calls the generic ReviewDatasetCheck builder with application/json body
+func NewReviewDatasetCheckRequest(server string, id DatasetId, checkId string, body ReviewDatasetCheckJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReviewDatasetCheckRequestWithBody(server, id, checkId, "application/json", bodyReader)
+}
+
+// NewReviewDatasetCheckRequestWithBody constructs an http.Request for the ReviewDatasetCheck method, with any body, and a specified content type
+func NewReviewDatasetCheckRequestWithBody(server string, id DatasetId, checkId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "checkId", checkId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/checks/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMarkFindingExpectedRequest constructs an http.Request for the MarkFindingExpected method
+func NewMarkFindingExpectedRequest(server string, id DatasetId, checkId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "checkId", checkId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/findings/" + pathParam1 + "/expected"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -4908,6 +5283,34 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
 	GetDatasetWithResponse(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*GetDatasetResponse, error)
 
+	// ListDatasetChecksWithResponse List the built-in, proposed and accepted checks of a dataset
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/checks (the `ListDatasetChecks` operationId).
+	ListDatasetChecksWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDatasetChecksResponse, error)
+
+	// ReviewDatasetCheckWithBodyWithResponse Accept, edit or reject a proposed check (approvers group only)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
+	ReviewDatasetCheckWithBodyWithResponse(ctx context.Context, id DatasetId, checkId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewDatasetCheckResponse, error)
+
+	// ReviewDatasetCheckWithResponse Accept, edit or reject a proposed check (approvers group only)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
+	ReviewDatasetCheckWithResponse(ctx context.Context, id DatasetId, checkId string, body ReviewDatasetCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewDatasetCheckResponse, error)
+
+	// MarkFindingExpectedWithResponse Mark a finding as expected for future runs and programs on this dataset (approvers group only)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/findings/{checkId}/expected (the `MarkFindingExpected` operationId).
+	MarkFindingExpectedWithResponse(ctx context.Context, id DatasetId, checkId string, reqEditors ...RequestEditorFn) (*MarkFindingExpectedResponse, error)
+
 	// GetDatasetInsightsWithResponse Read what the checks found in the latest version of a dataset, with its summary and roles
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -5871,6 +6274,227 @@ func (r GetDatasetResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDatasetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDatasetChecksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatasetChecks
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatasetChecksResponse) GetJSON200() *DatasetChecks {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListDatasetChecksResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDatasetChecksResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDatasetChecksResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r ListDatasetChecksResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatasetChecksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatasetChecksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatasetChecksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatasetChecksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReviewDatasetCheckResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatasetCheck
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReviewDatasetCheckResponse) GetJSON200() *DatasetCheck {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReviewDatasetCheckResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReviewDatasetCheckResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReviewDatasetCheckResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReviewDatasetCheckResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r ReviewDatasetCheckResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r ReviewDatasetCheckResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReviewDatasetCheckResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReviewDatasetCheckResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReviewDatasetCheckResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MarkFindingExpectedResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatasetCheck
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MarkFindingExpectedResponse) GetJSON200() *DatasetCheck {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MarkFindingExpectedResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MarkFindingExpectedResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r MarkFindingExpectedResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MarkFindingExpectedResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r MarkFindingExpectedResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r MarkFindingExpectedResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MarkFindingExpectedResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MarkFindingExpectedResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MarkFindingExpectedResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7857,6 +8481,58 @@ func (c *ClientWithResponses) GetDatasetWithResponse(ctx context.Context, id Dat
 	return ParseGetDatasetResponse(rsp)
 }
 
+// ListDatasetChecksWithResponse List the built-in, proposed and accepted checks of a dataset
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/checks (the `ListDatasetChecks` operationId).
+func (c *ClientWithResponses) ListDatasetChecksWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDatasetChecksResponse, error) {
+	rsp, err := c.ListDatasetChecks(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatasetChecksResponse(rsp)
+}
+
+// ReviewDatasetCheckWithBodyWithResponse Accept, edit or reject a proposed check (approvers group only)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
+func (c *ClientWithResponses) ReviewDatasetCheckWithBodyWithResponse(ctx context.Context, id DatasetId, checkId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewDatasetCheckResponse, error) {
+	rsp, err := c.ReviewDatasetCheckWithBody(ctx, id, checkId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviewDatasetCheckResponse(rsp)
+}
+
+// ReviewDatasetCheckWithResponse Accept, edit or reject a proposed check (approvers group only)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
+func (c *ClientWithResponses) ReviewDatasetCheckWithResponse(ctx context.Context, id DatasetId, checkId string, body ReviewDatasetCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewDatasetCheckResponse, error) {
+	rsp, err := c.ReviewDatasetCheck(ctx, id, checkId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviewDatasetCheckResponse(rsp)
+}
+
+// MarkFindingExpectedWithResponse Mark a finding as expected for future runs and programs on this dataset (approvers group only)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/findings/{checkId}/expected (the `MarkFindingExpected` operationId).
+func (c *ClientWithResponses) MarkFindingExpectedWithResponse(ctx context.Context, id DatasetId, checkId string, reqEditors ...RequestEditorFn) (*MarkFindingExpectedResponse, error) {
+	rsp, err := c.MarkFindingExpected(ctx, id, checkId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkFindingExpectedResponse(rsp)
+}
+
 // GetDatasetInsightsWithResponse Read what the checks found in the latest version of a dataset, with its summary and roles
 //
 // Returns a wrapper object for the known response body format(s).
@@ -8882,6 +9558,182 @@ func ParseGetDatasetResponse(rsp *http.Response) (*GetDatasetResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDatasetChecksResponse parses an HTTP response from a ListDatasetChecksWithResponse call
+func ParseListDatasetChecksResponse(rsp *http.Response) (*ListDatasetChecksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatasetChecksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatasetChecks
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReviewDatasetCheckResponse parses an HTTP response from a ReviewDatasetCheckWithResponse call
+func ParseReviewDatasetCheckResponse(rsp *http.Response) (*ReviewDatasetCheckResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReviewDatasetCheckResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatasetCheck
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMarkFindingExpectedResponse parses an HTTP response from a MarkFindingExpectedWithResponse call
+func ParseMarkFindingExpectedResponse(rsp *http.Response) (*MarkFindingExpectedResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MarkFindingExpectedResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatasetCheck
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

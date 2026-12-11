@@ -101,10 +101,17 @@ func convertRoles(s dataset.Schema) gen.DatasetRoles {
 }
 
 func (s *Server) buildFitContext(ctx context.Context, d dataset.Dataset, failing []check.Finding) check.Context {
-	return check.Context{
+	c := check.Context{
 		RowNoun: d.Schema.RowNoun, PIIColumns: d.Schema.PIIColumns, KeyColumns: d.Schema.EntityKey,
 		Templates: s.listInstalledTemplates(ctx), Cancellation: check.FindCancellations(failing),
 	}
+	if checks, err := s.listChecks(ctx, d.ID); err == nil {
+		c.Expected = check.CollectExpected(checks)
+	}
+	if check.HasExpectedColumns(c.Expected) {
+		c.Cancellation = ""
+	}
+	return c
 }
 
 func (s *Server) listInstalledTemplates(ctx context.Context) []string {

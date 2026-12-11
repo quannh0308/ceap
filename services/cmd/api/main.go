@@ -150,6 +150,7 @@ func main() {
 		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine)},
 		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient),
 		Findings:      store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg),
+		CheckStore: store.NewChecks(db, cfg.TableName),
 	}
 	startLambda(awsCfg, cfg, deps)
 }

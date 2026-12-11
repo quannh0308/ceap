@@ -12,6 +12,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 
+	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/llm"
@@ -43,6 +45,18 @@ func newHandler(deps dataset.ProposeDeps) func(context.Context, event) (result, 
 	}
 }
 
+func describeApps(c app.Catalog) []string {
+	var out []string
+	entries := c.Apps()
+	for i := range entries {
+		m := entries[i].Manifest
+		if names := m.TemplateNames(); len(names) > 0 {
+			out = append(out, m.App+": "+m.Summary)
+		}
+	}
+	return out
+}
+
 func main() {
 	ctx := context.Background()
 	cfg, err := config.LoadProposerConfig(os.Getenv)
@@ -54,8 +68,16 @@ func main() {
 		log.Fatalf("start proposer: %v", err)
 	}
 	athenaClient := athena.NewFromConfig(awsCfg)
+	db := dynamodb.NewFromConfig(awsCfg)
+	catalog, err := app.LoadCatalog(apps.Catalog)
+	if err != nil {
+		log.Fatalf("start proposer: %v", err)
+	}
 	deps := dataset.ProposeDeps{
-		Repo:     store.NewDatasets(dynamodb.NewFromConfig(awsCfg), cfg.TableName),
+		Repo:     store.NewDatasets(db, cfg.TableName),
+		Findings: store.NewFindings(db, cfg.TableName),
+		Checks:   store.NewChecks(db, cfg.TableName),
+		Apps:     describeApps(catalog),
 		Profiles: dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Labeler:  llm.NewBedrockLabeler(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),

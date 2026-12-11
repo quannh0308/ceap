@@ -10,6 +10,8 @@ from ceap_jobs.checks.job import (
     MASK,
     Previous,
     build_item,
+    build_proposed,
+    is_safe_rule,
     judge_fresh,
     read_findings,
     read_roles,
@@ -231,3 +233,67 @@ def test_no_example_shows_a_personal_value(
     assert note.failing == sum(1 for _, n in rows if not (n or "").strip())
     item = build_item("d", 1, note, None)
     assert not any(v in item["examples"]["S"] for v in values)
+
+
+def check_item(check_id: str, kind: str, column: str, rule: str, status: str) -> dict[str, Any]:
+    return {
+        "pk": {"S": "CHECK#retail_checks"},
+        "sk": {"S": check_id},
+        "kind": {"S": kind},
+        "column": {"S": column},
+        "rule": {"S": rule},
+        "status": {"S": status},
+        "source": {"S": "proposed"},
+    }
+
+
+def test_run_counts_accepted_proposed_checks_and_skips_the_rest(
+    spark: SparkSession, retail: list[str]
+) -> None:
+    items = {
+        ("DATASET#retail_checks", "VERSION#000001"): RETAIL_ROLES,
+        ("CHECK#retail_checks", "a"): check_item(
+            "a", "expected", "quantity", "quantity < 0", "accepted"
+        ),
+        ("CHECK#retail_checks", "b"): check_item("b", "rule", "price", "price >= 0", "accepted"),
+        ("CHECK#retail_checks", "c"): check_item("c", "rule", "price", "price > 100", "proposed"),
+        ("CHECK#retail_checks", "d"): check_item(
+            "d", "rule", "price", "price > (select 1)", "accepted"
+        ),
+    }
+    db = FakeDb(items)
+    outcomes = run([*retail, "--dataset_version", "1", "--state_table", "t"], db, spark)
+    by_id = {o.check.check_id: o for o in outcomes}
+    counts = direct_counts(spark)
+    assert by_id["a"].failing == counts["non_negative:quantity"]
+    assert by_id["b"].failing == counts["non_negative:price"]
+    assert "c" not in by_id and "d" not in by_id
+    assert db.items[("FINDING#retail_checks#000001", "a")]["source"]["S"] == "proposed"
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        "price > (select max(price) from other)",
+        "price > 1; insert into x values (1)",
+        "price > 1 -- note",
+        "exists (select 1 from other.t)",
+        "price in (select price from t)",
+    ],
+)
+def test_is_safe_rule_refuses_reads_and_writes(rule: str) -> None:
+    assert not is_safe_rule(rule)
+
+
+def test_is_safe_rule_ignores_words_inside_quotes() -> None:
+    assert is_safe_rule("description <> 'select from here'")
+
+
+def test_build_proposed_skips_unknown_columns_and_kinds() -> None:
+    assert (
+        build_proposed(check_item("x", "rule", "nope", "nope > 1", "accepted"), ["price"]) is None
+    )
+    assert (
+        build_proposed(check_item("x", "bad", "price", "price > 1", "accepted"), ["price"]) is None
+    )
+    assert build_proposed({"sk": {"S": "x"}, "kind": {"S": "rule"}}, ["price"]) is None

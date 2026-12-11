@@ -30,13 +30,13 @@ function collectStatements(roleName: string): { Action: string | string[]; Resou
     .flatMap((p) => p.Properties.PolicyDocument.Statement);
 }
 
-test('the proposer Lambda is arm64, 256 MB, 60 seconds, with the model id', () => {
+test('the proposer Lambda is arm64, 256 MB, 120 seconds, with the model id', () => {
   control.hasResourceProperties('AWS::Lambda::Function', {
     FunctionName: 'ceap-test-proposer',
     Runtime: 'provided.al2023',
     Architectures: ['arm64'],
     MemorySize: 256,
-    Timeout: 60,
+    Timeout: 120,
     Environment: {
       Variables: {
         CEAP_STAGE: 'test',
@@ -49,7 +49,7 @@ test('the proposer Lambda is arm64, 256 MB, 60 seconds, with the model id', () =
   });
 });
 
-test('the proposer may invoke one Bedrock model and never write new items', () => {
+test('the proposer may invoke one Bedrock model and write only proposed checks', () => {
   const statements = collectStatements('ceap-test-proposer-eu-west-1');
   const bedrock = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('bedrock:')));
   expect(bedrock).toEqual([expect.objectContaining({ Action: 'bedrock:InvokeModel', Resource: modelArn })]);
@@ -59,7 +59,8 @@ test('the proposer may invoke one Bedrock model and never write new items', () =
   expect(JSON.stringify(athena?.Resource)).toContain('workgroup/ceap-test');
   const actions = statements.flatMap((s) => [s.Action].flat());
   expect(actions).not.toContain('s3:DeleteObject');
-  expect(actions).not.toContain('dynamodb:PutItem');
+  const put = statements.find((s) => [s.Action].flat().includes('dynamodb:PutItem'));
+  expect((put as { Condition?: unknown } | undefined)?.Condition).toEqual({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['CHECK#*'] } });
 });
 
 test('ProposeSchema runs after MarkReady and catches into RecordSchemaFailure', () => {

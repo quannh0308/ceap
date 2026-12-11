@@ -2,6 +2,7 @@ package dataset
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/llm"
 )
 
@@ -26,6 +28,9 @@ type ProposeDeps struct {
 	Sampler  RowSampler
 	Labeler  Labeler
 	Logger   *slog.Logger
+	Findings check.FindingReader
+	Checks   check.Store
+	Apps     []string
 }
 
 func ProposeSchema(ctx context.Context, d ProposeDeps, id string, version int) (Schema, error) {
@@ -92,11 +97,20 @@ func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []Co
 	for i, h := range rules.PII {
 		pii[i] = h.Column
 	}
-	labels, reason := askLabeler(ctx, d, BuildPromptInput(cols, sample, pii))
+	in := BuildPromptInput(cols, sample, pii)
+	facts, err := json.Marshal(BuildFacts(v, cols, pii, d.readFindings(ctx, v), d.Apps))
+	if err != nil {
+		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", v.ID, v.Version, err)
+	}
+	in.Facts = json.RawMessage(facts)
+	labels, reason := askLabeler(ctx, d, in)
 	schema := MergeProposal(rules, labels, reason == "")
 	if reason != "" {
 		schema.Reasons = append(schema.Reasons, reason)
+		return schema, nil
 	}
+	GroundStory(&schema, string(facts))
+	d.saveProposedChecks(ctx, v.ID, cols, labels.Checks)
 	return schema, nil
 }
 

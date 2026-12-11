@@ -51,6 +51,7 @@ class Check:
     kind: str
     column: str
     condition: Column | None = None
+    source: str = "built_in"
 
 
 def quote(name: str) -> Column:

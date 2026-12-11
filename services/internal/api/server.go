@@ -61,6 +61,7 @@ type Deps struct {
 	IsAppApprover   func(context.Context) bool
 	Findings        check.FindingReader
 	Checks          check.Runner
+	CheckStore      check.Store
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

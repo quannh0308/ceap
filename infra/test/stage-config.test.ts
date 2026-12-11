@@ -28,7 +28,7 @@ describe('parseStageConfig', () => {
   test('reads every field', () => {
     const model = 'anthropic.claude-3-5-haiku-20241022-v1:0';
     const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5 });
-    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5 });
+    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, proposerModelId: model, anomalyRowCap: 5 });
   });
 
   test.each([
