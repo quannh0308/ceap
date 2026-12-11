@@ -39,6 +39,8 @@ type Check struct {
 	Source  string
 	Status  string
 	Covers  string
+	Matches *int64
+	Rows    int64
 }
 
 type Store interface {
@@ -88,7 +90,7 @@ func buildProposed(p Proposal, columns []string) (Check, error) {
 		Explain: explain[:min(len(explain), MaxExplain)], Source: SourceProposed, Status: StatusProposed}, nil
 }
 
-func ReviewCheck(c Check, action, rule string, columns []string) (Check, error) {
+func ReviewCheck(c Check, action, rule, explain string, columns []string) (Check, error) {
 	switch action {
 	case "accept":
 		c.Status = StatusAccepted
@@ -99,7 +101,10 @@ func ReviewCheck(c Check, action, rule string, columns []string) (Check, error) 
 		if err := ValidateRule(rule, columns); err != nil {
 			return Check{}, err
 		}
-		c.Rule, c.Status = rule, StatusAccepted
+		if explain = strings.TrimSpace(explain); explain != "" {
+			c.Explain = explain[:min(len(explain), MaxExplain)]
+		}
+		c.Rule, c.Status, c.Matches = rule, StatusAccepted, nil
 	default:
 		return Check{}, fmt.Errorf("%w: action %q", ErrBadCheck, action)
 	}

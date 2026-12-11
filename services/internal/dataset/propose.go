@@ -30,6 +30,7 @@ type ProposeDeps struct {
 	Logger   *slog.Logger
 	Findings check.FindingReader
 	Checks   check.Store
+	Counter  RuleCounter
 	Apps     []string
 }
 
@@ -110,7 +111,7 @@ func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []Co
 		return schema, nil
 	}
 	GroundStory(&schema, string(facts))
-	d.saveProposedChecks(ctx, v.ID, cols, labels.Checks)
+	d.saveProposedChecks(ctx, v, cols, labels.Checks)
 	return schema, nil
 }
 

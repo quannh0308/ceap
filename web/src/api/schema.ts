@@ -988,6 +988,16 @@ export interface components {
             status: "built_in" | "proposed" | "accepted" | "rejected";
             /** @description The finding a "Mark as expected" check covers */
             covers?: string;
+            /**
+             * Format: int64
+             * @description Rows the rule matched when it was proposed (a rule that matches no row or every row is dropped)
+             */
+            matches?: number;
+            /**
+             * Format: int64
+             * @description Rows counted with matches
+             */
+            rows?: number;
         };
         DatasetChecks: {
             id: string;
@@ -1000,6 +1010,8 @@ export interface components {
             action: "accept" | "edit" | "reject";
             /** @description The new SQL condition, for edit */
             rule?: string;
+            /** @description The new plain-words explanation, for edit */
+            explain?: string;
         };
         ChecksAccepted: {
             id: string;

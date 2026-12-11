@@ -4,13 +4,17 @@ import (
 	"context"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/llm"
 )
 
-const maxFactFindings = 5
+const (
+	maxFactFindings = 5
+	maxFactExamples = 6
+)
 
 var (
 	numberPattern = regexp.MustCompile(`\d[\d,]*(?:\.\d+)?`)
@@ -42,9 +46,10 @@ type FactValues struct {
 }
 
 type FactFinding struct {
-	Kind   string `json:"kind"`
-	Column string `json:"column"`
-	Rows   string `json:"rows"`
+	Kind     string   `json:"kind"`
+	Column   string   `json:"column"`
+	Rows     string   `json:"rows"`
+	Examples []string `json:"examples,omitempty"`
 }
 
 func BuildFacts(v Dataset, cols []ColumnProfile, pii []string, findings []check.Finding, apps []string) Facts {
@@ -65,9 +70,24 @@ func BuildFacts(v Dataset, cols []ColumnProfile, pii []string, findings []check.
 	failing := check.SelectFailing(findings)
 	for i := range failing[:min(len(failing), maxFactFindings)] {
 		x := &failing[i]
-		f.Findings = append(f.Findings, FactFinding{Kind: x.Kind, Column: x.Column, Rows: formatThousands(x.Failing)})
+		f.Findings = append(f.Findings, FactFinding{Kind: x.Kind, Column: x.Column, Rows: formatThousands(x.Failing),
+			Examples: readExamples(x, pii)})
 	}
 	return f
+}
+
+func readExamples(f *check.Finding, pii []string) []string {
+	var out []string
+	for _, ex := range f.Examples {
+		for col, value := range ex {
+			if slices.Contains(pii, col) || value == "" || len(out) >= maxFactExamples {
+				continue
+			}
+			out = append(out, col+"="+value)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 func findTimeColumn(v Dataset, cols []ColumnProfile) *ColumnProfile {
@@ -133,7 +153,7 @@ func (d ProposeDeps) readFindings(ctx context.Context, v Dataset) []check.Findin
 	return found
 }
 
-func (d ProposeDeps) saveProposedChecks(ctx context.Context, id string, cols []ColumnProfile, proposed []llm.ProposedCheck) {
+func (d ProposeDeps) saveProposedChecks(ctx context.Context, v Dataset, cols []ColumnProfile, proposed []llm.ProposedCheck) {
 	if d.Checks == nil || len(proposed) == 0 {
 		return
 	}
@@ -146,18 +166,51 @@ func (d ProposeDeps) saveProposedChecks(ctx context.Context, id string, cols []C
 		in[i] = check.Proposal{Kind: p.Kind, Column: p.Column, Rule: p.Rule, Explain: p.Explain}
 	}
 	kept, dropped := check.ValidateProposals(in, names)
-	for _, reason := range dropped {
-		d.Logger.InfoContext(ctx, "proposed check dropped", "dataset", id, "reason", reason)
+	kept, filtered := d.measureChecks(ctx, v, cols, kept)
+	for _, reason := range append(dropped, filtered...) {
+		d.Logger.InfoContext(ctx, "proposed check dropped", "dataset", v.ID, "reason", reason)
 	}
-	existing, err := d.Checks.ListChecks(ctx, id)
+	existing, err := d.Checks.ListChecks(ctx, v.ID)
 	if err != nil {
-		d.Logger.WarnContext(ctx, "list checks", "dataset", id, "error", err)
+		d.Logger.WarnContext(ctx, "list checks", "dataset", v.ID, "error", err)
 		return
 	}
 	fresh := check.MergeProposed(existing, kept)
 	for i := range fresh {
-		if err := d.Checks.PutCheck(ctx, id, fresh[i]); err != nil {
-			d.Logger.WarnContext(ctx, "put proposed check", "dataset", id, "error", err)
+		if err := d.Checks.PutCheck(ctx, v.ID, fresh[i]); err != nil {
+			d.Logger.WarnContext(ctx, "put proposed check", "dataset", v.ID, "error", err)
 		}
 	}
+}
+
+func (d ProposeDeps) measureChecks(ctx context.Context, v Dataset, cols []ColumnProfile, kept []check.Check) (useful []check.Check, dropped []string) {
+	if d.Counter == nil || len(kept) == 0 {
+		return kept, nil
+	}
+	rules := make([]string, len(kept))
+	for i := range kept {
+		rules[i] = kept[i].Rule
+	}
+	rows, matches, err := d.Counter.CountMatches(ctx, v, rules)
+	if err != nil {
+		d.Logger.WarnContext(ctx, "count proposed checks", "dataset", v.ID, "error", err)
+		return nil, []string{"the proposed checks could not be measured"}
+	}
+	return check.FilterUseful(kept, matches, rows, ReadBounds(cols))
+}
+
+func ReadBounds(cols []ColumnProfile) map[string]check.Bounds {
+	out := map[string]check.Bounds{}
+	for i := range cols {
+		c := &cols[i]
+		if c.Min == nil || c.Max == nil {
+			continue
+		}
+		lo, errLo := strconv.ParseFloat(*c.Min, 64)
+		hi, errHi := strconv.ParseFloat(*c.Max, 64)
+		if errLo == nil && errHi == nil {
+			out[c.Name] = check.Bounds{Min: lo, Max: hi}
+		}
+	}
+	return out
 }

@@ -52,7 +52,7 @@ func TestReviewCheck(t *testing.T) {
 		{"delete", "", "", ErrBadCheck},
 	}
 	for _, tt := range tests {
-		got, err := ReviewCheck(c, tt.action, tt.rule, retailColumns)
+		got, err := ReviewCheck(c, tt.action, tt.rule, "", retailColumns)
 		if !errors.Is(err, tt.err) || (err == nil && got.Status != tt.want) {
 			t.Fatalf("%s: %+v %v", tt.action, got, err)
 		}
@@ -121,7 +121,7 @@ func TestProposedRuleTouchingAnotherTableOrWritingIsNeverRunnable(t *testing.T) 
 		if IsRunnable(Check{Rule: rule, Status: StatusAccepted}, retailColumns) {
 			t.Fatalf("runnable %q", rule)
 		}
-		if _, err := ReviewCheck(Check{}, "edit", rule, retailColumns); err == nil {
+		if _, err := ReviewCheck(Check{}, "edit", rule, "", retailColumns); err == nil {
 			t.Fatalf("edit accepted %q", rule)
 		}
 	})

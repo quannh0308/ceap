@@ -80,6 +80,7 @@ func main() {
 		Apps:     describeApps(catalog),
 		Profiles: dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Counter:  dataset.NewAthenaRuleCounter(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Labeler:  llm.NewBedrockLabeler(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
 		Logger:   slog.New(slog.NewJSONHandler(os.Stdout, nil)),
 	}

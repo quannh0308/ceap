@@ -32,6 +32,8 @@ type checkItem struct {
 	Source  string `dynamodbav:"source"`
 	Status  string `dynamodbav:"status"`
 	Covers  string `dynamodbav:"covers,omitempty"`
+	Matches *int64 `dynamodbav:"matches,omitempty"`
+	Rows    int64  `dynamodbav:"rows,omitempty"`
 }
 
 func NewChecks(client CheckAPI, table string) *Checks {
@@ -61,7 +63,8 @@ func (s *Checks) ListChecks(ctx context.Context, datasetID string) ([]check.Chec
 				return nil, fmt.Errorf("decode check of %s: %w", datasetID, err)
 			}
 			out = append(out, check.Check{ID: item.ID, Kind: item.Kind, Column: item.Column, Rule: item.Rule,
-				Explain: item.Explain, Source: item.Source, Status: item.Status, Covers: item.Covers})
+				Explain: item.Explain, Source: item.Source, Status: item.Status, Covers: item.Covers,
+				Matches: item.Matches, Rows: item.Rows})
 		}
 		if len(page.LastEvaluatedKey) == 0 {
 			return out, nil
@@ -72,7 +75,8 @@ func (s *Checks) ListChecks(ctx context.Context, datasetID string) ([]check.Chec
 
 func (s *Checks) PutCheck(ctx context.Context, datasetID string, c check.Check) error {
 	item, err := attributevalue.MarshalMap(checkItem{PK: CheckKey(datasetID), ID: c.ID, Kind: c.Kind, Column: c.Column,
-		Rule: c.Rule, Explain: c.Explain, Source: c.Source, Status: c.Status, Covers: c.Covers})
+		Rule: c.Rule, Explain: c.Explain, Source: c.Source, Status: c.Status, Covers: c.Covers,
+		Matches: c.Matches, Rows: c.Rows})
 	if err != nil {
 		return fmt.Errorf("encode check %s of %s: %w", c.ID, datasetID, err)
 	}

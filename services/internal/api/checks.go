@@ -76,7 +76,11 @@ func (s *Server) ReviewDatasetCheck(ctx context.Context, req gen.ReviewDatasetCh
 	if req.Body.Rule != nil {
 		rule = *req.Body.Rule
 	}
-	reviewed, err := check.ReviewCheck(all[i], string(req.Body.Action), rule, columns)
+	explain := ""
+	if req.Body.Explain != nil {
+		explain = *req.Body.Explain
+	}
+	reviewed, err := check.ReviewCheck(all[i], string(req.Body.Action), rule, explain, columns)
 	if err != nil {
 		return nil, err
 	}
@@ -154,6 +158,9 @@ func convertCheck(c check.Check) gen.DatasetCheck {
 	}
 	if c.Covers != "" {
 		out.Covers = &c.Covers
+	}
+	if c.Matches != nil {
+		out.Matches, out.Rows = c.Matches, &c.Rows
 	}
 	return out
 }
