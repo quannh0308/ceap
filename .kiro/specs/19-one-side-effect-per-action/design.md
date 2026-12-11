@@ -1,0 +1,75 @@
+# Design Document: One side effect per action
+
+## Overview
+
+The executor already stores one result per `actionId`. This milestone
+moves the guarantee to the edge where the side effect happens: the app.
+The executor derives one key per action call and sends it on every retry;
+the appkit records the key before it calls the outside service.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  EX[executor] -->|Idempotency-Key, signed body| APP[app Lambda]
+  EX --> RL[(token bucket<br/>state table)]
+  APP --> KEYS[(app keys table<br/>TTL 24 h)]
+  APP --> OUT[Slack / GitHub]
+```
+
+## Components and Interfaces
+
+### Key
+
+`ceap:<actionId>:<n>`, where `n` grows only when a person re-sends an
+action on purpose; automatic retries keep `n`.
+
+### Appkit flow
+
+```text
+1. conditional put {key, status: in_progress, expiresAt}   -> exists? go 4
+2. call the outside service
+3. put {key, status: done, result}                          -> return result
+4. read item: done -> return stored result; in_progress -> 409 in_progress
+```
+
+A crash between 2 and 3 leaves `in_progress`; after 5 minutes the item is
+stale and the next retry may act once more. That window is the one place
+a duplicate can still happen, and the readout names it.
+
+### Rate limit
+
+One item per bucket in the state table:
+`pk = RATE#<stage>`, `sk = <appId>#<channel>`, fields `tokens`,
+`updatedAt`. Taking a token is one conditional update. When empty, the
+executor puts the action back with a delay of `1 / perSecond` seconds.
+
+## Data Models
+
+| Item | Table | Key | Fields |
+|---|---|---|---|
+| Seen key | `ceap-<stage>-app-<id>-keys` | `key` | status, result, expiresAt (TTL) |
+| Token bucket | state table | `RATE#<stage>`, `<appId>#<channel>` | tokens, updatedAt |
+
+## Correctness Properties
+
+1. For any sequence of retries, timeouts and concurrent calls with one
+   key, the outside service is called at most once while the key item is
+   not stale. (Requirements 2.2, 2.3, 4.1)
+2. For any burst, calls per second never exceed `perSecond + burst`.
+   (Requirement 3.2)
+
+## Error Handling
+
+| Condition | Behaviour |
+|---|---|
+| Key seen, done | 200 with the stored result |
+| Key seen, in progress | 409 `in_progress`, executor retries with backoff |
+| Bucket empty | action delayed, counted as over the rate limit |
+| Keys table unavailable | 503, executor retries; the app never acts without a key record |
+
+## Testing Strategy
+
+- Go unit and `rapid` property tests for the appkit flow and the bucket.
+- CDK assertions: the keys table has TTL and only the app role can use it.
+- Dev smoke against a fake outside endpoint.

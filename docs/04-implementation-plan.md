@@ -2,12 +2,16 @@
 
 **Status:** draft for review, 2026-12-11.
 
-**Summary:** CEAP is built in 18 milestones. Each one is a feature a user
+**Summary:** CEAP is built in 26 milestones. Each one is a feature a user
 can see, with its own Kiro spec in `.kiro/specs/`. Milestones 1-8 build the
 core loop for Auto-fill and Ask and end at Gate A. Milestones 9-13 add
 agents, models, Hold, Fix and Route, and the full GUI. Milestones 14-17 add
 the App Store (`docs/08-app-store.md`). Milestone 18 redesigns the GUI
-for people with no engineering background. Total effort: about 47-62 focused
+for people with no engineering background. Milestones 19-25 make the
+distributed parts safe and add grounded Enrich, one evaluation harness, an
+operations agent and online scoring (`docs/09-reliability-and-ai.md`).
+Milestone 26 proves the scale and availability targets
+(`docs/10-scale-and-availability.md`). Total effort: about 72-96 focused
 days, tests included.
 
 ![Implementation plan](figures/fig5_timeline.png)
@@ -52,6 +56,15 @@ days, tests included.
 | 16 | Apps that bring data | pull a CSV from an HTTPS URL on a schedule into the normal ingest | 2-3 | 15 |
 | 17 | The App Store page | browse, install, configure, enable and uninstall apps in the GUI | 3-4 | 16 |
 | 18 | A GUI people understand | one navigation, a home that answers "is it working?", one page per program, a guided setup flow, Material 3 look | 5-7 | 17 |
+| 19 | One side effect per action | trust that a retried action never asks twice, and that no channel goes over its rate limit | 3-4 | 18 |
+| 20 | Long work off the API path | pull a file of any size; long app calls run from a queue with a dead-letter queue | 2-3 | 19 |
+| 21 | One trace and safe installs | follow one action through every service, test an app against the contract, and have a failed install undo itself | 3-4 | 20 |
+| 22 | Grounded Enrich | fill a gap from reference text with citations (retrieval augmented generation) | 4-5 | 21 |
+| 23 | One evaluation harness | compare models, prompts and fill methods offline, then live against the holdout | 3-4 | 22 |
+| | **Gate C** | grounded Enrich beats exact-match fill on masked accuracy at the same or lower cost per fill | | 23 |
+| 24 | An operations agent | get an explained proposal for every failed run or stuck item, and accept or dismiss it | 4-6 | 21, 23 |
+| 25 | Online scoring for any program | score a record when it arrives, in shadow first, with a drift watch | 3-4 | 23 |
+| 26 | Proven under load | run 10 million rows, hold the API latency target, and see SLO alarms and game day results | 3-4 | 21 |
 
 Milestone 6 owns live runs and approval; milestone 7 adds approvers and
 reject. Milestones 9 and 12 do not wait for Gate B. Linking an existing S3
@@ -70,6 +83,13 @@ Gate A.
   budgets, and measures the result against a holdout.
 - **9-13:** the design holds for new action kinds and faces without new
   core code.
+- **14-18:** others can extend CEAP with apps, and a person with no
+  engineering background can use it.
+- **19-21:** the distributed parts are safe: no repeated side effects, no
+  work bound to a request timeout, one trace across services.
+- **22-25:** AI actions are grounded and measured the same way as models,
+  and an agent helps operators without acting on its own.
+- **26:** the scale and availability targets in doc 10 are measured.
 
 ## 4. Test plan per milestone
 
@@ -93,6 +113,14 @@ Gate A.
 | 16 | connector trigger, lock, schedule | one connector run per dataset at a time | a fixture CSV from a URL reaches READY |
 | 17 | App Store pages, enable routes, MCP tools | | install, enable and uninstall on dev |
 | 18 | M3 design system, app shell, program page, setup flow, data pages | axe checks, Playwright at 1280 and 390 px | the UX review walk on dev |
+| 19 | key derivation, appkit key flow, token bucket | at most one outside call per action under retries and timeouts | two calls with one key to a fake Slack give one message |
+| 20 | worker, routes, DLQ handler | a message delivered twice gives one dataset version | the full UCI file through the connector |
+| 21 | log handler, contract test kit, saga steps | after any failed step nothing is left | one traced live run; install and uninstall |
+| 22 | chunking, retrieval, citation check, cost cap | every citation is a retrieved passage; no PII reaches a prompt | masked accuracy of grounded fills on the UCI fixture |
+| 23 | sets, bootstrap, arm assignment, promotion | holdout share stays within 1 point with a challenger | scorecards for two fill methods (Gate C) |
+| 24 | agent loop with a fake model, limits, proposals | no write tool except propose_change | a seeded failing run gets a proposal |
+| 25 | scorer, reload, split features, drift | online and batch features are equal | one day of shadow scores |
+| 26 | batches, fair share, alarms | each action has at most one result across batch retries | 10 million row run, k6 API test, four game days |
 
 ## 5. Risks
 
@@ -101,5 +129,7 @@ Gate A.
 - **Fast building lowers quality.** The lint rules, the coverage floor and
   the per-milestone review are the guard. If a milestone ends below the bar,
   the next one does not start.
+- **AI features cost per call.** Grounded Enrich and the agent have
+  daily cost caps, and the preview shows their estimate before a run.
 - **AWS cost during development.** Every stack scales to zero, the Budgets
   alarm is in milestone 1, and `make destroy` removes a stage.

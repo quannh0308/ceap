@@ -1,0 +1,106 @@
+# CEAP: reliability, AI actions and model serving
+
+**Status:** draft for review, 2026-12-11. Read doc 02, high-level design,
+and doc 08, App Store, first.
+
+**Summary:** Seven milestones (19-25) after the GUI redesign. Milestones
+19-21 make the distributed parts safe: one side effect per action, long
+work off the API path, and one trace across every service. Milestones
+22-23 add a grounded Enrich action (retrieval augmented generation) and one
+evaluation harness for models, prompts and fill methods. Milestone 24 adds
+an operations agent that proposes fixes for a person to approve. Milestone
+25 serves any champion model online and watches it for drift. Effort:
+about 22-30 focused days, with Gate C after milestone 23.
+
+## 1. What is the problem?
+
+- **Retries can repeat side effects.** The executor stores one result per
+  action, but an app that times out and is retried can post the same Slack
+  message twice. Only `github-route` is idempotent today, through a label.
+- **Long work runs on the API path.** A connector run must finish inside
+  the API Lambda's 29 seconds, so only small files work.
+- **One request crosses many services** (API, executor, app Lambda,
+  Scheduler, Step Functions, Glue) and no trace joins them. The
+  Scheduler-to-connector path was never seen end to end.
+- **Enrich has no real source.** Doc 01 leaves the first Enrich source
+  open, and catalog-fill fills only from exact matching rows.
+- **Evaluation is split.** Models have a promotion gate and backtests;
+  prompts and fill methods have none, and nothing compares them on the
+  same yardsticks.
+- **People triage alone.** Failed runs, disabled connections and stuck
+  installs wait until a person reads them.
+- **Online scoring exists only for fraud.** Other programs score once a
+  day, and no job watches a model's inputs drift.
+
+## 2. What is the solution?
+
+| # | Milestone | What changes |
+|---|---|---|
+| 19 | One side effect per action | every app call carries an idempotency key; apps keep seen keys; each channel has a rate limit |
+| 20 | Long work off the API path | connector runs and other long app calls go through SQS to a worker Lambda with a dead-letter queue; the API answers 202 |
+| 21 | One trace and safe installs | X-Ray tracing and one trace id in every log and app call; contract tests for every app; install runs as a saga with undo steps |
+| 22 | Grounded Enrich | the `rag-enrich` app indexes reference text in S3 Vectors and fills a gap only from retrieved passages, with a citation |
+| 23 | One evaluation harness | models, prompt versions and fill methods are candidates scored on frozen evaluation sets and then on the holdout |
+| | **Gate C** | grounded Enrich beats exact-match fill on masked accuracy at the same or lower cost per fill |
+| 24 | An operations agent | a Bedrock tool-use agent reads attention items through CEAP's MCP tools and files proposals a person approves |
+| 25 | Online scoring for any program | the champion of any program can serve from a Lambda scorer, in shadow first, with a weekly drift check |
+
+The safety model stays the same: budgets, approvals, the control group and
+the audit log apply to every new path. The agent can only propose; a
+person or an approval token decides.
+
+## 3. What are the alternatives?
+
+| Choice | Preferred | Alternative 1 | Alternative 2 |
+|---|---|---|---|
+| Duplicate side effects | idempotency key per action, stored by the app (19) | exactly-once through a transactional outbox in the state table | accept duplicates and document them |
+| Long app calls | SQS and a worker Lambda (20) | Step Functions per run | raise the API timeout (capped at 29 s by API Gateway) |
+| Vector store for Enrich | S3 Vectors, scales to zero (22) | OpenSearch Serverless (hourly minimum cost) | pgvector on Aurora (always on) |
+| Agent runtime | Lambda with Bedrock Converse tool use (24) | Bedrock Agents | an outside agent framework on containers |
+| Online scoring | Lambda scorer for tree models, SageMaker Serverless Inference only for others (25) | always-on SageMaker endpoints | batch only |
+
+Same criteria for each choice: cost when idle, failure modes, effort, and
+how much new infrastructure a reader must learn.
+
+## 4. What are the trade-offs?
+
+- **Idempotency keys need app work.** Every app must keep keys for the
+  retry window. The appkit does it for first-party apps; external apps get
+  the key in the contract and a test kit.
+- **Async runs need a status.** The GUI polls a run status instead of
+  waiting on one call. That is more states to show and to test.
+- **Tracing costs a little.** X-Ray bills per trace; sampling keeps it in
+  cents for a dev stage.
+- **RAG adds a new failure.** A fill can cite a wrong passage. The masked
+  accuracy, the confidence threshold and the holdout are the guard, and
+  every fill keeps its citation for audit.
+- **An agent can be wrong and costly.** It has a daily call and cost
+  budget, read tools plus propose tools only, and an evaluation set of
+  past incidents with expected findings.
+- **Online scoring can drift from batch.** Shadow mode compares the two
+  before the online score is used.
+
+## 5. Plan
+
+| # | Effort (days) | Depends on |
+|---|---|---|
+| 19 | 3-4 | 18 |
+| 20 | 2-3 | 19 |
+| 21 | 3-4 | 20 |
+| 22 | 4-5 | 21 |
+| 23 | 3-4 | 22 |
+| 24 | 4-6 | 21, 23 |
+| 25 | 3-4 | 23 |
+
+Specs are in `.kiro/specs/19-*` to `.kiro/specs/25-*`.
+
+**Risks:** S3 Vectors and Bedrock model choices may change; the specs name
+the role (embedding model, small text model) and pin the model id in
+config. The agent milestone is the most open; it ships behind its own
+enable switch and starts with read-only proposals.
+
+## 6. Open decisions
+
+1. **Reference text for Enrich:** public product descriptions from the UCI
+   data, or an outside public catalog.
+2. **Agent model:** Nova Lite for cost, or a larger model for tool use.

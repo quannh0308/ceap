@@ -107,5 +107,5 @@ we ask at all?
 
 1. **Option A?** Yes or no.
 2. **Rust.** Keep it as a stretch goal for the online fraud scorer, or drop it.
-3. **Enrich source.** Which free outside API to use for the first Enrich
-   example, for example a public geocoder.
+3. **Enrich source.** Milestone 22 makes the first Enrich grounded in
+   reference text (doc 09); which reference text to use is still open.
