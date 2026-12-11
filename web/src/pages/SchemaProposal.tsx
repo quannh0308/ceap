@@ -22,7 +22,7 @@ export function SchemaProposal({ schema }: { schema: Schema }) {
     <section aria-label="Proposal" className="card">
       <h2>Proposed roles</h2>
       <p>{describeSource(schema.source)}</p>
-      <dl className="plain-list">
+      <dl className="kv-list">
         <div><dt>Key</dt><dd>{joinNames(key)}</dd></div>
         <div><dt>Time column</dt><dd>{schema.timeColumn ?? 'none'}</dd></div>
         <div><dt>Personal data</dt><dd>{joinNames(schema.piiColumns)}</dd></div>
