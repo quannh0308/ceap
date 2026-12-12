@@ -38,7 +38,7 @@ then fit and the GUI. Each task is one commit with its tests.
 - [x] 5. Learned scan (`anomaly-watch`)
   - _Requirements: 2.3, 4.4_
 
-- [ ] 6. Checkpoint: make check green
+- [x] 6. Checkpoint: make check green
 
 - [x] 7. Fit and fix
   - [x] 7.1 Fit from the chooser rules; predictability sample
@@ -47,9 +47,9 @@ then fit and the GUI. Each task is one commit with its tests.
   - [x] 7.3 Data health card; disabled-app notes, App Store cost per run
   - _Requirements: 3.1-3.4, 4.3_
 
-- [ ] 8. Final checkpoint
-  - [ ] 8.1 `make check` green, coverage at or above 80%
-  - [ ] 8.2 Deploy; re-ingest check on `online_retail_full` shows the
+- [x] 8. Final checkpoint
+  - [x] 8.1 `make check` green, coverage at or above 80%
+  - [x] 8.2 Deploy; re-ingest check on `online_retail_full` shows the
     findings in Requirement 6.2
   - [x] 8.3 Update docs 02, 03, 05, 06, 07, 08, README and the guide screenshots
   - _Requirements: 6.1, 6.2_
