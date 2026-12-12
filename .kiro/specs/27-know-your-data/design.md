@@ -115,6 +115,12 @@ alone and a rule that fails alone is dropped). A candidate is dropped when
 it matches 0 rows or every row, or when it is a plain range on one column
 (comparisons with numbers joined by `AND`, or `BETWEEN`) that holds at the
 column's profile min and max (`check.FilterUseful`, `check.IsPlainRange`).
+A candidate that matches more than 99.9% or less than 0.01% of the rows only
+restates the column and is dropped too, unless it is an `expected` rule that
+explains a finding: it names the finding's column and matches no more rows
+than the finding has. Each new proposal also re-judges the stored,
+unreviewed proposals by their stored counts and marks the useless ones
+`dropped` (`check.SelectUseless`); dropped checks are not listed.
 The kept check stores `matches` and `rows`; an edit clears `matches`
 because the new rule was not measured. When the count query cannot run,
 no proposed check is stored that time. The dropped rules and reasons are
@@ -160,7 +166,7 @@ proposal costs about $0.011 with Nova Pro against $0.001 with Nova Lite.
 Proposed checks are stored as `CHECK#<dataset>` items with status
 `proposed`; a new proposal never overwrites a reviewed one (same rule, same
 id). `PUT /datasets/{id}/checks/{checkId}` accepts, edits (the rule is
-validated again; the explanation may change too) or rejects; "Mark as expected" stores an accepted
+validated again; the explanation and the kind, `rule` or `expected`, may change too) or rejects; "Mark as expected" stores an accepted
 `expected` check that `covers` the finding. The checks job runs accepted
 rules in its single pass (a `rule` counts rows where the rule is not true,
 an `expected` rule counts rows where it is), refuses a rule with `;`, a

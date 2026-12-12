@@ -153,7 +153,7 @@ func (d ProposeDeps) readFindings(ctx context.Context, v Dataset) []check.Findin
 	return found
 }
 
-func (d ProposeDeps) saveProposedChecks(ctx context.Context, v Dataset, cols []ColumnProfile, proposed []llm.ProposedCheck) {
+func (d ProposeDeps) saveProposedChecks(ctx context.Context, v Dataset, cols []ColumnProfile, findings []check.Finding, proposed []llm.ProposedCheck) {
 	if d.Checks == nil || len(proposed) == 0 {
 		return
 	}
@@ -166,7 +166,7 @@ func (d ProposeDeps) saveProposedChecks(ctx context.Context, v Dataset, cols []C
 		in[i] = check.Proposal{Kind: p.Kind, Column: p.Column, Rule: p.Rule, Explain: p.Explain}
 	}
 	kept, dropped := check.ValidateProposals(in, names)
-	kept, filtered := d.measureChecks(ctx, v, cols, kept)
+	kept, filtered := d.measureChecks(ctx, v, cols, findings, kept)
 	for _, reason := range append(dropped, filtered...) {
 		d.Logger.InfoContext(ctx, "proposed check dropped", "dataset", v.ID, "reason", reason)
 	}
@@ -175,7 +175,7 @@ func (d ProposeDeps) saveProposedChecks(ctx context.Context, v Dataset, cols []C
 		d.Logger.WarnContext(ctx, "list checks", "dataset", v.ID, "error", err)
 		return
 	}
-	fresh := check.MergeProposed(existing, kept)
+	fresh := append(check.MergeProposed(existing, kept), check.SelectUseless(existing, ReadBounds(cols), findings)...)
 	for i := range fresh {
 		if err := d.Checks.PutCheck(ctx, v.ID, fresh[i]); err != nil {
 			d.Logger.WarnContext(ctx, "put proposed check", "dataset", v.ID, "error", err)
@@ -183,7 +183,7 @@ func (d ProposeDeps) saveProposedChecks(ctx context.Context, v Dataset, cols []C
 	}
 }
 
-func (d ProposeDeps) measureChecks(ctx context.Context, v Dataset, cols []ColumnProfile, kept []check.Check) (useful []check.Check, dropped []string) {
+func (d ProposeDeps) measureChecks(ctx context.Context, v Dataset, cols []ColumnProfile, findings []check.Finding, kept []check.Check) (useful []check.Check, dropped []string) {
 	if d.Counter == nil || len(kept) == 0 {
 		return kept, nil
 	}
@@ -196,7 +196,7 @@ func (d ProposeDeps) measureChecks(ctx context.Context, v Dataset, cols []Column
 		d.Logger.WarnContext(ctx, "count proposed checks", "dataset", v.ID, "error", err)
 		return nil, []string{"the proposed checks could not be measured"}
 	}
-	return check.FilterUseful(kept, matches, rows, ReadBounds(cols))
+	return check.FilterUseful(kept, check.Measure{Matches: matches, Rows: rows, Bounds: ReadBounds(cols), Findings: findings})
 }
 
 func ReadBounds(cols []ColumnProfile) map[string]check.Bounds {

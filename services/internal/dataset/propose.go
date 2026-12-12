@@ -99,7 +99,8 @@ func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []Co
 		pii[i] = h.Column
 	}
 	in := BuildPromptInput(cols, sample, pii)
-	facts, err := json.Marshal(BuildFacts(v, cols, pii, d.readFindings(ctx, v), d.Apps))
+	findings := d.readFindings(ctx, v)
+	facts, err := json.Marshal(BuildFacts(v, cols, pii, findings, d.Apps))
 	if err != nil {
 		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", v.ID, v.Version, err)
 	}
@@ -111,7 +112,7 @@ func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []Co
 		return schema, nil
 	}
 	GroundStory(&schema, string(facts))
-	d.saveProposedChecks(ctx, v, cols, labels.Checks)
+	d.saveProposedChecks(ctx, v, cols, findings, labels.Checks)
 	return schema, nil
 }
 
