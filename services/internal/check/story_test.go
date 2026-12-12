@@ -155,3 +155,32 @@ func TestBuildNeedsNeverExceedsThreeAndKeepsCounts(t *testing.T) {
 		}
 	})
 }
+
+func TestPluralTurnsTheHeadNoun(t *testing.T) {
+	tests := map[string]string{"product line on an invoice": "product lines on an invoice", "taxi trip": "taxi trips", "sales": "sales", "card payment of a day": "card payments of a day"}
+	for in, want := range tests {
+		if got := plural(Context{RowNoun: in}); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}
+
+func TestAnExpectedRuleSplitsAFindingIntoExpectedAndTheRest(t *testing.T) {
+	checks := []Check{{ID: "p", Kind: KindExpected, Rule: "quantity < 0 AND invoice LIKE 'C%'", Explain: "Cancellations carry negative quantities.", Status: StatusAccepted}}
+	c := Context{Expected: CollectExpected(checks)}
+	explained := Finding{CheckID: "non_negative:quantity", Kind: "non_negative", Column: "quantity", Source: SourceProposed, Failing: 19494}
+	rest := Finding{CheckID: "non_negative:quantity" + RemainderSuffix, Kind: "non_negative", Column: "quantity", Source: "built_in", Failing: 3456}
+	if fit := FitFinding(explained, c); fit.Kind != "expected" || fit.Reason != "Cancellations carry negative quantities." {
+		t.Fatalf("explained %+v", fit)
+	}
+	if fit := FitFinding(rest, c); fit.Kind != "fix" {
+		t.Fatalf("rest %+v", fit)
+	}
+	if got := DescribeFinding(rest, c); !strings.Contains(got, "3,456") || !strings.Contains(got, "no accepted expected rule explains them") {
+		t.Fatalf("sentence %q", got)
+	}
+	marked := Context{Expected: CollectExpected(append(checks, MarkExpected(rest, "Stock adjustments.")))}
+	if fit := FitFinding(rest, marked); fit.Kind != "expected" {
+		t.Fatalf("marked rest %+v", fit)
+	}
+}

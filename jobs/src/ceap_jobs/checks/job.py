@@ -1,8 +1,10 @@
 import argparse
 import json
+import operator
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import reduce
 from typing import Any, Protocol
 
 from pyspark.sql import DataFrame, SparkSession
@@ -26,6 +28,7 @@ NAMESPACE = "ceap"
 UNSAFE_WORDS = ("select", "insert", "update", "delete", "drop", "create", "alter", "from", "join")
 MAX_EXAMPLES = 5
 MASK = "(personal data)"
+SPLIT_KINDS = ("pattern", "non_negative")
 
 
 @dataclass(frozen=True)
@@ -125,7 +128,28 @@ def build_proposed(item: dict[str, Any], columns: list[str]) -> Check | None:
         return None
     holds = sf.coalesce(sf.expr(rule), sf.lit(False))
     condition = holds if kind == "expected" else ~holds
-    return Check(item["sk"]["S"], kind, column, condition, "proposed")
+    return Check(item["sk"]["S"], kind, column, condition, "proposed", read_names(rule, columns))
+
+
+def read_names(rule: str, columns: list[str]) -> tuple[str, ...]:
+    words = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", re.sub(r"'(?:[^']|'')*'", "", rule))
+    return tuple(c for c in columns if c in words)
+
+
+def split_explained(checks: list[Check]) -> list[Check]:
+    expected = [c for c in checks if c.kind == "expected" and c.condition is not None]
+    out: list[Check] = []
+    used: set[str] = set()
+    for c in checks:
+        covers = [e for e in expected if c.kind in SPLIT_KINDS and c.column in e.names]
+        if not covers or c.condition is None:
+            out.append(c)
+            continue
+        holds = reduce(operator.or_, [e.condition for e in covers if e.condition is not None])
+        out.append(Check(c.check_id, c.kind, c.column, c.condition & holds, "proposed"))
+        out.append(Check(f"{c.check_id}:other", c.kind, c.column, c.condition & ~holds, c.source))
+        used.update(e.check_id for e in covers)
+    return [c for c in out if c.check_id not in used]
 
 
 def read_accepted(db: StateTable, table: str, dataset_id: str, columns: list[str]) -> list[Check]:
@@ -155,7 +179,7 @@ def run_checks(
 ) -> list[Outcome]:
     shapes = find_dominant_shapes(df, find_code_columns(facts, roles))
     rows_hint = int(df.count())
-    checks = plan_checks(facts, roles, rows_hint, shapes) + list(proposed or [])
+    checks = split_explained(plan_checks(facts, roles, rows_hint, shapes) + list(proposed or []))
     flagged = flag_duplicates(df, roles, checks)
     rows, failing, newest = count_failing(flagged, checks, roles)
     outcomes = []

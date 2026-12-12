@@ -52,6 +52,7 @@ class Check:
     column: str
     condition: Column | None = None
     source: str = "built_in"
+    names: tuple[str, ...] = ()
 
 
 def quote(name: str) -> Column:
