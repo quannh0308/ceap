@@ -168,3 +168,35 @@ after deploy, so that I see value before I install anything.
 2. THE dev check SHALL run on `online_retail_full` and SHALL show at least
    the findings: 4,382 empty descriptions, 243,007 rows without a customer,
    negative quantities and prices, and non-product stock codes.
+
+## Status after milestone 27
+
+Checked on dev (`online_retail_full`, version 1) on 2026-12-12.
+
+| Requirement | Status | Where | Reason if not Done |
+|---|---|---|---|
+| 1.1 "What this data is" card | Done | `web/src/pages/DatasetStory.tsx` | |
+| 1.2 Sentence with the schema, full explanation | Done | `services/internal/llm/bedrock.go`, `dataset/propose.go` | |
+| 1.3 One chart per column | Done | `web/src/pages/DatasetCharts.tsx` | |
+| 1.4 Histogram buckets, rows per day | Done | `jobs/src/ceap_jobs/profile/job.py` | |
+| 1.5 "About this data" story | Done | `GET /datasets/{id}/insights` (`story`) | |
+| 1.6 Apache ECharts with fallbacks | Done | `web/src/ui/Chart.tsx` | |
+| 2.1 Built-in checks after every profile | Done | `jobs/src/ceap_jobs/checks/plan.py`, Glue `ceap-<stage>-checks` | |
+| 2.2 Up to 10 proposed checks, reviewed | Done | `PUT /datasets/{id}/checks/{checkId}`, Checks tab | The model still proposes the two cancellation rules apart; a person edits one into the shared `expected` rule |
+| 2.3 Isolation forest scan | Done | `jobs/src/ceap_jobs/anomaly` | |
+| 2.4 Finding count, share, examples, source, change | Done | `GET /datasets/{id}/insights` | |
+| 2.5 Growth over 50% on Home | Done | Home attention items | |
+| 3.1 Fit per finding | Done | `services/internal/check/story.go` | |
+| 3.2 Predictability of empty values | Partly | `jobs/src/ceap_jobs/checks/predict.py` | Measured by exact match on a 5% sample; the model fill is not measured |
+| 3.3 "Fix it with a program" | Done | `web/src/pages/DatasetStory.tsx`, `/programs/new` | |
+| 3.4 "Mark as expected" | Done | `POST /datasets/{id}/findings/{checkId}/expected` | |
+| 4.1 Default install, App Store label | Done | `apps/data-insights`, `apps/anomaly-watch` | |
+| 4.2 `checks` contribution and panels | Done | `services/internal/app` | |
+| 4.3 Disabled default app notes | Done | dataset page | |
+| 4.4 Cost per run, row cap | Done | App Store, `anomalyRowCap` | |
+| 5.1 "Show more" shows the full text | Done | `bugs.md` | |
+| 5.2 Bug sweep, demo and dev | Partly | `web/e2e/demo.sweep.spec.ts` | The sweep runs in demo mode only; on dev only `web/e2e/dev.spec.ts` runs |
+| 5.3 Failing test first, `bugs.md` | Done | `bugs.md` | |
+| 6.1 Coverage 80%, property tests | Done | `make check`: Go 95.6%, Python 95.7%, web 97.2% lines | |
+| 6.2 Findings on `online_retail_full` | Done | dev insights: 4,382 empty descriptions, 243,007 without a customer, 22,950 negative quantities (19,493 cancellations, 3,457 not), 5 negative prices, 7,465 non-product stock codes | |
+
