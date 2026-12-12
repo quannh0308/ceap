@@ -22,6 +22,7 @@ const (
 	StatusProposed = "proposed"
 	StatusAccepted = "accepted"
 	StatusRejected = "rejected"
+	StatusDropped  = "dropped"
 )
 
 var (

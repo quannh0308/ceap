@@ -136,3 +136,17 @@ func TestReadBoundsSkipsTextColumns(t *testing.T) {
 		t.Fatalf("bounds %+v", b)
 	}
 }
+
+func TestProposeSchemaDropsStoredProposalsThatOnlyRestateAColumn(t *testing.T) {
+	rig := newProposeRig(5)
+	near := int64(2999)
+	store := &memoryChecks{list: []check.Check{{ID: "old", Kind: "expected", Rule: "stock_code <> 'X'", Status: check.StatusProposed, Matches: &near, Rows: 3000}}}
+	rig.deps.Checks, rig.deps.Counter = store, &fakeCounter{rows: 3000, matches: []int64{61}}
+	rig.labeler.labels.Checks = []llm.ProposedCheck{{Kind: "expected", Column: "stock_code", Rule: "stock_code LIKE 'C%'", Explain: "Cancellations."}}
+	if _, err := ProposeSchema(context.Background(), rig.deps, "online_retail", 2); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.list) != 3 || store.list[2].ID != "old" || store.list[2].Status != check.StatusDropped {
+		t.Fatalf("stored %+v", store.list)
+	}
+}

@@ -12,23 +12,79 @@ type Bounds struct {
 	Min, Max float64
 }
 
-func FilterUseful(cands []Check, matches []int64, rows int64, bounds map[string]Bounds) (kept []Check, dropped []string) {
+const (
+	NearAllShare  = 0.999
+	NearNoneShare = 0.0001
+)
+
+// Measure holds what the filter judges proposed checks by: each rule's match count, the row count, the column bounds and the findings.
+type Measure struct {
+	Matches  []int64
+	Rows     int64
+	Bounds   map[string]Bounds
+	Findings []Finding
+}
+
+func FilterUseful(cands []Check, m Measure) (kept []Check, dropped []string) {
 	for i := range cands {
 		c := cands[i]
-		switch {
-		case i >= len(matches) || matches[i] < 0:
-			dropped = append(dropped, fmt.Sprintf("%s: the rule did not run on the data", c.Rule))
-		case matches[i] == 0 || matches[i] == rows:
-			dropped = append(dropped, fmt.Sprintf("%s: matches %d of %d rows, so it tells nothing", c.Rule, matches[i], rows))
-		case IsPlainRange(c.Rule, bounds):
-			dropped = append(dropped, fmt.Sprintf("%s: restates the column's min and max", c.Rule))
-		default:
-			n := matches[i]
-			c.Matches, c.Rows = &n, rows
-			kept = append(kept, c)
+		n := int64(-1)
+		if i < len(m.Matches) {
+			n = m.Matches[i]
 		}
+		if reason := judgeUseful(c, n, m); reason != "" {
+			dropped = append(dropped, reason)
+			continue
+		}
+		c.Matches, c.Rows = &n, m.Rows
+		kept = append(kept, c)
 	}
 	return kept, dropped
+}
+
+func SelectUseless(existing []Check, bounds map[string]Bounds, findings []Finding) []Check {
+	var out []Check
+	for i := range existing {
+		c := existing[i]
+		if c.Status != StatusProposed || c.Matches == nil {
+			continue
+		}
+		m := Measure{Rows: c.Rows, Bounds: bounds, Findings: findings}
+		if judgeUseful(c, *c.Matches, m) != "" {
+			c.Status = StatusDropped
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func judgeUseful(c Check, n int64, m Measure) string {
+	switch {
+	case n < 0:
+		return fmt.Sprintf("%s: the rule did not run on the data", c.Rule)
+	case n == 0 || n == m.Rows:
+		return fmt.Sprintf("%s: matches %d of %d rows, so it tells nothing", c.Rule, n, m.Rows)
+	case IsPlainRange(c.Rule, m.Bounds):
+		return fmt.Sprintf("%s: restates the column's min and max", c.Rule)
+	case isExtreme(n, m.Rows) && !ExplainsFinding(c, n, m.Findings):
+		return fmt.Sprintf("%s: matches %d of %d rows, so it only restates the column", c.Rule, n, m.Rows)
+	}
+	return ""
+}
+
+func isExtreme(n, rows int64) bool {
+	share := float64(n) / float64(rows)
+	return share > NearAllShare || share < NearNoneShare
+}
+
+func ExplainsFinding(c Check, matches int64, findings []Finding) bool {
+	if c.Kind != KindExpected {
+		return false
+	}
+	cols := ReadColumns(c.Rule)
+	return slices.ContainsFunc(findings, func(f Finding) bool {
+		return f.Failing >= matches && slices.Contains(cols, f.Column)
+	})
 }
 
 type bound struct {
