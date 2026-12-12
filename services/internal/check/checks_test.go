@@ -52,12 +52,31 @@ func TestReviewCheck(t *testing.T) {
 		{"delete", "", "", ErrBadCheck},
 	}
 	for _, tt := range tests {
-		got, err := ReviewCheck(c, tt.action, tt.rule, "", retailColumns)
+		got, err := ReviewCheck(c, tt.action, Edit{Rule: tt.rule}, retailColumns)
 		if !errors.Is(err, tt.err) || (err == nil && got.Status != tt.want) {
 			t.Fatalf("%s: %+v %v", tt.action, got, err)
 		}
 		if tt.action == "edit" && err == nil && got.Rule != "price >= 0" {
 			t.Fatalf("rule = %q", got.Rule)
+		}
+	}
+}
+
+func TestReviewCheckChangesTheKind(t *testing.T) {
+	c := Check{ID: "p", Kind: KindRule, Column: "quantity", Rule: "quantity >= 0", Explain: "old", Status: StatusProposed}
+	tests := []struct {
+		kind, want string
+		err        error
+	}{
+		{"", KindRule, nil},
+		{KindExpected, KindExpected, nil},
+		{KindRule, KindRule, nil},
+		{"learned", "", ErrBadCheck},
+	}
+	for _, tt := range tests {
+		got, err := ReviewCheck(c, "edit", Edit{Rule: "quantity < 0 AND invoice LIKE 'C%'", Kind: tt.kind}, retailColumns)
+		if !errors.Is(err, tt.err) || (err == nil && (got.Kind != tt.want || got.Explain != "old" || got.Status != StatusAccepted)) {
+			t.Fatalf("%q: %+v %v", tt.kind, got, err)
 		}
 	}
 }
@@ -121,7 +140,7 @@ func TestProposedRuleTouchingAnotherTableOrWritingIsNeverRunnable(t *testing.T) 
 		if IsRunnable(Check{Rule: rule, Status: StatusAccepted}, retailColumns) {
 			t.Fatalf("runnable %q", rule)
 		}
-		if _, err := ReviewCheck(Check{}, "edit", rule, "", retailColumns); err == nil {
+		if _, err := ReviewCheck(Check{}, "edit", Edit{Rule: rule}, retailColumns); err == nil {
 			t.Fatalf("edit accepted %q", rule)
 		}
 	})

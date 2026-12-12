@@ -1713,6 +1713,10 @@ components:
           type: string
           maxLength: 400
           description: The new plain-words explanation, for edit
+        kind:
+          type: string
+          enum: [rule, expected]
+          description: The new kind, for edit; rule counts rows where the condition is not true, expected counts rows where it is
     ChecksAccepted:
       type: object
       required: [id, version]

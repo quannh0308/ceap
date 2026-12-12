@@ -98,3 +98,11 @@ func TestBuildSchemaPromptLimits(t *testing.T) {
 		})
 	}
 }
+
+func TestSchemaPromptAsksForOneSharedExpectedRule(t *testing.T) {
+	for _, want := range []string{"propose ONE expected rule that names both", "quantity < 0 AND invoice LIKE 'C%'"} {
+		if !strings.Contains(schemaSystemText, want) {
+			t.Fatalf("prompt lacks %q", want)
+		}
+	}
+}

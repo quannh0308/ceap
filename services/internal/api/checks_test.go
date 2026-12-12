@@ -72,6 +72,7 @@ func TestReviewDatasetCheck(t *testing.T) {
 		{"reject", `{"action":"reject"}`, true, http.StatusOK, "rejected"},
 		{"edit", `{"action":"edit","rule":"length(stock_code) = 6"}`, true, http.StatusOK, "accepted"},
 		{"bad edit", `{"action":"edit","rule":"stock_code = (select 1)"}`, true, http.StatusBadRequest, ""},
+		{"bad kind", `{"action":"edit","rule":"length(stock_code) = 6","kind":"learned"}`, true, http.StatusBadRequest, ""},
 		{"not an approver", `{"action":"accept"}`, false, http.StatusForbidden, ""},
 	}
 	for _, tt := range tests {
@@ -90,6 +91,11 @@ func TestReviewDatasetCheck(t *testing.T) {
 	_, body := serve(t, checkDeps(edited, true), http.MethodPut, "/datasets/online_retail/checks/proposed:abc", `{"action":"edit","rule":"length(stock_code) = 6","explain":"Codes have six characters."}`)
 	if body["explain"] != "Codes have six characters." || body["matches"] != nil {
 		t.Fatalf("edited %v", body)
+	}
+	rekinded := &fakeCheckStore{list: []check.Check{proposedCheck()}}
+	_, body = serve(t, checkDeps(rekinded, true), http.MethodPut, "/datasets/online_retail/checks/proposed:abc", `{"action":"edit","rule":"length(stock_code) = 6","kind":"expected"}`)
+	if body["kind"] != "expected" || body["status"] != "accepted" {
+		t.Fatalf("kind not changed %v", body)
 	}
 	store := &fakeCheckStore{}
 	if code, _ := serve(t, checkDeps(store, true), http.MethodPut, "/datasets/online_retail/checks/proposed:zzz", `{"action":"accept"}`); code != http.StatusNotFound {

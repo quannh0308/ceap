@@ -163,6 +163,24 @@ func (e CheckReviewAction) Valid() bool {
 	}
 }
 
+// Defines values for CheckReviewKind.
+const (
+	CheckReviewKindExpected CheckReviewKind = "expected"
+	CheckReviewKindRule     CheckReviewKind = "rule"
+)
+
+// Valid indicates whether the value is a known member of the CheckReviewKind enum.
+func (e CheckReviewKind) Valid() bool {
+	switch e {
+	case CheckReviewKindExpected:
+		return true
+	case CheckReviewKindRule:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectorRunStatus.
 const (
 	ConnectorRunStatusFailed   ConnectorRunStatus = "failed"
@@ -923,12 +941,18 @@ type CheckReview struct {
 	// Explain The new plain-words explanation, for edit
 	Explain *string `json:"explain,omitempty"`
 
+	// Kind The new kind, for edit; rule counts rows where the condition is not true, expected counts rows where it is
+	Kind *CheckReviewKind `json:"kind,omitempty"`
+
 	// Rule The new SQL condition, for edit
 	Rule *string `json:"rule,omitempty"`
 }
 
 // CheckReviewAction defines model for CheckReview.Action.
 type CheckReviewAction string
+
+// CheckReviewKind The new kind, for edit; rule counts rows where the condition is not true, expected counts rows where it is
+type CheckReviewKind string
 
 // ChecksAccepted defines model for ChecksAccepted.
 type ChecksAccepted struct {

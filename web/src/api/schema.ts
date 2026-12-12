@@ -1012,6 +1012,11 @@ export interface components {
             rule?: string;
             /** @description The new plain-words explanation, for edit */
             explain?: string;
+            /**
+             * @description The new kind, for edit; rule counts rows where the condition is not true, expected counts rows where it is
+             * @enum {string}
+             */
+            kind?: "rule" | "expected";
         };
         ChecksAccepted: {
             id: string;

@@ -51,13 +51,20 @@ function useReview(id: string) {
 function EditForm({ check, busy, onSave, onCancel }: { check: DatasetCheck; busy: boolean; onSave: (b: Review) => void; onCancel: () => void }) {
   const [rule, setRule] = useState(check.rule ?? '');
   const [explain, setExplain] = useState(check.explain);
+  const [kind, setKind] = useState(check.kind === 'expected' ? 'expected' : 'rule');
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onSave({ action: 'edit', rule, explain });
+    onSave({ action: 'edit', rule, explain, kind: kind as 'rule' | 'expected' });
   };
   return (
     <form className="check-edit" onSubmit={submit} aria-label={`Edit ${check.explain}`}>
       <label className="field">Rule (one SQL condition)<textarea value={rule} maxLength={500} onChange={(e) => setRule(e.target.value)} /></label>
+      <label className="field">Kind
+        <select value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="rule">Rule every row meets</option>
+          <option value="expected">Expected rows (normal, not errors)</option>
+        </select>
+      </label>
       <label className="field">In plain words<textarea value={explain} maxLength={400} onChange={(e) => setExplain(e.target.value)} /></label>
       <div className="chip-row">
         <Button type="submit" icon="check" disabled={busy || rule.trim() === ''}>Save and accept</Button>

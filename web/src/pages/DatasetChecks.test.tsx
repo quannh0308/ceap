@@ -63,8 +63,11 @@ test('editing a check validates the rule on the server', async () => {
   const explain = within(second).getByRole('textbox', { name: 'In plain words' });
   await userEvent.clear(explain);
   await userEvent.type(explain, 'Product codes have five characters or more.');
+  await userEvent.selectOptions(within(second).getByRole('combobox', { name: 'Kind' }), 'expected');
   await userEvent.click(within(second).getByRole('button', { name: 'Save and accept' }));
-  expect(await screen.findByRole('list', { name: 'Accepted checks' })).toHaveTextContent('Product codes have five characters or more.');
+  const accepted = await screen.findByRole('list', { name: 'Accepted checks' });
+  expect(accepted).toHaveTextContent('Product codes have five characters or more.');
+  expect(accepted).toHaveTextContent('Expected rows');
 });
 
 test('a person outside the approvers sees the review actions disabled', async () => {
