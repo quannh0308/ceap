@@ -76,11 +76,11 @@ func TestFilterUsefulKeepsOnlyRulesBetweenNoneAndAll(t *testing.T) {
 func TestReviewCheckEditReplacesTheExplanation(t *testing.T) {
 	m := int64(3)
 	c := Check{Rule: "price > 0", Explain: "old", Matches: &m}
-	got, err := ReviewCheck(c, "edit", "price > 1", "  Prices above one are normal.  ", retailColumns)
+	got, err := ReviewCheck(c, "edit", Edit{Rule: "price > 1", Explain: "  Prices above one are normal.  "}, retailColumns)
 	if err != nil || got.Explain != "Prices above one are normal." || got.Matches != nil {
 		t.Fatalf("got %+v %v", got, err)
 	}
-	got, _ = ReviewCheck(c, "edit", "price > 1", "", retailColumns)
+	got, _ = ReviewCheck(c, "edit", Edit{Rule: "price > 1"}, retailColumns)
 	if got.Explain != "old" {
 		t.Fatalf("explain = %q", got.Explain)
 	}

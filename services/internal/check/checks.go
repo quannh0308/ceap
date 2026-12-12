@@ -90,24 +90,41 @@ func buildProposed(p Proposal, columns []string) (Check, error) {
 		Explain: explain[:min(len(explain), MaxExplain)], Source: SourceProposed, Status: StatusProposed}, nil
 }
 
-func ReviewCheck(c Check, action, rule, explain string, columns []string) (Check, error) {
+// Edit is a person's change to a proposed check; an empty field keeps the old value, except the rule.
+type Edit struct {
+	Rule, Explain, Kind string
+}
+
+func ReviewCheck(c Check, action string, e Edit, columns []string) (Check, error) {
 	switch action {
 	case "accept":
 		c.Status = StatusAccepted
 	case "reject":
 		c.Status = StatusRejected
 	case "edit":
-		rule = strings.TrimSpace(rule)
-		if err := ValidateRule(rule, columns); err != nil {
-			return Check{}, err
-		}
-		if explain = strings.TrimSpace(explain); explain != "" {
-			c.Explain = explain[:min(len(explain), MaxExplain)]
-		}
-		c.Rule, c.Status, c.Matches = rule, StatusAccepted, nil
+		return editCheck(c, e, columns)
 	default:
 		return Check{}, fmt.Errorf("%w: action %q", ErrBadCheck, action)
 	}
+	return c, nil
+}
+
+func editCheck(c Check, e Edit, columns []string) (Check, error) {
+	rule := strings.TrimSpace(e.Rule)
+	if err := ValidateRule(rule, columns); err != nil {
+		return Check{}, err
+	}
+	switch e.Kind {
+	case "":
+	case KindRule, KindExpected:
+		c.Kind = e.Kind
+	default:
+		return Check{}, fmt.Errorf("%w: kind %q", ErrBadCheck, e.Kind)
+	}
+	if explain := strings.TrimSpace(e.Explain); explain != "" {
+		c.Explain = explain[:min(len(explain), MaxExplain)]
+	}
+	c.Rule, c.Status, c.Matches = rule, StatusAccepted, nil
 	return c, nil
 }
 

@@ -53,7 +53,7 @@ export function applyAccepted(insights: Insights, checks: DatasetCheck[]): Insig
 function review(c: DatasetCheck, body: Review): DatasetCheck {
   if (body.action === 'reject') return { ...c, status: 'rejected' };
   if (body.action === 'accept') return { ...c, status: 'accepted' };
-  return { ...c, status: 'accepted', rule: body.rule ?? c.rule, explain: body.explain?.trim() || c.explain, matches: undefined };
+  return { ...c, status: 'accepted', kind: body.kind ?? c.kind, rule: body.rule ?? c.rule, explain: body.explain?.trim() || c.explain, matches: undefined };
 }
 
 function badRule(rule: string | undefined): boolean {

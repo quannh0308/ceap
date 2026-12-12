@@ -72,15 +72,7 @@ func (s *Server) ReviewDatasetCheck(ctx context.Context, req gen.ReviewDatasetCh
 	if err != nil {
 		return nil, err
 	}
-	rule := ""
-	if req.Body.Rule != nil {
-		rule = *req.Body.Rule
-	}
-	explain := ""
-	if req.Body.Explain != nil {
-		explain = *req.Body.Explain
-	}
-	reviewed, err := check.ReviewCheck(all[i], string(req.Body.Action), rule, explain, columns)
+	reviewed, err := check.ReviewCheck(all[i], string(req.Body.Action), readEdit(req.Body), columns)
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +80,20 @@ func (s *Server) ReviewDatasetCheck(ctx context.Context, req gen.ReviewDatasetCh
 		return nil, err
 	}
 	return gen.ReviewDatasetCheck200JSONResponse(convertCheck(reviewed)), nil
+}
+
+func readEdit(b *gen.CheckReview) check.Edit {
+	var e check.Edit
+	if b.Rule != nil {
+		e.Rule = *b.Rule
+	}
+	if b.Explain != nil {
+		e.Explain = *b.Explain
+	}
+	if b.Kind != nil {
+		e.Kind = string(*b.Kind)
+	}
+	return e
 }
 
 func (s *Server) MarkFindingExpected(ctx context.Context, req gen.MarkFindingExpectedRequestObject) (gen.MarkFindingExpectedResponseObject, error) {
