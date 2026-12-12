@@ -171,8 +171,12 @@ validated again; the explanation and the kind, `rule` or `expected`, may change 
 rules in its single pass (a `rule` counts rows where the rule is not true,
 an `expected` rule counts rows where it is), refuses a rule with `;`, a
 comment, a backtick or a read or write keyword outside quotes, and writes
-source `proposed`. An accepted `expected` rule makes every `pattern` and
-`non_negative` finding on a column it names "Expected".
+source `proposed`. An accepted `expected` rule splits every `pattern` and
+`non_negative` finding on a column it names: the rows the rule explains keep
+the finding's id with source `proposed` and are "Expected"; the rest become
+`<checkId>:other` (source `built_in`) and keep their own fit, so for
+example the negative quantities that are not on a C invoice stay a finding.
+The rule itself is then not written as a separate finding.
 
 Cancellations are one named deterministic special case, not a proposed
 check: when a `pattern` finding on an invoice or order column has only

@@ -6,6 +6,7 @@
 | The run page test expected "2 days ago" and failed one day later | Run page (test only) | The demo run's date is fixed, but the test compared it with today's clock | Accept "yesterday" or any "N days ago" | `RunPage.test.tsx` 'a finished real run is titled with its goal' |
 | A personal-data column would show its chart | Dataset Overview, column charts | `MaskProfile` cleared values and top values but not the new charts | Mask the charts too | `ColumnChart` shows "Personal data: values are not shown"; `MaskProfile` clears `Charts` |
 | The proposer's summary sentence never showed on dev | Dataset Overview, "What this data is" | The DynamoDB schema item had no `summary` field, so the sentence was dropped on write | Store `summary`, `about`, `goodFor` and `rowNoun` with the schema | `TestPutSchemaThenGetVersionRoundTrips` |
+| Sentences on dev read "243,007 product line on an invoices" | Dataset Overview, findings and story | `plural` added an "s" at the end of the whole row noun | Pluralize the head noun before "on", "of", "in", "for" or "per" | `TestPluralTurnsTheHeadNoun` |
 
 ## Sweep
 

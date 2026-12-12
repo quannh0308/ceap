@@ -87,11 +87,15 @@ func findExpected(f Finding, c Context) (string, bool) {
 	if reason, ok := c.Expected[f.CheckID]; ok {
 		return reason, true
 	}
-	if f.Kind != "pattern" && f.Kind != "non_negative" && f.Kind != KindExpected {
+	if IsRemainder(f) || (f.Kind != "pattern" && f.Kind != "non_negative" && f.Kind != KindExpected) {
 		return "", false
 	}
 	reason, ok := c.Expected["column:"+f.Column]
 	return reason, ok
+}
+
+func IsRemainder(f Finding) bool {
+	return strings.HasSuffix(f.CheckID, RemainderSuffix)
 }
 
 func fitEmpty(f Finding, c Context) Fit {
@@ -178,9 +182,9 @@ func DescribeFinding(f Finding, c Context) string {
 	case "not_empty":
 		return fmt.Sprintf("%s %s have no %s.", rows, noun, subjectName(f.Column))
 	case "non_negative":
-		return fmt.Sprintf("%s %s have a negative %s.", rows, noun, col)
+		return fmt.Sprintf("%s %s have a negative %s%s.", rows, noun, col, remainderNote(f))
 	case "pattern":
-		return fmt.Sprintf("%s %s have %s shaped unlike the others, such as %s.", rows, noun, withArticle(col), exampleValue(f))
+		return fmt.Sprintf("%s %s have %s shaped unlike the others, such as %s%s.", rows, noun, withArticle(col), exampleValue(f), remainderNote(f))
 	case "unique_key":
 		return fmt.Sprintf("%s %s share their %s with another row.", rows, noun, col)
 	case "volume":
@@ -270,10 +274,24 @@ func (c Context) noun() string {
 	return c.RowNoun
 }
 
+func remainderNote(f Finding) string {
+	if IsRemainder(f) {
+		return ", and no accepted expected rule explains them"
+	}
+	return ""
+}
+
 func plural(c Context) string {
 	noun := c.noun()
-	if strings.HasSuffix(noun, "s") {
+	head, tail := noun, ""
+	for _, sep := range []string{" on ", " of ", " in ", " for ", " per "} {
+		if i := strings.Index(noun, sep); i > 0 {
+			head, tail = noun[:i], noun[i:]
+			break
+		}
+	}
+	if strings.HasSuffix(head, "s") {
 		return noun
 	}
-	return noun + "s"
+	return head + "s" + tail
 }

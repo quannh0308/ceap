@@ -17,7 +17,9 @@ const (
 	MaxExplain     = 400
 
 	KindExpected = "expected"
-	KindRule     = "rule"
+
+	RemainderSuffix = ":other"
+	KindRule        = "rule"
 
 	StatusProposed = "proposed"
 	StatusAccepted = "accepted"

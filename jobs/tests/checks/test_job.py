@@ -14,6 +14,7 @@ from ceap_jobs.checks.job import (
     is_safe_rule,
     judge_fresh,
     read_findings,
+    read_names,
     read_roles,
     run,
     run_checks,
@@ -268,10 +269,38 @@ def test_run_counts_accepted_proposed_checks_and_skips_the_rest(
     outcomes = run([*retail, "--dataset_version", "1", "--state_table", "t"], db, spark)
     by_id = {o.check.check_id: o for o in outcomes}
     counts = direct_counts(spark)
-    assert by_id["a"].failing == counts["non_negative:quantity"]
+    assert "a" not in by_id
+    assert by_id["non_negative:quantity"].failing == counts["non_negative:quantity"]
+    assert by_id["non_negative:quantity"].check.source == "proposed"
+    assert by_id["non_negative:quantity:other"].failing == 0
     assert by_id["b"].failing == counts["non_negative:price"]
     assert "c" not in by_id and "d" not in by_id
-    assert db.items[("FINDING#retail_checks#000001", "a")]["source"]["S"] == "proposed"
+    assert db.items[("FINDING#retail_checks#000001", "b")]["source"]["S"] == "proposed"
+    assert db.items[("FINDING#retail_checks#000001", "non_negative:quantity")]["source"]["S"] == (
+        "proposed"
+    )
+
+
+def test_an_expected_rule_splits_the_findings_it_explains(spark: SparkSession) -> None:
+    rows = [(f"{500000 + n}", 2) for n in range(150)] + [("C1", -1), ("C2", -2), ("3", -4)]
+    df = spark.createDataFrame(rows, "invoice string, quantity int")
+    facts = [ColumnFacts("invoice", "string", 153, 6.0), ColumnFacts("quantity", "int", 4)]
+    item = check_item("e", "expected", "quantity", "quantity < 0 AND invoice LIKE 'C%'", "x")
+    expected = build_proposed(item, ["invoice", "quantity"])
+    assert expected is not None and expected.names == ("invoice", "quantity")
+    outcomes = run_checks(df, facts, Roles(), {}, [expected])
+    by_id = {o.check.check_id: o for o in outcomes}
+    assert "e" not in by_id
+    assert by_id["non_negative:quantity"].failing == 2
+    assert by_id["non_negative:quantity"].check.source == "proposed"
+    assert by_id["non_negative:quantity:other"].failing == 1
+    assert by_id["non_negative:quantity:other"].check.source == "built_in"
+    assert by_id["pattern:invoice"].failing == 2
+    assert by_id["pattern:invoice:other"].failing == 1
+
+
+def test_read_names_ignores_quoted_text() -> None:
+    assert read_names("invoice LIKE 'quantity%'", ["invoice", "quantity"]) == ("invoice",)
 
 
 @pytest.mark.parametrize(
