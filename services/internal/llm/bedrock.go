@@ -139,7 +139,7 @@ func buildToolInputSchema() map[string]any {
 				"type": "object",
 				"properties": map[string]any{
 					"about":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "2 points of at most 35 words each, for a person new to the data: first what one row is, the size and the time span; then who and what it describes and where."},
-					"rowNoun": map[string]any{"type": "string", "description": "The smallest thing one row records, as a short singular noun, such as product line, trip or payment."},
+					"rowNoun": map[string]any{"type": "string", "description": "The smallest thing one row records, as a short singular everyday phrase, such as product line on an invoice, taxi trip or card payment."},
 					"goodFor": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "2 or 3 short points tied to the apps and action kinds in the facts, such as filling in missing descriptions with catalog-fill."},
 				},
 			},

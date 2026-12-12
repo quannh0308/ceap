@@ -192,7 +192,9 @@ func RefreshStory(ctx context.Context, d ProposeDeps, id string, version int) (S
 	if len(fresh.Reasons) > 0 {
 		schema.Reasons = fresh.Reasons
 	}
-	schema.RowNoun = fresh.RowNoun
+	if schema.RowNoun == "" {
+		schema.RowNoun = fresh.RowNoun
+	}
 	if err := d.Repo.PutSchema(ctx, id, version, schema); err != nil {
 		return Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
 	}

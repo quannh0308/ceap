@@ -163,3 +163,17 @@ func TestRefreshStoryKeepsTheConfirmedRoles(t *testing.T) {
 		t.Fatal("expected an error for a missing version")
 	}
 }
+
+func TestRefreshStoryKeepsTheStoredRowNoun(t *testing.T) {
+	rig := newProposeRig(20)
+	stored := Schema{Status: SchemaConfirmed, Source: SourceUser, EntityKey: []string{"invoice"}, RowNoun: "product line on an invoice"}
+	rig.repo.versions[2] = Dataset{ID: "online_retail", Version: 2, Status: StatusReady, Schema: stored}
+	rig.labeler.labels.Story = llm.Story{About: []string{"Each row is one stock item."}, RowNoun: "stock item"}
+	got, err := RefreshStory(context.Background(), rig.deps, "online_retail", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.RowNoun != "product line on an invoice" {
+		t.Fatalf("row noun = %q", got.RowNoun)
+	}
+}
