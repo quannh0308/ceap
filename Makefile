@@ -100,7 +100,7 @@ test-e2e:
 e2e-dev: stage-check
 	@if [ -z "$${CEAP_SMOKE_EMAIL:-}" ] || [ -z "$${CEAP_SMOKE_PASSWORD:-}" ]; then \
 		echo "e2e-dev skipped: set CEAP_SMOKE_EMAIL and CEAP_SMOKE_PASSWORD"; exit 0; fi
-	cd web && CEAP_E2E_URL="$(WEB_URL)" CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" $(RUN) npx playwright test -c playwright.dev.config.ts --reporter=line e2e/dev.sweep.spec.ts
+	cd web && CEAP_E2E_URL="$(WEB_URL)" CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" $(RUN) npx playwright test -c playwright.dev.config.ts --reporter=line
 
 web-screenshots:
 	cd web && CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" CEAP_SCREENSHOTS=1 $(RUN) npx playwright test --reporter=line -g "screenshots"
