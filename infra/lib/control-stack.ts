@@ -15,7 +15,7 @@ import { Construct } from 'constructs';
 import { AppTemplates, buildAppApiStatements, buildAppExecutorStatements } from './app-templates';
 import { LambdaApp } from './app-stack';
 import { AskResources, answerKeyName, listPublicRoutes } from './ask-resources';
-import { buildApiStatements, buildQueryStatements, buildTrainArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
+import { buildApiStatements, buildQueryStatements, buildTrainArn, buildModelArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
 import { NAMESPACE } from './data-stack';
 import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
@@ -29,6 +29,7 @@ import { InstallSaga } from './install-saga';
 import { OpsDashboard } from './ops-dashboard';
 import { WorkQueue, buildQueueSendStatement } from './work-queue';
 import { SloAlarms, buildAlarmReadStatement } from './slo-alarms';
+import { OpsAgent } from './ops-agent';
 import { StageConfig } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
 
@@ -140,6 +141,7 @@ export class ControlStack extends Stack {
   readonly work: WorkQueue;
   readonly slo: SloAlarms;
   readonly install: InstallSaga;
+  readonly agent: OpsAgent;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
@@ -168,6 +170,7 @@ export class ControlStack extends Stack {
     this.api = this.createHttpApi(props, handler);
     this.mcp = this.createMcpFunction(props);
     this.addMcpRoute(this.mcp);
+    this.agent = this.createAgent(props, removalPolicy);
     this.scorer = this.createScorer(props);
     this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
     new FixResources(this, 'Fix', { config, executor: this.executor });
@@ -315,6 +318,21 @@ export class ControlStack extends Stack {
       logGroup,
       environment: this.buildApiEnvironment(props),
     });
+  }
+
+  private createAgent(props: ControlStackProps, removalPolicy: RemovalPolicy): OpsAgent {
+    const statements = [
+      new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config)] }),
+      ...buildQueryStatements({ ...props, table: this.table }),
+    ];
+    const agent = new OpsAgent(this, 'Agent', {
+      config: props.config, key: props.key, table: this.table, bus: this.bus, runMachineArn: this.run.stateMachine.stateMachineArn,
+      code: props.mcpCode, environment: this.buildApiEnvironment(props), statements, removalPolicy,
+    });
+    grantTables(this, 'AgentLake', {
+      config: this.config, tableBucketName: this.tableBucketName, database: NAMESPACE, roleArn: agent.fn.role!.roleArn, permissions: READER_TABLE_PERMISSIONS,
+    });
+    return agent;
   }
 
   private addMcpRoute(handler: lambda.IFunction): void {

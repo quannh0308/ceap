@@ -28,7 +28,11 @@ func runMain(ctx context.Context, args []string, in io.Reader, out, errOut io.Wr
 	}
 	log := obs.NewLogger(errOut)
 	if !*stdio {
-		if err := runLambda(ctx, log); err != nil {
+		start := runLambda
+		if os.Getenv("CEAP_ROLE") == "agent" {
+			start = runAgentLambda
+		}
+		if err := start(ctx, log); err != nil {
 			log.Error("mcp lambda stopped", "error", err)
 			return 1
 		}

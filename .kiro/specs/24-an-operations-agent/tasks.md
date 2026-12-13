@@ -2,13 +2,13 @@
 
 ## Tasks
 
-- [ ] 1. Attention events and the agent queue
+- [x] 1. Attention events and the agent queue
   - _Requirements: 1.1_
 
-- [ ] 2. Agent loop
-  - [ ] 2.1 Converse tool-use loop, tool set, wrapper for tool results
-  - [ ] 2.2 Limits: 20 tool calls, 2 minutes, daily budget
-  - [ ] 2.3 Property tests: no write route but `propose_change`
+- [x] 2. Agent loop
+  - [x] 2.1 Converse tool-use loop, tool set, wrapper for tool results
+  - [x] 2.2 Limits: 20 tool calls, 2 minutes, daily budget
+  - [x] 2.3 Property tests: no write route but `propose_change`
   - _Requirements: 1.2, 1.3, 3.1, 3.2_
 
 - [ ] 3. Checkpoint: make check green

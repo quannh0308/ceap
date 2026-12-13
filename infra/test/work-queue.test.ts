@@ -32,7 +32,7 @@ test('the worker reads one message at a time with two at most in flight', () => 
   template.hasResourceProperties('AWS::Lambda::Function', {
     FunctionName: 'ceap-test-worker-dlq', Environment: { Variables: Match.objectLike({ CEAP_WORKER_MODE: 'dead_letter' }) },
   });
-  template.resourceCountIs('AWS::Lambda::EventSourceMapping', 2);
+  template.resourceCountIs('AWS::Lambda::EventSourceMapping', 3);
   template.hasResourceProperties('AWS::Lambda::EventSourceMapping', { BatchSize: 1, FunctionResponseTypes: ['ReportBatchItemFailures'], ScalingConfig: { MaximumConcurrency: 2 } });
 });
 
