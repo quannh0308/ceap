@@ -1,0 +1,25 @@
+program: customer-value-dormant
+dataset: paysim
+gaps: gaps.sql
+subject: name_orig
+schedule: weekly(MON) 06:00
+actions:
+  - kind: hand_off
+    to: s3
+    format: jsonl
+    suggested: wake_up_offer
+eligibility:
+  cooldown_days: 60
+arbitration:
+  priority: 30
+holdout: 0.1
+success: outcome_query
+outcome:
+  window_days: 30
+  sql: |
+    SELECT name_orig AS subject,
+      CAST(newbalance_dest AS DOUBLE) > CAST(oldbalance_dest AS DOUBLE) AS succeeded,
+      CAST(amount AS DOUBLE) AS value
+    FROM {{dataset}}
+receipts:
+  window_days: 3

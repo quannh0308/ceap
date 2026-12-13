@@ -4,6 +4,7 @@ import (
 	"context"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,34 +12,32 @@ import (
 )
 
 func TestEveryTemplatePassesTheRules(t *testing.T) {
-	dirs, err := fs.ReadDir(apps.Catalog, ".")
+	files, err := fs.Glob(apps.Catalog, "*/*/program.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var names []string
-	for _, d := range dirs {
-		if _, err := fs.Stat(apps.Catalog, path.Join(d.Name(), "template")); err != nil {
-			continue
-		}
-		names = append(names, d.Name())
-		spec, err := fs.ReadFile(catalogTemplates{}, path.Join(d.Name(), "program.yaml"))
+	for _, file := range files {
+		spec, err := fs.ReadFile(apps.Catalog, file)
 		if err != nil {
 			t.Fatal(err)
 		}
 		b, problems := ParseBundle(spec, nil)
-		if len(problems) > 0 || b.Spec.Program != d.Name() {
-			t.Fatalf("%s: program %q, problems %v", d.Name(), b.Spec.Program, problems)
+		if len(problems) > 0 || !strings.HasPrefix(b.Spec.Program, strings.Split(file, "/")[0]) {
+			t.Fatalf("%s: program %q, problems %v", file, b.Spec.Program, problems)
 		}
-		sql, err := fs.ReadFile(catalogTemplates{}, path.Join(d.Name(), b.Spec.Gaps))
+		names = append(names, b.Spec.Program)
+		sql, err := fs.ReadFile(apps.Catalog, path.Join(path.Dir(file), b.Spec.Gaps))
 		if err != nil {
 			t.Fatal(err)
 		}
 		b.GapsSQL = strings.ReplaceAll(string(sql), "{{subject}}", b.Spec.Subject)
 		if problems, _ := ValidateRules(b); len(problems) > 0 {
-			t.Fatalf("%s: problems %v", d.Name(), problems)
+			t.Fatalf("%s: problems %v", file, problems)
 		}
 	}
-	if strings.Join(names, ",") != "catalog-fill,catalog-fill-grounded,customer-value,data-fix,fraud-check,review-request" {
+	slices.Sort(names)
+	if strings.Join(names, ",") != "catalog-fill,catalog-fill-grounded,customer-value,customer-value-dormant,customer-value-reward,data-fix,fraud-check,review-request" {
 		t.Fatalf("templates = %v", names)
 	}
 }

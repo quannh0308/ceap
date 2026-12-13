@@ -2,5 +2,5 @@ package apps
 
 import "embed"
 
-//go:embed */app.yaml */template/program.yaml */template/*.sql */template/templates/*
+//go:embed */app.yaml */template/program.yaml */template/*.sql */template/templates/* customer-value/reward/* customer-value/dormant/*
 var Catalog embed.FS
