@@ -7,3 +7,10 @@ provides:
   templates:
     - name: catalog-fill
       dir: template
+      requires:
+        - id: description
+          what: product description
+          why: The catalog-fill program fills and checks descriptions, so it needs the column even when some rows are empty.
+          anyOf: [description, title]
+          column: description
+          type: string

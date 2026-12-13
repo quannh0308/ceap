@@ -377,6 +377,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/needs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect */
+        get: operations["listDataNeeds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/needs/{needId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                needId: components["parameters"]["NeedId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Accept or reject a need the language model proposed (approvers group only) */
+        put: operations["reviewDataNeed"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/needs/{needId}/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                needId: components["parameters"]["NeedId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the data owner for a need, or set the status of the request (approvers group only) */
+        post: operations["requestDataNeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/checks/{checkId}": {
         parameters: {
             query?: never;
@@ -1285,6 +1344,73 @@ export interface components {
             proposed: components["schemas"]["DatasetCheck"][];
             accepted: components["schemas"]["DatasetCheck"][];
         };
+        DataNeeds: {
+            id: string;
+            version: number;
+            needs: components["schemas"]["DataNeed"][];
+        };
+        DataNeed: {
+            /** @example template:review-request:contact */
+            needId: string;
+            /**
+             * @description template when an app template requires it, measured when a role column is often empty, proposed when the language model suggested it
+             * @enum {string}
+             */
+            source: "template" | "measured" | "proposed";
+            /** @description What is missing */
+            what: string;
+            /** @description Why it matters */
+            why: string;
+            /** @description Templates and action kinds that become possible */
+            unlocks: string[];
+            reach: components["schemas"]["NeedReach"];
+            effect: components["schemas"]["NeedEffect"];
+            suggested?: components["schemas"]["NeedSuggestion"];
+            /** @enum {string} */
+            status: "open" | "proposed" | "rejected" | "delivered";
+            request?: components["schemas"]["NeedRequest"];
+            /** @description The request in plain words, ready to copy or send */
+            requestText?: string;
+        };
+        NeedReach: {
+            /**
+             * Format: int64
+             * @description Rows the need affects
+             */
+            rows: number;
+        };
+        NeedEffect: {
+            measured: boolean;
+            /**
+             * Format: int64
+             * @description Rows no program can act on
+             */
+            rows?: number;
+            /** @description The effect in plain words */
+            text?: string;
+        };
+        NeedSuggestion: {
+            column: string;
+            type: string;
+            personal: boolean;
+        };
+        NeedRequest: {
+            /** @enum {string} */
+            channel: "copy";
+            /** @enum {string} */
+            status: "open" | "accepted" | "delivered" | "declined";
+            /** Format: date-time */
+            sentAt: string;
+            updatedBy?: string;
+        };
+        NeedReview: {
+            /** @enum {string} */
+            action: "accept" | "reject";
+        };
+        NeedRequestInput: {
+            /** @enum {string} */
+            status?: "open" | "accepted" | "declined";
+        };
         CheckReview: {
             /** @enum {string} */
             action: "accept" | "edit" | "reject";
@@ -2062,6 +2188,7 @@ export interface components {
         };
     };
     parameters: {
+        NeedId: string;
         DatasetId: string;
     };
     requestBodies: never;
@@ -2708,6 +2835,96 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    listDataNeeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The data needs, measured first, then most rows reached */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataNeeds"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    reviewDataNeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                needId: components["parameters"]["NeedId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NeedReview"];
+            };
+        };
+        responses: {
+            /** @description The need after the review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataNeed"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    requestDataNeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                needId: components["parameters"]["NeedId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NeedRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The need with its request and the request text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataNeed"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
         };

@@ -15,6 +15,7 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/quannh0308/ceap/services/internal/check"
+	"github.com/quannh0308/ceap/services/internal/need"
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
@@ -68,8 +69,9 @@ type CheckKind struct {
 }
 
 type Template struct {
-	Name string `yaml:"name"`
-	Dir  string `yaml:"dir"`
+	Name     string             `yaml:"name"`
+	Dir      string             `yaml:"dir"`
+	Requires []need.Requirement `yaml:"requires,omitempty"`
 }
 
 type Channel struct {
@@ -301,7 +303,28 @@ func checkTemplates(c *checker, templates []Template, files fs.FS) {
 			continue
 		}
 		c.require(readTemplate(files, t.Dir) == nil, at+".dir", "must hold a valid program.yaml and its gaps SQL")
+		checkRequires(c, at, t.Requires)
 	}
+}
+
+func checkRequires(c *checker, at string, requires []need.Requirement) {
+	for j, r := range requires {
+		rat := fmt.Sprintf("%s.requires[%d]", at, j)
+		c.require(idPattern.MatchString(r.ID), rat+".id", "must match "+idPattern.String())
+		c.require(r.What != "" && r.Why != "", rat, "needs what and why in plain words")
+		c.require(len(r.AnyOf) > 0, rat+".anyOf", "needs at least one column name part")
+		c.require(r.Column != "" && r.Type != "", rat, "needs a suggested column and type")
+	}
+}
+
+func (m *Manifest) ListRequirements() []need.Unlocker {
+	var out []need.Unlocker
+	for _, t := range m.Provides.Templates {
+		if len(t.Requires) > 0 {
+			out = append(out, need.Unlocker{Name: t.Name, Requires: t.Requires})
+		}
+	}
+	return out
 }
 
 func readTemplate(files fs.FS, dir string) error {

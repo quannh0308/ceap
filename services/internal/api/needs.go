@@ -1,0 +1,181 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/need"
+)
+
+var ErrNeedsStoreMissing = errors.New("this stage keeps no data needs")
+
+type NeedStore interface {
+	ListNeeds(ctx context.Context, datasetID string) ([]need.Need, []need.Request, error)
+	PutNeed(ctx context.Context, datasetID string, n need.Need) error
+	PutRequest(ctx context.Context, datasetID string, r need.Request) error
+}
+
+func (s *Server) ListDataNeeds(ctx context.Context, req gen.ListDataNeedsRequestObject) (gen.ListDataNeedsResponseObject, error) {
+	d, needs, err := s.findNeeds(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	out := gen.DataNeeds{Id: d.ID, Version: d.Version, Needs: make([]gen.DataNeed, 0, len(needs))}
+	for i := range needs {
+		out.Needs = append(out.Needs, convertNeed(needs[i], d.ID))
+	}
+	return gen.ListDataNeeds200JSONResponse(out), nil
+}
+
+func (s *Server) ReviewDataNeed(ctx context.Context, req gen.ReviewDataNeedRequestObject) (gen.ReviewDataNeedResponseObject, error) {
+	if req.Body == nil {
+		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
+	}
+	person, d, n, err := s.findNeedForWrite(ctx, req.Id, req.NeedId)
+	if err != nil {
+		return nil, err
+	}
+	reviewed, err := need.ReviewNeed(n, string(req.Body.Action))
+	if err != nil {
+		return nil, err
+	}
+	if err := s.deps.Needs.PutNeed(ctx, d.ID, reviewed); err != nil {
+		return nil, err
+	}
+	if err := s.writeNeedAudit(ctx, person, "need."+reviewed.Status, d.ID+"/"+n.ID); err != nil {
+		return nil, err
+	}
+	return gen.ReviewDataNeed200JSONResponse(convertNeed(reviewed, d.ID)), nil
+}
+
+func (s *Server) RequestDataNeed(ctx context.Context, req gen.RequestDataNeedRequestObject) (gen.RequestDataNeedResponseObject, error) {
+	person, d, n, err := s.findNeedForWrite(ctx, req.Id, req.NeedId)
+	if err != nil {
+		return nil, err
+	}
+	status := ""
+	if req.Body != nil && req.Body.Status != nil {
+		status = string(*req.Body.Status)
+	}
+	r, err := need.SetRequest(n, status, person, s.deps.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.deps.Needs.PutRequest(ctx, d.ID, r); err != nil {
+		return nil, err
+	}
+	if err := s.writeNeedAudit(ctx, person, "need.request."+r.Status, d.ID+"/"+n.ID); err != nil {
+		return nil, err
+	}
+	n.Request = &r
+	return gen.RequestDataNeed200JSONResponse(convertNeed(n, d.ID)), nil
+}
+
+func (s *Server) findNeedForWrite(ctx context.Context, id, needID string) (string, dataset.Dataset, need.Need, error) {
+	person, err := s.checkAppApprover(ctx)
+	if err != nil {
+		return "", dataset.Dataset{}, need.Need{}, err
+	}
+	if s.deps.Needs == nil {
+		return "", dataset.Dataset{}, need.Need{}, ErrNeedsStoreMissing
+	}
+	d, needs, err := s.findNeeds(ctx, id)
+	if err != nil {
+		return "", dataset.Dataset{}, need.Need{}, err
+	}
+	i := slices.IndexFunc(needs, func(n need.Need) bool { return n.ID == needID })
+	if i < 0 {
+		return "", dataset.Dataset{}, need.Need{}, fmt.Errorf("find need %s of %s: %w", needID, id, need.ErrNeedNotFound)
+	}
+	return person, d, needs[i], nil
+}
+
+func (s *Server) writeNeedAudit(ctx context.Context, person, action, target string) error {
+	if s.deps.Audit == nil {
+		return nil
+	}
+	return s.writeAudit(ctx, person, action, target)
+}
+
+func (s *Server) findNeeds(ctx context.Context, id string) (dataset.Dataset, []need.Need, error) {
+	d, err := dataset.ReadDataset(ctx, s.deps.Datasets, id)
+	if err != nil {
+		return dataset.Dataset{}, nil, err
+	}
+	in := need.Input{Rows: d.RowCount, Unlocks: s.listUnlockers()}
+	if s.deps.Profiles != nil {
+		cols, err := s.deps.Profiles.ReadProfile(ctx, d.ID, d.Version)
+		if err != nil {
+			return dataset.Dataset{}, nil, err
+		}
+		for i := range cols {
+			in.Columns = append(in.Columns, need.Column{Name: cols[i].Name, Empty: cols[i].NullCount})
+		}
+	}
+	if s.deps.Needs != nil {
+		if in.Stored, in.Requests, err = s.deps.Needs.ListNeeds(ctx, d.ID); err != nil {
+			return dataset.Dataset{}, nil, err
+		}
+	}
+	return d, need.FindNeeds(in), nil
+}
+
+func (s *Server) listUnlockers() []need.Unlocker {
+	var out []need.Unlocker
+	entries := s.deps.Apps.Apps()
+	for i := range entries {
+		out = append(out, entries[i].Manifest.ListRequirements()...)
+	}
+	return append(out, need.ActionKinds...)
+}
+
+func convertNeed(n need.Need, datasetID string) gen.DataNeed {
+	out := gen.DataNeed{NeedId: n.ID, Source: gen.DataNeedSource(n.Source), What: n.What, Why: n.Why,
+		Unlocks: append([]string{}, n.Unlocks...), Reach: gen.NeedReach{Rows: n.Rows}, Status: gen.DataNeedStatus(n.Status),
+		Effect: gen.NeedEffect{Measured: n.Effect.Measured}}
+	if n.Effect.Text != "" {
+		out.Effect.Text = &n.Effect.Text
+	}
+	if n.Effect.Measured {
+		out.Effect.Rows = &n.Effect.Rows
+	}
+	if sg := n.Suggested; sg != nil {
+		out.Suggested = &gen.NeedSuggestion{Column: sg.Column, Type: sg.Type, Personal: sg.Personal}
+	}
+	if r := n.Request; r != nil {
+		out.Request = &gen.NeedRequest{Channel: gen.NeedRequestChannel(r.Channel), Status: gen.NeedRequestStatus(r.Status), SentAt: r.SentAt}
+		if r.UpdatedBy != "" {
+			out.Request.UpdatedBy = &r.UpdatedBy
+		}
+	}
+	if n.Status != need.StatusDelivered {
+		text := need.BuildRequestText(n, datasetID, "/datasets/"+datasetID)
+		out.RequestText = &text
+	}
+	return out
+}
+
+func mapNeedError(err error, body gen.Error) (int, gen.Error, bool) {
+	switch {
+	case errors.Is(err, need.ErrBadNeedReview), errors.Is(err, need.ErrBadRequest):
+		body.Code = "invalid_request"
+		return http.StatusBadRequest, body, true
+	case errors.Is(err, need.ErrNeedNotFound):
+		body.Code = "not_found"
+		return http.StatusNotFound, body, true
+	}
+	return 0, body, false
+}
+
+func (s *Server) describeTopNeed(ctx context.Context, id string) []string {
+	_, needs, err := s.findNeeds(ctx, id)
+	if err != nil || len(needs) == 0 || needs[0].Status == need.StatusDelivered {
+		return nil
+	}
+	return []string{need.DescribeTop(needs[0])}
+}

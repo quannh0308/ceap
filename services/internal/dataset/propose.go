@@ -12,6 +12,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/llm"
+	"github.com/quannh0308/ceap/services/internal/need"
 )
 
 type RowSampler interface {
@@ -32,6 +33,12 @@ type ProposeDeps struct {
 	Checks   check.Store
 	Counter  RuleCounter
 	Apps     []string
+	Needs    NeedSaver
+}
+
+type NeedSaver interface {
+	ListNeeds(ctx context.Context, datasetID string) ([]need.Need, []need.Request, error)
+	PutNeed(ctx context.Context, datasetID string, n need.Need) error
 }
 
 func ProposeSchema(ctx context.Context, d ProposeDeps, id string, version int) (Schema, error) {
@@ -115,6 +122,7 @@ func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []Co
 	GroundStory(&schema, string(facts))
 	schema.GoodFor = check.MatchUses(schema.GoodFor, uses)
 	d.saveProposedChecks(ctx, v, cols, findings, labels.Checks)
+	d.saveProposedNeeds(ctx, v.ID, cols, labels.Needs)
 	return schema, nil
 }
 
@@ -210,4 +218,29 @@ func RefreshStory(ctx context.Context, d ProposeDeps, id string, version int) (S
 		return Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
 	}
 	return schema, nil
+}
+
+func (d ProposeDeps) saveProposedNeeds(ctx context.Context, id string, cols []ColumnProfile, proposed []llm.ProposedNeed) {
+	if d.Needs == nil || len(proposed) == 0 {
+		return
+	}
+	existing, _, err := d.Needs.ListNeeds(ctx, id)
+	if err != nil {
+		d.Logger.WarnContext(ctx, "list needs", "dataset", id, "error", err)
+		return
+	}
+	in := make([]need.Proposal, len(proposed))
+	for i, p := range proposed {
+		in[i] = need.Proposal{What: p.What, Why: p.Why, Column: p.Column, Type: p.Type}
+	}
+	columns := make([]need.Column, len(cols))
+	for i := range cols {
+		columns[i] = need.Column{Name: cols[i].Name}
+	}
+	fresh := need.ProposeNeeds(in, columns, existing)
+	for i := range fresh {
+		if err := d.Needs.PutNeed(ctx, id, fresh[i]); err != nil {
+			d.Logger.WarnContext(ctx, "put proposed need", "dataset", id, "error", err)
+		}
+	}
 }

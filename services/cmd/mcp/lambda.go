@@ -79,6 +79,7 @@ func buildRunDeps(awsCfg aws.Config, cfg config.Config, catalog app.Catalog) api
 		Profiles:        dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:         dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Programs:        store.NewPrograms(db, cfg.TableName),
+		Needs:           store.NewNeeds(db, cfg.TableName),
 		Templates:       catalog.TemplateFS(),
 		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
 		DatasetVersions: datasets,

@@ -10,6 +10,7 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/need"
 )
 
 const templateSpec = "program: sample\ndataset: d\ngaps: gaps.sql\nsubject: id\nactions:\n  - kind: ask\n    who: owner\n    channel: webhook\n"
@@ -294,5 +295,21 @@ func TestEveryDefaultConfigValueIsAPermittedModel(t *testing.T) {
 				t.Errorf("app %s config %s=%s is not in its bedrock permission", e.Manifest.App, key, v)
 			}
 		}
+	}
+}
+
+func TestValidateManifestRequiresRules(t *testing.T) {
+	m := buildManifest()
+	m.Provides.Templates[0].Requires = []need.Requirement{{ID: "X"}}
+	got := ValidateManifest(&m, buildFiles())
+	if len(got) != 4 {
+		t.Fatalf("problems = %v", got)
+	}
+	m.Provides.Templates[0].Requires = []need.Requirement{{ID: "contact", What: "w", Why: "y", AnyOf: []string{"email"}, Column: "c", Type: "string"}}
+	if got := ValidateManifest(&m, buildFiles()); len(got) != 0 {
+		t.Fatalf("problems = %v", got)
+	}
+	if u := m.ListRequirements(); len(u) != 1 || u[0].Requires[0].ID != "contact" {
+		t.Errorf("ListRequirements = %v", u)
 	}
 }

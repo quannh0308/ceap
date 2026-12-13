@@ -7,3 +7,10 @@ provides:
   templates:
     - name: fraud-check
       dir: template
+      requires:
+        - id: amount
+          what: payment amount
+          why: A hold is only worth it when the amount at risk is larger than the cost of the hold.
+          anyOf: [amount]
+          column: amount
+          type: number

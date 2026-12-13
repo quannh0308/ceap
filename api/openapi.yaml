@@ -526,6 +526,89 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/needs:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: listDataNeeds
+      x-mcp-tool: list_data_needs
+      x-mcp-access: read
+      summary: List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
+      responses:
+        "200":
+          description: The data needs, measured first, then most rows reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataNeeds"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/needs/{needId}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/NeedId"
+    put:
+      operationId: reviewDataNeed
+      summary: Accept or reject a need the language model proposed (approvers group only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NeedReview"
+      responses:
+        "200":
+          description: The need after the review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataNeed"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/needs/{needId}/request:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/NeedId"
+    post:
+      operationId: requestDataNeed
+      summary: Ask the data owner for a need, or set the status of the request (approvers group only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NeedRequestInput"
+      responses:
+        "200":
+          description: The need with its request and the request text
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataNeed"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
   /datasets/{id}/checks/{checkId}:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -1284,6 +1367,11 @@ paths:
           $ref: "#/components/responses/Conflict"
 components:
   parameters:
+    NeedId:
+      name: needId
+      in: path
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 200 }
     DatasetId:
       name: id
       in: path
@@ -2139,6 +2227,81 @@ components:
         accepted:
           type: array
           items: { $ref: "#/components/schemas/DatasetCheck" }
+    DataNeeds:
+      type: object
+      required: [id, version, needs]
+      properties:
+        id: { type: string }
+        version: { type: integer }
+        needs:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataNeed"
+    DataNeed:
+      type: object
+      required: [needId, source, what, why, unlocks, reach, effect, status]
+      properties:
+        needId: { type: string, example: "template:review-request:contact" }
+        source:
+          type: string
+          enum: [template, measured, proposed]
+          description: template when an app template requires it, measured when a role column is often empty, proposed when the language model suggested it
+        what: { type: string, description: What is missing, in plain words }
+        why: { type: string, description: Why it matters, in plain words }
+        unlocks:
+          type: array
+          description: Templates and action kinds that become possible
+          items: { type: string }
+        reach:
+          $ref: "#/components/schemas/NeedReach"
+        effect:
+          $ref: "#/components/schemas/NeedEffect"
+        suggested:
+          $ref: "#/components/schemas/NeedSuggestion"
+        status:
+          type: string
+          enum: [open, proposed, rejected, delivered]
+        request:
+          $ref: "#/components/schemas/NeedRequest"
+        requestText:
+          type: string
+          description: The request in plain words, ready to copy or send
+    NeedReach:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: integer, format: int64, description: Rows the need affects }
+    NeedEffect:
+      type: object
+      required: [measured]
+      properties:
+        measured: { type: boolean }
+        rows: { type: integer, format: int64, description: Rows no program can act on, when measured }
+        text: { type: string, description: The effect in plain words }
+    NeedSuggestion:
+      type: object
+      required: [column, type, personal]
+      properties:
+        column: { type: string }
+        type: { type: string }
+        personal: { type: boolean }
+    NeedRequest:
+      type: object
+      required: [channel, status, sentAt]
+      properties:
+        channel: { type: string, enum: [copy] }
+        status: { type: string, enum: [open, accepted, delivered, declined] }
+        sentAt: { type: string, format: date-time }
+        updatedBy: { type: string }
+    NeedReview:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [accept, reject] }
+    NeedRequestInput:
+      type: object
+      properties:
+        status: { type: string, enum: [open, accepted, declined] }
     CheckReview:
       type: object
       required: [action]

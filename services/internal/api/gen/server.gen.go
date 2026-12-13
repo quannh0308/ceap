@@ -304,6 +304,51 @@ func (e ConnectorRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for DataNeedSource.
+const (
+	DataNeedSourceMeasured DataNeedSource = "measured"
+	DataNeedSourceProposed DataNeedSource = "proposed"
+	DataNeedSourceTemplate DataNeedSource = "template"
+)
+
+// Valid indicates whether the value is a known member of the DataNeedSource enum.
+func (e DataNeedSource) Valid() bool {
+	switch e {
+	case DataNeedSourceMeasured:
+		return true
+	case DataNeedSourceProposed:
+		return true
+	case DataNeedSourceTemplate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DataNeedStatus.
+const (
+	DataNeedStatusDelivered DataNeedStatus = "delivered"
+	DataNeedStatusOpen      DataNeedStatus = "open"
+	DataNeedStatusProposed  DataNeedStatus = "proposed"
+	DataNeedStatusRejected  DataNeedStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the DataNeedStatus enum.
+func (e DataNeedStatus) Valid() bool {
+	switch e {
+	case DataNeedStatusDelivered:
+		return true
+	case DataNeedStatusOpen:
+		return true
+	case DataNeedStatusProposed:
+		return true
+	case DataNeedStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatasetCheckKind.
 const (
 	DatasetCheckKindAnomaly     DatasetCheckKind = "anomaly"
@@ -547,6 +592,84 @@ func (e ModelVersionStatus) Valid() bool {
 	case ModelVersionStatusRejected:
 		return true
 	case ModelVersionStatusRetired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NeedRequestChannel.
+const (
+	Copy NeedRequestChannel = "copy"
+)
+
+// Valid indicates whether the value is a known member of the NeedRequestChannel enum.
+func (e NeedRequestChannel) Valid() bool {
+	switch e {
+	case Copy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NeedRequestStatus.
+const (
+	NeedRequestStatusAccepted  NeedRequestStatus = "accepted"
+	NeedRequestStatusDeclined  NeedRequestStatus = "declined"
+	NeedRequestStatusDelivered NeedRequestStatus = "delivered"
+	NeedRequestStatusOpen      NeedRequestStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the NeedRequestStatus enum.
+func (e NeedRequestStatus) Valid() bool {
+	switch e {
+	case NeedRequestStatusAccepted:
+		return true
+	case NeedRequestStatusDeclined:
+		return true
+	case NeedRequestStatusDelivered:
+		return true
+	case NeedRequestStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NeedRequestInputStatus.
+const (
+	NeedRequestInputStatusAccepted NeedRequestInputStatus = "accepted"
+	NeedRequestInputStatusDeclined NeedRequestInputStatus = "declined"
+	NeedRequestInputStatusOpen     NeedRequestInputStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the NeedRequestInputStatus enum.
+func (e NeedRequestInputStatus) Valid() bool {
+	switch e {
+	case NeedRequestInputStatusAccepted:
+		return true
+	case NeedRequestInputStatusDeclined:
+		return true
+	case NeedRequestInputStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NeedReviewAction.
+const (
+	NeedReviewActionAccept NeedReviewAction = "accept"
+	NeedReviewActionReject NeedReviewAction = "reject"
+)
+
+// Valid indicates whether the value is a known member of the NeedReviewAction enum.
+func (e NeedReviewAction) Valid() bool {
+	switch e {
+	case NeedReviewActionAccept:
+		return true
+	case NeedReviewActionReject:
 		return true
 	default:
 		return false
@@ -1346,6 +1469,46 @@ type ContactSource struct {
 	Key string `json:"key"`
 }
 
+// DataNeed defines model for DataNeed.
+type DataNeed struct {
+	Effect NeedEffect `json:"effect"`
+
+	// NeedId Example: template:review-request:contact
+	NeedId  string       `json:"needId"`
+	Reach   NeedReach    `json:"reach"`
+	Request *NeedRequest `json:"request,omitempty"`
+
+	// RequestText The request in plain words, ready to copy or send
+	RequestText *string `json:"requestText,omitempty"`
+
+	// Source template when an app template requires it, measured when a role column is often empty, proposed when the language model suggested it
+	Source    DataNeedSource  `json:"source"`
+	Status    DataNeedStatus  `json:"status"`
+	Suggested *NeedSuggestion `json:"suggested,omitempty"`
+
+	// Unlocks Templates and action kinds that become possible
+	Unlocks []string `json:"unlocks"`
+
+	// What What is missing
+	What string `json:"what"`
+
+	// Why Why it matters
+	Why string `json:"why"`
+}
+
+// DataNeedSource template when an app template requires it, measured when a role column is often empty, proposed when the language model suggested it
+type DataNeedSource string
+
+// DataNeedStatus defines model for DataNeed.Status.
+type DataNeedStatus string
+
+// DataNeeds defines model for DataNeeds.
+type DataNeeds struct {
+	Id      string     `json:"id"`
+	Needs   []DataNeed `json:"needs"`
+	Version int        `json:"version"`
+}
+
 // DataStory The "About this data" story; numbers in needs come from the findings, never from the language model
 type DataStory struct {
 	// About What one row is, who and what it describes, the time span and size
@@ -1767,6 +1930,60 @@ type ModelVersion struct {
 
 // ModelVersionStatus defines model for ModelVersion.Status.
 type ModelVersionStatus string
+
+// NeedEffect defines model for NeedEffect.
+type NeedEffect struct {
+	Measured bool `json:"measured"`
+
+	// Rows Rows no program can act on
+	Rows *int64 `json:"rows,omitempty"`
+
+	// Text The effect in plain words
+	Text *string `json:"text,omitempty"`
+}
+
+// NeedReach defines model for NeedReach.
+type NeedReach struct {
+	// Rows Rows the need affects
+	Rows int64 `json:"rows"`
+}
+
+// NeedRequest defines model for NeedRequest.
+type NeedRequest struct {
+	Channel   NeedRequestChannel `json:"channel"`
+	SentAt    time.Time          `json:"sentAt"`
+	Status    NeedRequestStatus  `json:"status"`
+	UpdatedBy *string            `json:"updatedBy,omitempty"`
+}
+
+// NeedRequestChannel defines model for NeedRequest.Channel.
+type NeedRequestChannel string
+
+// NeedRequestStatus defines model for NeedRequest.Status.
+type NeedRequestStatus string
+
+// NeedRequestInput defines model for NeedRequestInput.
+type NeedRequestInput struct {
+	Status *NeedRequestInputStatus `json:"status,omitempty"`
+}
+
+// NeedRequestInputStatus defines model for NeedRequestInput.Status.
+type NeedRequestInputStatus string
+
+// NeedReview defines model for NeedReview.
+type NeedReview struct {
+	Action NeedReviewAction `json:"action"`
+}
+
+// NeedReviewAction defines model for NeedReview.Action.
+type NeedReviewAction string
+
+// NeedSuggestion defines model for NeedSuggestion.
+type NeedSuggestion struct {
+	Column   string `json:"column"`
+	Personal bool   `json:"personal"`
+	Type     string `json:"type"`
+}
 
 // OnlineScore defines model for OnlineScore.
 type OnlineScore struct {
@@ -2313,6 +2530,9 @@ type TrainingStarted struct {
 // DatasetId defines model for DatasetId.
 type DatasetId = string
 
+// NeedId defines model for NeedId.
+type NeedId = string
+
 // BadGateway defines model for BadGateway.
 type BadGateway = Error
 
@@ -2403,6 +2623,12 @@ type PostDatasetsJSONRequestBody = DatasetRegistration
 
 // ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
 type ReviewDatasetCheckJSONRequestBody = CheckReview
+
+// ReviewDataNeedJSONRequestBody defines body for ReviewDataNeed for application/json ContentType.
+type ReviewDataNeedJSONRequestBody = NeedReview
+
+// RequestDataNeedJSONRequestBody defines body for RequestDataNeed for application/json ContentType.
+type RequestDataNeedJSONRequestBody = NeedRequestInput
 
 // PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
 type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
@@ -2508,6 +2734,15 @@ type ServerInterface interface {
 	// RunDatasetChecks Run the checks again on the latest ready version
 	// (POST /datasets/{id}/insights/run)
 	RunDatasetChecks(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// ListDataNeeds List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
+	// (GET /datasets/{id}/needs)
+	ListDataNeeds(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// ReviewDataNeed Accept or reject a need the language model proposed (approvers group only)
+	// (PUT /datasets/{id}/needs/{needId})
+	ReviewDataNeed(w http.ResponseWriter, r *http.Request, id DatasetId, needId NeedId)
+	// RequestDataNeed Ask the data owner for a need, or set the status of the request (approvers group only)
+	// (POST /datasets/{id}/needs/{needId}/request)
+	RequestDataNeed(w http.ResponseWriter, r *http.Request, id DatasetId, needId NeedId)
 	// GetDatasetProfile Read the column profile of the latest ready version
 	// (GET /datasets/{id}/profile)
 	GetDatasetProfile(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -3145,6 +3380,102 @@ func (siw *ServerInterfaceWrapper) RunDatasetChecks(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RunDatasetChecks(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDataNeeds operation middleware
+func (siw *ServerInterfaceWrapper) ListDataNeeds(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDataNeeds(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewDataNeed operation middleware
+func (siw *ServerInterfaceWrapper) ReviewDataNeed(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "needId" -------------
+	var needId NeedId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "needId", r.PathValue("needId"), &needId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "needId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewDataNeed(w, r, id, needId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestDataNeed operation middleware
+func (siw *ServerInterfaceWrapper) RequestDataNeed(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "needId" -------------
+	var needId NeedId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "needId", r.PathValue("needId"), &needId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "needId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestDataNeed(w, r, id, needId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4168,6 +4499,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/insights", wrapper.GetDatasetInsights)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/insights/run", wrapper.RunDatasetChecks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/checks", wrapper.ListDatasetChecks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/needs", wrapper.ListDataNeeds)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/needs/{needId}", wrapper.ReviewDataNeed)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/needs/{needId}/request", wrapper.RequestDataNeed)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/checks/{checkId}", wrapper.ReviewDatasetCheck)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/findings/{checkId}/expected", wrapper.MarkFindingExpected)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/datasets/{id}/schema", wrapper.PatchDatasetSchema)
@@ -5545,6 +5879,272 @@ func (response RunDatasetChecks409JSONResponse) VisitRunDatasetChecksResponse(w 
 type RunDatasetChecks502JSONResponse struct{ BadGatewayJSONResponse }
 
 func (response RunDatasetChecks502JSONResponse) VisitRunDatasetChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDataNeedsRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type ListDataNeedsResponseObject interface {
+	VisitListDataNeedsResponse(w http.ResponseWriter) error
+}
+
+type ListDataNeeds200JSONResponse DataNeeds
+
+func (response ListDataNeeds200JSONResponse) VisitListDataNeedsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDataNeeds400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListDataNeeds400JSONResponse) VisitListDataNeedsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDataNeeds401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListDataNeeds401JSONResponse) VisitListDataNeedsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDataNeeds404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListDataNeeds404JSONResponse) VisitListDataNeedsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDataNeeds502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response ListDataNeeds502JSONResponse) VisitListDataNeedsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDataNeedRequestObject struct {
+	Id     DatasetId `json:"id"`
+	NeedId NeedId    `json:"needId"`
+	Body   *ReviewDataNeedJSONRequestBody
+}
+
+type ReviewDataNeedResponseObject interface {
+	VisitReviewDataNeedResponse(w http.ResponseWriter) error
+}
+
+type ReviewDataNeed200JSONResponse DataNeed
+
+func (response ReviewDataNeed200JSONResponse) VisitReviewDataNeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDataNeed400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ReviewDataNeed400JSONResponse) VisitReviewDataNeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDataNeed401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReviewDataNeed401JSONResponse) VisitReviewDataNeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDataNeed403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ReviewDataNeed403JSONResponse) VisitReviewDataNeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDataNeed404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ReviewDataNeed404JSONResponse) VisitReviewDataNeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewDataNeed502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response ReviewDataNeed502JSONResponse) VisitReviewDataNeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestDataNeedRequestObject struct {
+	Id     DatasetId `json:"id"`
+	NeedId NeedId    `json:"needId"`
+	Body   *RequestDataNeedJSONRequestBody
+}
+
+type RequestDataNeedResponseObject interface {
+	VisitRequestDataNeedResponse(w http.ResponseWriter) error
+}
+
+type RequestDataNeed200JSONResponse DataNeed
+
+func (response RequestDataNeed200JSONResponse) VisitRequestDataNeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestDataNeed400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RequestDataNeed400JSONResponse) VisitRequestDataNeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestDataNeed401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RequestDataNeed401JSONResponse) VisitRequestDataNeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestDataNeed403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RequestDataNeed403JSONResponse) VisitRequestDataNeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestDataNeed404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RequestDataNeed404JSONResponse) VisitRequestDataNeedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestDataNeed502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response RequestDataNeed502JSONResponse) VisitRequestDataNeedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
@@ -7670,6 +8270,15 @@ type StrictServerInterface interface {
 	// RunDatasetChecks Run the checks again on the latest ready version
 	// (POST /datasets/{id}/insights/run)
 	RunDatasetChecks(ctx context.Context, request RunDatasetChecksRequestObject) (RunDatasetChecksResponseObject, error)
+	// ListDataNeeds List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
+	// (GET /datasets/{id}/needs)
+	ListDataNeeds(ctx context.Context, request ListDataNeedsRequestObject) (ListDataNeedsResponseObject, error)
+	// ReviewDataNeed Accept or reject a need the language model proposed (approvers group only)
+	// (PUT /datasets/{id}/needs/{needId})
+	ReviewDataNeed(ctx context.Context, request ReviewDataNeedRequestObject) (ReviewDataNeedResponseObject, error)
+	// RequestDataNeed Ask the data owner for a need, or set the status of the request (approvers group only)
+	// (POST /datasets/{id}/needs/{needId}/request)
+	RequestDataNeed(ctx context.Context, request RequestDataNeedRequestObject) (RequestDataNeedResponseObject, error)
 	// GetDatasetProfile Read the column profile of the latest ready version
 	// (GET /datasets/{id}/profile)
 	GetDatasetProfile(ctx context.Context, request GetDatasetProfileRequestObject) (GetDatasetProfileResponseObject, error)
@@ -8375,6 +8984,100 @@ func (sh *strictHandler) RunDatasetChecks(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RunDatasetChecksResponseObject); ok {
 		if err := validResponse.VisitRunDatasetChecksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDataNeeds operation middleware
+func (sh *strictHandler) ListDataNeeds(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request ListDataNeedsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDataNeeds(ctx, request.(ListDataNeedsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDataNeeds")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDataNeedsResponseObject); ok {
+		if err := validResponse.VisitListDataNeedsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewDataNeed operation middleware
+func (sh *strictHandler) ReviewDataNeed(w http.ResponseWriter, r *http.Request, id DatasetId, needId NeedId) {
+	var request ReviewDataNeedRequestObject
+
+	request.Id = id
+	request.NeedId = needId
+
+	var body ReviewDataNeedJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewDataNeed(ctx, request.(ReviewDataNeedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewDataNeed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewDataNeedResponseObject); ok {
+		if err := validResponse.VisitReviewDataNeedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestDataNeed operation middleware
+func (sh *strictHandler) RequestDataNeed(w http.ResponseWriter, r *http.Request, id DatasetId, needId NeedId) {
+	var request RequestDataNeedRequestObject
+
+	request.Id = id
+	request.NeedId = needId
+
+	var body RequestDataNeedJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestDataNeed(ctx, request.(RequestDataNeedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestDataNeed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestDataNeedResponseObject); ok {
+		if err := validResponse.VisitRequestDataNeedResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

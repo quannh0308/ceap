@@ -166,6 +166,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "list_data_needs",
+		Operation:   "ListDataNeeds",
+		Description: "List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListDataNeeds(ctx, gen.ListDataNeedsRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListDataNeedsResponse)
+		},
+	},
+	{
 		Name:        "list_findings",
 		Operation:   "GetDatasetInsights",
 		Description: "Read what the checks found in the latest version of a dataset, with its summary and roles",

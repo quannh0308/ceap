@@ -25,6 +25,7 @@ var fixtureCalls = map[string]map[string]any{
 	"list_apps":         {},
 	"explain_app":       {"id": "review-request"},
 	"list_findings":     {"id": "olist_orders"},
+	"list_data_needs":   {"id": "olist_orders"},
 	"list_candidates":   {"id": "review-request"},
 	"explain_candidate": {"id": "review-request", "query": map[string]any{"candidate": "response-propensity@1"}},
 }
@@ -73,7 +74,7 @@ func TestClientListsTheReadToolsAndCallsEach(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if want := []string{"draft_program", "explain_action", "explain_app", "explain_candidate", "explain_dataset", "get_readout", "list_apps", "list_candidates", "list_findings", "list_gaps", "preview_actions"}; !slices.Equal(names, want) {
+	if want := []string{"draft_program", "explain_action", "explain_app", "explain_candidate", "explain_dataset", "get_readout", "list_apps", "list_candidates", "list_data_needs", "list_findings", "list_gaps", "preview_actions"}; !slices.Equal(names, want) {
 		t.Fatalf("tools = %v", names)
 	}
 	results := callEachTool(t, cs)

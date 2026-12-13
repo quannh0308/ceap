@@ -28,6 +28,7 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 	if err != nil {
 		return nil, err
 	}
+	story.Needs = append(story.Needs, s.describeTopNeed(ctx, d.ID)...)
 	out := gen.DatasetInsights{
 		Id: d.ID, Version: d.Version, Summary: summarizeDataset(d), Roles: convertRoles(d.Schema), Story: story,
 		ChecksRun: len(all), Findings: convertFindings(failing, c),

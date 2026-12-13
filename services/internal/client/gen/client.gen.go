@@ -301,6 +301,51 @@ func (e ConnectorRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for DataNeedSource.
+const (
+	DataNeedSourceMeasured DataNeedSource = "measured"
+	DataNeedSourceProposed DataNeedSource = "proposed"
+	DataNeedSourceTemplate DataNeedSource = "template"
+)
+
+// Valid indicates whether the value is a known member of the DataNeedSource enum.
+func (e DataNeedSource) Valid() bool {
+	switch e {
+	case DataNeedSourceMeasured:
+		return true
+	case DataNeedSourceProposed:
+		return true
+	case DataNeedSourceTemplate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DataNeedStatus.
+const (
+	DataNeedStatusDelivered DataNeedStatus = "delivered"
+	DataNeedStatusOpen      DataNeedStatus = "open"
+	DataNeedStatusProposed  DataNeedStatus = "proposed"
+	DataNeedStatusRejected  DataNeedStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the DataNeedStatus enum.
+func (e DataNeedStatus) Valid() bool {
+	switch e {
+	case DataNeedStatusDelivered:
+		return true
+	case DataNeedStatusOpen:
+		return true
+	case DataNeedStatusProposed:
+		return true
+	case DataNeedStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatasetCheckKind.
 const (
 	DatasetCheckKindAnomaly     DatasetCheckKind = "anomaly"
@@ -544,6 +589,84 @@ func (e ModelVersionStatus) Valid() bool {
 	case ModelVersionStatusRejected:
 		return true
 	case ModelVersionStatusRetired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NeedRequestChannel.
+const (
+	Copy NeedRequestChannel = "copy"
+)
+
+// Valid indicates whether the value is a known member of the NeedRequestChannel enum.
+func (e NeedRequestChannel) Valid() bool {
+	switch e {
+	case Copy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NeedRequestStatus.
+const (
+	NeedRequestStatusAccepted  NeedRequestStatus = "accepted"
+	NeedRequestStatusDeclined  NeedRequestStatus = "declined"
+	NeedRequestStatusDelivered NeedRequestStatus = "delivered"
+	NeedRequestStatusOpen      NeedRequestStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the NeedRequestStatus enum.
+func (e NeedRequestStatus) Valid() bool {
+	switch e {
+	case NeedRequestStatusAccepted:
+		return true
+	case NeedRequestStatusDeclined:
+		return true
+	case NeedRequestStatusDelivered:
+		return true
+	case NeedRequestStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NeedRequestInputStatus.
+const (
+	NeedRequestInputStatusAccepted NeedRequestInputStatus = "accepted"
+	NeedRequestInputStatusDeclined NeedRequestInputStatus = "declined"
+	NeedRequestInputStatusOpen     NeedRequestInputStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the NeedRequestInputStatus enum.
+func (e NeedRequestInputStatus) Valid() bool {
+	switch e {
+	case NeedRequestInputStatusAccepted:
+		return true
+	case NeedRequestInputStatusDeclined:
+		return true
+	case NeedRequestInputStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NeedReviewAction.
+const (
+	NeedReviewActionAccept NeedReviewAction = "accept"
+	NeedReviewActionReject NeedReviewAction = "reject"
+)
+
+// Valid indicates whether the value is a known member of the NeedReviewAction enum.
+func (e NeedReviewAction) Valid() bool {
+	switch e {
+	case NeedReviewActionAccept:
+		return true
+	case NeedReviewActionReject:
 		return true
 	default:
 		return false
@@ -1343,6 +1466,46 @@ type ContactSource struct {
 	Key string `json:"key"`
 }
 
+// DataNeed defines model for DataNeed.
+type DataNeed struct {
+	Effect NeedEffect `json:"effect"`
+
+	// NeedId Example: template:review-request:contact
+	NeedId  string       `json:"needId"`
+	Reach   NeedReach    `json:"reach"`
+	Request *NeedRequest `json:"request,omitempty"`
+
+	// RequestText The request in plain words, ready to copy or send
+	RequestText *string `json:"requestText,omitempty"`
+
+	// Source template when an app template requires it, measured when a role column is often empty, proposed when the language model suggested it
+	Source    DataNeedSource  `json:"source"`
+	Status    DataNeedStatus  `json:"status"`
+	Suggested *NeedSuggestion `json:"suggested,omitempty"`
+
+	// Unlocks Templates and action kinds that become possible
+	Unlocks []string `json:"unlocks"`
+
+	// What What is missing
+	What string `json:"what"`
+
+	// Why Why it matters
+	Why string `json:"why"`
+}
+
+// DataNeedSource template when an app template requires it, measured when a role column is often empty, proposed when the language model suggested it
+type DataNeedSource string
+
+// DataNeedStatus defines model for DataNeed.Status.
+type DataNeedStatus string
+
+// DataNeeds defines model for DataNeeds.
+type DataNeeds struct {
+	Id      string     `json:"id"`
+	Needs   []DataNeed `json:"needs"`
+	Version int        `json:"version"`
+}
+
 // DataStory The "About this data" story; numbers in needs come from the findings, never from the language model
 type DataStory struct {
 	// About What one row is, who and what it describes, the time span and size
@@ -1764,6 +1927,60 @@ type ModelVersion struct {
 
 // ModelVersionStatus defines model for ModelVersion.Status.
 type ModelVersionStatus string
+
+// NeedEffect defines model for NeedEffect.
+type NeedEffect struct {
+	Measured bool `json:"measured"`
+
+	// Rows Rows no program can act on
+	Rows *int64 `json:"rows,omitempty"`
+
+	// Text The effect in plain words
+	Text *string `json:"text,omitempty"`
+}
+
+// NeedReach defines model for NeedReach.
+type NeedReach struct {
+	// Rows Rows the need affects
+	Rows int64 `json:"rows"`
+}
+
+// NeedRequest defines model for NeedRequest.
+type NeedRequest struct {
+	Channel   NeedRequestChannel `json:"channel"`
+	SentAt    time.Time          `json:"sentAt"`
+	Status    NeedRequestStatus  `json:"status"`
+	UpdatedBy *string            `json:"updatedBy,omitempty"`
+}
+
+// NeedRequestChannel defines model for NeedRequest.Channel.
+type NeedRequestChannel string
+
+// NeedRequestStatus defines model for NeedRequest.Status.
+type NeedRequestStatus string
+
+// NeedRequestInput defines model for NeedRequestInput.
+type NeedRequestInput struct {
+	Status *NeedRequestInputStatus `json:"status,omitempty"`
+}
+
+// NeedRequestInputStatus defines model for NeedRequestInput.Status.
+type NeedRequestInputStatus string
+
+// NeedReview defines model for NeedReview.
+type NeedReview struct {
+	Action NeedReviewAction `json:"action"`
+}
+
+// NeedReviewAction defines model for NeedReview.Action.
+type NeedReviewAction string
+
+// NeedSuggestion defines model for NeedSuggestion.
+type NeedSuggestion struct {
+	Column   string `json:"column"`
+	Personal bool   `json:"personal"`
+	Type     string `json:"type"`
+}
 
 // OnlineScore defines model for OnlineScore.
 type OnlineScore struct {
@@ -2310,6 +2527,9 @@ type TrainingStarted struct {
 // DatasetId defines model for DatasetId.
 type DatasetId = string
 
+// NeedId defines model for NeedId.
+type NeedId = string
+
 // BadGateway defines model for BadGateway.
 type BadGateway = Error
 
@@ -2400,6 +2620,12 @@ type PostDatasetsJSONRequestBody = DatasetRegistration
 
 // ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
 type ReviewDatasetCheckJSONRequestBody = CheckReview
+
+// ReviewDataNeedJSONRequestBody defines body for ReviewDataNeed for application/json ContentType.
+type ReviewDataNeedJSONRequestBody = NeedReview
+
+// RequestDataNeedJSONRequestBody defines body for RequestDataNeed for application/json ContentType.
+type RequestDataNeedJSONRequestBody = NeedRequestInput
 
 // PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
 type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
@@ -2663,6 +2889,39 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /datasets/{id}/insights/run (the `RunDatasetChecks` operationId).
 	RunDatasetChecks(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDataNeeds List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
+	//
+	// Corresponds with GET /datasets/{id}/needs (the `ListDataNeeds` operationId).
+	ListDataNeeds(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviewDataNeedWithBody Accept or reject a need the language model proposed (approvers group only)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /datasets/{id}/needs/{needId} (the `ReviewDataNeed` operationId).
+	ReviewDataNeedWithBody(ctx context.Context, id DatasetId, needId NeedId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviewDataNeed Accept or reject a need the language model proposed (approvers group only)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /datasets/{id}/needs/{needId} (the `ReviewDataNeed` operationId).
+	ReviewDataNeed(ctx context.Context, id DatasetId, needId NeedId, body ReviewDataNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestDataNeedWithBody Ask the data owner for a need, or set the status of the request (approvers group only)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /datasets/{id}/needs/{needId}/request (the `RequestDataNeed` operationId).
+	RequestDataNeedWithBody(ctx context.Context, id DatasetId, needId NeedId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestDataNeed Ask the data owner for a need, or set the status of the request (approvers group only)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /datasets/{id}/needs/{needId}/request (the `RequestDataNeed` operationId).
+	RequestDataNeed(ctx context.Context, id DatasetId, needId NeedId, body RequestDataNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDatasetProfile Read the column profile of the latest ready version
 	//
@@ -3335,6 +3594,89 @@ func (c *Client) GetDatasetInsights(ctx context.Context, id DatasetId, reqEditor
 // Corresponds with POST /datasets/{id}/insights/run (the `RunDatasetChecks` operationId).
 func (c *Client) RunDatasetChecks(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRunDatasetChecksRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDataNeeds List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
+//
+// Corresponds with GET /datasets/{id}/needs (the `ListDataNeeds` operationId).
+func (c *Client) ListDataNeeds(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDataNeedsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviewDataNeedWithBody Accept or reject a need the language model proposed (approvers group only)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /datasets/{id}/needs/{needId} (the `ReviewDataNeed` operationId).
+func (c *Client) ReviewDataNeedWithBody(ctx context.Context, id DatasetId, needId NeedId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviewDataNeedRequestWithBody(c.Server, id, needId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviewDataNeed Accept or reject a need the language model proposed (approvers group only)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /datasets/{id}/needs/{needId} (the `ReviewDataNeed` operationId).
+func (c *Client) ReviewDataNeed(ctx context.Context, id DatasetId, needId NeedId, body ReviewDataNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviewDataNeedRequest(c.Server, id, needId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestDataNeedWithBody Ask the data owner for a need, or set the status of the request (approvers group only)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /datasets/{id}/needs/{needId}/request (the `RequestDataNeed` operationId).
+func (c *Client) RequestDataNeedWithBody(ctx context.Context, id DatasetId, needId NeedId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestDataNeedRequestWithBody(c.Server, id, needId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestDataNeed Ask the data owner for a need, or set the status of the request (approvers group only)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /datasets/{id}/needs/{needId}/request (the `RequestDataNeed` operationId).
+func (c *Client) RequestDataNeed(ctx context.Context, id DatasetId, needId NeedId, body RequestDataNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestDataNeedRequest(c.Server, id, needId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4866,6 +5208,148 @@ func NewRunDatasetChecksRequest(server string, id DatasetId) (*http.Request, err
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListDataNeedsRequest constructs an http.Request for the ListDataNeeds method
+func NewListDataNeedsRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/needs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReviewDataNeedRequest calls the generic ReviewDataNeed builder with application/json body
+func NewReviewDataNeedRequest(server string, id DatasetId, needId NeedId, body ReviewDataNeedJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReviewDataNeedRequestWithBody(server, id, needId, "application/json", bodyReader)
+}
+
+// NewReviewDataNeedRequestWithBody constructs an http.Request for the ReviewDataNeed method, with any body, and a specified content type
+func NewReviewDataNeedRequestWithBody(server string, id DatasetId, needId NeedId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "needId", needId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/needs/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRequestDataNeedRequest calls the generic RequestDataNeed builder with application/json body
+func NewRequestDataNeedRequest(server string, id DatasetId, needId NeedId, body RequestDataNeedJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRequestDataNeedRequestWithBody(server, id, needId, "application/json", bodyReader)
+}
+
+// NewRequestDataNeedRequestWithBody constructs an http.Request for the RequestDataNeed method, with any body, and a specified content type
+func NewRequestDataNeedRequestWithBody(server string, id DatasetId, needId NeedId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "needId", needId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/needs/" + pathParam1 + "/request"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -6461,6 +6945,41 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /datasets/{id}/insights/run (the `RunDatasetChecks` operationId).
 	RunDatasetChecksWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*RunDatasetChecksResponse, error)
 
+	// ListDataNeedsWithResponse List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/needs (the `ListDataNeeds` operationId).
+	ListDataNeedsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDataNeedsResponse, error)
+
+	// ReviewDataNeedWithBodyWithResponse Accept or reject a need the language model proposed (approvers group only)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /datasets/{id}/needs/{needId} (the `ReviewDataNeed` operationId).
+	ReviewDataNeedWithBodyWithResponse(ctx context.Context, id DatasetId, needId NeedId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewDataNeedResponse, error)
+
+	// ReviewDataNeedWithResponse Accept or reject a need the language model proposed (approvers group only)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /datasets/{id}/needs/{needId} (the `ReviewDataNeed` operationId).
+	ReviewDataNeedWithResponse(ctx context.Context, id DatasetId, needId NeedId, body ReviewDataNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewDataNeedResponse, error)
+
+	// RequestDataNeedWithBodyWithResponse Ask the data owner for a need, or set the status of the request (approvers group only)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/needs/{needId}/request (the `RequestDataNeed` operationId).
+	RequestDataNeedWithBodyWithResponse(ctx context.Context, id DatasetId, needId NeedId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestDataNeedResponse, error)
+
+	// RequestDataNeedWithResponse Ask the data owner for a need, or set the status of the request (approvers group only)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/needs/{needId}/request (the `RequestDataNeed` operationId).
+	RequestDataNeedWithResponse(ctx context.Context, id DatasetId, needId NeedId, body RequestDataNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestDataNeedResponse, error)
+
 	// GetDatasetProfileWithResponse Read the column profile of the latest ready version
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -8038,6 +8557,227 @@ func (r RunDatasetChecksResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RunDatasetChecksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDataNeedsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataNeeds
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDataNeedsResponse) GetJSON200() *DataNeeds {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListDataNeedsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDataNeedsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDataNeedsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r ListDataNeedsResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDataNeedsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDataNeedsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDataNeedsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDataNeedsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReviewDataNeedResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataNeed
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReviewDataNeedResponse) GetJSON200() *DataNeed {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReviewDataNeedResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReviewDataNeedResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReviewDataNeedResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReviewDataNeedResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r ReviewDataNeedResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r ReviewDataNeedResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReviewDataNeedResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReviewDataNeedResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReviewDataNeedResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RequestDataNeedResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataNeed
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RequestDataNeedResponse) GetJSON200() *DataNeed {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RequestDataNeedResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RequestDataNeedResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RequestDataNeedResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RequestDataNeedResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r RequestDataNeedResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r RequestDataNeedResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RequestDataNeedResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RequestDataNeedResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RequestDataNeedResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -10318,6 +11058,71 @@ func (c *ClientWithResponses) RunDatasetChecksWithResponse(ctx context.Context, 
 	return ParseRunDatasetChecksResponse(rsp)
 }
 
+// ListDataNeedsWithResponse List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/needs (the `ListDataNeeds` operationId).
+func (c *ClientWithResponses) ListDataNeedsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDataNeedsResponse, error) {
+	rsp, err := c.ListDataNeeds(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDataNeedsResponse(rsp)
+}
+
+// ReviewDataNeedWithBodyWithResponse Accept or reject a need the language model proposed (approvers group only)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /datasets/{id}/needs/{needId} (the `ReviewDataNeed` operationId).
+func (c *ClientWithResponses) ReviewDataNeedWithBodyWithResponse(ctx context.Context, id DatasetId, needId NeedId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewDataNeedResponse, error) {
+	rsp, err := c.ReviewDataNeedWithBody(ctx, id, needId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviewDataNeedResponse(rsp)
+}
+
+// ReviewDataNeedWithResponse Accept or reject a need the language model proposed (approvers group only)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /datasets/{id}/needs/{needId} (the `ReviewDataNeed` operationId).
+func (c *ClientWithResponses) ReviewDataNeedWithResponse(ctx context.Context, id DatasetId, needId NeedId, body ReviewDataNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewDataNeedResponse, error) {
+	rsp, err := c.ReviewDataNeed(ctx, id, needId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviewDataNeedResponse(rsp)
+}
+
+// RequestDataNeedWithBodyWithResponse Ask the data owner for a need, or set the status of the request (approvers group only)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/needs/{needId}/request (the `RequestDataNeed` operationId).
+func (c *ClientWithResponses) RequestDataNeedWithBodyWithResponse(ctx context.Context, id DatasetId, needId NeedId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestDataNeedResponse, error) {
+	rsp, err := c.RequestDataNeedWithBody(ctx, id, needId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestDataNeedResponse(rsp)
+}
+
+// RequestDataNeedWithResponse Ask the data owner for a need, or set the status of the request (approvers group only)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/needs/{needId}/request (the `RequestDataNeed` operationId).
+func (c *ClientWithResponses) RequestDataNeedWithResponse(ctx context.Context, id DatasetId, needId NeedId, body RequestDataNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestDataNeedResponse, error) {
+	rsp, err := c.RequestDataNeed(ctx, id, needId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestDataNeedResponse(rsp)
+}
+
 // GetDatasetProfileWithResponse Read the column profile of the latest ready version
 //
 // Returns a wrapper object for the known response body format(s).
@@ -11845,6 +12650,182 @@ func ParseRunDatasetChecksResponse(rsp *http.Response) (*RunDatasetChecksRespons
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDataNeedsResponse parses an HTTP response from a ListDataNeedsWithResponse call
+func ParseListDataNeedsResponse(rsp *http.Response) (*ListDataNeedsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDataNeedsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataNeeds
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReviewDataNeedResponse parses an HTTP response from a ReviewDataNeedWithResponse call
+func ParseReviewDataNeedResponse(rsp *http.Response) (*ReviewDataNeedResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReviewDataNeedResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataNeed
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRequestDataNeedResponse parses an HTTP response from a RequestDataNeedWithResponse call
+func ParseRequestDataNeedResponse(rsp *http.Response) (*RequestDataNeedResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RequestDataNeedResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataNeed
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest BadGateway

@@ -78,6 +78,7 @@ func main() {
 		Repo:     store.NewDatasets(db, cfg.TableName),
 		Findings: store.NewFindings(db, cfg.TableName),
 		Checks:   store.NewChecks(db, cfg.TableName),
+		Needs:    store.NewNeeds(db, cfg.TableName),
 		Apps:     describeApps(catalog),
 		Profiles: dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),

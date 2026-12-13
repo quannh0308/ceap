@@ -24,6 +24,7 @@ services/                   Go module github.com/quannh0308/ceap/services
   internal/readout          readouts from Athena
   internal/model            model registry
   internal/llm              Bedrock client, masking, prompts
+  internal/need             data needs, ranking, data requests (milestone 30)
   internal/store            DynamoDB access
   internal/bus              EventBridge publisher for the ceap events
   internal/api              handlers for generated OpenAPI server
@@ -88,6 +89,8 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | Audit entry (milestone 17) | `AUDIT#<stage>` | `AT#<time>#<id>` |
 | Rate bucket (milestone 19) | `RATE#<stage>` | `<appId>#<channel>` |
 | Finding (milestone 27) | `FINDING#<datasetId>#<version, 6 digits>` | `<kind>:<column>` |
+| Proposed data need (milestone 30) | `NEED#<datasetId>` | `proposed:<column>` |
+| Data request (milestone 30) | `NEED#<datasetId>` | `REQUEST#<needId>` |
 
 Rules: version numbers are zero-padded to 6 digits (`VERSION#000001`), so
 they sort. Index `gsi1` (`gsi1pk = RUN#<runId>`, `gsi1sk = RUN`) finds a run
@@ -137,7 +140,9 @@ links carry `gsi1pk = APP#<appId>#CONNECTORS`, so uninstall finds them. Budget k
 
 `GET /health`; `POST /datasets`, `GET /datasets/{id}`,
 `GET /datasets/{id}/profile`, `PATCH /datasets/{id}/schema`,
-`GET /datasets/{id}/insights`, `POST /datasets/{id}/insights/run` (milestone 27);
+`GET /datasets/{id}/insights`, `POST /datasets/{id}/insights/run` (milestone 27),
+`GET /datasets/{id}/needs`, `PUT /datasets/{id}/needs/{needId}`,
+`POST /datasets/{id}/needs/{needId}/request` (milestone 30);
 `POST /programs`, `POST /programs/draft`, `GET /programs/{id}`,
 `POST /programs/{id}/preview`, `PUT /programs/{id}/actions`,
 `POST /programs/{id}/runs`, `GET /programs/{id}/readout`;
@@ -161,7 +166,7 @@ in milestone 17. App writes need the user pool group `approvers`.
 Read (milestone 9): `explain_dataset`, `list_gaps`, `draft_program`,
 `preview_actions`, `explain_action`, `get_readout`. Write (milestone 13,
 need a person's approval token): `start_run`, `approve_run`. Read (milestone 17):
-`list_apps`, `explain_app`. Read (milestone 27): `list_findings`.
+`list_apps`, `explain_app`. Read (milestone 27): `list_findings`. Read (milestone 30): `list_data_needs`.
 
 ## Milestone spec folders
 

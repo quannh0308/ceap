@@ -7,3 +7,23 @@ provides:
   templates:
     - name: review-request
       dir: template
+      requires:
+        - id: customer
+          what: customer id on every order line
+          why: Without it the order cannot be followed up and no customer can be asked about it.
+          anyOf: [customer, buyer]
+          column: customer_id
+          type: string
+        - id: contact
+          what: customer email or phone number
+          why: CEAP cannot ask any customer anything without a way to reach them.
+          anyOf: [email, phone, mobile]
+          column: customer_email
+          type: string
+          personal: true
+        - id: delivered-at
+          what: delivery date
+          why: A review is asked for a few days after delivery, so CEAP needs to know when the order arrived.
+          anyOf: [deliver]
+          column: delivered_at
+          type: date

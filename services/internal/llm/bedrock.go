@@ -46,6 +46,14 @@ type SchemaLabels struct {
 	Summary    string            `json:"summary"`
 	Story      Story             `json:"story"`
 	Checks     []ProposedCheck   `json:"checks"`
+	Needs      []ProposedNeed    `json:"needs"`
+}
+
+type ProposedNeed struct {
+	What   string `json:"what"`
+	Why    string `json:"why"`
+	Column string `json:"column"`
+	Type   string `json:"type"`
 }
 
 type ProposedCheck struct {
@@ -143,6 +151,7 @@ func buildToolInputSchema() map[string]any {
 					"goodFor": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "2 or 3 short points tied to the apps and action kinds in the facts, such as filling in missing descriptions with catalog-fill."},
 				},
 			},
+			"needs": buildNeedsSchema(),
 			"checks": map[string]any{"type": "array", "maxItems": 10, "items": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -156,6 +165,18 @@ func buildToolInputSchema() map[string]any {
 		},
 		"required": []string{"entityKey", "timeColumn", "piiColumns", "meanings", "reasons"},
 	}
+}
+
+func buildNeedsSchema() map[string]any {
+	text := map[string]any{"type": "string"}
+	return map[string]any{"type": "array", "maxItems": 5, "items": map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"what": text, "why": text, "column": text,
+			"type": map[string]any{"type": "string", "enum": []string{"string", "number", "date", "boolean"}},
+		},
+		"required": []string{"what", "why", "column", "type"},
+	}}
 }
 
 func readToolOutput(out *bedrockruntime.ConverseOutput) (SchemaLabels, error) {
@@ -190,6 +211,7 @@ func cleanLabels(in SchemaLabels, columns []string) SchemaLabels {
 		Summary:    CleanText(in.Summary, MaxSummaryLength),
 		Story:      Story{About: cleanPoints(in.Story.About), GoodFor: cleanPoints(in.Story.GoodFor), RowNoun: CleanText(in.Story.RowNoun, MaxMeaningLength)},
 		Checks:     cleanChecks(in.Checks),
+		Needs:      cleanNeeds(in.Needs),
 	}
 	if isKnown(in.TimeColumn) {
 		out.TimeColumn = in.TimeColumn
@@ -212,6 +234,15 @@ func cleanChecks(in []ProposedCheck) []ProposedCheck {
 	for _, c := range in[:min(len(in), 10)] {
 		out = append(out, ProposedCheck{Kind: CleanText(c.Kind, 20), Column: CleanText(c.Column, 200),
 			Rule: CleanText(c.Rule, 500), Explain: CleanText(c.Explain, MaxStoryLength)})
+	}
+	return out
+}
+
+func cleanNeeds(in []ProposedNeed) []ProposedNeed {
+	var out []ProposedNeed
+	for _, n := range in[:min(len(in), 5)] {
+		out = append(out, ProposedNeed{What: CleanText(n.What, MaxMeaningLength), Why: CleanText(n.Why, MaxStoryLength),
+			Column: CleanText(n.Column, 64), Type: CleanText(n.Type, 10)})
 	}
 	return out
 }
