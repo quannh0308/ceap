@@ -102,6 +102,20 @@ accepted or marked as expected, and **Built-in** the checks that run on
 every version. People outside the approvers group see the buttons greyed
 out and "Only approvers can review checks."
 
+Once the meaning is confirmed, the Overview also shows **What your data is
+missing**: data the dataset does not have yet, most rows reached first.
+Each card says what is missing and why it matters in plain words, where it
+comes from (Measured, Required by a template, or Proposed by the language
+model), the suggested column and type, the rows it reaches, the templates
+it unlocks and its effect ("Measured: 243,007 rows that no program can act
+on until Customer ID is filled", or "Not measured"). "Ask the owner for
+this data" records a request and shows "Asked, waiting for the owner";
+"Copy request" shows the request text and copies it, ready for the owner's
+tracker or email. A proposed need has Accept and Reject instead. When a new
+version brings the column, the card shows "Now available". The story's
+"what it needs" ends with the top need, for example "Data to ask for first:
+Customer ID is empty on 243,007 rows (22.8%)."
+
 ![Dataset](images/gui/dataset.png)
 
 ![Dataset on a phone](images/gui/dataset-phone.png)

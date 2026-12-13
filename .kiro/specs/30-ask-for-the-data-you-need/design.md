@@ -111,3 +111,40 @@ top data need.
   routes; property tests for the three properties; web tests with axe;
   Playwright for "Ask the owner" with a fake Route channel.
 - Dev check on `online_retail_full` (Requirement 5.2).
+
+## Built vs this design
+
+What was built on 2026-12-13 differs from the design above in these ways:
+
+- **Requirement shape.** A manifest requirement is
+  `{id, what, why, anyOf, column, type, personal}`. `anyOf` lists column
+  name parts (for example `email`, `phone`); a column matches when its
+  name contains one of them. There is no separate `roles` list: a role is a
+  requirement whose column exists, and it raises a coverage need when it is
+  empty on more than 5% of rows. `review-request`, `catalog-fill` and
+  `fraud-check` declare requirements; the Ask action kind declares a
+  contact. Requirements come from every catalog template, installed or not.
+- **Need ids.** A template need is `template:<requirement id>`, shared by
+  every template that needs it, with all of them in `unlocks`. A coverage
+  need is `measured:<column>`, a proposed need `proposed:<column>`.
+- **Computed on read.** Template and coverage needs are not stored; `GET
+  /datasets/{id}/needs` computes them from the profile. Only proposed needs
+  (`NEED#<dataset>` / `proposed:<column>`) and requests
+  (`NEED#<dataset>` / `REQUEST#<needId>`) are stored. A request whose need
+  is no longer raised shows as delivered, so a new version that brings the
+  column closes it without a job.
+- **Proposed needs ride on the schema proposal.** The proposer's one
+  Bedrock call returns up to 5 `needs` next to the story and checks, so no
+  extra model call is made. They are written when the proposal is made, not
+  after confirm, and shown after confirm.
+- **One channel: copy.** "Ask the owner for this data" records a request
+  with channel `copy` and status `open`, and "Copy request" copies the text.
+  Sending through Route, Ask or the milestone 29 hand-off file is not
+  built. The owner's status (accepted, declined) is set with `POST
+  /datasets/{id}/needs/{needId}/request` and a `status`, not through `POST
+  /results`.
+- **Not built.** Model feature effects (Requirement 2.2, second half), the
+  gain on delivery beyond "Now available" (4.1), the Home attention item
+  for requests older than 30 days (4.2, the `FindStale` rule exists but no
+  page calls it), an owner channel named at confirm (3.5), and
+  `explain_dataset` carrying the top 3 needs.

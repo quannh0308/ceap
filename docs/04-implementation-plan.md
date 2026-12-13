@@ -70,7 +70,7 @@ days, tests included.
 | 27 | Know your data | see what a dataset is, what is wrong with it (built-in, proposed and learned checks) and the proposed fix, with default-installed chart and check apps; GUI bug sweep | 6-8 | 18 |
 | 28 | A story people buy | understand in 30 seconds what CEAP does for a bank, a shop or a marketplace: one story in the README and GUI, a welcome page with a demo, use case packs, a bank walkthrough | 3-4 | 27 |
 | 29 | Lists for your campaigns | have CEAP pick, every week, the customers to reward or win back, hand the list to your campaign tool, read what was sent, and prove the extra spend against a control group | 5-6 | 28 |
-| 30 | Ask for the data you need | see which data your tables lack, why it matters and what it would unlock, and ask the owner for it | 3-4 | 27 |
+| 30 | Ask for the data you need (built; send by Route or Ask, model effects and the 30-day reminder open) | see which data your tables lack, why it matters and what it would unlock, and ask the owner for it | 3-4 | 27 |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.
 

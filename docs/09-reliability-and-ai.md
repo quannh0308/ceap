@@ -59,6 +59,10 @@ about 22-30 focused days, with Gate C after milestone 23.
 | 24 | An operations agent | a Bedrock tool-use agent reads attention items through CEAP's MCP tools and files proposals a person approves |
 | 25 | Online scoring for any program | the champion of any program can serve from a Lambda scorer, in shadow first, with a weekly drift check |
 
+Milestone 30 adds one more proposal from the same schema call: up to 5
+columns a dataset usually has but lacks. Like proposed checks, each one
+waits for a person to accept or reject it, and no extra model call is made.
+
 The safety model stays the same: budgets, approvals, the control group and
 the audit log apply to every new path. The agent can only propose; a
 person or an approval token decides.

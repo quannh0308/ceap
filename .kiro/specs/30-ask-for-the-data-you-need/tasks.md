@@ -2,26 +2,26 @@
 
 ## Tasks
 
-- [ ] 1. Template and action requirements
-  - [ ] 1.1 `requires` in app manifests and action kinds; manifest validation
-  - [ ] 1.2 Requirement matching after schema confirm; need items
+- [x] 1. Template and action requirements
+  - [x] 1.1 `requires` in app manifests and action kinds; manifest validation
+  - [x] 1.2 Requirement matching after schema confirm; need items
   - _Requirements: 1.1, 1.4_
 
-- [ ] 2. Measured and proposed needs
-  - [ ] 2.1 Role coverage needs from the profile (over 5% empty)
-  - [ ] 2.2 Proposed domain needs from the language model; accept or reject
-  - [ ] 2.3 Ranking by reach and measured effect
+- [x] 2. Measured and proposed needs
+  - [x] 2.1 Role coverage needs from the profile (over 5% empty)
+  - [x] 2.2 Proposed domain needs from the language model; accept or reject
+  - [x] 2.3 Ranking by reach and measured effect (model feature effects not built, see design.md)
   - _Requirements: 1.2, 1.3, 2.1-2.3_
 
-- [ ] 3. Checkpoint: make check green
+- [x] 3. Checkpoint: make check green
 
-- [ ] 4. GUI: "What your data is missing" and the story sentence
+- [x] 4. GUI: "What your data is missing" and the story sentence
   - _Requirements: 2.4_
 
 - [ ] 5. Data requests
-  - [ ] 5.1 "Ask the owner" through Route, Ask or hand-off; "Copy request"
-  - [ ] 5.2 Status through the results route; auto-close on a new version
-  - [ ] 5.3 Gain shown on delivery; Home attention item after 30 days
+  - [ ] 5.1 "Ask the owner" through Route, Ask or hand-off; "Copy request" (built: Copy request and a recorded request; Route, Ask and hand-off not built)
+  - [ ] 5.2 Status through the results route; auto-close on a new version (built: status through the needs request route; auto-close as delivered)
+  - [ ] 5.3 Gain shown on delivery; Home attention item after 30 days (built: "Now available"; gain counts and the Home item not built)
   - _Requirements: 3.1-3.5, 4.1, 4.2_
 
 - [ ] 6. Final checkpoint

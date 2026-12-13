@@ -114,6 +114,27 @@ flowchart LR
 - **An LLM words, code counts.** The story's "what it needs" numbers come
   from the findings at read time, so they stay true after the next load.
 
+### Ask for the data you need
+
+The checks say what is wrong with the columns a dataset has. Data needs say
+what it does not have. `GET /datasets/{id}/needs` builds one ranked list at
+read time from three sources:
+
+- **Required by a template.** Each template in an app manifest lists the
+  columns it needs (`requires`: what, why, column name parts, a suggested
+  column and type); the Ask action kind needs a contact. A requirement no
+  column matches is a need that names every template it would unlock.
+- **Measured.** A required column that exists but is empty on more than 5%
+  of rows is a need with its exact row count, ranked first.
+- **Proposed.** The proposer's one Bedrock call also returns up to 5 columns
+  this kind of data usually has (for example a product category); each
+  waits for a person to accept or reject it.
+
+"Ask the owner for this data" records a data request and gives the text to
+copy: the need, the reach, what it unlocks and a suggested column. When a
+new version brings the column, the need is no longer raised and its
+request shows as delivered. The story names the top need in one sentence.
+
 ## 5. Model training
 
 ![Model training](figures/fig4_training.png)
@@ -157,7 +178,7 @@ retired.
   server code is generated with `oapi-codegen`.
 - **The MCP server is a thin adapter.** Its tools come from tagged API
   operations: `explain_dataset`, `list_gaps`, `draft_program`, `preview_actions`,
-  `explain_action`, `get_readout`. Read tools are open. Tools that execute
+  `explain_action`, `get_readout`, `list_findings` and `list_data_needs`. Read tools are open. Tools that execute
   actions need an approval token.
 - **An operations agent only proposes (milestone 24).** When a run fails,
   the Lambda `ceap-<stage>-agent` reads the run, program, dataset and apps
