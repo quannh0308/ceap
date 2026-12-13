@@ -21,7 +21,7 @@
   - _Requirements: 3.1, 3.2_
 
 - [ ] 6. Final checkpoint
-  - [ ] 6.1 `make check` green, coverage at or above 80%
+  - [x] 6.1 `make check` green, coverage at or above 80%
   - [ ] 6.2 Deploy; one day of shadow scores on dev; cost in the preview (deployed; 40 shadow scores agreed 40 of 40 on 2026-12-13; cost in the preview not built)
   - [x] 6.3 Update doc 02 section 5
   - _Requirements: 4.2_
