@@ -2,17 +2,18 @@ import type { Page } from '@playwright/test';
 
 export const WIDTHS = [320, 390, 840, 1280];
 export const SCHEMES = ['light', 'dark'] as const;
+export const HOST_NETWORK_ERRORS = ['net::ERR_ABORTED', 'net::ERR_NETWORK_CHANGED'];
 export const EXPECTED_404 = [/\/models\/[^/]+$/, /\/readout$/, /\/apps\/[^/]+\/install$/];
 
 export function watchPage(page: Page, notFound: Set<string>): string[] {
   const problems: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('status of 404')) problems.push(`console: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('status of 404') && !HOST_NETWORK_ERRORS.some((e) => m.text().includes(e))) problems.push(`console: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`error: ${e.message}`));
   page.on('response', (r) => {
     if (r.status() === 404) notFound.add(new URL(r.url()).pathname);
     else if (r.status() >= 400) problems.push(`request ${r.status()}: ${r.url()}`);
   });
-  page.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`request failed: ${r.url()}`); });
+  page.on('requestfailed', (r) => { if (!HOST_NETWORK_ERRORS.includes(r.failure()?.errorText ?? '')) problems.push(`request failed: ${r.url()}`); });
   return problems;
 }
 
