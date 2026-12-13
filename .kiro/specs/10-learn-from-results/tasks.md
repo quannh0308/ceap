@@ -91,10 +91,10 @@ with its tests.
     no champion exists
   - _Requirements: 6.3, 6.4, 7.1, 7.2, 7.3_
 
-- [ ] 12. Final checkpoint
+- [x] 12. Final checkpoint
   - [x] 12.1 `make check` green with coverage at or above 80% for
     `services/internal` and `jobs/src`
-  - [ ] 12.2 Add the training scenario to `make smoke STAGE=dev` and run it (not run: no AWS account in this environment)
+  - [x] 12.2 Add the training scenario to `make smoke STAGE=dev` and run it (passed on dev: a new response-propensity version became champion)
   - [x] 12.3 Self-review against `code-standards.md`
   - _Requirements: 8.1, 8.4, 8.5, 8.7_
 
