@@ -69,3 +69,24 @@ func TestArbitrateAllowsRoutesWithTheGapDetail(t *testing.T) {
 		t.Fatalf("stored %d", len(budgets.stored))
 	}
 }
+
+func TestArbitrateAllowsHandOffsWithoutABudget(t *testing.T) {
+	deps, budgets, _, _ := stubArbitrateDeps(t)
+	spec, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "customer-value/program.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps.programs = specPrograms{spec: string(spec)}
+	deps.runs = memRunState{runID: {RunID: runID, ProgramID: "customer-value", Mode: "live", ApprovedBy: "sub-mia"}}
+	var props []chooser.Proposal
+	for _, id := range []string{"C1", "C2", "C3"} {
+		props = append(props, chooser.Proposal{GapID: id, Subject: id, Field: "win_back", Kind: "hand_off", Value: `{"reason":"r","tier":"at_risk"}`,
+			Choice: &chooser.Choice{Chosen: chooser.Option{Kind: "hand_off", Available: true}}})
+	}
+	deps.files = stubFiles{props: props}
+	deps.executors = stubExecutors{err: store.ErrExecutorNotConnected}
+	out, err := arbitrateRun(context.Background(), deps, chooseInput{RunID: runID, Mode: "live"})
+	if err != nil || out.Allowed != 3 || len(budgets.used) != 0 {
+		t.Fatalf("out %+v, used %v, err %v", out, budgets.used, err)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +31,17 @@ const (
 
 func createWinBack(ctx context.Context, t *testing.T, api *client.API, datasetID, programID string) {
 	t.Helper()
+	if reuse := os.Getenv("CEAP_SMOKE_PAYSIM_DATASET"); reuse != "" {
+		datasetID = reuse
+	} else {
+		confirmPaysim(ctx, t, api, datasetID)
+	}
+	installTemplateApp(ctx, t, "customer-value")
+	draftWinBack(ctx, t, api, datasetID, programID)
+}
+
+func confirmPaysim(ctx context.Context, t *testing.T, api *client.API, datasetID string) {
+	t.Helper()
 	if d := uploadFixture(ctx, t, api, datasetID, paysimFixture); d.Status != gen.READY {
 		t.Fatalf("dataset = %+v, want READY", d)
 	}
@@ -39,7 +51,10 @@ func createWinBack(ctx context.Context, t *testing.T, api *client.API, datasetID
 	}); err != nil {
 		t.Fatal(err)
 	}
-	installTemplateApp(ctx, t, "customer-value")
+}
+
+func draftWinBack(ctx context.Context, t *testing.T, api *client.API, datasetID, programID string) {
+	t.Helper()
 	template := "customer-value"
 	draft, err := api.DraftProgram(ctx, gen.ProgramDraftRequest{DatasetId: datasetID, Template: &template})
 	if err != nil || len(draft.Problems) > 0 {
