@@ -1937,6 +1937,7 @@ export interface components {
             model?: components["schemas"]["ReadoutModel"];
             fraud?: components["schemas"]["ReadoutFraud"];
             delivery?: components["schemas"]["ReadoutDelivery"];
+            value?: components["schemas"]["ReadoutValue"];
             timeToFix?: components["schemas"]["ReadoutTimeToFix"];
             programId: string;
             window: components["schemas"]["ReadoutWindow"];
@@ -1981,6 +1982,20 @@ export interface components {
             medianHours: number | null;
             /** Format: double */
             p90Hours: number | null;
+        };
+        /** @description The average outcome value per subject in each arm (for example extra spend) from the outcome query, the difference and its 95% interval. */
+        ReadoutValue: {
+            treated: components["schemas"]["ValueArm"];
+            holdout: components["schemas"]["ValueArm"];
+            /** Format: double */
+            diff: number;
+            ci95: number[];
+            windowDays: number;
+        };
+        ValueArm: {
+            subjects: number;
+            /** Format: double */
+            mean: number;
         };
         /** @description Hand-off actions by receipt. A missing receipt is pending inside the receipt window and unknown after it, never sent. */
         ReadoutDelivery: {

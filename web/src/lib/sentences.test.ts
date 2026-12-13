@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import type { components } from '../api/schema';
-import { actedHeading, deliverySentence, buildActedSegments, buildEligibleSegments, countNotEligible, describeFunnel, eligibleHeading, goalTitle, resultSentence, subjectNoun, waitingSentence } from './sentences';
+import { actedHeading, deliverySentence, valueSentence, buildActedSegments, buildEligibleSegments, countNotEligible, describeFunnel, eligibleHeading, goalTitle, resultSentence, subjectNoun, waitingSentence } from './sentences';
 
 type Preview = components['schemas']['Preview'];
 type Readout = components['schemas']['Readout'];
@@ -68,4 +68,11 @@ test('the delivery sentence names every receipt status and never counts a missin
   const text = deliverySentence({ handedOff: 51, sent: 37, skipped: 4, failed: 1, unknown: 7, pending: 2, receiptDays: 3 });
   expect(text).toBe('Handed 51 to your campaign tool: 37 sent, 4 skipped, 1 failed, 7 unknown (no receipt within 3 days), 2 still waiting for a receipt. Only sent ones count as acted on.');
   expect(deliverySentence({ handedOff: 5, sent: 5, skipped: 0, failed: 0, unknown: 0, pending: 0, receiptDays: 3 })).not.toMatch(/unknown|waiting/);
+});
+
+test('the value sentence gives both averages, the difference and its interval', () => {
+  const v = { treated: { subjects: 400, mean: 12.5 }, holdout: { subjects: 100, mean: 10 }, diff: 2.5, ci95: [0.309, 4.691], windowDays: 30 };
+  expect(valueSentence(v)).toBe('Acted-on customers averaged 12.50 against 10.00 for the control group in the 30 days after: 2.50 more (0.31 to 4.69).');
+  const small = valueSentence({ ...v, holdout: { subjects: 8, mean: 10 }, ci95: [-1, 6], windowDays: 0 });
+  expect(small).toMatch(/control group: 2.50 more \(-1.00 to 6.00\)\. The difference may be chance\. Based on 400 acted-on and 8 control-group customers, a small sample\.$/);
 });

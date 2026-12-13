@@ -120,3 +120,19 @@ func TestConvertReadoutCarriesTheTimeToFix(t *testing.T) {
 		t.Fatal("no section without the metric")
 	}
 }
+
+func TestConvertReadoutCarriesValueAndDelivery(t *testing.T) {
+	r := convertReadout(readout.Readout{
+		Value:    &readout.Value{Treated: readout.ValueArm{Subjects: 40, Mean: 12}, Holdout: readout.ValueArm{Subjects: 8, Mean: 10}, Diff: 2, CI95: [2]float64{0.5, 3.5}, WindowDays: 30},
+		Delivery: &readout.Delivery{HandedOff: 51, Sent: 38, Pending: 7, ReceiptDays: 3},
+	})
+	if r.Value == nil || r.Value.Treated.Subjects != 40 || r.Value.Diff != 2 || r.Value.Ci95[1] != 3.5 || r.Value.WindowDays != 30 {
+		t.Fatalf("value %+v", r.Value)
+	}
+	if r.Delivery == nil || r.Delivery.Sent != 38 || r.Delivery.Pending != 7 {
+		t.Fatalf("delivery %+v", r.Delivery)
+	}
+	if empty := convertReadout(readout.Readout{}); empty.Value != nil || empty.Delivery != nil {
+		t.Fatal("no sections without hand-offs")
+	}
+}

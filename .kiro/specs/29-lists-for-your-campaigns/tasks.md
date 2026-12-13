@@ -21,9 +21,9 @@
   - [ ] 4.2 Runs tab counts; readout on sent actions (the readout and the Overview show handed off, sent, skipped, failed, unknown and pending; per-run counts on the Runs tab are not built yet)
   - _Requirements: 3.1-3.3, 6.3_
 
-- [ ] 5. Success from later behaviour
+- [x] 5. Success from later behaviour
   - [x] 5.1 Outcome query in the outcomes job with a window and value
-  - [ ] 5.2 Overview result sentence with value and interval
+  - [x] 5.2 Overview result sentence with value and interval
   - _Requirements: 4.1-4.3, 6.4_
 
 - [ ] 6. Checkpoint: make check green

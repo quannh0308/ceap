@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { latestRealRun, realRunWindow, today, useDataset, useReadout, useRun, type Readout, type RunSummary } from '../api/queries';
 import { count, day, percent } from '../lib/format';
-import { actedHeading, buildActedSegments, deliverySentence, buildEligibleSegments, eligibleHeading, describeFunnel, resultSentence, waitingSentence } from '../lib/sentences';
+import { actedHeading, buildActedSegments, deliverySentence, valueSentence, buildEligibleSegments, eligibleHeading, describeFunnel, resultSentence, waitingSentence } from '../lib/sentences';
 import { label } from '../lib/words';
 import { LinkButton } from '../ui/Button';
 import { Funnel, ResultBars } from '../ui/Charts';
@@ -40,16 +40,25 @@ function liveSentence(live: NonNullable<Readout['live']>): string {
   return `The new method ${live.challenger} ${LIVE_WORDS[live.decision]}: ${live.reason}.`;
 }
 
+function ValueLine({ readout }: { readout: Readout }) {
+  return readout.value ? <p className="result-sentence">{valueSentence(readout.value)}</p> : null;
+}
+
+function DeliveryLine({ readout }: { readout: Readout }) {
+  return readout.delivery ? <p className="muted">{deliverySentence(readout.delivery)}</p> : null;
+}
+
 function ResultView({ readout }: { readout: Readout }) {
   const sentence = resultSentence(readout);
   const { treated, holdout, challenger } = readout.arms;
   const trial = challenger ? { label: 'New method on trial', ...challenger } : undefined;
-  const delivery = readout.delivery ? <p className="muted">{deliverySentence(readout.delivery)}</p> : null;
-  if (!sentence) return <><Banner tone="info" icon="schedule"><p>{waitingSentence(readout)}</p></Banner>{delivery}</>;
+  const waiting = <Banner tone="info" icon="schedule"><p>{waitingSentence(readout)}</p></Banner>;
+  if (!sentence) return <>{readout.value ? <ValueLine readout={readout} /> : waiting}<DeliveryLine readout={readout} /></>;
   return (
     <>
+      <ValueLine readout={readout} />
       <p className="result-sentence">{sentence}</p>
-      {delivery}
+      <DeliveryLine readout={readout} />
       <ResultBars treated={{ label: challenger ? 'Current method' : 'Acted on', ...treated }} trial={trial} control={{ label: 'Control group', ...holdout }} ci={readout.lift ? [readout.lift.ci95[0], readout.lift.ci95[1]] : undefined} />
       {readout.live && <p className="muted">{liveSentence(readout.live)}</p>}
       <KindChips readout={readout} />

@@ -115,6 +115,7 @@ type Readout struct {
 	Fraud                     *Fraud
 	TimeToFix                 *TimeToFix
 	Delivery                  *Delivery
+	Value                     *Value
 	Warnings                  []string
 }
 
@@ -229,6 +230,9 @@ func readMetric(ctx context.Context, q QueryRunner, params []string, extra strin
 		return err
 	}
 	if r.Delivery, err = readDelivery(ctx, q, params, p); err != nil {
+		return err
+	}
+	if r.Value, err = readValue(ctx, q, params, extra, p); err != nil {
 		return err
 	}
 	if r.Delivery != nil && r.Delivery.Unknown > 0 {

@@ -66,9 +66,7 @@ func convertReadout(r readout.Readout) gen.Readout {
 		out.Fraud = &gen.ReadoutFraud{Treated: convertLoss(f.Treated), Holdout: convertLoss(f.Holdout), Released: f.Released, Kept: f.Kept, TimedOut: f.TimedOut}
 	}
 	out.TimeToFix = convertTimeToFix(r.TimeToFix)
-	if d := r.Delivery; d != nil {
-		out.Delivery = &gen.ReadoutDelivery{HandedOff: d.HandedOff, Sent: d.Sent, Skipped: d.Skipped, Failed: d.Failed, Unknown: d.Unknown, Pending: d.Pending, ReceiptDays: d.ReceiptDays}
-	}
+	out.Value, out.Delivery = convertValue(r.Value), convertDelivery(r.Delivery)
 	if m := r.Model; m != nil {
 		out.Model = &gen.ReadoutModel{
 			ChampionVersion: m.Version, OfflineLift: m.OfflineLift, K: m.K, ModelValue: m.ModelValue, RuleValue: m.RuleValue,
@@ -89,4 +87,21 @@ func convertTimeToFix(f *readout.TimeToFix) *gen.ReadoutTimeToFix {
 		Treated: convert(f.Treated), Holdout: convert(f.Holdout),
 		ClosedByFix: f.ByFix, ClosedByRoute: f.ByRoute, ClosedByNone: f.ByNone, Open: f.Open,
 	}
+}
+
+func convertValue(v *readout.Value) *gen.ReadoutValue {
+	if v == nil {
+		return nil
+	}
+	return &gen.ReadoutValue{
+		Treated: gen.ValueArm{Subjects: v.Treated.Subjects, Mean: v.Treated.Mean}, Holdout: gen.ValueArm{Subjects: v.Holdout.Subjects, Mean: v.Holdout.Mean},
+		Diff: v.Diff, Ci95: v.CI95[:], WindowDays: v.WindowDays,
+	}
+}
+
+func convertDelivery(d *readout.Delivery) *gen.ReadoutDelivery {
+	if d == nil {
+		return nil
+	}
+	return &gen.ReadoutDelivery{HandedOff: d.HandedOff, Sent: d.Sent, Skipped: d.Skipped, Failed: d.Failed, Unknown: d.Unknown, Pending: d.Pending, ReceiptDays: d.ReceiptDays}
 }

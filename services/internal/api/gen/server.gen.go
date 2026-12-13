@@ -2235,8 +2235,11 @@ type Readout struct {
 	Replayed      bool              `json:"replayed"`
 	Status        ReadoutStatus     `json:"status"`
 	TimeToFix     *ReadoutTimeToFix `json:"timeToFix,omitempty"`
-	Warnings      []string          `json:"warnings"`
-	Window        ReadoutWindow     `json:"window"`
+
+	// Value The average outcome value per subject in each arm (for example extra spend) from the outcome query, the difference and its 95% interval.
+	Value    *ReadoutValue `json:"value,omitempty"`
+	Warnings []string      `json:"warnings"`
+	Window   ReadoutWindow `json:"window"`
 }
 
 // ReadoutStatus defines model for Readout.Status.
@@ -2296,6 +2299,15 @@ type ReadoutTimeToFix struct {
 	Holdout       FixTime `json:"holdout"`
 	Open          int     `json:"open"`
 	Treated       FixTime `json:"treated"`
+}
+
+// ReadoutValue The average outcome value per subject in each arm (for example extra spend) from the outcome query, the difference and its 95% interval.
+type ReadoutValue struct {
+	Ci95       []float64 `json:"ci95"`
+	Diff       float64   `json:"diff"`
+	Holdout    ValueArm  `json:"holdout"`
+	Treated    ValueArm  `json:"treated"`
+	WindowDays int       `json:"windowDays"`
 }
 
 // ReadoutWindow defines model for ReadoutWindow.
@@ -2572,6 +2584,12 @@ type TopValue struct {
 // TrainingStarted defines model for TrainingStarted.
 type TrainingStarted struct {
 	ExecutionId string `json:"executionId"`
+}
+
+// ValueArm defines model for ValueArm.
+type ValueArm struct {
+	Mean     float64 `json:"mean"`
+	Subjects int     `json:"subjects"`
 }
 
 // DatasetId defines model for DatasetId.

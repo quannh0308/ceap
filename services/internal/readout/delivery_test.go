@@ -2,6 +2,7 @@ package readout
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -32,11 +33,12 @@ func TestReadoutCountsReceiptsAndNeverCallsAMissingOneSent(t *testing.T) {
 	if !strings.Contains(strings.Join(r.Warnings, ","), WarnUnknown) {
 		t.Fatalf("warnings %v", r.Warnings)
 	}
-	sql := q.calls[len(q.calls)-1]
+	at := slices.IndexFunc(q.calls, func(c string) bool { return strings.Contains(c, "max_by") })
+	sql := q.calls[at]
 	if !strings.Contains(sql, "INTERVAL '5' DAY") || !strings.Contains(sql, "NOT a.dry_run") {
 		t.Fatalf("sql %s", sql)
 	}
-	if got := q.params[len(q.params)-1]; got[0] != "'win-back'" || got[1] != "'win-back'" || len(got) != 4 {
+	if got := q.params[at]; got[0] != "'win-back'" || got[1] != "'win-back'" || len(got) != 4 {
 		t.Fatalf("params %v", got)
 	}
 }

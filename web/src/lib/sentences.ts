@@ -107,3 +107,16 @@ export function deliverySentence(delivery: NonNullable<Readout['delivery']>): st
   if (pending > 0) parts.push(`${count(pending)} still waiting for a receipt`);
   return `Handed ${count(handedOff)} to your campaign tool: ${parts.join(', ')}. Only sent ones count as acted on.`;
 }
+
+function money(v: number): string {
+  return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+export function valueSentence(value: NonNullable<Readout['value']>, minSubjects = 30): string {
+  const { treated, holdout, diff, ci95, windowDays } = value;
+  const after = windowDays > 0 ? ` in the ${windowDays} days after` : '';
+  const direction = diff >= 0 ? 'more' : 'less';
+  const chance = ci95[0] <= 0 && ci95[1] >= 0 ? ' The difference may be chance.' : '';
+  const small = Math.min(treated.subjects, holdout.subjects) < minSubjects ? ` Based on ${count(treated.subjects)} acted-on and ${count(holdout.subjects)} control-group customers, a small sample.` : '';
+  return `Acted-on customers averaged ${money(treated.mean)} against ${money(holdout.mean)} for the control group${after}: ${money(Math.abs(diff))} ${direction} (${money(ci95[0])} to ${money(ci95[1])}).${chance}${small}`;
+}
