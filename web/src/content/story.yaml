@@ -60,9 +60,8 @@ packs:
     title: Know your best and most at-risk customers
     question: Who are your most valuable customers, and who is about to leave?
     needs: A transactions table with a customer id, an amount and a time.
-    wont: Not built yet. CEAP does not build customer segments or value tiers today.
-    apps: []
-    comingSoon: true
+    wont: CEAP picks the customers; your campaign tool contacts them. CEAP sends no campaign email.
+    apps: [customer-value]
 safe:
   - text: Runs in your own AWS account. Your data does not leave it.
     source: docs/07-install-on-aws.md

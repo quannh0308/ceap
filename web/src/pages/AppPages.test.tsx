@@ -25,16 +25,15 @@ test('the Apps page shows each app with an icon, category, install state and use
   await expectNoSeriousIssues(container);
 });
 
-test('the Apps page groups apps by the question they answer, with a coming-soon pack and no install there', async () => {
+test('the Apps page groups apps by the question they answer, with the customer value pack and no install there', async () => {
   const { container } = renderApp('/apps');
   const payments = await screen.findByRole('region', { name: 'Stop suspicious payments' });
   expect(payments).toHaveTextContent('Which payments should wait until the account holder confirms them?');
   expect(payments).toHaveTextContent('CEAP does not score credit');
   expect(within(payments).getByRole('listitem', { name: 'anomaly-watch' })).toBeInTheDocument();
-  const soon = screen.getByRole('region', { name: 'Know your best and most at-risk customers' });
-  expect(within(soon).getByRole('heading', { name: 'Know your best and most at-risk customers (coming soon)' })).toBeInTheDocument();
-  expect(within(soon).queryByRole('listitem')).toBeNull();
-  expect(within(soon).queryByRole('button')).toBeNull();
+  const value = screen.getByRole('region', { name: 'Know your best and most at-risk customers' });
+  expect(value).toHaveTextContent('CEAP picks the customers; your campaign tool contacts them.');
+  expect(within(value).queryByRole('button')).toBeNull();
   await userEvent.click(screen.getByRole('tab', { name: 'All apps' }));
   expect(await screen.findByRole('list', { name: 'Apps' })).toBeInTheDocument();
   await expectNoSeriousIssues(container);

@@ -33,7 +33,7 @@ Not for:
 - **Complete your product catalog** (`catalog-fill`, `catalog-fill-grounded`, `rag-enrich`, `data-insights`): Which products miss a description, and who can fill it? Needs: a product or order table with a product code and a description column. CEAP does not write marketing copy; it fills from your own rows or asks the owner.
 - **Hear from your customers** (`review-request`, `slack-ask`): Which customers should we ask for a review, and how often? Needs: an order table with a delivery date and a customer contact. CEAP does not send bulk campaigns; it asks one person at a time within a daily cap.
 - **Keep your data pipelines whole** (`data-fix`, `github-route`, `csv-url-connector`): Which daily loads missed data, and who fixes them? Needs: a table loaded by a scheduled job, with a load date. CEAP does not run your pipelines; it reruns the failed job or opens an issue for its owner.
-- **Know your best and most at-risk customers** (coming soon): Who are your most valuable customers, and who is about to leave? Needs: a transactions table with a customer id, an amount and a time. Not built yet. CEAP does not build customer segments or value tiers today.
+- **Know your best and most at-risk customers** (`customer-value`): Who are your most valuable customers, and who is about to leave? Needs: a transactions table with a customer id, an amount and a time. CEAP picks the customers; your campaign tool contacts them. CEAP sends no campaign email.
 
 ### Safe by design
 

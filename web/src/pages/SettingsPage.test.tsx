@@ -66,7 +66,7 @@ test('signed out shows the welcome page with the promise, steps, proof, packs an
   expect(screen.getByRole('heading', { name: '1. Understand your data' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: '3. Prove it worked' })).toBeInTheDocument();
   expect(screen.getByText(/1,016 of 1,036 product descriptions/)).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Know your best and most at-risk customers (coming soon)' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Know your best and most at-risk customers' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Try the demo' })).toHaveAttribute('href', 'https://github.com/quannh0308/ceap#try-it');
   expect(screen.getAllByRole('link', { name: 'Source' })).toHaveLength(9);

@@ -16,12 +16,10 @@ test('the README story block equals the rendered story', () => {
   expect(block).toBe(renderReadmeStory(story));
 });
 
-test('the story has three steps, three proof lines and one coming-soon pack with no apps', () => {
+test('the story has three steps, three proof lines and no coming-soon pack', () => {
   expect(story.steps.map((s) => s.title)).toEqual(['Understand your data', 'Act on what is wrong', 'Prove it worked']);
   expect(story.proof).toHaveLength(3);
-  const soon = story.packs.filter((p) => p.comingSoon);
-  expect(soon).toHaveLength(1);
-  expect(soon[0].apps).toEqual([]);
+  expect(story.packs.filter((p) => p.comingSoon)).toEqual([]);
 });
 
 test('every pack app is a real app folder', () => {
