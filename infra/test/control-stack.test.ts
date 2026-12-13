@@ -217,3 +217,10 @@ test('every control Lambda role can read every lake table through Lake Formation
   });
   expect(Object.keys(grants)).toHaveLength(7);
 });
+
+test('the API Lambda carries one API Gateway permission for all routes, so its policy stays under the size limit', () => {
+  const permissions = Object.values(template.findResources('AWS::Lambda::Permission', { Properties: { Principal: 'apigateway.amazonaws.com' } }));
+  const api = permissions.filter((p) => JSON.stringify(p.Properties.SourceArn).includes('/*/*"'));
+  expect(api.length).toBeGreaterThanOrEqual(1);
+  expect(permissions.length).toBeLessThan(10);
+});

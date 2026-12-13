@@ -507,7 +507,7 @@ export class ControlStack extends Stack {
         format: AccessLogFormat.jsonWithStandardFields(),
       },
     });
-    const integration = new HttpLambdaIntegration('Api', handler);
+    const integration = new HttpLambdaIntegration('Api', handler, { scopePermissionToRoute: false });
     for (const [path, method] of ROUTES) {
       api.addRoutes({ path, methods: [method], integration });
     }
