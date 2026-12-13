@@ -203,6 +203,16 @@ approval token that you create in the GUI under **Settings > Agent access**.
   a run. The anomaly job skips versions above `anomalyRowCap` rows, so a
   very large file cannot run up its cost; turn `anomaly-watch` off in the
   App Store to stop it altogether.
+- **Work queue:** connector runs go through the SQS queue `ceap-<stage>-work`
+  (15-minute visibility, 3 deliveries) to the worker Lambda
+  `ceap-<stage>-worker` (12-minute timeout, 2 reserved slots). A message
+  that fails 3 times moves to `ceap-<stage>-work-dlq` (kept 14 days), and
+  the alarm `ceap-<stage>-work-gave-up` emails `alarmEmail` through the SNS
+  topic `ceap-<stage>-work-alarms`; confirm that subscription email once.
+  Idle, the queue, the topic and the alarm cost about $0.10 a month (the
+  alarm). One run of the 1,067,371-row file costs well under one cent of
+  SQS and Lambda; its ingest and profiling Glue jobs cost the same as an
+  upload.
 - **Guard:** the stage's `monthlyBudgetUsd` creates an AWS Budgets alarm that
   emails `alarmEmail`.
 

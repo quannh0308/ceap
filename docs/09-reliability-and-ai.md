@@ -5,7 +5,9 @@
 apps keep keys in their own keys table, and `slack-ask` has a rate limit of
 1 message per second. Milestone 20 is built (2026-12-13): connector runs
 go through the SQS queue `ceap-<stage>-work` and a worker Lambda with a
-10-minute app call, a dead-letter queue and an alarm. Milestones 21-25 are
+10-minute app call, a dead-letter queue and an alarm; on dev the full
+1,067,371-row Online Retail II file went through `csv-url-connector` to
+READY in 6 min 17 s. Milestones 21-25 are
 specified. Read doc 02,
 high-level design, and doc 08, App Store, first.
 

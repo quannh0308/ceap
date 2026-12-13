@@ -103,7 +103,9 @@ bucket is empty the action waits, it does not fail, and the run counts it under
 dataset (`PUT /apps/{id}/connectors/{datasetId}`), which creates the schedule
 `ceap-<stage>-app-<id>-<dataset>`. On each run the core takes a lock (one run
 per dataset), creates a dataset version in `PENDING_UPLOAD` and calls the app
-once, signed the same way:
+once, signed the same way. A `rate(...)` schedule first fires one interval
+after the connector is enabled, so enabling never starts a second run next
+to the one a person starts with `POST .../runs`:
 
 ```text
 { "runId": "...", "datasetId": "...", "version": 4, "maxBytes": ...,

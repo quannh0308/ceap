@@ -19,8 +19,8 @@
 - [x] 4. GUI shows queued and running connector runs
   - _Requirements: 3.2_
 
-- [ ] 5. Final checkpoint
-  - [ ] 5.1 `make check` green, coverage at or above 80%
-  - [ ] 5.2 Deploy, then the full UCI file through the connector on dev
-  - [ ] 5.3 Update `docs/08-app-store.md` connector section and doc 07
+- [x] 5. Final checkpoint
+  - [x] 5.1 `make check` green, coverage at or above 80%
+  - [x] 5.2 Deploy, then the full UCI file through the connector on dev
+  - [x] 5.3 Update `docs/08-app-store.md` connector section and doc 07
   - _Requirements: 4.1_

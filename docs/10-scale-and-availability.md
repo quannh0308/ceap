@@ -38,7 +38,7 @@ Ordered by which limit a growing customer hits first.
 | Outside APIs (Slack, GitHub, Bedrock) | their quotas | 429s and bans | token buckets per channel (milestone 19) |
 | API throttle | 50 rps, burst 100 (MCP 10 rps, burst 20) | many agents or GUI users at once | raise per stage in config; per-caller usage plans |
 | Glue workers | 2 G.1X workers (`GLUE_WORKERS`) | a 10 million row run takes longer | workers from the dataset size, with a cap per stage |
-| Connector runs on the API path | 29 s | large files fail | queue and worker (milestone 20) |
+| Connector runs, off the API path since milestone 20 | a 10-minute app call on the worker Lambda, 2 reserved slots; the 1,067,371-row file reached READY 6 min 17 s after the run started on dev (10 s to fetch and upload) | a source that takes longer than 10 minutes to fetch, or more than 2 runs at once wait in the queue | a connector that uploads in parts, or a Step Functions run per connector run |
 | Athena | concurrent query quota per account | many readouts at once wait | readouts cached per window; 503 with Retry-After already in the API |
 | Lambda concurrency | account quota, shared by all functions | one busy function can starve others | reserved concurrency for the API and the worker |
 
