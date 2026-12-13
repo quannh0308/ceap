@@ -158,3 +158,25 @@ func TestProposeNeeds(t *testing.T) {
 		t.Errorf("ProposeNeeds = %+v", got)
 	}
 }
+
+func TestDeliveredNeedShowsTheGain(t *testing.T) {
+	now := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+	in := retail
+	in.Unlocks = ActionKinds
+	open := FindNeeds(in)[0]
+	r, err := SetRequest(open, "", "ana", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := FindNeeds(Input{Rows: retail.Rows, Requests: []Request{r}})
+	if len(got) != 1 || got[0].Status != StatusDelivered {
+		t.Fatalf("got %+v", got)
+	}
+	want := "1,067,371 rows are now actionable. Now available: ask."
+	if got[0].What != "customer email or phone number" || got[0].Effect.Text != want || !got[0].Effect.Measured {
+		t.Errorf("delivered = %+v, effect %q", got[0], got[0].Effect.Text)
+	}
+	if bare := buildDeliveredNeed(Request{NeedID: "template:x"}); bare.What != "template:x" || bare.Effect.Text != "" {
+		t.Errorf("bare = %+v", bare)
+	}
+}

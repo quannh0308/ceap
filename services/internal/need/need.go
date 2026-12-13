@@ -65,6 +65,9 @@ type Request struct {
 	Status    string
 	SentAt    time.Time
 	UpdatedBy string
+	What      string
+	Rows      int64
+	Unlocks   []string
 }
 
 type Need struct {
@@ -173,17 +176,36 @@ func buildCoverageNeed(r Requirement, c Column, rows int64) Need {
 }
 
 func attachRequests(needs []Need, requests []Request) []Need {
-	for _, r := range requests {
+	for k := range requests {
+		r := requests[k]
 		i := slices.IndexFunc(needs, func(n Need) bool { return n.ID == r.NeedID })
 		if i >= 0 {
 			needs[i].Request = &r
 			continue
 		}
 		r.Status = RequestDelivered
-		needs = append(needs, Need{ID: r.NeedID, Source: sourceOf(r.NeedID), What: "Delivered: " + r.NeedID,
-			Why: "A new dataset version has this data.", Status: StatusDelivered, Request: &r})
+		needs = append(needs, buildDeliveredNeed(r))
 	}
 	return needs
+}
+
+func buildDeliveredNeed(r Request) Need {
+	what := cmp.Or(r.What, r.NeedID)
+	n := Need{ID: r.NeedID, Source: sourceOf(r.NeedID), What: what, Why: "A new dataset version has this data.",
+		Unlocks: r.Unlocks, Rows: r.Rows, Status: StatusDelivered, Request: &r}
+	n.Effect = Effect{Measured: r.Rows > 0, Rows: r.Rows, Text: describeGain(r)}
+	return n
+}
+
+func describeGain(r Request) string {
+	var parts []string
+	if r.Rows > 0 {
+		parts = append(parts, FormatCount(r.Rows)+" rows are now actionable.")
+	}
+	if len(r.Unlocks) > 0 {
+		parts = append(parts, "Now available: "+strings.Join(r.Unlocks, ", ")+".")
+	}
+	return strings.Join(parts, " ")
 }
 
 func sourceOf(id string) string {

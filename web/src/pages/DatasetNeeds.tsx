@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
@@ -66,10 +67,18 @@ function NeedActions({ need, datasetId, canWrite }: { need: DataNeed; datasetId:
   );
 }
 
+function DeliveredRow({ need }: { need: DataNeed }) {
+  return (
+    <li className="health-row">
+      <p className="health-sentence"><strong>Delivered: {need.what}.</strong> {need.why} {need.effect.text}</p>
+      {need.unlocks.length > 0 && <div className="chip-row">{need.unlocks.map((u) => <Chip key={u}>{u}</Chip>)}</div>}
+      <Link className="text-link" to="/programs/new">Set it up</Link>
+    </li>
+  );
+}
+
 function NeedRow({ need, datasetId, canWrite }: { need: DataNeed; datasetId: string; canWrite: boolean }) {
-  if (need.status === 'delivered') {
-    return <li className="health-row"><p className="health-sentence">Now available: {need.needId}. {need.why}</p></li>;
-  }
+  if (need.status === 'delivered') return <DeliveredRow need={need} />;
   return (
     <li className="health-row">
       <p className="health-sentence"><strong>{need.what}.</strong> {need.why}</p>

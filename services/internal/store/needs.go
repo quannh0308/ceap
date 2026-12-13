@@ -34,6 +34,8 @@ type needItem struct {
 	Channel   string    `dynamodbav:"channel,omitempty"`
 	SentAt    time.Time `dynamodbav:"sentAt,omitempty"`
 	UpdatedBy string    `dynamodbav:"updatedBy,omitempty"`
+	Rows      int64     `dynamodbav:"rows,omitempty"`
+	Unlocks   []string  `dynamodbav:"unlocks,omitempty"`
 }
 
 func NewNeeds(client CheckAPI, table string) *Needs {
@@ -64,7 +66,8 @@ func (s *Needs) ListNeeds(ctx context.Context, datasetID string) ([]need.Need, [
 				return nil, nil, fmt.Errorf("decode need of %s: %w", datasetID, err)
 			}
 			if id, ok := strings.CutPrefix(item.SK, requestPrefix); ok {
-				requests = append(requests, need.Request{NeedID: id, Channel: item.Channel, Status: item.Status, SentAt: item.SentAt, UpdatedBy: item.UpdatedBy})
+				requests = append(requests, need.Request{NeedID: id, Channel: item.Channel, Status: item.Status, SentAt: item.SentAt,
+					UpdatedBy: item.UpdatedBy, What: item.What, Rows: item.Rows, Unlocks: item.Unlocks})
 				continue
 			}
 			needs = append(needs, need.Need{ID: item.SK, Source: item.Source, What: item.What, Why: item.Why, Status: item.Status,
@@ -88,7 +91,7 @@ func (s *Needs) PutNeed(ctx context.Context, datasetID string, n need.Need) erro
 
 func (s *Needs) PutRequest(ctx context.Context, datasetID string, r need.Request) error {
 	return s.put(ctx, datasetID, needItem{PK: NeedKey(datasetID), SK: requestPrefix + r.NeedID, Status: r.Status,
-		Channel: r.Channel, SentAt: r.SentAt, UpdatedBy: r.UpdatedBy})
+		Channel: r.Channel, SentAt: r.SentAt, UpdatedBy: r.UpdatedBy, What: r.What, Rows: r.Rows, Unlocks: r.Unlocks})
 }
 
 func (s *Needs) put(ctx context.Context, datasetID string, item needItem) error {

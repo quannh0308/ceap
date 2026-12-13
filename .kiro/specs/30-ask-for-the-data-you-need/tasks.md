@@ -21,7 +21,7 @@
 - [ ] 5. Data requests
   - [ ] 5.1 "Ask the owner" through Route, Ask or hand-off; "Copy request" (built: Copy request and a recorded request; Route, Ask and hand-off not built)
   - [ ] 5.2 Status through the results route; auto-close on a new version (built: status through the needs request route; auto-close as delivered)
-  - [ ] 5.3 Gain shown on delivery; Home attention item after 30 days (built: "Now available"; gain counts and the Home item not built)
+  - [x] 5.3 Gain shown on delivery; Home attention item after 30 days (the request keeps what, rows and unlocks, so a delivered need says how many rows are now actionable and which templates are now available; model score gain not built)
   - _Requirements: 3.1-3.5, 4.1, 4.2_
 
 - [ ] 6. Final checkpoint

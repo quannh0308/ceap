@@ -4,7 +4,7 @@ import { buildDemoHandlers, createDemoState } from '../demo/handlers';
 import { seedDemoRuns } from '../demo/runs';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
-import { findAlarmItems, findAppItems, findConnectionItems, findRunItems } from './Attention';
+import { findAlarmItems, findAppItems, findConnectionItems, findRunItems, findStaleRequestItems } from './Attention';
 import { greet, hoursToNextUpdate } from './HomePage';
 
 useMockServer();
@@ -72,4 +72,13 @@ test('greeting and the next update', () => {
   expect(greet(20)).toBe('Good evening');
   expect(hoursToNextUpdate(new Date('2026-12-11T01:00:00Z'))).toBe(1);
   expect(hoursToNextUpdate(new Date('2026-12-11T03:00:00Z'))).toBe(23);
+});
+
+test('open data requests older than 30 days make one attention item', () => {
+  const now = Date.parse('2026-12-13T00:00:00Z');
+  const need = (sentAt: string, status: 'open' | 'accepted') => ({ needId: `n-${sentAt}`, source: 'template' as const, what: 'w', why: 'y', unlocks: [], reach: { rows: 1 }, effect: { measured: false }, status: 'open' as const, request: { channel: 'copy' as const, status, sentAt } });
+  const old = { id: 'retail', version: 1, needs: [need('2026-11-01T00:00:00Z', 'open'), need('2026-11-02T00:00:00Z', 'open'), need('2026-12-10T00:00:00Z', 'open'), need('2026-10-01T00:00:00Z', 'accepted')] };
+  expect(findStaleRequestItems([old], now)).toEqual([{ key: 'stale-requests', text: '2 data requests have waited for the data owner for more than 30 days', to: '/data/retail' }]);
+  expect(findStaleRequestItems([{ ...old, needs: [old.needs[0]] }], now)[0].text).toMatch(/^One data request has/);
+  expect(findStaleRequestItems([{ ...old, needs: [old.needs[2]] }], now)).toEqual([]);
 });

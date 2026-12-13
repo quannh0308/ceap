@@ -47,6 +47,19 @@ export function findGrowthItems(insights: Insights[]): AttentionItem[] {
   })));
 }
 
+type DataNeeds = components['schemas']['DataNeeds'];
+
+const STALE_DAYS = 30;
+
+export function findStaleRequestItems(lists: DataNeeds[], now: number): AttentionItem[] {
+  const cutoff = now - STALE_DAYS * 86_400_000;
+  const stale = lists.flatMap((l) => l.needs.filter((n) => n.request?.status === 'open' && Date.parse(n.request.sentAt) < cutoff).map(() => l.id));
+  if (stale.length === 0) return [];
+  const first = stale[0];
+  const what = stale.length === 1 ? 'One data request has' : `${count(stale.length)} data requests have`;
+  return [{ key: 'stale-requests', text: `${what} waited for the data owner for more than ${STALE_DAYS} days`, to: `/data/${first}` }];
+}
+
 export function listTurnedOff(config: ExecutorConfig): string[] {
   const asks = Object.entries(config.ask?.channels ?? {}).filter(([, c]) => !c.enabled).map(([name]) => label(name));
   const others = (['hold', 'fix', 'route'] as const).filter((kind) => config[kind] && !config[kind]?.enabled).map(label);
@@ -75,6 +88,7 @@ function useAttention(ids: string[]): AttentionItem[] {
   const ready = (datasets.data?.items ?? []).map((d) => d.id);
   const details = useQueries({ queries: ready.map((id) => ({ queryKey: ['dataset', id], queryFn: async () => readData(await api.GET('/datasets/{id}', { params: { path: { id } } })) })) });
   const insights = useQueries({ queries: ready.map((id) => ({ queryKey: ['insights', id], queryFn: async () => readData(await api.GET('/datasets/{id}/insights', { params: { path: { id } } })) })) });
+  const needs = useQueries({ queries: ready.map((id) => ({ queryKey: ['needs', id], queryFn: async () => readData(await api.GET('/datasets/{id}/needs', { params: { path: { id } } })) })) });
   const runs = useQueries({ queries: ids.map((id) => runsQuery(api, id)) });
   const configs = useQueries({ queries: ids.map((id) => ({ queryKey: ['program-actions', id], queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })) })) });
   return [
@@ -82,6 +96,7 @@ function useAttention(ids: string[]): AttentionItem[] {
     ...ids.flatMap((id, i) => findRunItems(id, runs[i].data?.items ?? [])),
     ...findDatasetItems(details.flatMap((d) => (d.data ? [d.data] : []))),
     ...findGrowthItems(insights.flatMap((d) => (d.data ? [d.data] : []))),
+    ...findStaleRequestItems(needs.flatMap((d) => (d.data ? [d.data] : [])), Date.now()),
     ...ids.flatMap((id, i) => (configs[i].data ? findConnectionItems(id, configs[i].data) : [])),
     ...findAppItems(apps.data?.items ?? []),
   ];

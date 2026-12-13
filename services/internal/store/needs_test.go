@@ -23,7 +23,8 @@ func TestNeedsRoundTrip(t *testing.T) {
 		t.Fatalf("item %v", db.put.Item)
 	}
 	db.items = append(db.items, db.put.Item)
-	r := need.Request{NeedID: "template:contact", Channel: need.ChannelCopy, Status: need.RequestOpen, SentAt: time.Unix(100, 0).UTC(), UpdatedBy: "ana"}
+	r := need.Request{NeedID: "template:contact", Channel: need.ChannelCopy, Status: need.RequestOpen, SentAt: time.Unix(100, 0).UTC(), UpdatedBy: "ana",
+		What: "customer email or phone number", Rows: 1067371, Unlocks: []string{"review-request", "ask"}}
 	if err := s.PutRequest(context.Background(), "retail", r); err != nil {
 		t.Fatal(err)
 	}

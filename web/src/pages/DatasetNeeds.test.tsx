@@ -48,3 +48,15 @@ test('describeReach names the unlocks only when there are some', () => {
   expect(describeReach(n)).toBe('Reaches 1,200 rows.');
   expect(describeReach({ ...n, unlocks: ['ask'] })).toBe('Reaches 1,200 rows and unlocks ask.');
 });
+
+test('a delivered need shows what changed', async () => {
+  const state = createDemoState();
+  state.needs = { online_retail_full: [{ needId: 'template:contact', source: 'template', what: 'customer email or phone number', why: 'A new dataset version has this data.', unlocks: ['review-request', 'ask'], reach: { rows: 1_067_371 }, effect: { measured: true, rows: 1_067_371, text: '1,067,371 rows are now actionable. Now available: review-request, ask.' }, status: 'delivered', request: { channel: 'copy', status: 'delivered', sentAt: '2026-12-01T00:00:00Z' } }] };
+  server.use(...buildDemoHandlers(API, state));
+  renderApp('/data/online_retail_full');
+  const card = (await screen.findByRole('heading', { name: 'What your data is missing' })).closest('section') as HTMLElement;
+  const row = within(await within(card).findByRole('list', { name: 'Missing data' })).getAllByRole('listitem')[0];
+  expect(row).toHaveTextContent('Delivered: customer email or phone number.');
+  expect(row).toHaveTextContent('1,067,371 rows are now actionable.');
+  expect(within(row).getByRole('link', { name: 'Set it up' })).toHaveAttribute('href', '/programs/new');
+});

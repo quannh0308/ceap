@@ -143,11 +143,14 @@ What was built on 2026-12-13 differs from the design above in these ways:
   built. The owner's status (accepted, declined) is set with `POST
   /datasets/{id}/needs/{needId}/request` and a `status`, not through `POST
   /results`.
-- **Not built.** Model feature effects (Requirement 2.2, second half), the
-  gain on delivery beyond "Now available" (4.1), the Home attention item
-  for requests older than 30 days (4.2, the `FindStale` rule exists but no
-  page calls it), an owner channel named at confirm (3.5), and
-  `explain_dataset` carrying the top 3 needs.
+- **Gain on delivery.** A request keeps the need's text, rows and unlocks
+  when it is made. When the need is no longer raised, the delivered need
+  says "N rows are now actionable. Now available: <templates>." with a
+  "Set it up" link. Home shows one attention item when open requests have
+  waited more than 30 days, computed in the GUI from each dataset's needs.
+- **Not built.** Model feature effects (Requirement 2.2, second half) and
+  the new offline score on delivery (4.1, model half), an owner channel
+  named at confirm (3.5), and `explain_dataset` carrying the top 3 needs.
 - **Docs.** The owner asked for docs 02, 04, 06 and 09 and the README
   status; docs 05, 08 and 11 named in the tasks were not changed.
 
