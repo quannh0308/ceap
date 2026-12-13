@@ -77,7 +77,8 @@ def test_score_gaps_scores_the_latest_run_subjects(olist: SparkSession) -> None:
     agreement = publish_online(db, "t", "review-request", scored, RUN_DAY)
     assert agreement == {"pairs": 50, "agreed": 50, "share": 1.0, "leaveShadow": True}
     assert sum(len(w["t"]) for w in db.writes) == 50
-    train = olist.createDataFrame([Row(**{c: 100.0 for c in scored.columns}) for _ in range(20)])
+    columns = {c: 100.0 for c in scored.columns}
+    train = olist.createDataFrame([Row(**columns, day=RUN_DAY) for _ in range(20)])
     train.writeTo(PROGRAM.table("features_review_request")).using("iceberg").createOrReplace()
     events = SentEvents()
     args = parse_args(["--programs_json", "[]", "--state_table", "t", "--bus_name", "b", "--drift"])
