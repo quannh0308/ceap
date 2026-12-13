@@ -14,6 +14,7 @@ SMOKE_TEST_train := TestTrainingOfResponsePropensity
 SMOKE_TEST_fix := TestDataFixRerunsTheMissingPartition
 SMOKE_TEST_route := TestDataFixRoutesAGapOnceWithItsRowCounts
 SMOKE_TEST_connector := TestCSVURLConnectorBringsACSVToReady
+SMOKE_TEST_connectorfull := TestCSVURLConnectorPullsTheFullFileThroughTheQueue
 SMOKE_TEST_appstore := TestAppStoreInstallEnableAndUninstall
 SMOKE_RUN = $(if $(SCENARIO),-run '^$(SMOKE_TEST_$(SCENARIO))$$',)
 STAGE_RULE := ^[a-z][a-z0-9]{1,7}$$
@@ -50,6 +51,8 @@ build-lambdas:
 		-o build/mcp/bootstrap ./cmd/mcp
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/scorer/bootstrap ./cmd/scorer
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/worker/bootstrap ./cmd/worker
 	for id in slack-ask github-route csv-url-connector; do \
 		(cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 			-o build/app-bin/$$id/bootstrap ./cmd/app-$$id) && \

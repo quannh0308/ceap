@@ -24,6 +24,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 
 	"github.com/quannh0308/ceap/apps"
@@ -107,11 +108,16 @@ func buildConnectorDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Clien
 		Invoker: app.Caller{Lambda: lambdasvc.NewFromConfig(awsCfg)}, Keys: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
 		Stage: cfg.Stage, NewRunID: gap.NewRunID,
 	}
+	runs := store.NewConnectorRuns(db, cfg.TableName)
+	var queue app.WorkQueue
+	if cfg.WorkQueueURL != "" {
+		queue = app.SQSQueue{API: sqs.NewFromConfig(awsCfg), URL: cfg.WorkQueueURL}
+	}
 	if cfg.ConnectorTarget == "" || cfg.ConnectorRole == "" {
-		return api.ConnectorDeps{Run: run}
+		return api.ConnectorDeps{Run: run, Runs: runs, Queue: queue}
 	}
 	schedules := app.Scheduler{API: scheduler.NewFromConfig(awsCfg), TargetARN: cfg.ConnectorTarget, RoleARN: cfg.ConnectorRole}
-	return api.ConnectorDeps{Registry: registry, Schedules: schedules, Run: run}
+	return api.ConnectorDeps{Registry: registry, Schedules: schedules, Run: run, Runs: runs, Queue: queue}
 }
 
 func main() {
@@ -167,10 +173,7 @@ func buildReadoutDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client,
 
 func startLambda(awsCfg aws.Config, cfg config.Config, deps api.Deps) {
 	proxy := httpadapter.NewV2(api.WithTestWebhook(cfg.Stage, buildTestWebhookDeps(awsCfg, cfg), api.NewHandler(cfg, deps))).ProxyWithContext
-	runConnector := func(ctx context.Context, ev app.ScheduledRun, now time.Time) (app.ConnectorRun, bool, error) {
-		return app.RunScheduledConnector(ctx, deps.Connectors.Run, ev, now)
-	}
-	lambda.Start(routeEvent(proxy, runConnector, time.Now))
+	lambda.Start(proxy)
 }
 
 type actionDetails struct {

@@ -149,8 +149,27 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run the connector once now; the upload then goes through the normal ingest */
+        /** Queue one connector run now; a worker pulls the file and the upload then goes through the normal ingest */
         post: operations["runConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connector-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Read one connector run and its status */
+        get: operations["getConnectorRun"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -750,10 +769,14 @@ export interface components {
             /** @description The dataset version the run created; 0 when it could not create one */
             version: number;
             /** @enum {string} */
-            status: "uploaded" | "failed";
+            status: "queued" | "running" | "uploaded" | "failed";
             reason: string;
             /** Format: date-time */
             at: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
         };
         AppConfigKey: {
             key: string;
@@ -1990,6 +2013,31 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The queued connector run */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getConnectorRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description The connector run */
             200: {
                 headers: {
@@ -2001,7 +2049,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
         };
     };
     getHealth: {

@@ -25,15 +25,6 @@ type ScheduleAPI interface {
 	DeleteSchedule(ctx context.Context, in *scheduler.DeleteScheduleInput, opts ...func(*scheduler.Options)) (*scheduler.DeleteScheduleOutput, error)
 }
 
-type ScheduledRun struct {
-	AppID     string `json:"appId"`
-	DatasetID string `json:"datasetId"`
-}
-
-type ScheduleEvent struct {
-	Connector *ScheduledRun `json:"connector,omitempty"`
-}
-
 type Scheduler struct {
 	API       ScheduleAPI
 	TargetARN string
@@ -45,7 +36,7 @@ func ConnectorScheduleName(stage, appID, datasetID string) string {
 }
 
 func (s Scheduler) PutConnectorSchedule(ctx context.Context, link *ConnectorLink) error {
-	input, err := json.Marshal(ScheduleEvent{Connector: &ScheduledRun{AppID: link.AppID, DatasetID: link.DatasetID}})
+	input, err := json.Marshal(WorkItem{Kind: WorkConnectorRun, AppID: link.AppID, DatasetID: link.DatasetID})
 	if err != nil {
 		return fmt.Errorf("encode schedule %s: %w", link.ScheduleName, err)
 	}

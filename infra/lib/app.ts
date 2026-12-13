@@ -18,6 +18,7 @@ export const DEFAULT_EXECUTOR_ASSET = path.join(__dirname, '..', '..', 'services
 export const DEFAULT_WEB_DIST = path.join(__dirname, '..', '..', 'web', 'dist');
 export const DEFAULT_APPS_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'apps');
 export const DEFAULT_SCORER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'scorer');
+export const DEFAULT_WORKER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'worker');
 
 function loadCode(app: App, key: string, fallback: string): lambda.Code {
   return lambda.Code.fromAsset(app.node.tryGetContext(key) ?? fallback);
@@ -31,6 +32,7 @@ function loadCodes(app: App) {
     arbiterCode: loadCode(app, 'arbiterAsset', DEFAULT_ARBITER_ASSET),
     executorCode: loadCode(app, 'executorAsset', DEFAULT_EXECUTOR_ASSET),
     scorerCode: loadCode(app, 'scorerAsset', DEFAULT_SCORER_ASSET),
+    workerCode: loadCode(app, 'workerAsset', DEFAULT_WORKER_ASSET),
   };
 }
 

@@ -42,10 +42,28 @@ func enableSmokeConnector(ctx context.Context, t *testing.T, c *gen.ClientWithRe
 func runSmokeConnector(ctx context.Context, t *testing.T, c *gen.ClientWithResponses) gen.ConnectorRun {
 	t.Helper()
 	resp, err := c.RunConnectorWithResponse(ctx, connectorApp, connectorDataset)
-	if err != nil || resp.JSON200 == nil {
+	if err != nil || resp.JSON202 == nil || resp.JSON202.Status != gen.ConnectorRunStatusQueued {
 		t.Fatalf("run connector: %v %s", err, resp.Body)
 	}
-	return *resp.JSON200
+	return waitForConnectorRun(ctx, t, c, resp.JSON202.RunId)
+}
+
+func waitForConnectorRun(ctx context.Context, t *testing.T, c *gen.ClientWithResponses, runID string) gen.ConnectorRun {
+	t.Helper()
+	for {
+		got, err := c.GetConnectorRunWithResponse(ctx, runID)
+		if err != nil || got.JSON200 == nil {
+			t.Fatalf("read connector run %s: %v", runID, err)
+		}
+		if s := got.JSON200.Status; s == gen.ConnectorRunStatusUploaded || s == gen.ConnectorRunStatusFailed {
+			return *got.JSON200
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("connector run %s still %s", runID, got.JSON200.Status)
+		case <-time.After(5 * time.Second):
+		}
+	}
 }
 
 func TestCSVURLConnectorBringsACSVToReady(t *testing.T) {

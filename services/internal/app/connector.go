@@ -85,6 +85,7 @@ type ConnectorDeps struct {
 	Keys       KeyReader
 	Stage      string
 	NewRunID   func() string
+	Timeout    time.Duration
 }
 
 func TriggerConnector(ctx context.Context, deps ConnectorDeps, appID, datasetID string, now time.Time) (ConnectorRun, error) {
@@ -139,9 +140,14 @@ func callConnector(ctx context.Context, deps ConnectorDeps, link *ConnectorLink,
 	if err != nil {
 		return "encode connector request: " + err.Error()
 	}
-	callCtx, cancel := context.WithTimeout(ctx, ConnectorTimeout)
+	timeout := deps.Timeout
+	if timeout <= 0 {
+		timeout = ConnectorTimeout
+	}
+	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	raw, err := deps.Invoker.InvokeApp(callCtx, link.Target, SignedCall{Body: body, Signature: SignBody(key, body)})
+	call := SignedCall{Body: body, Signature: SignBody(key, body), Key: IdempotencyKey(run.RunID, 1)}
+	raw, err := deps.Invoker.InvokeApp(callCtx, link.Target, call)
 	reply, err := checkReply(raw, err)
 	if err != nil {
 		return wrapCall(err, run.RunID).Error()
@@ -160,12 +166,4 @@ func readReplyReason(reply ChannelReply) string {
 		return body.Error
 	}
 	return "the connector replied " + reply.Status
-}
-
-func RunScheduledConnector(ctx context.Context, deps ConnectorDeps, ev ScheduledRun, now time.Time) (ConnectorRun, bool, error) {
-	run, err := TriggerConnector(ctx, deps, ev.AppID, ev.DatasetID, now)
-	if errors.Is(err, ErrConnectorBusy) {
-		return ConnectorRun{}, false, nil
-	}
-	return run, err == nil, err
 }

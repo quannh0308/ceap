@@ -46,14 +46,33 @@ GET  /connector-runs/{id}                     -> 200 {runId, status, reason, ver
 
 Visibility timeout 15 minutes (above the 10-minute call limit),
 `maxReceiveCount` 3, dead-letter retention 14 days, worker batch size 1,
-reserved concurrency 2 per stage. A small Lambda on the dead-letter queue
-marks the run failed.
+reserved concurrency 2 per stage, worker timeout 12 minutes. A small
+Lambda on the dead-letter queue marks the run failed: it is the same
+`cmd/worker` binary, deployed a second time as `ceap-<stage>-worker-dlq`
+with `CEAP_WORKER_MODE=dead_letter`.
+
+A schedule's work item carries no `runId`; the worker uses the SQS message
+id instead, so duplicate deliveries of one scheduled message share one run.
+The connector call carries the idempotency key `ceap:<runId>:1` in the
+`Idempotency-Key` header. The run route answers 202 once the run item is
+`queued` and the message is sent; the dataset's connector `lastRun` also
+moves through `queued`, `running`, `uploaded` or `failed`.
+
+`csv-url-connector` now unpacks a source whose path ends in `.gz`, and its
+own HTTP budget is 9 minutes. The full UCI file (93 MB as CSV) is hosted
+gzip-compressed (15 MB) on the repository's `datasets` branch, so it stays
+under the raw host's size limit and out of the `develop` history.
 
 ## Data Models
 
 | Item | pk | sk | Fields |
 |---|---|---|---|
-| Connector run | `CONNECTOR#<datasetId>` | `RUN#<runId>` | status, reason, appId, startedAt, endedAt, version |
+| Connector run | `CONNECTOR#<datasetId>` | `RUN#<runId>` | status, reason, appId, startedAt, endedAt, version, attempt; `gsi1pk = CONNECTORRUN#<runId>`, `gsi1sk = RUN` |
+
+A delivery claims the run with a conditional update from `queued` (or from
+no item, for a scheduled message) to `running`. Every later delivery of the
+same message fails that condition and is acknowledged without work, which
+is what keeps one dataset version per work item.
 
 ## Correctness Properties
 
@@ -66,9 +85,10 @@ marks the run failed.
 
 | Condition | Behaviour |
 |---|---|
-| App call fails | message returns to the queue, attempt + 1 |
-| Third failure | dead-letter queue, run `failed` `gave_up_after_retries`, alarm |
-| Lock held | message returns with a 60 s delay |
+| App call fails or the app replies failed | run `failed` with the app's reason, as in milestone 16; the message is not retried, since a retry would create a second version |
+| Worker error before the run ends (claim or store error, crash, timeout) | message returns to the queue after the visibility timeout, attempt + 1 |
+| Third failure | dead-letter queue, run `failed` `gave_up_after_retries`, alarm on SNS topic `ceap-<stage>-work-alarms` (email, no paging) |
+| Lock held by another run | run `failed` with reason `another run for this dataset was in progress` |
 
 ## Testing Strategy
 

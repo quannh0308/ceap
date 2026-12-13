@@ -27,6 +27,8 @@ type ConnectorDeps struct {
 	Registry  ConnectorRegistry
 	Schedules ConnectorScheduler
 	Run       app.ConnectorDeps
+	Runs      app.RunStore
+	Queue     app.WorkQueue
 }
 
 func (s *Server) EnableConnector(ctx context.Context, req gen.EnableConnectorRequestObject) (gen.EnableConnectorResponseObject, error) {
@@ -126,11 +128,25 @@ func (s *Server) RunConnector(ctx context.Context, req gen.RunConnectorRequestOb
 	if s.deps.Person(ctx) == "" {
 		return nil, dataset.ErrNoActor
 	}
-	run, err := app.TriggerConnector(ctx, s.deps.Connectors.Run, req.Id, req.DatasetId, s.deps.Now())
+	work := app.WorkDeps{Connector: s.deps.Connectors.Run, Runs: s.deps.Connectors.Runs, Queue: s.deps.Connectors.Queue}
+	run, err := app.QueueConnectorRun(ctx, work, req.Id, req.DatasetId, s.deps.Now())
 	if err != nil {
 		return nil, err
 	}
-	return gen.RunConnector200JSONResponse(convertConnectorRun(&run)), nil
+	return gen.RunConnector202JSONResponse(convertConnectorRun(&run)), nil
+}
+
+func (s *Server) GetConnectorRun(ctx context.Context, req gen.GetConnectorRunRequestObject) (gen.GetConnectorRunResponseObject, error) {
+	if s.deps.Connectors.Runs == nil {
+		return nil, fmt.Errorf("connector run %s: %w", req.Id, app.ErrNoQueue)
+	}
+	rec, err := s.deps.Connectors.Runs.GetRun(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	out := convertConnectorRun(&rec.ConnectorRun)
+	out.StartedAt, out.EndedAt = rec.StartedAt, rec.EndedAt
+	return gen.GetConnectorRun200JSONResponse(out), nil
 }
 
 func (s *Server) readConnectors(ctx context.Context, datasetID string) (*[]gen.Connector, error) {

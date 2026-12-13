@@ -12,7 +12,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
-import { AppTemplates, buildAppApiStatements, buildAppArns, buildAppExecutorStatements } from './app-templates';
+import { AppTemplates, buildAppApiStatements, buildAppExecutorStatements } from './app-templates';
 import { LambdaApp } from './app-stack';
 import { AskResources, answerKeyName, listPublicRoutes } from './ask-resources';
 import { buildApiStatements, buildTrainArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
@@ -25,6 +25,7 @@ import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { Scorer } from './scorer';
 import { FixResources } from './fix-resources';
+import { WorkQueue, buildQueueSendStatement } from './work-queue';
 import { StageConfig } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
 
@@ -43,6 +44,7 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/apps/{id}/connectors/{datasetId}', apigw.HttpMethod.PUT],
   ['/apps/{id}/connectors/{datasetId}', apigw.HttpMethod.DELETE],
   ['/apps/{id}/connectors/{datasetId}/runs', apigw.HttpMethod.POST],
+  ['/connector-runs/{id}', apigw.HttpMethod.GET],
   ['/tokens', apigw.HttpMethod.GET],
   ['/tokens', apigw.HttpMethod.POST],
   ['/tokens/{id}', apigw.HttpMethod.DELETE],
@@ -86,6 +88,7 @@ export interface ControlStackProps extends StackProps {
   arbiterCode: lambda.Code;
   executorCode: lambda.Code;
   scorerCode: lambda.Code;
+  workerCode: lambda.Code;
   appsAsset: string;
   apps: LambdaApp[];
   version: string;
@@ -127,6 +130,7 @@ export class ControlStack extends Stack {
   readonly ask: AskResources;
   readonly scorer: Scorer;
   readonly apps: AppTemplates;
+  readonly work: WorkQueue;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
@@ -140,11 +144,15 @@ export class ControlStack extends Stack {
     this.arbiter = this.createArbiterFunction(props);
     this.executor = this.createExecutorFunction(props);
     this.apps = new AppTemplates(this, 'Apps', { ...props });
+    this.work = new WorkQueue(this, 'Work', { config, key: props.key, table: this.table, landing: props.landing, code: props.workerCode, removalPolicy });
+    this.apps.connectorScheduler.addToPolicy(buildQueueSendStatement(this.work.queue));
+    this.apps.connectorScheduler.addToPolicy(new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.key.keyArn] }));
     buildAppExecutorStatements(config).forEach((st) => this.executor.addToRolePolicy(st));
     const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, removalPolicy };
     this.run = new RunWorkflow(this, 'Run', runProps);
     const handler = this.createApiFunction(props);
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
+    handler.addToRolePolicy(buildQueueSendStatement(this.work.queue));
     this.api = this.createHttpApi(props, handler);
     this.mcp = this.createMcpFunction(props);
     this.addMcpRoute(this.mcp);
@@ -225,7 +233,8 @@ export class ControlStack extends Stack {
       CEAP_TRAIN_STATE_MACHINE: buildTrainArn(config),
       CEAP_APP_DEPLOYER_ROLE: this.apps.deployer.roleArn,
       CEAP_APP_CODE_PREFIX: this.apps.prefix,
-      CEAP_CONNECTOR_TARGET_ARN: buildAppArns(config).api,
+      CEAP_CONNECTOR_TARGET_ARN: this.work.queue.queueArn,
+      CEAP_WORK_QUEUE_URL: this.work.queue.queueUrl,
       CEAP_CONNECTOR_ROLE_ARN: this.apps.connectorScheduler.roleArn,
       CEAP_CHECKS_JOB: checksJobName(config),
       CEAP_ANOMALY_JOB: anomalyJobName(config),

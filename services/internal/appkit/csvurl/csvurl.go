@@ -2,6 +2,7 @@ package csvurl
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/app"
@@ -21,7 +23,7 @@ import (
 const (
 	AppID       = "csv-url-connector"
 	URLKey      = "url"
-	CallTimeout = 20 * time.Second
+	CallTimeout = 9 * time.Minute
 	fileField   = "file"
 )
 
@@ -84,11 +86,15 @@ func download(ctx context.Context, deps Deps, src *url.URL, maxBytes int64) (*os
 	if resp.ContentLength > maxBytes {
 		return nil, 0, fmt.Errorf("%d bytes: %w", resp.ContentLength, ErrTooLarge)
 	}
+	body, err := openBody(resp.Body, src)
+	if err != nil {
+		return nil, 0, err
+	}
 	file, err := os.CreateTemp(deps.TempDir, "csv-url-*.csv")
 	if err != nil {
 		return nil, 0, fmt.Errorf("create temp file: %w", err)
 	}
-	size, err := io.Copy(file, io.LimitReader(resp.Body, maxBytes+1))
+	size, err := io.Copy(file, io.LimitReader(body, maxBytes+1))
 	switch {
 	case err != nil:
 		err = fmt.Errorf("read source: %w", err)
@@ -103,6 +109,17 @@ func download(ctx context.Context, deps Deps, src *url.URL, maxBytes int64) (*os
 		return nil, 0, err
 	}
 	return file, size, nil
+}
+
+func openBody(body io.Reader, src *url.URL) (io.Reader, error) {
+	if !strings.HasSuffix(src.Path, ".gz") {
+		return body, nil
+	}
+	gz, err := gzip.NewReader(body)
+	if err != nil {
+		return nil, fmt.Errorf("open gzip source: %w", err)
+	}
+	return gz, nil
 }
 
 func upload(ctx context.Context, deps Deps, target app.UploadTarget, file *os.File, size int64) error {

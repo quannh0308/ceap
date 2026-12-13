@@ -43,6 +43,8 @@ type Config struct {
 	AppCodePrefix   string
 	ConnectorTarget string
 	ConnectorRole   string
+	WorkQueueURL    string
+	WorkerMode      string
 	ChecksJob       string
 	AnomalyJob      string
 }
@@ -99,8 +101,20 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		AppCodePrefix:   getenv("CEAP_APP_CODE_PREFIX"),
 		ConnectorTarget: getenv("CEAP_CONNECTOR_TARGET_ARN"),
 		ConnectorRole:   getenv("CEAP_CONNECTOR_ROLE_ARN"),
+		WorkQueueURL:    getenv("CEAP_WORK_QUEUE_URL"),
 		ChecksJob:       getenv("CEAP_CHECKS_JOB"),
 		AnomalyJob:      getenv("CEAP_ANOMALY_JOB"),
+	}, nil
+}
+
+func LoadWorkerConfig(getenv func(string) string) (Config, error) {
+	values, err := readEnv(getenv, "CEAP_STAGE", "CEAP_TABLE_NAME", "CEAP_LANDING_BUCKET")
+	if err != nil {
+		return Config{}, err
+	}
+	return Config{
+		Stage: values["CEAP_STAGE"], TableName: values["CEAP_TABLE_NAME"], LandingBucket: values["CEAP_LANDING_BUCKET"],
+		WorkerMode: getenv("CEAP_WORKER_MODE"),
 	}, nil
 }
 

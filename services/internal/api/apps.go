@@ -323,6 +323,12 @@ func mapAppError(err error, body gen.Error) (int, gen.Error, bool) {
 	case errors.Is(err, app.ErrConnectorBusy):
 		body.Code = "connector_busy"
 		return http.StatusConflict, body, true
+	case errors.Is(err, app.ErrRunNotFound):
+		body.Code = "not_found"
+		return http.StatusNotFound, body, true
+	case errors.Is(err, app.ErrNoQueue):
+		body.Code = "runtime_not_supported"
+		return http.StatusBadRequest, body, true
 	}
 	return 0, body, false
 }

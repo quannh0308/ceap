@@ -85,7 +85,7 @@ test('the catalog lists the lambda apps with their network hosts', () => {
   write('slack-ask', 'provides:\n  channels:\n    - kind: ask\n      runtime: lambda\npermissions:\n  - network: [slack.com, files.slack.com]\n');
   write('catalog-fill', 'provides:\n  templates: []\n');
   write('hook-app', 'provides:\n  channels:\n    - runtime: external\n');
-  expect(listLambdaApps(dir)).toEqual([{ id: 'slack-ask', hosts: ['slack.com', 'files.slack.com'] }]);
+  expect(listLambdaApps(dir)).toEqual([{ id: 'slack-ask', hosts: ['slack.com', 'files.slack.com'], connector: false }]);
 });
 
 describe('the control stack', () => {
@@ -128,9 +128,9 @@ describe('the control stack', () => {
 
 test('the repository ships slack-ask, github-route and csv-url-connector as Lambda apps', () => {
   expect(listLambdaApps()).toEqual([
-    { id: 'csv-url-connector', hosts: ['raw.githubusercontent.com'] },
-    { id: 'github-route', hosts: ['api.github.com'] },
-    { id: 'slack-ask', hosts: ['slack.com'] },
+    { id: 'csv-url-connector', hosts: ['raw.githubusercontent.com'], connector: true },
+    { id: 'github-route', hosts: ['api.github.com'], connector: false },
+    { id: 'slack-ask', hosts: ['slack.com'], connector: false },
   ]);
 });
 

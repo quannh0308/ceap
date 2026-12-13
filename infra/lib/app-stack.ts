@@ -16,7 +16,11 @@ export const APP_HANDLER_FILE = 'handler.zip';
 export interface LambdaApp {
   id: string;
   hosts: string[];
+  connector?: boolean;
 }
+
+export const APP_TIMEOUT_SECONDS = 25;
+export const CONNECTOR_APP_TIMEOUT_SECONDS = 600;
 
 export interface AppStackProps extends StackProps {
   stage: string;
@@ -43,7 +47,7 @@ function readLambdaApp(id: string, manifest: string): LambdaApp | undefined {
   if (!/^\s+runtime:\s*lambda\s*$/m.test(manifest)) return undefined;
   const network = /network:\s*\[([^\]]*)\]/.exec(manifest);
   const hosts = network ? network[1].split(',').map((h) => h.trim()).filter((h) => h !== '') : [];
-  return { id, hosts };
+  return { id, hosts, connector: /^\s+connectors:\s*$/m.test(manifest) };
 }
 
 export function appKeysTableName(stage: string, id: string): string {
@@ -86,7 +90,7 @@ export class AppStack extends Stack {
       handler: 'bootstrap',
       code: lambda.Code.fromBucket(s3.Bucket.fromBucketName(this, 'Code', bucket.valueAsString), key.valueAsString),
       memorySize: 256,
-      timeout: Duration.seconds(25),
+      timeout: Duration.seconds(props.app.connector ? CONNECTOR_APP_TIMEOUT_SECONDS : APP_TIMEOUT_SECONDS),
       role: this.role,
       logGroup,
       environment: { CEAP_STAGE: props.stage, CEAP_APP_ID: props.app.id, CEAP_ALLOWED_HOSTS: props.app.hosts.join(',') },

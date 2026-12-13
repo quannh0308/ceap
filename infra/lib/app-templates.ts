@@ -57,7 +57,6 @@ export class AppTemplates extends Construct {
       roleName: `ceap-${props.config.stage}-connector-scheduler-${props.config.region}`,
       assumedBy: new iam.ServicePrincipal('scheduler.amazonaws.com', { conditions: { StringEquals: { 'aws:SourceAccount': props.config.account } } }),
     });
-    this.connectorScheduler.addToPolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [buildAppArns(props.config).api] }));
   }
 
   private createDeployer(props: AppTemplatesProps): iam.Role {

@@ -35,6 +35,8 @@ require github.com/aws/aws-sdk-go-v2/service/scheduler v1.28.0
 
 require github.com/aws/aws-sdk-go-v2/service/lambda v1.120.0
 
+require github.com/aws/aws-sdk-go-v2/service/sqs v1.54.1 // indirect
+
 require (
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/modelcontextprotocol/go-sdk v1.9.1

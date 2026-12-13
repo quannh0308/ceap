@@ -12,12 +12,12 @@ function findApiPolicy(): { Action: string | string[]; Resource: unknown; Condit
   return policies.flatMap((p) => p.Properties.PolicyDocument.Statement);
 }
 
-test.each(['PUT /apps/{id}/connectors/{datasetId}', 'DELETE /apps/{id}/connectors/{datasetId}', 'POST /apps/{id}/connectors/{datasetId}/runs'])(
+test.each(['PUT /apps/{id}/connectors/{datasetId}', 'DELETE /apps/{id}/connectors/{datasetId}', 'POST /apps/{id}/connectors/{datasetId}/runs', 'GET /connector-runs/{id}'])(
   'the connector route %s sits behind the JWT authorizer', (key) => {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
   });
 
-test('the connector schedule role may only invoke the api Lambda', () => {
+test('the connector schedule role may only send to the work queue', () => {
   template.hasResourceProperties('AWS::IAM::Role', {
     RoleName: Match.stringLikeRegexp('^ceap-test-connector-scheduler-'),
     AssumeRolePolicyDocument: {
@@ -29,9 +29,8 @@ test('the connector schedule role may only invoke the api Lambda', () => {
   const statements = Object.values(template.findResources('AWS::IAM::Policy'))
     .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
     .flatMap((p) => p.Properties.PolicyDocument.Statement);
-  expect(statements).toHaveLength(1);
-  expect(statements[0].Action).toBe('lambda:InvokeFunction');
-  expect(JSON.stringify(statements[0].Resource)).toMatch(/function:ceap-test-api"/);
+  expect(statements.map((s) => s.Action)).toEqual(['sqs:SendMessage', ['kms:Decrypt', 'kms:GenerateDataKey']]);
+  expect(JSON.stringify(statements[0].Resource)).toMatch(/WorkQueue/);
 });
 
 test('the api Lambda manages only the app connector schedules and passes the role only to Scheduler', () => {

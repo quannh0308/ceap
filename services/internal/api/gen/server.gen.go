@@ -187,6 +187,8 @@ func (e CheckReviewKind) Valid() bool {
 // Defines values for ConnectorRunStatus.
 const (
 	ConnectorRunStatusFailed   ConnectorRunStatus = "failed"
+	ConnectorRunStatusQueued   ConnectorRunStatus = "queued"
+	ConnectorRunStatusRunning  ConnectorRunStatus = "running"
 	ConnectorRunStatusUploaded ConnectorRunStatus = "uploaded"
 )
 
@@ -194,6 +196,10 @@ const (
 func (e ConnectorRunStatus) Valid() bool {
 	switch e {
 	case ConnectorRunStatusFailed:
+		return true
+	case ConnectorRunStatusQueued:
+		return true
+	case ConnectorRunStatusRunning:
 		return true
 	case ConnectorRunStatusUploaded:
 		return true
@@ -1012,8 +1018,10 @@ type ConnectorRun struct {
 	AppId     string             `json:"appId"`
 	At        time.Time          `json:"at"`
 	DatasetId string             `json:"datasetId"`
+	EndedAt   *time.Time         `json:"endedAt,omitempty"`
 	Reason    string             `json:"reason"`
 	RunId     string             `json:"runId"`
+	StartedAt *time.Time         `json:"startedAt,omitempty"`
 	Status    ConnectorRunStatus `json:"status"`
 
 	// Version The dataset version the run created; 0 when it could not create one
@@ -2008,7 +2016,7 @@ type ServerInterface interface {
 	// EnableConnector Enable an installed app's connector for a dataset and create its schedule
 	// (PUT /apps/{id}/connectors/{datasetId})
 	EnableConnector(w http.ResponseWriter, r *http.Request, id string, datasetId string)
-	// RunConnector Run the connector once now; the upload then goes through the normal ingest
+	// RunConnector Queue one connector run now; a worker pulls the file and the upload then goes through the normal ingest
 	// (POST /apps/{id}/connectors/{datasetId}/runs)
 	RunConnector(w http.ResponseWriter, r *http.Request, id string, datasetId string)
 	// UninstallApp Uninstall an app from this stage; it is first disabled in every program and its connectors are removed
@@ -2017,6 +2025,9 @@ type ServerInterface interface {
 	// InstallApp Install an app in this stage; a Lambda app deploys its own stack
 	// (POST /apps/{id}/install)
 	InstallApp(w http.ResponseWriter, r *http.Request, id string)
+	// GetConnectorRun Read one connector run and its status
+	// (GET /connector-runs/{id})
+	GetConnectorRun(w http.ResponseWriter, r *http.Request, id string)
 	// ListDatasets List the latest version of each dataset, at most 20
 	// (GET /datasets)
 	ListDatasets(w http.ResponseWriter, r *http.Request)
@@ -2377,6 +2388,32 @@ func (siw *ServerInterfaceWrapper) InstallApp(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.InstallApp(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConnectorRun operation middleware
+func (siw *ServerInterfaceWrapper) GetConnectorRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConnectorRun(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3470,6 +3507,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}", wrapper.DisableConnector)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}", wrapper.EnableConnector)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}/runs", wrapper.RunConnector)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/connector-runs/{id}", wrapper.GetConnectorRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets", wrapper.ListDatasets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets", wrapper.PostDatasets)
@@ -3860,16 +3898,30 @@ type RunConnectorResponseObject interface {
 	VisitRunConnectorResponse(w http.ResponseWriter) error
 }
 
-type RunConnector200JSONResponse ConnectorRun
+type RunConnector202JSONResponse ConnectorRun
 
-func (response RunConnector200JSONResponse) VisitRunConnectorResponse(w http.ResponseWriter) error {
+func (response RunConnector202JSONResponse) VisitRunConnectorResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunConnector400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RunConnector400JSONResponse) VisitRunConnectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3898,20 +3950,6 @@ func (response RunConnector404JSONResponse) VisitRunConnectorResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RunConnector409JSONResponse struct{ ConflictJSONResponse }
-
-func (response RunConnector409JSONResponse) VisitRunConnectorResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4076,6 +4114,56 @@ func (response InstallApp502JSONResponse) VisitInstallAppResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnectorRunRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetConnectorRunResponseObject interface {
+	VisitGetConnectorRunResponse(w http.ResponseWriter) error
+}
+
+type GetConnectorRun200JSONResponse ConnectorRun
+
+func (response GetConnectorRun200JSONResponse) VisitGetConnectorRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnectorRun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetConnectorRun401JSONResponse) VisitGetConnectorRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnectorRun404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetConnectorRun404JSONResponse) VisitGetConnectorRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6454,7 +6542,7 @@ type StrictServerInterface interface {
 	// EnableConnector Enable an installed app's connector for a dataset and create its schedule
 	// (PUT /apps/{id}/connectors/{datasetId})
 	EnableConnector(ctx context.Context, request EnableConnectorRequestObject) (EnableConnectorResponseObject, error)
-	// RunConnector Run the connector once now; the upload then goes through the normal ingest
+	// RunConnector Queue one connector run now; a worker pulls the file and the upload then goes through the normal ingest
 	// (POST /apps/{id}/connectors/{datasetId}/runs)
 	RunConnector(ctx context.Context, request RunConnectorRequestObject) (RunConnectorResponseObject, error)
 	// UninstallApp Uninstall an app from this stage; it is first disabled in every program and its connectors are removed
@@ -6463,6 +6551,9 @@ type StrictServerInterface interface {
 	// InstallApp Install an app in this stage; a Lambda app deploys its own stack
 	// (POST /apps/{id}/install)
 	InstallApp(ctx context.Context, request InstallAppRequestObject) (InstallAppResponseObject, error)
+	// GetConnectorRun Read one connector run and its status
+	// (GET /connector-runs/{id})
+	GetConnectorRun(ctx context.Context, request GetConnectorRunRequestObject) (GetConnectorRunResponseObject, error)
 	// ListDatasets List the latest version of each dataset, at most 20
 	// (GET /datasets)
 	ListDatasets(ctx context.Context, request ListDatasetsRequestObject) (ListDatasetsResponseObject, error)
@@ -6851,6 +6942,32 @@ func (sh *strictHandler) InstallApp(w http.ResponseWriter, r *http.Request, id s
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(InstallAppResponseObject); ok {
 		if err := validResponse.VisitInstallAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetConnectorRun operation middleware
+func (sh *strictHandler) GetConnectorRun(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetConnectorRunRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetConnectorRun(ctx, request.(GetConnectorRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetConnectorRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetConnectorRunResponseObject); ok {
+		if err := validResponse.VisitGetConnectorRunResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

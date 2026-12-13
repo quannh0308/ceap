@@ -184,6 +184,8 @@ func (e CheckReviewKind) Valid() bool {
 // Defines values for ConnectorRunStatus.
 const (
 	ConnectorRunStatusFailed   ConnectorRunStatus = "failed"
+	ConnectorRunStatusQueued   ConnectorRunStatus = "queued"
+	ConnectorRunStatusRunning  ConnectorRunStatus = "running"
 	ConnectorRunStatusUploaded ConnectorRunStatus = "uploaded"
 )
 
@@ -191,6 +193,10 @@ const (
 func (e ConnectorRunStatus) Valid() bool {
 	switch e {
 	case ConnectorRunStatusFailed:
+		return true
+	case ConnectorRunStatusQueued:
+		return true
+	case ConnectorRunStatusRunning:
 		return true
 	case ConnectorRunStatusUploaded:
 		return true
@@ -1009,8 +1015,10 @@ type ConnectorRun struct {
 	AppId     string             `json:"appId"`
 	At        time.Time          `json:"at"`
 	DatasetId string             `json:"datasetId"`
+	EndedAt   *time.Time         `json:"endedAt,omitempty"`
 	Reason    string             `json:"reason"`
 	RunId     string             `json:"runId"`
+	StartedAt *time.Time         `json:"startedAt,omitempty"`
 	Status    ConnectorRunStatus `json:"status"`
 
 	// Version The dataset version the run created; 0 when it could not create one
@@ -2107,7 +2115,7 @@ type ClientInterface interface {
 	// Corresponds with PUT /apps/{id}/connectors/{datasetId} (the `EnableConnector` operationId).
 	EnableConnector(ctx context.Context, id string, datasetId string, body EnableConnectorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RunConnector Run the connector once now; the upload then goes through the normal ingest
+	// RunConnector Queue one connector run now; a worker pulls the file and the upload then goes through the normal ingest
 	//
 	// Corresponds with POST /apps/{id}/connectors/{datasetId}/runs (the `RunConnector` operationId).
 	RunConnector(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2121,6 +2129,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
 	InstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConnectorRun Read one connector run and its status
+	//
+	// Corresponds with GET /connector-runs/{id} (the `GetConnectorRun` operationId).
+	GetConnectorRun(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDatasets List the latest version of each dataset, at most 20
 	//
@@ -2536,7 +2549,7 @@ func (c *Client) EnableConnector(ctx context.Context, id string, datasetId strin
 	return c.Client.Do(req)
 }
 
-// RunConnector Run the connector once now; the upload then goes through the normal ingest
+// RunConnector Queue one connector run now; a worker pulls the file and the upload then goes through the normal ingest
 //
 // Corresponds with POST /apps/{id}/connectors/{datasetId}/runs (the `RunConnector` operationId).
 func (c *Client) RunConnector(ctx context.Context, id string, datasetId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2571,6 +2584,21 @@ func (c *Client) UninstallApp(ctx context.Context, id string, reqEditors ...Requ
 // Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
 func (c *Client) InstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewInstallAppRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConnectorRun Read one connector run and its status
+//
+// Corresponds with GET /connector-runs/{id} (the `GetConnectorRun` operationId).
+func (c *Client) GetConnectorRun(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectorRunRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -3691,6 +3719,40 @@ func NewInstallAppRequest(server string, id string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetConnectorRunRequest constructs an http.Request for the GetConnectorRun method
+func NewGetConnectorRunRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/connector-runs/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -5276,7 +5338,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /apps/{id}/connectors/{datasetId} (the `EnableConnector` operationId).
 	EnableConnectorWithResponse(ctx context.Context, id string, datasetId string, body EnableConnectorJSONRequestBody, reqEditors ...RequestEditorFn) (*EnableConnectorResponse, error)
 
-	// RunConnectorWithResponse Run the connector once now; the upload then goes through the normal ingest
+	// RunConnectorWithResponse Queue one connector run now; a worker pulls the file and the upload then goes through the normal ingest
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -5296,6 +5358,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
 	InstallAppWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*InstallAppResponse, error)
+
+	// GetConnectorRunWithResponse Read one connector run and its status
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /connector-runs/{id} (the `GetConnectorRun` operationId).
+	GetConnectorRunWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetConnectorRunResponse, error)
 
 	// ListDatasetsWithResponse List the latest version of each dataset, at most 20
 	//
@@ -5953,19 +6022,24 @@ func (r EnableConnectorResponse) ContentType() string {
 type RunConnectorResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ConnectorRun
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *ConnectorRun
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *Conflict
 }
 
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r RunConnectorResponse) GetJSON200() *ConnectorRun {
-	return r.JSON200
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r RunConnectorResponse) GetJSON202() *ConnectorRun {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RunConnectorResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -5976,11 +6050,6 @@ func (r RunConnectorResponse) GetJSON401() *Unauthorized {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r RunConnectorResponse) GetJSON404() *NotFound {
 	return r.JSON404
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r RunConnectorResponse) GetJSON409() *Conflict {
-	return r.JSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -6144,6 +6213,61 @@ func (r InstallAppResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r InstallAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetConnectorRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorRun
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectorRunResponse) GetJSON200() *ConnectorRun {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetConnectorRunResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetConnectorRunResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectorRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectorRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectorRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectorRunResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -8432,7 +8556,7 @@ func (c *ClientWithResponses) EnableConnectorWithResponse(ctx context.Context, i
 	return ParseEnableConnectorResponse(rsp)
 }
 
-// RunConnectorWithResponse Run the connector once now; the upload then goes through the normal ingest
+// RunConnectorWithResponse Queue one connector run now; a worker pulls the file and the upload then goes through the normal ingest
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -8469,6 +8593,19 @@ func (c *ClientWithResponses) InstallAppWithResponse(ctx context.Context, id str
 		return nil, err
 	}
 	return ParseInstallAppResponse(rsp)
+}
+
+// GetConnectorRunWithResponse Read one connector run and its status
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /connector-runs/{id} (the `GetConnectorRun` operationId).
+func (c *ClientWithResponses) GetConnectorRunWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetConnectorRunResponse, error) {
+	rsp, err := c.GetConnectorRun(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectorRunResponse(rsp)
 }
 
 // ListDatasetsWithResponse List the latest version of each dataset, at most 20
@@ -9335,12 +9472,19 @@ func ParseRunConnectorResponse(rsp *http.Response) (*RunConnectorResponse, error
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
 		var dest ConnectorRun
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON200 = &dest
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized
@@ -9355,13 +9499,6 @@ func ParseRunConnectorResponse(rsp *http.Response) (*RunConnectorResponse, error
 			return nil, err
 		}
 		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
 
 	}
 
@@ -9473,6 +9610,46 @@ func ParseInstallAppResponse(rsp *http.Response) (*InstallAppResponse, error) {
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetConnectorRunResponse parses an HTTP response from a GetConnectorRunWithResponse call
+func ParseGetConnectorRunResponse(rsp *http.Response) (*GetConnectorRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectorRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

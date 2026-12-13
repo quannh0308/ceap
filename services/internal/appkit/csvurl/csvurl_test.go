@@ -1,6 +1,7 @@
 package csvurl
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -34,6 +35,12 @@ func newSource(t *testing.T, got *received, uploadStatus int) *httptest.Server {
 		_, _ = io.WriteString(w, sampleCSV)
 	})
 	mux.HandleFunc("GET /empty.csv", func(http.ResponseWriter, *http.Request) {})
+	mux.HandleFunc("GET /retail.csv.gz", func(w http.ResponseWriter, _ *http.Request) {
+		gz := gzip.NewWriter(w)
+		_, _ = io.WriteString(gz, sampleCSV)
+		_ = gz.Close()
+	})
+	mux.HandleFunc("GET /broken.csv.gz", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, sampleCSV) })
 	mux.HandleFunc("GET /redirect.csv", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "https://elsewhere.example.org/retail.csv", http.StatusFound)
 	})
@@ -96,6 +103,19 @@ func TestPullCSVStreamsTheFileIntoThePresignedPost(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(deps.TempDir); len(left) != 0 {
 		t.Fatalf("temp files left: %v", left)
+	}
+}
+
+func TestPullCSVUnpacksAGzipSource(t *testing.T) {
+	var got received
+	srv := newSource(t, &got, http.StatusNoContent)
+	reply, err := PullCSV(context.Background(), buildDeps(t, srv), buildRequest(srv, "/retail.csv.gz"))
+	if err != nil || reply.Status != app.StatusSent || got.file != sampleCSV {
+		t.Fatalf("reply %+v %s err %v file %q", reply, reply.Result, err, got.file)
+	}
+	reply, err = PullCSV(context.Background(), buildDeps(t, srv), buildRequest(srv, "/broken.csv.gz"))
+	if err != nil || reply.Status != app.StatusFailed || !strings.Contains(readError(t, reply), "gzip") {
+		t.Fatalf("reply %+v %s err %v", reply, reply.Result, err)
 	}
 }
 

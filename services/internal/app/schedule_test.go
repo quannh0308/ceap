@@ -53,7 +53,7 @@ func TestPutConnectorScheduleTargetsTheTrigger(t *testing.T) {
 	if aws.ToString(in.Name) != "ceap-dev-app-csv-url-connector-online_retail" || aws.ToString(in.ScheduleExpression) != "rate(1 day)" {
 		t.Fatalf("schedule %+v", in)
 	}
-	want := `{"connector":{"appId":"csv-url-connector","datasetId":"online_retail"}}`
+	want := `{"kind":"connector_run","appId":"csv-url-connector","datasetId":"online_retail"}`
 	if aws.ToString(in.Target.Input) != want || aws.ToString(in.Target.Arn) != "arn:fn:api" || aws.ToInt32(in.Target.RetryPolicy.MaximumRetryAttempts) != 0 {
 		t.Fatalf("target %+v input %s", in.Target, aws.ToString(in.Target.Input))
 	}

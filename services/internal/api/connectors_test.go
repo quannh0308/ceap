@@ -228,19 +228,61 @@ func TestDisableConnectorDeletesTheSchedule(t *testing.T) {
 	}
 }
 
-func TestRunConnectorNow(t *testing.T) {
+type fakeRunStore struct {
+	queued []app.ConnectorRun
+	err    error
+}
+
+func (f *fakeRunStore) PutQueuedRun(_ context.Context, run app.ConnectorRun) error {
+	f.queued = append(f.queued, run)
+	return f.err
+}
+func (f *fakeRunStore) ClaimRun(context.Context, app.ConnectorRun, int, time.Time) error { return nil }
+func (f *fakeRunStore) FinishRun(context.Context, app.ConnectorRun, time.Time) error     { return nil }
+func (f *fakeRunStore) FailRun(context.Context, app.ConnectorRun, time.Time) error       { return nil }
+func (f *fakeRunStore) GetRun(_ context.Context, id string) (app.RunRecord, error) {
+	for _, r := range f.queued {
+		if r.RunID == id {
+			started := r.At
+			return app.RunRecord{ConnectorRun: r, StartedAt: &started}, f.err
+		}
+	}
+	return app.RunRecord{}, app.ErrRunNotFound
+}
+
+type fakeWorkQueue struct{ items []app.WorkItem }
+
+func (f *fakeWorkQueue) SendWork(_ context.Context, item app.WorkItem) error {
+	f.items = append(f.items, item)
+	return nil
+}
+
+func TestRunConnectorQueuesAWorkItem(t *testing.T) {
 	c := newConnectorTest(t, "sub-mia")
+	runs, queue := &fakeRunStore{}, &fakeWorkQueue{}
+	c.deps.Connectors.Runs, c.deps.Connectors.Queue = runs, queue
 	c.registry.links["online_retail/csv-url-connector"] = app.ConnectorLink{DatasetID: "online_retail", AppID: "csv-url-connector", Target: app.Target{Runtime: "lambda", Name: "fn"}}
 	code, out := c.call(t, http.MethodPost, connectorPath+"/runs", "")
-	if code != http.StatusOK || out["status"] != "uploaded" || out["runId"] != "run-1" || out["version"] != float64(1) || c.registry.released != 1 {
+	if code != http.StatusAccepted || out["status"] != "queued" || out["runId"] != "run-1" || len(queue.items) != 1 || queue.items[0].IdempotencyKey != "ceap:run-1:1" {
+		t.Fatalf("code %d out %v queue %v", code, out, queue.items)
+	}
+	if code, out := c.call(t, http.MethodGet, "/connector-runs/run-1", ""); code != http.StatusOK || out["status"] != "queued" || out["startedAt"] == nil {
 		t.Fatalf("code %d out %v", code, out)
 	}
-	c.registry.locked = true
-	if code, out := c.call(t, http.MethodPost, connectorPath+"/runs", ""); code != http.StatusConflict || out["code"] != "connector_busy" {
+	if code, out := c.call(t, http.MethodGet, "/connector-runs/nope", ""); code != http.StatusNotFound {
 		t.Fatalf("code %d out %v", code, out)
 	}
 	c.deps.Person = func(context.Context) string { return "" }
 	if code, _ := c.call(t, http.MethodPost, connectorPath+"/runs", ""); code != http.StatusUnauthorized {
+		t.Fatalf("code %d", code)
+	}
+	c.deps.Person = func(context.Context) string { return "sub-mia" }
+	c.deps.Connectors.Queue = nil
+	if code, _ := c.call(t, http.MethodPost, connectorPath+"/runs", ""); code != http.StatusBadRequest {
+		t.Fatalf("code %d", code)
+	}
+	c.deps.Connectors.Runs = nil
+	if code, _ := c.call(t, http.MethodGet, "/connector-runs/run-1", ""); code != http.StatusBadRequest {
 		t.Fatalf("code %d", code)
 	}
 	c.deps.Connectors.Registry = nil

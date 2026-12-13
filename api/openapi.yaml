@@ -223,7 +223,30 @@ paths:
           type: string
     post:
       operationId: runConnector
-      summary: Run the connector once now; the upload then goes through the normal ingest
+      summary: Queue one connector run now; a worker pulls the file and the upload then goes through the normal ingest
+      responses:
+        "202":
+          description: The queued connector run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /connector-runs/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getConnectorRun
+      summary: Read one connector run and its status
       responses:
         "200":
           description: The connector run
@@ -235,8 +258,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
   /health:
     get:
       operationId: getHealth
@@ -1279,9 +1300,11 @@ components:
         version:
           type: integer
           description: The dataset version the run created; 0 when it could not create one
-        status: { type: string, enum: [uploaded, failed] }
+        status: { type: string, enum: [queued, running, uploaded, failed] }
         reason: { type: string }
         at: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time }
     AppConfigKey:
       type: object
       required: [key, secret]

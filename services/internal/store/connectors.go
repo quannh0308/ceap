@@ -88,9 +88,11 @@ func (s *Connectors) GetConnector(ctx context.Context, datasetID, appID string) 
 
 func (s *Connectors) ListConnectors(ctx context.Context, datasetID string) ([]app.ConnectorLink, error) {
 	out, err := s.client.Query(ctx, &dynamodb.QueryInput{
-		TableName:                 aws.String(s.table),
-		KeyConditionExpression:    aws.String("pk = :pk"),
-		ExpressionAttributeValues: map[string]types.AttributeValue{":pk": &types.AttributeValueMemberS{Value: ConnectorKey(datasetID)}},
+		TableName:              aws.String(s.table),
+		KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :app)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk": &types.AttributeValueMemberS{Value: ConnectorKey(datasetID)}, ":app": &types.AttributeValueMemberS{Value: AppKey("")},
+		},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list connectors for %s: %w", datasetID, err)
