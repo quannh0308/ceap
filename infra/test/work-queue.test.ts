@@ -26,14 +26,14 @@ test('the work queue redrives three times into a 14-day dead-letter queue', () =
 
 test('the worker reads one message at a time with two at most in flight', () => {
   template.hasResourceProperties('AWS::Lambda::Function', {
-    FunctionName: 'ceap-test-worker', Timeout: 720, ReservedConcurrentExecutions: 2,
+    FunctionName: 'ceap-test-worker', Timeout: 720,
     Environment: { Variables: Match.objectLike({ CEAP_TABLE_NAME: Match.anyValue(), CEAP_LANDING_BUCKET: Match.anyValue() }) },
   });
   template.hasResourceProperties('AWS::Lambda::Function', {
     FunctionName: 'ceap-test-worker-dlq', Environment: { Variables: Match.objectLike({ CEAP_WORKER_MODE: 'dead_letter' }) },
   });
   template.resourceCountIs('AWS::Lambda::EventSourceMapping', 2);
-  template.hasResourceProperties('AWS::Lambda::EventSourceMapping', { BatchSize: 1, FunctionResponseTypes: ['ReportBatchItemFailures'] });
+  template.hasResourceProperties('AWS::Lambda::EventSourceMapping', { BatchSize: 1, FunctionResponseTypes: ['ReportBatchItemFailures'], ScalingConfig: { MaximumConcurrency: 2 } });
 });
 
 test('a message in the dead-letter queue raises an alarm on an SNS topic', () => {

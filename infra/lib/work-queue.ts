@@ -56,9 +56,9 @@ export class WorkQueue extends Construct {
       deadLetterQueue: { queue: this.deadLetters, maxReceiveCount: WORK_MAX_RECEIVES },
     });
     this.worker = this.createWorker(props, workerName(config), '', WORKER_TIMEOUT_MINUTES);
-    this.worker.addEventSource(new SqsEventSource(this.queue, { batchSize: 1, reportBatchItemFailures: true }));
+    this.worker.addEventSource(new SqsEventSource(this.queue, { batchSize: 1, reportBatchItemFailures: true, maxConcurrency: WORKER_CONCURRENCY }));
     this.giveUp = this.createWorker(props, `${workerName(config)}-dlq`, 'dead_letter', 1);
-    this.giveUp.addEventSource(new SqsEventSource(this.deadLetters, { batchSize: 1, reportBatchItemFailures: true }));
+    this.giveUp.addEventSource(new SqsEventSource(this.deadLetters, { batchSize: 1, reportBatchItemFailures: true, maxConcurrency: WORKER_CONCURRENCY }));
     this.alarm = this.createAlarm(props);
   }
 
@@ -77,7 +77,7 @@ export class WorkQueue extends Construct {
     if (mode !== '') environment.CEAP_WORKER_MODE = mode;
     return new lambda.Function(this, name, {
       functionName: name, runtime: lambda.Runtime.PROVIDED_AL2023, architecture: lambda.Architecture.ARM_64, handler: 'bootstrap',
-      code: props.code, memorySize: 256, timeout: Duration.minutes(minutes), reservedConcurrentExecutions: WORKER_CONCURRENCY,
+      code: props.code, memorySize: 256, timeout: Duration.minutes(minutes),
       role, logGroup, environment,
     });
   }

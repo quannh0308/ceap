@@ -46,7 +46,7 @@ GET  /connector-runs/{id}                     -> 200 {runId, status, reason, ver
 
 Visibility timeout 15 minutes (above the 10-minute call limit),
 `maxReceiveCount` 3, dead-letter retention 14 days, worker batch size 1,
-reserved concurrency 2 per stage, worker timeout 12 minutes. A small
+at most 2 workers per queue (the event source maximum concurrency, not reserved concurrency, which a new account with a 10-execution limit cannot grant), worker timeout 12 minutes. A small
 Lambda on the dead-letter queue marks the run failed: it is the same
 `cmd/worker` binary, deployed a second time as `ceap-<stage>-worker-dlq`
 with `CEAP_WORKER_MODE=dead_letter`.
