@@ -26,7 +26,7 @@ WEB_URL = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name 
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: data fixtures setup check test-go test-py test-infra test-make test-web build-web web-demo test-e2e web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
+.PHONY: data fixtures setup check test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
 
 setup:
 	mise install
@@ -96,6 +96,11 @@ CEAP_CHROMIUM_PATH ?= $(lastword $(wildcard $(HOME)/.cache/ms-playwright/chromiu
 
 test-e2e:
 	cd web && CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" $(RUN) npx playwright test --reporter=line
+
+e2e-dev: stage-check
+	@if [ -z "$${CEAP_SMOKE_EMAIL:-}" ] || [ -z "$${CEAP_SMOKE_PASSWORD:-}" ]; then \
+		echo "e2e-dev skipped: set CEAP_SMOKE_EMAIL and CEAP_SMOKE_PASSWORD"; exit 0; fi
+	cd web && CEAP_E2E_URL="$(WEB_URL)" CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" $(RUN) npx playwright test -c playwright.dev.config.ts --reporter=line e2e/dev.sweep.spec.ts
 
 web-screenshots:
 	cd web && CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" CEAP_SCREENSHOTS=1 $(RUN) npx playwright test --reporter=line -g "screenshots"

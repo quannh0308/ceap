@@ -1,0 +1,42 @@
+import type { Page } from '@playwright/test';
+
+export const WIDTHS = [320, 390, 840, 1280];
+export const SCHEMES = ['light', 'dark'] as const;
+export const EXPECTED_404 = [/\/models\/[^/]+$/, /\/readout$/, /\/apps\/[^/]+\/install$/];
+
+export function watchPage(page: Page, notFound: Set<string>): string[] {
+  const problems: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('status of 404')) problems.push(`console: ${m.text()}`); });
+  page.on('pageerror', (e) => problems.push(`error: ${e.message}`));
+  page.on('response', (r) => {
+    if (r.status() === 404) notFound.add(new URL(r.url()).pathname);
+    else if (r.status() >= 400) problems.push(`request ${r.status()}: ${r.url()}`);
+  });
+  page.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`request failed: ${r.url()}`); });
+  return problems;
+}
+
+export async function findClippedText(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...document.querySelectorAll<HTMLElement>('body *')]
+    .filter((el) => {
+      const style = getComputedStyle(el);
+      if (el.classList.contains('visually-hidden')) return false;
+      const hides = style.overflowX === 'hidden' || style.overflow === 'hidden';
+      const text = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '');
+      return hides && text && el.scrollWidth > el.clientWidth + 1 && style.textOverflow !== 'ellipsis' && !el.title;
+    })
+    .map((el) => `${el.tagName.toLowerCase()}.${el.className}: ${(el.textContent ?? '').slice(0, 40)}`));
+}
+
+export async function findSidewaysScroll(page: Page): Promise<string[]> {
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  return wide > 1 ? [`page scrolls sideways by ${wide} px`] : [];
+}
+
+export async function readLinks(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...document.querySelectorAll<HTMLAnchorElement>('a[href^="/"]')].map((a) => a.getAttribute('href') ?? ''));
+}
+
+export function listUnexpected404(notFound: Set<string>): string[] {
+  return [...notFound].filter((path) => !EXPECTED_404.some((r) => r.test(path))).map((path) => `unexpected 404: ${path}`);
+}

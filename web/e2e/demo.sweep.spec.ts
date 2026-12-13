@@ -1,47 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+
+import { SCHEMES, WIDTHS, findClippedText, listUnexpected404, readLinks, watchPage } from './sweep';
 
 const PAGES = ['/', '/data', '/data/online_retail', '/data/online_retail_full', '/data/online_retail?tab=columns', '/data/online_retail_full?tab=checks', '/data/new', '/programs', '/programs/catalog-fill', '/programs/catalog-fill?tab=runs', '/programs/catalog-fill?tab=setup', '/programs/new', '/apps', '/apps/slack-ask', '/settings/models', '/settings/agents', '/settings/about'];
-const WIDTHS = [320, 390, 840, 1280];
-const SCHEMES = ['light', 'dark'] as const;
-
-const EXPECTED_404 = [/\/models\/[^/]+$/, /\/readout$/, /\/apps\/[^/]+\/install$/];
 const notFound = new Set<string>();
-
-function watchPage(page: Page): string[] {
-  const problems: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('status of 404')) problems.push(`console: ${m.text()}`); });
-  page.on('pageerror', (e) => problems.push(`error: ${e.message}`));
-  page.on('response', (r) => {
-    if (r.status() === 404) notFound.add(new URL(r.url()).pathname);
-    else if (r.status() >= 400) problems.push(`request ${r.status()}: ${r.url()}`);
-  });
-  page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()}`));
-  return problems;
-}
-
-async function findClippedText(page: Page): Promise<string[]> {
-  return page.evaluate(() => [...document.querySelectorAll<HTMLElement>('body *')]
-    .filter((el) => {
-      const style = getComputedStyle(el);
-      if (el.classList.contains('visually-hidden')) return false;
-      const hides = style.overflowX === 'hidden' || style.overflow === 'hidden';
-      const text = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '');
-      return hides && text && el.scrollWidth > el.clientWidth + 1 && style.textOverflow !== 'ellipsis' && !el.title;
-    })
-    .map((el) => `${el.tagName.toLowerCase()}.${el.className}: ${(el.textContent ?? '').slice(0, 40)}`));
-}
-
-async function readLinks(page: Page): Promise<string[]> {
-  return page.evaluate(() => [...document.querySelectorAll<HTMLAnchorElement>('a[href^="/"]')].map((a) => a.getAttribute('href') ?? ''));
-}
 
 for (const scheme of SCHEMES) {
   for (const width of WIDTHS) {
     test(`every page is clean at ${width} px in ${scheme} mode`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 800 });
-      const problems = watchPage(page);
+      const problems = watchPage(page, notFound);
       for (const path of PAGES) {
         await page.goto(path);
         await expect(page.getByText('Demo data')).toBeVisible();
@@ -52,7 +22,7 @@ for (const scheme of SCHEMES) {
           for (const v of result.violations) problems.push(`${path} ${scheme} contrast: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
         }
       }
-      for (const path of notFound) if (!EXPECTED_404.some((r) => r.test(path))) problems.push(`unexpected 404: ${path}`);
+      problems.push(...listUnexpected404(notFound));
       expect(problems).toEqual([]);
     });
   }

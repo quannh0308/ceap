@@ -37,5 +37,12 @@ if ! grep -q 'CEAP_SMOKE_EMAIL and CEAP_SMOKE_PASSWORD are required' <<<"$no_use
   status=1
 fi
 
+no_login=$(env -u CEAP_SMOKE_EMAIL -u CEAP_SMOKE_PASSWORD make e2e-dev STAGE=dev 2>&1)
+if [ $? -ne 0 ] || ! grep -q 'e2e-dev skipped' <<<"$no_login"; then
+  echo "make e2e-dev without the smoke user did not skip: $no_login"
+  status=1
+fi
+expect_stage_rejected e2e-dev "Dev"
+
 [ "$status" -eq 0 ] && echo "make self-test: stage checks pass"
 exit "$status"
