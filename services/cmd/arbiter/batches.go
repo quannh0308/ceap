@@ -7,6 +7,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/executor/enrich"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -17,7 +18,7 @@ type batchWriter interface {
 	WriteManifest(ctx context.Context, runID string, batches []chooser.Batch) error
 }
 
-var batchKinds = []string{autofill.Kind, "ask", "hold", "fix", "route"}
+var batchKinds = []string{autofill.Kind, enrich.Kind, "ask", "hold", "fix", "route"}
 
 func writeBatches(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, allowed map[string][]string) (int, error) {
 	var all []chooser.Batch
@@ -35,7 +36,7 @@ func writeBatches(ctx context.Context, deps arbitrateDeps, run store.Run, spec p
 }
 
 func writeKindBatches(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, kind string, ids []string) ([]chooser.Batch, error) {
-	if kind != autofill.Kind {
+	if kind != autofill.Kind && kind != enrich.Kind {
 		return deps.batches.WriteIDBatches(ctx, run.RunID, kind, ids, deps.batchSize)
 	}
 	if !hasAction(spec, kind) {

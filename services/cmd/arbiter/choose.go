@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/executor/enrich"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -60,7 +61,13 @@ type autofillEstimator interface {
 	Summarize(props []chooser.Proposal) *chooser.AutofillSummary
 }
 
+type enrichEstimator interface {
+	chooser.Estimator
+	Summarize(props []chooser.Proposal) *chooser.EnrichSummary
+}
+
 type chooseDeps struct {
+	newEnrich   func(spec program.Spec) enrichEstimator
 	runs        runState
 	programs    program.Store
 	gaps        gapReader
@@ -98,16 +105,13 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 	if err != nil {
 		return chooseOutput{}, err
 	}
-	fill := deps.newAutofill()
-	estimators := map[string]chooser.Estimator{"auto_fill": fill}
-	if deps.fixAttempts != nil {
-		estimators[fix.Kind] = fix.AttemptEstimator{Attempts: deps.fixAttempts}
-	}
+	fill, grounded, estimators := buildEstimators(deps, spec)
 	held, err := proposeArms(ctx, run, spec, &input, estimators, enabled)
 	if err != nil {
 		return chooseOutput{}, err
 	}
 	input.Autofill = fill.Summarize(input.Proposals)
+	addEnrichSummary(&input, grounded)
 	if err := writeProposals(ctx, deps, run, input.Proposals, held); err != nil {
 		return chooseOutput{}, err
 	}
@@ -123,6 +127,31 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 		return chooseOutput{}, err
 	}
 	return chooseOutput{RunID: run.RunID, Mode: run.Mode, Proposed: preview.Proposed}, nil
+}
+
+func buildEstimators(deps chooseDeps, spec program.Spec) (autofillEstimator, enrichEstimator, map[string]chooser.Estimator) {
+	fill := deps.newAutofill()
+	estimators := map[string]chooser.Estimator{"auto_fill": fill}
+	if deps.fixAttempts != nil {
+		estimators[fix.Kind] = fix.AttemptEstimator{Attempts: deps.fixAttempts}
+	}
+	if deps.newEnrich == nil || !hasAction(spec, enrich.Kind) {
+		return fill, nil, estimators
+	}
+	grounded := deps.newEnrich(spec)
+	estimators[enrich.Kind] = grounded
+	return fill, grounded, estimators
+}
+
+func addEnrichSummary(input *chooser.PreviewInput, grounded enrichEstimator) {
+	if grounded == nil {
+		return
+	}
+	input.Enrich = grounded.Summarize(input.Proposals)
+	if input.Enrich != nil {
+		input.Cost.ModelUSD = input.Enrich.SpentUSD
+		input.Cost.PaidAPICalls += input.Enrich.Calls
+	}
 }
 
 func proposeArms(ctx context.Context, run chooser.RunRef, spec program.Spec, input *chooser.PreviewInput, est map[string]chooser.Estimator, enabled chooser.ExecutorSet) ([]chooser.Proposal, error) {

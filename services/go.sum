@@ -55,6 +55,8 @@ github.com/aws/aws-sdk-go-v2/service/lambda v1.120.0 h1:nN9vsAH4wMvmCDpqOe4t48OW
 github.com/aws/aws-sdk-go-v2/service/lambda v1.120.0/go.mod h1:Vd2EjO+SDnlvrhTmWoC9kCT0gHrpQPbIl2uoY2SrKJk=
 github.com/aws/aws-sdk-go-v2/service/s3 v1.118.0 h1:24KZjbxYl7DtDdeiltIMIM5zUMmR8w3L6aPcUqIVd0E=
 github.com/aws/aws-sdk-go-v2/service/s3 v1.118.0/go.mod h1:qoe00IK5vVqQ3IwUN/99OS93RSzSRsD2WfT5jU7Q47I=
+github.com/aws/aws-sdk-go-v2/service/s3vectors v1.20.0 h1:rdgZoZJfr3tXbpDu627Q3pQHPIOtuzOWPB/s3hRV25k=
+github.com/aws/aws-sdk-go-v2/service/s3vectors v1.20.0/go.mod h1:2AtMpTMugN42qn0NyqF3tcFVZN3EOU/Br5FhAKWc+GA=
 github.com/aws/aws-sdk-go-v2/service/scheduler v1.28.0 h1:j1Pt1L/g14I36X+XFyWram+joMqo+WvHSEypE1OYgew=
 github.com/aws/aws-sdk-go-v2/service/scheduler v1.28.0/go.mod h1:tJPPL/1Wtd3KYJkANgrB/p2+k2KUfHKbk0wCJBYHiJk=
 github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.52.0 h1:Errb9OzAu4hXPqAV1RqYNaPWOnOtC0PSsyPViTJdECs=

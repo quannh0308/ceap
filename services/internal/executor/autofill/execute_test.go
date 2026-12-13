@@ -62,7 +62,7 @@ func (f *fakeFillWriter) PutActionRecords(_ context.Context, records []chooser.A
 	return f.fail("records")
 }
 
-func (f *fakeFillWriter) EmitBatch(_ context.Context, detailType string, ids []string, _ store.Run) error {
+func (f *fakeFillWriter) EmitBatch(_ context.Context, detailType, _ string, ids []string, _ store.Run) error {
 	f.events[detailType] = append(f.events[detailType], ids)
 	return f.fail(detailType)
 }
@@ -74,7 +74,7 @@ func fill(gap string, confidence float64) chooser.Proposal {
 func TestExecuteFillsWritesOnlyFillsAtTheThreshold(t *testing.T) {
 	w := newFakeFillWriter()
 	props := []chooser.Proposal{fill("g1", 0.9231), fill("g2", 0.85), {GapID: "g3", Kind: "ask"}, {GapID: "g4", Kind: Kind}}
-	got, err := ExecuteFills(context.Background(), liveRun, props, 0.9, w, executedAt)
+	got, err := ExecuteFills(context.Background(), liveRun, props, Kind, 0.9, w, executedAt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,11 +108,11 @@ func TestExecuteFillsRetryWritesNothingTwice(t *testing.T) {
 	w := newFakeFillWriter()
 	props := []chooser.Proposal{fill("g1", 0.95), fill("g2", 0.95)}
 	w.failAt = "results"
-	if _, err := ExecuteFills(context.Background(), liveRun, props, 0.9, w, executedAt); !errors.Is(err, errBoom) {
+	if _, err := ExecuteFills(context.Background(), liveRun, props, Kind, 0.9, w, executedAt); !errors.Is(err, errBoom) {
 		t.Fatalf("err = %v", err)
 	}
 	w.failAt = ""
-	got, err := ExecuteFills(context.Background(), liveRun, props, 0.9, w, executedAt.Add(time.Minute))
+	got, err := ExecuteFills(context.Background(), liveRun, props, Kind, 0.9, w, executedAt.Add(time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestExecuteFillsEmitsBatchesOfAHundred(t *testing.T) {
 	for i := range 250 {
 		props = append(props, fill(fmt.Sprint(i), 0.95))
 	}
-	if _, err := ExecuteFills(context.Background(), liveRun, props, 0.9, w, executedAt); err != nil {
+	if _, err := ExecuteFills(context.Background(), liveRun, props, Kind, 0.9, w, executedAt); err != nil {
 		t.Fatal(err)
 	}
 	sizes := []int{}
@@ -143,7 +143,7 @@ func TestExecuteFillsStopsOnEveryWriteFailure(t *testing.T) {
 	for _, step := range []string{"actions", "results", "records", eventActionExecuted, eventResultCaptured} {
 		w := newFakeFillWriter()
 		w.failAt = step
-		if _, err := ExecuteFills(context.Background(), liveRun, []chooser.Proposal{fill("g1", 0.95)}, 0.9, w, executedAt); !errors.Is(err, errBoom) {
+		if _, err := ExecuteFills(context.Background(), liveRun, []chooser.Proposal{fill("g1", 0.95)}, Kind, 0.9, w, executedAt); !errors.Is(err, errBoom) {
 			t.Errorf("%s: err = %v", step, err)
 		}
 	}
@@ -167,7 +167,7 @@ func TestPropertyAFillBelowTheThresholdIsNeverWritten(t *testing.T) {
 			props = append(props, chooser.Proposal{GapID: fmt.Sprint(i), Kind: Kind, Value: est.Value, Confidence: &est.Confidence})
 		}
 		w := newFakeFillWriter()
-		if _, err := ExecuteFills(context.Background(), liveRun, props, threshold, w, executedAt); err != nil {
+		if _, err := ExecuteFills(context.Background(), liveRun, props, Kind, threshold, w, executedAt); err != nil {
 			t.Fatal(err)
 		}
 		for _, a := range w.stored {

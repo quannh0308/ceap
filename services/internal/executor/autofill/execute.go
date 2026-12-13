@@ -25,7 +25,7 @@ type FillWriter interface {
 	PutActions(ctx context.Context, items []store.Action) (int, error)
 	PutResults(ctx context.Context, rows []result.Row) error
 	PutActionRecords(ctx context.Context, records []chooser.ActionRecord) error
-	EmitBatch(ctx context.Context, detailType string, ids []string, run store.Run) error
+	EmitBatch(ctx context.Context, detailType, kind string, ids []string, run store.Run) error
 }
 
 type FillSummary struct {
@@ -48,9 +48,9 @@ func ActionID(runID, gapID, kind string) string {
 	return hex.EncodeToString(sum[:])[:actionIDLength]
 }
 
-func ExecuteFills(ctx context.Context, run store.Run, props []chooser.Proposal, minConfidence float64, w FillWriter, now time.Time) (FillSummary, error) {
-	b := splitFills(run, props, minConfidence, now)
-	summary := FillSummary{RunID: run.RunID, Kind: Kind, Executed: len(b.actions), BelowThreshold: len(b.records) - len(b.actions)}
+func ExecuteFills(ctx context.Context, run store.Run, props []chooser.Proposal, kind string, minConfidence float64, w FillWriter, now time.Time) (FillSummary, error) {
+	b := splitFills(run, props, kind, minConfidence, now)
+	summary := FillSummary{RunID: run.RunID, Kind: kind, Executed: len(b.actions), BelowThreshold: len(b.records) - len(b.actions)}
 	written, err := w.PutActions(ctx, b.actions)
 	if err != nil {
 		return summary, fmt.Errorf("execute fills of run %s: %w", run.RunID, err)
@@ -65,7 +65,7 @@ func ExecuteFills(ctx context.Context, run store.Run, props []chooser.Proposal, 
 	for start := 0; start < len(b.ids); start += EventBatchSize {
 		ids := b.ids[start:min(start+EventBatchSize, len(b.ids))]
 		for _, detail := range []string{eventActionExecuted, eventResultCaptured} {
-			if err := w.EmitBatch(ctx, detail, ids, run); err != nil {
+			if err := w.EmitBatch(ctx, detail, kind, ids, run); err != nil {
 				return summary, fmt.Errorf("execute fills of run %s: %w", run.RunID, err)
 			}
 		}
@@ -73,13 +73,13 @@ func ExecuteFills(ctx context.Context, run store.Run, props []chooser.Proposal, 
 	return summary, nil
 }
 
-func splitFills(run store.Run, props []chooser.Proposal, minConfidence float64, now time.Time) fillBatch {
+func splitFills(run store.Run, props []chooser.Proposal, kind string, minConfidence float64, now time.Time) fillBatch {
 	var b fillBatch
 	ref := chooser.RunRef{RunID: run.RunID, ProgramID: run.ProgramID, Mode: chooser.ModeLive}
 	at := chooser.FormatTimestamp(now)
 	for i := range props {
 		p := &props[i]
-		if p.Kind != Kind {
+		if p.Kind != kind {
 			continue
 		}
 		rec := chooser.BuildActionRecord(ref, *p, now)

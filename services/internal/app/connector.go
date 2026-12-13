@@ -76,7 +76,14 @@ type KeyReader interface {
 	GetSecret(ctx context.Context, name string) ([]byte, error)
 }
 
+// Indexer runs connectors that build an app's index from a dataset instead of bringing a new version.
+type Indexer interface {
+	Handles(appID, name string) bool
+	IndexSource(ctx context.Context, link *ConnectorLink, run ConnectorRun) ConnectorRun
+}
+
 type ConnectorDeps struct {
+	Indexer    Indexer
 	Connectors ConnectorStore
 	Datasets   dataset.Repository
 	Versions   VersionFailer
@@ -97,7 +104,11 @@ func TriggerConnector(ctx context.Context, deps ConnectorDeps, appID, datasetID 
 	if err := deps.Connectors.TakeConnectorLock(ctx, datasetID, run.RunID, now); err != nil {
 		return ConnectorRun{}, fmt.Errorf("trigger connector %s for %s: %w", appID, datasetID, err)
 	}
-	run = fetchVersion(ctx, deps, &link, run, now)
+	if deps.Indexer != nil && deps.Indexer.Handles(link.AppID, link.Name) {
+		run = deps.Indexer.IndexSource(ctx, &link, run)
+	} else {
+		run = fetchVersion(ctx, deps, &link, run, now)
+	}
 	err = deps.Connectors.RecordConnectorRun(ctx, run)
 	if releaseErr := deps.Connectors.ReleaseConnectorLock(ctx, datasetID, run.RunID); releaseErr != nil {
 		err = errors.Join(err, releaseErr)

@@ -12,6 +12,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/appcall"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/executor/enrich"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/executor/route"
@@ -77,20 +78,20 @@ type rateLimits interface {
 }
 
 func executeKind(ctx context.Context, deps executeDeps, in executeInput) (any, error) {
-	if in.Batch != "" && in.Kind != autofill.Kind {
+	if in.Batch != "" && in.Kind != autofill.Kind && in.Kind != enrich.Kind {
 		ids, err := deps.files.ReadIDBatch(ctx, in.Batch)
 		if err != nil {
 			return nil, err
 		}
 		ctx = store.WithActionIDs(ctx, ids)
 	}
-	if in.Event == "" && deps.apps.Invoker != nil {
+	if in.Event == "" && in.Kind != enrich.Kind && deps.apps.Invoker != nil {
 		if sum, handled, err := executeAppKind(ctx, deps, in); handled {
 			return sum, err
 		}
 	}
 	switch in.Kind {
-	case autofill.Kind:
+	case autofill.Kind, enrich.Kind:
 		return executeFills(ctx, deps, in)
 	case ask.Kind:
 		return executeAsks(ctx, deps, in)
@@ -153,7 +154,7 @@ func executeFills(ctx context.Context, deps executeDeps, in executeInput) (autof
 	if err != nil {
 		return autofill.FillSummary{}, err
 	}
-	minConfidence, err := readMinConfidence(ctx, deps.programs, run)
+	minConfidence, err := readMinConfidence(ctx, deps.programs, run, in.Kind)
 	if err != nil {
 		return autofill.FillSummary{}, err
 	}
@@ -161,7 +162,7 @@ func executeFills(ctx context.Context, deps executeDeps, in executeInput) (autof
 	if err != nil {
 		return autofill.FillSummary{}, err
 	}
-	return autofill.ExecuteFills(ctx, run, props, minConfidence, deps.writer, deps.now())
+	return autofill.ExecuteFills(ctx, run, props, in.Kind, minConfidence, deps.writer, deps.now())
 }
 
 func readFills(ctx context.Context, files proposalReader, runID string, in executeInput) ([]chooser.Proposal, error) {
@@ -171,7 +172,7 @@ func readFills(ctx context.Context, files proposalReader, runID string, in execu
 	return files.ReadProposalFile(ctx, runID, in.Kind)
 }
 
-func readMinConfidence(ctx context.Context, programs program.Store, run store.Run) (float64, error) {
+func readMinConfidence(ctx context.Context, programs program.Store, run store.Run, kind string) (float64, error) {
 	v, err := programs.GetProgramVersion(ctx, run.ProgramID, run.ProgramVersion)
 	if err != nil {
 		return 0, err
@@ -182,7 +183,10 @@ func readMinConfidence(ctx context.Context, programs program.Store, run store.Ru
 	}
 	for i := range b.Spec.Actions {
 		a := &b.Spec.Actions[i]
-		if a.Kind == autofill.Kind {
+		switch {
+		case a.Kind == kind && kind == enrich.Kind:
+			return enrich.MinConfidenceOf(*a), nil
+		case a.Kind == kind:
 			return autofill.MinConfidenceOf(*a), nil
 		}
 	}

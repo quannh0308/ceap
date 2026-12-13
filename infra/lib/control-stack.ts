@@ -15,7 +15,7 @@ import { Construct } from 'constructs';
 import { AppTemplates, buildAppApiStatements, buildAppExecutorStatements } from './app-templates';
 import { LambdaApp } from './app-stack';
 import { AskResources, answerKeyName, listPublicRoutes } from './ask-resources';
-import { buildApiStatements, buildTrainArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
+import { buildApiStatements, buildQueryStatements, buildTrainArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
 import { NAMESPACE } from './data-stack';
 import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
@@ -155,6 +155,8 @@ export class ControlStack extends Stack {
     this.apps.connectorScheduler.addToPolicy(buildQueueSendStatement(this.work.queue));
     this.apps.connectorScheduler.addToPolicy(new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.key.keyArn] }));
     buildAppExecutorStatements(config).forEach((st) => this.executor.addToRolePolicy(st));
+    buildAppExecutorStatements(config).forEach((st) => this.arbiter.addToRolePolicy(st));
+    this.grantWorkerQueries(props);
     const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, removalPolicy };
     this.run = new RunWorkflow(this, 'Run', runProps);
     const handler = this.createApiFunction(props);
@@ -176,6 +178,16 @@ export class ControlStack extends Stack {
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
     new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
     new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });
+  }
+
+  private grantWorkerQueries(props: ControlStackProps): void {
+    const worker = this.work.worker;
+    worker.addEnvironment('CEAP_ATHENA_WORKGROUP', props.workgroup);
+    worker.addEnvironment('CEAP_TABLE_CATALOG', props.tableCatalog);
+    buildQueryStatements({ ...props, table: this.table }).forEach((st) => worker.addToRolePolicy(st));
+    grantTables(this, 'WorkerLake', {
+      config: this.config, tableBucketName: this.tableBucketName, database: NAMESPACE, roleArn: worker.role!.roleArn, permissions: READER_TABLE_PERMISSIONS,
+    });
   }
 
   private createTable(config: StageConfig, key: kms.IKey): dynamodb.TableV2 {

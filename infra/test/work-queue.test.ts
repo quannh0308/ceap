@@ -70,3 +70,20 @@ test('only connector apps get the ten-minute timeout', () => {
   }));
   expect(timeouts).toEqual({ 'csv-url-connector': 600, 'github-route': 25, 'rag-enrich': 600, 'slack-ask': 25 });
 });
+
+test('the worker can read the lake to build an app index, the dead-letter worker cannot', () => {
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'ceap-test-worker', Environment: { Variables: Match.objectLike({ CEAP_ATHENA_WORKGROUP: Match.anyValue(), CEAP_TABLE_CATALOG: Match.anyValue() }) },
+  });
+  const worker = findPolicy(/^ceap-test-worker-eu/);
+  expect(worker.some((s) => [s.Action].flat().includes('athena:StartQueryExecution'))).toBe(true);
+  const dlq = findPolicy(/^ceap-test-worker-dlq-/);
+  expect(dlq.some((s) => [s.Action].flat().includes('athena:StartQueryExecution'))).toBe(false);
+});
+
+test('the arbiter may call app methods with their signing keys', () => {
+  const arbiter = findPolicy(/^ceap-test-arbiter-/);
+  const invoke = arbiter.find((s) => s.Action === 'lambda:InvokeFunction');
+  expect(JSON.stringify(invoke?.Resource)).toMatch(/function:ceap-test-app-\*/);
+  expect(arbiter.some((s) => JSON.stringify(s.Resource).includes('signing-key-*'))).toBe(true);
+});

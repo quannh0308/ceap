@@ -45,7 +45,7 @@ func TestWriterSendsEachPartToItsSink(t *testing.T) {
 	if err := w.PutActionRecords(context.Background(), []chooser.ActionRecord{{GapID: "g"}}); err != nil || len(records.sent) != 1 {
 		t.Fatalf("records %v", err)
 	}
-	if err := w.EmitBatch(context.Background(), "ActionExecuted", []string{"a"}, liveRun); err != nil {
+	if err := w.EmitBatch(context.Background(), "ActionExecuted", Kind, []string{"a"}, liveRun); err != nil {
 		t.Fatal(err)
 	}
 	got := events.details[0].(batchEvent)

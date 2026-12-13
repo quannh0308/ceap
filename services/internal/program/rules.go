@@ -25,7 +25,7 @@ var (
 	datasetPattern  = regexp.MustCompile(dataset.IDRule)
 )
 
-var kindsWithExecutor = []string{"ask", "auto_fill", "fix", "hold", "route"}
+var kindsWithExecutor = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route"}
 
 func HasExecutor(kind string) bool { return slices.Contains(kindsWithExecutor, kind) }
 
@@ -50,6 +50,7 @@ func ValidateRules(b Bundle) ([]Problem, []Warning) {
 	checkHeader(&r, s)
 	checkActions(&r, s.Actions)
 	checkArbitration(&r, s.Arbitration)
+	checkSpendCap(&r, s)
 	checkExclude(&r, s.Eligibility.Exclude)
 	checkGapsSQL(&r, b.GapsSQL)
 	sort.SliceStable(r.warnings, func(i, j int) bool { return r.warnings[i].Path < r.warnings[j].Path })
@@ -115,6 +116,9 @@ func checkAction(r *report, path string, a Action) {
 	}
 	checkShare(r, path+".cost", a.Cost)
 	checkShare(r, path+".expected_response", a.ExpectedResponse)
+	if a.Kind == "enrich" {
+		checkEnrich(r, path, a)
+	}
 	if checkAppRef(r, path, &a) {
 		return
 	}
@@ -142,6 +146,25 @@ func checkAction(r *report, path string, a Action) {
 		if !slices.Contains(AskChannels, a.Channel) {
 			r.addProblem(path+".channel", "must be one of %s", strings.Join(AskChannels, ", "))
 		}
+	}
+}
+
+func checkEnrich(r *report, path string, a Action) {
+	if a.AppRef() == "" {
+		r.addProblem(path+".method", "must be an app method such as app:rag-enrich/grounded")
+	}
+	checkShare(r, path+".min_confidence", a.MinConfidence)
+	if a.TopK != nil && (*a.TopK < 1 || *a.TopK > MaxTopK) {
+		r.addProblem(path+".top_k", "must be from 1 to %d", MaxTopK)
+	}
+}
+
+func checkSpendCap(r *report, s Spec) {
+	if !slices.ContainsFunc(s.Actions, func(a Action) bool { return a.Kind == "enrich" }) {
+		return
+	}
+	if v, ok := s.Arbitration.Budget[SpendBudgetKey]; !ok || v <= 0 {
+		r.addProblem("arbitration.budget."+SpendBudgetKey, "is required above 0 when an enrich action calls a paid app")
 	}
 }
 

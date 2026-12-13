@@ -344,3 +344,25 @@ func raiseMax(most *atomic.Int64, now int64) {
 		}
 	}
 }
+
+type fakeIndexer struct{ links []string }
+
+func (f *fakeIndexer) Handles(appID, name string) bool {
+	return appID == "csv-url-connector" && name == "daily"
+}
+
+func (f *fakeIndexer) IndexSource(_ context.Context, link *ConnectorLink, run ConnectorRun) ConnectorRun {
+	f.links = append(f.links, link.DatasetID)
+	run.Status, run.Version = "indexed", 7
+	return run
+}
+
+func TestAnIndexConnectorBuildsNoNewVersion(t *testing.T) {
+	f := newConnectorFixture(replyWith(StatusSent, `{}`))
+	idx := &fakeIndexer{}
+	f.deps.Indexer = idx
+	run, err := TriggerConnector(context.Background(), f.deps, "csv-url-connector", "online_retail", connectorNow)
+	if err != nil || run.Status != "indexed" || run.Version != 7 || len(f.versions.versions) != 0 || len(idx.links) != 1 || len(f.store.locks) != 0 {
+		t.Fatalf("run %+v err %v versions %v", run, err, f.versions.versions)
+	}
+}

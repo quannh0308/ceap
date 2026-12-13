@@ -1,6 +1,7 @@
 package program
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -33,6 +34,8 @@ func drawAction(t *rapid.T, kind string) Action {
 		a.OnError = rapid.SampledFrom(HoldErrors).Draw(t, "onError")
 	case "fix", "route":
 		drawRerunFields(t, &a)
+	case "enrich":
+		a.Method = "app:rag-enrich/grounded"
 	case "ask":
 		a.Who = genName.Draw(t, "who")
 		a.Channel = rapid.SampledFrom(AskChannels).Draw(t, "channel")
@@ -62,6 +65,9 @@ func drawValidSpec(t *rapid.T) Spec {
 	budget := map[string]float64{}
 	for _, key := range rapid.SliceOfDistinct(rapid.SampledFrom(BudgetKeys), rapid.ID[string]).Draw(t, "budgetKeys") {
 		budget[key] = rapid.Float64Range(0.5, 1000).Draw(t, "budget")
+	}
+	if slices.Contains(kinds, "enrich") {
+		budget[SpendBudgetKey] = rapid.Float64Range(0.5, 10).Draw(t, "spendCap")
 	}
 	s := Spec{
 		Program: genProgram.Draw(t, "program"), Dataset: genName.Draw(t, "dataset"), Gaps: "gaps.sql",

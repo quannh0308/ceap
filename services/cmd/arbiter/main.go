@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	"github.com/aws/aws-sdk-go-v2/service/firehose"
+	awslambda "github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 
@@ -26,7 +27,9 @@ import (
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/executor/enrich"
 	"github.com/quannh0308/ceap/services/internal/obs"
+	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -83,6 +86,19 @@ func loadAppCatalog() app.Catalog {
 	return c
 }
 
+func buildEnrich(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, rows enrich.Querier, profiles dataset.ProfileReader) func(program.Spec) enrichEstimator {
+	catalog := loadAppCatalog()
+	deps := enrich.Deps{
+		Rows: rows, Profiles: profiles, Datasets: store.NewDatasets(db, cfg.TableName), Spend: store.NewSpend(db, cfg.TableName),
+		Apps: enrich.AppDeps{
+			Installs: store.NewApps(db, cfg.TableName, cfg.Stage), Secrets: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
+			Invoker: app.Caller{Lambda: awslambda.NewFromConfig(awsCfg)}, Stage: cfg.Stage, Sleep: dataset.SleepContext,
+		},
+		Costs: catalog.FindCostPerCall, Catalog: cfg.TableCatalog, Now: time.Now,
+	}
+	return func(spec program.Spec) enrichEstimator { return enrich.NewEstimator(deps, spec) }
+}
+
 func main() {
 	obs.Install(os.Stdout)
 	ctx := context.Background()
@@ -108,6 +124,7 @@ func main() {
 			return autofill.NewEstimator(gaps, profiles, cfg.TableCatalog)
 		},
 		executors:   readConnected(store.NewExecutors(db, cfg.TableName)),
+		newEnrich:   buildEnrich(awsCfg, cfg, db, gaps, profiles),
 		fixAttempts: store.NewFixes(db, cfg.TableName),
 		now:         time.Now,
 	}

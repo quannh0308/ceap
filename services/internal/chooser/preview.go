@@ -38,6 +38,7 @@ type Cost struct {
 	GlueDPUSeconds float64
 	AthenaBytes    int64
 	PaidAPICalls   int
+	ModelUSD       float64
 }
 
 type PreviewCost struct {
@@ -64,6 +65,7 @@ type Preview struct {
 	Cost                                                                              PreviewCost
 	Sample                                                                            []SampleGap
 	Autofill                                                                          *AutofillSummary
+	Enrich                                                                            *EnrichSummary
 }
 
 type MaskedCheck struct {
@@ -80,6 +82,16 @@ type AutofillSummary struct {
 	Masked                        []MaskedCheck
 }
 
+// EnrichSummary is what grounded enrich did in a run, or in a dry run would cost.
+type EnrichSummary struct {
+	MinConfidence, CostPerCallUSD, CapUSD float64
+	Calls, Fills, OverBudget              int
+	NoFill                                map[string]int
+	TokensIn, TokensOut                   int
+	SpentUSD, EstimatedUSD                float64
+	Masked                                []MaskedCheck
+}
+
 type PreviewInput struct {
 	Spec      program.Spec
 	Counts    Counts
@@ -88,6 +100,7 @@ type PreviewInput struct {
 	Sample    []Gap
 	Cost      Cost
 	Autofill  *AutofillSummary
+	Enrich    *EnrichSummary
 }
 
 func SummarizePreview(in PreviewInput) Preview {
@@ -116,7 +129,7 @@ func SummarizePreview(in PreviewInput) Preview {
 	}
 	p.Budget = summarizeBudget(in.Spec, in.Proposals)
 	p.Sample = buildSample(in.Sample, in.Proposals)
-	p.Autofill = in.Autofill
+	p.Autofill, p.Enrich = in.Autofill, in.Enrich
 	return p
 }
 
@@ -132,7 +145,7 @@ func countReasons(spec program.Spec, got map[string]int) map[string]int {
 func estimateUSD(c Cost) float64 {
 	glue := c.GlueDPUSeconds / secondsPerHour * GlueUSDPerDPUHour
 	athena := float64(c.AthenaBytes) / bytesPerTB * AthenaUSDPerTB
-	return math.Round((glue+athena)*100) / 100
+	return math.Round((glue+athena)*100)/100 + math.Round(c.ModelUSD*10000)/10000
 }
 
 func summarizeBudget(spec program.Spec, props []Proposal) []BudgetUse {

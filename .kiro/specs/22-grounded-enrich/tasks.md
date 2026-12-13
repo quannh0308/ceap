@@ -2,16 +2,16 @@
 
 ## Tasks
 
-- [ ] 1. App skeleton and indexer
+- [x] 1. App skeleton and indexer
   - [x] 1.1 Manifest, stack template with S3 Vectors index and Bedrock
     permissions for the configured models only
-  - [ ] 1.2 Chunking, PII masking, changed-source detection, embedding
+  - [x] 1.2 Chunking, PII masking, changed-source detection, embedding
   - _Requirements: 1.1-1.3, 2.5_
 
-- [ ] 2. Enrich method
-  - [ ] 2.1 Retrieval, prompt, JSON parse, citation check, confidence
-  - [ ] 2.2 Cost per action and the daily cap
-  - [ ] 2.3 Property tests
+- [x] 2. Enrich method
+  - [x] 2.1 Retrieval, prompt, JSON parse, citation check, confidence
+  - [x] 2.2 Cost per action and the daily cap
+  - [x] 2.3 Property tests
   - _Requirements: 2.1-2.4, 3.1, 3.2_
 
 - [ ] 3. Checkpoint: make check green, contract test kit passes

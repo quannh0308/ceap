@@ -213,5 +213,5 @@ test('every control Lambda role can read every lake table through Lake Formation
   const grants = template.findResources('AWS::LakeFormation::PrincipalPermissions', {
     Properties: { Permissions: ['SELECT', 'DESCRIBE'], Resource: { Table: Match.objectLike({ DatabaseName: 'ceap', TableWildcard: {} }) } },
   });
-  expect(Object.keys(grants)).toHaveLength(5);
+  expect(Object.keys(grants)).toHaveLength(6);
 });

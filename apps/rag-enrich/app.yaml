@@ -25,6 +25,9 @@ config:
     default: amazon.nova-lite-v1:0
   - key: top_k
     default: "5"
+  - key: program
+  - key: text_columns
+  - key: source_column
 permissions:
   - bedrock: [amazon.titan-embed-text-v2:0, amazon.nova-lite-v1:0]
   - vectors: own

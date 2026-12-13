@@ -56,6 +56,7 @@ type Action struct {
 	Mode             string            `yaml:"mode,omitempty"`
 	Server           string            `yaml:"server,omitempty"`
 	Tool             string            `yaml:"tool,omitempty"`
+	TopK             *int              `yaml:"top_k,omitempty"`
 }
 
 type Arbitration struct {

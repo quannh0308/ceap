@@ -34,7 +34,7 @@ func (o *onceWriter) PutResults(context.Context, []result.Row) error { return ni
 
 func (o *onceWriter) PutActionRecords(context.Context, []chooser.ActionRecord) error { return nil }
 
-func (o *onceWriter) EmitBatch(context.Context, string, []string, store.Run) error { return nil }
+func (o *onceWriter) EmitBatch(context.Context, string, string, []string, store.Run) error { return nil }
 
 type batchActions struct {
 	seen []string

@@ -75,7 +75,7 @@ func (m *memWriter) PutResults(context.Context, []result.Row) error { return nil
 
 func (m *memWriter) PutActionRecords(context.Context, []chooser.ActionRecord) error { return nil }
 
-func (m *memWriter) EmitBatch(context.Context, string, []string, store.Run) error { return nil }
+func (m *memWriter) EmitBatch(context.Context, string, string, []string, store.Run) error { return nil }
 
 func catalogSpec(t *testing.T) string {
 	t.Helper()
@@ -156,13 +156,30 @@ func TestExecuteAutoFillUsesTheProgramThreshold(t *testing.T) {
 	}
 }
 
+func TestExecuteEnrichWritesTheChosenGroundedFills(t *testing.T) {
+	props := []chooser.Proposal{
+		{GapID: "g1", Kind: "enrich", Value: "WHITE HEART", Source: "grounded in 1 passages", Confidence: confidence(0.85)},
+		{GapID: "g2", Kind: "enrich", Value: "MUG", Confidence: confidence(0.75)},
+	}
+	deps, w := buildDeps(t, props)
+	deps.programs = fakePrograms{spec: "program: catalog-fill\ndataset: online_retail\ngaps: gaps.sql\nsubject: stock_code\nactions:\n  - kind: enrich\n    method: app:rag-enrich/grounded\nholdout: 0.1\nsuccess: description_present_and_correct\n"}
+	got, err := newHandler(deps)(context.Background(), executeInput{RunID: runID, Kind: "enrich"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary := got.(autofill.FillSummary)
+	if summary.Kind != "enrich" || summary.Executed != 1 || len(w.actions) != 1 || w.actions[0].Kind != "enrich" || w.actions[0].Source == "" {
+		t.Fatalf("summary %+v, actions %+v", got, w.actions)
+	}
+}
+
 func TestExecuteErrors(t *testing.T) {
 	cases := []struct {
 		name string
 		edit func(*executeDeps, *executeInput)
 		want error
 	}{
-		{"kind without an executor", func(_ *executeDeps, in *executeInput) { in.Kind = "enrich" }, ErrNoExecutor},
+		{"kind without an executor", func(_ *executeDeps, in *executeInput) { in.Kind = "explain" }, ErrNoExecutor},
 		{"unknown run", func(_ *executeDeps, in *executeInput) { in.RunID = "nope" }, store.ErrRunNotFound},
 		{"dry run", func(_ *executeDeps, in *executeInput) { in.RunID = "DRY" }, nil},
 		{"proposals missing", func(d *executeDeps, _ *executeInput) { d.files = fakeFiles{err: chooser.ErrProposalsMissing} }, chooser.ErrProposalsMissing},
@@ -181,11 +198,11 @@ func TestExecuteErrors(t *testing.T) {
 
 func TestReadMinConfidenceDefaultsWithoutAnAutoFillAction(t *testing.T) {
 	spec := "program: catalog-fill\ndataset: online_retail\ngaps: gaps.sql\nsubject: stock_code\nactions:\n  - kind: ask\n    who: o\n    channel: email\nholdout: 0.1\nsuccess: answered\n"
-	got, err := readMinConfidence(context.Background(), fakePrograms{spec: spec}, store.Run{ProgramID: "catalog-fill", ProgramVersion: 1})
+	got, err := readMinConfidence(context.Background(), fakePrograms{spec: spec}, store.Run{ProgramID: "catalog-fill", ProgramVersion: 1}, "auto_fill")
 	if err != nil || got != autofill.DefaultMinConfidence {
 		t.Fatalf("got %v, %v", got, err)
 	}
-	if _, err := readMinConfidence(context.Background(), fakePrograms{}, store.Run{ProgramID: "other"}); !errors.Is(err, program.ErrProgramNotFound) {
+	if _, err := readMinConfidence(context.Background(), fakePrograms{}, store.Run{ProgramID: "other"}, "auto_fill"); !errors.Is(err, program.ErrProgramNotFound) {
 		t.Fatalf("err = %v", err)
 	}
 }

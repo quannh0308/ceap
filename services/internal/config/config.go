@@ -128,7 +128,7 @@ func LoadWorkerConfig(getenv func(string) string) (Config, error) {
 	}
 	return Config{
 		Stage: values["CEAP_STAGE"], TableName: values["CEAP_TABLE_NAME"], LandingBucket: values["CEAP_LANDING_BUCKET"],
-		WorkerMode: getenv("CEAP_WORKER_MODE"),
+		WorkerMode: getenv("CEAP_WORKER_MODE"), Workgroup: getenv("CEAP_ATHENA_WORKGROUP"), TableCatalog: getenv("CEAP_TABLE_CATALOG"),
 	}, nil
 }
 

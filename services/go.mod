@@ -36,6 +36,7 @@ require github.com/aws/aws-sdk-go-v2/service/scheduler v1.28.0
 require (
 	github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.78.1
 	github.com/aws/aws-sdk-go-v2/service/lambda v1.120.0
+	github.com/aws/aws-sdk-go-v2/service/s3vectors v1.20.0
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.54.1
 )
 

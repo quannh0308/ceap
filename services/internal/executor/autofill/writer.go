@@ -57,9 +57,9 @@ func (w *Writer) PutActionRecords(ctx context.Context, records []chooser.ActionR
 	return w.records.SendRecords(ctx, items)
 }
 
-func (w *Writer) EmitBatch(ctx context.Context, detailType string, ids []string, run store.Run) error {
+func (w *Writer) EmitBatch(ctx context.Context, detailType, kind string, ids []string, run store.Run) error {
 	return w.events.Publish(ctx, detailType, batchEvent{
 		RunID: run.RunID, ProgramID: run.ProgramID, ProgramVersion: run.ProgramVersion, Mode: run.Mode,
-		RunDay: run.RunDay, Kind: Kind, ActionIDs: ids,
+		RunDay: run.RunDay, Kind: kind, ActionIDs: ids,
 	})
 }

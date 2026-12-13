@@ -208,6 +208,7 @@ func TestConnectedEnablesKinds(t *testing.T) {
 		{program.Action{Kind: "ask", Channel: "sms"}, false, ReasonNoChannel},
 		{program.Action{Kind: "hold"}, true, ""},
 		{program.Action{Kind: "route"}, true, ""},
+		{program.Action{Kind: "enrich", Method: "app:rag-enrich/grounded"}, true, ""},
 		{program.Action{Kind: "ticket"}, false, NoteNoExecutor},
 	}
 	for _, c := range cases {

@@ -93,15 +93,32 @@ func TestValidateRulesReportsEachRule(t *testing.T) {
 	}
 }
 
-func TestValidateRulesWarnsAndSkipsAnUnknownKind(t *testing.T) {
+func TestValidateRulesRejectsAnUnknownKind(t *testing.T) {
 	b := validBundle(t)
-	b.Spec.Actions = []Action{{Kind: "enrich"}, {Kind: "teleport"}}
-	problems, warnings := ValidateRules(b)
-	if len(problems) != 1 || problems[0].Path != "actions[1].kind" {
+	b.Spec.Actions = []Action{{Kind: "teleport"}}
+	problems, _ := ValidateRules(b)
+	if len(problems) != 1 || problems[0].Path != "actions[0].kind" {
 		t.Fatalf("problems = %v", problems)
 	}
-	if len(warnings) != 1 || warnings[0].Path != "actions[0].kind" {
-		t.Fatalf("warnings = %v", warnings)
+}
+
+func TestAnEnrichActionNeedsAnAppMethodAndADailySpendCap(t *testing.T) {
+	b := validBundle(t)
+	k, c := 30, 1.5
+	b.Spec.Actions = []Action{{Kind: "enrich"}, {Kind: "enrich", Method: "app:rag-enrich/grounded", TopK: &k, MinConfidence: &c}}
+	problems, _ := ValidateRules(b)
+	var paths []string
+	for _, p := range problems {
+		paths = append(paths, p.Path)
+	}
+	want := []string{"actions[0].method", "actions[1].min_confidence", "actions[1].top_k", "arbitration.budget.api_spend_usd_per_day"}
+	if diff := cmp.Diff(want, paths); diff != "" {
+		t.Fatalf("paths (-want +got):\n%s", diff)
+	}
+	b.Spec.Actions = []Action{{Kind: "enrich", Method: "app:rag-enrich/grounded"}}
+	b.Spec.Arbitration.Budget = map[string]float64{"api_spend_usd_per_day": 2}
+	if problems, warnings := ValidateRules(b); len(problems) != 0 || len(warnings) != 0 || !HasExecutor("enrich") || CostOf(b.Spec.Actions[0]) != 0.02 {
+		t.Fatalf("problems %v warnings %v", problems, warnings)
 	}
 }
 

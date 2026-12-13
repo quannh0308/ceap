@@ -24,6 +24,7 @@ const (
 	kindHold         = "hold"
 	kindFix          = "fix"
 	kindRoute        = "route"
+	kindEnrich       = "enrich"
 	valueOfSuccess   = 1.0
 )
 
@@ -67,7 +68,7 @@ func (c Connected) CheckEnabled(a program.Action) (ok bool, reason string) {
 	switch {
 	case !program.HasExecutor(a.Kind):
 		return false, NoteNoExecutor
-	case a.Kind == kindAutoFill, a.Kind == kindHold, a.Kind == kindFix, a.Kind == kindRoute, a.Kind == kindAsk && c.AskChannels[a.Channel]:
+	case a.Kind == kindAutoFill, a.Kind == kindHold, a.Kind == kindFix, a.Kind == kindRoute, a.Kind == kindEnrich, a.Kind == kindAsk && c.AskChannels[a.Channel]:
 		return true, ""
 	}
 	return false, ReasonNoChannel

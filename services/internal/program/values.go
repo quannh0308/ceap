@@ -12,7 +12,7 @@ var (
 	ChooseRules    = []string{DefaultChoose}
 	HoldTimeouts   = []string{"keep_held", "release"}
 	HoldErrors     = []string{"allow", "hold"}
-	DefaultCosts   = map[string]float64{"auto_fill": 0.01, "ask": 0.1, "fix": 0.05}
+	DefaultCosts   = map[string]float64{"auto_fill": 0.01, "ask": 0.1, "enrich": 0.02, "fix": 0.05}
 	RouteModes     = []string{"webhook", "mcp"}
 )
 
@@ -24,6 +24,8 @@ const (
 	MinFixAttempts          = 1
 	MaxFixAttempts          = 3
 	StagePlaceholder        = "{{stage}}"
+	MaxTopK                 = 20
+	SpendBudgetKey          = "api_spend_usd_per_day"
 )
 
 func CostOf(a Action) float64 {

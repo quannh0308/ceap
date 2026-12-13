@@ -22,7 +22,7 @@ const (
 dataset: online_retail
 gaps: gaps.sql
 subject: stock_code
-actions: [{ kind: enrich }]
+actions: [{ kind: auto_fill, method: lookup_same_key }]
 holdout: 0.1
 success: time_to_fix
 `
@@ -79,8 +79,7 @@ func TestPostProgramsCreatesThenReturnsTheSameVersion(t *testing.T) {
 	code, body := serve(t, programDeps(st, confirmedDatasets()), http.MethodPost, "/programs", submission(specYAML, gapsSQL))
 	hash := program.HashBundle(program.Bundle{SpecYAML: specYAML, GapsSQL: gapsSQL})
 	want := map[string]any{
-		"id": "catalog-fill", "version": 1.0, "hash": hash,
-		"warnings": []any{map[string]any{"path": "actions[0].kind", "message": "enrich has no executor yet; runs skip this action until one ships"}},
+		"id": "catalog-fill", "version": 1.0, "hash": hash, "warnings": []any{},
 	}
 	if diff := cmp.Diff(want, body); code != http.StatusCreated || diff != "" {
 		t.Fatalf("status %d, body mismatch (-want +got):\n%s", code, diff)
@@ -104,7 +103,7 @@ func TestPostProgramsErrors(t *testing.T) {
 		{"invalid", &memPrograms{}, confirmedDatasets(), submission(strings.Replace(specYAML, "0.1", "0.9", 1), "SELECT 1"), 400, "invalid_program"},
 		{"bad json", &memPrograms{}, confirmedDatasets(), "{", 400, "invalid_request"},
 		{"too large", &memPrograms{}, confirmedDatasets(), submission(specYAML, strings.Repeat("a", program.MaxGapsSQLBytes+1)), 413, "too_large"},
-		{"job outside stage", &memPrograms{}, confirmedDatasets(), submission(strings.Replace(specYAML, "{ kind: enrich }", "{ kind: fix, job: ceap-prod-load, max_attempts: 1 }", 1), gapsSQL), 422, "job_not_allowed"},
+		{"job outside stage", &memPrograms{}, confirmedDatasets(), submission(strings.Replace(specYAML, "{ kind: auto_fill, method: lookup_same_key }", "{ kind: fix, job: ceap-prod-load, max_attempts: 1 }", 1), gapsSQL), 422, "job_not_allowed"},
 		{"not confirmed", &memPrograms{}, unconfirmed, submission(specYAML, gapsSQL), 409, "schema_not_confirmed"},
 		{"conflict", &memPrograms{putErr: program.ErrVersionConflict}, confirmedDatasets(), submission(specYAML, gapsSQL), 409, "version_conflict"},
 		{"store down", &memPrograms{putErr: errors.New("boom")}, confirmedDatasets(), submission(specYAML, gapsSQL), 500, "internal"},

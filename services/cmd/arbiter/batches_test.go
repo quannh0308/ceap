@@ -80,3 +80,18 @@ func TestArbitrateBatchesTheChosenFills(t *testing.T) {
 		t.Fatal("a failed fill read must fail")
 	}
 }
+
+func TestArbitrateBatchesTheChosenGroundedFills(t *testing.T) {
+	deps, _, _, _ := stubArbitrateDeps(t)
+	spec := "program: catalog-fill\ndataset: online_retail\ngaps: gaps.sql\nsubject: stock_code\nactions:\n  - kind: enrich\n    method: app:rag-enrich/grounded\n" +
+		"holdout: 0.1\nsuccess: description_present_and_correct\n"
+	deps.programs = specPrograms{spec: spec}
+	deps.executors = stubExecutors{err: store.ErrExecutorNotConnected}
+	deps.files = stubFiles{props: []chooser.Proposal{{GapID: "g1", Kind: "enrich"}, {GapID: "g2", Kind: "ask"}}}
+	deps.batchSize = 5
+	mem := deps.batches.(*memBatches)
+	out, err := arbitrateRun(context.Background(), deps, chooseInput{RunID: runID, Mode: "live"})
+	if err != nil || out.Batches != 1 || len(mem.fills) != 1 {
+		t.Fatalf("out %+v, fills %d, err %v", out, len(mem.fills), err)
+	}
+}
