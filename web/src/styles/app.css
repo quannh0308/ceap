@@ -799,6 +799,7 @@ details > summary {
 
 .plain-list li {
   margin-bottom: var(--space-1);
+  overflow-wrap: anywhere;
 }
 
 .list-items {
