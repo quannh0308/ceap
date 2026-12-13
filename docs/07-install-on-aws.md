@@ -118,7 +118,11 @@ make admin STAGE=dev EMAIL=you@example.com
 ```
 
 `make deploy` builds the Lambdas and the GUI, then deploys five stacks:
-`ceap-dev-foundation`, `-data`, `-control`, `-ml` and `-web`. `make admin`
+`ceap-dev-web`, `-foundation`, `-data`, `-control` and `-ml`, in that
+order. The web stack goes first because the sign-in setup in the foundation
+stack uses its CloudFront address. If you deploy one stack at a time with
+`cdk deploy -e`, keep this order; a foundation stack deployed first fails
+with "No export named ceap-dev-web:...". `make admin`
 creates your user in Cognito, which emails you a temporary password.
 
 ## 4. Open the GUI
