@@ -180,7 +180,13 @@ missing, each action it may take and whether it is connected, the apps
 turned on for this program, the schedule, the budgets and the control
 group. The Schedule card says in plain words when the program runs (only
 when started, every day, or every week on a day) and when the next run is,
-in UTC; the first real run of each version still waits for a person. Each card
+in UTC; the first real run of each version still waits for a person. A
+program that hands its list to your campaign tool has a Hand off card: it
+names the file each run writes, the fields in each row and the two ways to
+send receipts back, and "Download a test batch" saves three made-up rows in
+the same format. Its Runs tab adds the file and the receipts per run (for
+example "38 sent, 5 skipped, 1 failed, 7 pending"), and the run page repeats
+them. Each card
 has an Edit button; saving makes a new program version, and runs already
 done keep theirs. The program files (YAML and SQL) are folded away at the
 end.

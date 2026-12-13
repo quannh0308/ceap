@@ -53,7 +53,7 @@ lifecycle, whether or not it has its own row.
 
 | Entity | What it is | Key fields | Example (invented) |
 |---|---|---|---|
-| **Result** | what an executed action returned | action, type (`answer`, `filled_value`, `job_status`), value, time | filled "WHITE HANGING HEART T-LIGHT HOLDER" |
+| **Result** | what an executed action returned | action, type (`answer`, `filled_value`, `job_status`, `receipt` with `sent`, `skipped` or `failed`), value, time | filled "WHITE HANGING HEART T-LIGHT HOLDER" |
 | **Outcome** | the program's success metric for one gap, treated or held out | gap, arm, success, measured at | success: yes, after 2 days |
 | **Readout** | a flow output: the program's result over a window, treated vs holdout | program, window, rates, lift, confidence interval | answers per 1,000 asks: 212 vs 31 |
 | **Model** | a trained scorer for one program decision | name, target, features | `response-propensity` |

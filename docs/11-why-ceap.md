@@ -62,7 +62,9 @@ may be contacted.
 **CEAP decides; your systems deliver.** CEAP does not replace your email
 platform, your CRM or your fraud system. It decides who, why and how many,
 within budgets and with an approver for every real run, and hands the list
-to the tool you already use.
+to the tool you already use. The tool tells CEAP what it sent, by an API
+call or a file next to the list. A customer with no receipt counts as
+unknown, never as reached, and the control group is never in the list.
 
 ### 3. Prove it worked
 

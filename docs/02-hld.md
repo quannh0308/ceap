@@ -85,8 +85,16 @@ receipts: { window_days: 3 }
 - **The control group is never exported.** Holdout actions are left out
   before the file is built; a property test checks it for any assignment.
 - **Receipts.** The campaign tool posts `POST /results` with
-  `kind: receipt`, the row's token and `sent`, `skipped` or `failed`. An
-  action with no receipt is `unknown`, never `sent`.
+  `kind: receipt`, the row's token and `sent`, `skipped` or `failed`, or
+  drops `handoff/<program>/<runId>.receipts.jsonl` (one `receiptToken` and
+  `status` per line) next to the file. An EventBridge rule on the artifacts
+  bucket hands that key to the API function, which passes each line through
+  the same token check. An action with no receipt is `pending` inside the
+  receipt window and `unknown` after it, never `sent`. The run counts and
+  the Runs tab show sent, skipped, failed and the rest per run.
+- **Hand off card.** The program's Setup tab names the file, its fields and
+  both receipt paths, and downloads a test batch of three made-up rows in
+  the same format, so the campaign tool can be set up before the first run.
 - **Success from later data.** The outcomes job runs `outcome.sql` once the
   window has passed. The treated arm counts only actions with a `sent`
   receipt; the control arm counts every held-out customer.

@@ -142,7 +142,10 @@ What was built on 2026-12-13 differs from the design above in these ways.
   signed with the stage answer key and valid for the receipt window. The
   campaign tool posts it to `POST /results` with `kind: receipt`, or
   replays a receipts file with `ceap receipts send`. There is no
-  per-program hand-off secret yet, and no reader for a file dropped in S3.
+  per-program hand-off secret yet. A receipts file dropped as
+  `handoff/<program>/<runId>.receipts.jsonl` in the artifacts bucket fires an
+  EventBridge rule that passes its key to the API function, which captures
+  every line the same way.
 - **`unknown`.** An action with no `sent` receipt is left out of the
   treated arm, so it can never count as sent. `unknown` is computed at read
   time from the receipt window (no sweep job writes it); the readout's
@@ -169,5 +172,7 @@ What was built on 2026-12-13 differs from the design above in these ways.
   since PaySim covers 31 days, not 60). The PaySim fixture has one transaction per
   customer, so the tier is a rule on balance ("moved the whole balance out"),
   not spend over 90 days, and the outcome query is simulated.
-- **GUI.** The App Store pack lists `customer-value`. The Hand off,
-  Schedule, Runs and Overview changes are not built.
+- **GUI.** The App Store pack lists `customer-value`. The Hand off card is
+  on the Setup tab, and its test batch is a browser download of three
+  made-up rows, so it never writes to S3. The Runs tab and the run page show
+  the file and the receipts per run.
