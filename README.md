@@ -8,7 +8,9 @@ program is measured against a holdout.
 
 > **Status:** milestones 1-22 are built, tested and running on a dev stage
 > in AWS. Milestone 26 is built and measured on dev (10 million rows, k6,
-> four game days); its landing-file cleanup is left. Milestones 23-25 are
+> four game days); its landing-file cleanup is left. Milestone 23 is
+> partly built and deployed: candidates, frozen evaluation sets and
+> scorecards, without the live challenger arm. Milestones 24-25 are
 > specified: see
 > [reliability, AI actions and model serving](docs/09-reliability-and-ai.md)
 > and [scale and availability](docs/10-scale-and-availability.md). Try the

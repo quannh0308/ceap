@@ -124,13 +124,25 @@ flowchart LR
 | Trigger | EventBridge Scheduler weekly, or on demand |
 | Features | Glue Spark jobs, point in time, so no data from after the action leaks in |
 | Train | SageMaker training job, built-in XGBoost |
-| Evaluate | offline in the job, must beat the champion at a fixed action budget |
+| Evaluate | offline in the job, must beat the champion at a fixed action budget; the result is written as a candidate |
 | Register, deploy | model file in S3, record in DynamoDB |
 | Score | Glue batch job daily for gaps; Go Lambda online for fraud |
 | Experiments | notebook toolkit for tuning, comparison and promotion |
 
 A model replaces a program's rule only after it beats the rule on the
 holdout. The README reports that lift.
+
+**Evaluation (milestone 23).** Models, prompt versions and fill methods
+are all candidates in one registry (`CANDIDATE#<program>` in the state
+table). Each practice run scores every fill method on the same frozen
+set of hidden values, with a 95% bootstrap interval, coverage and cost
+per action. The first fill method of the spec is the champion; another
+method passes offline only when it beats the champion's lower bound.
+Trained XGBoost versions are written as `model` candidates. The
+Candidates tab and the MCP tools `list_candidates` and
+`explain_candidate` show the scorecards. The live challenger arm (a
+stable 20% of treated gaps, holdout first) and the live promotion rule
+are built as functions; routing gaps to a challenger is not wired yet.
 
 ## 6. API and MCP
 

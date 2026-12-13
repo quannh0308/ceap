@@ -80,3 +80,39 @@ holdout share is applied first and is not touched.
   properties.
 - Dev: score exact-match fill and grounded Enrich on one set; that is
   Gate C.
+
+## As built (differences from the design above)
+
+- **Sets come from the masked check.** A practice run already hides
+  values and fills them (up to 1,000 rows for exact match, 20 for
+  grounded Enrich). The arbiter now turns each of those checks into a
+  candidate scorecard when it stores the preview. The set id is
+  `<program>/<runDay>/<field>`; its selection is seeded by program, field
+  and day, so a re-run of the day scores the same rows. The set is frozen
+  as a `SET#<id>` item in the state table under `CANDIDATE#<program>`
+  (written once, with `attribute_not_exists`), not as Iceberg tables
+  `ceap.eval_sets` and `ceap.eval_results`. The set item keeps the row
+  count and the truth source; per-row results are not stored yet.
+- **Training overlap.** Fill methods never see the hidden value: exact
+  match drops the hidden row from the counts and grounded Enrich excludes
+  the subject's own passage. Models keep the time split of milestone 10.
+- **Scoring in Go, not a Glue job.** `internal/candidate` scores counts
+  with a seeded bootstrap of 1,000 draws. A row the method did not fill
+  counts as wrong (`failed` and `coverage` on the scorecard). Cost per
+  action is the method's per-call cost; p95 latency is in the scorecard
+  type but is not measured by the masked checks yet, so it stays empty.
+- **Champion.** The first fill method in the spec with at least 20 rows
+  becomes the `fill_method` champion; every other method is gated against
+  its lower bound. No cost cap is applied yet (cap 0 means none).
+- **Models.** The training workflow writes `model#<name>@<version>` with
+  status `champion` or `rejected`, its lift and AUC, and on promotion the
+  `CHAMPION#model` pointer. Training has no bootstrap interval yet.
+- **Challenger arm.** `chooser.AssignLiveArm` applies the holdout first
+  and then gives a stable 20% of treated subjects to the challenger, and
+  `candidate.DecideLive` holds the live rule (challenger lift interval
+  above the champion's, normal interval, minimum outcomes per arm). The
+  arbiter does not route gaps to a challenger yet and the readout has no
+  third arm: tasks 4.1 and 4.2 stay open.
+- **API.** `GET /programs/{id}/candidates` and
+  `GET /programs/{id}/candidate?candidate=<id>` (a query parameter,
+  because ids such as `enrich:app:rag-enrich/grounded` hold slashes).

@@ -62,7 +62,7 @@ days, tests included.
 | 20 | Long work off the API path | pull a file of any size; long app calls run from a queue with a dead-letter queue | 2-3 | 19 |
 | 21 | One trace and safe installs | follow one action through every service, test an app against the contract, and have a failed install undo itself | 3-4 | 20 |
 | 22 | Grounded Enrich | fill a gap from reference text with citations (retrieval augmented generation) | 4-5 | 21 |
-| 23 | One evaluation harness | compare models, prompts and fill methods offline, then live against the holdout | 3-4 | 22 |
+| 23 | One evaluation harness (partly built: offline scorecards and gate; live challenger arm open) | compare models, prompts and fill methods offline, then live against the holdout | 3-4 | 22 |
 | | **Gate C** | grounded Enrich beats exact-match fill on masked accuracy at the same or lower cost per fill | | 23 |
 | 24 | An operations agent | get an explained proposal for every failed run or stuck item, and accept or dismiss it | 4-6 | 21, 23 |
 | 25 | Online scoring for any program | score a record when it arrives, in shadow first, with a drift watch | 3-4 | 23 |
