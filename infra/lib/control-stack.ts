@@ -166,10 +166,8 @@ export class ControlStack extends Stack {
     this.apps = new AppTemplates(this, 'Apps', { ...props });
     this.programSchedules = new ProgramSchedules(this, 'ProgramSchedules', config);
     this.work = new WorkQueue(this, 'Work', { config, key: props.key, table: this.table, landing: props.landing, code: props.workerCode, removalPolicy });
-    this.apps.connectorScheduler.addToPolicy(buildQueueSendStatement(this.work.queue));
-    this.apps.connectorScheduler.addToPolicy(new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.key.keyArn] }));
-    buildAppExecutorStatements(config).forEach((st) => this.executor.addToRolePolicy(st));
-    buildAppExecutorStatements(config).forEach((st) => this.arbiter.addToRolePolicy(st));
+    [buildQueueSendStatement(this.work.queue), new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.key.keyArn] })].forEach((st) => this.apps.connectorScheduler.addToPolicy(st));
+    [this.executor, this.arbiter].forEach((fn) => buildAppExecutorStatements(config).forEach((st) => fn.addToRolePolicy(st)));
     this.grantWorkerQueries(props);
     const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, removalPolicy };
     this.run = new RunWorkflow(this, 'Run', runProps);
