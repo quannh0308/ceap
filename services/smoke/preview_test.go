@@ -31,7 +31,7 @@ func readKnownGaps(t *testing.T, program string) int {
 
 func waitForPreview(ctx context.Context, t *testing.T, api *client.API, runID string) gen.Run {
 	t.Helper()
-	deadline := time.Now().Add(35 * time.Minute)
+	deadline := time.Now().Add(65 * time.Minute)
 	for time.Now().Before(deadline) {
 		run, err := api.FetchRun(ctx, runID)
 		if err != nil {

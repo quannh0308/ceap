@@ -16,7 +16,7 @@
   - _Requirements: 3.1, 3.2_
 
 - [ ] 4. Load tests
-  - [ ] 4.1 Synthetic generator
+  - [x] 4.1 Synthetic generator
   - [ ] 4.2 Run load test on 10 million rows; k6 API test
   - [ ] 4.3 Write the results into doc 10
   - _Requirements: 2.1-2.4_

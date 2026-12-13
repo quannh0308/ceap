@@ -27,7 +27,7 @@ WEB_URL = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name 
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: data fixtures setup check test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
+.PHONY: load-run data fixtures setup check test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
 
 setup:
 	mise install
@@ -144,6 +144,16 @@ smoke: stage-check
 		echo "CEAP_SMOKE_EMAIL and CEAP_SMOKE_PASSWORD are required" >&2; exit 2; fi
 	cd services && AWS_REGION=$(REGION) CEAP_SMOKE_STAGE=$(STAGE) $(RUN) go test -tags smoke -count=1 -timeout 90m $(SMOKE_RUN) ./smoke/...
 	cd web && CEAP_E2E_URL="$(WEB_URL)" CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" $(RUN) npx playwright test -c playwright.dev.config.ts --reporter=line
+
+ROWS ?= 10000000
+LOAD_FILE := $(RAW_DIR)/synthetic.csv
+
+load-run: stage-check
+	@if [ -z "$${CEAP_SMOKE_EMAIL:-}" ] || [ -z "$${CEAP_SMOKE_PASSWORD:-}" ]; then \
+		echo "CEAP_SMOKE_EMAIL and CEAP_SMOKE_PASSWORD are required" >&2; exit 2; fi
+	cd jobs && $(RUN) uv run --frozen python -m ceap_jobs.data synthetic ../$(LOAD_FILE) --rows $(ROWS)
+	cd services && AWS_REGION=$(REGION) CEAP_SMOKE_STAGE=$(STAGE) CEAP_LOAD_FILE=$(CURDIR)/$(LOAD_FILE) $(RUN) go test -tags smoke -count=1 \
+		-timeout 180m -run '^TestLoadRunOfALargeCatalog$$' -v ./smoke/...
 
 admin: stage-check
 	@if [ -z "$(EMAIL)" ]; then echo "EMAIL is required: make admin STAGE=dev EMAIL=you@example.com" >&2; exit 2; fi
