@@ -60,8 +60,9 @@ Not for:
 > **Status:** milestones 1-27 and 30 are built, tested and running on a
 > dev stage in AWS; milestone 26's landing-file cleanup and milestone 25's
 > drift view and cost estimate are left. Milestone 30 lists the data a
-> table lacks, why it matters and what it unlocks, and records a request to
-> the owner; sending it through Route or Ask is left. Milestone 29 runs on
+> table lacks, why it matters and what it unlocks, and sends a request to
+> the owner by copy, a signed webhook or a hand-off file; the owner answers
+> through `POST /results`. Asking by email or Slack is left. Milestone 29 runs on
 > dev: a weekly program hands its list to your campaign tool as one file
 > per run, reads the receipts the tool posts or drops next to the file, and
 > measures the result against a control group that is never exported. See

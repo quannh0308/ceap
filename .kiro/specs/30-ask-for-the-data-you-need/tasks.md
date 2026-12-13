@@ -18,13 +18,13 @@
 - [x] 4. GUI: "What your data is missing" and the story sentence
   - _Requirements: 2.4_
 
-- [ ] 5. Data requests
-  - [ ] 5.1 "Ask the owner" through Route, Ask or hand-off; "Copy request" (built: Copy request and a recorded request; Route, Ask and hand-off not built)
-  - [ ] 5.2 Status through the results route; auto-close on a new version (built: status through the needs request route; auto-close as delivered)
+- [x] 5. Data requests
+  - [x] 5.1 "Ask the owner" through Route, Ask or hand-off; "Copy request" (built: the dataset's owner channel, `copy`, a signed `webhook` or a `hand_off` file, set with `PUT /datasets/{id}/owner`; asking by email or Slack not built, see design.md)
+  - [x] 5.2 Status through the results route; auto-close on a new version (`POST /results` kind `data_request` with the request's receipt token; auto-close as delivered)
   - [x] 5.3 Gain shown on delivery; Home attention item after 30 days (the request keeps what, rows and unlocks, so a delivered need says how many rows are now actionable and which templates are now available; model score gain not built)
   - _Requirements: 3.1-3.5, 4.1, 4.2_
 
-- [ ] 6. Final checkpoint
+- [x] 6. Final checkpoint
   - [x] 6.1 `make check` green, coverage at or above 80% (Python 95.5%; demo e2e 18 of 18 after the chip wrap fix)
   - [x] 6.2 Deploy; the dev check on `online_retail_full` (see design.md, Dev check)
   - [x] 6.3 Update docs (02, 04, 06, 09 and the README, as the owner asked; 05, 08 and 11 not changed)

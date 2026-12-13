@@ -126,8 +126,11 @@ comes from (Measured, Required by a template, or Proposed by the language
 model), the suggested column and type, the rows it reaches, the templates
 it unlocks and its effect ("Measured: 243,007 rows that no program can act
 on until Customer ID is filled", or "Not measured"). "Ask the owner for
-this data" records a request and shows "Asked, waiting for the owner";
-"Copy request" shows the request text and copies it, ready for the owner's
+this data" sends the request through the dataset's owner channel and shows
+"Asked, waiting for the owner" and how it went: "Sent by webhook",
+"Hand-off file: handoff/needs/..." or "Recorded, send it yourself" when no
+channel is set. When the owner answers through the token in the request,
+the chip turns to "The owner accepted" or "The owner declined". "Copy request" shows the request text and copies it, ready for the owner's
 tracker or email. A proposed need has Accept and Reject instead. When a new
 version brings the column, the card shows "Delivered" with the rows now
 actionable, the templates now available and a "Set it up" link. Home lists

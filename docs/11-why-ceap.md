@@ -38,8 +38,10 @@ column; a learned scan flags the rows that look unlike the rest.
 CEAP also tells you what your data does not have and should: "there is no
 customer email, so CEAP cannot ask any customer anything", "the customer id
 is empty on 243,007 lines", "there is no product category". Each need says
-what it would unlock. "Ask the owner" records the request and gives you its
-text to send; when a new version brings the column, CEAP says how many rows
+what it would unlock. "Ask the owner" sends the request to the team that
+owns the data, to their webhook or as a file their tools pick up, or gives
+you the text to send yourself. The owner says yes or no with the link in
+the request. When a new version brings the column, CEAP says how many rows
 are now actionable and which templates you can set up. Home reminds you of
 requests that waited more than 30 days.
 

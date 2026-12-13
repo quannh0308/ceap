@@ -205,6 +205,10 @@ provides:
   its name contains one of `anyOf`. A missing column becomes a data need
   on every dataset page, with the template in its unlocks; a present one
   empty on more than 5% of rows becomes a measured need (milestone 30).
+  The request for a need uses the same hand-off layout as milestone 29:
+  one JSON line with a `receiptToken`, under `handoff/needs/`, so a
+  campaign or tracker tool that reads hand-off files can read it too. The
+  tool answers with `POST /results`, kind `data_request`.
 
 ### The customer-value app (milestone 29)
 

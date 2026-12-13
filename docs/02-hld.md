@@ -181,14 +181,21 @@ read time from three sources:
   this kind of data usually has (for example a product category); each
   waits for a person to accept or reject it.
 
-"Ask the owner for this data" records a data request and gives the text to
-copy: the need, the reach, what it unlocks and a suggested column. When a
+"Ask the owner for this data" sends a data request through the dataset's
+owner channel, set with `PUT /datasets/{id}/owner`: `copy` (the default,
+the text to copy), `webhook` (a signed POST to an https url, the secret kept
+in `ceap/<stage>/dataset/<id>/owner`) or `hand_off` (one JSON line at
+`handoff/needs/<dataset>/<need>.jsonl` in the artifacts bucket). The request
+carries the need, the reach, what it unlocks, a suggested column, a link to
+the dataset page and a receipt token valid for 30 days. The owner answers
+with `POST /results`, kind `data_request`, answer `accepted` or `declined`;
+no sign-in is needed, the token is the proof. A webhook that does not
+accept the post fails the ask with `502 owner_unreachable`. When a
 new version brings the column, the need is no longer raised and its
 request shows as delivered, with the gain kept from the time of asking:
 rows now actionable and templates now available. Home shows one attention
 item for open requests older than 30 days. The story names the top need in
-one sentence. Sending the request through Route, Ask or a hand-off file is
-not built yet; the owner gets the copied text.
+one sentence. Asking by email or Slack (the Ask channel) is not built.
 
 ## 5. Model training
 
