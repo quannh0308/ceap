@@ -23,7 +23,7 @@ function readDefinition(): string {
 test('the train state machine trains XGBoost on one ml.m5.large for at most an hour', () => {
   template.hasResourceProperties('AWS::StepFunctions::StateMachine', { StateMachineName: 'ceap-test-train', TracingConfiguration: { Enabled: true } });
   const definition = readDefinition();
-  for (const part of ['createTrainingJob.sync', 'createTransformJob.sync', 'sagemaker-xgboost:1.7-1', 'ml.m5.large', '3600', 'transactWriteItems', 'ModelPromoted', 'CHAMPION']) {
+  for (const part of ['createTrainingJob.sync', 'createTransformJob.sync', 'sagemaker-xgboost:1.7-1', 'ml.m5.large', '3600', 'transactWriteItems', 'ModelPromoted', 'CHAMPION', 'CANDIDATE#', 'CHAMPION#model', 'lift_at_budget']) {
     expect(definition).toContain(part);
   }
 });

@@ -198,13 +198,31 @@ function versionItem(status: string): string {
     + `'metrics': ${metricsMap()}}`;
 }
 
+function candidateItem(status: string): string {
+  const id = "$model & '@' & $string($version)";
+  const card = "{'M': {'metric': {'S': 'lift_at_budget'}, 'value': {'N': $string($scores.lift ? $scores.lift : 0)}, "
+    + "'rows': {'N': $string($scores.k ? $scores.k : 0)}, 'failed': {'N': '0'}, 'coverage': {'N': '1'}, 'costPerAction': {'N': '0'}, "
+    + "'auc': {'N': $string($scores.auc ? $scores.auc : 0)}}}";
+  return `{'pk': {'S': 'CANDIDATE#' & $spec.program}, 'sk': {'S': 'model#' & ${id}}, 'program': {'S': $spec.program}, `
+    + `'kind': {'S': 'model'}, 'id': {'S': ${id}}, 'status': {'S': '${status}'}, 'reason': {'S': $decision.reason}, `
+    + "'evalSet': {'S': $spec.program & '/' & $model & '/time-split'}, 'scoredAt': {'S': $states.context.State.EnteredTime}, "
+    + `'scorecard': ${card}}`;
+}
+
+function candidateChampion(table: string): string {
+  return `{'Put': {'TableName': '${table}', 'Item': {'pk': {'S': 'CANDIDATE#' & $spec.program}, 'sk': {'S': 'CHAMPION#model'}, `
+    + "'candidate': {'S': $model & '@' & $string($version)}, 'promotedAt': {'S': $states.context.State.EnteredTime}}}}";
+}
+
 function promote(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
   const table = stateTableName(props.config);
   const retire = `{'Update': {'TableName': '${table}', 'Key': {'pk': ${MODEL_PK}, 'sk': {'S': 'VERSION#' & $formatNumber($previous, '000000')}}, `
     + "'UpdateExpression': 'SET #s = :r', 'ExpressionAttributeNames': {'#s': 'status'}, 'ExpressionAttributeValues': {':r': {'S': 'retired'}}}}";
   const pointer = `{'Put': {'TableName': '${table}', 'Item': {'pk': ${MODEL_PK}, 'sk': {'S': 'CHAMPION'}, 'version': {'N': $string($version)}, `
     + "'promotedAt': {'S': $states.context.State.EnteredTime}}}}";
-  const items = `$append([{'Put': {'TableName': '${table}', 'Item': ${versionItem('champion')}}}, ${pointer}], $previous > 0 ? [${retire}] : [])`;
+  const candidate = `{'Put': {'TableName': '${table}', 'Item': ${candidateItem('champion')}}}`;
+  const items = `$append([{'Put': {'TableName': '${table}', 'Item': ${versionItem('champion')}}}, ${pointer}, ${candidate}, ${candidateChampion(table)}], `
+    + `$previous > 0 ? [${retire}] : [])`;
   return tasks.CallAwsService.jsonata(scope, 'Promote', {
     service: 'dynamodb',
     action: 'transactWriteItems',
@@ -214,10 +232,12 @@ function promote(scope: Construct, props: TrainStateProps): tasks.CallAwsService
 }
 
 function reject(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  const table = stateTableName(props.config);
+  const items = `[{'Put': {'TableName': '${table}', 'Item': ${versionItem('rejected')}}}, {'Put': {'TableName': '${table}', 'Item': ${candidateItem('rejected')}}}]`;
   return tasks.CallAwsService.jsonata(scope, 'Reject', {
     service: 'dynamodb',
-    action: 'putItem',
-    parameters: { TableName: stateTableName(props.config), Item: `{% ${versionItem('rejected')} %}` },
+    action: 'transactWriteItems',
+    parameters: { TransactItems: `{% ${items} %}` },
     iamResources: [tableArn(props)],
   });
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/candidate"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/executor/enrich"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
@@ -78,6 +79,7 @@ type chooseDeps struct {
 	fixAttempts fix.LatestReader
 	executors   func(ctx context.Context, programID string) (chooser.ExecutorSet, error)
 	now         func() time.Time
+	candidates  candidate.Store
 }
 
 type actionsChosen struct {
@@ -122,11 +124,25 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 	if err := deps.runs.UpdateRunStatus(ctx, run.RunID, store.StatusRunning, &preview, "", ""); err != nil {
 		return chooseOutput{}, fmt.Errorf("store the preview of run %s: %w", run.RunID, err)
 	}
+	if err := recordCandidates(ctx, deps, run, spec, preview); err != nil {
+		return chooseOutput{}, err
+	}
 	event := buildActionsChosen(run, preview.Proposed, len(input.Proposals), len(held))
 	if err := deps.events.Publish(ctx, "ActionsChosen", event); err != nil {
 		return chooseOutput{}, err
 	}
 	return chooseOutput{RunID: run.RunID, Mode: run.Mode, Proposed: preview.Proposed}, nil
+}
+
+func recordCandidates(ctx context.Context, deps chooseDeps, run chooser.RunRef, spec program.Spec, p chooser.Preview) error {
+	if deps.candidates == nil {
+		return nil
+	}
+	cands := candidate.FromPreview(spec, run.RunDay, p)
+	if _, err := candidate.Record(ctx, deps.candidates, cands, deps.now().UTC().Format(time.RFC3339)); err != nil {
+		return fmt.Errorf("record the candidates of run %s: %w", run.RunID, err)
+	}
+	return nil
 }
 
 func buildEstimators(deps chooseDeps, spec program.Spec) (autofillEstimator, enrichEstimator, map[string]chooser.Estimator) {

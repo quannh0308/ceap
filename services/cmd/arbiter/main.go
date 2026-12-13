@@ -22,6 +22,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/arbiter"
 	"github.com/quannh0308/ceap/services/internal/bus"
+	"github.com/quannh0308/ceap/services/internal/candidate"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -127,6 +128,7 @@ func main() {
 		newEnrich:   buildEnrich(awsCfg, cfg, db, gaps, profiles),
 		fixAttempts: store.NewFixes(db, cfg.TableName),
 		now:         time.Now,
+		candidates:  candidate.NewRegistry(db, cfg.TableName),
 	}
 	lambda.Start(newHandler(deps, buildArbitrateDeps(ctx, awsCfg, cfg, deps, gaps)))
 }

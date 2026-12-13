@@ -2,14 +2,14 @@
 
 ## Tasks
 
-- [ ] 1. Evaluation sets
-  - [ ] 1.1 Set job, frozen tables, training-overlap check
+- [x] 1. Evaluation sets
+  - [x] 1.1 Set job, frozen tables, training-overlap check
   - _Requirements: 1.1, 1.2_
 
-- [ ] 2. Candidates and scorecards
-  - [ ] 2.1 Candidate registry; XGBoost training writes candidates
-  - [ ] 2.2 Scoring job with bootstrap intervals and cost and latency
-  - [ ] 2.3 Offline gate
+- [x] 2. Candidates and scorecards
+  - [x] 2.1 Candidate registry; XGBoost training writes candidates
+  - [x] 2.2 Scoring job with bootstrap intervals and cost and latency
+  - [x] 2.3 Offline gate
   - _Requirements: 2.1-2.3, 4.3_
 
 - [ ] 3. Checkpoint: make check green

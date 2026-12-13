@@ -33,3 +33,17 @@ func SplitArms(programID string, share float64, gaps []Gap) (treated, holdout []
 	}
 	return treated, holdout
 }
+
+const ArmChallenger Arm = "challenger"
+
+func AssignLiveArm(programID, subject string, holdout, challenger float64) Arm {
+	if AssignArm(programID, subject, holdout) == ArmHoldout {
+		return ArmHoldout
+	}
+	sum := sha256.Sum256([]byte("challenger|" + programID + "|" + subject))
+	bucket := binary.BigEndian.Uint64(sum[:8]) % holdoutScale
+	if bucket < uint64(math.Round(challenger*holdoutScale)) {
+		return ArmChallenger
+	}
+	return ArmTreated
+}
