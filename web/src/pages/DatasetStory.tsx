@@ -11,6 +11,7 @@ import { Chip } from '../ui/Chip';
 import { useSnackbar } from '../ui/Snackbar';
 import { Card, Skeleton } from '../ui/Surfaces';
 import { APPROVERS_ONLY, useCanReview } from './DatasetChecks';
+import { ValueTiersCard } from './ValueTiers';
 
 export type Insights = components['schemas']['DatasetInsights'];
 export type Finding = components['schemas']['Finding'];
@@ -135,6 +136,7 @@ export function DatasetStory({ id, enabled }: { id: string; enabled: boolean }) 
     <>
       <AboutThisData story={insights.data.story} />
       <DataHealth insights={insights.data} />
+      {insights.data.valueTiers && <ValueTiersCard tiers={insights.data.valueTiers} />}
     </>
   );
 }

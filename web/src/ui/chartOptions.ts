@@ -169,3 +169,17 @@ export function buildHealthOption(findings: HealthFinding[], colors: ChartColors
     series: [{ name: 'Rows affected', type: 'bar', data: ordered.map((f) => f.failing), barWidth: 14, itemStyle: { color: colors.accent, decal: NO_DECAL } }],
   };
 }
+
+export type TierBar = components['schemas']['ValueTier'];
+
+export function buildTierOption(tiers: TierBar[], colors: ChartColors): ChartOption {
+  const ordered = [...tiers].reverse();
+  return {
+    animation: false,
+    grid: { ...GRID, right: 16 },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: unknown) => `${count(Number(v))} customers` },
+    xAxis: { type: 'value', axisLabel: { formatter: (v: number) => compact(v) }, splitLine: { lineStyle: { color: colors.line, type: [2, 4] } } },
+    yAxis: { type: 'category', data: ordered.map((t) => t.label), axisLabel: { formatter: shorten, color: colors.strong } },
+    series: [{ name: 'Customers', type: 'bar', data: ordered.map((t) => t.customers), barWidth: 14, itemStyle: { color: colors.accent, decal: NO_DECAL } }],
+  };
+}

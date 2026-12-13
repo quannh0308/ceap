@@ -4,6 +4,7 @@ import { useAppConfig } from '../api/context';
 import { useSession } from '../auth/session';
 import { canApproveRuns, readClaims } from '../lib/access';
 import { listInstalledTemplates } from '../lib/apps';
+import { pickTemplates } from '../lib/tiers';
 import type { Draft } from '../lib/draft';
 import { count, percent } from '../lib/format';
 import { describeAction, describeBudget, readActionKinds } from '../lib/goal';
@@ -14,6 +15,7 @@ import { Funnel } from '../ui/Charts';
 import { Chip, StatusChip } from '../ui/Chip';
 import { Banner, Card, EmptyState, ErrorState, Skeleton } from '../ui/Surfaces';
 import { ConnectActions } from './ConnectActions';
+import { useInsights } from './DatasetStory';
 import { StartRealRun } from './ProgramRuns';
 
 export const GOAL_EXAMPLES = ['Every product should have a description', 'Every delivered order should get a review', 'Every payment should be checked for fraud'];
@@ -46,15 +48,16 @@ export function ChooseData({ draft, update }: { draft: Draft; update: Update }) 
 
 function Templates({ draft, update }: { draft: Draft; update: Update }) {
   const apps = useApps();
-  const templates = listInstalledTemplates(apps.data?.items ?? []);
+  const insights = useInsights(draft.datasetId ?? '', Boolean(draft.datasetId));
+  const templates = pickTemplates(listInstalledTemplates(apps.data?.items ?? []), insights.data?.valueTiers);
   if (templates.length === 0) return <p className="muted">Apps can add ready-made programs. <Link to="/apps">Find them in Apps.</Link></p>;
   return (
     <ul className="card-grid" aria-label="Ready-made programs">
       {templates.map((t) => (
-        <li key={t}>
-          <button type="button" className="choice-card" aria-pressed={draft.template === t} onClick={() => update({ template: draft.template === t ? undefined : t })}>
-            <h3>{readableName(t)}</h3>
-            <p className="muted">A ready-made program from an installed app.</p>
+        <li key={t.name}>
+          <button type="button" className="choice-card" aria-pressed={draft.template === t.name} onClick={() => update({ template: draft.template === t.name ? undefined : t.name })}>
+            <h3>{t.title}</h3>
+            <p className="muted">{t.note}</p>
           </button>
         </li>
       ))}
