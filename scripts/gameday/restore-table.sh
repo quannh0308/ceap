@@ -16,5 +16,5 @@ note "restoring $SOURCE into $TARGET"
 until [ "$(aws dynamodb describe-table --table-name "$TARGET" --query Table.TableStatus --output text 2>/dev/null)" = ACTIVE ]; do sleep 15; done
 note "restored in $(($(date +%s) - started)) s"
 for table in "$SOURCE" "$TARGET"; do
-  note "$table items: $(aws dynamodb scan --table-name "$table" --select COUNT --query Count --output text)"
+  note "$table items: $(aws dynamodb scan --table-name "$table" --select COUNT --query Count --output text | awk '{n += $1} END {print n}')"
 done

@@ -16,13 +16,13 @@ it (milestone 26, plus milestones 19-21 in doc 09).
 
 | What | Target | Today |
 |---|---|---|
-| API availability | 99.9% monthly for reads and writes | not measured; no SLO alarms yet |
-| API latency | p95 under 300 ms for reads | not measured |
-| Run size | 10 million rows and 1 million gaps per run | 1,067,371 rows and 2,451 gaps measured (catalog-fill-full, 2026-12-10) |
+| API availability | 99.9% monthly for reads and writes | 99.92% in a 10-minute k6 test at 50 requests per second (25 of 30,001 failed, all Lambda throttles, 2026-12-13); SLO alarms on the stage topic since milestone 26 |
+| API latency | p95 under 300 ms for reads | p95 131 ms, p99 157 ms, median 87 ms over 5 read routes (k6, 2026-12-13) |
+| Run size | 10 million rows and 1 million gaps per run | 10,000,000 rows and 1,000,000 gaps measured: READY in 24 min, dry run 4 min, live run 3 min (load test, 2026-12-13) |
 | Actions per run | 100,000 per action kind | about 1,000 measured; one executor call per kind caps it lower (section 2) |
 | Programs per stage | 100 active, each with a daily run | 5 on dev |
 | Data loss | none for confirmed data (RPO 0 in one Region) | DynamoDB point-in-time recovery on; artifacts bucket versioned |
-| Recovery in one Region | under 1 hour (RTO) for any single-service fault | not tested |
+| Recovery in one Region | under 1 hour (RTO) for any single-service fault | state table restored to a point in time in 274 s (game day, 2026-12-13) |
 
 Targets are design goals for a single-tenant stage. Numbers marked
 "measured" come from the dev stage; everything else is a goal to prove.
@@ -40,7 +40,7 @@ Ordered by which limit a growing customer hits first.
 | Glue workers | 2 G.1X workers (`GLUE_WORKERS`) | a 10 million row run takes longer | workers from the dataset size, with a cap per stage |
 | Connector runs, off the API path since milestone 20 | a 10-minute app call on the worker Lambda, 2 reserved slots; the 1,067,371-row file reached READY 6 min 17 s after the run started on dev (10 s to fetch and upload) | a source that takes longer than 10 minutes to fetch, or more than 2 runs at once wait in the queue | a connector that uploads in parts, or a Step Functions run per connector run |
 | Athena | concurrent query quota per account | many readouts at once wait | readouts cached per window; 503 with Retry-After already in the API |
-| Lambda concurrency | account quota, shared by all functions | one busy function can starve others | reserved concurrency for the API and the worker |
+| Lambda concurrency | account quota, shared by all functions; a new account starts at 10, and the k6 test hit it (24 throttles at 50 requests per second) | one busy function can starve others | ask for a quota of 1,000 before real traffic; then reserved concurrency for the API and the worker |
 
 ## 3. How CEAP behaves under high load
 
@@ -96,3 +96,58 @@ Milestone 26, "Proven under load" (`.kiro/specs/26-proven-under-load/`):
 - SLO alarms for availability and latency, and a dashboard (milestone 21);
 - game days: Bedrock denied, an app down, Athena slowed, a DynamoDB
   restore to a point in time, each with the expected behaviour above.
+
+## 7. Measured results, 2026-12-13 (dev stage)
+
+### API load test
+
+`loadtest/run-api.sh` (k6) sent 50 GET requests per second for 10
+minutes over `/health`, `/datasets`, `/programs`, `/apps` and
+`/programs/{id}`.
+
+| Measure | Result | Target |
+|---|---|---|
+| Requests | 30,001 | |
+| Succeeded | 29,976 (99.92%) | 99.9% |
+| Latency of successful reads | median 87 ms, p95 131 ms, p99 157 ms, max 830 ms | p95 under 300 ms |
+| Failures | 25 answered 5xx; the API Lambda had 24 throttles at its peak of 10 concurrent calls | |
+
+**Gap:** the account's Lambda concurrency quota is 10, the default for a
+new account. At 50 requests per second the API reaches it, and API Gateway
+answers 503 for the throttled calls. Before real traffic, raise the
+account quota (Service Quotas, "Concurrent executions") and then reserve
+concurrency for the API.
+
+### Run of 10 million rows
+
+`make load-run STAGE=dev` makes a synthetic catalog of 10,000,000 rows and
+1,000,000 gaps, uploads it, confirms its schema and times a dry run and a
+live run with Auto-fill. The run passed in 31 minutes
+(`TestLoadRunOfALargeCatalog`, 1,874 s).
+
+| Step | Time | Detail |
+|---|---|---|
+| Upload to READY | 23 min 49 s | ingest Glue job 1,016 s on 2 G.1X workers, profile 192 s |
+| Dry run | 4 min 2 s | 1,000,000 gaps on 1,000,000 subjects, 100,000 eligible; gaps job 143 s on 5 workers (sized from the row count); preview cost estimate $0.09 |
+| Live run | 3 min 0 s | 1,000,000 gaps, 9,913 held out, 90,087 with no action; gaps job 70 s on 5 workers |
+
+**Gaps:**
+- The ingest job does not size its workers yet: it ran on 2 workers and
+  is 70% of the time to READY. Sizing ingest from the file size is the
+  next fix.
+- The synthetic catalog gives every stock code its own description, so
+  the masked check blocked Auto-fill (accuracy 0 on 1,000 masked rows)
+  and the live run executed no actions. The batch executor is proven by
+  its property tests and the smaller runs, not by this run.
+
+### Game days
+
+Each script is `scripts/gameday/<name>.sh dev start|undo`. Every change
+was undone and checked after the probe.
+
+| Game day | Expected (section 4) | What happened | Gap |
+|---|---|---|---|
+| Deny Bedrock (`deny-bedrock.sh`) | features that need the LLM wait; CEAP stays up | `POST /programs/draft` with a goal answered 503 `llm_unavailable` in 4.5 s; after undo the same call returned a draft in 5.9 s | the executor calls no Bedrock model yet, so grounded Enrich (milestone 22) was not tested; the schema proposal fallback to `NEEDS_INPUT` was not probed |
+| An app returns 500 (`app-500.sh`) | retries with backoff, then the dead-letter queue and an attention item | the stage test webhook answered 500 to every call while on, and 401 (signature check) after undo | the first try had no effect, because the API Lambda on dev was older than the switch; a deploy fixed it. The route and hold retries were not run against the 500, because one route smoke takes about 32 minutes |
+| Slow Athena (`slow-athena.sh`) | readout answers 503 with Retry-After | 30 heavy queries over the 1,067,371-row `ds_online_retail_full`, then 40 over the 10,000,000-row load table, all finished; the readout of `catalog-fill-full` stayed at 6.8-9.8 s and never answered 503 | the script cannot fill Athena's queue at this size, so the 503 path is proven by unit tests only. Every readout takes about 7 s, far above the 300 ms read target; readouts need a cache |
+| Restore the state table (`restore-table.sh`) | point-in-time recovery restores lost state | `ceap-dev-state` restored into `ceap-dev-state-gameday` in 274 s; 2,783 items in the source, 2,780 in the copy (the restore point was the latest restorable time, a few minutes earlier); undo deleted the copy | none; the item count needs a paginated scan, fixed in the script |

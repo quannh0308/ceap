@@ -225,6 +225,12 @@ approval token that you create in the GUI under **Settings > Agent access**.
   whose X-Ray trace includes the API call that started it.
 - **Installs:** installing a Lambda app runs the state machine
   `ceap-<stage>-install` (a few state transitions, under one cent).
+- **A run of 10 million rows:** the load test on dev (2026-12-13) used
+  about 3,900 Glue DPU-seconds: ingest 2,032, profile 385, checks 391,
+  dry run 716, live run 351. At $0.44 per DPU-hour in us-east-1 that is
+  about $0.47. Athena scanned 29 MB per run, under one cent. The
+  dry run's own estimate was $0.09 and the live run's $0.04, because the
+  estimate counts only the run, not the upload.
 - **Guard:** the stage's `monthlyBudgetUsd` creates an AWS Budgets alarm that
   emails `alarmEmail`.
 
