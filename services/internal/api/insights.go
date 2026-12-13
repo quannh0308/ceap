@@ -138,21 +138,16 @@ func (s *Server) buildStory(ctx context.Context, d dataset.Dataset, failing []ch
 		source = "rules"
 	}
 	var cols []dataset.ColumnProfile
-	if source == "rules" && s.deps.Profiles != nil {
+	if s.deps.Profiles != nil {
 		read, err := s.deps.Profiles.ReadProfile(ctx, d.ID, d.Version)
 		if err != nil {
 			return gen.DataStory{}, err
 		}
 		cols = read
 	}
-	var fillable []string
-	for i := range failing {
-		if check.FitFinding(failing[i], c).Template != "" {
-			fillable = append(fillable, failing[i].Column)
-		}
-	}
+	uses := check.ChooseUses(failing, c, dataset.ListColumnNames(cols, d.Schema))
 	return gen.DataStory{
-		About: dataset.DescribeDataset(d, cols), GoodFor: dataset.DescribeUses(d, fillable),
+		About: dataset.DescribeDataset(d, cols), GoodFor: dataset.DescribeUses(d, uses),
 		Needs: append([]string{}, check.BuildNeeds(failing, c)...), Source: source,
 	}, nil
 }

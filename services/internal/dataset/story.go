@@ -2,9 +2,12 @@ package dataset
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/quannh0308/ceap/services/internal/check"
 )
 
 var placeWords = map[string]string{"country": "countries", "city": "cities", "region": "regions", "state": "states", "store": "stores"}
@@ -36,19 +39,23 @@ func DescribeDataset(d Dataset, cols []ColumnProfile) []string {
 	return []string{first, second + "."}
 }
 
-func DescribeUses(d Dataset, fillable []string) []string {
-	if len(d.Schema.GoodFor) > 0 {
-		return slices.Clone(d.Schema.GoodFor)
-	}
-	var out []string
-	for _, col := range fillable {
-		out = append(out, "Filling in missing "+readable(col)+"s")
-	}
-	if len(d.Schema.PIIColumns) > 0 {
-		out = append(out, "Asking the people in it about their records, where a person is known")
+func DescribeUses(d Dataset, uses []check.Use) []string {
+	if len(uses) > 0 {
+		return check.MatchUses(d.Schema.GoodFor, uses)
 	}
 	if d.Schema.TimeColumn != "" {
-		out = append(out, "Seeing how the numbers change from day to day")
+		return []string{"See how the numbers change from day to day. No ready template fits this data yet, so set your own goal."}
+	}
+	return []string{"No ready template fits this data yet, so set your own goal."}
+}
+
+func ListColumnNames(cols []ColumnProfile, s Schema) []string {
+	if len(cols) == 0 {
+		return slices.Sorted(maps.Keys(s.Meanings))
+	}
+	out := make([]string, len(cols))
+	for i := range cols {
+		out[i] = cols[i].Name
 	}
 	return out
 }

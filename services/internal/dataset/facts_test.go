@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
 	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/llm"
 )
@@ -26,7 +27,7 @@ func TestBuildFactsKeepsCountsAndHidesPersonalValues(t *testing.T) {
 		{Name: "customer_id", Type: "string", DistinctCount: 30, TopValues: []TopValue{{Value: "12346"}}},
 	}
 	findings := []check.Finding{{Kind: "not_empty", Column: "description", Failing: 4382}, {Kind: "fresh", Column: "x"}}
-	f := BuildFacts(Dataset{RowCount: 1067371}, cols, []string{"customer_id"}, findings, []string{"catalog-fill: fill"})
+	f := BuildFacts(Dataset{RowCount: 1067371}, cols, []string{"customer_id"}, findings, []string{"catalog-fill: fill"}, []check.Use{{Template: "catalog-fill", Text: "Fill the 4,382 missing descriptions (catalog-fill)."}})
 	if f.Rows != "1,067,371" || f.From != "Dec 2009" || f.To != "Dec 2011" || len(f.Findings) != 1 || f.Findings[0].Rows != "4,382" {
 		t.Fatalf("facts %+v", f)
 	}
@@ -122,7 +123,7 @@ func TestBuildFactsGivesFindingExamplesWithoutPersonalData(t *testing.T) {
 	findings := []check.Finding{{Kind: "pattern", Column: "invoice", Failing: 19494,
 		Examples: []map[string]string{{"invoice": "C489449", "stock_code": "22087"}, {"invoice": "C489449"}, {"invoice": "C489459"}}},
 		{Kind: "not_empty", Column: "customer_id", Failing: 3, Examples: []map[string]string{{"customer_id": "(personal data)"}}}}
-	f := BuildFacts(Dataset{RowCount: 10}, nil, []string{"customer_id"}, findings, nil)
+	f := BuildFacts(Dataset{RowCount: 10}, nil, []string{"customer_id"}, findings, nil, nil)
 	got := strings.Join(f.Findings[0].Examples, ",")
 	if got != "C489449,C489459" || f.Findings[1].Examples != nil {
 		t.Fatalf("examples %q", got)
@@ -148,5 +149,30 @@ func TestProposeSchemaDropsStoredProposalsThatOnlyRestateAColumn(t *testing.T) {
 	}
 	if len(store.list) != 3 || store.list[2].ID != "old" || store.list[2].Status != check.StatusDropped {
 		t.Fatalf("stored %+v", store.list)
+	}
+}
+
+type fixedFindings []check.Finding
+
+func (f fixedFindings) ListFindings(context.Context, string, int) ([]check.Finding, error) {
+	return f, nil
+}
+
+func TestRefreshStoryKeepsOnlyTheUsesThatFitTheData(t *testing.T) {
+	rig := newProposeRig(20)
+	rig.repo.versions[2] = Dataset{ID: "online_retail", Version: 2, Status: StatusReady,
+		Schema: Schema{Status: SchemaConfirmed, EntityKey: []string{"stock_code"}, RowNoun: "product line"}}
+	rig.deps.Findings = fixedFindings{{Kind: "not_empty", Column: "description", Failing: 3000, Share: 1}}
+	rig.labeler.labels.Story = llm.Story{About: []string{"Each row is one product line."},
+		GoodFor: []string{"fraud-check: Hold risky payments.", "Fill in the 3,000 blank descriptions (catalog-fill)."}}
+	got, err := RefreshStory(context.Background(), rig.deps, "online_retail", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([]string{"Fill in the 3,000 blank descriptions (catalog-fill)."}, got.GoodFor); diff != "" {
+		t.Fatal(diff)
+	}
+	if !strings.Contains(rig.labeler.prompts[0].User, `"uses":["Fill the 3,000 missing descriptions from other product lines of the same stock code (catalog-fill)."]`) {
+		t.Fatalf("prompt %s", rig.labeler.prompts[0].User)
 	}
 }

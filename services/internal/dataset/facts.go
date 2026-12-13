@@ -32,6 +32,7 @@ type Facts struct {
 	TopValues    []FactValues  `json:"topValues,omitempty"`
 	Findings     []FactFinding `json:"findings,omitempty"`
 	Apps         []string      `json:"apps,omitempty"`
+	Uses         []string      `json:"uses"`
 	ActionKinds  []string      `json:"actionKinds"`
 }
 
@@ -52,9 +53,12 @@ type FactFinding struct {
 	Examples []string `json:"examples,omitempty"`
 }
 
-func BuildFacts(v Dataset, cols []ColumnProfile, pii []string, findings []check.Finding, apps []string) Facts {
+func BuildFacts(v Dataset, cols []ColumnProfile, pii []string, findings []check.Finding, apps []string, uses []check.Use) Facts {
 	f := Facts{Rows: formatThousands(v.RowCount), Columns: len(cols), Key: slices.Clone(v.Schema.EntityKey),
-		PersonalData: slices.Clone(pii), Apps: slices.Clone(apps), ActionKinds: actionKinds}
+		PersonalData: slices.Clone(pii), Apps: slices.Clone(apps), ActionKinds: actionKinds, Uses: []string{}}
+	for _, u := range uses {
+		f.Uses = append(f.Uses, u.Text)
+	}
 	if t := findTimeColumn(v, cols); t != nil && t.Min != nil && t.Max != nil {
 		f.From, _ = parseMonth(*t.Min)
 		f.To, _ = parseMonth(*t.Max)

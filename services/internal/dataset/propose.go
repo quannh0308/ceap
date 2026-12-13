@@ -100,7 +100,8 @@ func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []Co
 	}
 	in := BuildPromptInput(cols, sample, pii)
 	findings := d.readFindings(ctx, v)
-	facts, err := json.Marshal(BuildFacts(v, cols, pii, findings, d.Apps))
+	uses := chooseUses(v, cols, pii, rules.SuggestedKey, findings)
+	facts, err := json.Marshal(BuildFacts(v, cols, pii, findings, d.Apps, uses))
 	if err != nil {
 		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", v.ID, v.Version, err)
 	}
@@ -112,8 +113,18 @@ func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []Co
 		return schema, nil
 	}
 	GroundStory(&schema, string(facts))
+	schema.GoodFor = check.MatchUses(schema.GoodFor, uses)
 	d.saveProposedChecks(ctx, v, cols, findings, labels.Checks)
 	return schema, nil
+}
+
+func chooseUses(v Dataset, cols []ColumnProfile, pii, key []string, findings []check.Finding) []check.Use {
+	failing := check.SelectFailing(findings)
+	if len(v.Schema.EntityKey) > 0 {
+		key = v.Schema.EntityKey
+	}
+	c := check.Context{RowNoun: v.Schema.RowNoun, PIIColumns: pii, KeyColumns: key, Cancellation: check.FindCancellations(failing)}
+	return check.ChooseUses(failing, c, ListColumnNames(cols, v.Schema))
 }
 
 func askLabeler(ctx context.Context, d ProposeDeps, in llm.PromptInput) (labels llm.SchemaLabels, reason string) {

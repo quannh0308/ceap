@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -236,9 +237,16 @@ func describeNeed(f Finding, c Context) string {
 		return ""
 	}
 	if fit := FitFinding(f, c); fit.Kind == "expected" {
-		return fmt.Sprintf("%s %s are expected: %s", formatCount(f.Failing), noun, fit.Reason)
+		return fmt.Sprintf("%s %s look odd but are expected, because %s", formatCount(f.Failing), noun, lowerFirst(fit.Reason))
 	}
 	return DescribeFinding(f, c)
+}
+
+func lowerFirst(text string) string {
+	if len(text) < 2 || unicode.IsUpper(rune(text[1])) {
+		return text
+	}
+	return strings.ToLower(text[:1]) + text[1:]
 }
 
 func withArticle(name string) string {

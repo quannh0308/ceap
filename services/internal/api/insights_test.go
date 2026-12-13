@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/quannh0308/ceap/services/internal/check"
@@ -142,6 +143,10 @@ func TestGetDatasetInsightsTellsTheStoryWithCountsFromTheFindings(t *testing.T) 
 	needs := story["needs"].([]any)
 	if story["source"] != "llm" || story["about"].([]any)[0] != d.Schema.About[0] || needs[0] != "4,382 product lines have no description." {
 		t.Fatalf("story %v", story)
+	}
+	goodFor := story["goodFor"].([]any)
+	if len(goodFor) != 2 || !strings.HasPrefix(goodFor[0].(string), "Fill the 4,382 missing descriptions") || !strings.HasSuffix(goodFor[1].(string), "(data-fix).") {
+		t.Fatalf("goodFor %v", goodFor)
 	}
 	first := body["findings"].([]any)[1].(map[string]any)
 	fit := first["fit"].(map[string]any)

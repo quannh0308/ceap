@@ -1,9 +1,12 @@
 package dataset
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+
+	"github.com/quannh0308/ceap/services/internal/check"
 )
 
 func storyProfile() []ColumnProfile {
@@ -48,13 +51,29 @@ func TestDescribeSpan(t *testing.T) {
 }
 
 func TestDescribeUses(t *testing.T) {
-	d := Dataset{Schema: Schema{TimeColumn: "day", PIIColumns: []string{"email"}}}
-	want := []string{"Filling in missing descriptions", "Asking the people in it about their records, where a person is known", "Seeing how the numbers change from day to day"}
-	if diff := cmp.Diff(want, DescribeUses(d, []string{"description"})); diff != "" {
+	uses := []check.Use{{Template: "catalog-fill", Text: "Fill the 3 missing descriptions (catalog-fill)."}}
+	d := Dataset{Schema: Schema{TimeColumn: "day", GoodFor: []string{"fraud-check: hold payments"}}}
+	if diff := cmp.Diff([]string{uses[0].Text}, DescribeUses(d, uses)); diff != "" {
 		t.Fatal(diff)
 	}
-	d.Schema.GoodFor = []string{"Filling product descriptions"}
-	if got := DescribeUses(d, nil); len(got) != 1 {
+	d.Schema.GoodFor = []string{"Fill the 3 blank descriptions from sibling rows (catalog-fill)."}
+	if got := DescribeUses(d, uses); got[0] != d.Schema.GoodFor[0] {
 		t.Fatalf("got %v", got)
+	}
+	if got := DescribeUses(d, nil); len(got) != 1 || !strings.Contains(got[0], "day to day") {
+		t.Fatalf("got %v", got)
+	}
+	if got := DescribeUses(Dataset{}, nil); len(got) != 1 || strings.Contains(got[0], "day to day") {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestListColumnNamesFallsBackToTheMeanings(t *testing.T) {
+	s := Schema{Meanings: map[string]string{"b": "", "a": ""}}
+	if diff := cmp.Diff([]string{"a", "b"}, ListColumnNames(nil, s)); diff != "" {
+		t.Fatal(diff)
+	}
+	if diff := cmp.Diff([]string{"x"}, ListColumnNames([]ColumnProfile{{Name: "x"}}, s)); diff != "" {
+		t.Fatal(diff)
 	}
 }
