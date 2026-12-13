@@ -3,7 +3,10 @@
 **Status:** draft for review, 2026-12-11. Milestone 19 is built
 (2026-12-13): every app call carries an idempotency key, the first-party
 apps keep keys in their own keys table, and `slack-ask` has a rate limit of
-1 message per second. Milestones 20-25 are specified. Read doc 02,
+1 message per second. Milestone 20 is built (2026-12-13): connector runs
+go through the SQS queue `ceap-<stage>-work` and a worker Lambda with a
+10-minute app call, a dead-letter queue and an alarm. Milestones 21-25 are
+specified. Read doc 02,
 high-level design, and doc 08, App Store, first.
 
 **Summary:** Seven milestones (19-25) after the GUI redesign. Milestones

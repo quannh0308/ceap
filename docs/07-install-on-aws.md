@@ -169,6 +169,15 @@ The full run takes longer than Go's default 10-minute test timeout, so
 To run one scenario, set `SCENARIO` to `ask`, `readout`, `mcp`, `train`,
 `fix` or `route`.
 
+To pull the full UCI Online Retail II file (1,067,371 rows) through
+`csv-url-connector` and the work queue, run the connector scenario with the
+gzip copy on the repository's `datasets` branch:
+
+```bash
+CEAP_SMOKE_FULL_CSV_URL=https://raw.githubusercontent.com/quannh0308/ceap/datasets/online_retail_full.csv.gz \
+CEAP_SMOKE_FULL_ROWS=1067371 make smoke STAGE=dev SCENARIO=connectorfull
+```
+
 ## 6. Connect an AI agent (optional)
 
 `ANY /mcp` on your stage's API is an MCP server. To use it from a local agent,
@@ -222,4 +231,6 @@ hand afterwards.
 | A dry run fails with `No module named 'yaml'` | a build before 2026-12-10 does not install PyYAML in the Glue jobs | deploy the current code |
 | A live run fails with "has no fix action" | a build before 2026-12-10 runs the fix kind for every program | deploy the current code |
 | `make` says the stage is invalid | the stage name breaks the rule in section 3 | use 2-8 lowercase letters or digits |
+| A connector run stays `queued` | the worker Lambda `ceap-<stage>-worker` is not reading `ceap-<stage>-work`, or both reserved slots are busy | check the worker log group; a run older than 3 x 15 minutes ends `failed` `gave_up_after_retries` |
+| The `ceap-<stage>-work-gave-up` alarm email never arrives | the SNS subscription was not confirmed | confirm the email SNS sent to `alarmEmail` |
 | The budget alarm email never arrives | the subscription was not confirmed | confirm the email AWS Budgets sent to `alarmEmail` |

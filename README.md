@@ -6,8 +6,8 @@ action that works: fill it, fetch it, fix it, hold it, route it, or ask the
 right person. Every use case is one YAML program on one shared flow, and every
 program is measured against a holdout.
 
-> **Status:** milestones 1-19 are built, tested and running on a dev stage
-> in AWS. Milestones 20-26 are specified: see
+> **Status:** milestones 1-20 are built, tested and running on a dev stage
+> in AWS. Milestones 21-26 are specified: see
 > [reliability, AI actions and model serving](docs/09-reliability-and-ai.md)
 > and [scale and availability](docs/10-scale-and-availability.md). Try the
 > GUI without AWS with `make web-demo`, and read the

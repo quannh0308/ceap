@@ -114,6 +114,22 @@ once, signed the same way:
 The app can only write through that presigned POST, so the file always goes
 through the normal ingest, profiling and schema checks. A failed run marks
 its version `FAILED` with the reason; the last `READY` version stays in use.
+
+**Long runs go through a queue (milestone 20).** The core never calls a
+connector from the API Lambda. `POST /apps/{id}/connectors/{datasetId}/runs`
+writes a connector run in `queued`, puts a work item on the SQS queue
+`ceap-<stage>-work` and answers 202 with the run id. The schedule also puts
+a work item on that queue. The worker Lambda `ceap-<stage>-worker` claims
+the run (`running`), calls the app with up to 10 minutes and the
+idempotency key `ceap:<runId>:1`, and ends the run `uploaded` or `failed`.
+Connector apps get a 10-minute Lambda timeout; other apps keep 25 seconds.
+Read a run with `GET /connector-runs/{id}`; the dataset page shows a queued
+or running run and refreshes until it ends. A second delivery of the same
+message cannot claim the run again, so it never creates a second version.
+After 3 failed deliveries the message moves to a dead-letter queue, a small
+Lambda marks the run `failed` with reason `gave_up_after_retries`, and an
+alarm emails the stage's alarm address. `csv-url-connector` unpacks a
+source whose path ends in `.gz`.
 Every URL in a connector's config must be `https` and its host must be in the
 app's network permissions.
 
