@@ -22,8 +22,8 @@ func seedChallenger(ctx context.Context, t *testing.T, reg *candidate.Registry, 
 	at := time.Now().UTC().Format(time.RFC3339)
 	champ := candidate.Candidate{Program: programID, Kind: candidate.KindFillMethod, ID: "auto_fill:lookup_same_key", Status: candidate.StatusChampion, ScoredAt: at}
 	trial := candidate.Candidate{Program: programID, Kind: candidate.KindFillMethod, ID: "ask:", Status: candidate.StatusOfflinePassed, ScoredAt: at}
-	for _, c := range []candidate.Candidate{champ, trial} {
-		if err := reg.PutCandidate(ctx, c); err != nil {
+	for _, c := range []*candidate.Candidate{&champ, &trial} {
+		if err := reg.PutCandidate(ctx, *c); err != nil {
 			t.Fatal(err)
 		}
 	}
