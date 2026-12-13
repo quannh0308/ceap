@@ -133,6 +133,60 @@ func (e AppSummaryRuntime) Valid() bool {
 	}
 }
 
+// Defines values for CandidateKind.
+const (
+	CandidateKindFillMethod CandidateKind = "fill_method"
+	CandidateKindModel      CandidateKind = "model"
+	CandidateKindPrompt     CandidateKind = "prompt"
+)
+
+// Valid indicates whether the value is a known member of the CandidateKind enum.
+func (e CandidateKind) Valid() bool {
+	switch e {
+	case CandidateKindFillMethod:
+		return true
+	case CandidateKindModel:
+		return true
+	case CandidateKindPrompt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CandidateStatus.
+const (
+	CandidateStatusChampion      CandidateStatus = "champion"
+	CandidateStatusLive          CandidateStatus = "live"
+	CandidateStatusOfflineFailed CandidateStatus = "offline_failed"
+	CandidateStatusOfflinePassed CandidateStatus = "offline_passed"
+	CandidateStatusRejected      CandidateStatus = "rejected"
+	CandidateStatusRetired       CandidateStatus = "retired"
+	CandidateStatusScored        CandidateStatus = "scored"
+)
+
+// Valid indicates whether the value is a known member of the CandidateStatus enum.
+func (e CandidateStatus) Valid() bool {
+	switch e {
+	case CandidateStatusChampion:
+		return true
+	case CandidateStatusLive:
+		return true
+	case CandidateStatusOfflineFailed:
+		return true
+	case CandidateStatusOfflinePassed:
+		return true
+	case CandidateStatusRejected:
+		return true
+	case CandidateStatusRetired:
+		return true
+	case CandidateStatusScored:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckDecisionDecision.
 const (
 	Allow CheckDecisionDecision = "allow"
@@ -576,16 +630,16 @@ func (e RouteConfigRequestMode) Valid() bool {
 
 // Defines values for RunMode.
 const (
-	DryRun RunMode = "dry_run"
-	Live   RunMode = "live"
+	RunModeDryRun RunMode = "dry_run"
+	RunModeLive   RunMode = "live"
 )
 
 // Valid indicates whether the value is a known member of the RunMode enum.
 func (e RunMode) Valid() bool {
 	switch e {
-	case DryRun:
+	case RunModeDryRun:
 		return true
-	case Live:
+	case RunModeLive:
 		return true
 	default:
 		return false
@@ -1002,6 +1056,40 @@ type BudgetUse struct {
 	Proposed   int     `json:"proposed"`
 }
 
+// Candidate defines model for Candidate.
+type Candidate struct {
+	EvalSet   string          `json:"evalSet"`
+	Id        string          `json:"id"`
+	Kind      CandidateKind   `json:"kind"`
+	LiveArm   *string         `json:"liveArm,omitempty"`
+	Program   string          `json:"program"`
+	Reason    string          `json:"reason"`
+	Scorecard Scorecard       `json:"scorecard"`
+	ScoredAt  string          `json:"scoredAt"`
+	Status    CandidateStatus `json:"status"`
+}
+
+// CandidateKind defines model for Candidate.Kind.
+type CandidateKind string
+
+// CandidateStatus defines model for Candidate.Status.
+type CandidateStatus string
+
+// CandidateBoard defines model for CandidateBoard.
+type CandidateBoard struct {
+	Candidates []Candidate       `json:"candidates"`
+	Champions  map[string]string `json:"champions"`
+	Program    string            `json:"program"`
+	Sets       []EvalSet         `json:"sets"`
+}
+
+// CandidateExplanation defines model for CandidateExplanation.
+type CandidateExplanation struct {
+	Candidate   Candidate  `json:"candidate"`
+	Champion    *Candidate `json:"champion,omitempty"`
+	Explanation string     `json:"explanation"`
+}
+
 // CheckDecision defines model for CheckDecision.
 type CheckDecision struct {
 	ActionId     *string               `json:"actionId,omitempty"`
@@ -1308,6 +1396,14 @@ type Error struct {
 	Code    string `json:"code"`
 	Details []any  `json:"details"`
 	Message string `json:"message"`
+}
+
+// EvalSet defines model for EvalSet.
+type EvalSet struct {
+	FrozenAt string `json:"frozenAt"`
+	Id       string `json:"id"`
+	Rows     int    `json:"rows"`
+	Truth    string `json:"truth"`
 }
 
 // ExecutorConfig defines model for ExecutorConfig.
@@ -1943,6 +2039,19 @@ type SchemaConfirmation struct {
 // SchemaStatus defines model for SchemaStatus.
 type SchemaStatus string
 
+// Scorecard defines model for Scorecard.
+type Scorecard struct {
+	Auc           *float64  `json:"auc,omitempty"`
+	Ci95          []float64 `json:"ci95"`
+	CostPerAction float64   `json:"costPerAction"`
+	Coverage      float64   `json:"coverage"`
+	Failed        int       `json:"failed"`
+	Metric        string    `json:"metric"`
+	P95Ms         *float64  `json:"p95Ms,omitempty"`
+	Rows          int       `json:"rows"`
+	Value         float64   `json:"value"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -2043,6 +2152,12 @@ type GetDatasetParamsInclude string
 // GetProgramParams defines parameters for GetProgram.
 type GetProgramParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
+}
+
+// ExplainCandidateParams defines parameters for ExplainCandidate.
+type ExplainCandidateParams struct {
+	// Candidate The candidate id, for example auto_fill:lookup_same_key
+	Candidate string `form:"candidate" json:"candidate"`
 }
 
 // GetProgramReadoutParams defines parameters for GetProgramReadout.
@@ -2422,6 +2537,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /programs/{id}/apps/{appId} (the `EnableProgramApp` operationId).
 	EnableProgramApp(ctx context.Context, id string, appId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExplainCandidate Explain one candidate of a program in plain words, with its scorecard and how it compares with the champion
+	//
+	// Corresponds with GET /programs/{id}/candidate (the `ExplainCandidate` operationId).
+	ExplainCandidate(ctx context.Context, id string, params *ExplainCandidateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListProgramCandidates List a program's candidates (models, prompts, fill methods) with their scorecards, the champion per kind and the frozen evaluation sets
+	//
+	// Corresponds with GET /programs/{id}/candidates (the `ListProgramCandidates` operationId).
+	ListProgramCandidates(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostProgramCheckWithBody Score one payment online and hold it when it is risky; served by the scorer Lambda
 	//
@@ -3182,6 +3307,36 @@ func (c *Client) DisableProgramApp(ctx context.Context, id string, appId string,
 // Corresponds with PUT /programs/{id}/apps/{appId} (the `EnableProgramApp` operationId).
 func (c *Client) EnableProgramApp(ctx context.Context, id string, appId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEnableProgramAppRequest(c.Server, id, appId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExplainCandidate Explain one candidate of a program in plain words, with its scorecard and how it compares with the champion
+//
+// Corresponds with GET /programs/{id}/candidate (the `ExplainCandidate` operationId).
+func (c *Client) ExplainCandidate(ctx context.Context, id string, params *ExplainCandidateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExplainCandidateRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListProgramCandidates List a program's candidates (models, prompts, fill methods) with their scorecards, the champion per kind and the frozen evaluation sets
+//
+// Corresponds with GET /programs/{id}/candidates (the `ListProgramCandidates` operationId).
+func (c *Client) ListProgramCandidates(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProgramCandidatesRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -4792,6 +4947,97 @@ func NewEnableProgramAppRequest(server string, id string, appId string) (*http.R
 	return req, nil
 }
 
+// NewExplainCandidateRequest constructs an http.Request for the ExplainCandidate method
+func NewExplainCandidateRequest(server string, id string, params *ExplainCandidateParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/candidate"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "candidate", params.Candidate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListProgramCandidatesRequest constructs an http.Request for the ListProgramCandidates method
+func NewListProgramCandidatesRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/candidates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPostProgramCheckRequest calls the generic PostProgramCheck builder with application/json body
 func NewPostProgramCheckRequest(server string, id string, body PostProgramCheckJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -5734,6 +5980,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /programs/{id}/apps/{appId} (the `EnableProgramApp` operationId).
 	EnableProgramAppWithResponse(ctx context.Context, id string, appId string, reqEditors ...RequestEditorFn) (*EnableProgramAppResponse, error)
+
+	// ExplainCandidateWithResponse Explain one candidate of a program in plain words, with its scorecard and how it compares with the champion
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /programs/{id}/candidate (the `ExplainCandidate` operationId).
+	ExplainCandidateWithResponse(ctx context.Context, id string, params *ExplainCandidateParams, reqEditors ...RequestEditorFn) (*ExplainCandidateResponse, error)
+
+	// ListProgramCandidatesWithResponse List a program's candidates (models, prompts, fill methods) with their scorecards, the champion per kind and the frozen evaluation sets
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /programs/{id}/candidates (the `ListProgramCandidates` operationId).
+	ListProgramCandidatesWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ListProgramCandidatesResponse, error)
 
 	// PostProgramCheckWithBodyWithResponse Score one payment online and hold it when it is risky; served by the scorer Lambda
 	//
@@ -7922,6 +8182,130 @@ func (r EnableProgramAppResponse) ContentType() string {
 	return ""
 }
 
+type ExplainCandidateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CandidateExplanation
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ExplainCandidateResponse) GetJSON200() *CandidateExplanation {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ExplainCandidateResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ExplainCandidateResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ExplainCandidateResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ExplainCandidateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExplainCandidateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExplainCandidateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExplainCandidateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListProgramCandidatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CandidateBoard
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProgramCandidatesResponse) GetJSON200() *CandidateBoard {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListProgramCandidatesResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListProgramCandidatesResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListProgramCandidatesResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProgramCandidatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProgramCandidatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProgramCandidatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProgramCandidatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostProgramCheckResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -9211,6 +9595,32 @@ func (c *ClientWithResponses) EnableProgramAppWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseEnableProgramAppResponse(rsp)
+}
+
+// ExplainCandidateWithResponse Explain one candidate of a program in plain words, with its scorecard and how it compares with the champion
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /programs/{id}/candidate (the `ExplainCandidate` operationId).
+func (c *ClientWithResponses) ExplainCandidateWithResponse(ctx context.Context, id string, params *ExplainCandidateParams, reqEditors ...RequestEditorFn) (*ExplainCandidateResponse, error) {
+	rsp, err := c.ExplainCandidate(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExplainCandidateResponse(rsp)
+}
+
+// ListProgramCandidatesWithResponse List a program's candidates (models, prompts, fill methods) with their scorecards, the champion per kind and the frozen evaluation sets
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /programs/{id}/candidates (the `ListProgramCandidates` operationId).
+func (c *ClientWithResponses) ListProgramCandidatesWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ListProgramCandidatesResponse, error) {
+	rsp, err := c.ListProgramCandidates(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProgramCandidatesResponse(rsp)
 }
 
 // PostProgramCheckWithBodyWithResponse Score one payment online and hold it when it is risky; served by the scorer Lambda
@@ -11020,6 +11430,100 @@ func ParseEnableProgramAppResponse(rsp *http.Response) (*EnableProgramAppRespons
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExplainCandidateResponse parses an HTTP response from a ExplainCandidateWithResponse call
+func ParseExplainCandidateResponse(rsp *http.Response) (*ExplainCandidateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExplainCandidateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CandidateExplanation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProgramCandidatesResponse parses an HTTP response from a ListProgramCandidatesWithResponse call
+func ParseListProgramCandidatesResponse(rsp *http.Response) (*ListProgramCandidatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProgramCandidatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CandidateBoard
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound

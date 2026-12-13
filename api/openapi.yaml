@@ -889,6 +889,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /programs/{id}/candidates:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listProgramCandidates
+      summary: List a program's candidates (models, prompts, fill methods) with their scorecards, the champion per kind and the frozen evaluation sets
+      x-mcp-tool: list_candidates
+      x-mcp-access: read
+      responses:
+        "200":
+          description: The candidates, newest scorecard per candidate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateBoard"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /programs/{id}/candidate:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: explainCandidate
+      summary: Explain one candidate of a program in plain words, with its scorecard and how it compares with the champion
+      x-mcp-tool: explain_candidate
+      x-mcp-access: read
+      parameters:
+        - name: candidate
+          in: query
+          required: true
+          description: The candidate id, for example auto_fill:lookup_same_key
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The candidate and its explanation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateExplanation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /programs/{id}/check:
     parameters:
       - name: id
@@ -1619,6 +1676,100 @@ components:
           type: object
           additionalProperties:
             type: string
+    Scorecard:
+      type: object
+      required: [metric, value, ci95, rows, failed, coverage, costPerAction]
+      properties:
+        metric:
+          type: string
+        value:
+          type: number
+          format: double
+        ci95:
+          type: array
+          items:
+            type: number
+            format: double
+        rows:
+          type: integer
+        failed:
+          type: integer
+        coverage:
+          type: number
+          format: double
+        costPerAction:
+          type: number
+          format: double
+        p95Ms:
+          type: number
+          format: double
+        auc:
+          type: number
+          format: double
+    Candidate:
+      type: object
+      required: [program, kind, id, status, reason, evalSet, scoredAt, scorecard]
+      properties:
+        program:
+          type: string
+        kind:
+          type: string
+          enum: [model, prompt, fill_method]
+        id:
+          type: string
+        status:
+          type: string
+          enum: [scored, offline_passed, offline_failed, live, champion, rejected, retired]
+        reason:
+          type: string
+        evalSet:
+          type: string
+        scoredAt:
+          type: string
+        liveArm:
+          type: string
+        scorecard:
+          $ref: "#/components/schemas/Scorecard"
+    EvalSet:
+      type: object
+      required: [id, rows, truth, frozenAt]
+      properties:
+        id:
+          type: string
+        rows:
+          type: integer
+        truth:
+          type: string
+        frozenAt:
+          type: string
+    CandidateBoard:
+      type: object
+      required: [program, candidates, champions, sets]
+      properties:
+        program:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Candidate"
+        champions:
+          type: object
+          additionalProperties:
+            type: string
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvalSet"
+    CandidateExplanation:
+      type: object
+      required: [candidate, explanation]
+      properties:
+        candidate:
+          $ref: "#/components/schemas/Candidate"
+        champion:
+          $ref: "#/components/schemas/Candidate"
+        explanation:
+          type: string
     DatasetInsights:
       type: object
       required: [id, version, summary, story, roles, findings, checksRun]

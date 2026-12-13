@@ -69,6 +69,26 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "explain_candidate",
+		Operation:   "ExplainCandidate",
+		Description: "Explain one candidate of a program in plain words, with its scorecard and how it compares with the champion",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"},"query":{"additionalProperties":false,"properties":{"candidate":{"type":"string"}},"type":"object"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id    string                     `json:"id"`
+				Query gen.ExplainCandidateParams `json:"query"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ExplainCandidate(ctx, gen.ExplainCandidateRequestObject{Id: in.Id, Params: in.Query})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitExplainCandidateResponse)
+		},
+	},
+	{
 		Name:        "explain_dataset",
 		Operation:   "GetDataset",
 		Description: "Read the latest version of a dataset, with its column profiles when include is profile",
@@ -124,6 +144,25 @@ var Tools = []Tool{
 				return describeError(err), nil
 			}
 			return recordResponse(resp.VisitListAppsResponse)
+		},
+	},
+	{
+		Name:        "list_candidates",
+		Operation:   "ListProgramCandidates",
+		Description: "List a program's candidates (models, prompts, fill methods) with their scorecards, the champion per kind and the frozen evaluation sets",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id string `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListProgramCandidates(ctx, gen.ListProgramCandidatesRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListProgramCandidatesResponse)
 		},
 	},
 	{

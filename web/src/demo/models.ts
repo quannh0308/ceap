@@ -3,6 +3,22 @@ import type { components } from '../api/schema';
 
 type Model = components['schemas']['Model'];
 type ModelVersion = components['schemas']['ModelVersion'];
+type CandidateBoard = components['schemas']['CandidateBoard'];
+
+export function buildDemoCandidates(program: string): CandidateBoard {
+  const evalSet = `${program}/2026-12-13/description`;
+  const card = (value: number, ci95: number[], rows: number, costPerAction: number) => ({ metric: 'exact_match', value, ci95, rows, failed: 0, coverage: 1, costPerAction });
+  if (program !== 'catalog-fill') return { program, candidates: [], champions: {}, sets: [] };
+  return {
+    program,
+    champions: { fill_method: 'auto_fill:lookup_same_key' },
+    sets: [{ id: evalSet, rows: 100, truth: 'masked values', frozenAt: '2026-12-13T10:00:00Z' }],
+    candidates: [
+      { program, kind: 'fill_method', id: 'auto_fill:lookup_same_key', status: 'champion', reason: 'first fill method of the program, so it is the champion', evalSet, scoredAt: '2026-12-13T10:00:00Z', scorecard: card(0.85, [0.78, 0.92], 100, 0) },
+      { program, kind: 'fill_method', id: 'enrich:app:rag-enrich/grounded', status: 'offline_failed', reason: "exact_match 0.000 does not beat the champion's lower bound 0.780", evalSet, scoredAt: '2026-12-13T10:00:00Z', scorecard: card(0, [0, 0], 20, 0.00003) },
+    ],
+  };
+}
 
 function buildVersion(version: number, status: ModelVersion['status'], lift: number, trainedAt: string): ModelVersion {
   return { version, status, trainedAt, metrics: { k: 20, valueAtBudget: 14, championValue: 12, lift, precisionAtK: 0.7, auc: 0.74 } };
@@ -24,6 +40,7 @@ export function buildModelHandlers(base: string, models: Record<string, Model> =
   let started = 0;
   const notFound = () => HttpResponse.json({ code: 'model_not_found', message: 'model not found', details: [] }, { status: 404 });
   return [
+    http.get(`${base}/programs/:id/candidates`, ({ params }) => HttpResponse.json(buildDemoCandidates(String(params.id)))),
     http.get(`${base}/models/:name`, ({ params }) => {
       const model = models[String(params.name)];
       return model ? HttpResponse.json(model) : notFound();

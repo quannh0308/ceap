@@ -24,7 +24,7 @@ test('the overview leads with the result sentence, the bars and the latest run f
   const { container } = renderApp('/programs/catalog-fill');
   expect(await screen.findByRole('heading', { name: 'Every stock code should have a correct description' })).toBeInTheDocument();
   expect(screen.getByText('Catalog fill, uses Online retail')).toBeInTheDocument();
-  expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Runs', 'Setup']);
+  expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Runs', 'Setup', 'Candidates']);
   expect(await screen.findByText(/got a correct description 15 points more often than the control group \(6 to 24 points\)/)).toBeInTheDocument();
   expect(screen.getByText('46%')).toBeInTheDocument();
   const latest = await screen.findByRole('region', { name: 'Latest real run' });
@@ -50,7 +50,7 @@ test('a program with no real run says when results come', async () => {
 
 test('the runs tab lists runs and asks before a real run', async () => {
   renderApp('/programs/review-request?tab=runs');
-  expect(await screen.findByRole('tab', { name: 'Model' })).toBeInTheDocument();
+  expect(await screen.findByRole('tab', { name: 'Candidates' })).toBeInTheDocument();
   const table = await screen.findByRole('region', { name: 'Runs table' });
   expect(await within(table).findByText('351 could act, 290 acted on')).toBeInTheDocument();
   expect(within(table).getByRole('link', { name: 'Real run' })).toHaveAttribute('href', '/runs/r-seed-3');
@@ -131,4 +131,11 @@ test('helpers', () => {
   expect(initialValues('route', {})).toEqual({ url: '' });
   expect(initialValues('enrich', {})).toEqual({});
   expect(applyLimits({ program: 'p', dataset: 'd' }, '', { asks_per_owner_per_day: '5' }).arbitration).toEqual({ budget: { asks_per_owner_per_day: 5 } });
+});
+
+test('the candidates tab shows each scorecard in plain words', async () => {
+  renderApp('/programs/catalog-fill?tab=candidates');
+  expect(await screen.findByText('auto_fill:lookup_same_key')).toBeInTheDocument();
+  expect(screen.getByText(/Champion: in use today\. 85% right on 100 test rows \(95% range 78% to 92%\), no model cost\./)).toBeInTheDocument();
+  expect(screen.getByText(/Did not beat the champion on the test set\. 0% right on 20 test rows/)).toBeInTheDocument();
 });

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/quannh0308/ceap/services/internal/candidate"
 	"log"
 	"net/http"
 	"os"
@@ -166,6 +167,7 @@ func main() {
 		ActionDetails: actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
 		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine)},
 		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient),
+		Candidates:    candidate.NewRegistry(db, cfg.TableName),
 		Findings:      store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg),
 		CheckStore: store.NewChecks(db, cfg.TableName),
 		Alarms:     obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"},

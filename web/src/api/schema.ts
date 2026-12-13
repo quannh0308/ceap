@@ -554,6 +554,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/programs/{id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** List a program's candidates (models, prompts, fill methods) with their scorecards, the champion per kind and the frozen evaluation sets */
+        get: operations["listProgramCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/programs/{id}/candidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Explain one candidate of a program in plain words, with its scorecard and how it compares with the champion */
+        get: operations["explainCandidate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/programs/{id}/check": {
         parameters: {
             query?: never;
@@ -963,6 +1001,54 @@ export interface components {
             meanings?: {
                 [key: string]: string;
             };
+        };
+        Scorecard: {
+            metric: string;
+            /** Format: double */
+            value: number;
+            ci95: number[];
+            rows: number;
+            failed: number;
+            /** Format: double */
+            coverage: number;
+            /** Format: double */
+            costPerAction: number;
+            /** Format: double */
+            p95Ms?: number;
+            /** Format: double */
+            auc?: number;
+        };
+        Candidate: {
+            program: string;
+            /** @enum {string} */
+            kind: "model" | "prompt" | "fill_method";
+            id: string;
+            /** @enum {string} */
+            status: "scored" | "offline_passed" | "offline_failed" | "live" | "champion" | "rejected" | "retired";
+            reason: string;
+            evalSet: string;
+            scoredAt: string;
+            liveArm?: string;
+            scorecard: components["schemas"]["Scorecard"];
+        };
+        EvalSet: {
+            id: string;
+            rows: number;
+            truth: string;
+            frozenAt: string;
+        };
+        CandidateBoard: {
+            program: string;
+            candidates: components["schemas"]["Candidate"][];
+            champions: {
+                [key: string]: string;
+            };
+            sets: components["schemas"]["EvalSet"][];
+        };
+        CandidateExplanation: {
+            candidate: components["schemas"]["Candidate"];
+            champion?: components["schemas"]["Candidate"];
+            explanation: string;
         };
         DatasetInsights: {
             id: string;
@@ -2847,6 +2933,59 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    listProgramCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The candidates, newest scorecard per candidate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateBoard"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    explainCandidate: {
+        parameters: {
+            query: {
+                /** @description The candidate id, for example auto_fill:lookup_same_key */
+                candidate: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The candidate and its explanation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateExplanation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     postProgramCheck: {

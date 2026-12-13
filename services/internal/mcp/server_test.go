@@ -21,15 +21,17 @@ import (
 )
 
 var wantTools = map[string]string{
-	"explain_dataset": "GetDataset",
-	"list_gaps":       "GetRun",
-	"draft_program":   "PostProgramDraft",
-	"preview_actions": "PostProgramPreview",
-	"explain_action":  "GetRunAction",
-	"get_readout":     "GetProgramReadout",
-	"list_apps":       "ListApps",
-	"explain_app":     "GetApp",
-	"list_findings":   "GetDatasetInsights",
+	"explain_dataset":   "GetDataset",
+	"list_gaps":         "GetRun",
+	"draft_program":     "PostProgramDraft",
+	"preview_actions":   "PostProgramPreview",
+	"explain_action":    "GetRunAction",
+	"get_readout":       "GetProgramReadout",
+	"list_apps":         "ListApps",
+	"explain_app":       "GetApp",
+	"list_findings":     "GetDatasetInsights",
+	"list_candidates":   "ListProgramCandidates",
+	"explain_candidate": "ExplainCandidate",
 }
 
 func findTool(t failer, name string) *Tool {

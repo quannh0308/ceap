@@ -136,6 +136,60 @@ func (e AppSummaryRuntime) Valid() bool {
 	}
 }
 
+// Defines values for CandidateKind.
+const (
+	CandidateKindFillMethod CandidateKind = "fill_method"
+	CandidateKindModel      CandidateKind = "model"
+	CandidateKindPrompt     CandidateKind = "prompt"
+)
+
+// Valid indicates whether the value is a known member of the CandidateKind enum.
+func (e CandidateKind) Valid() bool {
+	switch e {
+	case CandidateKindFillMethod:
+		return true
+	case CandidateKindModel:
+		return true
+	case CandidateKindPrompt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CandidateStatus.
+const (
+	CandidateStatusChampion      CandidateStatus = "champion"
+	CandidateStatusLive          CandidateStatus = "live"
+	CandidateStatusOfflineFailed CandidateStatus = "offline_failed"
+	CandidateStatusOfflinePassed CandidateStatus = "offline_passed"
+	CandidateStatusRejected      CandidateStatus = "rejected"
+	CandidateStatusRetired       CandidateStatus = "retired"
+	CandidateStatusScored        CandidateStatus = "scored"
+)
+
+// Valid indicates whether the value is a known member of the CandidateStatus enum.
+func (e CandidateStatus) Valid() bool {
+	switch e {
+	case CandidateStatusChampion:
+		return true
+	case CandidateStatusLive:
+		return true
+	case CandidateStatusOfflineFailed:
+		return true
+	case CandidateStatusOfflinePassed:
+		return true
+	case CandidateStatusRejected:
+		return true
+	case CandidateStatusRetired:
+		return true
+	case CandidateStatusScored:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckDecisionDecision.
 const (
 	Allow CheckDecisionDecision = "allow"
@@ -579,16 +633,16 @@ func (e RouteConfigRequestMode) Valid() bool {
 
 // Defines values for RunMode.
 const (
-	DryRun RunMode = "dry_run"
-	Live   RunMode = "live"
+	RunModeDryRun RunMode = "dry_run"
+	RunModeLive   RunMode = "live"
 )
 
 // Valid indicates whether the value is a known member of the RunMode enum.
 func (e RunMode) Valid() bool {
 	switch e {
-	case DryRun:
+	case RunModeDryRun:
 		return true
-	case Live:
+	case RunModeLive:
 		return true
 	default:
 		return false
@@ -1005,6 +1059,40 @@ type BudgetUse struct {
 	Proposed   int     `json:"proposed"`
 }
 
+// Candidate defines model for Candidate.
+type Candidate struct {
+	EvalSet   string          `json:"evalSet"`
+	Id        string          `json:"id"`
+	Kind      CandidateKind   `json:"kind"`
+	LiveArm   *string         `json:"liveArm,omitempty"`
+	Program   string          `json:"program"`
+	Reason    string          `json:"reason"`
+	Scorecard Scorecard       `json:"scorecard"`
+	ScoredAt  string          `json:"scoredAt"`
+	Status    CandidateStatus `json:"status"`
+}
+
+// CandidateKind defines model for Candidate.Kind.
+type CandidateKind string
+
+// CandidateStatus defines model for Candidate.Status.
+type CandidateStatus string
+
+// CandidateBoard defines model for CandidateBoard.
+type CandidateBoard struct {
+	Candidates []Candidate       `json:"candidates"`
+	Champions  map[string]string `json:"champions"`
+	Program    string            `json:"program"`
+	Sets       []EvalSet         `json:"sets"`
+}
+
+// CandidateExplanation defines model for CandidateExplanation.
+type CandidateExplanation struct {
+	Candidate   Candidate  `json:"candidate"`
+	Champion    *Candidate `json:"champion,omitempty"`
+	Explanation string     `json:"explanation"`
+}
+
 // CheckDecision defines model for CheckDecision.
 type CheckDecision struct {
 	ActionId     *string               `json:"actionId,omitempty"`
@@ -1311,6 +1399,14 @@ type Error struct {
 	Code    string `json:"code"`
 	Details []any  `json:"details"`
 	Message string `json:"message"`
+}
+
+// EvalSet defines model for EvalSet.
+type EvalSet struct {
+	FrozenAt string `json:"frozenAt"`
+	Id       string `json:"id"`
+	Rows     int    `json:"rows"`
+	Truth    string `json:"truth"`
 }
 
 // ExecutorConfig defines model for ExecutorConfig.
@@ -1946,6 +2042,19 @@ type SchemaConfirmation struct {
 // SchemaStatus defines model for SchemaStatus.
 type SchemaStatus string
 
+// Scorecard defines model for Scorecard.
+type Scorecard struct {
+	Auc           *float64  `json:"auc,omitempty"`
+	Ci95          []float64 `json:"ci95"`
+	CostPerAction float64   `json:"costPerAction"`
+	Coverage      float64   `json:"coverage"`
+	Failed        int       `json:"failed"`
+	Metric        string    `json:"metric"`
+	P95Ms         *float64  `json:"p95Ms,omitempty"`
+	Rows          int       `json:"rows"`
+	Value         float64   `json:"value"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -2046,6 +2155,12 @@ type GetDatasetParamsInclude string
 // GetProgramParams defines parameters for GetProgram.
 type GetProgramParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
+}
+
+// ExplainCandidateParams defines parameters for ExplainCandidate.
+type ExplainCandidateParams struct {
+	// Candidate The candidate id, for example auto_fill:lookup_same_key
+	Candidate string `form:"candidate" json:"candidate"`
 }
 
 // GetProgramReadoutParams defines parameters for GetProgramReadout.
@@ -2216,6 +2331,12 @@ type ServerInterface interface {
 	// EnableProgramApp Enable an installed app for one program
 	// (PUT /programs/{id}/apps/{appId})
 	EnableProgramApp(w http.ResponseWriter, r *http.Request, id string, appId string)
+	// ExplainCandidate Explain one candidate of a program in plain words, with its scorecard and how it compares with the champion
+	// (GET /programs/{id}/candidate)
+	ExplainCandidate(w http.ResponseWriter, r *http.Request, id string, params ExplainCandidateParams)
+	// ListProgramCandidates List a program's candidates (models, prompts, fill methods) with their scorecards, the champion per kind and the frozen evaluation sets
+	// (GET /programs/{id}/candidates)
+	ListProgramCandidates(w http.ResponseWriter, r *http.Request, id string)
 	// PostProgramCheck Score one payment online and hold it when it is risky; served by the scorer Lambda
 	// (POST /programs/{id}/check)
 	PostProgramCheck(w http.ResponseWriter, r *http.Request, id string)
@@ -3127,6 +3248,74 @@ func (siw *ServerInterfaceWrapper) EnableProgramApp(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ExplainCandidate operation middleware
+func (siw *ServerInterfaceWrapper) ExplainCandidate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExplainCandidateParams
+
+	// ------------- Required query parameter "candidate" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "candidate", r.URL.Query(), &params.Candidate, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "candidate"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "candidate", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExplainCandidate(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProgramCandidates operation middleware
+func (siw *ServerInterfaceWrapper) ListProgramCandidates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProgramCandidates(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PostProgramCheck operation middleware
 func (siw *ServerInterfaceWrapper) PostProgramCheck(w http.ResponseWriter, r *http.Request) {
 
@@ -3669,6 +3858,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/runs", wrapper.ListProgramRuns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/runs", wrapper.PostProgramRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/readout", wrapper.GetProgramReadout)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/candidates", wrapper.ListProgramCandidates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/candidate", wrapper.ExplainCandidate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/check", wrapper.PostProgramCheck)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/runs/{id}/approve", wrapper.PostRunApproval)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/runs/{id}", wrapper.GetRun)
@@ -5896,6 +6087,135 @@ func (response EnableProgramApp404JSONResponse) VisitEnableProgramAppResponse(w 
 	return err
 }
 
+type ExplainCandidateRequestObject struct {
+	Id     string `json:"id"`
+	Params ExplainCandidateParams
+}
+
+type ExplainCandidateResponseObject interface {
+	VisitExplainCandidateResponse(w http.ResponseWriter) error
+}
+
+type ExplainCandidate200JSONResponse CandidateExplanation
+
+func (response ExplainCandidate200JSONResponse) VisitExplainCandidateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExplainCandidate400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ExplainCandidate400JSONResponse) VisitExplainCandidateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExplainCandidate401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ExplainCandidate401JSONResponse) VisitExplainCandidateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExplainCandidate404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ExplainCandidate404JSONResponse) VisitExplainCandidateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProgramCandidatesRequestObject struct {
+	Id string `json:"id"`
+}
+
+type ListProgramCandidatesResponseObject interface {
+	VisitListProgramCandidatesResponse(w http.ResponseWriter) error
+}
+
+type ListProgramCandidates200JSONResponse CandidateBoard
+
+func (response ListProgramCandidates200JSONResponse) VisitListProgramCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProgramCandidates400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListProgramCandidates400JSONResponse) VisitListProgramCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProgramCandidates401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListProgramCandidates401JSONResponse) VisitListProgramCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProgramCandidates404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListProgramCandidates404JSONResponse) VisitListProgramCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostProgramCheckRequestObject struct {
 	Id   string `json:"id"`
 	Body *PostProgramCheckJSONRequestBody
@@ -6809,6 +7129,12 @@ type StrictServerInterface interface {
 	// EnableProgramApp Enable an installed app for one program
 	// (PUT /programs/{id}/apps/{appId})
 	EnableProgramApp(ctx context.Context, request EnableProgramAppRequestObject) (EnableProgramAppResponseObject, error)
+	// ExplainCandidate Explain one candidate of a program in plain words, with its scorecard and how it compares with the champion
+	// (GET /programs/{id}/candidate)
+	ExplainCandidate(ctx context.Context, request ExplainCandidateRequestObject) (ExplainCandidateResponseObject, error)
+	// ListProgramCandidates List a program's candidates (models, prompts, fill methods) with their scorecards, the champion per kind and the frozen evaluation sets
+	// (GET /programs/{id}/candidates)
+	ListProgramCandidates(ctx context.Context, request ListProgramCandidatesRequestObject) (ListProgramCandidatesResponseObject, error)
 	// PostProgramCheck Score one payment online and hold it when it is risky; served by the scorer Lambda
 	// (POST /programs/{id}/check)
 	PostProgramCheck(ctx context.Context, request PostProgramCheckRequestObject) (PostProgramCheckResponseObject, error)
@@ -7789,6 +8115,59 @@ func (sh *strictHandler) EnableProgramApp(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(EnableProgramAppResponseObject); ok {
 		if err := validResponse.VisitEnableProgramAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExplainCandidate operation middleware
+func (sh *strictHandler) ExplainCandidate(w http.ResponseWriter, r *http.Request, id string, params ExplainCandidateParams) {
+	var request ExplainCandidateRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExplainCandidate(ctx, request.(ExplainCandidateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExplainCandidate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExplainCandidateResponseObject); ok {
+		if err := validResponse.VisitExplainCandidateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProgramCandidates operation middleware
+func (sh *strictHandler) ListProgramCandidates(w http.ResponseWriter, r *http.Request, id string) {
+	var request ListProgramCandidatesRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProgramCandidates(ctx, request.(ListProgramCandidatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProgramCandidates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProgramCandidatesResponseObject); ok {
+		if err := validResponse.VisitListProgramCandidatesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

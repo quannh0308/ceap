@@ -16,15 +16,17 @@ import (
 )
 
 var fixtureCalls = map[string]map[string]any{
-	"explain_dataset": {"id": "olist_orders", "query": map[string]any{"include": "profile"}},
-	"list_gaps":       {"id": fixtureRunID, "query": map[string]any{"include": "gaps", "limit": 20}},
-	"draft_program":   {"body": map[string]any{"datasetId": "olist_orders", "template": "review-request"}},
-	"preview_actions": {"id": "review-request", "body": map[string]any{"runDay": "2026-12-10"}},
-	"explain_action":  {"runId": fixtureRunID, "actionId": "a1"},
-	"get_readout":     {"id": "review-request", "query": map[string]any{"from": "2026-11-01", "to": "2026-12-09"}},
-	"list_apps":       {},
-	"explain_app":     {"id": "review-request"},
-	"list_findings":   {"id": "olist_orders"},
+	"explain_dataset":   {"id": "olist_orders", "query": map[string]any{"include": "profile"}},
+	"list_gaps":         {"id": fixtureRunID, "query": map[string]any{"include": "gaps", "limit": 20}},
+	"draft_program":     {"body": map[string]any{"datasetId": "olist_orders", "template": "review-request"}},
+	"preview_actions":   {"id": "review-request", "body": map[string]any{"runDay": "2026-12-10"}},
+	"explain_action":    {"runId": fixtureRunID, "actionId": "a1"},
+	"get_readout":       {"id": "review-request", "query": map[string]any{"from": "2026-11-01", "to": "2026-12-09"}},
+	"list_apps":         {},
+	"explain_app":       {"id": "review-request"},
+	"list_findings":     {"id": "olist_orders"},
+	"list_candidates":   {"id": "review-request"},
+	"explain_candidate": {"id": "review-request", "query": map[string]any{"candidate": "response-propensity@1"}},
 }
 
 func connectClient(t failer, h gen.StrictServerInterface) *sdk.ClientSession {
@@ -71,7 +73,7 @@ func TestClientListsTheReadToolsAndCallsEach(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if want := []string{"draft_program", "explain_action", "explain_app", "explain_dataset", "get_readout", "list_apps", "list_findings", "list_gaps", "preview_actions"}; !slices.Equal(names, want) {
+	if want := []string{"draft_program", "explain_action", "explain_app", "explain_candidate", "explain_dataset", "get_readout", "list_apps", "list_candidates", "list_findings", "list_gaps", "preview_actions"}; !slices.Equal(names, want) {
 		t.Fatalf("tools = %v", names)
 	}
 	results := callEachTool(t, cs)
@@ -80,6 +82,9 @@ func TestClientListsTheReadToolsAndCallsEach(t *testing.T) {
 	}
 	if !strings.Contains(results["list_findings"], `"explain":"2 rows have no review score."`) || !strings.Contains(results["explain_dataset"], `"findings":[`) {
 		t.Fatalf("finding results = %v %v", results["list_findings"], results["explain_dataset"])
+	}
+	if !strings.Contains(results["list_candidates"], `"champions":{"model":"response-propensity@1"}`) || !strings.Contains(results["explain_candidate"], "It is the champion") {
+		t.Fatalf("candidate results = %v %v", results["list_candidates"], results["explain_candidate"])
 	}
 	if !strings.Contains(results["list_apps"], `"id":"catalog-fill"`) || !strings.Contains(results["explain_app"], `"installedBy":"sub-mia"`) {
 		t.Fatalf("app results = %v %v", results["list_apps"], results["explain_app"])

@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"github.com/quannh0308/ceap/services/internal/candidate"
 	"io/fs"
 	"strings"
 	"time"
@@ -204,6 +205,16 @@ func newFixtureServer(f *fixture) *api.Server {
 		NewID:         func() string { return "01JF3Q8M6Y4K2T9W0B5N7C1D3F" },
 		Readouts:      api.ReadoutDeps{Queries: fixtureQueries{f: f}, Extras: fixtureExtras{}},
 		ActionDetails: fixtureActions{f: f},
+		Candidates:    fixtureCandidates{},
 		Now:           func() time.Time { return time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC) },
 	})
+}
+
+type fixtureCandidates struct{}
+
+func (fixtureCandidates) ReadBoard(context.Context, string) (candidate.Board, error) {
+	c := candidate.Candidate{Program: "review-request", Kind: candidate.KindModel, ID: "response-propensity@1", Status: candidate.StatusChampion,
+		Reason: "lift 0.15 >= 0.01", EvalSet: "review-request/response-propensity/time-split",
+		Scorecard: candidate.Scorecard{Metric: candidate.MetricLift, Value: 0.15, Rows: 20}}
+	return candidate.Board{Candidates: []candidate.Candidate{c}, Champions: map[string]string{candidate.KindModel: c.ID}}, nil
 }

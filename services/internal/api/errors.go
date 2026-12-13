@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"github.com/quannh0308/ceap/services/internal/candidate"
 	"log/slog"
 	"net/http"
 
@@ -72,6 +73,9 @@ func mapRunError(err error, body gen.Error) (int, gen.Error, bool) {
 		return http.StatusNotFound, body, true
 	case errors.Is(err, store.ErrActionNotFound):
 		body.Code = "action_not_found"
+		return http.StatusNotFound, body, true
+	case errors.Is(err, candidate.ErrNotFound):
+		body.Code = "candidate_not_found"
 		return http.StatusNotFound, body, true
 	}
 	return 0, body, false

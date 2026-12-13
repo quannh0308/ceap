@@ -6,6 +6,7 @@ import { Chip } from '../ui/Chip';
 import { Icon } from '../ui/Icon';
 import { ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { TabPanel, Tabs, useTab, type TabItem } from '../ui/Tabs';
+import { CandidatesCard } from './CandidatesCard';
 import { ModelCard } from './ModelCard';
 import { ProgramOverview } from './ProgramOverview';
 import { ProgramRuns } from './ProgramRuns';
@@ -13,9 +14,8 @@ import { ProgramSetup } from './ProgramSetup';
 
 export const STATUS_LABELS = { live: 'Live', practice: 'Practice runs only', new: 'Not run yet' };
 
-export function buildTabs(hasModel: boolean): TabItem[] {
-  const tabs = [{ id: 'overview', label: 'Overview' }, { id: 'runs', label: 'Runs' }, { id: 'setup', label: 'Setup' }];
-  return hasModel ? [...tabs, { id: 'model', label: 'Model' }] : tabs;
+export function buildTabs(): TabItem[] {
+  return [{ id: 'overview', label: 'Overview' }, { id: 'runs', label: 'Runs' }, { id: 'setup', label: 'Setup' }, { id: 'candidates', label: 'Candidates' }];
 }
 
 interface ViewProps {
@@ -28,13 +28,16 @@ function TabContent({ tab, id, program, runs, title }: ViewProps & { tab: string
   const spec = readSpec(program.specYaml);
   if (tab === 'runs') return <ProgramRuns id={id} runs={runs} title={title} />;
   if (tab === 'setup') return <ProgramSetup program={program} />;
-  if (tab === 'model' && spec.rank?.model) return <ModelCard name={spec.rank.model} programId={id} metric={spec.success ?? ''} />;
+  if (tab === 'candidates') {
+    const model = spec.rank?.model;
+    return <><CandidatesCard programId={id} />{model && <ModelCard name={model} programId={id} metric={spec.success ?? ''} />}</>;
+  }
   return <ProgramOverview id={id} datasetId={program.datasetId} runs={runs} />;
 }
 
 function ProgramView({ id, program, runs }: ViewProps) {
   const spec = readSpec(program.specYaml);
-  const tabs = buildTabs(Boolean(spec.rank?.model));
+  const tabs = buildTabs();
   const [tab, setTab] = useTab(tabs);
   const status = programStatus(runs);
   const title = goalTitle(spec);

@@ -19,7 +19,7 @@
   - [ ] 4.2 Live promotion rule
   - _Requirements: 3.1-3.3_
 
-- [ ] 5. Candidates tab and MCP tools
+- [x] 5. Candidates tab and MCP tools
   - _Requirements: 4.1, 4.2_
 
 - [ ] 6. Final checkpoint and Gate C
