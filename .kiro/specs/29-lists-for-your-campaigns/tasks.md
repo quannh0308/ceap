@@ -17,7 +17,7 @@
 - [ ] 3. Checkpoint: make check green
 
 - [ ] 4. Delivery receipts and the readout
-  - [ ] 4.1 Statuses on `POST /results`, receipts file, `unknown` after the window
+  - [ ] 4.1 Statuses on `POST /results`, receipts file, `unknown` after the window (statuses built; receipts file and the `unknown` sweep not yet)
   - [ ] 4.2 Runs tab counts; readout on sent actions
   - _Requirements: 3.1-3.3, 6.3_
 

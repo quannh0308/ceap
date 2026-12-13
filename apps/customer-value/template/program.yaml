@@ -1,0 +1,18 @@
+program: customer-value
+dataset: paysim
+gaps: gaps.sql
+subject: name_orig
+schedule: weekly(MON) 06:00
+actions:
+  - kind: hand_off
+    to: s3
+    format: jsonl
+    suggested: win_back_offer
+eligibility:
+  cooldown_days: 60
+arbitration:
+  priority: 30
+holdout: 0.1
+success: answered
+receipts:
+  window_days: 3

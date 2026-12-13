@@ -1,0 +1,9 @@
+app: customer-value
+version: 1.0.0
+publisher: ceap
+summary: Find customers to win back and hand the list to your campaign tool; CEAP picks the customers, your tool contacts them.
+contract: 1
+provides:
+  templates:
+    - name: customer-value
+      dir: template
