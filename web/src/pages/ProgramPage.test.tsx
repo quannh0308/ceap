@@ -10,7 +10,8 @@ import { DriftCard, describeDrift } from './CandidatesCard';
 import { describeSaved, initialValues } from './ConnectActions';
 import { describeAppChoice } from './ProgramApps';
 import { computeWindow } from './ProgramOverview';
-import { actedOn } from './ProgramRuns';
+import type { Run, RunSummary } from '../api/queries';
+import { actedOn, handOffFile, readHandOffFormat } from './ProgramRuns';
 import { applyLimits } from './ProgramSetup';
 
 useMockServer();
@@ -166,4 +167,14 @@ test('drift says when no check has run yet', () => {
   render(<DriftCard />);
   expect(screen.getByText(/No drift check yet/)).toBeInTheDocument();
   expect(describeDrift({ week: '2026-12-07', limit: 0.2, features: [{ feature: 'price', psi: 0.01, drifted: false }] })).toBe('Checked on 2026-12-07. No input has drifted.');
+});
+
+test('a hand-off program names the file each real run wrote', () => {
+  expect(readHandOffFormat({ actions: [{ kind: 'hand_off', format: 'csv' }] })).toBe('csv');
+  expect(readHandOffFormat({ actions: [{ kind: 'hand_off' }] })).toBe('jsonl');
+  expect(readHandOffFormat({ actions: [{ kind: 'ask' }] })).toBeUndefined();
+  const summary = { runId: 'r1', mode: 'live', status: 'succeeded', startedAt: '2026-12-13T00:00:00Z' } as RunSummary;
+  const detail = { counts: { executed: 49 } } as unknown as Run;
+  expect(handOffFile('win-back', summary, 'jsonl', detail)).toBe('49 in handoff/win-back/r1.jsonl');
+  expect(handOffFile('win-back', { ...summary, mode: 'dry_run' }, 'jsonl', detail)).toBe('');
 });

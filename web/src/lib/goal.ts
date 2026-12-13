@@ -3,6 +3,7 @@ export interface ActionSpec {
   who?: string;
   channel?: string;
   method?: string;
+  format?: string;
   min_confidence?: number;
   job?: string;
   server?: string;

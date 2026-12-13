@@ -11,7 +11,7 @@
 - [ ] 2. Hand-off action
   - [x] 2.1 `hand_off` kind, executor, S3 and webhook destinations
   - [x] 2.2 Control group never handed off; idempotent per run (properties)
-  - [ ] 2.3 Hand off card with a test batch; run page file link
+  - [ ] 2.3 Hand off card with a test batch; run page file link (the Runs tab names each real run's file and how many it holds; the Hand off card and the test batch are not built yet)
   - _Requirements: 2.1-2.4, 6.1_
 
 - [ ] 3. Checkpoint: make check green

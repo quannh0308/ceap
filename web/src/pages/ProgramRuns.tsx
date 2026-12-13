@@ -24,6 +24,16 @@ function describeTotals(run?: Run): string {
   return `${count(run.preview.eligibleGaps)} could act, ${count(actedOn(run))} acted on`;
 }
 
+export function readHandOffFormat(spec: { actions?: { kind: string; format?: string }[] }): string | undefined {
+  const action = (spec.actions ?? []).find((a) => a.kind === 'hand_off');
+  return action ? (action.format ?? 'jsonl') : undefined;
+}
+
+export function handOffFile(programId: string, run: RunSummary, format: string, detail?: Run): string {
+  if (run.mode !== 'live' || !detail?.counts) return '';
+  return `${count(detail.counts.executed)} in handoff/${programId}/${run.runId}.${format}`;
+}
+
 export function useStartRun(id: string, mode: 'live' | 'dry_run') {
   const api = useApi();
   const navigate = useNavigate();
@@ -59,7 +69,7 @@ export function StartRealRun({ id, latestPractice, title }: { id: string; latest
   );
 }
 
-export function ProgramRuns({ id, runs, title }: { id: string; runs: RunSummary[]; title: string }) {
+export function ProgramRuns({ id, runs, title, handOff }: { id: string; runs: RunSummary[]; title: string; handOff?: string }) {
   const sorted = sortRuns(runs);
   const details = useRuns(sorted.map((r) => r.runId));
   const byId = new Map(details.flatMap((d) => (d.data ? [[d.data.runId, d.data] as const] : [])));
@@ -71,6 +81,7 @@ export function ProgramRuns({ id, runs, title }: { id: string; runs: RunSummary[
     { key: 'started', header: 'Started', render: (r) => <RelativeTime iso={r.startedAt} /> },
     { key: 'totals', header: 'Records', render: (r) => describeTotals(byId.get(r.runId)) },
   ];
+  if (handOff) columns.push({ key: 'file', header: 'Handed off (artifacts bucket)', render: (r) => handOffFile(id, r, handOff, byId.get(r.runId)) });
   const actions = (
     <>
       <Button variant="tonal" onClick={() => practice.mutate()} disabled={practice.isPending}>Practice run</Button>
