@@ -9,6 +9,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/lambda"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 
 	"github.com/quannh0308/ceap/services/internal/app"
@@ -25,7 +26,8 @@ func main() {
 	secrets := &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)}
 	client := &http.Client{Timeout: 20 * time.Second, Transport: appkit.AllowHosts(http.DefaultTransport, appkit.ParseHosts(os.Getenv("CEAP_ALLOWED_HOSTS")))}
 	deps := githubroute.Deps{HTTP: client, Secrets: secrets, Stage: os.Getenv("CEAP_STAGE"), APIURL: githubroute.DefaultAPIURL}
-	h := appkit.Handler{Secrets: secrets, Stage: deps.Stage, AppID: githubroute.AppID, Act: func(ctx context.Context, req app.ChannelRequest) (app.ChannelReply, error) {
+	keys := appkit.DynamoKeys{Client: dynamodb.NewFromConfig(awsCfg), Table: appkit.KeysTableName(deps.Stage, githubroute.AppID)}
+	h := appkit.Handler{Secrets: secrets, Stage: deps.Stage, AppID: githubroute.AppID, Keys: keys, Now: time.Now, Act: func(ctx context.Context, req app.ChannelRequest) (app.ChannelReply, error) {
 		return githubroute.RouteGap(ctx, deps, req)
 	}}
 	lambda.Start(h.HandleEvent)

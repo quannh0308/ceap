@@ -46,8 +46,22 @@ test('no app role can read another app\'s secrets', () => {
 
 test('an app role has no access to the state table, the lake or the bus', () => {
   const actions = listStatements(buildAppStack(new App(), 'slack-ask', [])).flatMap((s) => [s.Action].flat());
-  expect(actions.filter((a) => /^(dynamodb|s3|s3tables|glue|athena|events|firehose|kms):/.test(a))).toEqual([]);
-  expect(actions.sort()).toEqual(['logs:CreateLogStream', 'logs:PutLogEvents', 'secretsmanager:GetSecretValue']);
+  expect(actions.filter((a) => /^(s3|s3tables|glue|athena|events|firehose|kms):/.test(a))).toEqual([]);
+  expect(actions.sort()).toEqual(['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'logs:CreateLogStream', 'logs:PutLogEvents', 'secretsmanager:GetSecretValue']);
+});
+
+test('the app stack owns a keys table with a 24 hour TTL that only its role can use', () => {
+  const template = buildAppStack(new App(), 'slack-ask', ['slack.com']);
+  template.hasResourceProperties('AWS::DynamoDB::Table', {
+    TableName: 'ceap-test-app-slack-ask-keys',
+    KeySchema: [{ AttributeName: 'key', KeyType: 'HASH' }],
+    TimeToLiveSpecification: { AttributeName: 'expiresAt', Enabled: true },
+    BillingMode: 'PAY_PER_REQUEST',
+  });
+  const tableId = Object.keys(template.findResources('AWS::DynamoDB::Table'))[0];
+  const ddb = listStatements(template).filter((s) => [s.Action].flat().some((a) => a.startsWith('dynamodb:')));
+  expect(ddb).toHaveLength(1);
+  expect(JSON.stringify(ddb[0].Resource)).toContain(tableId);
 });
 
 test('the app stack passes cdk-nag', () => {
@@ -88,7 +102,8 @@ describe('the control stack', () => {
       AssumeRolePolicyDocument: { Statement: [Match.objectLike({ Principal: { Service: 'cloudformation.amazonaws.com' } })] },
     });
     const creates = policies.flatMap((p) => p.Properties.PolicyDocument.Statement)
-      .filter((s: Statement) => [s.Action].flat().some((a) => a === 'lambda:CreateFunction' || a === 'iam:CreateRole'));
+      .filter((s: Statement) => [s.Action].flat().some((a) => a === 'lambda:CreateFunction' || a === 'iam:CreateRole' || a === 'dynamodb:CreateTable'));
+    expect(creates).toHaveLength(3);
     expect(creates.every((s: Statement) => JSON.stringify(s.Resource).includes('ceap-test-app-'))).toBe(true);
   });
 

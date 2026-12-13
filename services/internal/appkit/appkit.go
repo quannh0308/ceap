@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/app"
 )
@@ -28,6 +29,8 @@ type Handler struct {
 	Stage   string
 	AppID   string
 	Act     Act
+	Keys    KeyStore
+	Now     func() time.Time
 }
 
 func (h Handler) HandleEvent(ctx context.Context, ev app.LambdaEvent) (app.ChannelReply, error) {
@@ -38,7 +41,20 @@ func (h Handler) HandleEvent(ctx context.Context, ev app.LambdaEvent) (app.Chann
 	if err := json.Unmarshal([]byte(ev.Body), &req); err != nil || req.ActionID == "" || !app.AcceptsContract(req.Contract) {
 		return FailReply(fmt.Errorf("decode request: %w", app.ErrBadReply)), nil
 	}
-	return h.Act(ctx, req)
+	if h.Keys == nil {
+		return h.Act(ctx, req)
+	}
+	return ActOnce(ctx, h.Keys, h.Now(), resolveKey(req, ev), func() (app.ChannelReply, error) { return h.Act(ctx, req) })
+}
+
+func resolveKey(req app.ChannelRequest, ev app.LambdaEvent) string {
+	switch {
+	case req.IdempotencyKey != "":
+		return req.IdempotencyKey
+	case ev.Headers[app.KeyHeader] != "":
+		return ev.Headers[app.KeyHeader]
+	}
+	return app.IdempotencyKey(req.ActionID, 1)
 }
 
 type Fetch func(ctx context.Context, req app.ConnectorRequest) (app.ChannelReply, error)

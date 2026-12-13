@@ -33,6 +33,13 @@ action on purpose; automatic retries keep `n`.
 4. read item: done -> return stored result; in_progress -> 409 in_progress
 ```
 
+Over Lambda, "409" is the reply body `{"status": "in_progress"}`; an HTTPS
+app answers status 409. Both are retried by the executor with backoff. A
+transient failure in step 2 (Slack or GitHub 429/5xx, network error) deletes
+the `in_progress` item so the retry may act; a non-transient failure is stored
+as the key's result like a success. The keys table is created for every
+Lambda app stack, connectors included, so the stack shape stays one shape.
+
 A crash between 2 and 3 leaves `in_progress`; after 5 minutes the item is
 stale and the next retry may act once more. That window is the one place
 a duplicate can still happen, and the readout names it.

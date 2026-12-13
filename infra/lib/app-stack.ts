@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { App, Aws, CfnParameter, DefaultStackSynthesizer, Duration, RemovalPolicy, Stack, StackProps, Validations } from 'aws-cdk-lib';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
@@ -45,9 +46,14 @@ function readLambdaApp(id: string, manifest: string): LambdaApp | undefined {
   return { id, hosts };
 }
 
+export function appKeysTableName(stage: string, id: string): string {
+  return `${appStackName(stage, id)}-keys`;
+}
+
 export class AppStack extends Stack {
   readonly role: iam.Role;
   readonly fn: lambda.Function;
+  readonly keys: dynamodb.Table;
 
   constructor(scope: Construct, id: string, props: AppStackProps) {
     super(scope, id, props);
@@ -63,6 +69,15 @@ export class AppStack extends Stack {
       actions: ['secretsmanager:GetSecretValue'],
       resources: [`arn:${Aws.PARTITION}:secretsmanager:${Aws.REGION}:${Aws.ACCOUNT_ID}:secret:${appSecretPrefix(props.stage, props.app.id)}*`],
     }));
+    this.keys = new dynamodb.Table(this, 'Keys', {
+      tableName: appKeysTableName(props.stage, props.app.id),
+      partitionKey: { name: 'key', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'expiresAt',
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    this.role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:PutItem', 'dynamodb:GetItem', 'dynamodb:DeleteItem'], resources: [this.keys.tableArn] }));
     Validations.of(this.role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'The wildcard covers only this app\'s own secret prefix.' });
     this.fn = new lambda.Function(this, 'Handler', {
       functionName: name,

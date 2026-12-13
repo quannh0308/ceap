@@ -8,11 +8,11 @@
   - [x] 1.2 Unit tests: same key on every retry
   - _Requirements: 1.1, 1.2_
 
-- [ ] 2. Keys in the appkit
-  - [ ] 2.1 Keys table in the app stack template with TTL
-  - [ ] 2.2 Conditional put, stored result, 409 on in progress, stale rule
-  - [ ] 2.3 `slack-ask` and `github-route` use it
-  - [ ] 2.4 `rapid` property test for at most one outside call
+- [x] 2. Keys in the appkit
+  - [x] 2.1 Keys table in the app stack template with TTL
+  - [x] 2.2 Conditional put, stored result, 409 on in progress, stale rule
+  - [x] 2.3 `slack-ask` and `github-route` use it
+  - [x] 2.4 `rapid` property test for at most one outside call
   - _Requirements: 2.1-2.4, 4.1_
 
 - [ ] 3. Checkpoint: make check green

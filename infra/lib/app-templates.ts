@@ -27,6 +27,7 @@ export function buildAppArns(config: StageConfig) {
     stacks: `arn:${Aws.PARTITION}:cloudformation:${config.region}:${config.account}:stack/${prefix}*/*`,
     functions: `arn:${Aws.PARTITION}:lambda:${config.region}:${config.account}:function:${prefix}*`,
     roles: `arn:${Aws.PARTITION}:iam::${config.account}:role/${prefix}*`,
+    tables: `arn:${Aws.PARTITION}:dynamodb:${config.region}:${config.account}:table/${prefix}*`,
     logs: `arn:${Aws.PARTITION}:logs:${config.region}:${config.account}:log-group:/aws/lambda/${prefix}*`,
     secrets: `arn:${Aws.PARTITION}:secretsmanager:${config.region}:${config.account}:secret:${appSecretPrefix(config.stage, '*')}*`,
     signingKeys: `arn:${Aws.PARTITION}:secretsmanager:${config.region}:${config.account}:secret:${appSecretPrefix(config.stage, '*')}signing-key-*`,
@@ -70,6 +71,11 @@ export class AppTemplates extends Construct {
       new iam.PolicyStatement({
         actions: ['iam:CreateRole', 'iam:DeleteRole', 'iam:GetRole', 'iam:PutRolePolicy', 'iam:DeleteRolePolicy', 'iam:GetRolePolicy', 'iam:PassRole', 'iam:TagRole'],
         resources: [arns.roles],
+      }),
+      new iam.PolicyStatement({
+        actions: ['dynamodb:CreateTable', 'dynamodb:DeleteTable', 'dynamodb:DescribeTable', 'dynamodb:UpdateTimeToLive', 'dynamodb:DescribeTimeToLive',
+          'dynamodb:UpdateContinuousBackups', 'dynamodb:DescribeContinuousBackups', 'dynamodb:TagResource', 'dynamodb:ListTagsOfResource'],
+        resources: [arns.tables],
       }),
       new iam.PolicyStatement({ actions: ['logs:CreateLogGroup', 'logs:DeleteLogGroup', 'logs:PutRetentionPolicy', 'logs:TagResource'], resources: [arns.logs] }),
       new iam.PolicyStatement({ actions: ['logs:DescribeLogGroups'], resources: [`arn:${Aws.PARTITION}:logs:${props.config.region}:${props.config.account}:log-group:*`] }),
