@@ -173,7 +173,6 @@ export class ControlStack extends Stack {
     this.install = this.createInstallSaga(props, handler, removalPolicy);
     this.api = this.createHttpApi(props, handler);
     this.mcp = this.createMcpFunction(props);
-    this.addMcpRoute(this.mcp);
     this.agent = this.createAgent(props, removalPolicy);
     this.scorer = this.createScorer(props);
     this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
@@ -309,7 +308,7 @@ export class ControlStack extends Stack {
     const name = `ceap-${props.config.stage}-mcp`;
     const logGroup = this.createLogGroup('McpLogs', `/aws/lambda/${name}`, props.config);
     const statements = buildMcpStatements({ ...props, table: this.table, bus: this.bus, runMachineArn: this.run.stateMachine.stateMachineArn });
-    return new lambda.Function(this, 'Mcp', {
+    const fn = new lambda.Function(this, 'Mcp', {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
       architecture: lambda.Architecture.ARM_64,
@@ -322,6 +321,8 @@ export class ControlStack extends Stack {
       logGroup,
       environment: this.buildApiEnvironment(props),
     });
+    this.addMcpRoute(fn);
+    return fn;
   }
 
   private createAgent(props: ControlStackProps, removalPolicy: RemovalPolicy): OpsAgent {
