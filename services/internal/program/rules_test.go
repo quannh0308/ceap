@@ -77,6 +77,7 @@ func listRuleCases() []ruleCase {
 		{"budget nan", func(s *Spec) { s.Arbitration.Budget["asks_per_owner_per_day"] = math.NaN() }, Problem{"arbitration.budget.asks_per_owner_per_day", "must be a positive number"}},
 		{"success", func(s *Spec) { s.Success = "clicks" }, Problem{"success", "must be one of description_present_and_correct, answered, loss_vs_holdout, time_to_fix"}},
 		{"rank", func(s *Spec) { s.Rank = &Rank{} }, Problem{"rank.model", "is required when rank is set"}},
+		{"serving", func(s *Spec) { s.Rank = &Rank{Model: "m", Serving: "stream"} }, Problem{"rank.serving", "must be batch or online"}},
 	}
 }
 

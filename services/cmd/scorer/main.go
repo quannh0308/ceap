@@ -57,6 +57,13 @@ func (LogMetrics) CountLoadFailure(ctx context.Context, name string) {
 	slog.ErrorContext(ctx, "ScorerLoadFailed", "model", name, "metric", "ScorerLoadFailed")
 }
 
+func buildOnline(db *dynamodb.Client, cfg config.Config, checker *Checker) *OnlineScorer {
+	return &OnlineScorer{
+		Programs: checker.Programs, Registry: model.NewRegistry(db, cfg.TableName), Champions: checker.Champions,
+		Store: store.NewOnline(db, cfg.TableName), Now: time.Now,
+	}
+}
+
 func buildChecker(awsCfg aws.Config, cfg config.Config) *Checker {
 	db := dynamodb.NewFromConfig(awsCfg)
 	executors := store.NewExecutors(db, cfg.TableName)
@@ -98,6 +105,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("start scorer: %v", err)
 	}
-	handler := api.NewHandler(cfg, api.Deps{Checker: buildChecker(awsCfg, cfg)})
+	checker := buildChecker(awsCfg, cfg)
+	online := buildOnline(dynamodb.NewFromConfig(awsCfg), cfg, checker)
+	handler := api.NewHandler(cfg, api.Deps{Checker: checker, Scorer: online})
 	lambda.Start(httpadapter.NewV2(handler).ProxyWithContext)
 }

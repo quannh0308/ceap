@@ -90,6 +90,9 @@ func checkHeader(r *report, s Spec) {
 	if s.Rank != nil && s.Rank.Model == "" {
 		r.addProblem("rank.model", "is required when rank is set")
 	}
+	if s.Rank != nil && !slices.Contains([]string{"", ServingBatch, ServingOnline}, s.Rank.Serving) {
+		r.addProblem("rank.serving", "must be batch or online")
+	}
 }
 
 func checkActions(r *report, actions []Action) {

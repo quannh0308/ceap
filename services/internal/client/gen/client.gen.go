@@ -1762,6 +1762,15 @@ type ModelVersion struct {
 // ModelVersionStatus defines model for ModelVersion.Status.
 type ModelVersionStatus string
 
+// OnlineScore defines model for OnlineScore.
+type OnlineScore struct {
+	ColdSubject  bool    `json:"coldSubject"`
+	ModelVersion int     `json:"modelVersion"`
+	Score        float64 `json:"score"`
+	Shadow       bool    `json:"shadow"`
+	Subject      string  `json:"subject"`
+}
+
 // Payment defines model for Payment.
 type Payment struct {
 	Amount         float64     `json:"amount"`
@@ -2225,6 +2234,12 @@ type SchemaConfirmation struct {
 // SchemaStatus defines model for SchemaStatus.
 type SchemaStatus string
 
+// ScoreRequest defines model for ScoreRequest.
+type ScoreRequest struct {
+	Record  *map[string]float64 `json:"record,omitempty"`
+	Subject string              `json:"subject"`
+}
+
 // Scorecard defines model for Scorecard.
 type Scorecard struct {
 	Auc           *float64  `json:"auc,omitempty"`
@@ -2403,6 +2418,9 @@ type PostProgramPreviewJSONRequestBody = PreviewRequest
 
 // PostProgramRunJSONRequestBody defines body for PostProgramRun for application/json ContentType.
 type PostProgramRunJSONRequestBody = PreviewRequest
+
+// PostProgramScoreJSONRequestBody defines body for PostProgramScore for application/json ContentType.
+type PostProgramScoreJSONRequestBody = ScoreRequest
 
 // DecideProposalJSONRequestBody defines body for DecideProposal for application/json ContentType.
 type DecideProposalJSONRequestBody = ProposalDecision
@@ -2810,6 +2828,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
 	PostProgramRun(ctx context.Context, id string, body PostProgramRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostProgramScoreWithBody Score one record online with the program's champion model; served by the scorer Lambda
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /programs/{id}/score (the `PostProgramScore` operationId).
+	PostProgramScoreWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostProgramScore Score one record online with the program's champion model; served by the scorer Lambda
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /programs/{id}/score (the `PostProgramScore` operationId).
+	PostProgramScore(ctx context.Context, id string, body PostProgramScoreJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListProposals List the operations agent's proposals, newest first, and whether the agent is paused for today
 	//
@@ -3748,6 +3780,40 @@ func (c *Client) PostProgramRunWithBody(ctx context.Context, id string, contentT
 // Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
 func (c *Client) PostProgramRun(ctx context.Context, id string, body PostProgramRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostProgramRunRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostProgramScoreWithBody Score one record online with the program's champion model; served by the scorer Lambda
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /programs/{id}/score (the `PostProgramScore` operationId).
+func (c *Client) PostProgramScoreWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostProgramScoreRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostProgramScore Score one record online with the program's champion model; served by the scorer Lambda
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /programs/{id}/score (the `PostProgramScore` operationId).
+func (c *Client) PostProgramScore(ctx context.Context, id string, body PostProgramScoreJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostProgramScoreRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5720,6 +5786,53 @@ func NewPostProgramRunRequestWithBody(server string, id string, contentType stri
 	return req, nil
 }
 
+// NewPostProgramScoreRequest calls the generic PostProgramScore builder with application/json body
+func NewPostProgramScoreRequest(server string, id string, body PostProgramScoreJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostProgramScoreRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPostProgramScoreRequestWithBody constructs an http.Request for the PostProgramScore method, with any body, and a specified content type
+func NewPostProgramScoreRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/programs/" + pathParam0 + "/score"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListProposalsRequest constructs an http.Request for the ListProposals method
 func NewListProposalsRequest(server string) (*http.Request, error) {
 	var err error
@@ -6540,6 +6653,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
 	PostProgramRunWithResponse(ctx context.Context, id string, body PostProgramRunJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramRunResponse, error)
+
+	// PostProgramScoreWithBodyWithResponse Score one record online with the program's champion model; served by the scorer Lambda
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /programs/{id}/score (the `PostProgramScore` operationId).
+	PostProgramScoreWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostProgramScoreResponse, error)
+
+	// PostProgramScoreWithResponse Score one record online with the program's champion model; served by the scorer Lambda
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /programs/{id}/score (the `PostProgramScore` operationId).
+	PostProgramScoreWithResponse(ctx context.Context, id string, body PostProgramScoreJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramScoreResponse, error)
 
 	// ListProposalsWithResponse List the operations agent's proposals, newest first, and whether the agent is paused for today
 	//
@@ -9251,6 +9378,68 @@ func (r PostProgramRunResponse) ContentType() string {
 	return ""
 }
 
+type PostProgramScoreResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OnlineScore
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostProgramScoreResponse) GetJSON200() *OnlineScore {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostProgramScoreResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostProgramScoreResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostProgramScoreResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PostProgramScoreResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostProgramScoreResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostProgramScoreResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostProgramScoreResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListProposalsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -10488,6 +10677,32 @@ func (c *ClientWithResponses) PostProgramRunWithResponse(ctx context.Context, id
 		return nil, err
 	}
 	return ParsePostProgramRunResponse(rsp)
+}
+
+// PostProgramScoreWithBodyWithResponse Score one record online with the program's champion model; served by the scorer Lambda
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /programs/{id}/score (the `PostProgramScore` operationId).
+func (c *ClientWithResponses) PostProgramScoreWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostProgramScoreResponse, error) {
+	rsp, err := c.PostProgramScoreWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostProgramScoreResponse(rsp)
+}
+
+// PostProgramScoreWithResponse Score one record online with the program's champion model; served by the scorer Lambda
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /programs/{id}/score (the `PostProgramScore` operationId).
+func (c *ClientWithResponses) PostProgramScoreWithResponse(ctx context.Context, id string, body PostProgramScoreJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramScoreResponse, error) {
+	rsp, err := c.PostProgramScore(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostProgramScoreResponse(rsp)
 }
 
 // ListProposalsWithResponse List the operations agent's proposals, newest first, and whether the agent is paused for today
@@ -12668,6 +12883,53 @@ func ParsePostProgramRunResponse(rsp *http.Response) (*PostProgramRunResponse, e
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostProgramScoreResponse parses an HTTP response from a PostProgramScoreWithResponse call
+func ParsePostProgramScoreResponse(rsp *http.Response) (*PostProgramScoreResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostProgramScoreResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OnlineScore
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

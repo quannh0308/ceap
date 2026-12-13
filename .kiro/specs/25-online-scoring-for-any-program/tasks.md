@@ -2,9 +2,9 @@
 
 ## Tasks
 
-- [ ] 1. General scorer
-  - [ ] 1.1 Scorer loads any program's champion; reload on promotion
-  - [ ] 1.2 Serverless Inference path for non-tree models
+- [x] 1. General scorer
+  - [x] 1.1 Scorer loads any program's champion; reload on promotion
+  - [x] 1.2 Serverless Inference path for non-tree models
   - _Requirements: 1.1-1.3, 4.1_
 
 - [ ] 2. Feature parity

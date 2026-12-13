@@ -1765,6 +1765,15 @@ type ModelVersion struct {
 // ModelVersionStatus defines model for ModelVersion.Status.
 type ModelVersionStatus string
 
+// OnlineScore defines model for OnlineScore.
+type OnlineScore struct {
+	ColdSubject  bool    `json:"coldSubject"`
+	ModelVersion int     `json:"modelVersion"`
+	Score        float64 `json:"score"`
+	Shadow       bool    `json:"shadow"`
+	Subject      string  `json:"subject"`
+}
+
 // Payment defines model for Payment.
 type Payment struct {
 	Amount         float64     `json:"amount"`
@@ -2228,6 +2237,12 @@ type SchemaConfirmation struct {
 // SchemaStatus defines model for SchemaStatus.
 type SchemaStatus string
 
+// ScoreRequest defines model for ScoreRequest.
+type ScoreRequest struct {
+	Record  *map[string]float64 `json:"record,omitempty"`
+	Subject string              `json:"subject"`
+}
+
 // Scorecard defines model for Scorecard.
 type Scorecard struct {
 	Auc           *float64  `json:"auc,omitempty"`
@@ -2407,6 +2422,9 @@ type PostProgramPreviewJSONRequestBody = PreviewRequest
 // PostProgramRunJSONRequestBody defines body for PostProgramRun for application/json ContentType.
 type PostProgramRunJSONRequestBody = PreviewRequest
 
+// PostProgramScoreJSONRequestBody defines body for PostProgramScore for application/json ContentType.
+type PostProgramScoreJSONRequestBody = ScoreRequest
+
 // DecideProposalJSONRequestBody defines body for DecideProposal for application/json ContentType.
 type DecideProposalJSONRequestBody = ProposalDecision
 
@@ -2550,6 +2568,9 @@ type ServerInterface interface {
 	// PostProgramRun Start a live run; the first live run of a program version waits for a person to approve it
 	// (POST /programs/{id}/runs)
 	PostProgramRun(w http.ResponseWriter, r *http.Request, id string)
+	// PostProgramScore Score one record online with the program's champion model; served by the scorer Lambda
+	// (POST /programs/{id}/score)
+	PostProgramScore(w http.ResponseWriter, r *http.Request, id string)
 	// ListProposals List the operations agent's proposals, newest first, and whether the agent is paused for today
 	// (GET /proposals)
 	ListProposals(w http.ResponseWriter, r *http.Request)
@@ -3736,6 +3757,32 @@ func (siw *ServerInterfaceWrapper) PostProgramRun(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// PostProgramScore operation middleware
+func (siw *ServerInterfaceWrapper) PostProgramScore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostProgramScore(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProposals operation middleware
 func (siw *ServerInterfaceWrapper) ListProposals(w http.ResponseWriter, r *http.Request) {
 
@@ -4137,6 +4184,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/candidates", wrapper.ListProgramCandidates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/programs/{id}/candidate", wrapper.ExplainCandidate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/check", wrapper.PostProgramCheck)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/programs/{id}/score", wrapper.PostProgramScore)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/runs/{id}/approve", wrapper.PostRunApproval)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/runs/{id}", wrapper.GetRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/runs/{runId}/actions/{actionId}", wrapper.GetRunAction)
@@ -6944,6 +6992,71 @@ func (response PostProgramRun409JSONResponse) VisitPostProgramRunResponse(w http
 	return err
 }
 
+type PostProgramScoreRequestObject struct {
+	Id   string `json:"id"`
+	Body *PostProgramScoreJSONRequestBody
+}
+
+type PostProgramScoreResponseObject interface {
+	VisitPostProgramScoreResponse(w http.ResponseWriter) error
+}
+
+type PostProgramScore200JSONResponse OnlineScore
+
+func (response PostProgramScore200JSONResponse) VisitPostProgramScoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramScore400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PostProgramScore400JSONResponse) VisitPostProgramScoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramScore401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostProgramScore401JSONResponse) VisitPostProgramScoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostProgramScore404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PostProgramScore404JSONResponse) VisitPostProgramScoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProposalsRequestObject struct {
 }
 
@@ -7617,6 +7730,9 @@ type StrictServerInterface interface {
 	// PostProgramRun Start a live run; the first live run of a program version waits for a person to approve it
 	// (POST /programs/{id}/runs)
 	PostProgramRun(ctx context.Context, request PostProgramRunRequestObject) (PostProgramRunResponseObject, error)
+	// PostProgramScore Score one record online with the program's champion model; served by the scorer Lambda
+	// (POST /programs/{id}/score)
+	PostProgramScore(ctx context.Context, request PostProgramScoreRequestObject) (PostProgramScoreResponseObject, error)
 	// ListProposals List the operations agent's proposals, newest first, and whether the agent is paused for today
 	// (GET /proposals)
 	ListProposals(ctx context.Context, request ListProposalsRequestObject) (ListProposalsResponseObject, error)
@@ -8855,6 +8971,39 @@ func (sh *strictHandler) PostProgramRun(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PostProgramRunResponseObject); ok {
 		if err := validResponse.VisitPostProgramRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostProgramScore operation middleware
+func (sh *strictHandler) PostProgramScore(w http.ResponseWriter, r *http.Request, id string) {
+	var request PostProgramScoreRequestObject
+
+	request.Id = id
+
+	var body PostProgramScoreJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostProgramScore(ctx, request.(PostProgramScoreRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostProgramScore")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostProgramScoreResponseObject); ok {
+		if err := validResponse.VisitPostProgramScoreResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

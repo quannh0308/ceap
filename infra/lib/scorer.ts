@@ -15,6 +15,7 @@ import { StageConfig } from './stage-config';
 
 export const MODELS_PREFIX = 'models/';
 export const CHECK_ROUTE = '/programs/{id}/check';
+export const SCORE_ROUTE = '/programs/{id}/score';
 
 export interface ScorerProps {
   config: StageConfig;
@@ -60,7 +61,9 @@ export class Scorer extends Construct {
         CEAP_SCHEDULER_ROLE_ARN: timerRole.roleArn,
       },
     });
-    props.api.addRoutes({ path: CHECK_ROUTE, methods: [apigw.HttpMethod.POST], integration: new HttpLambdaIntegration('Scorer', this.fn) });
+    const integration = new HttpLambdaIntegration('Scorer', this.fn);
+    props.api.addRoutes({ path: CHECK_ROUTE, methods: [apigw.HttpMethod.POST], integration });
+    props.api.addRoutes({ path: SCORE_ROUTE, methods: [apigw.HttpMethod.POST], integration });
   }
 
   private createRole(props: ScorerProps, name: string, timerRole: iam.IRole): iam.Role {

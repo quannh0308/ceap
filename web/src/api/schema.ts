@@ -665,6 +665,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/programs/{id}/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Score one record online with the program's champion model; served by the scorer Lambda */
+        post: operations["postProgramScore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}/approve": {
         parameters: {
             query?: never;
@@ -799,6 +818,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ScoreRequest: {
+            subject: string;
+            record?: {
+                [key: string]: number;
+            };
+        };
+        OnlineScore: {
+            subject: string;
+            /** Format: double */
+            score: number;
+            modelVersion: number;
+            shadow: boolean;
+            coldSubject: boolean;
+        };
         TokenRequest: {
             programId: string;
             tools: ("start_run" | "approve_run")[];
@@ -3212,6 +3245,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckDecision"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postProgramScore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The online score, stored as a shadow score until the program leaves shadow */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineScore"];
                 };
             };
             400: components["responses"]["BadRequest"];

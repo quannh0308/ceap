@@ -30,7 +30,11 @@ type ChampionCache struct {
 	Metrics  Metrics
 	Now      func() time.Time
 
-	mu        sync.Mutex
+	mu      sync.Mutex
+	entries map[string]*cachedChampion
+}
+
+type cachedChampion struct {
 	ensemble  *model.Ensemble
 	version   int
 	checkedAt time.Time
@@ -43,22 +47,36 @@ func TreesKey(name string, version int) string {
 func (c *ChampionCache) Read(ctx context.Context, name string) (*model.Ensemble, int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	now := c.Now()
-	if c.ensemble != nil && now.Sub(c.checkedAt) < ReloadEvery {
-		return c.ensemble, c.version, nil
+	if c.entries == nil {
+		c.entries = map[string]*cachedChampion{}
 	}
-	err := c.reload(ctx, name)
+	entry := c.entries[name]
+	if entry == nil {
+		entry = &cachedChampion{}
+		c.entries[name] = entry
+	}
+	now := c.Now()
+	if entry.ensemble != nil && now.Sub(entry.checkedAt) < ReloadEvery {
+		return entry.ensemble, entry.version, nil
+	}
+	err := entry.reload(ctx, c, name)
 	if err != nil {
 		c.Metrics.CountLoadFailure(ctx, name)
 	}
-	if c.ensemble == nil {
+	if entry.ensemble == nil {
 		return nil, 0, err
 	}
-	c.checkedAt = now
-	return c.ensemble, c.version, nil
+	entry.checkedAt = now
+	return entry.ensemble, entry.version, nil
 }
 
-func (c *ChampionCache) reload(ctx context.Context, name string) error {
+func (c *ChampionCache) Drop(name string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.entries, name)
+}
+
+func (e *cachedChampion) reload(ctx context.Context, c *ChampionCache, name string) error {
 	v, found, err := c.Registry.GetChampion(ctx, name)
 	if err != nil {
 		return fmt.Errorf("read champion of %s: %w", name, err)
@@ -66,7 +84,7 @@ func (c *ChampionCache) reload(ctx context.Context, name string) error {
 	if !found {
 		return fmt.Errorf("model %s has no champion: %w", name, model.ErrModelNotFound)
 	}
-	if c.ensemble != nil && v.Version == c.version {
+	if e.ensemble != nil && v.Version == e.version {
 		return nil
 	}
 	r, err := c.Loader.OpenArtifact(ctx, TreesKey(name, v.Version))
@@ -74,10 +92,10 @@ func (c *ChampionCache) reload(ctx context.Context, name string) error {
 		return fmt.Errorf("open trees of %s version %d: %w", name, v.Version, err)
 	}
 	defer r.Close()
-	e, err := model.LoadEnsemble(r)
+	loaded, err := model.LoadEnsemble(r)
 	if err != nil {
 		return fmt.Errorf("load trees of %s version %d: %w", name, v.Version, err)
 	}
-	c.ensemble, c.version = e, v.Version
+	e.ensemble, e.version = loaded, v.Version
 	return nil
 }

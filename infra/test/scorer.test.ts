@@ -22,6 +22,10 @@ test('the check route goes to the scorer with the Cognito authorizer', () => {
   });
 });
 
+test('the online score route goes to the scorer with the Cognito authorizer', () => {
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'POST /programs/{id}/score', AuthorizationType: 'JWT' });
+});
+
 test('the scorer reads only the models prefix of the artifacts bucket', () => {
   const policies = template.findResources('AWS::IAM::Policy', { Properties: { Roles: [{ Ref: Match.stringLikeRegexp('ScorerRole') }] } });
   const text = JSON.stringify(policies);

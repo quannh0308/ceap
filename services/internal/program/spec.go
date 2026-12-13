@@ -70,7 +70,15 @@ type Rank struct {
 	Features     string  `yaml:"features,omitempty"`
 	MinLift      float64 `yaml:"min_lift,omitempty"`
 	BudgetPerDay int     `yaml:"budget_per_day,omitempty"`
+	Serving      string  `yaml:"serving,omitempty"`
 }
+
+const (
+	ServingBatch  = "batch"
+	ServingOnline = "online"
+)
+
+func (r Rank) Online() bool { return r.Serving == ServingOnline }
 
 func (r Rank) EffectiveMinLift() float64 {
 	if r.MinLift == 0 {

@@ -39,6 +39,7 @@ type Version struct {
 	Metrics     Metrics `dynamodbav:"metrics"`
 	ArtifactURI string  `dynamodbav:"artifactUri"`
 	TrainedAt   string  `dynamodbav:"trainedAt"`
+	Endpoint    string  `dynamodbav:"endpoint,omitempty"`
 }
 
 type pointerItem struct {

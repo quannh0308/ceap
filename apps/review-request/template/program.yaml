@@ -22,3 +22,4 @@ rank:
   features: features.sql
   min_lift: 0.02
   budget_per_day: 20
+  serving: online

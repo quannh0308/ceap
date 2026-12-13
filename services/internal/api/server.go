@@ -48,6 +48,7 @@ type Deps struct {
 	ActionDetails   ActionDetailReader
 	Models          ModelDeps
 	Checker         PaymentChecker
+	Scorer          RecordScorer
 	Catalog         Catalog
 	Tokens          TokenStore
 	Apps            app.Catalog

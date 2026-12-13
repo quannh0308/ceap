@@ -1050,6 +1050,35 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /programs/{id}/score:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: postProgramScore
+      summary: Score one record online with the program's champion model; served by the scorer Lambda
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScoreRequest"
+      responses:
+        "200":
+          description: The online score, stored as a shadow score until the program leaves shadow
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlineScore"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /runs/{id}/approve:
     parameters:
       - name: id
@@ -1328,6 +1357,34 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    ScoreRequest:
+      type: object
+      required: [subject]
+      properties:
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 128
+        record:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+    OnlineScore:
+      type: object
+      required: [subject, score, modelVersion, shadow, coldSubject]
+      properties:
+        subject:
+          type: string
+        score:
+          type: number
+          format: double
+        modelVersion:
+          type: integer
+        shadow:
+          type: boolean
+        coldSubject:
+          type: boolean
     TokenRequest:
       type: object
       required: [programId, tools, uses, expiresInHours]
