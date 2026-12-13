@@ -159,10 +159,11 @@ func TestWinBackHandsOffOneFileAndTakesReceipts(t *testing.T) {
 	t.Logf("run %s: counts %+v, handed off %d, receipts %v, unknown %d, file s3://%s/%s",
 		run.RunId, *run.Counts, len(rows), counts,
 		len(rows)-counts["sent"]-counts["skipped"]-counts["failed"], bucket, key)
-	measureWinBack(ctx, t, api, cfg, stage, programID, run.RunDay)
+	readout := measureWinBack(ctx, t, api, cfg, stage, programID, run.RunDay)
+	checkDelivery(t, readout.Delivery, len(rows), counts)
 }
 
-func measureWinBack(ctx context.Context, t *testing.T, api *client.API, cfg aws.Config, stage, programID, day string) {
+func measureWinBack(ctx context.Context, t *testing.T, api *client.API, cfg aws.Config, stage, programID, day string) gen.Readout {
 	t.Helper()
 	queryFirst(ctx, t, sentReceiptsQuery, programID)
 	runDay, err := time.Parse(time.DateOnly, day)
@@ -178,5 +179,18 @@ func measureWinBack(ctx context.Context, t *testing.T, api *client.API, cfg aws.
 	t.Logf("readout status %s: %s", readout.Status, raw)
 	if readout.Arms.Treated.Outcomes == 0 || readout.Arms.Holdout.Outcomes == 0 {
 		t.Fatalf("readout arms = %+v, want both arms measured", readout.Arms)
+	}
+	return readout
+}
+
+func checkDelivery(t *testing.T, d *gen.ReadoutDelivery, handedOff int, counts map[string]int) {
+	t.Helper()
+	if d == nil {
+		t.Fatal("readout has no delivery block for a hand-off program")
+	}
+	missing := handedOff - counts["sent"] - counts["skipped"] - counts["failed"]
+	want := gen.ReadoutDelivery{HandedOff: handedOff, Sent: counts["sent"], Skipped: counts["skipped"], Failed: counts["failed"], Pending: missing, ReceiptDays: d.ReceiptDays}
+	if *d != want {
+		t.Fatalf("delivery = %+v, want %+v (a missing receipt is pending inside the window, never sent)", *d, want)
 	}
 }
