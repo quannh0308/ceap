@@ -40,7 +40,7 @@ func TestPostProgramRunWaitsForApprovalThenStarts(t *testing.T) {
 	if body["approvedBy"] != "user-sub" || body["approvedAt"] != "2026-12-10T10:00:00Z" {
 		t.Fatalf("run %v", body)
 	}
-	counts := map[string]any{"gaps": 0.0, "none": 0.0, "allowed": 3.0, "deferred": 2.0, "executed": 7.0, "failed": 1.0, "answered": 4.0}
+	counts := map[string]any{"gaps": 0.0, "none": 0.0, "allowed": 3.0, "deferred": 2.0, "executed": 7.0, "failed": 1.0, "answered": 4.0, "overRateLimit": 2.0}
 	if diff := cmp.Diff(counts, body["counts"]); diff != "" {
 		t.Fatalf("counts (-want +got):\n%s", diff)
 	}

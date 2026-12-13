@@ -99,6 +99,9 @@ func (s *Server) GetRun(ctx context.Context, req gen.GetRunRequestObject) (gen.G
 
 func convertCounts(p *chooser.Preview, c store.ActionCounts) *gen.RunCounts {
 	out := &gen.RunCounts{Allowed: c.Allowed, Deferred: c.Deferred, Executed: c.Executed, Failed: c.Failed, Answered: c.Answered}
+	if c.RateLimited > 0 {
+		out.OverRateLimit = &c.RateLimited
+	}
 	if p != nil {
 		out.Gaps, out.None = p.GapsFound, p.Proposed[chooser.KindNone]
 	}

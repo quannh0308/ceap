@@ -7,9 +7,13 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/readout"
+	"github.com/quannh0308/ceap/services/internal/store"
 )
 
-const readoutRetrySeconds = 10
+const (
+	readoutRetrySeconds = 10
+	readoutRunLimit     = 100
+)
 
 type ExtrasSource interface {
 	ReadExtras(ctx context.Context, programID string, version int) (readout.Extras, error)
@@ -48,7 +52,38 @@ func (s *Server) GetProgramReadout(ctx context.Context, req gen.GetProgramReadou
 	if err != nil {
 		return nil, err
 	}
-	return gen.GetProgramReadout200JSONResponse(convertReadout(r)), nil
+	out := convertReadout(r)
+	n, err := s.countOverRateLimit(ctx, req.Id, w)
+	if err != nil {
+		return nil, err
+	}
+	if n > 0 {
+		out.OverRateLimit = &n
+	}
+	return gen.GetProgramReadout200JSONResponse(out), nil
+}
+
+func (s *Server) countOverRateLimit(ctx context.Context, programID string, w readout.Window) (int, error) {
+	if s.deps.Catalog == nil || s.deps.Counts == nil {
+		return 0, nil
+	}
+	runs, err := s.deps.Catalog.ListProgramRuns(ctx, programID, readoutRunLimit)
+	if err != nil {
+		return 0, err
+	}
+	total := 0
+	for i := range runs {
+		r := &runs[i]
+		if r.Mode != store.ModeLive || r.RunDay < w.From || r.RunDay > w.To {
+			continue
+		}
+		c, err := s.deps.Counts.CountRunActions(ctx, r.RunID)
+		if err != nil {
+			return 0, err
+		}
+		total += c.RateLimited
+	}
+	return total, nil
 }
 
 func (s *Server) readChampion(ctx context.Context, spec program.Spec) (*readout.Champion, error) {

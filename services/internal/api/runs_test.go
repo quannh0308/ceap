@@ -105,7 +105,7 @@ func runDeps(runs *memRuns, starter *recordingStarter, events *recordingEvents) 
 		Programs: programs, DatasetVersions: listedVersions{confirmed}, Runs: runs, Starter: starter, Events: events,
 		NewID:  func() string { return testRunID },
 		Ask:    ask.ConnectDeps{Configs: &memExecutors{stored: map[string]store.ExecutorConfig{}}},
-		Counts: fixedCounts{counts: store.ActionCounts{Allowed: 3, Deferred: 2, Executed: 7, Failed: 1, Answered: 4}},
+		Counts: fixedCounts{counts: store.ActionCounts{Allowed: 3, Deferred: 2, Executed: 7, Failed: 1, Answered: 4, RateLimited: 2}},
 	}
 }
 

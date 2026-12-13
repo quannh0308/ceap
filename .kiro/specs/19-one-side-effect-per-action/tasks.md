@@ -17,10 +17,10 @@
 
 - [x] 3. Checkpoint: make check green
 
-- [ ] 4. Channel rate limits
+- [x] 4. Channel rate limits
   - [x] 4.1 `rateLimit` in the manifest schema and validation
   - [x] 4.2 Token bucket in the executor, delay instead of fail
-  - [ ] 4.3 "Over the rate limit" count in the readout and the run page
+  - [x] 4.3 "Over the rate limit" count in the readout and the run page
   - _Requirements: 3.1-3.3_
 
 - [ ] 5. Final checkpoint

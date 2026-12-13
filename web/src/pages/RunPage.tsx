@@ -91,6 +91,9 @@ function RunBody({ run, preview }: { run: Run; preview: Preview }) {
       <Card title="Where the records went">
         <Funnel label="Records CEAP could act on" heading={eligibleHeading(preview)} segments={buildEligibleSegments(preview)} />
         {run.counts && <Funnel label="What happened to them" heading={actedHeading(preview)} segments={buildActedSegments(preview, run.counts)} />}
+        {(run.counts?.overRateLimit ?? 0) > 0 && (
+          <p>Over the rate limit: {count(run.counts?.overRateLimit ?? 0)} waited for their turn on the channel. None were dropped.</p>
+        )}
       </Card>
       <Card title="What it did">
         <ul className="chip-row">{kinds.map(([k, v]) => <li key={k}><Chip tone="primary">{label(k)}: {count(v)}</Chip></li>)}</ul>

@@ -56,6 +56,14 @@ again, so the action is delayed, never failed, and the action item gets
 `rateLimited = true`. The executor reads each channel's `rateLimit` from the
 app catalog it embeds; `slack-ask` declares 1 per second, burst 1.
 
+### Over the rate limit
+
+`GET /runs/{id}` adds `counts.overRateLimit` (actions of the run with
+`rateLimited = true`), and the run page shows "Over the rate limit: N waited
+for their turn on the channel. None were dropped." when N is above 0.
+`GET /programs/{id}/readout` adds `overRateLimit`, the sum over the live runs
+whose run day falls in the readout window (the latest 100 runs).
+
 ## Data Models
 
 | Item | Table | Key | Fields |

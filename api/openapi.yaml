@@ -2377,6 +2377,9 @@ components:
           type: integer
         answered:
           type: integer
+        overRateLimit:
+          type: integer
+          description: Actions that waited for a channel's rate limit before they were sent; they are delayed, never dropped
     RunDecision:
       type: object
       properties:
@@ -2547,6 +2550,9 @@ components:
       type: object
       required: [programId, window, metric, status, arms, lift, kinds, autofill, budget, holdoutShare, replayed, replayAuc, organicFactor, warnings]
       properties:
+        overRateLimit:
+          type: integer
+          description: Actions of live runs in the window that waited for a channel's rate limit; they are delayed, never dropped
         model:
           $ref: "#/components/schemas/ReadoutModel"
         fraud:

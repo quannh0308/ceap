@@ -36,6 +36,13 @@ test('a finished real run is titled with its goal and its funnel adds up', async
   await expectNoSeriousIssues(container);
 });
 
+test('a run that waited on a channel limit says how many were over the rate limit', async () => {
+  const run = state.runs['r-seed-2'];
+  if (run.counts) run.counts.overRateLimit = 7;
+  renderApp('/runs/r-seed-2');
+  expect(await screen.findByText('Over the rate limit: 7 waited for their turn on the channel. None were dropped.')).toBeInTheDocument();
+});
+
 test('a practice run says nothing was changed', async () => {
   renderApp('/runs/r-seed-1');
   expect(await screen.findByText(/Nothing was changed/)).toBeInTheDocument();

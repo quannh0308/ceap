@@ -1357,6 +1357,8 @@ export interface components {
             executed: number;
             failed: number;
             answered: number;
+            /** @description Actions that waited for a channel's rate limit before they were sent; they are delayed, never dropped */
+            overRateLimit?: number;
         };
         RunDecision: {
             /**
@@ -1454,6 +1456,8 @@ export interface components {
             question?: string;
         };
         Readout: {
+            /** @description Actions of live runs in the window that waited for a channel's rate limit; they are delayed, never dropped */
+            overRateLimit?: number;
             model?: components["schemas"]["ReadoutModel"];
             fraud?: components["schemas"]["ReadoutFraud"];
             timeToFix?: components["schemas"]["ReadoutTimeToFix"];

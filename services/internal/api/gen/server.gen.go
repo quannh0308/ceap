@@ -1560,11 +1560,14 @@ type Readout struct {
 		Actual float64 `json:"actual"`
 		Target float64 `json:"target"`
 	} `json:"holdoutShare"`
-	Kinds         []KindStats       `json:"kinds"`
-	Lift          *Lift             `json:"lift"`
-	Metric        string            `json:"metric"`
-	Model         *ReadoutModel     `json:"model,omitempty"`
-	OrganicFactor *float64          `json:"organicFactor"`
+	Kinds         []KindStats   `json:"kinds"`
+	Lift          *Lift         `json:"lift"`
+	Metric        string        `json:"metric"`
+	Model         *ReadoutModel `json:"model,omitempty"`
+	OrganicFactor *float64      `json:"organicFactor"`
+
+	// OverRateLimit Actions of live runs in the window that waited for a channel's rate limit; they are delayed, never dropped
+	OverRateLimit *int              `json:"overRateLimit,omitempty"`
 	ProgramId     string            `json:"programId"`
 	ReplayAuc     *float64          `json:"replayAuc"`
 	Replayed      bool              `json:"replayed"`
@@ -1735,6 +1738,9 @@ type RunCounts struct {
 	Failed   int `json:"failed"`
 	Gaps     int `json:"gaps"`
 	None     int `json:"none"`
+
+	// OverRateLimit Actions that waited for a channel's rate limit before they were sent; they are delayed, never dropped
+	OverRateLimit *int `json:"overRateLimit,omitempty"`
 }
 
 // RunDecision defines model for RunDecision.

@@ -15,6 +15,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/readout"
+	"github.com/quannh0308/ceap/services/internal/store"
 )
 
 type cannedQueries struct{ err error }
@@ -88,5 +89,30 @@ func TestGetProgramReadoutAsksToRetryWhenPending(t *testing.T) {
 	NewHandler(config.Config{Stage: "dev"}, deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/programs/review-request/readout", http.NoBody))
 	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") != "10" {
 		t.Fatalf("code %d headers %v", rec.Code, rec.Header())
+	}
+}
+
+type rateCounts map[string]store.ActionCounts
+
+func (r rateCounts) CountRunActions(_ context.Context, runID string) (store.ActionCounts, error) {
+	return r[runID], nil
+}
+
+func TestGetProgramReadoutCountsActionsOverTheRateLimit(t *testing.T) {
+	deps := readoutDeps(t, cannedQueries{}, cannedExtras{})
+	deps.Catalog = &fakeCatalog{runs: map[string][]store.Run{"review-request": {
+		{RunID: "r1", Mode: store.ModeLive, RunDay: "2026-12-01"},
+		{RunID: "r2", Mode: store.ModeLive, RunDay: "2026-12-02"},
+		{RunID: "r3", Mode: store.ModeDryRun, RunDay: "2026-12-02"},
+		{RunID: "r4", Mode: store.ModeLive, RunDay: "2026-10-01"},
+	}}}
+	deps.Counts = rateCounts{"r1": {RateLimited: 2}, "r2": {RateLimited: 3}, "r3": {RateLimited: 50}, "r4": {RateLimited: 70}}
+	code, body := serve(t, deps, http.MethodGet, "/programs/review-request/readout?from=2026-11-11&to=2026-12-08", "")
+	if code != http.StatusOK || body["overRateLimit"] != float64(5) {
+		t.Fatalf("code %d over %v", code, body["overRateLimit"])
+	}
+	deps.Catalog = &fakeCatalog{runsErr: errCatalog}
+	if code, _ := serve(t, deps, http.MethodGet, "/programs/review-request/readout?from=2026-11-11&to=2026-12-08", ""); code != http.StatusInternalServerError {
+		t.Fatalf("catalog error: %d", code)
 	}
 }
