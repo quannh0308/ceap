@@ -31,7 +31,7 @@
 - [ ] 6. Bank walkthrough
   - [ ] 6.1 Record a real fraud-check run on the PaySim fixture into demo data
   - [ ] 6.2 Guided tour in demo mode
-  - [ ] 6.3 `docs/11-for-banks.md`
+  - [x] 6.3 `docs/11-for-banks.md`
   - _Requirements: 4.1-4.3, 6.2_
 
 - [x] 7. Same words everywhere: screen titles and empty states

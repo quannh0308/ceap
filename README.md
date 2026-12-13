@@ -203,6 +203,10 @@ See the [implementation plan](docs/04-implementation-plan.md).
 
 - [Why CEAP](docs/11-why-ceap.md): what CEAP does for a bank, a shop or a
   marketplace, in plain words.
+- [CEAP for a retail bank](docs/11-for-banks.md): day 1, week 1 and month
+  1 at a bank, what CEAP needs, what stays in your account, and the limits.
+- [Measured results](docs/proof/2026-12-13.md): the readouts behind the
+  proof lines.
 - [Vision](docs/01-vision.md): the problem, the solution, the alternatives
   and the trade-offs.
 - [High-level design](docs/02-hld.md): architecture, program spec, data

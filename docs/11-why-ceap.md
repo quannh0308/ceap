@@ -1,8 +1,9 @@
 # Why CEAP
 
 **For:** heads of data, data product owners and their teams.
-**Status:** written 2026-12-13. Items marked *(coming)* are specified in
-milestones 28-29 and not built yet; everything else runs today.
+**Status:** updated 2026-12-13. Items marked *(coming)* are milestones
+25, 29 and 30, which are being built now; everything else runs today on a
+dev stage in AWS.
 
 ## The promise
 
@@ -67,10 +68,21 @@ Every program leaves a small control group alone on purpose. CEAP then
 compares the records it acted on with the ones it did not, using your own
 later data, not the delivery tool's report.
 
-- **Measured on real runs:** 1,016 of 1,036 product descriptions filled
-  right, against 0 of 147 in the control group (UCI Online Retail II,
-  1,067,371 rows). Asked customers answered 56 points more often than the
-  control group (Olist orders, replayed).
+- **Measured on real runs** ([readouts of 2026-12-13](proof/2026-12-13.md)):
+  1,016 of 1,036 product descriptions present and right, against 0 of 147
+  in the control group (UCI Online Retail II, 1,067,371 rows). Asked
+  customers answered 61.6% of the time, the control group 5.7%: 56 points
+  more (Olist orders, with the answers replayed from the data, not sent to
+  real people).
+- **Measured at scale** ([scale and availability](10-scale-and-availability.md)):
+  10 million rows were ready in 24 minutes, and a live run over 1 million
+  gaps took 3 minutes, for about $0.47 of Glue compute in total. API reads
+  at 50 requests per second had a p95 of 131 ms, and 99.92% were answered.
+- **Measured on AI actions** ([reliability and AI](09-reliability-and-ai.md)):
+  grounded Enrich wrote 20 of 20 hidden descriptions right, against 29.4%
+  for copying from a matching row, for $0.0002 a fill. The operations agent
+  named the expected cause of 13 of 16 recorded failures, for $0.0058 in
+  total. A person accepts or dismisses each of its proposals.
 - When a model ranks who to act on first, it replaces the simple rule only
   after it beats the rule on the same budget.
 
@@ -99,20 +111,28 @@ CEAP's core.
 - **Runs in your own AWS account.** Your data never leaves it.
   ([install guide](07-install-on-aws.md))
 - **Personal data is masked** before any language model sees a sample.
-  ([high-level design](02-hld.md))
-- **A person approves every first real run**, and only approvers can install
-  apps or accept checks. ([App Store](08-app-store.md))
-- **Budgets cap every action**: contacts per person per day, spend per run.
-- **Everything is audited**: installs, approvals, accepted checks.
-- **A control group is always kept**, so no result is unproven.
+  ([code](../services/internal/llm/prompt.go))
+- **A person approves the first real run** of every program version, and
+  only approvers can install apps or accept checks.
+  ([code](../services/internal/gap/live.go), [App Store](08-app-store.md))
+- **Budgets cap every action**: contacts per person per day, API spend per
+  day, holds and job reruns. ([code](../services/internal/arbiter/budget.go))
+- **Changes are audited**: app installs and settings, accepted checks and
+  the operations agent's proposals. ([code](../services/internal/store/audit.go))
+- **A control group is always kept**, so every result is compared with
+  records CEAP left alone. ([code](../services/internal/chooser/holdout.go))
 
 ## What CEAP is not
 
 - Not a BI tool: it acts, and dashboards are a side effect.
 - Not a campaign or email platform: it decides and hands off.
 - Not a credit or lending decision engine.
-- Not real-time today: runs are daily; online scoring is
-  [planned](09-reliability-and-ai.md).
+- Not real-time today: runs are daily. Fraud checks can score one payment
+  on request (p95 at most 300 ms on dev,
+  [milestone 11](../.kiro/specs/11-stop-fraud-while-checking/tasks.md)); online scoring for any program is
+  *(coming)* in [milestone 25](09-reliability-and-ai.md).
+- Not a customer segmentation tool today: value tiers and campaign lists
+  are *(coming)* in milestone 29.
 
 ## Try it
 
