@@ -2,7 +2,7 @@
 
 **For:** heads of data, data product owners and their teams.
 **Status:** updated 2026-12-13. Items marked *(coming)* are milestones
-25, 29 and 30, which are being built now; everything else runs today on a
+25 and 30, which are being built now; everything else runs today on a
 dev stage in AWS.
 
 ## The promise
@@ -55,7 +55,7 @@ may be contacted.
 | Hold | holds a risky record until someone confirms it | a payment a fraud model flags |
 | Fix | reruns the job that broke the data | a daily load that missed a partition |
 | Route | sends the problem to its owner | an issue in the owner's tracker |
-| Hand off *(coming)* | delivers a list to the system that acts on it | this week's customers to reward, to your email platform |
+| Hand off | delivers a list to the system that acts on it | this week's customers to reward, to your email platform |
 
 **CEAP decides; your systems deliver.** CEAP does not replace your email
 platform, your CRM or your fraud system. It decides who, why and how many,
@@ -89,10 +89,9 @@ later data, not the delivery tool's report.
 ## Three teams, one loop
 
 **A retail bank.** Hold payments a fraud model flags and confirm them with
-the account holder, measured against a control group. *(coming)* Every
-Monday, the customers worth rewarding and the ones about to leave, handed to
-the bank's campaign tool, with the extra spend proven against customers who
-got nothing.
+the account holder, measured against a control group. Every Monday, the
+customers about to leave, handed to the bank's campaign tool as one file,
+with the result measured from later data against customers who got nothing.
 
 **An online shop.** Fill missing product descriptions from your own data,
 ask the catalog owner only for the rest, and keep the catalog complete as new
@@ -131,8 +130,8 @@ CEAP's core.
   on request (p95 at most 300 ms on dev,
   [milestone 11](../.kiro/specs/11-stop-fraud-while-checking/tasks.md)); online scoring for any program is
   *(coming)* in [milestone 25](09-reliability-and-ai.md).
-- Not a customer segmentation tool today: value tiers and campaign lists
-  are *(coming)* in milestone 29.
+- Not a customer segmentation tool: it builds campaign lists from rules
+  (milestone 29), not a full set of value tiers.
 
 ## Try it
 

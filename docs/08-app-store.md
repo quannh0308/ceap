@@ -200,6 +200,15 @@ provides:
 - **`costPerRun`** is plain words that the App Store shows on the app's
   card and page, so a person sees the cost before they keep an app on.
 
+### The customer-value app (milestone 29)
+
+`customer-value` is a declarative template app. Its template, "Win back
+at-risk customers", finds customers who moved their whole balance out, hands
+them to the customer's campaign tool as one `hand_off` file per run, and
+measures success with an outcome query against the control group. The App
+Store pack "Know your best and most at-risk customers" lists it and says
+plainly that CEAP picks the customers and the campaign tool contacts them.
+
 ## 3. What are the alternatives?
 
 | | A. Manifest, code out of process (preferred) | B. In-process plugins | C. Templates only | D. CDK constructs users deploy |

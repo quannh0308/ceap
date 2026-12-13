@@ -72,6 +72,12 @@ estimated cost             $0.04 compute, 0 paid API calls
 - **Automate approval.** Once a program has a good readout, she lets it run
   without approval inside its budgets. Any budget change still needs her.
 
+- **Hand a list to the campaign tool.** At the bank, Mia installs
+  `customer-value` and creates "Win back at-risk customers". Each run writes
+  one file of customers to her S3 prefix; the bank's campaign tool sends the
+  offers and posts a receipt per row. The readout compares the customers who
+  were sent an offer with the control group that got nothing.
+
 ## 4. The same journey without the GUI
 
 - **API and CLI.** A developer runs the same 8 stages with REST calls (the

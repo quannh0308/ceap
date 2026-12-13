@@ -124,3 +124,39 @@ through the evaluation harness (milestone 23).
   CDK assertions for schedules and least-privilege S3 access; web tests
   with axe; Playwright for the Hand off and Schedule cards.
 - Dev proof on PaySim as in Requirement 7.
+
+## Build vs spec
+
+What was built on 2026-12-13 differs from the design above in these ways.
+
+- **Success key.** `success` stays a string, so existing programs keep
+  parsing. An outcome query is `success: outcome_query` with a separate
+  `outcome: {sql, window_days}` block; the SQL is inline in the spec, not an
+  `outcomes.sql` file, because a program version stores one SQL file. The
+  outcomes job replaces `{{dataset}}` and reads `subject`, `succeeded` and
+  an optional `value` (stored as `amount`).
+- **Receipt signing.** Each hand-off row carries its own `receiptToken`,
+  signed with the stage answer key and valid for the receipt window. The
+  campaign tool posts it to `POST /results` with `kind: receipt`. There is
+  no per-program hand-off secret yet, and no receipts file reader.
+- **`unknown`.** An action with no `sent` receipt is left out of the
+  treated arm, so it can never count as sent. There is no sweep that writes
+  `unknown` after the window, and the readout does not yet show handed off,
+  sent, skipped, failed and unknown counts.
+- **Destination.** The executor writes to the stage artifacts bucket under
+  `handoff/`; the executor role can put objects under that prefix only. A
+  customer-named bucket and the webhook destination's URL and secret are
+  not wired to a config record yet; the webhook path is built and
+  unit-tested in the executor package.
+- **`include` and `hand_offs_per_run`.** Personal-data columns are not
+  joined into rows, and the per-run budget key is not added; a hand-off run
+  is one batch of every allowed action.
+- **Schedules.** `schedule` and `approve` are parsed and validated, and
+  `program.NextRun` computes the next time, but no Scheduler schedule is
+  created per program yet.
+- **customer-value.** One template, named `customer-value` (Win back
+  at-risk customers), not three. The PaySim fixture has one transaction per
+  customer, so the tier is a rule on balance ("moved the whole balance out"),
+  not spend over 90 days, and the outcome query is simulated.
+- **GUI.** The App Store pack lists `customer-value`. The Hand off,
+  Schedule, Runs and Overview changes are not built.

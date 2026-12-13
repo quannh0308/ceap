@@ -53,6 +53,44 @@ filled value below `min_confidence` falls through to the next action. The
 arbiter reads `priority` and the budgets of all programs at once. A new
 program needs a spec, a SQL file and maybe a template, and no new code.
 
+### Hand-off programs (milestone 29)
+
+A program can hand its list to the customer's own tool instead of acting
+itself. CEAP decides who, why and how many; the campaign tool contacts them.
+
+```yaml
+program: win-back-at-risk
+dataset: paysim
+subject: name_orig
+schedule: weekly(MON) 06:00      # or daily HH:MM, or manual (default)
+actions:
+  - kind: hand_off
+    to: s3                       # or webhook: one signed call per run
+    format: jsonl                # or csv
+    suggested: win_back_offer
+holdout: 0.1
+success: outcome_query
+outcome:
+  window_days: 30
+  sql: |
+    SELECT name_orig AS subject, <did it happen> AS succeeded, <amount> AS value
+    FROM {{dataset}}
+receipts: { window_days: 3 }
+```
+
+- **One file per run.** The executor writes
+  `handoff/<program>/<runId>.jsonl` once (a conditional put, so a retry
+  never writes twice). Each row has `runId`, `actionId`, `subject`,
+  `reason`, `suggested`, `tier`, `expiresAt` and a signed `receiptToken`.
+- **The control group is never exported.** Holdout actions are left out
+  before the file is built; a property test checks it for any assignment.
+- **Receipts.** The campaign tool posts `POST /results` with
+  `kind: receipt`, the row's token and `sent`, `skipped` or `failed`. An
+  action with no receipt is `unknown`, never `sent`.
+- **Success from later data.** The outcomes job runs `outcome.sql` once the
+  window has passed. The treated arm counts only actions with a `sent`
+  receipt; the control arm counts every held-out customer.
+
 ## 3. Data model
 
 The examples are invented, to show how the entities relate.
