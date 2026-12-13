@@ -9,16 +9,6 @@ import (
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
-type fakeVersions map[string][]Version
-
-func (f fakeVersions) GetChampion(context.Context, string) (Version, bool, error) {
-	return Version{}, false, nil
-}
-
-func (f fakeVersions) ListVersions(_ context.Context, name string, _ int) ([]Version, error) {
-	return f[name], nil
-}
-
 type fakePrograms struct {
 	versions []program.Version
 	err      error

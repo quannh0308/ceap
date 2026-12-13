@@ -37,7 +37,7 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
   const read = sfn.Pass.jsonata(scope, 'ReadModel', {
     assign: {
       model: '{% $states.input.model %}',
-      spec: `{% $exists(${template}) ? $merge([${template}, ${TARGET_EXPR}]) : undefined %}`,
+      spec: `{% $exists(${template}) ? $merge([${template}, ${TARGET_EXPR}]) : ${template} %}`,
       day: TRAIN_DAY,
       prefix: `{% 'features/' & (${programExpr(template)}) & '/' & ${TRAIN_DAY_EXPR} %}`,
     },

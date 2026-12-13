@@ -48,6 +48,7 @@ test('a training reads the program and dataset it is started for, and the templa
   expect(definition).toContain("$exists($states.input.dataset) ? {'dataset': $states.input.dataset}");
   expect(definition).toContain("$exists($states.input.program) ? {'program': $states.input.program}");
   expect(definition).toContain("'features/' & ($exists($states.input.program) ? $states.input.program");
+  expect(definition).not.toContain(': undefined');
 });
 
 test('the SageMaker role reads features and writes models only in the artifacts bucket', () => {
