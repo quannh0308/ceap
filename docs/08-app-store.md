@@ -75,12 +75,29 @@ A program uses it like any built-in channel: `send: { channel: app:slack-ask/sla
 ```text
 POST <app endpoint or Lambda>
 X-Ceap-Signature: sha256=<hmac of body>
-{ "actionId": "...", "kind": "ask", "gap": { ... }, "config": { ... } }
+Idempotency-Key: ceap:<actionId>:<n>
+{ "actionId": "...", "idempotencyKey": "ceap:<actionId>:<n>",
+  "kind": "ask", "gap": { ... }, "config": { ... } }
 -> 200 { "status": "sent" | "filled" | "failed", "result": { ... } }
+-> 409 { "status": "in_progress" }   (a Lambda app returns this body)
 ```
 
-Calls are idempotent by `actionId`, time out after 30 seconds and retry with
-backoff. Answers come back through the existing `POST /results`.
+Every call carries one idempotency key, the same on every retry of that
+action; `n` grows only when a person re-sends the action on purpose. An app
+**must** return the first result, without acting again, for a key it has seen
+in the last 24 hours. While a first call with the key is still running, it
+answers `409 in_progress` and the core retries with backoff. The first-party
+Lambda apps get this from the appkit: a keys table `ceap-<stage>-app-<id>-keys`
+in the app's own stack (TTL 24 hours) holds each key's status and result. A key
+left `in_progress` for more than 5 minutes is stale and the next retry may act
+once more; that crash window is the only place a duplicate can still happen.
+Calls time out after 30 seconds and retry with backoff. Answers come back
+through the existing `POST /results`.
+
+A channel may declare `rateLimit: { perSecond: 1, burst: 1 }`. The core takes
+a token from a bucket per stage, app and channel before each call; when the
+bucket is empty the action waits, it does not fail, and the run counts it under
+"Over the rate limit".
 
 **One contract for every connector:** a person enables a connector for one
 dataset (`PUT /apps/{id}/connectors/{datasetId}`), which creates the schedule

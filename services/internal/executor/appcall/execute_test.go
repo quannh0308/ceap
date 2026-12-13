@@ -110,7 +110,7 @@ func TestExecuteAppActionsCallsTheAppOnlyForAllowedActionsOfTheKind(t *testing.T
 		t.Fatal("signed with the wrong key")
 	}
 	var req app.ChannelRequest
-	if err := json.Unmarshal(inv.calls[0].Body, &req); err != nil || req.ActionID != "a1" || req.Gap["subject"] != "s1" || req.Config["channel"] != "#c" {
+	if err := json.Unmarshal(inv.calls[0].Body, &req); err != nil || req.ActionID != "a1" || req.IdempotencyKey != "ceap:a1:1" || inv.calls[0].Key != req.IdempotencyKey || req.Gap["subject"] != "s1" || req.Config["channel"] != "#c" {
 		t.Fatalf("request %+v %v", req, err)
 	}
 	if acts.items["a1"].Status != store.StatusExecuted || len(ev.got) != 1 || ev.got[0].Channel != slackCall.Ref || acts.items["h1"].Status != store.StatusAllowed {

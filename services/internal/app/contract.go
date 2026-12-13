@@ -15,6 +15,7 @@ import (
 
 const (
 	SignatureHeader = "X-Ceap-Signature"
+	KeyHeader       = "Idempotency-Key"
 	signaturePrefix = "sha256="
 	CallTimeout     = 30 * time.Second
 	MaxRetries      = 3
@@ -22,6 +23,7 @@ const (
 	StatusSent      = "sent"
 	StatusFilled    = "filled"
 	StatusFailed    = "failed"
+	StatusBusy      = "in_progress"
 	TargetLambda    = "lambda"
 	TargetHTTPS     = "https"
 	channelPrefix   = "app:"
@@ -32,16 +34,17 @@ var (
 	ErrBadReply     = errors.New("the app reply does not match the channel contract")
 	ErrGaveUp       = errors.New("the app did not answer after all retries")
 	refPattern      = regexp.MustCompile(`^app:([a-z][a-z0-9-]{2,39})/([a-z][a-z0-9-]{2,39})$`)
-	replyStatuses   = []string{StatusSent, StatusFilled, StatusFailed}
+	replyStatuses   = []string{StatusSent, StatusFilled, StatusFailed, StatusBusy}
 	backoffSchedule = []time.Duration{time.Second, 4 * time.Second, 16 * time.Second}
 )
 
 type ChannelRequest struct {
-	Contract int               `json:"contract"`
-	ActionID string            `json:"actionId"`
-	Kind     string            `json:"kind"`
-	Gap      map[string]any    `json:"gap"`
-	Config   map[string]string `json:"config"`
+	Contract       int               `json:"contract"`
+	ActionID       string            `json:"actionId"`
+	IdempotencyKey string            `json:"idempotencyKey,omitempty"`
+	Kind           string            `json:"kind"`
+	Gap            map[string]any    `json:"gap"`
+	Config         map[string]string `json:"config"`
 }
 
 type ChannelReply struct {
@@ -58,6 +61,7 @@ type Target struct {
 type SignedCall struct {
 	Body      []byte
 	Signature string
+	Key       string
 }
 
 type Invoker interface {
@@ -82,6 +86,10 @@ func VerifySignature(key, body []byte, signature string) bool {
 	return hmac.Equal([]byte(SignBody(key, body)), []byte(signature))
 }
 
+func IdempotencyKey(actionID string, group int) string {
+	return fmt.Sprintf("ceap:%s:%d", actionID, max(group, 1))
+}
+
 func ParseChannelRef(ref string) (appID, name string, ok bool) {
 	m := refPattern.FindStringSubmatch(ref)
 	if m == nil {
@@ -104,7 +112,7 @@ func DispatchAction(ctx context.Context, d Dispatcher, req ChannelRequest) (Chan
 	if err != nil {
 		return ChannelReply{}, fmt.Errorf("encode action %s: %w", req.ActionID, err)
 	}
-	call := SignedCall{Body: body, Signature: SignBody(d.Key, body)}
+	call := SignedCall{Body: body, Signature: SignBody(d.Key, body), Key: req.IdempotencyKey}
 	var last error
 	for attempt := 0; attempt <= MaxRetries; attempt++ {
 		if attempt > 0 {
@@ -112,9 +120,12 @@ func DispatchAction(ctx context.Context, d Dispatcher, req ChannelRequest) (Chan
 				return ChannelReply{}, fmt.Errorf("wait to retry action %s: %w", req.ActionID, err)
 			}
 		}
-		reply, err := invokeOnce(ctx, d, call)
+		reply, err := checkReply(invokeOnce(ctx, d, call))
+		if err == nil && reply.Status == StatusBusy {
+			err = fmt.Errorf("action %s key %s: %w", req.ActionID, req.IdempotencyKey, ErrTransient)
+		}
 		if !errors.Is(err, ErrTransient) {
-			return checkReply(reply, err, req.ActionID)
+			return reply, wrapCall(err, req.ActionID)
 		}
 		last = err
 	}
@@ -135,19 +146,26 @@ func invokeOnce(ctx context.Context, d Dispatcher, call SignedCall) ([]byte, err
 	return reply, err
 }
 
-func checkReply(raw []byte, err error, actionID string) (ChannelReply, error) {
+func wrapCall(err error, actionID string) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("call app for action %s: %w", actionID, err)
+}
+
+func checkReply(raw []byte, err error) (ChannelReply, error) {
 	if err != nil {
-		return ChannelReply{}, fmt.Errorf("call app for action %s: %w", actionID, err)
+		return ChannelReply{}, err
 	}
 	if len(raw) > MaxReplyBytes {
-		return ChannelReply{}, fmt.Errorf("action %s reply is %d bytes: %w", actionID, len(raw), ErrBadReply)
+		return ChannelReply{}, fmt.Errorf("reply is %d bytes: %w", len(raw), ErrBadReply)
 	}
 	var reply ChannelReply
 	if err := json.Unmarshal(raw, &reply); err != nil {
-		return ChannelReply{}, fmt.Errorf("action %s: %w: %w", actionID, ErrBadReply, err)
+		return ChannelReply{}, fmt.Errorf("%w: %w", ErrBadReply, err)
 	}
 	if !slices.Contains(replyStatuses, reply.Status) || !AcceptsContract(reply.Contract) {
-		return ChannelReply{}, fmt.Errorf("action %s status %q contract %d: %w", actionID, reply.Status, reply.Contract, ErrBadReply)
+		return ChannelReply{}, fmt.Errorf("status %q contract %d: %w", reply.Status, reply.Contract, ErrBadReply)
 	}
 	if len(reply.Result) == 0 {
 		reply.Result = json.RawMessage("{}")

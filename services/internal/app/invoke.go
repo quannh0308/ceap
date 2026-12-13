@@ -45,7 +45,7 @@ func (a Caller) InvokeApp(ctx context.Context, target Target, call SignedCall) (
 }
 
 func (a Caller) invokeLambda(ctx context.Context, name string, call SignedCall) ([]byte, error) {
-	payload, err := json.Marshal(LambdaEvent{Headers: map[string]string{SignatureHeader: call.Signature}, Body: string(call.Body)})
+	payload, err := json.Marshal(LambdaEvent{Headers: buildHeaders(call), Body: string(call.Body)})
 	if err != nil {
 		return nil, fmt.Errorf("encode lambda event: %w", err)
 	}
@@ -68,7 +68,9 @@ func (a Caller) postHTTPS(ctx context.Context, endpoint string, call SignedCall)
 		return nil, fmt.Errorf("build request to %s: %w", endpoint, err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set(SignatureHeader, call.Signature)
+	for k, v := range buildHeaders(call) {
+		req.Header.Set(k, v)
+	}
 	resp, err := a.HTTP.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("post %s: %w: %w", endpoint, ErrTransient, err)
@@ -78,12 +80,20 @@ func (a Caller) postHTTPS(ctx context.Context, endpoint string, call SignedCall)
 	switch {
 	case err != nil:
 		return nil, fmt.Errorf("read reply from %s: %w: %w", endpoint, ErrTransient, err)
-	case resp.StatusCode >= http.StatusInternalServerError:
+	case resp.StatusCode >= http.StatusInternalServerError || resp.StatusCode == http.StatusConflict:
 		return nil, fmt.Errorf("post %s: status %d: %w", endpoint, resp.StatusCode, ErrTransient)
 	case resp.StatusCode != http.StatusOK:
 		return nil, fmt.Errorf("post %s: status %d: %w", endpoint, resp.StatusCode, ErrBadReply)
 	}
 	return body, nil
+}
+
+func buildHeaders(call SignedCall) map[string]string {
+	h := map[string]string{SignatureHeader: call.Signature}
+	if call.Key != "" {
+		h[KeyHeader] = call.Key
+	}
+	return h
 }
 
 func CheckEndpoint(endpoint string) error {

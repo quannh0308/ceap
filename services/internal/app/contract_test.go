@@ -159,3 +159,39 @@ func TestAcceptsContract(t *testing.T) {
 		t.Fatal("contract versions")
 	}
 }
+
+func TestIdempotencyKeyNamesTheActionAndGroup(t *testing.T) {
+	cases := []struct {
+		group int
+		want  string
+	}{{0, "ceap:a-1:1"}, {1, "ceap:a-1:1"}, {3, "ceap:a-1:3"}}
+	for _, c := range cases {
+		if got := IdempotencyKey("a-1", c.group); got != c.want {
+			t.Errorf("group %d: %s", c.group, got)
+		}
+	}
+}
+
+func TestDispatchActionSendsTheSameKeyOnEveryRetry(t *testing.T) {
+	inv := &scriptedInvoker{replies: []scriptedReply{{err: ErrTransient}, {body: `{"status":"in_progress"}`}, {body: `{"status":"sent"}`}}}
+	req := askRequest
+	req.IdempotencyKey = IdempotencyKey(req.ActionID, 1)
+	reply, err := DispatchAction(context.Background(), dispatcher(inv), req)
+	if err != nil || reply.Status != StatusSent || len(inv.calls) != 3 {
+		t.Fatalf("reply %+v calls %d err %v", reply, len(inv.calls), err)
+	}
+	for _, c := range inv.calls {
+		var sent ChannelRequest
+		if err := json.Unmarshal(c.Body, &sent); err != nil || c.Key != "ceap:a-1:1" || sent.IdempotencyKey != c.Key {
+			t.Fatalf("call key %q body key %q %v", c.Key, sent.IdempotencyKey, err)
+		}
+	}
+}
+
+func TestDispatchActionGivesUpWhenTheKeyStaysInProgress(t *testing.T) {
+	inv := &scriptedInvoker{replies: []scriptedReply{{body: `{"status":"in_progress"}`}}}
+	_, err := DispatchAction(context.Background(), dispatcher(inv), askRequest)
+	if !errors.Is(err, ErrGaveUp) || len(inv.calls) != MaxRetries+1 {
+		t.Fatalf("calls %d err %v", len(inv.calls), err)
+	}
+}

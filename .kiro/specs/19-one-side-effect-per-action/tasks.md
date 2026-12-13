@@ -2,10 +2,10 @@
 
 ## Tasks
 
-- [ ] 1. Send the key from the executor
-  - [ ] 1.1 Derive the key, add the header and body field, update the
+- [x] 1. Send the key from the executor
+  - [x] 1.1 Derive the key, add the header and body field, update the
     contract in `docs/08-app-store.md`
-  - [ ] 1.2 Unit tests: same key on every retry
+  - [x] 1.2 Unit tests: same key on every retry
   - _Requirements: 1.1, 1.2_
 
 - [ ] 2. Keys in the appkit

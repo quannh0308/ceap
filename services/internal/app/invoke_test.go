@@ -91,3 +91,25 @@ func TestPostHTTPSRefusesPlainHTTPAndUnknownRuntimes(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 }
+
+func TestInvokeAndPostCarryTheIdempotencyKey(t *testing.T) {
+	keyed := SignedCall{Body: call.Body, Signature: call.Signature, Key: "ceap:a:1"}
+	fl := &fakeLambda{out: &lambda.InvokeOutput{Payload: []byte(`{"status":"sent"}`)}}
+	if _, err := (Caller{Lambda: fl}).InvokeApp(context.Background(), Target{Runtime: TargetLambda, Name: "fn"}, keyed); err != nil {
+		t.Fatal(err)
+	}
+	var ev LambdaEvent
+	if err := json.Unmarshal(fl.in.Payload, &ev); err != nil || ev.Headers[KeyHeader] != "ceap:a:1" {
+		t.Fatalf("event %+v %v", ev, err)
+	}
+	var got string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get(KeyHeader)
+		w.WriteHeader(http.StatusConflict)
+	}))
+	defer srv.Close()
+	_, err := Caller{HTTP: srv.Client()}.InvokeApp(context.Background(), Target{Runtime: TargetHTTPS, Name: srv.URL}, keyed)
+	if got != "ceap:a:1" || !errors.Is(err, ErrTransient) {
+		t.Fatalf("header %q err %v", got, err)
+	}
+}

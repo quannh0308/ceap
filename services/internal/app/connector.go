@@ -142,9 +142,9 @@ func callConnector(ctx context.Context, deps ConnectorDeps, link *ConnectorLink,
 	callCtx, cancel := context.WithTimeout(ctx, ConnectorTimeout)
 	defer cancel()
 	raw, err := deps.Invoker.InvokeApp(callCtx, link.Target, SignedCall{Body: body, Signature: SignBody(key, body)})
-	reply, err := checkReply(raw, err, run.RunID)
+	reply, err := checkReply(raw, err)
 	if err != nil {
-		return err.Error()
+		return wrapCall(err, run.RunID).Error()
 	}
 	if reply.Status != StatusSent {
 		return readReplyReason(reply)

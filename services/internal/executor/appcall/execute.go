@@ -178,7 +178,7 @@ func buildRequest(a store.Action, call Call) app.ChannelRequest {
 	if cfg == nil {
 		cfg = map[string]string{}
 	}
-	return app.ChannelRequest{ActionID: a.ActionID, Kind: a.Kind, Gap: gap, Config: cfg}
+	return app.ChannelRequest{ActionID: a.ActionID, IdempotencyKey: app.IdempotencyKey(a.ActionID, 1), Kind: a.Kind, Gap: gap, Config: cfg}
 }
 
 func settleReply(reply app.ChannelReply, err error) (status, reason string) {
