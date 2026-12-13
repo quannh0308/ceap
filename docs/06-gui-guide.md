@@ -18,6 +18,26 @@ control group is the share of records CEAP leaves alone to measure the
 effect. Lists hide test datasets and programs whose id starts with `smoke_`
 or `smoke-`; tick "Show test data" to see them.
 
+## Welcome (signed out)
+
+Before you sign in, the deployed site shows what CEAP does: the promise,
+the three steps (understand your data, act on what is wrong, prove it
+worked) with a screenshot each, three measured results with their
+sources, the use case packs and the safe-by-design facts. "Sign in" opens
+the sign-in page; "Try the demo" opens the README's instructions for the
+laptop demo, because the deployed site carries no demo data. The words
+come from `web/src/content/story.yaml`, the same file as the README's
+first section. This picture is from the dev stage.
+
+![Welcome](images/gui/welcome.png)
+
+## Apps by question
+
+The Apps page opens on "By question": one section per use case pack, with
+its question, the data it needs and what CEAP will not do. "Know your best
+and most at-risk customers" is marked coming soon and has no apps. "All
+apps" lists every app as before.
+
 ## Home
 
 You do: open the GUI and sign in. You see: one sentence on what CEAP does,
