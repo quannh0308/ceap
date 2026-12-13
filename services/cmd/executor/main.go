@@ -33,6 +33,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
+	"github.com/quannh0308/ceap/services/internal/executor/handoff"
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/obs"
@@ -118,12 +119,33 @@ func buildAppDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, lin
 	}
 }
 
+func buildHandOffDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, key []byte) handoff.Deps {
+	return handoff.Deps{
+		Actions: store.NewActions(db, cfg.TableName),
+		Files:   handoff.S3Files{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
+		Webhook: &hold.HTTPWebhook{Client: &http.Client{Timeout: ask.WebhookTimeout}, Now: time.Now},
+		Events:  bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
+		Sign: func(runID, actionID string, expires time.Time) string {
+			return result.SignToken(key, runID, actionID, expires)
+		},
+		Sleep: dataset.SleepContext, Now: time.Now,
+	}
+}
+
 func loadCatalog() app.Catalog {
 	c, err := app.LoadCatalog(apps.Catalog)
 	if err != nil {
 		log.Fatalf("start executor: %v", err)
 	}
 	return c
+}
+
+func readAnswerKey(ctx context.Context, awsCfg aws.Config, cfg config.Config) []byte {
+	key, err := (&ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)}).GetSecret(ctx, cfg.AnswerKeySecret)
+	if err != nil {
+		log.Fatalf("start executor: %v", err)
+	}
+	return key
 }
 
 func addJitter(d time.Duration) time.Duration { return rand.N(d/4 + 1) }
@@ -155,6 +177,7 @@ func main() {
 		ask: askDeps, hold: holdDeps,
 		fix:     buildFixDeps(awsCfg, cfg, db),
 		route:   buildRouteDeps(awsCfg, cfg, db),
+		handoff: buildHandOffDeps(awsCfg, cfg, db, readAnswerKey(ctx, awsCfg, cfg)),
 		apps:    buildAppDeps(awsCfg, cfg, db, askDeps.Links),
 		catalog: loadCatalog(),
 		secrets: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},

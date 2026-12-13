@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -15,6 +16,8 @@ const (
 	KindAnswer          = "answer"
 	KindOptOut          = "opt_out"
 	KindTimeout         = "timeout"
+	KindReceipt         = "receipt"
+	kindHandOff         = "hand_off"
 	SourceExecutor      = "executor"
 	kindHold            = "hold"
 	ScopeAll            = "all"
@@ -101,6 +104,8 @@ func CaptureResult(ctx context.Context, deps Deps, in Input) (Captured, error) {
 		return out, captureAnswer(ctx, deps, &a, in.Answer, now)
 	case KindOptOut:
 		return out, captureOptOut(ctx, deps, &a, in.Scope, now)
+	case KindReceipt:
+		return out, captureReceipt(ctx, deps, &a, in.Answer, now)
 	}
 	return Captured{}, fmt.Errorf("kind %q: %w", in.Kind, ErrBadResult)
 }
@@ -114,6 +119,18 @@ func captureAnswer(ctx context.Context, deps Deps, a *store.Action, answer strin
 		return fmt.Errorf("a hold answer must be %s or %s: %w", HoldConfirm, HoldDeny, ErrBadResult)
 	}
 	return storeResult(ctx, deps, a, KindAnswer, answer, SourcePerson, now)
+}
+
+var ReceiptStatuses = []string{"sent", "skipped", "failed"}
+
+func captureReceipt(ctx context.Context, deps Deps, a *store.Action, status string, now time.Time) error {
+	if a.Kind != kindHandOff {
+		return fmt.Errorf("a receipt is for a hand_off action, not %s: %w", a.Kind, ErrBadResult)
+	}
+	if !slices.Contains(ReceiptStatuses, strings.TrimSpace(status)) {
+		return fmt.Errorf("a receipt status must be sent, skipped or failed: %w", ErrBadResult)
+	}
+	return storeResult(ctx, deps, a, KindReceipt, strings.TrimSpace(status), SourceExecutor, now)
 }
 
 func CaptureTimeout(ctx context.Context, deps Deps, runID, actionID string) error {

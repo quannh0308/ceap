@@ -222,6 +222,7 @@ function buildSendStatements(props: ExecutorAccessProps): iam.PolicyStatement[] 
 export function buildExecutorStatements(props: ExecutorAccessProps): iam.PolicyStatement[] {
   return [
     new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.artifacts.arnForObjects(`${RUNS_PREFIX}*`)] }),
+    new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [props.artifacts.arnForObjects('handoff/*')] }),
     new iam.PolicyStatement({
       actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
       resources: [props.table.tableArn],

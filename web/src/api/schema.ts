@@ -1533,7 +1533,7 @@ export interface components {
         ResultSubmission: {
             token: string;
             /** @enum {string} */
-            kind: "answer" | "opt_out";
+            kind: "answer" | "opt_out" | "receipt";
             answer?: string;
             /**
              * @description For an opt-out, this program only or every program; program when not set

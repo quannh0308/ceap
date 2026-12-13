@@ -14,6 +14,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/executor/enrich"
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
+	"github.com/quannh0308/ceap/services/internal/executor/handoff"
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/program"
@@ -65,6 +66,7 @@ type executeDeps struct {
 	hold      hold.Deps
 	fix       fix.Deps
 	route     route.Deps
+	handoff   handoff.Deps
 	secrets   secretReader
 	results   result.Deps
 	jobs      result.JobDeps
@@ -101,6 +103,8 @@ func executeKind(ctx context.Context, deps executeDeps, in executeInput) (any, e
 		return executeFixes(ctx, deps, in)
 	case route.Kind:
 		return executeRoutes(ctx, deps, in)
+	case handoff.Kind:
+		return executeHandOffs(ctx, deps, in)
 	}
 	return nil, fmt.Errorf("run %s kind %q: %w", in.RunID, in.Kind, ErrNoExecutor)
 }

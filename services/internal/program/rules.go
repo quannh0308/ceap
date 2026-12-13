@@ -25,7 +25,7 @@ var (
 	datasetPattern  = regexp.MustCompile(dataset.IDRule)
 )
 
-var kindsWithExecutor = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route"}
+var kindsWithExecutor = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route", "hand_off"}
 
 func HasExecutor(kind string) bool { return slices.Contains(kindsWithExecutor, kind) }
 
@@ -51,6 +51,7 @@ func ValidateRules(b Bundle) ([]Problem, []Warning) {
 	checkActions(&r, s.Actions)
 	checkArbitration(&r, s.Arbitration)
 	checkSpendCap(&r, s)
+	checkSchedule(&r, s)
 	checkExclude(&r, s.Eligibility.Exclude)
 	checkGapsSQL(&r, b.GapsSQL)
 	sort.SliceStable(r.warnings, func(i, j int) bool { return r.warnings[i].Path < r.warnings[j].Path })
@@ -142,6 +143,8 @@ func checkAction(r *report, path string, a Action) {
 		checkFix(r, path, a)
 	case "route":
 		checkRoute(r, path, a)
+	case "hand_off":
+		checkHandOff(r, path, a)
 	case "ask":
 		if a.Who == "" {
 			r.addProblem(path+".who", "is required for an ask action")

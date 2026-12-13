@@ -3,14 +3,14 @@
 ## Tasks
 
 - [ ] 1. Programs on a schedule
-  - [ ] 1.1 `schedule` and `approve` in the spec schema and validation
+  - [x] 1.1 `schedule` and `approve` in the spec schema and validation
   - [ ] 1.2 One Scheduler schedule per program, created and removed with it
   - [ ] 1.3 Schedule card on the Setup tab with the next run time
   - _Requirements: 1.1-1.4, 6.2_
 
 - [ ] 2. Hand-off action
-  - [ ] 2.1 `hand_off` kind, executor, S3 and webhook destinations
-  - [ ] 2.2 Control group never handed off; idempotent per run (properties)
+  - [x] 2.1 `hand_off` kind, executor, S3 and webhook destinations
+  - [x] 2.2 Control group never handed off; idempotent per run (properties)
   - [ ] 2.3 Hand off card with a test batch; run page file link
   - _Requirements: 2.1-2.4, 6.1_
 

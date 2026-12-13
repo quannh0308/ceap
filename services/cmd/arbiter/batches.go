@@ -18,7 +18,7 @@ type batchWriter interface {
 	WriteManifest(ctx context.Context, runID string, batches []chooser.Batch) error
 }
 
-var batchKinds = []string{autofill.Kind, enrich.Kind, "ask", "hold", "fix", "route"}
+var batchKinds = []string{autofill.Kind, enrich.Kind, "ask", "hold", "fix", "route", "hand_off"}
 
 func writeBatches(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, allowed map[string][]string) (int, error) {
 	var all []chooser.Batch
@@ -36,6 +36,9 @@ func writeBatches(ctx context.Context, deps arbitrateDeps, run store.Run, spec p
 }
 
 func writeKindBatches(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, kind string, ids []string) ([]chooser.Batch, error) {
+	if kind == "hand_off" {
+		return deps.batches.WriteIDBatches(ctx, run.RunID, kind, ids, max(len(ids), 1))
+	}
 	if kind != autofill.Kind && kind != enrich.Kind {
 		return deps.batches.WriteIDBatches(ctx, run.RunID, kind, ids, deps.batchSize)
 	}

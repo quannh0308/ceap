@@ -31,6 +31,13 @@ type Spec struct {
 	Holdout     float64     `yaml:"holdout"`
 	Success     string      `yaml:"success"`
 	Rank        *Rank       `yaml:"rank,omitempty"`
+	Schedule    string      `yaml:"schedule,omitempty"`
+	Approve     string      `yaml:"approve,omitempty"`
+	Receipts    *Receipts   `yaml:"receipts,omitempty"`
+}
+
+type Receipts struct {
+	WindowDays int `yaml:"window_days"`
 }
 
 type Eligibility struct {
@@ -57,6 +64,10 @@ type Action struct {
 	Server           string            `yaml:"server,omitempty"`
 	Tool             string            `yaml:"tool,omitempty"`
 	TopK             *int              `yaml:"top_k,omitempty"`
+	To               string            `yaml:"to,omitempty"`
+	Format           string            `yaml:"format,omitempty"`
+	Include          []string          `yaml:"include,omitempty"`
+	Suggested        string            `yaml:"suggested,omitempty"`
 }
 
 type Arbitration struct {

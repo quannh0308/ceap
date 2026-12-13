@@ -196,7 +196,7 @@ test('the executor Lambda gets the streams, the bucket and the table in its envi
   });
 });
 
-test('the executor role reads the proposals prefix, writes Action items, sends asks and writes only Athena results to S3', () => {
+test('the executor role reads the proposals prefix, writes Action items, sends asks and writes only Athena results and hand-off files to S3', () => {
   const statements = readRoleStatements('ceap-test-executor-eu-west-1');
   const find = (action: string) => statements.find((s) => [s.Action].flat().includes(action));
   expect(JSON.stringify(find('s3:GetObject')?.Resource)).toContain('/runs/*');
@@ -206,6 +206,7 @@ test('the executor role reads the proposals prefix, writes Action items, sends a
   expect(JSON.stringify(find('firehose:PutRecordBatch')?.Resource)).toContain('ResultsStream');
   const actions = statements.flatMap((s) => [s.Action].flat());
   const puts = statements.filter((s) => [s.Action].flat().includes('s3:PutObject'));
-  expect(puts.map((s) => JSON.stringify(s.Resource)).every((r) => r.includes('/athena/*') && !r.includes('/runs/'))).toBe(true);
+  expect(puts.map((s) => JSON.stringify(s.Resource)).every((r) => (r.includes('/athena/*') || r.includes('/handoff/*')) && !r.includes('/runs/'))).toBe(true);
+  expect(puts.some((s) => JSON.stringify(s.Resource).includes('/handoff/*'))).toBe(true);
   expect(actions).not.toContain('dynamodb:DeleteItem');
 });

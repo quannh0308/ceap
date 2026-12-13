@@ -1,7 +1,7 @@
 package program
 
 var (
-	ActionKinds     = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route"}
+	ActionKinds     = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route", "hand_off"}
 	AutoFillMethods = []string{"lookup_same_key"}
 	AskChannels     = []string{"email", "sms", "push", "webhook"}
 	BudgetKeys      = []string{
@@ -14,6 +14,9 @@ var (
 	HoldErrors     = []string{"allow", "hold"}
 	DefaultCosts   = map[string]float64{"auto_fill": 0.01, "ask": 0.1, "enrich": 0.02, "fix": 0.05}
 	RouteModes     = []string{"webhook", "mcp"}
+	HandOffTargets = []string{"s3", "webhook"}
+	HandOffFormats = []string{"jsonl", "csv"}
+	ApproveModes   = []string{"first_run", "every_run"}
 )
 
 const (
@@ -26,6 +29,9 @@ const (
 	StagePlaceholder        = "{{stage}}"
 	MaxTopK                 = 20
 	SpendBudgetKey          = "api_spend_usd_per_day"
+	DefaultReceiptDays      = 3
+	MaxReceiptDays          = 30
+	ScheduleManual          = "manual"
 )
 
 func CostOf(a Action) float64 {

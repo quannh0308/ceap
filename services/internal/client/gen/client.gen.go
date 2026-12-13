@@ -690,8 +690,9 @@ func (e ReadoutStatus) Valid() bool {
 
 // Defines values for ResultSubmissionKind.
 const (
-	Answer ResultSubmissionKind = "answer"
-	OptOut ResultSubmissionKind = "opt_out"
+	Answer  ResultSubmissionKind = "answer"
+	OptOut  ResultSubmissionKind = "opt_out"
+	Receipt ResultSubmissionKind = "receipt"
 )
 
 // Valid indicates whether the value is a known member of the ResultSubmissionKind enum.
@@ -700,6 +701,8 @@ func (e ResultSubmissionKind) Valid() bool {
 	case Answer:
 		return true
 	case OptOut:
+		return true
+	case Receipt:
 		return true
 	default:
 		return false

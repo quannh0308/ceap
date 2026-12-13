@@ -2618,7 +2618,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [answer, opt_out]
+          enum: [answer, opt_out, receipt]
         answer:
           type: string
           maxLength: 1000

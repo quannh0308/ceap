@@ -71,8 +71,8 @@ func TestParseSpecReportsProblems(t *testing.T) {
 		want       []Problem
 	}{
 		{"unknown top key", "program: x\nowner: me\n", []Problem{{"owner", "is not a known key (line 2, column 1)"}}},
-		{"unknown nested keys", "actions:\n  - kind: ask\n    to: me\neligibility:\n  skip: 1\n", []Problem{
-			{"actions[0].to", "is not a known key (line 3, column 5)"},
+		{"unknown nested keys", "actions:\n  - kind: ask\n    via: me\neligibility:\n  skip: 1\n", []Problem{
+			{"actions[0].via", "is not a known key (line 3, column 5)"},
 			{"eligibility.skip", "is not a known key (line 5, column 3)"},
 		}},
 		{"wrong type", "holdout: lots\n", []Problem{{"holdout", "cannot construct !!str `lots` into float64 (line 1, column 10)"}}},

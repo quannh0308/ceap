@@ -36,6 +36,10 @@ func drawAction(t *rapid.T, kind string) Action {
 		drawRerunFields(t, &a)
 	case "enrich":
 		a.Method = "app:rag-enrich/grounded"
+	case "hand_off":
+		a.To = rapid.SampledFrom(HandOffTargets).Draw(t, "to")
+		a.Format = rapid.SampledFrom(HandOffFormats).Draw(t, "format")
+		a.Suggested = "win_back_offer"
 	case "ask":
 		a.Who = genName.Draw(t, "who")
 		a.Channel = rapid.SampledFrom(AskChannels).Draw(t, "channel")
