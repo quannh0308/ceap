@@ -32,7 +32,11 @@ PaySim fixture (synthetic mobile money payments) the fraud-check smoke
 test held a known fraud and released it on confirm, and a single check
 answered within 300 ms at p95 on dev
 ([milestone 11](../.kiro/specs/11-stop-fraud-while-checking/tasks.md)).
-Other measured results are in [why CEAP](11-why-ceap.md).
+The demo's retail bank tour replays one batch run recorded on dev on
+2026-12-13 (`make demo-record`): it found 59 transfers and cash-outs with
+no fraud decision on one day of the fixture and held none, because no
+payment scored at or above the 0.8 hold threshold. Its result page has no
+outcomes yet. Other measured results are in [why CEAP](11-why-ceap.md).
 
 ## What it needs
 

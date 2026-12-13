@@ -44,7 +44,9 @@
   - _Requirements: 1.5_
 
 - [ ] 8. Story review and final checkpoint
-  - [ ] 8.1 Five-second and first-run tests by a no-context reviewer;
-    fixes; `story-review.md`
+  - [x] 8.1 Five-second and first-run tests by a no-context reviewer;
+    fixes; `story-review.md` (run as a written checklist by the builder,
+    because the host refused a separate reviewer agent; a fresh-reader pass
+    is still owed)
   - [ ] 8.2 `make check` green; deploy web; new screenshots
   - _Requirements: 6.1_

@@ -6,6 +6,13 @@ http://127.0.0.1:5173 with a mock API over the committed fixtures. Every
 demo screen shows a "Demo data" badge in the top bar. `make web-screenshots`
 takes the pictures below from that demo.
 
+The demo offers a five-step **retail bank tour** in a card at the bottom
+right: About this data, Data health, the fraud-check program, its runs and
+the result. Its data is one real fraud-check run on the PaySim fixture,
+recorded on dev with `make demo-record`. Next, Back and End tour work from
+the keyboard. Settings > About shows how far the tour got, counted in this
+browser only and never sent anywhere.
+
 ## Find your way
 
 The navigation has four places: **Home**, **Data**, **Programs** and

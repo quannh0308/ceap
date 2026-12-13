@@ -52,6 +52,8 @@ Not for:
 ### Try it
 
 - Explore the GUI with demo data on your laptop, no AWS needed: `make web-demo`.
+  A five-step retail bank tour on synthetic payments starts from the demo's
+  first screen.
 - Install it in your own AWS account: [install guide](docs/07-install-on-aws.md).
 - Read [why CEAP](docs/11-why-ceap.md) for what it does for a bank, a shop or a marketplace.
 
