@@ -2123,6 +2123,30 @@ components:
           description: The checks that failed on at least one row, most rows affected first
           items:
             $ref: "#/components/schemas/Finding"
+        valueTiers:
+          $ref: "#/components/schemas/ValueTiers"
+    ValueTiers:
+      type: object
+      description: Customers by value tier, set by rules on a transactions dataset (a person key, a time column and an amount)
+      required: [amount, customers, tiers]
+      properties:
+        amount: { type: string, example: amount }
+        customers: { type: integer, format: int64 }
+        tiers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValueTier"
+    ValueTier:
+      type: object
+      required: [tier, label, customers]
+      properties:
+        tier: { type: string, enum: [top, at_risk, dormant, new, growing] }
+        label: { type: string, example: "Top customers (top 5% by spend)" }
+        customers: { type: integer, format: int64 }
+        template:
+          type: string
+          description: The customer-value template that acts on this tier
+        title: { type: string, example: Reward top customers }
     DataStory:
       type: object
       description: The "About this data" story; numbers in needs come from the findings, never from the language model

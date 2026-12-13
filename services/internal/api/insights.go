@@ -31,7 +31,11 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 	story.Needs = append(story.Needs, s.describeTopNeed(ctx, d.ID)...)
 	out := gen.DatasetInsights{
 		Id: d.ID, Version: d.Version, Summary: summarizeDataset(d), Roles: convertRoles(d.Schema), Story: story,
-		ChecksRun: len(all), Findings: convertFindings(failing, c),
+		ChecksRun: check.CountChecks(all), Findings: convertFindings(failing, c),
+	}
+	if t, ok := check.FindTiers(all); ok {
+		out.ValueTiers = convertTiers(t)
+		out.Story.Needs = append(check.DescribeTiers(t, c.Templates), out.Story.Needs...)
 	}
 	return gen.GetDatasetInsights200JSONResponse(out), nil
 }
@@ -188,6 +192,18 @@ func convertFindings(list []check.Finding, c check.Context) []gen.Finding {
 			Source: gen.FindingSource(source), Failing: f.Failing, Share: float32(f.Share), Examples: examples, Previous: f.Previous,
 			Sentence: &sentence, Fit: convertFit(check.FitFinding(*f, c)), Fillable: convertFillable(f.Fillable),
 		})
+	}
+	return out
+}
+
+func convertTiers(f check.Finding) *gen.ValueTiers {
+	out := &gen.ValueTiers{Amount: f.Column, Customers: f.Rows}
+	for _, t := range check.ListTiers(f) {
+		item := gen.ValueTier{Tier: gen.ValueTierTier(t.Name), Label: t.Label, Customers: t.Customers}
+		if t.Template != "" {
+			item.Template, item.Title = &t.Template, &t.Title
+		}
+		out.Tiers = append(out.Tiers, item)
 	}
 	return out
 }

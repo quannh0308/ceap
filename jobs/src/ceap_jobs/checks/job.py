@@ -21,6 +21,7 @@ from ceap_jobs.checks.plan import (
     quote,
 )
 from ceap_jobs.checks.predict import measure_fillable
+from ceap_jobs.checks.tiers import Tiers, find_value_tiers
 from ceap_jobs.names import check_dataset_id
 from ceap_jobs.session import Catalog, build_session
 
@@ -261,6 +262,22 @@ def write_findings(
         db.delete_item(TableName=table, Key=key)
 
 
+def build_tier_item(dataset_id: str, version: int, tiers: Tiers) -> dict[str, Any]:
+    return {
+        "pk": {"S": finding_key(dataset_id, version)},
+        "sk": {"S": f"value_tier:{tiers.amount}"},
+        "kind": {"S": "value_tier"},
+        "column": {"S": tiers.amount},
+        "source": {"S": "built_in"},
+        "failing": {"N": "0"},
+        "rows": {"N": str(tiers.customers)},
+        "share": {"N": "0"},
+        "examples": {"S": "[]"},
+        "tiers": {"M": {k: {"N": str(v)} for k, v in tiers.counts.items()}},
+        "checkedAt": {"S": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")},
+    }
+
+
 def read_list(value: dict[str, Any] | None) -> list[str]:
     return [str(v.get("S", "")) for v in (value or {}).get("L", [])]
 
@@ -326,4 +343,7 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> l
     columns = [n for n in df.columns if not n.startswith("_")]
     outcomes = run_checks(df, facts, roles, previous, read_accepted(db, table, ds, columns))
     write_findings(db, table, ds, version, outcomes, previous)
+    tiers = find_value_tiers(df, facts, roles)
+    if tiers:
+        db.put_item(TableName=table, Item=build_tier_item(ds, version, tiers))
     return outcomes

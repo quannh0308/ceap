@@ -24,6 +24,7 @@ type Finding struct {
 	Previous *int64
 	Note     string
 	Fillable *float64
+	Tiers    map[string]int64
 }
 
 type FindingReader interface {

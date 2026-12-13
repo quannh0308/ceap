@@ -168,3 +168,25 @@ func TestGetDatasetInsightsBuildsAStoryWithoutTheLanguageModel(t *testing.T) {
 		t.Fatalf("code %d", code)
 	}
 }
+
+func TestGetDatasetInsightsShowsValueTiersAndTheirNeeds(t *testing.T) {
+	deps := schemaDeps(proposedRetail(), "sub-1")
+	tiers := check.Finding{CheckID: "value_tier:amount", Kind: check.KindValueTier, Column: "amount", Rows: 100,
+		Tiers: map[string]int64{"top": 5, "at_risk": 0, "dormant": 1200, "new": 10, "growing": 80}}
+	deps.Findings = fakeFindings{list: append(retailFindings(), tiers)}
+	code, body := serve(t, deps, http.MethodGet, "/datasets/online_retail/insights", "")
+	if code != http.StatusOK {
+		t.Fatalf("%d %v", code, body)
+	}
+	value := body["valueTiers"].(map[string]any)
+	list := value["tiers"].([]any)
+	top := list[0].(map[string]any)
+	if body["checksRun"] != 3.0 || value["customers"] != 100.0 || len(list) != 5 || top["customers"] != 5.0 || top["template"] != "customer-value-reward" {
+		t.Fatalf("value %v", value)
+	}
+	needs := body["story"].(map[string]any)["needs"].([]any)
+	if needs[0] != "5 top customers by amount: install the customer-value app to reward them." ||
+		needs[1] != "1,200 dormant customers by amount: install the customer-value app to wake them up." {
+		t.Fatalf("needs %v", needs)
+	}
+}

@@ -979,6 +979,33 @@ func (e TokenRequestTools) Valid() bool {
 	}
 }
 
+// Defines values for ValueTierTier.
+const (
+	AtRisk  ValueTierTier = "at_risk"
+	Dormant ValueTierTier = "dormant"
+	Growing ValueTierTier = "growing"
+	New     ValueTierTier = "new"
+	Top     ValueTierTier = "top"
+)
+
+// Valid indicates whether the value is a known member of the ValueTierTier enum.
+func (e ValueTierTier) Valid() bool {
+	switch e {
+	case AtRisk:
+		return true
+	case Dormant:
+		return true
+	case Growing:
+		return true
+	case New:
+		return true
+	case Top:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetDatasetParamsInclude.
 const (
 	Profile GetDatasetParamsInclude = "profile"
@@ -1607,7 +1634,10 @@ type DatasetInsights struct {
 
 	// Summary One sentence on what the data is; built from the roles when the proposer gave none
 	Summary string `json:"summary"`
-	Version int    `json:"version"`
+
+	// ValueTiers Customers by value tier, set by rules on a transactions dataset (a person key, a time column and an amount)
+	ValueTiers *ValueTiers `json:"valueTiers,omitempty"`
+	Version    int         `json:"version"`
 }
 
 // DatasetList defines model for DatasetList.
@@ -2590,6 +2620,32 @@ type TrainingStarted struct {
 type ValueArm struct {
 	Mean     float64 `json:"mean"`
 	Subjects int     `json:"subjects"`
+}
+
+// ValueTier defines model for ValueTier.
+type ValueTier struct {
+	Customers int64 `json:"customers"`
+
+	// Label Example: Top customers (top 5% by spend)
+	Label string `json:"label"`
+
+	// Template The customer-value template that acts on this tier
+	Template *string       `json:"template,omitempty"`
+	Tier     ValueTierTier `json:"tier"`
+
+	// Title Example: Reward top customers
+	Title *string `json:"title,omitempty"`
+}
+
+// ValueTierTier defines model for ValueTier.Tier.
+type ValueTierTier string
+
+// ValueTiers Customers by value tier, set by rules on a transactions dataset (a person key, a time column and an amount)
+type ValueTiers struct {
+	// Amount Example: amount
+	Amount    string      `json:"amount"`
+	Customers int64       `json:"customers"`
+	Tiers     []ValueTier `json:"tiers"`
 }
 
 // DatasetId defines model for DatasetId.

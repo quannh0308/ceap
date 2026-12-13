@@ -1270,6 +1270,27 @@ export interface components {
             checksRun: number;
             /** @description The checks that failed on at least one row, most rows affected first */
             findings: components["schemas"]["Finding"][];
+            valueTiers?: components["schemas"]["ValueTiers"];
+        };
+        /** @description Customers by value tier, set by rules on a transactions dataset (a person key, a time column and an amount) */
+        ValueTiers: {
+            /** @example amount */
+            amount: string;
+            /** Format: int64 */
+            customers: number;
+            tiers: components["schemas"]["ValueTier"][];
+        };
+        ValueTier: {
+            /** @enum {string} */
+            tier: "top" | "at_risk" | "dormant" | "new" | "growing";
+            /** @example Top customers (top 5% by spend) */
+            label: string;
+            /** Format: int64 */
+            customers: number;
+            /** @description The customer-value template that acts on this tier */
+            template?: string;
+            /** @example Reward top customers */
+            title?: string;
         };
         /** @description The "About this data" story; numbers in needs come from the findings, never from the language model */
         DataStory: {
