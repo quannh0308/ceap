@@ -33,8 +33,8 @@
   - [x] 7.2 Tier chart and "needs" lines; new program flow templates (the needs say "255 top customers by amount: reward them with ...", not "had no offer in 90 days", because CEAP does not yet join past hand-offs into the tiers; the new program flow shows the three templates only on a dataset with tiers, first, with their counts; the Hand off card in Connect actions is task 2.3)
   - _Requirements: 5.1-5.3, 6.5_
 
-- [ ] 8. Final checkpoint
-  - [ ] 8.1 `make check` green, coverage at or above 80% (coverage met; one demo e2e test, the walk at 390 px, times out)
+- [x] 8. Final checkpoint
+  - [x] 8.1 `make check` green, coverage at or above 80% (Go internal 95.0%, Python 95.52% on 228 tests, infra 271 tests, web 214 tests, e2e 20 passed and 1 skipped; the demo walk at 390 px timed out because the fixed Retail bank tour card covered the "Open the run" link on a phone, so the click waited 30 s; milestone 28 put the tour in the page flow below 840 px, and the walk now passes)
   - [x] 8.2 Deploy; PaySim weekly win-back run on dev with an S3 hand-off,
     a replayed receipt file and an outcome readout (on dev 2026-12-13 the
     weekly program smoke-winback-202612132209, run

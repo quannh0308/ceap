@@ -175,8 +175,7 @@ export class ControlStack extends Stack {
     const handler = this.createApiFunction(props);
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(buildQueueSendStatement(this.work.queue));
-    this.programSchedules.buildApiStatements(config).forEach((st) => handler.addToRolePolicy(st));
-    addReceiptsRule(this, config, props.artifacts, handler);
+    this.wireApiEvents(props, handler);
     this.install = this.createInstallSaga(props, handler, removalPolicy);
     this.api = this.createHttpApi(props, handler);
     this.mcp = this.createMcpFunction(props);
@@ -268,6 +267,11 @@ export class ControlStack extends Stack {
       logGroup,
       environment: this.buildApiEnvironment(props),
     });
+  }
+
+  private wireApiEvents(props: ControlStackProps, handler: lambda.Function): void {
+    this.programSchedules.buildApiStatements(props.config).forEach((st) => handler.addToRolePolicy(st));
+    addReceiptsRule(this, props.config, props.artifacts, handler);
   }
 
   private buildApiEnvironment(props: ControlStackProps): Record<string, string> {
