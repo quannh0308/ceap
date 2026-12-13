@@ -155,6 +155,13 @@ are built as functions; routing gaps to a challenger is not wired yet.
   operations: `explain_dataset`, `list_gaps`, `draft_program`, `preview_actions`,
   `explain_action`, `get_readout`. Read tools are open. Tools that execute
   actions need an approval token.
+- **An operations agent only proposes (milestone 24).** When a run fails,
+  the Lambda `ceap-<stage>-agent` reads the run, program, dataset and apps
+  in process with the same read handlers (`get_run`, `list_runs` and the
+  MCP read tools) through a Bedrock Converse tool-use loop, then calls
+  `propose_change`, which only stores a proposal. Routes: `GET /proposals`,
+  `POST /proposals/{itemId}/decision`, `GET` and `PUT /agent`. Limits: 20
+  tool calls, 2 minutes, $0.25 a day per stage; off by default.
 - **CEAP is also an MCP client.** A Route or Fix action can call a tool on another MCP
   server, such as GitHub `create_issue`, with no custom connector code.
 
@@ -204,7 +211,9 @@ ceap/
   `ceap-<stage>-install` with an undo step for each step). Details in doc 09.
 - **AI actions (milestones 22-25):** grounded Enrich with S3 Vectors and a
   Bedrock text model, one evaluation harness for models, prompts and fill
-  methods, an operations agent that only proposes, and online scoring
+  methods, an operations agent that only proposes (built in milestone 24:
+  failed runs get a proposal on Home that a person accepts or dismisses),
+  and online scoring
   with a drift watch. Details in doc 09.
 - **Know your data (milestone 27):** after every dataset version CEAP
   profiles it, runs built-in checks, checks the language model proposed and

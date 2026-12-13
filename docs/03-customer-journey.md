@@ -95,6 +95,7 @@ estimated cost             $0.04 compute, 0 paid API calls
 | The email domain is not verified | the Ask executor stays off, and the preview says so |
 | A webhook fails | the action is retried with backoff, then marked failed in the readout |
 | The readout shows no lift | the program keeps running in preview only until Mia changes it |
+| A practice run fails | if Mia turned the operations agent on in Settings, a proposal appears under the item on Home: what happened, why, and one change; Accept opens the page to make it, Dismiss hides it |
 
 ## 6. Security and data handling
 

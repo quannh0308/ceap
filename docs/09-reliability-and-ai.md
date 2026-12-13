@@ -121,4 +121,5 @@ enable switch and starts with read-only proposals.
 
 1. **Reference text for Enrich:** public product descriptions from the UCI
    data, or an outside public catalog.
-2. **Agent model:** Nova Lite for cost, or a larger model for tool use.
+2. **Agent model:** decided for now: Amazon Nova Lite. On the 16-incident
+   evaluation set it found 13 expected causes for $0.0058 in total.

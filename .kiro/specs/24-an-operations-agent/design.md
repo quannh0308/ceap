@@ -70,3 +70,51 @@ budget), the event, then the loop. Every tool result is wrapped as
 - Go unit tests with a fake model that replays recorded turns.
 - The incident evaluation set in CI with recorded tool replies.
 - Dev: seed a failing run and check the proposal on Home.
+
+## As built
+
+What the build does where it differs from the design above:
+
+- **Attention events.** `RunFailed` comes from the Step Functions
+  execution status event of `ceap-<stage>-run` (FAILED, TIMED_OUT,
+  ABORTED) on the default bus, so no new publisher was needed. A rule on
+  bus `ceap-<stage>` also sends `ConnectionDisabled`, `InstallFailed`,
+  `ConnectorStalled` and `ReadoutDropped` to the agent queue, and the agent
+  reads them, but no code publishes these four yet.
+- **Queue and dedupe.** `ceap-<stage>-agent` is a standard SQS queue with a
+  dead-letter queue (two receives), batch size 1, at most 2 in flight. The
+  agent claims an item with a conditional put on `PROPOSAL#<stage>` /
+  `<itemId>`, so one item gives one proposal even when a message arrives
+  twice. The item id matches the Home attention key (`run-<runId>`,
+  `conn-<programId>`, `app-<appId>`).
+- **Agent Lambda.** `ceap-<stage>-agent` runs the MCP binary with
+  `CEAP_ROLE=agent`. Its API handler has no run starter, event publisher,
+  drafter or token store, and its role can write only items whose key
+  starts with `PROPOSAL#<stage>`, `AGENTBUDGET#<stage>` or `AUDIT#<stage>`.
+  It has no `states:StartExecution`, `events:PutEvents` or secret reads.
+- **Tools.** `get_run` and `list_runs` (new, in process), plus the MCP read
+  tools `explain_dataset`, `explain_action`, `explain_app`, `get_readout`,
+  `list_findings`, `list_gaps` and `list_apps`. `search_logs` and
+  `get_trace` are not built.
+- **Budget.** A cost cap of $0.25 a day per stage (`AGENT_BUDGET_USD`).
+  Before each model call the agent reserves a worst-case cost with a
+  conditional update on `AGENTBUDGET#<stage>` / `<day>`, and settles the
+  real cost from the token usage after the call. A used-up budget files a
+  `paused` proposal, and Home says "The agent is paused for today". Tool
+  calls are counted on the proposal, not on the budget item.
+- **Settings.** `AGENT#<stage>` / `SETTINGS` holds the on switch, off by
+  default. `PUT /agent` needs the `approvers` group. `GET /agent` gives
+  today's spend and the accept rate over 30 days. Settings has an
+  "Operations agent" tab.
+- **Decisions.** `POST /proposals/{itemId}/decision` accepts or dismisses
+  an open proposal and writes an audit entry; the agent's own proposal is
+  audited as actor `agent`. Accept opens the attention item's page, where
+  the person makes the change through the normal routes. There is no
+  program diff view and no decision by approval token yet.
+- **Evaluation set.** `services/internal/agent/testdata/incidents.json`
+  holds 16 seeded incidents with the expected cause. The model turns were
+  recorded from one live run on Amazon Nova Lite (13 of 16 right, $0.0058).
+  CI replays the recorded turns against the recorded tool replies, checks
+  the replay gives the recorded cause, and prints the hit rate
+  (`make test-go`). Re-record with
+  `go test -tags eval -run TestLiveIncidents -update ./internal/agent/`.
