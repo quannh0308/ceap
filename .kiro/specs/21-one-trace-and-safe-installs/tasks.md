@@ -11,8 +11,8 @@
 
 - [ ] 2. Checkpoint: make check green
 
-- [ ] 3. Contract test kit
-  - [ ] 3.1 `appkit/contracttest` with the six checks
+- [x] 3. Contract test kit
+  - [x] 3.1 `appkit/contracttest` with the six checks
   - [ ] 3.2 Run it on every first-party app in CI; doc 08 section
   - _Requirements: 2.1-2.3_
 
