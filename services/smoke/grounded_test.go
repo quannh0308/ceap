@@ -71,11 +71,16 @@ func createGroundedProgram(ctx context.Context, t *testing.T, c *gen.ClientWithR
 	if err != nil || len(draft.Problems) > 0 {
 		t.Fatalf("draft %+v: %v", draft, err)
 	}
-	if _, _, err := api.CreateProgram(ctx, replaceProgramID(draft.SpecYaml, programID), draft.GapsSql); err != nil {
+	spec := strings.Replace(draft.SpecYaml, "program: "+template, "program: "+programID, 1)
+	withoutEnrich := filterActions(spec, func(block string) bool { return !strings.Contains(block, "kind: enrich") })
+	if _, _, err := api.CreateProgram(ctx, withoutEnrich, draft.GapsSql); err != nil {
 		t.Fatal(err)
 	}
 	enable, err := c.EnableProgramAppWithResponse(ctx, programID, groundedApp)
 	requireStatus(t, "enable rag-enrich", err, enable.StatusCode(), http.StatusNoContent, enable.Body)
+	if _, _, err := api.CreateProgram(ctx, spec, draft.GapsSql); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestGroundedEnrichAnswersTheMaskedCheckWithCitations(t *testing.T) {
@@ -89,6 +94,7 @@ func TestGroundedEnrichAnswersTheMaskedCheckWithCitations(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForAppStack(ctx, t, cloudformation.NewFromConfig(cfg), aws.ToString(installed.StackName))
+	t.Logf("install %s stack status %s", aws.ToString(installed.StackName), aws.ToString(installed.StackStatus))
 	indexed := indexDescriptions(ctx, t, c, datasetID, programID)
 	if indexed.Status != gen.ConnectorRunStatusIndexed {
 		t.Fatalf("index run %+v", indexed)

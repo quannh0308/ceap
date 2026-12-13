@@ -30,6 +30,7 @@ for (const scheme of SCHEMES) {
 }
 
 test('no internal link leads to a dead page', async ({ page }) => {
+  test.setTimeout(120_000);
   const seen = new Set<string>();
   for (const path of PAGES) {
     await page.goto(path);

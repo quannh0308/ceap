@@ -67,10 +67,10 @@ func installSmokeApp(ctx context.Context, t *testing.T, c *gen.ClientWithRespons
 		t.Fatalf("get app %s: %v", id, err)
 	}
 	if got.JSON200.Installed != nil {
-		return *got.JSON200.Installed
+		return waitForInstall(ctx, t, c, id)
 	}
 	resp, err := c.InstallAppWithResponse(ctx, id)
-	if err != nil || resp.JSON200 == nil {
+	if err != nil || (resp.JSON200 == nil && resp.JSON202 == nil) {
 		t.Fatalf("install %s: %v %s", id, err, resp.Body)
 	}
 	t.Cleanup(func() {
@@ -79,7 +79,30 @@ func installSmokeApp(ctx context.Context, t *testing.T, c *gen.ClientWithRespons
 			t.Errorf("uninstall %s: %v", id, err)
 		}
 	})
-	return *resp.JSON200
+	if resp.JSON200 != nil {
+		return *resp.JSON200
+	}
+	return waitForInstall(ctx, t, c, id)
+}
+
+func waitForInstall(ctx context.Context, t *testing.T, c *gen.ClientWithResponses, id string) gen.AppInstall {
+	t.Helper()
+	for ctx.Err() == nil {
+		got, err := c.GetAppWithResponse(ctx, id)
+		if err != nil || got.JSON200 == nil || got.JSON200.Installed == nil {
+			t.Fatalf("read install of %s: %v", id, err)
+		}
+		in := *got.JSON200.Installed
+		if in.Status == nil || *in.Status == gen.AppInstallStatusInstalled {
+			return in
+		}
+		if *in.Status != gen.AppInstallStatusInstalling {
+			t.Fatalf("install of %s ended %s: %s", id, *in.Status, aws.ToString(in.Reason))
+		}
+		time.Sleep(10 * time.Second)
+	}
+	t.Fatalf("install of %s did not end", id)
+	return gen.AppInstall{}
 }
 
 func waitForAppStack(ctx context.Context, t *testing.T, cfn *cloudformation.Client, name string) {
