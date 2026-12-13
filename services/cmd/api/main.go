@@ -169,7 +169,7 @@ func main() {
 		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient),
 		Findings:      store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg),
 		CheckStore: store.NewChecks(db, cfg.TableName), Needs: store.NewNeeds(db, cfg.TableName), Agent: store.NewAgentStore(db, cfg.TableName, cfg.Stage, store.DefaultAgentBudgetUSD),
-		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"},
+		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Schedules: buildProgramSchedules(awsCfg, cfg),
 	}
 	startLambda(awsCfg, cfg, deps)
 }
@@ -184,9 +184,16 @@ func buildReadoutDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client,
 	}
 }
 
+func buildProgramSchedules(awsCfg aws.Config, cfg config.Config) api.ProgramSchedules {
+	if cfg.ProgramRole == "" || cfg.APIFunction == "" {
+		return nil
+	}
+	return gap.ProgramScheduler{API: scheduler.NewFromConfig(awsCfg), Stage: cfg.Stage, TargetARN: cfg.APIFunction, RoleARN: cfg.ProgramRole}
+}
+
 func startLambda(awsCfg aws.Config, cfg config.Config, deps api.Deps) {
 	proxy := httpadapter.NewV2(api.WithTestWebhook(cfg.Stage, buildTestWebhookDeps(awsCfg, cfg), api.NewHandler(cfg, deps))).ProxyWithContext
-	lambda.Start(proxy)
+	lambda.Start(api.RouteEvents(proxy, api.NewServer(cfg, deps)))
 }
 
 type actionDetails struct {

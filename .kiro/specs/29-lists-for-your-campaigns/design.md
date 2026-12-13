@@ -156,9 +156,13 @@ What was built on 2026-12-13 differs from the design above in these ways.
 - **`include` and `hand_offs_per_run`.** Personal-data columns are not
   joined into rows, and the per-run budget key is not added; a hand-off run
   is one batch of every allowed action.
-- **Schedules.** `schedule` and `approve` are parsed and validated, and
-  `program.NextRun` computes the next time, but no Scheduler schedule is
-  created per program yet.
+- **Schedules.** `POST /programs` keeps one EventBridge Scheduler schedule
+  `ceap-<stage>-program-<id>` per scheduled program (cron in UTC) and
+  removes it when a new version is `manual`. The schedule invokes the API
+  function with `{"scheduledRun": "<id>"}`, which starts a live run the
+  same way `POST /programs/{id}/runs` does, so the first run of a version
+  still waits for an approver. There is no program delete route, and
+  `approve: every_run` is parsed but not enforced yet.
 - **customer-value.** One template, named `customer-value` (Win back
   at-risk customers), not three. The PaySim fixture has one transaction per
   customer, so the tier is a rule on balance ("moved the whole balance out"),

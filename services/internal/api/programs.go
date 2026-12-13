@@ -3,10 +3,12 @@ package api
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -26,6 +28,9 @@ func (s *Server) PostPrograms(ctx context.Context, req gen.PostProgramsRequestOb
 		return nil, err
 	}
 	if err := s.enableOnCreate(ctx, created, pending); err != nil {
+		return nil, err
+	}
+	if err := s.syncSchedule(ctx, created.Version); err != nil {
 		return nil, err
 	}
 	body := gen.ProgramCreated{
@@ -112,5 +117,28 @@ func (s *Server) enableOnCreate(ctx context.Context, created program.Created, pe
 			return err
 		}
 	}
+	return nil
+}
+
+func (s *Server) syncSchedule(ctx context.Context, v program.Version) error {
+	if s.deps.Schedules == nil {
+		return nil
+	}
+	b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
+	if len(problems) > 0 {
+		return fmt.Errorf("schedule program %s: the stored spec does not parse", v.ID)
+	}
+	if err := s.deps.Schedules.SyncSchedule(ctx, b.Spec); err != nil {
+		return fmt.Errorf("schedule program %s: %w", v.ID, err)
+	}
+	return nil
+}
+
+func (s *Server) StartScheduledRun(ctx context.Context, programID string) error {
+	r, err := gap.StartLiveRun(ctx, s.buildGapDeps(), gap.PreviewRequest{ProgramID: programID})
+	if err != nil {
+		return fmt.Errorf("start the scheduled run of %s: %w", programID, err)
+	}
+	slog.InfoContext(ctx, "scheduled run started", "program", programID, "run", r.RunID, "status", r.Status)
 	return nil
 }

@@ -24,6 +24,10 @@ import (
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
+type ProgramSchedules interface {
+	SyncSchedule(ctx context.Context, spec program.Spec) error
+}
+
 type Deps struct {
 	Datasets  dataset.Repository
 	Presigner dataset.Presigner
@@ -36,6 +40,7 @@ type Deps struct {
 	DatasetVersions gap.DatasetVersions
 	Runs            store.RunStore
 	Starter         gap.Starter
+	Schedules       ProgramSchedules
 	Events          gap.Publisher
 	NewID           func() string
 	Ask             ask.ConnectDeps

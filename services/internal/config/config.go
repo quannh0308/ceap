@@ -49,6 +49,8 @@ type Config struct {
 	InstallMachine  string
 	ConnectorTarget string
 	ConnectorRole   string
+	ProgramRole     string
+	APIFunction     string
 	WorkQueueURL    string
 	WorkerMode      string
 	ChecksJob       string
@@ -113,6 +115,8 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		InstallMachine:  getenv("CEAP_INSTALL_MACHINE"),
 		ConnectorTarget: getenv("CEAP_CONNECTOR_TARGET_ARN"),
 		ConnectorRole:   getenv("CEAP_CONNECTOR_ROLE_ARN"),
+		ProgramRole:     getenv("CEAP_PROGRAM_SCHEDULE_ROLE_ARN"),
+		APIFunction:     getenv("CEAP_API_FUNCTION_ARN"),
 		WorkQueueURL:    getenv("CEAP_WORK_QUEUE_URL"),
 		ChecksJob:       getenv("CEAP_CHECKS_JOB"),
 		AnomalyJob:      getenv("CEAP_ANOMALY_JOB"),

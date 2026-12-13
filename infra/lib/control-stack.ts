@@ -24,6 +24,7 @@ import { IngestWorkflow } from './ingest-workflow';
 import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { Scorer } from './scorer';
+import { ProgramSchedules, apiFunctionArn } from './program-schedules';
 import { FixResources } from './fix-resources';
 import { InstallSaga } from './install-saga';
 import { OpsDashboard } from './ops-dashboard';
@@ -145,6 +146,7 @@ export class ControlStack extends Stack {
   readonly ask: AskResources;
   readonly scorer: Scorer;
   readonly apps: AppTemplates;
+  readonly programSchedules: ProgramSchedules;
   readonly work: WorkQueue;
   readonly slo: SloAlarms;
   readonly install: InstallSaga;
@@ -162,6 +164,7 @@ export class ControlStack extends Stack {
     this.arbiter = this.createArbiterFunction(props);
     this.executor = this.createExecutorFunction(props);
     this.apps = new AppTemplates(this, 'Apps', { ...props });
+    this.programSchedules = new ProgramSchedules(this, 'ProgramSchedules', config);
     this.work = new WorkQueue(this, 'Work', { config, key: props.key, table: this.table, landing: props.landing, code: props.workerCode, removalPolicy });
     this.apps.connectorScheduler.addToPolicy(buildQueueSendStatement(this.work.queue));
     this.apps.connectorScheduler.addToPolicy(new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.key.keyArn] }));
@@ -173,6 +176,7 @@ export class ControlStack extends Stack {
     const handler = this.createApiFunction(props);
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(buildQueueSendStatement(this.work.queue));
+    this.programSchedules.buildApiStatements(config).forEach((st) => handler.addToRolePolicy(st));
     this.install = this.createInstallSaga(props, handler, removalPolicy);
     this.api = this.createHttpApi(props, handler);
     this.mcp = this.createMcpFunction(props);
@@ -289,6 +293,8 @@ export class ControlStack extends Stack {
       CEAP_CONNECTOR_TARGET_ARN: this.work.queue.queueArn,
       CEAP_WORK_QUEUE_URL: this.work.queue.queueUrl,
       CEAP_CONNECTOR_ROLE_ARN: this.apps.connectorScheduler.roleArn,
+      CEAP_PROGRAM_SCHEDULE_ROLE_ARN: this.programSchedules.role.roleArn,
+      CEAP_API_FUNCTION_ARN: apiFunctionArn(config),
       CEAP_CHECKS_JOB: checksJobName(config),
       CEAP_ANOMALY_JOB: anomalyJobName(config),
     };
