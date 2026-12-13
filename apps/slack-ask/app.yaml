@@ -9,6 +9,7 @@ provides:
       name: slack
       runtime: lambda
       handler: handler.zip
+      rateLimit: { perSecond: 1, burst: 1 }
 config:
   - key: bot_token
     secret: true

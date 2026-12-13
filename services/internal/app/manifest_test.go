@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"pgregory.net/rapid"
+
+	"github.com/quannh0308/ceap/apps"
 )
 
 const templateSpec = "program: sample\ndataset: d\ngaps: gaps.sql\nsubject: id\nactions:\n  - kind: ask\n    who: owner\n    channel: webhook\n"
@@ -51,6 +53,12 @@ func TestValidateManifestRules(t *testing.T) {
 		{"channel kind", func(m *Manifest) { m.Provides.Channels = []Channel{{Kind: "call", Name: "slack", Runtime: "lambda"}} }, "provides.channels[0].kind"},
 		{"channel name", func(m *Manifest) { m.Provides.Channels = []Channel{{Kind: "ask", Name: "S", Runtime: "lambda"}} }, "provides.channels[0].name"},
 		{"method runtime", func(m *Manifest) { m.Provides.Methods = []Channel{{Kind: "enrich", Name: "geo", Runtime: "inline"}} }, "provides.methods[0].runtime"},
+		{"rate per second", func(m *Manifest) {
+			m.Provides.Channels = []Channel{{Kind: "ask", Name: "slack", Runtime: "lambda", RateLimit: &RateLimit{PerSecond: 0, Burst: 1}}}
+		}, "provides.channels[0].rateLimit.perSecond"},
+		{"rate burst", func(m *Manifest) {
+			m.Provides.Channels = []Channel{{Kind: "ask", Name: "slack", Runtime: "lambda", RateLimit: &RateLimit{PerSecond: 1, Burst: -1}}}
+		}, "provides.channels[0].rateLimit.burst"},
 		{"template name", func(m *Manifest) { m.Provides.Templates[0].Name = "X" }, "provides.templates[0].name"},
 		{"template dir outside", func(m *Manifest) { m.Provides.Templates[0].Dir = "../x" }, "provides.templates[0].dir"},
 		{"template dir missing", func(m *Manifest) { m.Provides.Templates[0].Dir = "other" }, "provides.templates[0].dir"},
@@ -203,5 +211,18 @@ func TestAnomalyWatchIsADefaultLearnedApp(t *testing.T) {
 	m.Provides.Checks = []CheckKind{{Kind: "magic"}}
 	if problems := ValidateManifest(&m, buildFiles()); len(problems) != 1 {
 		t.Fatalf("problems = %v", problems)
+	}
+}
+
+func TestTheCatalogNamesTheSlackChannelRateLimit(t *testing.T) {
+	c, err := LoadCatalog(apps.Catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.FindRateLimit("slack-ask", "slack"); got == nil || got.PerSecond != 1 || got.Burst != 1 {
+		t.Fatalf("slack limit %+v", got)
+	}
+	if c.FindRateLimit("slack-ask", "other") != nil || c.FindRateLimit("nope", "slack") != nil {
+		t.Fatal("limit for an unknown channel")
 	}
 }

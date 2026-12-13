@@ -15,11 +15,11 @@
   - [x] 2.4 `rapid` property test for at most one outside call
   - _Requirements: 2.1-2.4, 4.1_
 
-- [ ] 3. Checkpoint: make check green
+- [x] 3. Checkpoint: make check green
 
 - [ ] 4. Channel rate limits
-  - [ ] 4.1 `rateLimit` in the manifest schema and validation
-  - [ ] 4.2 Token bucket in the executor, delay instead of fail
+  - [x] 4.1 `rateLimit` in the manifest schema and validation
+  - [x] 4.2 Token bucket in the executor, delay instead of fail
   - [ ] 4.3 "Over the rate limit" count in the readout and the run page
   - _Requirements: 3.1-3.3_
 

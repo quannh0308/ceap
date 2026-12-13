@@ -48,8 +48,13 @@ a duplicate can still happen, and the readout names it.
 
 One item per bucket in the state table:
 `pk = RATE#<stage>`, `sk = <appId>#<channel>`, fields `tokens`,
-`updatedAt`. Taking a token is one conditional update. When empty, the
-executor puts the action back with a delay of `1 / perSecond` seconds.
+`updatedAt`. Taking a token reads the bucket, refills it at `perSecond`
+up to `max(burst, 1)` tokens, and writes it back with a put that holds only
+if `updatedAt` is still the value it read; a lost race reads again (at most
+5 tries). When empty, the executor waits `1 / perSecond` seconds and tries
+again, so the action is delayed, never failed, and the action item gets
+`rateLimited = true`. The executor reads each channel's `rateLimit` from the
+app catalog it embeds; `slack-ask` declares 1 per second, burst 1.
 
 ## Data Models
 
@@ -63,7 +68,7 @@ executor puts the action back with a delay of `1 / perSecond` seconds.
 1. For any sequence of retries, timeouts and concurrent calls with one
    key, the outside service is called at most once while the key item is
    not stale. (Requirements 2.2, 2.3, 4.1)
-2. For any burst, calls per second never exceed `perSecond + burst`.
+2. For any burst, calls per second never exceed `perSecond + max(burst, 1)`.
    (Requirement 3.2)
 
 ## Error Handling

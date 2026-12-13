@@ -69,12 +69,23 @@ type Template struct {
 }
 
 type Channel struct {
-	Kind     string `yaml:"kind"`
-	Name     string `yaml:"name"`
-	Runtime  string `yaml:"runtime"`
-	Handler  string `yaml:"handler,omitempty"`
-	Endpoint string `yaml:"endpoint,omitempty"`
+	Kind      string     `yaml:"kind"`
+	Name      string     `yaml:"name"`
+	Runtime   string     `yaml:"runtime"`
+	Handler   string     `yaml:"handler,omitempty"`
+	Endpoint  string     `yaml:"endpoint,omitempty"`
+	RateLimit *RateLimit `yaml:"rateLimit,omitempty"`
 }
+
+type RateLimit struct {
+	PerSecond float64 `yaml:"perSecond"`
+	Burst     int     `yaml:"burst"`
+}
+
+const (
+	MaxPerSecond = 100
+	MaxBurst     = 1000
+)
 
 type Connector struct {
 	Name     string `yaml:"name"`
@@ -187,6 +198,27 @@ func ValidateManifest(m *Manifest, files fs.FS) []program.Problem {
 	return c.problems
 }
 
+func checkRateLimit(c *checker, at string, r *RateLimit) {
+	if r == nil {
+		return
+	}
+	c.require(r.PerSecond > 0 && r.PerSecond <= MaxPerSecond, at+".rateLimit.perSecond", fmt.Sprintf("must be above 0 and at most %d", MaxPerSecond))
+	c.require(r.Burst >= 0 && r.Burst <= MaxBurst, at+".rateLimit.burst", fmt.Sprintf("must be from 0 to %d", MaxBurst))
+}
+
+func (c Catalog) FindRateLimit(appID, name string) *RateLimit {
+	e, err := c.FindApp(appID)
+	if err != nil {
+		return nil
+	}
+	for _, ch := range slices.Concat(e.Manifest.Provides.Channels, e.Manifest.Provides.Methods) {
+		if ch.Name == name {
+			return ch.RateLimit
+		}
+	}
+	return nil
+}
+
 func checkProvides(c *checker, p *Provides) {
 	total := len(p.Templates) + len(p.Channels) + len(p.Methods) + len(p.Connectors) + len(p.Models) + len(p.Panels) + len(p.Checks)
 	c.require(total > 0, "provides", "must list at least one template, channel, method, connector, model, panel or check")
@@ -204,6 +236,7 @@ func checkProvides(c *checker, p *Provides) {
 		c.require(slices.Contains(codeRuntimes, ch.Runtime), at+".runtime", "must be lambda or external")
 		c.require(ch.Runtime != RuntimeExternal || CheckEndpoint(ch.Endpoint) == nil, at+".endpoint", "must be an https URL for an external app")
 		c.require(ch.Runtime == RuntimeExternal || ch.Endpoint == "", at+".endpoint", "is only for external apps")
+		checkRateLimit(c, at, ch.RateLimit)
 	}
 	for i, cn := range p.Connectors {
 		at := fmt.Sprintf("provides.connectors[%d]", i)

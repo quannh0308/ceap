@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/executor/appcall"
 )
 
@@ -23,6 +24,10 @@ func executeAppKind(ctx context.Context, deps executeDeps, in executeInput) (sum
 	if ref == "" {
 		return nil, false, nil
 	}
-	out, err := appcall.ExecuteAppActions(ctx, deps.apps, run, appcall.Call{Kind: in.Kind, Ref: ref, Config: spec.Arguments})
+	call := appcall.Call{Kind: in.Kind, Ref: ref, Config: spec.Arguments}
+	if appID, name, ok := app.ParseChannelRef(ref); ok && deps.catalog != nil {
+		call.Limit = deps.catalog.FindRateLimit(appID, name)
+	}
+	out, err := appcall.ExecuteAppActions(ctx, deps.apps, run, call)
 	return out, true, err
 }

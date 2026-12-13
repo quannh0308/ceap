@@ -22,6 +22,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
 
+	"github.com/quannh0308/ceap/apps"
 	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/arbiter"
 	"github.com/quannh0308/ceap/services/internal/bus"
@@ -111,8 +112,17 @@ func buildAppDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, lin
 		Secrets: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
 		Invoker: app.Caller{Lambda: awslambda.NewFromConfig(awsCfg), HTTP: &http.Client{}},
 		Events:  bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName), Stage: cfg.Stage,
-		Sleep: dataset.SleepContext, Now: time.Now,
+		Buckets: store.NewRateBuckets(db, cfg.TableName, cfg.Stage),
+		Sleep:   dataset.SleepContext, Now: time.Now,
 	}
+}
+
+func loadCatalog() app.Catalog {
+	c, err := app.LoadCatalog(apps.Catalog)
+	if err != nil {
+		log.Fatalf("start executor: %v", err)
+	}
+	return c
 }
 
 func addJitter(d time.Duration) time.Duration { return rand.N(d/4 + 1) }
@@ -146,6 +156,7 @@ func main() {
 		fix:       buildFixDeps(awsCfg, cfg, db),
 		route:     buildRouteDeps(awsCfg, cfg, db),
 		apps:      buildAppDeps(awsCfg, cfg, db, askDeps.Links),
+		catalog:   loadCatalog(),
 		secrets:   &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
 		results: result.Deps{
 			Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName), Holds: holdDeps,

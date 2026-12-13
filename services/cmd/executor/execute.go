@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/executor/appcall"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
@@ -64,7 +65,12 @@ type executeDeps struct {
 	results   result.Deps
 	jobs      result.JobDeps
 	apps      appcall.Deps
+	catalog   rateLimits
 	now       func() time.Time
+}
+
+type rateLimits interface {
+	FindRateLimit(appID, name string) *app.RateLimit
 }
 
 func executeKind(ctx context.Context, deps executeDeps, in executeInput) (any, error) {

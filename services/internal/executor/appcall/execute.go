@@ -42,6 +42,7 @@ type Deps struct {
 	Secrets  SecretReader
 	Invoker  app.Invoker
 	Events   Publisher
+	Buckets  BucketStore
 	Stage    string
 	Links    func(a store.Action) (answerURL, optOutURL string, err error)
 	Sleep    func(ctx context.Context, d time.Duration) error
@@ -52,6 +53,7 @@ type Call struct {
 	Kind   string
 	Ref    string
 	Config map[string]string
+	Limit  *app.RateLimit
 }
 
 type Summary struct {
@@ -60,6 +62,7 @@ type Summary struct {
 	App      string `json:"app"`
 	Executed int    `json:"executed"`
 	Failed   int    `json:"failed"`
+	Delayed  int    `json:"overRateLimit"`
 }
 
 type executed struct {
@@ -92,11 +95,14 @@ func ExecuteAppActions(ctx context.Context, deps Deps, run store.Run, call Call)
 		if a.Kind != call.Kind || a.Status != store.StatusAllowed {
 			continue
 		}
-		status, err := executeAction(ctx, deps, d, reason, a, call)
+		status, delayed, err := executeAction(ctx, deps, d, reason, a, call)
 		if err != nil {
 			return sum, err
 		}
 		countStatus(&sum, status)
+		if delayed {
+			sum.Delayed++
+		}
 	}
 	return sum, nil
 }
@@ -136,26 +142,31 @@ func resolveTarget(stage string, in *store.Install) app.Target {
 	return app.Target{Runtime: app.TargetLambda, Name: app.StackName(stage, in.AppID)}
 }
 
-func executeAction(ctx context.Context, deps Deps, d app.Dispatcher, reason string, a store.Action, call Call) (string, error) {
+func executeAction(ctx context.Context, deps Deps, d app.Dispatcher, reason string, a store.Action, call Call) (status string, delayed bool, err error) {
 	next := a
-	next.ExecutedAt = deps.Now().UTC()
-	next.Attempts = a.Attempts + 1
 	next.Status, next.Reason = store.StatusFailed, reason
 	if reason == "" {
+		appID, name, _ := app.ParseChannelRef(call.Ref)
+		next.RateLimited, err = waitForToken(ctx, deps, BucketID(appID, name), call.Limit)
+		if err != nil {
+			return "", next.RateLimited, err
+		}
 		next.Status, next.Reason = dispatchOne(ctx, deps, d, a, call)
 	}
+	next.ExecutedAt = deps.Now().UTC()
+	next.Attempts = a.Attempts + 1
 	moved, err := deps.Actions.MoveAction(ctx, &next, store.StatusAllowed)
 	if err != nil {
-		return "", fmt.Errorf("move action %s: %w", a.ActionID, err)
+		return "", next.RateLimited, fmt.Errorf("move action %s: %w", a.ActionID, err)
 	}
 	if !moved {
-		return "", nil
+		return "", next.RateLimited, nil
 	}
 	detail := executed{
 		RunID: a.RunID, ActionID: a.ActionID, ProgramID: a.ProgramID, Kind: a.Kind, Channel: call.Ref,
 		Status: next.Status, Delivered: next.Status == store.StatusExecuted, Reason: next.Reason,
 	}
-	return next.Status, deps.Events.Publish(ctx, EventActionExecuted, detail)
+	return next.Status, next.RateLimited, deps.Events.Publish(ctx, EventActionExecuted, detail)
 }
 
 func dispatchOne(ctx context.Context, deps Deps, d app.Dispatcher, a store.Action, call Call) (status, reason string) {

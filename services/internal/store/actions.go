@@ -31,6 +31,7 @@ type Action struct {
 	Confidence, PSuccess, Cost, EV                                  float64
 	Considered                                                      []chooser.Option
 	ExecutedAt                                                      time.Time
+	RateLimited                                                     bool
 }
 
 type actionItem struct {
@@ -55,6 +56,7 @@ type actionItem struct {
 	PersonKey      string           `dynamodbav:"personKey,omitempty"`
 	Reason         string           `dynamodbav:"reason,omitempty"`
 	Channel        string           `dynamodbav:"channel,omitempty"`
+	RateLimited    bool             `dynamodbav:"rateLimited,omitempty"`
 	Attempts       int              `dynamodbav:"attempts,omitempty"`
 }
 
@@ -74,7 +76,7 @@ func MarshalAction(a *Action) (map[string]types.AttributeValue, error) {
 		PK: RunKey(a.RunID), SK: ActionKey(a.ActionID), ProgramID: a.ProgramID, ProgramVersion: a.ProgramVersion,
 		GapID: a.GapID, Subject: a.Subject, Field: a.Field, Kind: a.Kind, Status: a.Status, Value: a.Value,
 		Confidence: a.Confidence, Source: a.Source, ApprovedBy: a.ApprovedBy, PSuccess: a.PSuccess, Cost: a.Cost, EV: a.EV,
-		Considered: a.Considered, PersonKey: a.PersonKey, Reason: a.Reason, Channel: a.Channel, Attempts: a.Attempts,
+		Considered: a.Considered, PersonKey: a.PersonKey, Reason: a.Reason, Channel: a.Channel, RateLimited: a.RateLimited, Attempts: a.Attempts,
 	}
 	if !a.ExecutedAt.IsZero() {
 		item.ExecutedAt = a.ExecutedAt.UTC().Format(time.RFC3339)
@@ -94,7 +96,7 @@ func UnmarshalAction(raw map[string]types.AttributeValue) (Action, error) {
 	a := Action{
 		RunID: strings.TrimPrefix(item.PK, "RUN#"), ActionID: strings.TrimPrefix(item.SK, "ACTION#"), ProgramID: item.ProgramID,
 		GapID: item.GapID, Subject: item.Subject, Field: item.Field, Kind: item.Kind, Status: item.Status, Value: item.Value,
-		Source: item.Source, ApprovedBy: item.ApprovedBy, PersonKey: item.PersonKey, Reason: item.Reason, Channel: item.Channel,
+		Source: item.Source, ApprovedBy: item.ApprovedBy, PersonKey: item.PersonKey, Reason: item.Reason, Channel: item.Channel, RateLimited: item.RateLimited,
 		ProgramVersion: item.ProgramVersion, Attempts: item.Attempts, Confidence: item.Confidence, PSuccess: item.PSuccess,
 		Cost: item.Cost, EV: item.EV, Considered: item.Considered,
 	}
@@ -181,7 +183,7 @@ func (s *Actions) ListRunActions(ctx context.Context, runID string) ([]Action, e
 }
 
 type ActionCounts struct {
-	Allowed, Deferred, Executed, Failed, Answered int
+	Allowed, Deferred, Executed, Failed, Answered, RateLimited int
 }
 
 func (c *ActionCounts) add(sk, status string) {
@@ -205,7 +207,7 @@ func (s *Actions) CountRunActions(ctx context.Context, runID string) (ActionCoun
 	in := &dynamodb.QueryInput{
 		TableName:                aws.String(s.table),
 		KeyConditionExpression:   aws.String("pk = :pk AND begins_with(sk, :action)"),
-		ProjectionExpression:     aws.String("sk, #s"),
+		ProjectionExpression:     aws.String("sk, #s, rateLimited"),
 		ExpressionAttributeNames: map[string]string{"#s": "status"},
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":pk": &types.AttributeValueMemberS{Value: RunKey(runID)}, ":action": &types.AttributeValueMemberS{Value: "ACTION#"},
@@ -220,6 +222,9 @@ func (s *Actions) CountRunActions(ctx context.Context, runID string) (ActionCoun
 		for _, item := range out.Items {
 			sk, _ := item["sk"].(*types.AttributeValueMemberS)
 			status, _ := item["status"].(*types.AttributeValueMemberS)
+			if limited, ok := item["rateLimited"].(*types.AttributeValueMemberBOOL); ok && limited.Value {
+				c.RateLimited++
+			}
 			if sk != nil {
 				c.add(sk.Value, readValue(status))
 			}
@@ -247,6 +252,10 @@ func (s *Actions) MoveAction(ctx context.Context, a *Action, from string) (bool,
 	if !a.ExecutedAt.IsZero() {
 		update += ", executedAt = :at"
 		values[":at"] = &types.AttributeValueMemberS{Value: a.ExecutedAt.UTC().Format(time.RFC3339)}
+	}
+	if a.RateLimited {
+		update += ", rateLimited = :rl"
+		values[":rl"] = &types.AttributeValueMemberBOOL{Value: true}
 	}
 	if a.Reason != "" {
 		update += ", reason = :r"
