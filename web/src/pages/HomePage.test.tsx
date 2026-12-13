@@ -53,6 +53,7 @@ test('attention helpers find runs, connections and apps', () => {
   const run = (status: string) => [{ runId: 'r1', mode: 'live', status, startedAt: '2026-12-10T00:00:00Z' }];
   expect(findRunItems('review-request', run('awaiting_approval'))[0].text).toBe('A real run of Review request waits for approval');
   expect(findRunItems('review-request', run('failed'))[0].text).toBe('The latest real run of Review request failed');
+  expect(findRunItems('review-request', run('partially_succeeded'))[0].text).toBe('Some actions of the latest real run of Review request failed');
   expect(findRunItems('x', run('succeeded'))).toEqual([]);
   expect(findRunItems('x', [])).toEqual([]);
   expect(findConnectionItems('p', { hold: { url: 'u', enabled: false, reason: 'x', secretSet: false }, fix: { job: 'j', enabled: false, reason: 'x' } })[0].text).toMatch(/Hold, Fix is turned off/);

@@ -576,11 +576,12 @@ func (e RunMode) Valid() bool {
 
 // Defines values for RunStatus.
 const (
-	RunStatusAwaitingApproval RunStatus = "awaiting_approval"
-	RunStatusFailed           RunStatus = "failed"
-	RunStatusRejected         RunStatus = "rejected"
-	RunStatusRunning          RunStatus = "running"
-	RunStatusSucceeded        RunStatus = "succeeded"
+	RunStatusAwaitingApproval   RunStatus = "awaiting_approval"
+	RunStatusFailed             RunStatus = "failed"
+	RunStatusPartiallySucceeded RunStatus = "partially_succeeded"
+	RunStatusRejected           RunStatus = "rejected"
+	RunStatusRunning            RunStatus = "running"
+	RunStatusSucceeded          RunStatus = "succeeded"
 )
 
 // Valid indicates whether the value is a known member of the RunStatus enum.
@@ -589,6 +590,8 @@ func (e RunStatus) Valid() bool {
 	case RunStatusAwaitingApproval:
 		return true
 	case RunStatusFailed:
+		return true
+	case RunStatusPartiallySucceeded:
 		return true
 	case RunStatusRejected:
 		return true

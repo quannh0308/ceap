@@ -28,7 +28,6 @@ const (
 )
 
 var (
-	ErrTooManyGaps    = errors.New("too_many_gaps")
 	ErrEstimateFailed = errors.New("estimate_failed")
 )
 
@@ -161,9 +160,7 @@ func ChooseAction(options []Option) Choice {
 
 func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []Gap, est map[string]Estimator, enabled ExecutorSet) ([]Proposal, error) {
 	open := rankGaps(gaps)
-	if len(open) > MaxEligibleGaps {
-		return nil, fmt.Errorf("run %s has %d eligible gaps, more than %d: %w", run.RunID, len(open), MaxEligibleGaps, ErrTooManyGaps)
-	}
+	open = open[:min(len(open), MaxEligibleGaps)]
 	estimates := make([]map[string]Estimate, len(spec.Actions))
 	for i := range spec.Actions {
 		a := &spec.Actions[i]

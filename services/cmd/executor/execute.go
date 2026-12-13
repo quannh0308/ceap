@@ -37,6 +37,7 @@ type executeInput struct {
 	JobName   string `json:"jobName,omitempty"`
 	JobRunID  string `json:"jobRunId,omitempty"`
 	State     string `json:"state,omitempty"`
+	Batch     string `json:"batch,omitempty"`
 }
 
 type runReader interface {
@@ -45,6 +46,8 @@ type runReader interface {
 
 type proposalReader interface {
 	ReadProposalFile(ctx context.Context, runID, kind string) ([]chooser.Proposal, error)
+	ReadProposalBatch(ctx context.Context, key string) ([]chooser.Proposal, error)
+	ReadIDBatch(ctx context.Context, key string) ([]string, error)
 }
 
 type executorReader interface {
@@ -74,6 +77,13 @@ type rateLimits interface {
 }
 
 func executeKind(ctx context.Context, deps executeDeps, in executeInput) (any, error) {
+	if in.Batch != "" && in.Kind != autofill.Kind {
+		ids, err := deps.files.ReadIDBatch(ctx, in.Batch)
+		if err != nil {
+			return nil, err
+		}
+		ctx = store.WithActionIDs(ctx, ids)
+	}
 	if in.Event == "" && deps.apps.Invoker != nil {
 		if sum, handled, err := executeAppKind(ctx, deps, in); handled {
 			return sum, err
@@ -147,11 +157,18 @@ func executeFills(ctx context.Context, deps executeDeps, in executeInput) (autof
 	if err != nil {
 		return autofill.FillSummary{}, err
 	}
-	props, err := deps.files.ReadProposalFile(ctx, run.RunID, in.Kind)
+	props, err := readFills(ctx, deps.files, run.RunID, in)
 	if err != nil {
 		return autofill.FillSummary{}, err
 	}
 	return autofill.ExecuteFills(ctx, run, props, minConfidence, deps.writer, deps.now())
+}
+
+func readFills(ctx context.Context, files proposalReader, runID string, in executeInput) ([]chooser.Proposal, error) {
+	if in.Batch != "" {
+		return files.ReadProposalBatch(ctx, in.Batch)
+	}
+	return files.ReadProposalFile(ctx, runID, in.Kind)
 }
 
 func readMinConfidence(ctx context.Context, programs program.Store, run store.Run) (float64, error) {

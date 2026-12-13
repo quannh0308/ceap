@@ -5,5 +5,13 @@
   "monthlyBudgetUsd": 20,
   "removal": "destroy",
   "bedrockModelId": "amazon.nova-lite-v1:0",
-  "anomalyRowCap": 10000000
+  "anomalyRowCap": 10000000,
+  "run": {
+    "maxBatchConcurrency": 10,
+    "batchSize": 500
+  },
+  "glue": {
+    "maxWorkers": 10,
+    "rowsPerWorker": 2000000
+  }
 }

@@ -34,6 +34,7 @@ const (
 	RerunsRunningPK    = "BUDGET#shared#" + keyRerunsRunning
 	RerunsPerDayPK     = "BUDGET#shared#" + keyRerunsPerDay
 	ReasonRerunsFull   = "rerun_budget_full"
+	ReasonChannelShare = "channel_share"
 )
 
 var (
@@ -72,6 +73,7 @@ type Pending struct {
 	Action   store.Action
 	Spec     program.Spec
 	Priority int
+	Shares   []BudgetKey
 }
 
 type Decision struct {
@@ -111,7 +113,7 @@ func budgetKeys(p *Pending) []BudgetKey {
 	case KindRoute:
 		return nil
 	}
-	var keys []BudgetKey
+	keys := append([]BudgetKey{}, p.Shares...)
 	person := p.Action.PersonKey
 	if personChannels[p.Action.Channel] {
 		limit, _ := readCap(p.Spec, keyPersonPerDay, DefaultPersonCap)
@@ -241,6 +243,9 @@ func deferAction(ctx context.Context, s BudgetStore, a store.Action, full string
 	if full == RerunsRunningPK || full == RerunsPerDayPK {
 		slog.InfoContext(ctx, ReasonRerunsFull, "actionId", a.ActionID, "subject", a.Subject, "budget", full)
 		deferred.Reason = ReasonRerunsFull
+	}
+	if IsChannelShare(full) {
+		deferred.Reason = ReasonChannelShare
 	}
 	out, err := s.Defer(ctx, deferred)
 	if err != nil {

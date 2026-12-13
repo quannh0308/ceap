@@ -4,9 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 )
 
-const StageRule = "^[a-z][a-z0-9]{1,7}$"
+const (
+	StageRule           = "^[a-z][a-z0-9]{1,7}$"
+	DefaultBatchSize    = 500
+	DefaultChannelShare = 0.5
+)
 
 var stagePattern = regexp.MustCompile(StageRule)
 
@@ -48,6 +53,9 @@ type Config struct {
 	WorkerMode      string
 	ChecksJob       string
 	AnomalyJob      string
+
+	BatchSize    int
+	ChannelShare float64
 }
 
 func ValidateStage(name string) error {
@@ -150,7 +158,25 @@ func LoadArbiterConfig(getenv func(string) string) (Config, error) {
 		ActionsStream:   values["CEAP_ACTIONS_STREAM"],
 		ArtifactsBucket: values["CEAP_ARTIFACTS_BUCKET"],
 		AnswerKeySecret: values["CEAP_ANSWER_KEY_SECRET"],
+		BatchSize:       readPositiveInt(getenv("CEAP_BATCH_SIZE"), DefaultBatchSize),
+		ChannelShare:    readShare(getenv("CEAP_CHANNEL_SHARE"), DefaultChannelShare),
 	}, nil
+}
+
+func readPositiveInt(raw string, fallback int) int {
+	v, err := strconv.Atoi(raw)
+	if err != nil || v < 1 {
+		return fallback
+	}
+	return v
+}
+
+func readShare(raw string, fallback float64) float64 {
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil || v <= 0 || v > 1 {
+		return fallback
+	}
+	return v
 }
 
 func LoadExecutorConfig(getenv func(string) string) (Config, error) {

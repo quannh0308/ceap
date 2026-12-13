@@ -168,7 +168,6 @@ func TestChooseFailures(t *testing.T) {
 		{"counts fail", func(d *chooseDeps, _ *chooseInput) { d.gaps.(*fakeGaps).failAt = 1 }, chooser.ErrQueryFailed, 1, ""},
 		{"eligible fail", func(d *chooseDeps, _ *chooseInput) { d.gaps.(*fakeGaps).failAt = 2 }, chooser.ErrQueryFailed, 1, ""},
 		{"sample fails", func(d *chooseDeps, _ *chooseInput) { d.gaps.(*fakeGaps).failAt = 3 }, chooser.ErrQueryFailed, 1, ""},
-		{"too many gaps", func(*chooseDeps, *chooseInput) {}, chooser.ErrTooManyGaps, chooser.MaxEligibleGaps + 1, "too_many_gaps"},
 		{"write fails", func(d *chooseDeps, _ *chooseInput) { d.writer.(*fakeWriter).err = chooser.ErrWriteFailed }, chooser.ErrWriteFailed, 1, "write_failed"},
 		{"event fails", func(d *chooseDeps, _ *chooseInput) { d.events.(*fakePublisher).err = errors.New("boom") }, nil, 1, "boom"},
 	}

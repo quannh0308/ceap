@@ -17,6 +17,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 
+	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/arbiter"
 	"github.com/quannh0308/ceap/services/internal/bus"
 	"github.com/quannh0308/ceap/services/internal/chooser"
@@ -61,15 +63,24 @@ func buildArbitrateDeps(ctx context.Context, awsCfg aws.Config, cfg config.Confi
 	if err != nil {
 		log.Fatalf("start arbiter: %v", err)
 	}
+	files := chooser.NewProposalFiles(s3.NewFromConfig(awsCfg), cfg.ArtifactsBucket)
 	return arbitrateDeps{
 		runs: base.runs, programs: base.programs, executors: store.NewExecutors(db, cfg.TableName),
-		files:    chooser.NewProposalFiles(s3.NewFromConfig(awsCfg), cfg.ArtifactsBucket),
+		files: files, batches: files, batchSize: cfg.BatchSize, share: cfg.ChannelShare, limits: readChannelLimits(loadAppCatalog()),
 		contacts: &ask.AthenaContacts{Rows: rows, Catalog: cfg.TableCatalog},
 		optOuts:  store.NewOptOuts(db, cfg.TableName), budgets: arbiter.NewDynamoBudgets(db, cfg.TableName),
 		actions: store.NewActions(db, cfg.TableName), events: base.events,
 		personKey: func(address string) string { return ask.PersonKey(key, address) },
 		now:       time.Now,
 	}
+}
+
+func loadAppCatalog() app.Catalog {
+	c, err := app.LoadCatalog(apps.Catalog)
+	if err != nil {
+		log.Fatalf("start arbiter: %v", err)
+	}
+	return c
 }
 
 func main() {

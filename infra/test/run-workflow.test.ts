@@ -1,8 +1,8 @@
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import jsonata from 'jsonata';
-import { ERROR_CODE, ERROR_MESSAGE } from '../lib/run-workflow';
-import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
+import { ERROR_CODE, ERROR_MESSAGE, FAILED_BATCHES, glueWorkersExpression } from '../lib/run-workflow';
+import { buildStacks, expectNagClean, newCheckedApp, testConfig } from './helpers';
 
 const control = Template.fromStack(buildStacks(new App()).control);
 
@@ -11,6 +11,10 @@ interface State {
   ItemProcessor?: { StartAt: string; States: Record<string, State> };
   Items?: unknown;
   ItemSelector?: Record<string, string>;
+  ItemReader?: { Resource: string; Arguments: Record<string, unknown> };
+  MaxConcurrency?: number;
+  Output?: unknown;
+  Retry?: { ErrorEquals: string[]; MaxAttempts: number }[];
   Next?: string;
   Default?: string;
   Choices?: { Next: string }[];
@@ -28,22 +32,22 @@ function readDefinition(): { States: Record<string, State>; TimeoutSeconds: numb
 const definition = readDefinition();
 const states = definition.States;
 
-test('the run state machine is JSONata with a 2,400 second timeout, logs and tracing', () => {
+test('the run state machine is JSONata with a 3,600 second timeout, logs and tracing', () => {
   control.hasResourceProperties('AWS::StepFunctions::StateMachine', {
     StateMachineName: 'ceap-test-run',
     TracingConfiguration: { Enabled: true },
     LoggingConfiguration: Match.objectLike({ Level: 'ALL' }),
   });
-  expect(definition.TimeoutSeconds).toBe(2400);
+  expect(definition.TimeoutSeconds).toBe(3600);
   expect(definition.QueryLanguage).toBe('JSONata');
 });
 
-function walk(choice: number): string[] {
+function walk(choice: number, picks: Record<string, number> = {}): string[] {
   const order: string[] = [];
   for (let name: string | undefined = 'ReadRun'; name; ) {
     order.push(name);
     const state: State = states[name];
-    name = state.Type === 'Choice' ? state.Choices?.[choice].Next : state.Next;
+    name = state.Type === 'Choice' ? state.Choices?.[picks[name] ?? choice].Next : state.Next;
   }
   return order;
 }
@@ -54,17 +58,49 @@ test('a dry run walks GapJob, Choose and Complete', () => {
   expect(states.UnknownMode.Next).toBe('RecordFailure');
 });
 
-test('a live run arbitrates, then executes each kind in a Map after the choice on mode', () => {
-  expect(walk(1)).toEqual(['ReadRun', 'GapJob', 'Choose', 'ByMode', 'Arbitrate', 'Execute', 'Complete', 'EmitCompleted', 'Done']);
+test('a live run arbitrates, then executes the action batches in a distributed map', () => {
+  expect(walk(1, { AnyBatchFailed: 0 })).toEqual(['ReadRun', 'GapJob', 'Choose', 'ByMode', 'Arbitrate', 'Execute', 'AnyBatchFailed', 'Partial', 'EmitPartial', 'Done']);
+  expect(states.AnyBatchFailed.Default).toBe('Complete');
   expect(states.Arbitrate.Arguments?.Payload).toEqual({ runId: '{% $runId %}', mode: '{% $mode %}', step: 'arbitrate' });
   expect(states.Execute.Type).toBe('Map');
-  expect(states.Execute.Items).toEqual(['auto_fill', 'ask', 'hold', 'fix', 'route']);
-  expect(states.Execute.ItemSelector).toEqual({ runId: '{% $runId %}', kind: '{% $states.context.Map.Item.Value %}' });
-  const inner = states.Execute.ItemProcessor?.States.ExecuteKind;
-  expect(inner?.Arguments?.Payload).toEqual({ runId: '{% $states.input.runId %}', kind: '{% $states.input.kind %}' });
+  expect(states.Execute.ItemReader?.Resource).toBe('arn:REF:states:::s3:getObject');
+  expect(states.Execute.ItemReader?.Arguments.Key).toBe("{% 'runs/' & $runId & '/batches/manifest.json' %}");
+  expect(states.Execute.MaxConcurrency).toBe(10);
+  expect(states.Execute.ItemSelector).toEqual({
+    runId: '{% $runId %}', kind: '{% $states.context.Map.Item.Value.kind %}', batch: '{% $states.context.Map.Item.Value.key %}',
+  });
 });
 
-test.each(['GapJob', 'Choose', 'Arbitrate', 'Execute', 'Complete', 'EmitCompleted'])('%s catches every error into RecordFailure', (name) => {
+test('each batch is one executor call, tried three times, then counted as failed', () => {
+  const inner = states.Execute.ItemProcessor?.States.ExecuteBatch;
+  expect(inner?.Arguments?.Payload).toEqual({ runId: '{% $states.input.runId %}', kind: '{% $states.input.kind %}', batch: '{% $states.input.batch %}' });
+  expect(inner?.Retry).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], MaxAttempts: 2 })]);
+  expect(inner?.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'BatchFailed' })]);
+});
+
+test('the map counts failed batches and a failed batch ends the run partially_succeeded', async () => {
+  const outputs = jsonata(String(states.Execute.Output).replace(/^\{%/, '').replace(/%\}$/, ''));
+  const results = [{ failed: false }, { failed: true, error: 'States.TaskFailed' }, { failed: false }];
+  expect(await outputs.evaluate({}, { states: { result: results } })).toEqual({ batches: 3, failedBatches: 1 });
+  expect(await outputs.evaluate({}, { states: { result: [] } })).toEqual({ batches: 0, failedBatches: 0 });
+  const message = jsonata(FAILED_BATCHES.replace(/^\{%/, '').replace(/%\}$/, ''));
+  expect(await message.evaluate({}, { states: { input: { batches: 3, failedBatches: 1 } } })).toBe('1 of 3 action batches failed after 3 tries');
+  expect(states.Partial.Arguments?.ExpressionAttributeValues).toEqual(expect.objectContaining({ ':s': { S: 'partially_succeeded' } }));
+});
+
+test.each([
+  [0, 2],
+  [1_000_000, 2],
+  [10_000_000, 5],
+  [100_000_000, 10],
+])('the gap job gets its workers from %i dataset rows', async (rows, workers) => {
+  const expr = jsonata(glueWorkersExpression(testConfig).replace(/^\{%/, '').replace(/%\}$/, ''));
+  expect(await expr.evaluate({}, { datasetRows: rows })).toBe(workers);
+  expect(states.GapJob.Arguments?.NumberOfWorkers).toBe(glueWorkersExpression(testConfig));
+  expect(states.GapJob.Arguments?.WorkerType).toBe('G.1X');
+});
+
+test.each(['GapJob', 'Choose', 'Arbitrate', 'Execute', 'Complete', 'EmitCompleted', 'Partial', 'EmitPartial'])('%s catches every error into RecordFailure', (name) => {
   expect(states[name].Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'RecordFailure' })]);
 });
 
@@ -78,7 +114,7 @@ test('a failure sets failed, emits RunCompleted and ends in Fail', () => {
 
 test('the task timeouts end before the run timeout so a slow run is recorded', () => {
   expect(states.GapJob.Arguments?.Timeout).toBe(25);
-  const inner = states.Execute.ItemProcessor?.States.ExecuteKind.TimeoutSeconds ?? 0;
+  const inner = states.Execute.ItemProcessor?.States.ExecuteBatch.TimeoutSeconds ?? 0;
   expect([states.Choose.TimeoutSeconds, states.Arbitrate.TimeoutSeconds, inner]).toEqual([240, 240, 240]);
   const total = 25 * 60 + (states.Choose.TimeoutSeconds ?? 0) + (states.Arbitrate.TimeoutSeconds ?? 0) + inner;
   expect(total).toBeLessThan(definition.TimeoutSeconds);

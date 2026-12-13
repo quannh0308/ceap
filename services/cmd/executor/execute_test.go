@@ -46,12 +46,22 @@ func (f fakePrograms) GetProgramVersion(_ context.Context, id string, version in
 }
 
 type fakeFiles struct {
-	props []chooser.Proposal
-	err   error
+	props   []chooser.Proposal
+	batches map[string][]chooser.Proposal
+	ids     map[string][]string
+	err     error
 }
 
 func (f fakeFiles) ReadProposalFile(context.Context, string, string) ([]chooser.Proposal, error) {
 	return f.props, f.err
+}
+
+func (f fakeFiles) ReadProposalBatch(_ context.Context, key string) ([]chooser.Proposal, error) {
+	return f.batches[key], f.err
+}
+
+func (f fakeFiles) ReadIDBatch(_ context.Context, key string) ([]string, error) {
+	return f.ids[key], f.err
 }
 
 type memWriter struct{ actions []store.Action }

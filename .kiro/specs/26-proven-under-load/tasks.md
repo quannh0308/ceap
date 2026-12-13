@@ -2,15 +2,15 @@
 
 ## Tasks
 
-- [ ] 1. Runs of any size
-  - [ ] 1.1 Arbiter writes action batches; distributed map in the run
+- [x] 1. Runs of any size
+  - [x] 1.1 Arbiter writes action batches; distributed map in the run
     workflow; executor takes a batch file
-  - [ ] 1.2 Glue worker count from dataset size
-  - [ ] 1.3 Fair share per channel
-  - [ ] 1.4 Property tests
+  - [x] 1.2 Glue worker count from dataset size
+  - [x] 1.3 Fair share per channel
+  - [x] 1.4 Property tests
   - _Requirements: 1.1-1.4_
 
-- [ ] 2. Checkpoint: make check green
+- [x] 2. Checkpoint: make check green
 
 - [ ] 3. SLO alarms and attention items
   - _Requirements: 3.1, 3.2_

@@ -12,6 +12,7 @@ const TONES: Record<string, Tone> = {
   live: 'primary',
   running: 'primary',
   awaiting_approval: 'warning',
+  partially_succeeded: 'warning',
   PROPOSED: 'warning',
   NEEDS_INPUT: 'warning',
   insufficient_data: 'warning',

@@ -43,6 +43,10 @@ type arbitrateDeps struct {
 	optOuts   optOutReader
 	budgets   arbiter.BudgetStore
 	actions   actionPutter
+	batches   batchWriter
+	batchSize int
+	limits    arbiter.ChannelLimits
+	share     float64
 	events    publisher
 	personKey func(address string) string
 	now       func() time.Time
@@ -55,6 +59,7 @@ type arbitrateOutput struct {
 	Deferred  int    `json:"deferred"`
 	OptedOut  int    `json:"optedOut"`
 	NoContact int    `json:"noContact"`
+	Batches   int    `json:"batches"`
 }
 
 type askBatch struct {
@@ -72,12 +77,23 @@ func arbitrateRun(ctx context.Context, deps arbitrateDeps, in chooseInput) (arbi
 	if err != nil {
 		return out, err
 	}
-	if out, err = arbitrateHolds(ctx, deps, run, spec, out); err != nil {
+	allowed := map[string][]string{}
+	if out, err = arbitrateHolds(ctx, deps, run, spec, out, allowed); err != nil {
 		return out, err
 	}
-	cfg, err := deps.executors.GetExecutorConfig(ctx, ref.ProgramID, ask.Kind)
+	if out, err = arbitrateAsks(ctx, deps, run, spec, out, allowed); err != nil {
+		return out, err
+	}
+	if out.Batches, err = writeBatches(ctx, deps, run, spec, allowed); err != nil {
+		return out, err
+	}
+	return out, publishArbitrated(ctx, deps.events, ref, out)
+}
+
+func arbitrateAsks(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, out arbitrateOutput, allowed map[string][]string) (arbitrateOutput, error) {
+	cfg, err := deps.executors.GetExecutorConfig(ctx, run.ProgramID, ask.Kind)
 	if errors.Is(err, store.ErrExecutorNotConnected) {
-		return out, publishArbitrated(ctx, deps.events, ref, out)
+		return out, nil
 	}
 	if err != nil {
 		return out, err
@@ -86,10 +102,7 @@ func arbitrateRun(ctx context.Context, deps arbitrateDeps, in chooseInput) (arbi
 	if err != nil {
 		return out, err
 	}
-	if out, err = decideBatch(ctx, deps, run, batch, out); err != nil {
-		return out, err
-	}
-	return out, publishArbitrated(ctx, deps.events, ref, out)
+	return decideBatch(ctx, deps, run, batch, out, allowed)
 }
 
 func buildBatch(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, cfg store.ExecutorConfig) (askBatch, error) {
@@ -115,7 +128,8 @@ func buildBatch(ctx context.Context, deps arbitrateDeps, run store.Run, spec pro
 			continue
 		}
 		a.PersonKey = deps.personKey(address)
-		batch.pending = append(batch.pending, arbiter.Pending{Action: a, Spec: spec, Priority: spec.Arbitration.Priority})
+		shares := arbiter.ShareKeys(deps.limits, run.ProgramID, a.Channel, deps.now(), deps.share)
+		batch.pending = append(batch.pending, arbiter.Pending{Action: a, Spec: spec, Priority: spec.Arbitration.Priority, Shares: shares})
 	}
 	return batch, nil
 }
@@ -147,7 +161,7 @@ func resolveAddress(ctx context.Context, deps arbitrateDeps, run store.Run, c st
 	return cache[a.Channel][a.Subject], nil
 }
 
-func decideBatch(ctx context.Context, deps arbitrateDeps, run store.Run, batch askBatch, out arbitrateOutput) (arbitrateOutput, error) {
+func decideBatch(ctx context.Context, deps arbitrateDeps, run store.Run, batch askBatch, out arbitrateOutput, allowed map[string][]string) (arbitrateOutput, error) {
 	keys := make([]string, len(batch.pending))
 	for i := range batch.pending {
 		keys[i] = batch.pending[i].Action.PersonKey
@@ -165,14 +179,21 @@ func decideBatch(ctx context.Context, deps arbitrateDeps, run store.Run, batch a
 		return out, err
 	}
 	out.OptedOut, out.NoContact = dropped, len(batch.noContact)
+	return tallyDecisions(out, decisions, ask.Kind, allowed), nil
+}
+
+func tallyDecisions(out arbitrateOutput, decisions []arbiter.Decision, kind string, allowed map[string][]string) arbitrateOutput {
 	for _, d := range decisions {
 		if d.Status == store.StatusDeferred {
 			out.Deferred++
-		} else {
-			out.Allowed++
+			continue
+		}
+		out.Allowed++
+		if d.Status == store.StatusAllowed {
+			allowed[kind] = append(allowed[kind], d.ActionID)
 		}
 	}
-	return out, nil
+	return out
 }
 
 type actionsArbitrated struct {

@@ -4,17 +4,19 @@ import * as events from 'aws-cdk-lib/aws-events';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
 import { GAPS_TIMEOUT_MINUTES } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
-export const RUN_TIMEOUT_SECONDS = 2400;
+export const RUN_TIMEOUT_SECONDS = 3600;
 export const CHOOSE_TIMEOUT_SECONDS = 240;
 export const ARBITRATE_TIMEOUT_SECONDS = 240;
 export const EXECUTE_TIMEOUT_SECONDS = 240;
-export const EXECUTE_KINDS = ['auto_fill', 'ask', 'hold', 'fix', 'route'];
+export const BATCH_ATTEMPTS = 3;
+export const MIN_GLUE_WORKERS = 2;
 export const RUN_ERROR_CODES = [
   'bad_gap_output',
   'gap_sql_error',
@@ -34,6 +36,7 @@ const CAUSE_MESSAGE = [
   " $glue ? $string($glue) : ($lambda ? $string($lambda) : ($states.input.Error & ($cause = '' ? '' : ': ' & $cause))))",
 ].join('');
 export const ERROR_MESSAGE = `{% $substring(${CAUSE_MESSAGE}, 0, 1000) %}`;
+export const FAILED_BATCHES = "{% $string($states.input.failedBatches) & ' of ' & $string($states.input.batches) & ' action batches failed after 3 tries' %}";
 export const ERROR_CODE = [
   "{% $states.input.Error in ['States.Timeout', 'Sandbox.Timedout'] ? 'timeout' : (",
   `$found := $match(${CAUSE_MESSAGE}, /(${RUN_ERROR_CODES.join('|')})/);`,
@@ -48,7 +51,13 @@ export interface RunWorkflowProps {
   gapsJobName: string;
   arbiter: lambda.IFunction;
   executor: lambda.IFunction;
+  artifacts: s3.IBucket;
   removalPolicy: RemovalPolicy;
+}
+
+export function glueWorkersExpression(config: StageConfig): string {
+  const { maxWorkers, rowsPerWorker } = config.glue;
+  return `{% $max([${MIN_GLUE_WORKERS}, $min([${Math.max(maxWorkers, MIN_GLUE_WORKERS)}, $ceil($datasetRows / ${rowsPerWorker})])]) %}`;
 }
 
 export class RunWorkflow extends Construct {
@@ -71,6 +80,9 @@ export class RunWorkflow extends Construct {
       logs: { destination: logGroup, level: sfn.LogLevel.ALL, includeExecutionData: true },
     });
     props.key.grantEncryptDecrypt(this.stateMachine);
+    Validations.of(this.stateMachine.node.findChild('DistributedMapPolicy')).acknowledge({
+      id: 'AwsSolutions-IAM5', reason: 'The distributed map starts and stops child executions of this state machine only.',
+    });
     Validations.of(this.stateMachine.role).acknowledge({
       id: 'AwsSolutions-IAM5',
       reason: 'CDK grants KMS key actions with wildcards on the stage key only, X-Ray and log delivery need *, and the arbiter and executor invokes cover their versions.',
@@ -82,7 +94,13 @@ export class RunWorkflow extends Construct {
     const catchInto = (task: sfn.TaskStateBase): sfn.TaskStateBase =>
       task.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     const complete = catchInto(this.updateRun(props, 'Complete', 'succeeded'));
-    complete.next(catchInto(this.emitCompleted(props, 'EmitCompleted', "'succeeded'", 'null'))).next(new sfn.Succeed(this, 'Done'));
+    const done = new sfn.Succeed(this, 'Done');
+    complete.next(catchInto(this.emitCompleted(props, 'EmitCompleted', "'succeeded'", 'null'))).next(done);
+    const partial = catchInto(this.updateRun(props, 'Partial', 'partially_succeeded', { errorCode: "{% 'failed_batches' %}", errorMessage: FAILED_BATCHES }));
+    partial.next(catchInto(this.emitCompleted(props, 'EmitPartial', "'partially_succeeded'", "'failed_batches'"))).next(done);
+    const tally = sfn.Choice.jsonata(this, 'AnyBatchFailed')
+      .when(sfn.Condition.jsonata('{% $states.input.failedBatches > 0 %}'), partial)
+      .otherwise(complete);
     const unknownMode = sfn.Pass.jsonata(this, 'UnknownMode', {
       outputs: { Error: 'UnknownMode', Cause: "{% 'mode ' & $mode & ' is not dry_run or live' %}" },
     });
@@ -91,7 +109,7 @@ export class RunWorkflow extends Construct {
     const execute = this.mapExecute(props);
     execute.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     arbitrate.next(execute);
-    execute.next(complete);
+    execute.next(tally);
     const byMode = sfn.Choice.jsonata(this, 'ByMode')
       .when(sfn.Condition.jsonata("{% $mode = 'dry_run' %}"), complete)
       .when(sfn.Condition.jsonata("{% $mode = 'live' %}"), arbitrate)
@@ -110,6 +128,7 @@ export class RunWorkflow extends Construct {
         programId: `{% ${input}.programId %}`,
         programVersion: `{% ${input}.programVersion %}`,
         datasetVersion: `{% ${input}.datasetVersion %}`,
+        datasetRows: `{% $exists(${input}.datasetRows) ? ${input}.datasetRows : 0 %}`,
         runDay: `{% ${input}.runDay %}`,
         mode: `{% ${input}.mode %}`,
       },
@@ -120,6 +139,7 @@ export class RunWorkflow extends Construct {
     return tasks.GlueStartJobRun.jsonata(this, 'GapJob', {
       glueJobName: props.gapsJobName,
       integrationPattern: sfn.IntegrationPattern.RUN_JOB,
+      workerConfiguration: { workerTypeV2: tasks.WorkerTypeV2.G_1X, numberOfWorkers: glueWorkersExpression(props.config) as unknown as number },
       taskTimeout: sfn.Timeout.duration(Duration.minutes(GAPS_TIMEOUT_MINUTES)),
       arguments: sfn.TaskInput.fromObject({
         '--run_id': '{% $runId %}',
@@ -151,20 +171,24 @@ export class RunWorkflow extends Construct {
     });
   }
 
-  private mapExecute(props: RunWorkflowProps): sfn.Map {
-    const map = sfn.Map.jsonata(this, 'Execute', {
-      items: sfn.ProvideItems.jsonArray(EXECUTE_KINDS),
-      itemSelector: { runId: '{% $runId %}', kind: '{% $states.context.Map.Item.Value %}' },
-      maxConcurrency: EXECUTE_KINDS.length,
+  private mapExecute(props: RunWorkflowProps): sfn.DistributedMap {
+    const map = sfn.DistributedMap.jsonata(this, 'Execute', {
+      itemReader: new sfn.S3JsonItemReader({ bucket: props.artifacts, key: "{% 'runs/' & $runId & '/batches/manifest.json' %}" }),
+      itemSelector: { runId: '{% $runId %}', kind: '{% $states.context.Map.Item.Value.kind %}', batch: '{% $states.context.Map.Item.Value.key %}' },
+      maxConcurrency: props.config.run.maxBatchConcurrency,
+      mapExecutionType: sfn.StateMachineType.STANDARD,
+      outputs: '{% {"batches": $count($states.result), "failedBatches": $count($states.result[failed])} %}',
     });
-    map.itemProcessor(
-      tasks.LambdaInvoke.jsonata(this, 'ExecuteKind', {
-        lambdaFunction: props.executor,
-        payload: sfn.TaskInput.fromObject({ runId: '{% $states.input.runId %}', kind: '{% $states.input.kind %}' }),
-        taskTimeout: sfn.Timeout.duration(Duration.seconds(EXECUTE_TIMEOUT_SECONDS)),
-        retryOnServiceExceptions: true,
-      }),
-    );
+    const execute = tasks.LambdaInvoke.jsonata(this, 'ExecuteBatch', {
+      lambdaFunction: props.executor,
+      payload: sfn.TaskInput.fromObject({ runId: '{% $states.input.runId %}', kind: '{% $states.input.kind %}', batch: '{% $states.input.batch %}' }),
+      taskTimeout: sfn.Timeout.duration(Duration.seconds(EXECUTE_TIMEOUT_SECONDS)),
+      retryOnServiceExceptions: false,
+      outputs: { failed: false },
+    });
+    execute.addRetry({ errors: [sfn.Errors.ALL], maxAttempts: BATCH_ATTEMPTS - 1, interval: Duration.seconds(2), backoffRate: 2, jitterStrategy: sfn.JitterType.FULL });
+    execute.addCatch(sfn.Pass.jsonata(this, 'BatchFailed', { outputs: { failed: true, error: '{% $states.input.Error %}' } }), { errors: [sfn.Errors.ALL] });
+    map.itemProcessor(execute);
     return map;
   }
 

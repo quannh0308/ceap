@@ -188,3 +188,29 @@ func TestCountRunActionsCountsStatusesAndAnswers(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+type keyedDynamo struct {
+	fakeDynamo
+	byID map[string]map[string]types.AttributeValue
+}
+
+func (f *keyedDynamo) GetItem(_ context.Context, in *dynamodb.GetItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error) {
+	sk, _ := in.Key["sk"].(*types.AttributeValueMemberS)
+	return &dynamodb.GetItemOutput{Item: f.byID[sk.Value]}, f.err
+}
+
+func TestListRunActionsReadsOnlyTheBatchIDs(t *testing.T) {
+	a1, a2 := sampleAction("a1"), sampleAction("a2")
+	i1, _ := MarshalAction(&a1)
+	i2, _ := MarshalAction(&a2)
+	db := &keyedDynamo{byID: map[string]map[string]types.AttributeValue{"ACTION#a1": i1, "ACTION#a2": i2}}
+	ctx := WithActionIDs(context.Background(), []string{"a2", "gone"})
+	got, err := NewActions(db, "t").ListRunActions(ctx, a1.RunID)
+	if err != nil || len(got) != 1 || got[0].ActionID != "a2" {
+		t.Fatalf("actions %+v, err %v", got, err)
+	}
+	db.err = errBoom
+	if _, err := NewActions(db, "t").ListRunActions(ctx, a1.RunID); !errors.Is(err, errBoom) {
+		t.Fatalf("err = %v", err)
+	}
+}

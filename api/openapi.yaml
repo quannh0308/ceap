@@ -2264,7 +2264,7 @@ components:
           enum: [dry_run, live]
         status:
           type: string
-          enum: [running, awaiting_approval, rejected, succeeded, failed]
+          enum: [running, awaiting_approval, rejected, succeeded, partially_succeeded, failed]
         runDay:
           type: string
         startedAt:

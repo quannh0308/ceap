@@ -138,10 +138,18 @@ func TestLoadArbiterConfig(t *testing.T) {
 	want := Config{
 		Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", Workgroup: "ceap-dev",
 		TableCatalog: "s3tablescatalog/ceap-dev-tables", ActionsStream: "ceap-dev-actions", ArtifactsBucket: "ceap-dev-artifacts",
-		AnswerKeySecret: "ceap/dev/answer-token-key",
+		AnswerKeySecret: "ceap/dev/answer-token-key", BatchSize: DefaultBatchSize, ChannelShare: DefaultChannelShare,
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("config (-want +got):\n%s", diff)
+	}
+	env["CEAP_BATCH_SIZE"], env["CEAP_CHANNEL_SHARE"] = "250", "0.3"
+	if got, _ := LoadArbiterConfig(makeGetenv(env)); got.BatchSize != 250 || got.ChannelShare != 0.3 {
+		t.Fatalf("set config %+v", got)
+	}
+	env["CEAP_BATCH_SIZE"], env["CEAP_CHANNEL_SHARE"] = "0", "1.5"
+	if got, _ := LoadArbiterConfig(makeGetenv(env)); got.BatchSize != DefaultBatchSize || got.ChannelShare != DefaultChannelShare {
+		t.Fatalf("bad values must fall back: %+v", got)
 	}
 	delete(env, "CEAP_ACTIONS_STREAM")
 	if _, err := LoadArbiterConfig(makeGetenv(env)); err == nil || !strings.Contains(err.Error(), "CEAP_ACTIONS_STREAM") {

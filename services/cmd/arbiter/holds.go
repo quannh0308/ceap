@@ -8,18 +8,18 @@ import (
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
-func arbitrateHolds(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, out arbitrateOutput) (arbitrateOutput, error) {
-	out, err := arbitrateBudgeted(ctx, deps, run, spec, out, arbiter.KindHold)
+func arbitrateHolds(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, out arbitrateOutput, allowed map[string][]string) (arbitrateOutput, error) {
+	out, err := arbitrateBudgeted(ctx, deps, run, spec, out, arbiter.KindHold, allowed)
 	if err != nil {
 		return out, err
 	}
-	if out, err = arbitrateBudgeted(ctx, deps, run, spec, out, arbiter.KindFix); err != nil {
+	if out, err = arbitrateBudgeted(ctx, deps, run, spec, out, arbiter.KindFix, allowed); err != nil {
 		return out, err
 	}
-	return arbitrateBudgeted(ctx, deps, run, spec, out, arbiter.KindRoute)
+	return arbitrateBudgeted(ctx, deps, run, spec, out, arbiter.KindRoute, allowed)
 }
 
-func arbitrateBudgeted(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, out arbitrateOutput, kind string) (arbitrateOutput, error) {
+func arbitrateBudgeted(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, out arbitrateOutput, kind string, allowed map[string][]string) (arbitrateOutput, error) {
 	if !hasAction(spec, kind) {
 		return out, nil
 	}
@@ -39,14 +39,7 @@ func arbitrateBudgeted(ctx context.Context, deps arbitrateDeps, run store.Run, s
 	if err != nil {
 		return out, err
 	}
-	for _, d := range decisions {
-		if d.Status == store.StatusDeferred {
-			out.Deferred++
-		} else {
-			out.Allowed++
-		}
-	}
-	return out, nil
+	return tallyDecisions(out, decisions, kind, allowed), nil
 }
 
 func hasAction(spec program.Spec, kind string) bool {

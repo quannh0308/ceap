@@ -135,7 +135,7 @@ func TestProposeActionsHandlesEdgeCases(t *testing.T) {
 		{"only ineligible gaps", buildSpec("ask"), buildGaps("x1", "x2"), nil, nil, 0},
 		{"the estimator fails", buildSpec("auto_fill"), buildGaps("a"), map[string]Estimator{"auto_fill": &fakeEstimator{err: errors.New("boom")}}, ErrEstimateFailed, 0},
 		{"exactly the limit", buildSpec("ask"), manyGaps(MaxEligibleGaps), nil, nil, MaxEligibleGaps},
-		{"over the limit", buildSpec("ask"), manyGaps(MaxEligibleGaps + 1), nil, ErrTooManyGaps, 0},
+		{"over the limit keeps the run's cap", buildSpec("ask"), manyGaps(MaxEligibleGaps + 1), nil, nil, MaxEligibleGaps},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -146,6 +146,7 @@ func stubArbitrateDeps(t *testing.T) (arbitrateDeps, *countingBudgets, *stubPutt
 		runs: memRunState{runID: run}, programs: specPrograms{spec: string(spec)}, executors: stubExecutors{cfg: cfg},
 		files: stubFiles{props: props}, contacts: &stubContacts{addresses: addresses}, optOuts: stubOptOuts{out: map[string]bool{"key:c@example.com": true}},
 		budgets: budgets, actions: putter, events: events, personKey: func(a string) string { return "key:" + a },
+		batches: &memBatches{ids: map[string][]string{}}, batchSize: 500, limits: readChannelLimits(loadCatalog(t)), share: 0.5,
 		now: func() time.Time { return time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC) },
 	}, budgets, putter, events
 }
@@ -156,7 +157,7 @@ func TestArbitrateAllowsOneAskPerPersonPerDay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := arbitrateOutput{RunID: runID, Mode: "live", Allowed: 2, Deferred: 1, OptedOut: 1, NoContact: 1}
+	want := arbitrateOutput{RunID: runID, Mode: "live", Allowed: 2, Deferred: 1, OptedOut: 1, NoContact: 1, Batches: 1}
 	if out != want {
 		t.Fatalf("output %+v", out)
 	}
@@ -201,6 +202,8 @@ func TestArbitrateErrors(t *testing.T) {
 		{"budgets", func(d *arbitrateDeps) { d.budgets = &countingBudgets{reserve: errBoom} }},
 		{"no-contact put", func(d *arbitrateDeps) { d.actions = &stubPutter{err: errBoom} }},
 		{"events", func(d *arbitrateDeps) { d.events = &fakePublisher{err: errBoom} }},
+		{"batch write", func(d *arbitrateDeps) { d.batches = &memBatches{err: errBoom} }},
+		{"manifest write", func(d *arbitrateDeps) { d.batches = &memBatches{ids: map[string][]string{}, manifestErr: errBoom} }},
 		{"unknown run", func(d *arbitrateDeps) { d.runs = memRunState{} }},
 	}
 	for _, c := range cases {

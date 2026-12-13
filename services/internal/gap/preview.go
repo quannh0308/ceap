@@ -31,6 +31,7 @@ type RunInput struct {
 	ProgramID      string `json:"programId"`
 	ProgramVersion int    `json:"programVersion"`
 	DatasetVersion int    `json:"datasetVersion"`
+	DatasetRows    int    `json:"datasetRows"`
 	RunDay         string `json:"runDay"`
 	Mode           string `json:"mode"`
 }
@@ -143,7 +144,7 @@ func pickDatasetVersion(ctx context.Context, versions DatasetVersions, id, day s
 }
 
 func startWorkflow(ctx context.Context, deps Deps, r store.Run) error {
-	in := RunInput{RunID: r.RunID, ProgramID: r.ProgramID, ProgramVersion: r.ProgramVersion, DatasetVersion: r.DatasetVersion, RunDay: r.RunDay, Mode: r.Mode}
+	in := RunInput{RunID: r.RunID, ProgramID: r.ProgramID, ProgramVersion: r.ProgramVersion, DatasetVersion: r.DatasetVersion, DatasetRows: r.DatasetRows, RunDay: r.RunDay, Mode: r.Mode}
 	err := deps.Events.Publish(ctx, "RunStarted", in)
 	if err == nil {
 		err = deps.Starter.StartRun(ctx, in)

@@ -150,7 +150,21 @@ func (s *Actions) GetAction(ctx context.Context, runID, actionID string) (Action
 	return UnmarshalAction(out.Item)
 }
 
+type batchIDsKey struct{}
+
+func WithActionIDs(ctx context.Context, ids []string) context.Context {
+	return context.WithValue(ctx, batchIDsKey{}, ids)
+}
+
+func ActionIDsFrom(ctx context.Context) ([]string, bool) {
+	ids, ok := ctx.Value(batchIDsKey{}).([]string)
+	return ids, ok
+}
+
 func (s *Actions) ListRunActions(ctx context.Context, runID string) ([]Action, error) {
+	if ids, ok := ActionIDsFrom(ctx); ok {
+		return s.getActions(ctx, runID, ids)
+	}
 	in := &dynamodb.QueryInput{
 		TableName:              aws.String(s.table),
 		KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :action)"),
@@ -180,6 +194,21 @@ func (s *Actions) ListRunActions(ctx context.Context, runID string) ([]Action, e
 		}
 		in.ExclusiveStartKey = out.LastEvaluatedKey
 	}
+}
+
+func (s *Actions) getActions(ctx context.Context, runID string, ids []string) ([]Action, error) {
+	actions := make([]Action, 0, len(ids))
+	for _, id := range ids {
+		a, err := s.GetAction(ctx, runID, id)
+		if errors.Is(err, ErrActionNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		actions = append(actions, a)
+	}
+	return actions, nil
 }
 
 type ActionCounts struct {

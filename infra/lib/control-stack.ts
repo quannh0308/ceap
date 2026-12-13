@@ -384,7 +384,7 @@ export class ControlStack extends Stack {
       tracing: lambda.Tracing.ACTIVE,
       handler: 'bootstrap',
       code: props.arbiterCode,
-      memorySize: 512,
+      memorySize: 1024,
       timeout: Duration.seconds(Math.min(CHOOSE_TIMEOUT_SECONDS, ARBITRATE_TIMEOUT_SECONDS) - 60),
       role: this.createRole('ArbiterRole', name, logGroup, statements),
       logGroup,
@@ -397,6 +397,7 @@ export class ControlStack extends Stack {
         CEAP_ACTIONS_STREAM: props.actionsStreamName,
         CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName,
         CEAP_ANSWER_KEY_SECRET: answerKeyName(config),
+        CEAP_BATCH_SIZE: String(config.run.batchSize),
       },
     });
   }

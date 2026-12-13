@@ -23,12 +23,16 @@ describe('parseStageConfig', () => {
     expect(config.removal).toBe('retain');
     expect(config.bedrockModelId).toBe(DEFAULT_BEDROCK_MODEL_ID);
     expect(config.anomalyRowCap).toBe(10_000_000);
+    expect(config.run).toEqual({ maxBatchConcurrency: 10, batchSize: 500 });
+    expect(config.glue).toEqual({ maxWorkers: 10, rowsPerWorker: 2_000_000 });
   });
 
   test('reads every field', () => {
     const model = 'anthropic.claude-3-5-haiku-20241022-v1:0';
-    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5 });
-    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, proposerModelId: model, anomalyRowCap: 5 });
+    const run = { maxBatchConcurrency: 4, batchSize: 100 };
+    const glue = { maxWorkers: 20, rowsPerWorker: 1_000_000 };
+    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5, run, glue });
+    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, proposerModelId: model, anomalyRowCap: 5, run, glue });
   });
 
   test.each([
@@ -39,6 +43,8 @@ describe('parseStageConfig', () => {
     ['removal', { ...base, removal: 'keep' }],
     ['bedrockModelId', { ...base, bedrockModelId: 'claude' }],
     ['anomalyRowCap', { ...base, anomalyRowCap: 1.5 }],
+    ['run.batchSize', { ...base, run: { batchSize: 0 } }],
+    ['glue.maxWorkers', { ...base, glue: { maxWorkers: 'ten' } }],
   ])('rejects a bad %s', (key, raw) => {
     expect(() => parseStageConfig('dev', raw)).toThrow(key);
   });

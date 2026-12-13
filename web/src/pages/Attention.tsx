@@ -23,6 +23,7 @@ export function findRunItems(id: string, runs: RunSummary[]): AttentionItem[] {
   const kind = label(latest.mode).toLowerCase();
   if (latest.status === 'awaiting_approval') return [{ key: `run-${latest.runId}`, text: `A ${kind} of ${readableName(id)} waits for approval`, to: `/runs/${latest.runId}` }];
   if (latest.status === 'failed') return [{ key: `run-${latest.runId}`, text: `The latest ${kind} of ${readableName(id)} failed`, to: `/runs/${latest.runId}` }];
+  if (latest.status === 'partially_succeeded') return [{ key: `run-${latest.runId}`, text: `Some actions of the latest ${kind} of ${readableName(id)} failed`, to: `/runs/${latest.runId}` }];
   return [];
 }
 

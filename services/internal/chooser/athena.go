@@ -16,7 +16,7 @@ import (
 const (
 	gapFilter    = `program = ? AND run_day = CAST(? AS DATE) AND run_id = ?`
 	countsQuery  = `SELECT 'all', count(*), count(DISTINCT subject) FROM %[1]s WHERE ` + gapFilter + ` UNION ALL SELECT excluded_reason, count(*), count(DISTINCT subject) FROM %[1]s WHERE ` + gapFilter + ` AND NOT eligible GROUP BY excluded_reason`
-	eligibleSQL  = `SELECT gap_id, subject, field, coalesce(detail, ''), eligible, coalesce(cast(score AS varchar), '') FROM %s WHERE ` + gapFilter + ` AND eligible ORDER BY gap_id LIMIT %d`
+	eligibleSQL  = `SELECT gap_id, subject, field, coalesce(detail, ''), eligible, coalesce(cast(score AS varchar), '') FROM %s WHERE ` + gapFilter + ` AND eligible ORDER BY score DESC NULLS LAST, gap_id LIMIT %d`
 	sampleSQL    = `SELECT gap_id, subject, field, coalesce(detail, ''), eligible FROM %s WHERE ` + gapFilter + ` ORDER BY gap_id LIMIT %d`
 	allReasons   = "all"
 	queryPoll    = time.Second
@@ -85,7 +85,7 @@ func (r *AthenaGapReader) ReadCounts(ctx context.Context, run RunRef) (Counts, i
 }
 
 func (r *AthenaGapReader) ReadEligibleGaps(ctx context.Context, run RunRef) ([]Gap, int64, error) {
-	return r.readGaps(ctx, run, eligibleSQL, MaxEligibleGaps+1)
+	return r.readGaps(ctx, run, eligibleSQL, MaxEligibleGaps)
 }
 
 func (r *AthenaGapReader) ReadSample(ctx context.Context, run RunRef) ([]Gap, int64, error) {

@@ -18,7 +18,12 @@ export interface StageConfig {
   bedrockModelId: string;
   proposerModelId: string;
   anomalyRowCap: number;
+  run: { maxBatchConcurrency: number; batchSize: number };
+  glue: { maxWorkers: number; rowsPerWorker: number };
 }
+
+export const DEFAULT_RUN = { maxBatchConcurrency: 10, batchSize: 500 };
+export const DEFAULT_GLUE = { maxWorkers: 10, rowsPerWorker: 2_000_000 };
 
 export function validateStage(stage: string | undefined): string {
   if (!stage || !STAGE_RULE.test(stage)) {
@@ -59,6 +64,15 @@ function readModelId(raw: Record<string, unknown>, key = 'bedrockModelId'): stri
   return value;
 }
 
+function readCount(raw: Record<string, unknown>, group: string, key: string, fallback: number): number {
+  const section = (raw[group] ?? {}) as Record<string, unknown>;
+  const value = section[key] ?? fallback;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw new Error(`stage config ${group}.${key} must be a positive whole number`);
+  }
+  return value;
+}
+
 function readRowCap(raw: Record<string, unknown>): number {
   const value = raw.anomalyRowCap ?? DEFAULT_ANOMALY_ROW_CAP;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
@@ -78,6 +92,14 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
     bedrockModelId: readModelId(raw),
     proposerModelId: readModelId(raw, 'proposerModelId'),
     anomalyRowCap: readRowCap(raw),
+    run: {
+      maxBatchConcurrency: readCount(raw, 'run', 'maxBatchConcurrency', DEFAULT_RUN.maxBatchConcurrency),
+      batchSize: readCount(raw, 'run', 'batchSize', DEFAULT_RUN.batchSize),
+    },
+    glue: {
+      maxWorkers: readCount(raw, 'glue', 'maxWorkers', DEFAULT_GLUE.maxWorkers),
+      rowsPerWorker: readCount(raw, 'glue', 'rowsPerWorker', DEFAULT_GLUE.rowsPerWorker),
+    },
   };
 }
 

@@ -23,6 +23,8 @@ export const testConfig: StageConfig = {
   bedrockModelId: 'anthropic.claude-3-haiku-20240307-v1:0',
   proposerModelId: 'anthropic.claude-3-haiku-20240307-v1:0',
   anomalyRowCap: 10_000_000,
+  run: { maxBatchConcurrency: 10, batchSize: 500 },
+  glue: { maxWorkers: 10, rowsPerWorker: 2_000_000 },
 };
 
 export const TEST_APPS = [{ id: 'slack-ask', hosts: ['slack.com'] }, { id: 'github-route', hosts: ['api.github.com'] }];

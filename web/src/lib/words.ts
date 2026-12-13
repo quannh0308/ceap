@@ -12,6 +12,7 @@ export const WORDS: Record<string, string> = {
   awaiting_approval: 'Waits for approval',
   rejected: 'Rejected',
   succeeded: 'Finished',
+  partially_succeeded: 'Finished, some actions failed',
   failed: 'Failed',
   treated: 'Acted on',
   holdout: 'Control group',

@@ -76,3 +76,35 @@ Game day scripts change only the dev stage and refuse any other stage.
 - CDK assertions: distributed map settings, alarms, topic.
 - The load tests and game days themselves, run once on dev, with results
   in doc 10.
+
+## Build notes (differences from this design)
+
+- **Batch files.** Fill batches hold the chosen Auto-fill proposals
+  themselves. Ask, Hold, Fix and Route batches hold only action ids,
+  because those actions already exist in the state table after
+  arbitration; the executor reads just those items. The arbiter writes
+  the manifest `runs/<runId>/batches/manifest.json`, which the
+  distributed map reads.
+- **Retries.** Each batch is tried 3 times. A batch that still fails is
+  counted, and the run ends `partially_succeeded` with error code
+  `failed_batches` and a message such as "1 of 3 action batches failed
+  after 3 tries". The run timeout went from 2,400 s to 3,600 s, since a
+  large run now executes many batches after the gap job.
+- **One result per action.** A retried batch writes no second action
+  item (conditional puts and moves). Auto-fill result rows can be written
+  again when a batch is retried after a partial write; the outcomes job
+  keeps one row per action, so counts do not change.
+- **Gaps per run.** A run acts on at most 100,000 eligible gaps, the
+  highest scores first. It no longer fails with `too_many_gaps`; the rest
+  stay open for the next run.
+- **Glue workers.** The gap job gets `max(2, min(glue.maxWorkers,
+  ceil(rows / glue.rowsPerWorker)))` G.1X workers from the dataset
+  version's row count. The weekly features job keeps 2 workers: the
+  training workflow does not know the row count yet.
+- **Fair share.** The share cap applies whenever a channel has a known
+  hourly limit (email: 3,600, the SES sandbox rate; app channels: their
+  rate limit times 3,600), not only while another program waits. It is a
+  per-program, per-hour budget key `BUDGET#<program>#channel:<channel>:<hh>`
+  reserved with the other budgets, so it is atomic. A deferred ask gets
+  reason `channel_share`. `CEAP_CHANNEL_SHARE` sets the share (default
+  0.5).

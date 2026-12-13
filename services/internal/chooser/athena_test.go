@@ -97,7 +97,7 @@ func TestReadEligibleGapsAndSample(t *testing.T) {
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("gaps (-want +got):\n%s", diff)
 	}
-	if !strings.HasSuffix(aws.ToString(fake.starts[0].QueryString), "AND eligible ORDER BY gap_id LIMIT 100001") {
+	if !strings.HasSuffix(aws.ToString(fake.starts[0].QueryString), "AND eligible ORDER BY score DESC NULLS LAST, gap_id LIMIT 100000") {
 		t.Fatalf("query = %s", aws.ToString(fake.starts[0].QueryString))
 	}
 	if _, _, err := reader.ReadSample(context.Background(), testRun); err != nil {

@@ -1315,7 +1315,7 @@ export interface components {
             /** @enum {string} */
             mode: "dry_run" | "live";
             /** @enum {string} */
-            status: "running" | "awaiting_approval" | "rejected" | "succeeded" | "failed";
+            status: "running" | "awaiting_approval" | "rejected" | "succeeded" | "partially_succeeded" | "failed";
             runDay: string;
             /** Format: date-time */
             startedAt: string;
