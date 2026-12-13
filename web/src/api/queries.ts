@@ -114,6 +114,11 @@ export function useApps() {
   return useQuery({ queryKey: ['apps'], queryFn: async () => readData(await api.GET('/apps')), enabled: useSignedIn() });
 }
 
+export function useAlarms() {
+  const api = useApi();
+  return useQuery({ queryKey: ['alarms'], queryFn: async () => readData(await api.GET('/alarms')), enabled: useSignedIn(), refetchInterval: 60_000 });
+}
+
 export function latestRealRun(runs: RunSummary[]): RunSummary | undefined {
   return [...runs].filter((r) => r.mode === 'live').sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
 }

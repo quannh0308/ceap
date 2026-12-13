@@ -281,6 +281,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /alarms:
+    get:
+      operationId: listAlarms
+      summary: List the stage alarms that are firing now
+      responses:
+        "200":
+          description: The firing alarms, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlarmList"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /datasets:
     get:
       operationId: listDatasets
@@ -1461,6 +1478,25 @@ components:
         status:
           type: string
         startedAt:
+          type: string
+          format: date-time
+    AlarmList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alarm"
+    Alarm:
+      type: object
+      required: [name, description, since]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        since:
           type: string
           format: date-time
     Health:

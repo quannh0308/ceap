@@ -4,7 +4,7 @@ import { buildDemoHandlers, createDemoState } from '../demo/handlers';
 import { seedDemoRuns } from '../demo/runs';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
-import { findAppItems, findConnectionItems, findRunItems } from './Attention';
+import { findAlarmItems, findAppItems, findConnectionItems, findRunItems } from './Attention';
 import { greet, hoursToNextUpdate } from './HomePage';
 
 useMockServer();
@@ -61,6 +61,8 @@ test('attention helpers find runs, connections and apps', () => {
   const app = { id: 'slack-ask', version: '1', publisher: 'p', summary: 's', runtime: 'lambda' as const, provides: { templates: [], channels: [], methods: [], connectors: [], models: [], panels: [] } };
   expect(findAppItems([{ ...app, installed: { appId: 'slack-ask', version: '1', registryVersion: 1, installedBy: 'a', installedAt: 'b', stackStatus: 'CREATE_FAILED' } }])[0].to).toBe('/apps/slack-ask');
   expect(findAppItems([app])).toEqual([]);
+  const alarm = { name: 'ceap-dev-slo-latency', description: 'The API p95 latency was above 300 ms over the last hour.', since: '2026-12-13T09:00:00Z' };
+  expect(findAlarmItems([alarm])).toEqual([{ key: 'alarm-ceap-dev-slo-latency', text: `Stage alarm: ${alarm.description}`, to: '/settings' }]);
 });
 
 test('greeting and the next update', () => {

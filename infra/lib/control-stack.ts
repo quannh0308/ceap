@@ -28,6 +28,7 @@ import { FixResources } from './fix-resources';
 import { InstallSaga } from './install-saga';
 import { OpsDashboard } from './ops-dashboard';
 import { WorkQueue, buildQueueSendStatement } from './work-queue';
+import { SloAlarms, buildAlarmReadStatement } from './slo-alarms';
 import { StageConfig } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
 
@@ -35,6 +36,7 @@ export const RUN_INDEX = 'gsi1';
 
 export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/health', apigw.HttpMethod.GET],
+  ['/alarms', apigw.HttpMethod.GET],
   ['/apps', apigw.HttpMethod.GET],
   ['/apps/{id}', apigw.HttpMethod.GET],
   ['/apps/{id}/install', apigw.HttpMethod.POST],
@@ -134,6 +136,7 @@ export class ControlStack extends Stack {
   readonly scorer: Scorer;
   readonly apps: AppTemplates;
   readonly work: WorkQueue;
+  readonly slo: SloAlarms;
   readonly install: InstallSaga;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
@@ -168,6 +171,8 @@ export class ControlStack extends Stack {
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, removalPolicy });
     this.createDashboard(config, handler);
+    this.slo = new SloAlarms(this, 'Slo', { config, key: props.key, api: this.api, queues: [this.work.queue], deadLetters: [this.work.deadLetters] });
+    handler.addToRolePolicy(buildAlarmReadStatement(config));
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
     new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
     new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });

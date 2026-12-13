@@ -13,6 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/athena"
 	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
 	"github.com/aws/aws-sdk-go-v2/service/cloudformation"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatch"
 	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
@@ -167,6 +168,7 @@ func main() {
 		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient),
 		Findings:      store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg),
 		CheckStore: store.NewChecks(db, cfg.TableName),
+		Alarms:     obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"},
 	}
 	startLambda(awsCfg, cfg, deps)
 }

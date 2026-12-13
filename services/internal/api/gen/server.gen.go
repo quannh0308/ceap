@@ -727,6 +727,18 @@ type ActionResult struct {
 	Source     string    `json:"source"`
 }
 
+// Alarm defines model for Alarm.
+type Alarm struct {
+	Description string    `json:"description"`
+	Name        string    `json:"name"`
+	Since       time.Time `json:"since"`
+}
+
+// AlarmList defines model for AlarmList.
+type AlarmList struct {
+	Items []Alarm `json:"items"`
+}
+
 // AppConfigKey defines model for AppConfigKey.
 type AppConfigKey struct {
 	Key    string `json:"key"`
@@ -2037,6 +2049,9 @@ type PostTokensJSONRequestBody = TokenRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListAlarms List the stage alarms that are firing now
+	// (GET /alarms)
+	ListAlarms(w http.ResponseWriter, r *http.Request)
 	// GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
 	// (GET /answer)
 	GetAnswerPage(w http.ResponseWriter, r *http.Request, params GetAnswerPageParams)
@@ -2179,6 +2194,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAlarms operation middleware
+func (siw *ServerInterfaceWrapper) ListAlarms(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAlarms(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetAnswerPage operation middleware
 func (siw *ServerInterfaceWrapper) GetAnswerPage(w http.ResponseWriter, r *http.Request) {
@@ -3548,6 +3577,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}/runs", wrapper.RunConnector)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/connector-runs/{id}", wrapper.GetConnectorRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/alarms", wrapper.ListAlarms)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets", wrapper.ListDatasets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets", wrapper.PostDatasets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}", wrapper.GetDataset)
@@ -3602,6 +3632,41 @@ type TooLargeJSONResponse Error
 type UnauthorizedJSONResponse Error
 
 type UnprocessableJSONResponse Error
+
+type ListAlarmsRequestObject struct {
+}
+
+type ListAlarmsResponseObject interface {
+	VisitListAlarmsResponse(w http.ResponseWriter) error
+}
+
+type ListAlarms200JSONResponse AlarmList
+
+func (response ListAlarms200JSONResponse) VisitListAlarmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAlarms401JSONResponse Error
+
+func (response ListAlarms401JSONResponse) VisitListAlarmsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetAnswerPageRequestObject struct {
 	Params GetAnswerPageParams
@@ -6577,6 +6642,9 @@ func (response DeleteToken404JSONResponse) VisitDeleteTokenResponse(w http.Respo
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListAlarms List the stage alarms that are firing now
+	// (GET /alarms)
+	ListAlarms(ctx context.Context, request ListAlarmsRequestObject) (ListAlarmsResponseObject, error)
 	// GetAnswerPage The page a person opens from an ask; it needs no sign-in, only the answer token
 	// (GET /answer)
 	GetAnswerPage(ctx context.Context, request GetAnswerPageRequestObject) (GetAnswerPageResponseObject, error)
@@ -6751,6 +6819,30 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListAlarms operation middleware
+func (sh *strictHandler) ListAlarms(w http.ResponseWriter, r *http.Request) {
+	var request ListAlarmsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAlarms(ctx, request.(ListAlarmsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAlarms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAlarmsResponseObject); ok {
+		if err := validResponse.VisitListAlarmsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetAnswerPage operation middleware

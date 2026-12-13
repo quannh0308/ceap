@@ -27,6 +27,8 @@ github.com/aws/aws-sdk-go-v2/service/bedrockruntime v1.65.0 h1:nW8KQxV2bHVnrH5wH
 github.com/aws/aws-sdk-go-v2/service/bedrockruntime v1.65.0/go.mod h1:hXwfheG7PoG2R1AEHXR5pser5gflS4inHRKoHKzPp9Y=
 github.com/aws/aws-sdk-go-v2/service/cloudformation v1.88.0 h1:ekDrXRqMxHnTRfNyiBdVUsf98VpSQwC3tINc8jgyz+U=
 github.com/aws/aws-sdk-go-v2/service/cloudformation v1.88.0/go.mod h1:VoXL15D+wY2rGsOyop/hmdR+bkAj2BWiJh2gVIJkEo0=
+github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.78.1 h1:YU2QA3ZXDMbpKiJNoatJd6j6ad+rY45MIj7H3YYg0Os=
+github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.78.1/go.mod h1:Pl3GgqZ3E1cnM6kqvLJjrW00XTcn7o3WI19FdTgg29k=
 github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider v1.81.0 h1:Mo6vlYl0pR983drTYKKzXqn/0NUVLxaqgo5tIJNfM2s=
 github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider v1.81.0/go.mod h1:TVsZosrezV3GltIGyfN1kLEjRdWuyBMWZlI2oqwjLsg=
 github.com/aws/aws-sdk-go-v2/service/dynamodb v1.75.0 h1:tF3QV1zyRByWBEMndDdMmPvwf4YtLV1mS61bKQmiHKw=

@@ -12,7 +12,7 @@
 
 - [x] 2. Checkpoint: make check green
 
-- [ ] 3. SLO alarms and attention items
+- [x] 3. SLO alarms and attention items
   - _Requirements: 3.1, 3.2_
 
 - [ ] 4. Load tests

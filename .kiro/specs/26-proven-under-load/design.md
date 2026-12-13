@@ -108,3 +108,10 @@ Game day scripts change only the dev stage and refuse any other stage.
   reserved with the other budgets, so it is atomic. A deferred ask gets
   reason `channel_share`. `CEAP_CHANNEL_SHARE` sets the share (default
   0.5).
+- **SLO alarms.** The alarms are `ceap-<stage>-slo-availability`,
+  `-slo-latency`, `-slo-queue-age-0` and `-slo-dead-letters-0`, all on
+  topic `ceap-<stage>-alarms`. The latency alarm watches the p95 of the
+  whole HTTP API, not only read routes: per-route metrics would need
+  detailed metrics on every route. `GET /alarms` lists the stage alarms in
+  ALARM, and the Home page shows each one as an attention item that links
+  to Settings.

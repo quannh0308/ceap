@@ -33,9 +33,11 @@ require github.com/aws/aws-sdk-go-v2/service/glue v1.179.0
 
 require github.com/aws/aws-sdk-go-v2/service/scheduler v1.28.0
 
-require github.com/aws/aws-sdk-go-v2/service/lambda v1.120.0
-
-require github.com/aws/aws-sdk-go-v2/service/sqs v1.54.1 // indirect
+require (
+	github.com/aws/aws-sdk-go-v2/service/cloudwatch v1.78.1
+	github.com/aws/aws-sdk-go-v2/service/lambda v1.120.0
+	github.com/aws/aws-sdk-go-v2/service/sqs v1.54.1
+)
 
 require (
 	github.com/google/jsonschema-go v0.4.3 // indirect
