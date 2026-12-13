@@ -100,16 +100,28 @@ func printReadout(ctx context.Context, api readoutAPI, f readoutFlags, stdout, s
 
 func writeReadout(w io.Writer, r *gen.Readout) {
 	fmt.Fprintf(w, "program %s metric %s window %s..%s status %s\n", r.ProgramId, r.Metric, r.Window.From, r.Window.To, r.Status)
-	for _, arm := range []struct {
-		name  string
-		stats gen.ArmStats
-	}{{"treated", r.Arms.Treated}, {"holdout", r.Arms.Holdout}} {
+	for _, arm := range listArms(r) {
 		fmt.Fprintf(w, "arm %s %d/%d rate %.3f\n", arm.name, arm.stats.Successes, arm.stats.Outcomes, arm.stats.Rate)
+	}
+	if l := r.Live; l != nil {
+		fmt.Fprintf(w, "live check of %s: %s, %s\n", l.Challenger, l.Decision, l.Reason)
 	}
 	if r.Lift != nil && len(r.Lift.Ci95) == 2 {
 		fmt.Fprintf(w, "lift %.3f ci95 [%.3f, %.3f]\n", r.Lift.Abs, r.Lift.Ci95[0], r.Lift.Ci95[1])
 	}
 	writeReadoutDetails(w, r)
+}
+
+type namedArm struct {
+	name  string
+	stats gen.ArmStats
+}
+
+func listArms(r *gen.Readout) []namedArm {
+	if r.Arms.Challenger == nil {
+		return []namedArm{{"treated", r.Arms.Treated}, {"holdout", r.Arms.Holdout}}
+	}
+	return []namedArm{{"champion", r.Arms.Treated}, {"challenger", *r.Arms.Challenger}, {"holdout", r.Arms.Holdout}}
 }
 
 func writeReadoutDetails(w io.Writer, r *gen.Readout) {

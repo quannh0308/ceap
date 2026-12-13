@@ -172,3 +172,9 @@ test('charts describe their numbers for screen readers', () => {
   expect(screen.getByRole('progressbar', { name: 'Step 2 of 3' })).toHaveAttribute('aria-valuenow', '67');
   expect(screen.getByText('Two')).toHaveAttribute('aria-current', 'step');
 });
+
+test('result bars show a third arm for a method on trial', () => {
+  render(<ResultBars treated={{ label: 'Current method', rate: 0.3, successes: 3, outcomes: 10 }} trial={{ label: 'New method on trial', rate: 0.5, successes: 5, outcomes: 10 }} control={{ label: 'Control', rate: 0.1, successes: 1, outcomes: 10 }} />);
+  expect(screen.getByText('New method on trial')).toBeInTheDocument();
+  expect(screen.getAllByText(/of 10/)).toHaveLength(3);
+});

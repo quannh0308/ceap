@@ -30,14 +30,26 @@ function KindChips({ readout }: { readout: Readout }) {
   );
 }
 
+const LIVE_WORDS: Record<string, string> = {
+  running: 'is still on trial',
+  promoted: 'beat the current method and is now the default',
+  retired: 'did not beat the current method and was stopped',
+};
+
+function liveSentence(live: NonNullable<Readout['live']>): string {
+  return `The new method ${live.challenger} ${LIVE_WORDS[live.decision]}: ${live.reason}.`;
+}
+
 function ResultView({ readout }: { readout: Readout }) {
   const sentence = resultSentence(readout);
-  const { treated, holdout } = readout.arms;
+  const { treated, holdout, challenger } = readout.arms;
+  const trial = challenger ? { label: 'New method on trial', ...challenger } : undefined;
   if (!sentence) return <Banner tone="info" icon="schedule"><p>{waitingSentence(readout)}</p></Banner>;
   return (
     <>
       <p className="result-sentence">{sentence}</p>
-      <ResultBars treated={{ label: 'Acted on', ...treated }} control={{ label: 'Control group', ...holdout }} ci={readout.lift ? [readout.lift.ci95[0], readout.lift.ci95[1]] : undefined} />
+      <ResultBars treated={{ label: challenger ? 'Current method' : 'Acted on', ...treated }} trial={trial} control={{ label: 'Control group', ...holdout }} ci={readout.lift ? [readout.lift.ci95[0], readout.lift.ci95[1]] : undefined} />
+      {readout.live && <p className="muted">{liveSentence(readout.live)}</p>}
       <KindChips readout={readout} />
     </>
   );

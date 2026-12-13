@@ -140,7 +140,7 @@ func buildAction(run store.Run, p *chooser.Proposal, channel string) store.Actio
 		RunID: run.RunID, ActionID: autofill.ActionID(run.RunID, p.GapID, p.Kind), ProgramID: run.ProgramID,
 		ProgramVersion: run.ProgramVersion, GapID: p.GapID, Subject: p.Subject, Field: p.Field, Kind: p.Kind, Value: p.Value,
 		Channel: channel, ApprovedBy: run.ApprovedBy, PSuccess: chosen.PSuccess, Cost: chosen.Cost, EV: chosen.EV,
-		Considered: p.Choice.Considered,
+		Considered: p.Choice.Considered, Arm: string(p.Arm),
 	}
 }
 

@@ -91,7 +91,7 @@ func readShare(ctx context.Context, q QueryRunner, params []string, extra string
 		}
 		subjects[row[0]] = n[0]
 	}
-	treated, holdout := subjects[armTreated], subjects[armHoldout]
+	treated, holdout := subjects[armTreated]+subjects[armChallenger], subjects[armHoldout]
 	r.HoldoutShare = HoldoutShare{Target: target, Actual: rate(holdout, treated+holdout)}
 	r.Warnings = append(r.Warnings, checkHoldoutShare(target, treated, holdout)...)
 	return nil

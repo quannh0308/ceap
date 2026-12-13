@@ -107,12 +107,25 @@ holdout share is applied first and is not touched.
 - **Models.** The training workflow writes `model#<name>@<version>` with
   status `champion` or `rejected`, its lift and AUC, and on promotion the
   `CHAMPION#model` pointer. Training has no bootstrap interval yet.
-- **Challenger arm.** `chooser.AssignLiveArm` applies the holdout first
-  and then gives a stable 20% of treated subjects to the challenger, and
-  `candidate.DecideLive` holds the live rule (challenger lift interval
-  above the champion's, normal interval, minimum outcomes per arm). The
-  arbiter does not route gaps to a challenger yet and the readout has no
-  third arm: tasks 4.1 and 4.2 stay open.
+- **Challenger arm.** In a live run the arbiter reads the candidate
+  board. When a fill method other than the champion has status
+  `offline_passed` or `live`, the holdout is split off first, then
+  `chooser.SplitChallenger` gives a stable 20% of treated subjects to the
+  challenger. Champion gaps are chosen with the spec minus the
+  challenger's action; challenger gaps with the spec minus the champion's
+  action, so each arm runs one fill method. The champion arm keeps the arm
+  value `treated`, so earlier readouts and the lift stay as they were; the
+  challenger arm is `challenger` on the proposal, the action item and the
+  action record. The holdout share counts both treated arms.
+- **Live rule.** `GET /programs/{id}/readout` returns `arms.challenger`
+  when the window has challenger outcomes, and then applies
+  `candidate.ApplyLive`: below 100 outcomes per arm the challenger is
+  `live`; above it, a lift interval above the champion's promotes it (the
+  old champion becomes `rejected`), otherwise it is `rejected`. The
+  verdict is in the readout's `live` field. A `live` or `rejected`
+  status survives later masked-check rescoring. The readout applies the
+  rule because outcomes only become final there; no run completion
+  handler sees them.
 - **API.** `GET /programs/{id}/candidates` and
   `GET /programs/{id}/candidate?candidate=<id>` (a query parameter,
   because ids such as `enrich:app:rag-enrich/grounded` hold slashes).

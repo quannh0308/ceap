@@ -42,6 +42,10 @@ func convertReadout(r readout.Readout) gen.Readout {
 		Replayed: r.Replayed, ReplayAuc: r.ReplayAUC, OrganicFactor: r.OrganicFactor, Warnings: r.Warnings,
 	}
 	out.Arms.Treated, out.Arms.Holdout = convertArm(r.Arms["treated"]), convertArm(r.Arms["holdout"])
+	if c, ok := r.Arms["challenger"]; ok {
+		arm := convertArm(c)
+		out.Arms.Challenger = &arm
+	}
 	out.HoldoutShare.Target, out.HoldoutShare.Actual = r.HoldoutShare.Target, r.HoldoutShare.Actual
 	if r.Lift != nil {
 		out.Lift = &gen.Lift{Abs: r.Lift.Abs, Ci95: r.Lift.CI95[:]}

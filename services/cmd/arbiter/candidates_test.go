@@ -12,11 +12,15 @@ import (
 )
 
 type fakeCandidates struct {
-	put []candidate.Candidate
-	err error
+	put   []candidate.Candidate
+	board *candidate.Board
+	err   error
 }
 
 func (f *fakeCandidates) ReadBoard(context.Context, string) (candidate.Board, error) {
+	if f.board != nil {
+		return *f.board, f.err
+	}
 	return candidate.Board{Champions: map[string]string{}}, f.err
 }
 
@@ -51,5 +55,58 @@ func TestRecordCandidatesScoresTheMaskedChecksOfARun(t *testing.T) {
 	}
 	if err := recordCandidates(context.Background(), chooseDeps{}, run, spec, p); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func challengerBoard() *candidate.Board {
+	return &candidate.Board{
+		Champions: map[string]string{candidate.KindFillMethod: "auto_fill:lookup_same_key"},
+		Candidates: []candidate.Candidate{
+			{Program: "catalog-fill", Kind: candidate.KindFillMethod, ID: "auto_fill:lookup_same_key", Status: candidate.StatusChampion},
+			{Program: "catalog-fill", Kind: candidate.KindFillMethod, ID: "ask:", Status: candidate.StatusOfflinePassed},
+		},
+	}
+}
+
+func countArms(props []chooser.Proposal) map[chooser.Arm]int {
+	n := map[chooser.Arm]int{}
+	for i := range props {
+		n[props[i].Arm]++
+	}
+	return n
+}
+
+func TestLiveRunRoutesAShareOfTreatedGapsToTheChallenger(t *testing.T) {
+	deps, db, writer, _ := buildDeps(t, 400)
+	db.run["mode"] = stringValue("live")
+	runLiveChoose(t, deps)
+	before := countArms(writer.props)
+	deps, db, writer, _ = buildDeps(t, 400)
+	db.run["mode"] = stringValue("live")
+	deps.candidates = &fakeCandidates{board: challengerBoard()}
+	runLiveChoose(t, deps)
+	var props []chooser.Proposal
+	for _, ps := range deps.files.(*fakeFiles).written {
+		props = append(props, ps...)
+	}
+	props = append(props, writer.props...)
+	after := countArms(props)
+	if after[chooser.ArmHoldout] != before[chooser.ArmHoldout] || after[chooser.ArmChallenger] == 0 {
+		t.Fatalf("before %v after %v", before, after)
+	}
+	for i := range props {
+		p := &props[i]
+		if p.Arm == chooser.ArmChallenger && p.Kind == "auto_fill" {
+			t.Fatalf("challenger gap %s used the champion's method", p.GapID)
+		}
+		if p.Arm != chooser.ArmChallenger && p.Kind == "ask" {
+			t.Fatalf("champion gap %s used the challenger's method", p.GapID)
+		}
+	}
+}
+
+func TestReadLivePairFailsWhenTheBoardCannotBeRead(t *testing.T) {
+	if _, err := readLivePair(context.Background(), &fakeCandidates{err: errors.New("boom")}, "p"); err == nil {
+		t.Fatal("want error")
 	}
 }

@@ -37,10 +37,11 @@ interface Arm {
   outcomes: number;
 }
 
-export function ResultBars({ treated, control, ci }: { treated: Arm; control: Arm; ci?: [number, number] }) {
+export function ResultBars({ treated, trial, control, ci }: { treated: Arm; trial?: Arm; control: Arm; ci?: [number, number] }) {
+  const arms = trial ? [treated, trial, control] : [treated, control];
   return (
     <figure className="result-bars" aria-label="Acted on compared with the control group">
-      {[treated, control].map((arm, i) => (
+      {arms.map((arm, i) => (
         <div key={arm.label} className="result-row">
           <span className="result-label">{arm.label}</span>
           <span className="result-track" aria-hidden="true">

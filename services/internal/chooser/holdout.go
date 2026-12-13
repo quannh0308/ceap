@@ -47,3 +47,21 @@ func AssignLiveArm(programID, subject string, holdout, challenger float64) Arm {
 	}
 	return ArmTreated
 }
+
+func SplitChallenger(programID string, holdout, challenger float64, treated []Gap) (champion, trial []Gap) {
+	for _, g := range treated {
+		if AssignLiveArm(programID, g.Subject, holdout, challenger) == ArmChallenger {
+			trial = append(trial, g)
+			continue
+		}
+		champion = append(champion, g)
+	}
+	return champion, trial
+}
+
+func MarkArm(props []Proposal, arm Arm) []Proposal {
+	for i := range props {
+		props[i].Arm = arm
+	}
+	return props
+}

@@ -26,6 +26,7 @@ const (
 	dayLayout          = "2006-01-02"
 	armTreated         = "treated"
 	armHoldout         = "holdout"
+	armChallenger      = "challenger"
 	kindAsk            = "ask"
 	kindAutoFill       = "auto_fill"
 	filter             = `program = ? AND run_day BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)`

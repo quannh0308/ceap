@@ -96,3 +96,16 @@ func TestRunReadoutRejectsMissingArguments(t *testing.T) {
 		t.Fatalf("code %d", code)
 	}
 }
+
+func TestWriteReadoutShowsThreeArmsAndTheLiveCheck(t *testing.T) {
+	var buf bytes.Buffer
+	r := gen.Readout{}
+	r.Arms.Challenger = &gen.ArmStats{Outcomes: 10, Successes: 4, Rate: 0.4}
+	r.Live = &gen.LiveCheck{Challenger: "enrich:x", Decision: gen.LiveCheckDecisionRunning, Reason: "needs 100 outcomes per arm"}
+	writeReadout(&buf, &r)
+	for _, want := range []string{"arm champion", "arm challenger 4/10", "arm holdout", "live check of enrich:x: running"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Fatalf("missing %q in %s", want, buf.String())
+		}
+	}
+}

@@ -1661,7 +1661,9 @@ export interface components {
             arms: {
                 treated: components["schemas"]["ArmStats"];
                 holdout: components["schemas"]["ArmStats"];
+                challenger?: components["schemas"]["ArmStats"];
             };
+            live?: components["schemas"]["LiveCheck"];
             lift: components["schemas"]["Lift"] | null;
             kinds: components["schemas"]["KindStats"][];
             autofill: components["schemas"]["ReadoutAutofill"] | null;
@@ -1712,6 +1714,13 @@ export interface components {
         ReadoutWindow: {
             from: string;
             to: string;
+        };
+        /** @description The live check of the challenger fill method against the champion and the holdout */
+        LiveCheck: {
+            challenger: string;
+            /** @enum {string} */
+            decision: "running" | "promoted" | "retired";
+            reason: string;
         };
         ArmStats: {
             outcomes: number;

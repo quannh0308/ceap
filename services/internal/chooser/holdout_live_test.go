@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"testing"
+	"time"
 
 	"pgregory.net/rapid"
 )
@@ -41,5 +42,33 @@ func TestAssignLiveArmGivesTheChallengerItsShare(t *testing.T) {
 	got := float64(counts[ArmChallenger]) / float64(counts[ArmChallenger]+counts[ArmTreated])
 	if math.Abs(got-0.2) > 0.02 {
 		t.Fatalf("challenger share of treated %.3f, want 0.2", got)
+	}
+}
+
+func TestSplitChallengerPutsEachTreatedGapInOneArm(t *testing.T) {
+	var treated []Gap
+	for i := range 2000 {
+		treated = append(treated, Gap{GapID: fmt.Sprintf("g%d", i), Subject: fmt.Sprintf("s%d", i)})
+	}
+	treated, _ = SplitArms("p", 0.1, treated)
+	champion, trial := SplitChallenger("p", 0.1, 0.2, treated)
+	if len(champion)+len(trial) != len(treated) {
+		t.Fatalf("lost gaps: %d + %d != %d", len(champion), len(trial), len(treated))
+	}
+	for _, g := range trial {
+		if AssignLiveArm("p", g.Subject, 0.1, 0.2) != ArmChallenger {
+			t.Fatalf("subject %s is not a challenger", g.Subject)
+		}
+	}
+	if got := float64(len(trial)) / float64(len(treated)); math.Abs(got-0.2) > 0.04 {
+		t.Fatalf("challenger share %.3f", got)
+	}
+}
+
+func TestBuildActionRecordKeepsTheChallengerArm(t *testing.T) {
+	props := MarkArm([]Proposal{{GapID: "g", Kind: KindNone}}, ArmChallenger)
+	rec := BuildActionRecord(RunRef{RunID: "r", Mode: ModeLive}, props[0], time.Unix(0, 0))
+	if rec.Arm == nil || *rec.Arm != string(ArmChallenger) {
+		t.Fatalf("arm %v", rec.Arm)
 	}
 }

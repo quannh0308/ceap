@@ -3,8 +3,10 @@ package api
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/candidate"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/readout"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -53,6 +55,9 @@ func (s *Server) GetProgramReadout(ctx context.Context, req gen.GetProgramReadou
 		return nil, err
 	}
 	out := convertReadout(r)
+	if out.Live, err = s.applyLiveCheck(ctx, req.Id, r); err != nil {
+		return nil, err
+	}
 	n, err := s.countOverRateLimit(ctx, req.Id, w)
 	if err != nil {
 		return nil, err
@@ -95,4 +100,25 @@ func (s *Server) readChampion(ctx context.Context, spec program.Spec) (*readout.
 		return nil, err
 	}
 	return &readout.Champion{Version: v.Version, OfflineLift: v.Metrics.Lift}, nil
+}
+
+func (s *Server) applyLiveCheck(ctx context.Context, programID string, r readout.Readout) (*gen.LiveCheck, error) {
+	st, ok := s.deps.Candidates.(candidate.Store)
+	trial, ran := r.Arms["challenger"]
+	if !ok || !ran {
+		return nil, nil
+	}
+	board, err := st.ReadBoard(ctx, programID)
+	if err != nil {
+		return nil, err
+	}
+	arm := func(a readout.ArmStats) candidate.ArmResult {
+		return candidate.ArmResult{Outcomes: a.Outcomes, Successes: a.Successes}
+	}
+	arms := [3]candidate.ArmResult{arm(r.Arms["treated"]), arm(trial), arm(r.Arms["holdout"])}
+	v, err := candidate.ApplyLive(ctx, st, board, candidate.KindFillMethod, arms, s.deps.Now().UTC().Format(time.RFC3339))
+	if err != nil || v.Decision == "" {
+		return nil, err
+	}
+	return &gen.LiveCheck{Challenger: v.Challenger, Decision: gen.LiveCheckDecision(v.Decision), Reason: v.Reason}, nil
 }

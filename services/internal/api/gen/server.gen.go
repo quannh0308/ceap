@@ -508,6 +508,27 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for LiveCheckDecision.
+const (
+	LiveCheckDecisionPromoted LiveCheckDecision = "promoted"
+	LiveCheckDecisionRetired  LiveCheckDecision = "retired"
+	LiveCheckDecisionRunning  LiveCheckDecision = "running"
+)
+
+// Valid indicates whether the value is a known member of the LiveCheckDecision enum.
+func (e LiveCheckDecision) Valid() bool {
+	switch e {
+	case LiveCheckDecisionPromoted:
+		return true
+	case LiveCheckDecisionRetired:
+		return true
+	case LiveCheckDecisionRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ModelVersionStatus.
 const (
 	ModelVersionStatusCandidate ModelVersionStatus = "candidate"
@@ -1562,6 +1583,16 @@ type Lift struct {
 	Ci95 []float64 `json:"ci95"`
 }
 
+// LiveCheck The live check of the challenger fill method against the champion and the holdout
+type LiveCheck struct {
+	Challenger string            `json:"challenger"`
+	Decision   LiveCheckDecision `json:"decision"`
+	Reason     string            `json:"reason"`
+}
+
+// LiveCheckDecision defines model for LiveCheck.Decision.
+type LiveCheckDecision string
+
 // LossStats defines model for LossStats.
 type LossStats struct {
 	FrictionPer1000 float64 `json:"frictionPer1000"`
@@ -1760,8 +1791,9 @@ type ProgramVersion struct {
 // Readout defines model for Readout.
 type Readout struct {
 	Arms struct {
-		Holdout ArmStats `json:"holdout"`
-		Treated ArmStats `json:"treated"`
+		Challenger *ArmStats `json:"challenger,omitempty"`
+		Holdout    ArmStats  `json:"holdout"`
+		Treated    ArmStats  `json:"treated"`
 	} `json:"arms"`
 	Autofill     *ReadoutAutofill `json:"autofill"`
 	Budget       []BudgetSpend    `json:"budget"`
@@ -1771,8 +1803,11 @@ type Readout struct {
 		Actual float64 `json:"actual"`
 		Target float64 `json:"target"`
 	} `json:"holdoutShare"`
-	Kinds         []KindStats   `json:"kinds"`
-	Lift          *Lift         `json:"lift"`
+	Kinds []KindStats `json:"kinds"`
+	Lift  *Lift       `json:"lift"`
+
+	// Live The live check of the challenger fill method against the champion and the holdout
+	Live          *LiveCheck    `json:"live,omitempty"`
 	Metric        string        `json:"metric"`
 	Model         *ReadoutModel `json:"model,omitempty"`
 	OrganicFactor *float64      `json:"organicFactor"`

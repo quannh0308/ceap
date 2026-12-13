@@ -2847,6 +2847,10 @@ components:
               $ref: "#/components/schemas/ArmStats"
             holdout:
               $ref: "#/components/schemas/ArmStats"
+            challenger:
+              $ref: "#/components/schemas/ArmStats"
+        live:
+          $ref: "#/components/schemas/LiveCheck"
         lift:
           oneOf:
             - $ref: "#/components/schemas/Lift"
@@ -2950,6 +2954,18 @@ components:
         from:
           type: string
         to:
+          type: string
+    LiveCheck:
+      type: object
+      description: The live check of the challenger fill method against the champion and the holdout
+      required: [challenger, decision, reason]
+      properties:
+        challenger:
+          type: string
+        decision:
+          type: string
+          enum: [running, promoted, retired]
+        reason:
           type: string
     ArmStats:
       type: object

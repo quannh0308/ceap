@@ -26,7 +26,7 @@ const (
 
 type Action struct {
 	RunID, ActionID, ProgramID, GapID, Subject, Field, Kind, Status string
-	Value, Source, ApprovedBy, PersonKey, Reason, Channel           string
+	Value, Source, ApprovedBy, PersonKey, Reason, Channel, Arm      string
 	ProgramVersion, Attempts                                        int
 	Confidence, PSuccess, Cost, EV                                  float64
 	Considered                                                      []chooser.Option
@@ -58,6 +58,7 @@ type actionItem struct {
 	Channel        string           `dynamodbav:"channel,omitempty"`
 	RateLimited    bool             `dynamodbav:"rateLimited,omitempty"`
 	Attempts       int              `dynamodbav:"attempts,omitempty"`
+	Arm            string           `dynamodbav:"arm,omitempty"`
 }
 
 type Actions struct {
@@ -76,7 +77,7 @@ func MarshalAction(a *Action) (map[string]types.AttributeValue, error) {
 		PK: RunKey(a.RunID), SK: ActionKey(a.ActionID), ProgramID: a.ProgramID, ProgramVersion: a.ProgramVersion,
 		GapID: a.GapID, Subject: a.Subject, Field: a.Field, Kind: a.Kind, Status: a.Status, Value: a.Value,
 		Confidence: a.Confidence, Source: a.Source, ApprovedBy: a.ApprovedBy, PSuccess: a.PSuccess, Cost: a.Cost, EV: a.EV,
-		Considered: a.Considered, PersonKey: a.PersonKey, Reason: a.Reason, Channel: a.Channel, RateLimited: a.RateLimited, Attempts: a.Attempts,
+		Considered: a.Considered, PersonKey: a.PersonKey, Reason: a.Reason, Channel: a.Channel, RateLimited: a.RateLimited, Attempts: a.Attempts, Arm: a.Arm,
 	}
 	if !a.ExecutedAt.IsZero() {
 		item.ExecutedAt = a.ExecutedAt.UTC().Format(time.RFC3339)
@@ -96,7 +97,7 @@ func UnmarshalAction(raw map[string]types.AttributeValue) (Action, error) {
 	a := Action{
 		RunID: strings.TrimPrefix(item.PK, "RUN#"), ActionID: strings.TrimPrefix(item.SK, "ACTION#"), ProgramID: item.ProgramID,
 		GapID: item.GapID, Subject: item.Subject, Field: item.Field, Kind: item.Kind, Status: item.Status, Value: item.Value,
-		Source: item.Source, ApprovedBy: item.ApprovedBy, PersonKey: item.PersonKey, Reason: item.Reason, Channel: item.Channel, RateLimited: item.RateLimited,
+		Source: item.Source, ApprovedBy: item.ApprovedBy, PersonKey: item.PersonKey, Reason: item.Reason, Channel: item.Channel, RateLimited: item.RateLimited, Arm: item.Arm,
 		ProgramVersion: item.ProgramVersion, Attempts: item.Attempts, Confidence: item.Confidence, PSuccess: item.PSuccess,
 		Cost: item.Cost, EV: item.EV, Considered: item.Considered,
 	}

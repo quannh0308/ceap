@@ -99,6 +99,9 @@ func BuildActionRecord(run RunRef, p Proposal, chosenAt time.Time) ActionRecord 
 	if !rec.DryRun {
 		rec.Status, rec.Arm = StatusSkipped, aws.String(string(ArmTreated))
 	}
+	if !rec.DryRun && p.Arm == ArmChallenger {
+		rec.Arm = aws.String(string(ArmChallenger))
+	}
 	if !rec.DryRun && p.Arm == ArmHoldout {
 		rec.Status, rec.Arm = StatusHeldOut, aws.String(string(ArmHoldout))
 	}

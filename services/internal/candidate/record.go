@@ -77,6 +77,7 @@ func recordOne(ctx context.Context, s Store, board *Board, c Candidate, at strin
 		board.Champions[c.Kind] = c.ID
 	case champ != nil && champ.ID == c.ID:
 		c.Status, c.Reason = StatusChampion, "current champion, rescored"
+	case keepLiveStatus(board, &c):
 	case champ != nil:
 		c.Status, c.Reason = GateOffline(c.Scorecard, &champ.Scorecard, 0)
 	default:

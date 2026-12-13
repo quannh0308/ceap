@@ -14,9 +14,9 @@
 
 - [x] 3. Checkpoint: make check green
 
-- [ ] 4. Challenger arm and live promotion
-  - [ ] 4.1 Arm assignment in the arbiter; three-arm readout (partly: `chooser.AssignLiveArm` with its property test; the arbiter does not route to a challenger and the readout has two arms)
-  - [ ] 4.2 Live promotion rule (partly: `candidate.DecideLive` with tests; nothing calls it yet)
+- [x] 4. Challenger arm and live promotion
+  - [x] 4.1 Arm assignment in the arbiter; three-arm readout
+  - [x] 4.2 Live promotion rule, applied by the readout
   - _Requirements: 3.1-3.3_
 
 - [x] 5. Candidates tab and MCP tools

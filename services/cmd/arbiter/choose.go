@@ -108,7 +108,7 @@ func chooseActions(ctx context.Context, deps chooseDeps, in chooseInput) (choose
 		return chooseOutput{}, err
 	}
 	fill, grounded, estimators := buildEstimators(deps, spec)
-	held, err := proposeArms(ctx, run, spec, &input, estimators, enabled)
+	held, err := proposeArms(ctx, deps, run, spec, &input, estimators, enabled)
 	if err != nil {
 		return chooseOutput{}, err
 	}
@@ -170,16 +170,58 @@ func addEnrichSummary(input *chooser.PreviewInput, grounded enrichEstimator) {
 	}
 }
 
-func proposeArms(ctx context.Context, run chooser.RunRef, spec program.Spec, input *chooser.PreviewInput, est map[string]chooser.Estimator, enabled chooser.ExecutorSet) ([]chooser.Proposal, error) {
-	treated, holdout := input.Eligible, []chooser.Gap(nil)
-	if run.Mode == store.ModeLive {
-		treated, holdout = chooser.SplitArms(run.ProgramID, spec.Holdout, input.Eligible)
-	}
-	var err error
-	if input.Proposals, err = chooser.ProposeActions(ctx, run, spec, treated, est, enabled); err != nil {
+func proposeArms(ctx context.Context, deps chooseDeps, run chooser.RunRef, spec program.Spec, input *chooser.PreviewInput, est map[string]chooser.Estimator, enabled chooser.ExecutorSet) ([]chooser.Proposal, error) {
+	if run.Mode != store.ModeLive {
+		var err error
+		input.Proposals, err = chooser.ProposeActions(ctx, run, spec, input.Eligible, est, enabled)
 		return nil, err
 	}
+	treated, holdout := chooser.SplitArms(run.ProgramID, spec.Holdout, input.Eligible)
+	pair, err := readLivePair(ctx, deps.candidates, run.ProgramID)
+	if err != nil {
+		return nil, err
+	}
+	champion, trial := treated, []chooser.Gap(nil)
+	if pair.Challenger != "" {
+		champion, trial = chooser.SplitChallenger(run.ProgramID, spec.Holdout, candidate.DefaultChallengerShare, treated)
+	}
+	if input.Proposals, err = chooser.ProposeActions(ctx, run, dropAction(spec, pair.Challenger), champion, est, enabled); err != nil {
+		return nil, err
+	}
+	if len(trial) > 0 {
+		tried, err := chooser.ProposeActions(ctx, run, dropAction(spec, pair.Champion), trial, est, enabled)
+		if err != nil {
+			return nil, err
+		}
+		input.Proposals = append(input.Proposals, chooser.MarkArm(tried, chooser.ArmChallenger)...)
+	}
 	return chooser.HoldOut(holdout), nil
+}
+
+func readLivePair(ctx context.Context, s candidate.Store, programID string) (candidate.LivePair, error) {
+	if s == nil {
+		return candidate.LivePair{}, nil
+	}
+	board, err := s.ReadBoard(ctx, programID)
+	if err != nil {
+		return candidate.LivePair{}, fmt.Errorf("read the candidates of %s: %w", programID, err)
+	}
+	pair, _ := board.FindLivePair(candidate.KindFillMethod)
+	return pair, nil
+}
+
+func dropAction(spec program.Spec, id string) program.Spec {
+	if id == "" {
+		return spec
+	}
+	out := spec
+	out.Actions = nil
+	for i := range spec.Actions {
+		if a := &spec.Actions[i]; a.Kind+":"+a.Method != id {
+			out.Actions = append(out.Actions, *a)
+		}
+	}
+	return out
 }
 
 func buildActionsChosen(run chooser.RunRef, proposed map[string]int, treated, holdout int) actionsChosen {
