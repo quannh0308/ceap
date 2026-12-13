@@ -101,6 +101,19 @@ test('budgets and the control group save a new version', async () => {
   expect(state.programs['catalog-fill'].specYaml).toMatch(/holdout: 0.2/);
 });
 
+test('the schedule card says when the next run is and saves a weekly schedule', async () => {
+  renderApp('/programs/catalog-fill?tab=setup');
+  const card = await screen.findByRole('region', { name: 'Schedule' });
+  expect(within(card).getByText('Runs only when someone starts it.')).toBeInTheDocument();
+  await userEvent.click(within(card).getByRole('button', { name: 'Change schedule' }));
+  await userEvent.selectOptions(within(card).getByLabelText('How often'), 'weekly');
+  await userEvent.selectOptions(within(card).getByLabelText('Day'), 'WED');
+  await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved as version 2.')).toBeInTheDocument();
+  expect(state.programs['catalog-fill'].specYaml).toMatch(/schedule: weekly\(WED\) 06:00/);
+  expect(await within(card).findByText(/^Runs every Wednesday at 06:00 UTC\. Next run: Wednesday /)).toBeInTheDocument();
+});
+
 test('apps can be turned on and off for one program', async () => {
   renderApp('/programs/catalog-fill?tab=setup');
   const card = await screen.findByRole('region', { name: 'Apps for this program' });

@@ -2,10 +2,10 @@
 
 ## Tasks
 
-- [ ] 1. Programs on a schedule
+- [x] 1. Programs on a schedule
   - [x] 1.1 `schedule` and `approve` in the spec schema and validation
   - [x] 1.2 One Scheduler schedule per program, created and removed with it (a new version set to `manual` removes it; there is no program delete route, and `approve: every_run` is not enforced yet)
-  - [ ] 1.3 Schedule card on the Setup tab with the next run time
+  - [x] 1.3 Schedule card on the Setup tab with the next run time
   - _Requirements: 1.1-1.4, 6.2_
 
 - [ ] 2. Hand-off action

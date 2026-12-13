@@ -13,6 +13,7 @@ import { Card, ErrorState } from '../ui/Surfaces';
 import { useSnackbar } from '../ui/Snackbar';
 import { ConnectActions } from './ConnectActions';
 import { ProgramApps } from './ProgramApps';
+import { ScheduleCard } from './ScheduleCard';
 
 export function applyLimits(form: ProgramForm, holdout: string, budgets: Record<string, string>): ProgramForm {
   let next: ProgramForm = holdout === '' ? form : { ...form, holdout: Number(holdout) / 100 };
@@ -85,6 +86,7 @@ export function ProgramSetup({ program }: { program: Program }) {
       <h2 className="section-title">Actions it may take</h2>
       <ConnectActions id={program.id} kinds={kinds} />
       <ProgramApps id={program.id} />
+      <ScheduleCard program={program} />
       <LimitsSection program={program} />
       <Card title="The program files">
         <p className="muted">Version {program.version}. Most people never need these.</p>
