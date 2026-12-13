@@ -29,7 +29,14 @@ export function buildStats(run: Run, preview: Preview) {
     { label: 'Could act on', value: count(preview.eligibleGaps), caption: `${count(countNotEligible(preview))} were left out by the program's rules.` },
     { label: run.mode === 'live' ? 'Acted on' : 'Would act on', value: count(acted), caption: 'Records that got an action.' },
     { label: 'Cost', value: money(preview.cost.usd), caption: describeCost(preview.cost.modelUsd) },
+    ...buildOnlineStat(preview.cost.online),
   ];
+}
+
+export function buildOnlineStat(online?: Preview['cost']['online']) {
+  if (!online) return [];
+  const caption = `Estimated cost a month to score each new record as it arrives, for ${count(online.scoresPerMonth)} records a month (as many as the dataset holds now).`;
+  return [{ label: 'Online scoring', value: money(online.usdPerMonth), caption }];
 }
 
 function describeCost(modelUsd?: number): string {

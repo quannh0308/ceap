@@ -116,7 +116,7 @@ func printPreview(w io.Writer, run gen.Run, v gen.ProgramVersion) {
 		fmt.Fprintln(w, formatEnrich(*run.Enrich))
 	}
 	line(fmt.Sprintf("holdout (%g%%)", spec.Spec.Holdout*100), fmt.Sprintf("%s %s, an estimate, no action", formatCount(p.HoldoutEstimate), unit))
-	line("estimated cost", fmt.Sprintf("$%.2f compute, %d paid API calls", p.Cost.Usd, p.Cost.PaidApiCalls))
+	line("estimated cost", describeCost(p.Cost))
 	fmt.Fprintln(w, "sample")
 	for _, g := range p.Sample {
 		proposed := "not eligible"
@@ -125,6 +125,14 @@ func printPreview(w io.Writer, run gen.Run, v gen.ProgramVersion) {
 		}
 		fmt.Fprintf(w, "  %s %s %s %s\n", g.GapId, g.Subject, g.Field, proposed)
 	}
+}
+
+func describeCost(c gen.PreviewCost) string {
+	text := fmt.Sprintf("$%.2f compute, %d paid API calls", c.Usd, c.PaidApiCalls)
+	if c.Online == nil {
+		return text
+	}
+	return text + fmt.Sprintf("; online scoring about $%.2f a month for %s new records", c.Online.UsdPerMonth, formatCount(c.Online.ScoresPerMonth))
 }
 
 func labelAction(a program.Action) string {

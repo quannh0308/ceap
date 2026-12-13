@@ -8,6 +8,7 @@ type CandidateBoard = components['schemas']['CandidateBoard'];
 export function buildDemoCandidates(program: string): CandidateBoard {
   const evalSet = `${program}/2026-12-13/description`;
   const card = (value: number, ci95: number[], rows: number, costPerAction: number) => ({ metric: 'exact_match', value, ci95, rows, failed: 0, coverage: 1, costPerAction });
+  if (program === 'review-request') return { program, candidates: [], champions: {}, sets: [], drift: buildDemoDrift() };
   if (program !== 'catalog-fill') return { program, candidates: [], champions: {}, sets: [] };
   return {
     program,
@@ -16,6 +17,18 @@ export function buildDemoCandidates(program: string): CandidateBoard {
     candidates: [
       { program, kind: 'fill_method', id: 'auto_fill:lookup_same_key', status: 'champion', reason: 'first fill method of the program, so it is the champion', evalSet, scoredAt: '2026-12-13T10:00:00Z', scorecard: card(0.85, [0.78, 0.92], 100, 0) },
       { program, kind: 'fill_method', id: 'enrich:app:rag-enrich/grounded', status: 'offline_failed', reason: "exact_match 0.000 does not beat the champion's lower bound 0.780", evalSet, scoredAt: '2026-12-13T10:00:00Z', scorecard: card(0, [0, 0], 20, 0.00003) },
+    ],
+  };
+}
+
+export function buildDemoDrift(): NonNullable<CandidateBoard['drift']> {
+  return {
+    week: '2026-12-14',
+    limit: 0.2,
+    features: [
+      { feature: 'freight_value', psi: 0.31, drifted: true },
+      { feature: 'delivery_days', psi: 0.12, drifted: false },
+      { feature: 'price', psi: 0.04, drifted: false },
     ],
   };
 }

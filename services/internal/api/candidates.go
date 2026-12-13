@@ -34,6 +34,7 @@ func (s *Server) ListProgramCandidates(ctx context.Context, req gen.ListProgramC
 	for _, set := range b.Sets {
 		out.Sets = append(out.Sets, gen.EvalSet{Id: set.ID, Rows: set.Rows, Truth: set.Truth, FrozenAt: set.FrozenAt})
 	}
+	out.Drift = convertDrift(b.Drift)
 	return gen.ListProgramCandidates200JSONResponse(out), nil
 }
 
@@ -88,6 +89,17 @@ func convertCandidate(c *candidate.Candidate) gen.Candidate {
 	}
 	if c.LiveArm != "" {
 		out.LiveArm = &c.LiveArm
+	}
+	return out
+}
+
+func convertDrift(d *candidate.Drift) *gen.Drift {
+	if d == nil {
+		return nil
+	}
+	out := &gen.Drift{Week: d.Week, Limit: d.Limit, Features: []gen.FeatureDrift{}}
+	for _, f := range d.Features {
+		out.Features = append(out.Features, gen.FeatureDrift{Feature: f.Feature, Psi: f.PSI, Drifted: f.Drifted})
 	}
 	return out
 }

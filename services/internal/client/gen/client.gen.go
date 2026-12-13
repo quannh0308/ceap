@@ -1334,8 +1334,11 @@ type CandidateStatus string
 type CandidateBoard struct {
 	Candidates []Candidate       `json:"candidates"`
 	Champions  map[string]string `json:"champions"`
-	Program    string            `json:"program"`
-	Sets       []EvalSet         `json:"sets"`
+
+	// Drift The newest weekly drift check of the champion model's inputs, absent until one has run
+	Drift   *Drift    `json:"drift,omitempty"`
+	Program string    `json:"program"`
+	Sets    []EvalSet `json:"sets"`
 }
 
 // CandidateExplanation defines model for CandidateExplanation.
@@ -1660,6 +1663,17 @@ type DayCount struct {
 	Day string `json:"day"`
 }
 
+// Drift The newest weekly drift check of the champion model's inputs, absent until one has run
+type Drift struct {
+	Features []FeatureDrift `json:"features"`
+
+	// Limit A feature has drifted when its PSI is above this
+	Limit float64 `json:"limit"`
+
+	// Week The day the check ran, YYYY-MM-DD
+	Week string `json:"week"`
+}
+
 // EnrichSummary What grounded enrich did in the run; a dry run calls the app only for the masked check
 type EnrichSummary struct {
 	Calls int `json:"calls"`
@@ -1715,6 +1729,15 @@ type ExecutorConfigRequest struct {
 	Fix   *FixConfigRequest   `json:"fix,omitempty"`
 	Hold  *HoldConfigRequest  `json:"hold,omitempty"`
 	Route *RouteConfigRequest `json:"route,omitempty"`
+}
+
+// FeatureDrift defines model for FeatureDrift.
+type FeatureDrift struct {
+	Drifted bool   `json:"drifted"`
+	Feature string `json:"feature"`
+
+	// Psi Population stability index between the training window and the last 7 days
+	Psi float64 `json:"psi"`
 }
 
 // Finding defines model for Finding.
@@ -1982,6 +2005,13 @@ type NeedSuggestion struct {
 	Type     string `json:"type"`
 }
 
+// OnlineCost For a program with rank.serving online, the estimated monthly cost of scoring each new record when it arrives, not included in usd
+type OnlineCost struct {
+	// ScoresPerMonth Assumes as many new records each month as the dataset holds now
+	ScoresPerMonth int     `json:"scoresPerMonth"`
+	UsdPerMonth    float64 `json:"usdPerMonth"`
+}
+
 // OnlineScore defines model for OnlineScore.
 type OnlineScore struct {
 	ColdSubject  bool    `json:"coldSubject"`
@@ -2041,9 +2071,12 @@ type PreviewCost struct {
 	GlueDpuSeconds float64 `json:"glueDpuSeconds"`
 
 	// ModelUsd Embedding and text model cost of the run, included in usd
-	ModelUsd     *float64 `json:"modelUsd,omitempty"`
-	PaidApiCalls int      `json:"paidApiCalls"`
-	Usd          float64  `json:"usd"`
+	ModelUsd *float64 `json:"modelUsd,omitempty"`
+
+	// Online For a program with rank.serving online, the estimated monthly cost of scoring each new record when it arrives, not included in usd
+	Online       *OnlineCost `json:"online,omitempty"`
+	PaidApiCalls int         `json:"paidApiCalls"`
+	Usd          float64     `json:"usd"`
 }
 
 // PreviewRequest defines model for PreviewRequest.

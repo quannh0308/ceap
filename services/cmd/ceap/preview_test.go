@@ -136,3 +136,10 @@ func TestFormatCount(t *testing.T) {
 		}
 	}
 }
+
+func TestDescribeCostAddsOnlineScoring(t *testing.T) {
+	c := gen.PreviewCost{Usd: 0.04, Online: &gen.OnlineCost{ScoresPerMonth: 1000000, UsdPerMonth: 1.08}}
+	if got := describeCost(c); got != "$0.04 compute, 0 paid API calls; online scoring about $1.08 a month for 1,000,000 new records" {
+		t.Fatal(got)
+	}
+}

@@ -300,3 +300,13 @@ func TestGetRunReturnsTheEnrichSectionAndTheModelCost(t *testing.T) {
 		t.Fatalf("empty enrich %v", body)
 	}
 }
+
+func TestConvertPreviewCarriesTheOnlineCost(t *testing.T) {
+	p := convertPreview(&chooser.Preview{Cost: chooser.PreviewCost{Online: &chooser.OnlineCost{ScoresPerMonth: 100, USDPerMonth: 0.5}}})
+	if p.Cost.Online == nil || p.Cost.Online.ScoresPerMonth != 100 || p.Cost.Online.UsdPerMonth != 0.5 {
+		t.Fatalf("online %+v", p.Cost.Online)
+	}
+	if convertPreview(&chooser.Preview{}).Cost.Online != nil {
+		t.Fatal("batch program has no online cost")
+	}
+}

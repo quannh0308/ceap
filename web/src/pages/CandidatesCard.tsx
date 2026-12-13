@@ -3,9 +3,13 @@ import { useApi } from '../api/context';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
 import { percent } from '../lib/format';
+import { Chip } from '../ui/Chip';
+import { DataTable, type Column } from '../ui/DataTable';
 import { Card, ErrorState, Skeleton } from '../ui/Surfaces';
 
 type Candidate = components['schemas']['Candidate'];
+type Drift = components['schemas']['Drift'];
+type FeatureDrift = Drift['features'][number];
 
 const STATUS_WORDS: Record<Candidate['status'], string> = {
   scored: 'Scored, needs more rows to judge',
@@ -43,17 +47,47 @@ function CandidateRow({ c }: { c: Candidate }) {
   );
 }
 
-export function CandidatesCard({ programId }: { programId: string }) {
+const DRIFT_COLUMNS: Column<FeatureDrift>[] = [
+  { key: 'feature', header: 'Model input', render: (f) => f.feature.replace(/_/g, ' ') },
+  { key: 'psi', header: 'Drift (PSI)', render: (f) => f.psi.toFixed(3) },
+  { key: 'status', header: 'Status', render: (f) => (f.drifted ? <Chip tone="warning">Drifted</Chip> : <Chip>Stable</Chip>) },
+];
+
+export function describeDrift(d: Drift): string {
+  const moved = d.features.filter((f) => f.drifted).length;
+  const verdict = moved === 0 ? 'No input has drifted.' : `${moved} of ${d.features.length} inputs drifted, so the model may score worse than it did in training.`;
+  return `Checked on ${d.week}. ${verdict}`;
+}
+
+export function DriftCard({ drift }: { drift?: Drift }) {
+  return (
+    <Card title="Drift">
+      <p>Each week CEAP compares every model input in the last 7 days with the training window. A population stability index (PSI)
+        above {drift?.limit ?? 0.2} means the input now looks different, and an attention item is raised.</p>
+      {drift ? (
+        <>
+          <p>{describeDrift(drift)}</p>
+          <DataTable caption="Drift per model input" columns={DRIFT_COLUMNS} rows={drift.features} rowKey={(f) => f.feature} />
+        </>
+      ) : <p>No drift check yet. The first one runs on the Monday after the model is trained.</p>}
+    </Card>
+  );
+}
+
+export function CandidatesCard({ programId, hasModel = false }: { programId: string; hasModel?: boolean }) {
   const query = useCandidates(programId);
   if (query.isPending) return <Skeleton lines={3} />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const items = query.data.candidates;
   return (
+    <>
     <Card title="Candidates">
       <p>Every way this program can fill or rank is a candidate. Each one is scored on the same frozen test set of hidden values,
         and it replaces the champion only when it beats the champion's lower bound there and then again live against the holdout.</p>
       {items.length === 0 ? <p>No candidates scored yet. A practice run scores each fill method on hidden values.</p>
         : <ul className="candidate-list">{items.map((c) => <CandidateRow key={`${c.kind}:${c.id}`} c={c} />)}</ul>}
     </Card>
+    {(hasModel || query.data.drift) && <DriftCard drift={query.data.drift} />}
+    </>
   );
 }

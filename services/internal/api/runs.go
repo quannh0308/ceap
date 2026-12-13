@@ -171,6 +171,9 @@ func convertPreview(p *chooser.Preview) *gen.Preview {
 	if p.Cost.ModelUSD > 0 {
 		out.Cost.ModelUsd = &p.Cost.ModelUSD
 	}
+	if o := p.Cost.Online; o != nil {
+		out.Cost.Online = &gen.OnlineCost{ScoresPerMonth: o.ScoresPerMonth, UsdPerMonth: o.USDPerMonth}
+	}
 	for _, b := range p.Budget {
 		out.Budget = append(out.Budget, gen.BudgetUse{Key: b.Key, Proposed: b.Proposed, Cap: b.Cap, DaysNeeded: b.DaysNeeded})
 	}

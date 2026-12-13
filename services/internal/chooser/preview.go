@@ -42,7 +42,8 @@ type Cost struct {
 }
 
 type PreviewCost struct {
-	USD float64
+	USD    float64
+	Online *OnlineCost
 	Cost
 }
 
@@ -115,7 +116,7 @@ func SummarizePreview(in PreviewInput) Preview {
 		HoldoutEstimate: int(math.Round(float64(len(subjects)) * in.Spec.Holdout)),
 		NotEligible:     countReasons(in.Spec, in.Counts.NotEligible),
 		Proposed:        map[string]int{KindNone: 0}, Notes: map[string]int{},
-		Cost: PreviewCost{USD: estimateUSD(in.Cost), Cost: in.Cost},
+		Cost: PreviewCost{USD: estimateUSD(in.Cost), Online: estimateOnline(in.Spec, in.Counts.DatasetRows), Cost: in.Cost},
 	}
 	for i := range in.Spec.Actions {
 		a := &in.Spec.Actions[i]

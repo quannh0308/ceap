@@ -2062,6 +2062,36 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/EvalSet"
+        drift:
+          $ref: "#/components/schemas/Drift"
+    Drift:
+      type: object
+      description: The newest weekly drift check of the champion model's inputs, absent until one has run
+      required: [week, limit, features]
+      properties:
+        week:
+          type: string
+          description: The day the check ran, YYYY-MM-DD
+        limit:
+          type: number
+          format: double
+          description: A feature has drifted when its PSI is above this
+        features:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeatureDrift"
+    FeatureDrift:
+      type: object
+      required: [feature, psi, drifted]
+      properties:
+        feature:
+          type: string
+        psi:
+          type: number
+          format: double
+          description: Population stability index between the training window and the last 7 days
+        drifted:
+          type: boolean
     CandidateExplanation:
       type: object
       required: [candidate, explanation]
@@ -3170,6 +3200,19 @@ components:
           type: number
           format: double
           description: Embedding and text model cost of the run, included in usd
+        online:
+          $ref: "#/components/schemas/OnlineCost"
+    OnlineCost:
+      type: object
+      description: For a program with rank.serving online, the estimated monthly cost of scoring each new record when it arrives, not included in usd
+      required: [scoresPerMonth, usdPerMonth]
+      properties:
+        scoresPerMonth:
+          type: integer
+          description: Assumes as many new records each month as the dataset holds now
+        usdPerMonth:
+          type: number
+          format: double
     SampleGap:
       type: object
       required: [gapId, subject, field, eligible]

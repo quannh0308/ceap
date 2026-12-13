@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState, type DemoState } from '../demo/handlers';
@@ -6,6 +6,7 @@ import { buildDemoReadout } from '../demo/readouts';
 import { seedDemoRuns } from '../demo/runs';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
+import { DriftCard, describeDrift } from './CandidatesCard';
 import { describeSaved, initialValues } from './ConnectActions';
 import { describeAppChoice } from './ProgramApps';
 import { computeWindow } from './ProgramOverview';
@@ -138,4 +139,18 @@ test('the candidates tab shows each scorecard in plain words', async () => {
   expect(await screen.findByText('auto_fill:lookup_same_key')).toBeInTheDocument();
   expect(screen.getByText(/Champion: in use today\. 85% right on 100 test rows \(95% range 78% to 92%\), no model cost\./)).toBeInTheDocument();
   expect(screen.getByText(/Did not beat the champion on the test set\. 0% right on 20 test rows/)).toBeInTheDocument();
+});
+
+test('the candidates tab shows drift per model input', async () => {
+  renderApp('/programs/review-request?tab=candidates');
+  expect(await screen.findByText('Checked on 2026-12-14. 1 of 3 inputs drifted, so the model may score worse than it did in training.')).toBeInTheDocument();
+  expect(screen.getByText('freight value')).toBeInTheDocument();
+  expect(screen.getByText('0.310')).toBeInTheDocument();
+  expect(screen.getByText('Drifted')).toBeInTheDocument();
+});
+
+test('drift says when no check has run yet', () => {
+  render(<DriftCard />);
+  expect(screen.getByText(/No drift check yet/)).toBeInTheDocument();
+  expect(describeDrift({ week: '2026-12-07', limit: 0.2, features: [{ feature: 'price', psi: 0.01, drifted: false }] })).toBe('Checked on 2026-12-07. No input has drifted.');
 });

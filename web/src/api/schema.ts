@@ -1232,6 +1232,27 @@ export interface components {
                 [key: string]: string;
             };
             sets: components["schemas"]["EvalSet"][];
+            drift?: components["schemas"]["Drift"];
+        };
+        /** @description The newest weekly drift check of the champion model's inputs, absent until one has run */
+        Drift: {
+            /** @description The day the check ran, YYYY-MM-DD */
+            week: string;
+            /**
+             * Format: double
+             * @description A feature has drifted when its PSI is above this
+             */
+            limit: number;
+            features: components["schemas"]["FeatureDrift"][];
+        };
+        FeatureDrift: {
+            feature: string;
+            /**
+             * Format: double
+             * @description Population stability index between the training window and the last 7 days
+             */
+            psi: number;
+            drifted: boolean;
         };
         CandidateExplanation: {
             candidate: components["schemas"]["Candidate"];
@@ -1888,6 +1909,14 @@ export interface components {
              * @description Embedding and text model cost of the run, included in usd
              */
             modelUsd?: number;
+            online?: components["schemas"]["OnlineCost"];
+        };
+        /** @description For a program with rank.serving online, the estimated monthly cost of scoring each new record when it arrives, not included in usd */
+        OnlineCost: {
+            /** @description Assumes as many new records each month as the dataset holds now */
+            scoresPerMonth: number;
+            /** Format: double */
+            usdPerMonth: number;
         };
         SampleGap: {
             gapId: string;

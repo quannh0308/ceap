@@ -5,7 +5,7 @@ import { buildDemoHandlers, createDemoState, type DemoState } from '../demo/hand
 import { seedDemoRuns } from '../demo/runs';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
-import { describeChange } from './RunPage';
+import { buildOnlineStat, describeChange } from './RunPage';
 
 useMockServer();
 
@@ -131,4 +131,12 @@ test('a practice run with grounded enrich says what a real run would cost', asyn
   expect(within(grounded).getByText(/A real run would cost about \$0\.0114 for 57 calls, under the daily cap of \$2\.00/)).toBeInTheDocument();
   expect(within(grounded).getByText(/No hidden value was checked yet/)).toBeInTheDocument();
   expect(describeChange({ gapId: 'a', subject: 's', field: 'f', eligible: true, proposed: 'enrich' })).toBe('Fill it from your reference text when a passage says');
+});
+
+test('a program scored online shows the monthly cost of online scoring', () => {
+  expect(buildOnlineStat()).toEqual([]);
+  const [stat] = buildOnlineStat({ scoresPerMonth: 1000000, usdPerMonth: 1.08 });
+  expect(stat.label).toBe('Online scoring');
+  expect(stat.value).toBe('$1.08');
+  expect(stat.caption).toMatch(/1,000,000 records a month/);
 });

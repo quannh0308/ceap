@@ -81,3 +81,19 @@ func TestStatusWordsFallsBackToTheStatus(t *testing.T) {
 		t.Fatal("status words")
 	}
 }
+
+func TestCandidateListCarriesDrift(t *testing.T) {
+	programs := &memPrograms{versions: []program.Version{{ID: "catalog-fill", Version: 1}}}
+	board := catalogBoard()
+	board.Drift = &candidate.Drift{Week: "2026-12-14", Limit: 0.2, Features: []candidate.FeatureDrift{{Feature: "freight", PSI: 0.31, Drifted: true}}}
+	_, body := serveCandidates(t, "/programs/catalog-fill/candidates", fakeBoard{board: board}, programs)
+	drift, _ := body["drift"].(map[string]any)
+	features, _ := drift["features"].([]any)
+	if drift["week"] != "2026-12-14" || len(features) != 1 || features[0].(map[string]any)["drifted"] != true {
+		t.Fatalf("drift %v", body["drift"])
+	}
+	_, body = serveCandidates(t, "/programs/catalog-fill/candidates", fakeBoard{board: catalogBoard()}, programs)
+	if _, ok := body["drift"]; ok {
+		t.Fatalf("drift before any check %v", body["drift"])
+	}
+}

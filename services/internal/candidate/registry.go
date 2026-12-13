@@ -35,6 +35,7 @@ type Board struct {
 	Candidates []Candidate
 	Champions  map[string]string
 	Sets       []EvalSet
+	Drift      *Drift
 }
 
 type Registry struct {
@@ -105,6 +106,15 @@ func (r *Registry) SetChampion(ctx context.Context, program, kind, id, at string
 }
 
 func (r *Registry) ReadBoard(ctx context.Context, program string) (Board, error) {
+	b, err := r.readItems(ctx, program)
+	if err != nil {
+		return b, err
+	}
+	b.Drift, err = r.ReadDrift(ctx, program)
+	return b, err
+}
+
+func (r *Registry) readItems(ctx context.Context, program string) (Board, error) {
 	b := Board{Champions: map[string]string{}}
 	in := &dynamodb.QueryInput{
 		TableName: aws.String(r.table), KeyConditionExpression: aws.String("pk = :pk"),

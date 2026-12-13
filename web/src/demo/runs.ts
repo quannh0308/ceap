@@ -33,7 +33,7 @@ export function buildDemoPreview(programId: string, mode: Run['mode'] = 'dry_run
     budget: [{ key: ask, proposed: 98, cap: 20, daysNeeded: 5 }],
     holdout: mode === 'live' ? 33 : 0,
     holdoutEstimate: 33,
-    cost: { usd: 0.42, glueDpuSeconds: 180, athenaBytes: 52428800, paidApiCalls: 0 },
+    cost: { usd: 0.42, glueDpuSeconds: 180, athenaBytes: 52428800, paidApiCalls: 0, ...(programId === 'review-request' ? { online: { scoresPerMonth: 3000, usdPerMonth: 0.01 } } : {}) },
     sample: [
       { gapId: 'g-1', subject: '22142', field: 'Description', eligible: true, proposed: 'auto_fill', value: 'CHRISTMAS CRAFT WHITE FAIRY' },
       { gapId: 'g-2', subject: '84879', field: 'Description', eligible: true, proposed: 'ask', question: 'Could you tell us the Description for 84879?' },
