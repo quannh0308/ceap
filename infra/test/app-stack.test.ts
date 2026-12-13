@@ -104,6 +104,10 @@ describe('the control stack', () => {
     const creates = policies.flatMap((p) => p.Properties.PolicyDocument.Statement)
       .filter((s: Statement) => [s.Action].flat().some((a) => a === 'lambda:CreateFunction' || a === 'iam:CreateRole' || a === 'dynamodb:CreateTable'));
     expect(creates).toHaveLength(3);
+    const buckets = policies.flatMap((p) => p.Properties.PolicyDocument.Statement)
+      .filter((s: Statement) => [s.Action].flat().includes('s3vectors:CreateVectorBucket'));
+    expect(buckets).toHaveLength(1);
+    expect(JSON.stringify(buckets[0].Resource)).toContain('bucket/ceap-test-app-');
     expect(creates.every((s: Statement) => JSON.stringify(s.Resource).includes('ceap-test-app-'))).toBe(true);
   });
 
@@ -126,12 +130,60 @@ describe('the control stack', () => {
   });
 });
 
-test('the repository ships slack-ask, github-route and csv-url-connector as Lambda apps', () => {
+test('the repository ships slack-ask, github-route, csv-url-connector and rag-enrich as Lambda apps', () => {
   expect(listLambdaApps()).toEqual([
     { id: 'csv-url-connector', hosts: ['raw.githubusercontent.com'], connector: true },
     { id: 'github-route', hosts: ['api.github.com'], connector: false },
+    {
+      id: 'rag-enrich', hosts: [], connector: true, vectors: true,
+      models: ['amazon.titan-embed-text-v2:0', 'amazon.nova-lite-v1:0'],
+      config: { embedding_model: 'amazon.titan-embed-text-v2:0', text_model: 'amazon.nova-lite-v1:0', top_k: '5' },
+    },
     { id: 'slack-ask', hosts: ['slack.com'], connector: false },
   ]);
+});
+
+describe('the rag-enrich stack', () => {
+  const app = listLambdaApps().find((a) => a.id === 'rag-enrich');
+  const template = Template.fromJSON(synthAppTemplate('test', app!));
+  const statements = Object.values(template.findResources('AWS::IAM::Policy')).flatMap((p) => p.Properties.PolicyDocument.Statement) as Statement[];
+
+  test('owns one vector bucket named after the app', () => {
+    template.resourceCountIs('AWS::S3Vectors::VectorBucket', 1);
+    template.hasResourceProperties('AWS::S3Vectors::VectorBucket', { VectorBucketName: 'ceap-test-app-rag-enrich' });
+  });
+
+  test('may invoke only the two configured Bedrock models', () => {
+    const bedrock = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('bedrock:')));
+    expect(bedrock).toHaveLength(1);
+    expect(bedrock[0].Action).toEqual('bedrock:InvokeModel');
+    const resources = JSON.stringify(bedrock[0].Resource);
+    expect(resources).toContain('foundation-model/amazon.titan-embed-text-v2:0');
+    expect(resources).toContain('foundation-model/amazon.nova-lite-v1:0');
+    expect(resources).not.toContain('*');
+  });
+
+  test('may use vectors only in its own bucket', () => {
+    const vectors = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('s3vectors:')));
+    expect(vectors).toHaveLength(1);
+    expect(JSON.stringify(vectors[0].Resource)).toContain('bucket/ceap-test-app-rag-enrich');
+    expect([vectors[0].Action].flat()).toEqual(expect.arrayContaining(['s3vectors:PutVectors', 's3vectors:QueryVectors', 's3vectors:CreateIndex']));
+  });
+
+  test('passes the bucket and the config defaults to its function', () => {
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: { Variables: Match.objectLike({
+        CEAP_VECTOR_BUCKET: 'ceap-test-app-rag-enrich', CEAP_CONFIG_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0',
+        CEAP_CONFIG_TEXT_MODEL: 'amazon.nova-lite-v1:0', CEAP_CONFIG_TOP_K: '5',
+      }) },
+    });
+  });
+
+  test('passes cdk-nag', () => {
+    const checked = newCheckedApp();
+    new AppStack(checked, appStackName('test', 'rag-enrich'), { stage: 'test', app: app! });
+    expectNagClean(checked);
+  });
 });
 
 test('the csv-url-connector stack reaches only the hosts its manifest lists', () => {

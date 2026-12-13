@@ -24,7 +24,10 @@ const (
 	RuntimeDeclarative = "declarative"
 	RuntimeLambda      = "lambda"
 	RuntimeExternal    = "external"
+	ConnectorIndex     = "index"
+	VectorsOwn         = "own"
 	maxSummary         = 200
+	maxCostPerCallUSD  = 1
 )
 
 var (
@@ -33,6 +36,7 @@ var (
 	keyPattern      = regexp.MustCompile(`^[a-z][a-z0-9_]{1,39}$`)
 	schedulePattern = regexp.MustCompile(`^(rate|cron)\([^()]{1,200}\)$`)
 	hostPattern     = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
+	modelPattern    = regexp.MustCompile(`^[a-z0-9-]{2,30}\.[a-z0-9.-]{2,80}(:\d+)?$`)
 	codeRuntimes    = []string{RuntimeLambda, RuntimeExternal}
 )
 
@@ -69,12 +73,13 @@ type Template struct {
 }
 
 type Channel struct {
-	Kind      string     `yaml:"kind"`
-	Name      string     `yaml:"name"`
-	Runtime   string     `yaml:"runtime"`
-	Handler   string     `yaml:"handler,omitempty"`
-	Endpoint  string     `yaml:"endpoint,omitempty"`
-	RateLimit *RateLimit `yaml:"rateLimit,omitempty"`
+	Kind           string     `yaml:"kind"`
+	Name           string     `yaml:"name"`
+	Runtime        string     `yaml:"runtime"`
+	Handler        string     `yaml:"handler,omitempty"`
+	Endpoint       string     `yaml:"endpoint,omitempty"`
+	RateLimit      *RateLimit `yaml:"rateLimit,omitempty"`
+	CostPerCallUSD float64    `yaml:"costPerCallUsd,omitempty"`
 }
 
 type RateLimit struct {
@@ -89,6 +94,7 @@ const (
 
 type Connector struct {
 	Name     string `yaml:"name"`
+	Kind     string `yaml:"kind,omitempty"`
 	Schedule string `yaml:"schedule"`
 	Runtime  string `yaml:"runtime"`
 	Handler  string `yaml:"handler,omitempty"`
@@ -102,11 +108,14 @@ type ConfigKey struct {
 	Key      string `yaml:"key"`
 	Secret   bool   `yaml:"secret,omitempty"`
 	Required bool   `yaml:"required,omitempty"`
+	Default  string `yaml:"default,omitempty"`
 }
 
 type Permission struct {
 	Secrets string   `yaml:"secrets,omitempty"`
 	Network []string `yaml:"network,omitempty"`
+	Bedrock []string `yaml:"bedrock,omitempty"`
+	Vectors string   `yaml:"vectors,omitempty"`
 }
 
 func (m *Manifest) Runtime() string {
@@ -125,6 +134,28 @@ func (m *Manifest) Hosts() []string {
 		hosts = append(hosts, p.Network...)
 	}
 	return hosts
+}
+
+func (m *Manifest) BedrockModels() []string {
+	var models []string
+	for _, p := range m.Permissions {
+		models = append(models, p.Bedrock...)
+	}
+	return models
+}
+
+func (m *Manifest) UsesVectors() bool {
+	return slices.ContainsFunc(m.Permissions, func(p Permission) bool { return p.Vectors == VectorsOwn })
+}
+
+func (m *Manifest) ConfigDefaults() map[string]string {
+	out := map[string]string{}
+	for _, k := range m.Config {
+		if k.Default != "" {
+			out[k.Key] = k.Default
+		}
+	}
+	return out
 }
 
 func (m *Manifest) FindConnector(name string) (Connector, bool) {
@@ -219,6 +250,19 @@ func (c Catalog) FindRateLimit(appID, name string) *RateLimit {
 	return nil
 }
 
+func (c Catalog) FindCostPerCall(appID, name string) float64 {
+	e, err := c.FindApp(appID)
+	if err != nil {
+		return 0
+	}
+	for _, ch := range e.Manifest.Provides.Methods {
+		if ch.Name == name {
+			return ch.CostPerCallUSD
+		}
+	}
+	return 0
+}
+
 func checkProvides(c *checker, p *Provides) {
 	total := len(p.Templates) + len(p.Channels) + len(p.Methods) + len(p.Connectors) + len(p.Models) + len(p.Panels) + len(p.Checks)
 	c.require(total > 0, "provides", "must list at least one template, channel, method, connector, model, panel or check")
@@ -237,12 +281,14 @@ func checkProvides(c *checker, p *Provides) {
 		c.require(ch.Runtime != RuntimeExternal || CheckEndpoint(ch.Endpoint) == nil, at+".endpoint", "must be an https URL for an external app")
 		c.require(ch.Runtime == RuntimeExternal || ch.Endpoint == "", at+".endpoint", "is only for external apps")
 		checkRateLimit(c, at, ch.RateLimit)
+		c.require(ch.CostPerCallUSD >= 0 && ch.CostPerCallUSD <= maxCostPerCallUSD, at+".costPerCallUsd", fmt.Sprintf("must be from 0 to %d", maxCostPerCallUSD))
 	}
 	for i, cn := range p.Connectors {
 		at := fmt.Sprintf("provides.connectors[%d]", i)
 		c.require(idPattern.MatchString(cn.Name), at+".name", "must match "+idPattern.String())
 		c.require(schedulePattern.MatchString(cn.Schedule), at+".schedule", "must be a rate(...) or cron(...) expression")
 		c.require(cn.Runtime == RuntimeLambda, at+".runtime", "must be lambda")
+		c.require(cn.Kind == "" || cn.Kind == ConnectorIndex, at+".kind", "must be empty or index")
 	}
 }
 
@@ -290,5 +336,9 @@ func checkPermissions(c *checker, perms []Permission) {
 		for j, h := range p.Network {
 			c.require(hostPattern.MatchString(h), fmt.Sprintf("%s.network[%d]", at, j), "must be a host name")
 		}
+		for j, id := range p.Bedrock {
+			c.require(modelPattern.MatchString(id), fmt.Sprintf("%s.bedrock[%d]", at, j), "must be a Bedrock model id")
+		}
+		c.require(p.Vectors == "" || p.Vectors == VectorsOwn, at+".vectors", "must be own")
 	}
 }

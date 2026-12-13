@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -77,6 +78,29 @@ func TestValidateManifestRules(t *testing.T) {
 				t.Fatalf("want %s, got %v", tc.path, problems)
 			}
 		})
+	}
+}
+
+func TestValidateManifestModelAndVectorRules(t *testing.T) {
+	cases := []struct {
+		edit func(*Manifest)
+		path string
+	}{
+		{func(m *Manifest) { m.Permissions = []Permission{{Bedrock: []string{"Any Model"}}} }, "permissions[0].bedrock[0]"},
+		{func(m *Manifest) { m.Permissions = []Permission{{Vectors: "all"}} }, "permissions[0].vectors"},
+		{func(m *Manifest) {
+			m.Provides.Methods = []Channel{{Kind: "enrich", Name: "grounded", Runtime: "lambda", CostPerCallUSD: -1}}
+		}, "provides.methods[0].costPerCallUsd"},
+		{func(m *Manifest) {
+			m.Provides.Connectors = []Connector{{Name: "index", Kind: "push", Schedule: "rate(1 day)", Runtime: "lambda"}}
+		}, "provides.connectors[0].kind"},
+	}
+	for _, tc := range cases {
+		m := buildManifest()
+		tc.edit(&m)
+		if problems := ValidateManifest(&m, buildFiles()); len(problems) == 0 || problems[0].Path != tc.path {
+			t.Errorf("want %s, got %v", tc.path, problems)
+		}
 	}
 }
 
@@ -224,5 +248,51 @@ func TestTheCatalogNamesTheSlackChannelRateLimit(t *testing.T) {
 	}
 	if c.FindRateLimit("slack-ask", "other") != nil || c.FindRateLimit("nope", "slack") != nil {
 		t.Fatal("limit for an unknown channel")
+	}
+}
+
+func TestTheCatalogHasTheGroundedEnrichApp(t *testing.T) {
+	c, err := LoadCatalog(apps.Catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := c.FindApp("rag-enrich")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := e.Manifest
+	if m.Runtime() != RuntimeLambda || !m.UsesVectors() || len(m.Hosts()) != 0 {
+		t.Fatalf("runtime %s vectors %v hosts %v", m.Runtime(), m.UsesVectors(), m.Hosts())
+	}
+	if diff := cmp.Diff([]string{"amazon.titan-embed-text-v2:0", "amazon.nova-lite-v1:0"}, m.BedrockModels()); diff != "" {
+		t.Fatalf("models (-want +got):\n%s", diff)
+	}
+	if cn, ok := m.FindConnector("index"); !ok || cn.Kind != ConnectorIndex {
+		t.Fatalf("connector %+v", cn)
+	}
+	defaults := m.ConfigDefaults()
+	if defaults["embedding_model"] != "amazon.titan-embed-text-v2:0" || defaults["text_model"] != "amazon.nova-lite-v1:0" || defaults["top_k"] != "5" {
+		t.Fatalf("defaults %v", defaults)
+	}
+	if got := c.FindCostPerCall("rag-enrich", "grounded"); got <= 0 || got > 0.01 {
+		t.Fatalf("cost per call %v", got)
+	}
+	if c.FindCostPerCall("rag-enrich", "other") != 0 || c.FindCostPerCall("nope", "grounded") != 0 {
+		t.Fatal("cost for an unknown method")
+	}
+}
+
+func TestEveryDefaultConfigValueIsAPermittedModel(t *testing.T) {
+	c, err := LoadCatalog(apps.Catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range c.Apps() {
+		models := e.Manifest.BedrockModels()
+		for key, v := range e.Manifest.ConfigDefaults() {
+			if strings.HasSuffix(key, "_model") && !slices.Contains(models, v) {
+				t.Errorf("app %s config %s=%s is not in its bedrock permission", e.Manifest.App, key, v)
+			}
+		}
 	}
 }

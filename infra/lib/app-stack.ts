@@ -6,6 +6,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as s3vectors from 'aws-cdk-lib/aws-s3vectors';
 import { Construct } from 'constructs';
 
 export const APPS_DIR = path.join(__dirname, '..', '..', 'apps');
@@ -17,6 +18,9 @@ export interface LambdaApp {
   id: string;
   hosts: string[];
   connector?: boolean;
+  models?: string[];
+  vectors?: boolean;
+  config?: Record<string, string>;
 }
 
 export const APP_TIMEOUT_SECONDS = 25;
@@ -43,11 +47,33 @@ export function listLambdaApps(dir: string = APPS_DIR): LambdaApp[] {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
+function readList(manifest: string, key: string): string[] {
+  const found = new RegExp(`${key}:\\s*\\[([^\\]]*)\\]`).exec(manifest);
+  return found ? found[1].split(',').map((h) => h.trim()).filter((h) => h !== '') : [];
+}
+
+function readConfigDefaults(manifest: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of manifest.matchAll(/^\s+- key:\s*([a-z0-9_]+)\s*\n\s+default:\s*"?([^"\n]+)"?\s*$/gm)) out[m[1]] = m[2].trim();
+  return out;
+}
+
 function readLambdaApp(id: string, manifest: string): LambdaApp | undefined {
   if (!/^\s+runtime:\s*lambda\s*$/m.test(manifest)) return undefined;
-  const network = /network:\s*\[([^\]]*)\]/.exec(manifest);
-  const hosts = network ? network[1].split(',').map((h) => h.trim()).filter((h) => h !== '') : [];
-  return { id, hosts, connector: /^\s+connectors:\s*$/m.test(manifest) };
+  const app: LambdaApp = { id, hosts: readList(manifest, 'network'), connector: /^\s+connectors:\s*$/m.test(manifest) };
+  const models = readList(manifest, 'bedrock');
+  if (models.length > 0) app.models = models;
+  if (/^\s+- vectors:\s*own\s*$/m.test(manifest)) app.vectors = true;
+  const config = readConfigDefaults(manifest);
+  if (Object.keys(config).length > 0) app.config = config;
+  return app;
+}
+
+export function buildAppEnvironment(stage: string, app: LambdaApp): Record<string, string> {
+  const env: Record<string, string> = { CEAP_STAGE: stage, CEAP_APP_ID: app.id, CEAP_ALLOWED_HOSTS: app.hosts.join(',') };
+  if (app.vectors) env.CEAP_VECTOR_BUCKET = appStackName(stage, app.id);
+  for (const [key, value] of Object.entries(app.config ?? {})) env[`CEAP_CONFIG_${key.toUpperCase()}`] = value;
+  return env;
 }
 
 export function appKeysTableName(stage: string, id: string): string {
@@ -82,7 +108,7 @@ export class AppStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
     this.role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:PutItem', 'dynamodb:GetItem', 'dynamodb:DeleteItem'], resources: [this.keys.tableArn] }));
-    Validations.of(this.role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'The wildcard covers only this app\'s own secret prefix.' });
+    Validations.of(this.role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'The wildcards cover only this app\'s own secret prefix and the indexes of its own vector bucket.' });
     this.fn = new lambda.Function(this, 'Handler', {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
@@ -94,10 +120,31 @@ export class AppStack extends Stack {
       timeout: Duration.seconds(props.app.connector ? CONNECTOR_APP_TIMEOUT_SECONDS : APP_TIMEOUT_SECONDS),
       role: this.role,
       logGroup,
-      environment: { CEAP_STAGE: props.stage, CEAP_APP_ID: props.app.id, CEAP_ALLOWED_HOSTS: props.app.hosts.join(',') },
+      environment: buildAppEnvironment(props.stage, props.app),
     });
+    this.grantModels(props.app.models ?? []);
+    if (props.app.vectors) this.createVectorBucket(name);
+  }
+
+  private grantModels(models: string[]): void {
+    if (models.length === 0) return;
+    this.role.addToPolicy(new iam.PolicyStatement({
+      actions: ['bedrock:InvokeModel'],
+      resources: models.map((id) => `arn:${Aws.PARTITION}:bedrock:${Aws.REGION}::foundation-model/${id}`),
+    }));
+  }
+
+  private createVectorBucket(name: string): void {
+    new s3vectors.CfnVectorBucket(this, 'Vectors', { vectorBucketName: name });
+    const arn = `arn:${Aws.PARTITION}:s3vectors:${Aws.REGION}:${Aws.ACCOUNT_ID}:bucket/${name}`;
+    this.role.addToPolicy(new iam.PolicyStatement({ actions: VECTOR_ACTIONS, resources: [arn, `${arn}/index/*`] }));
   }
 }
+
+export const VECTOR_ACTIONS = [
+  's3vectors:CreateIndex', 's3vectors:GetIndex', 's3vectors:ListIndexes', 's3vectors:DeleteIndex',
+  's3vectors:PutVectors', 's3vectors:GetVectors', 's3vectors:QueryVectors', 's3vectors:DeleteVectors', 's3vectors:ListVectors',
+];
 
 export function synthAppTemplate(stage: string, app: LambdaApp): object {
   const scope = new App();

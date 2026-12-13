@@ -1,0 +1,30 @@
+app: rag-enrich
+version: 1.0.0
+publisher: ceap
+summary: Fill a missing value from your reference text, with the passages it came from. When the text does not say, nothing is filled.
+contract: 1
+costPerRun: About $0.0002 per gap
+provides:
+  methods:
+    - kind: enrich
+      name: grounded
+      runtime: lambda
+      handler: handler.zip
+      rateLimit: { perSecond: 5, burst: 5 }
+      costPerCallUsd: 0.0002
+  connectors:
+    - name: index
+      kind: index
+      schedule: rate(1 day)
+      runtime: lambda
+      handler: handler.zip
+config:
+  - key: embedding_model
+    default: amazon.titan-embed-text-v2:0
+  - key: text_model
+    default: amazon.nova-lite-v1:0
+  - key: top_k
+    default: "5"
+permissions:
+  - bedrock: [amazon.titan-embed-text-v2:0, amazon.nova-lite-v1:0]
+  - vectors: own

@@ -31,6 +31,7 @@ export function buildAppArns(config: StageConfig) {
     logs: `arn:${Aws.PARTITION}:logs:${config.region}:${config.account}:log-group:/aws/lambda/${prefix}*`,
     secrets: `arn:${Aws.PARTITION}:secretsmanager:${config.region}:${config.account}:secret:${appSecretPrefix(config.stage, '*')}*`,
     signingKeys: `arn:${Aws.PARTITION}:secretsmanager:${config.region}:${config.account}:secret:${appSecretPrefix(config.stage, '*')}signing-key-*`,
+    vectors: `arn:${Aws.PARTITION}:s3vectors:${config.region}:${config.account}:bucket/${prefix}*`,
     schedules: `arn:${Aws.PARTITION}:scheduler:${config.region}:${config.account}:schedule/default/${prefix}*`,
     api: `arn:${Aws.PARTITION}:lambda:${config.region}:${config.account}:function:ceap-${config.stage}-api`,
   };
@@ -76,6 +77,7 @@ export class AppTemplates extends Construct {
           'dynamodb:UpdateContinuousBackups', 'dynamodb:DescribeContinuousBackups', 'dynamodb:TagResource', 'dynamodb:ListTagsOfResource'],
         resources: [arns.tables],
       }),
+      new iam.PolicyStatement({ actions: ['s3vectors:CreateVectorBucket', 's3vectors:DeleteVectorBucket', 's3vectors:GetVectorBucket'], resources: [arns.vectors] }),
       new iam.PolicyStatement({ actions: ['logs:CreateLogGroup', 'logs:DeleteLogGroup', 'logs:PutRetentionPolicy', 'logs:TagResource'], resources: [arns.logs] }),
       new iam.PolicyStatement({ actions: ['logs:DescribeLogGroups'], resources: [`arn:${Aws.PARTITION}:logs:${props.config.region}:${props.config.account}:log-group:*`] }),
       new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.artifacts.arnForObjects(`${APP_CODE_PREFIX}*`)] }),

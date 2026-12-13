@@ -68,5 +68,5 @@ test('only connector apps get the ten-minute timeout', () => {
       .find((r) => r.Type === 'AWS::Lambda::Function');
     return [a.id, fn?.Properties.Timeout];
   }));
-  expect(timeouts).toEqual({ 'csv-url-connector': 600, 'github-route': 25, 'slack-ask': 25 });
+  expect(timeouts).toEqual({ 'csv-url-connector': 600, 'github-route': 25, 'rag-enrich': 600, 'slack-ask': 25 });
 });

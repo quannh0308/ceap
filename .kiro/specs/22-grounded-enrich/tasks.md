@@ -3,7 +3,7 @@
 ## Tasks
 
 - [ ] 1. App skeleton and indexer
-  - [ ] 1.1 Manifest, stack template with S3 Vectors index and Bedrock
+  - [x] 1.1 Manifest, stack template with S3 Vectors index and Bedrock
     permissions for the configured models only
   - [ ] 1.2 Chunking, PII masking, changed-source detection, embedding
   - _Requirements: 1.1-1.3, 2.5_
