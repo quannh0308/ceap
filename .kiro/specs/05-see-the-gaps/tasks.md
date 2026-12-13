@@ -80,8 +80,10 @@ its tests and keeps `make check` green.
 
 - [x] 12. Final checkpoint
   - [x] 12.1 `make check` green, with coverage at 80% or more
-  - [ ] 12.2 `make smoke STAGE=dev`: dry run of catalog-fill on the catalog
-    fixture; gap count equals the fixture's known count (not run: no AWS account in this environment)
+  - [x] 12.2 `make smoke STAGE=dev`: dry run of catalog-fill on the catalog
+    fixture; gap count equals the fixture's known count (run 2026-12-13 on dev:
+    TestDryRunOfCatalogFillFindsTheKnownGaps passed in 617 s, 57 gaps as in
+    fixtures/known_gaps.json)
   - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 7.1, 7.3, 7.4, 7.6_
 

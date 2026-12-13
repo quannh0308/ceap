@@ -88,8 +88,10 @@ Each task ships with its tests and keeps `make check` green.
 
 - [x] 12. Final checkpoint
   - [x] 12.1 `make check` green, with coverage at 80% or more
-  - [ ] 12.2 `make smoke STAGE=dev`: create catalog-fill on the fixture
-    dataset, fetch it, compare hashes, run one real goal draft (not run: no AWS account in this environment)
+  - [x] 12.2 `make smoke STAGE=dev`: create catalog-fill on the fixture
+    dataset, fetch it, compare hashes, run one real goal draft (run 2026-12-13 on
+    dev: TestCreateCatalogFillAndDraftFromAGoal passed in 264 s, hash matched,
+    Bedrock goal draft returned)
   - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 7.1, 7.3, 7.4, 7.5, 7.6_
 
