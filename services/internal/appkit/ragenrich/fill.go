@@ -29,7 +29,8 @@ const (
 	maxOutputTokens  = 300
 	passagePrefix    = "p"
 	fillSystemText   = "You fill one missing field of one record from reference passages. " +
-		"Use only the passages. Copy the value as the passages state it, without adding words. " +
+		"Use only the passages. Copy only the value of the field as the passages state it: " +
+		"leave out labels such as \"Product name:\" and every other sentence of the passage. " +
 		"If no passage states the value for this record, answer {\"value\": null, \"citations\": [], \"confidence\": 0}. " +
 		"Otherwise answer {\"value\": \"...\", \"citations\": [\"p1\"], \"confidence\": 0.9}, where citations lists the id of every passage that states the value " +
 		"and confidence, from 0 to 1, is how sure you are that the value belongs to this record. Answer with the JSON object only."

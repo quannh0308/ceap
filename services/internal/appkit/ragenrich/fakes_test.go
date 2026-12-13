@@ -168,10 +168,16 @@ func (m *memSources) PutSource(_ context.Context, s SourceState) error {
 type fakeModel struct {
 	reply   string
 	prompts []string
+	systems []string
 	err     error
 }
 
 func (f *fakeModel) Converse(_ context.Context, in *bedrockruntime.ConverseInput, _ ...func(*bedrockruntime.Options)) (*bedrockruntime.ConverseOutput, error) {
+	for _, c := range in.System {
+		if t, ok := c.(*types.SystemContentBlockMemberText); ok {
+			f.systems = append(f.systems, t.Value)
+		}
+	}
 	for _, c := range in.Messages[0].Content {
 		if t, ok := c.(*types.ContentBlockMemberText); ok {
 			f.prompts = append(f.prompts, t.Value)

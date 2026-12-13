@@ -50,6 +50,9 @@ func TestAGroundedFillCarriesItsCitationsTokensAndCost(t *testing.T) {
 	if got.Retrieved != 1 || got.TokensIn != 1000 || got.TokensOut != 40 || got.CostUSD <= 0 {
 		t.Fatalf("usage %+v", got)
 	}
+	if len(w.model.systems) != 1 || !strings.Contains(w.model.systems[0], `leave out labels such as "Product name:"`) {
+		t.Fatalf("system text %v", w.model.systems)
+	}
 	if !strings.Contains(w.model.prompts[0], `"id":"p1"`) || !strings.Contains(w.embed.texts[len(w.embed.texts)-1], "description of 85123A\nprice: 2.55") {
 		t.Fatalf("prompt %s query %v", w.model.prompts[0], w.embed.texts)
 	}

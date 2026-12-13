@@ -89,8 +89,12 @@ func waitForInstall(ctx context.Context, t *testing.T, c *gen.ClientWithResponse
 	t.Helper()
 	for ctx.Err() == nil {
 		got, err := c.GetAppWithResponse(ctx, id)
-		if err != nil || got.JSON200 == nil || got.JSON200.Installed == nil {
+		if err != nil || got.JSON200 == nil {
 			t.Fatalf("read install of %s: %v", id, err)
+		}
+		if got.JSON200.Installed == nil {
+			time.Sleep(10 * time.Second)
+			continue
 		}
 		in := *got.JSON200.Installed
 		if in.Status == nil || *in.Status == gen.AppInstallStatusInstalled {
