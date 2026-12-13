@@ -4,6 +4,7 @@ package smoke
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/scheduler"
 
 	"github.com/quannh0308/ceap/services/internal/client"
 	"github.com/quannh0308/ceap/services/internal/client/gen"
@@ -61,7 +63,6 @@ func draftWinBack(ctx context.Context, t *testing.T, api *client.API, datasetID,
 		t.Fatalf("draft = %+v, err %v", draft, err)
 	}
 	spec := strings.Replace(draft.SpecYaml, "program: customer-value", "program: "+programID, 1)
-	spec = strings.Replace(spec, "schedule: weekly(MON) 06:00", "schedule: manual", 1)
 	if _, _, err := api.CreateProgram(ctx, spec, draft.GapsSql); err != nil {
 		t.Fatal(err)
 	}
@@ -87,24 +88,34 @@ func readHandOff(ctx context.Context, t *testing.T, objects *s3.Client, bucket, 
 	return rows
 }
 
-func postReceipts(ctx context.Context, t *testing.T, api *client.API, rows []handoff.Row) map[string]int {
+func receiptStatus(i int) string {
+	switch {
+	case i%10 == 9:
+		return "skipped"
+	case i%25 == 24:
+		return "failed"
+	case i%7 == 6:
+		return ""
+	}
+	return "sent"
+}
+
+func dropReceiptsFile(ctx context.Context, t *testing.T, objects *s3.Client, bucket, key string, rows []handoff.Row) map[string]int {
 	t.Helper()
-	counts := map[string]int{}
+	counts, body := map[string]int{}, &bytes.Buffer{}
+	enc := json.NewEncoder(body)
 	for i := range rows {
-		status := "sent"
-		switch {
-		case i%10 == 9:
-			status = "skipped"
-		case i%25 == 24:
-			status = "failed"
-		case i%7 == 6:
+		status := receiptStatus(i)
+		if status == "" {
 			continue
 		}
-		answer := status
-		if _, err := api.PostResult(ctx, gen.ResultSubmission{Token: rows[i].ReceiptToken, Kind: gen.ResultSubmissionKind("receipt"), Answer: &answer}); err != nil {
-			t.Fatalf("receipt for %s: %v", rows[i].ActionID, err)
+		if err := enc.Encode(map[string]string{"receiptToken": rows[i].ReceiptToken, "status": status}); err != nil {
+			t.Fatal(err)
 		}
 		counts[status]++
+	}
+	if _, err := objects.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(bucket), Key: aws.String(key), Body: bytes.NewReader(body.Bytes())}); err != nil {
+		t.Fatalf("drop receipts file %s: %v", key, err)
 	}
 	return counts
 }
@@ -139,6 +150,7 @@ func TestWinBackHandsOffOneFileAndTakesReceipts(t *testing.T) {
 	programID := "smoke-winback-" + stamp
 	t.Cleanup(func() {
 		deleteProgramItems(context.Background(), t, dynamodb.NewFromConfig(cfg), "ceap-"+stage+"-state", programID)
+		_, _ = scheduler.NewFromConfig(cfg).DeleteSchedule(context.Background(), &scheduler.DeleteScheduleInput{Name: aws.String("ceap-" + stage + "-program-" + programID)})
 	})
 	createWinBack(ctx, t, api, "smoke_paysim_"+stamp, programID)
 	run := startApprovedLiveRun(ctx, t, api, programID)
@@ -146,24 +158,26 @@ func TestWinBackHandsOffOneFileAndTakesReceipts(t *testing.T) {
 		t.Fatalf("run = %+v, error %+v", run, run.Error)
 	}
 	bucket := readStackOutput(ctx, t, cloudformation.NewFromConfig(cfg), "ceap-"+stage+"-foundation", "ArtifactsBucket")
-	key := handoff.FileKey(programID, run.RunId, handoff.FormatJSONL)
+	key, receiptsKey := handoff.FileKey(programID, run.RunId, handoff.FormatJSONL), handoff.ReceiptsKey(programID, run.RunId)
 	objects := s3.NewFromConfig(cfg)
 	t.Cleanup(func() {
-		_, _ = objects.DeleteObject(context.Background(), &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
+		for _, k := range []string{key, receiptsKey} {
+			_, _ = objects.DeleteObject(context.Background(), &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: aws.String(k)})
+		}
 	})
 	rows := readHandOff(ctx, t, objects, bucket, key)
 	if len(rows) != run.Counts.Executed {
 		t.Fatalf("hand-off has %d rows, run executed %d", len(rows), run.Counts.Executed)
 	}
-	counts := postReceipts(ctx, t, api, rows)
+	counts := dropReceiptsFile(ctx, t, objects, bucket, receiptsKey, rows)
 	t.Logf("run %s: counts %+v, handed off %d, receipts %v, unknown %d, file s3://%s/%s",
 		run.RunId, *run.Counts, len(rows), counts,
 		len(rows)-counts["sent"]-counts["skipped"]-counts["failed"], bucket, key)
-	readout := measureWinBack(ctx, t, api, cfg, stage, programID, run.RunDay)
-	checkDelivery(t, readout.Delivery, len(rows), counts)
+	measureWinBack(ctx, t, api, cfg, stage, programID, run.RunDay)
+	waitForDelivery(ctx, t, api, programID, len(rows), counts)
 }
 
-func measureWinBack(ctx context.Context, t *testing.T, api *client.API, cfg aws.Config, stage, programID, day string) gen.Readout {
+func measureWinBack(ctx context.Context, t *testing.T, api *client.API, cfg aws.Config, stage, programID, day string) {
 	t.Helper()
 	queryFirst(ctx, t, sentReceiptsQuery, programID)
 	runDay, err := time.Parse(time.DateOnly, day)
@@ -180,17 +194,23 @@ func measureWinBack(ctx context.Context, t *testing.T, api *client.API, cfg aws.
 	if readout.Arms.Treated.Outcomes == 0 || readout.Arms.Holdout.Outcomes == 0 {
 		t.Fatalf("readout arms = %+v, want both arms measured", readout.Arms)
 	}
-	return readout
 }
 
-func checkDelivery(t *testing.T, d *gen.ReadoutDelivery, handedOff int, counts map[string]int) {
+func waitForDelivery(ctx context.Context, t *testing.T, api *client.API, programID string, handedOff int, counts map[string]int) {
 	t.Helper()
-	if d == nil {
-		t.Fatal("readout has no delivery block for a hand-off program")
-	}
 	missing := handedOff - counts["sent"] - counts["skipped"] - counts["failed"]
-	want := gen.ReadoutDelivery{HandedOff: handedOff, Sent: counts["sent"], Skipped: counts["skipped"], Failed: counts["failed"], Pending: missing, ReceiptDays: d.ReceiptDays}
-	if *d != want {
-		t.Fatalf("delivery = %+v, want %+v (a missing receipt is pending inside the window, never sent)", *d, want)
+	var got gen.ReadoutDelivery
+	for deadline := time.Now().Add(5 * time.Minute); time.Now().Before(deadline); time.Sleep(15 * time.Second) {
+		readout, _, err := api.FetchReadout(ctx, programID, gen.GetProgramReadoutParams{})
+		if err != nil || readout.Delivery == nil {
+			t.Fatalf("readout delivery = %+v, err %v", readout.Delivery, err)
+		}
+		got = *readout.Delivery
+		want := gen.ReadoutDelivery{HandedOff: handedOff, Sent: counts["sent"], Skipped: counts["skipped"], Failed: counts["failed"], Pending: missing, ReceiptDays: got.ReceiptDays}
+		if got == want {
+			t.Logf("delivery from the receipts file: %+v", got)
+			return
+		}
 	}
+	t.Fatalf("delivery = %+v, want handed off %d, receipts %v and %d pending (a missing receipt is never sent)", got, handedOff, counts, missing)
 }
