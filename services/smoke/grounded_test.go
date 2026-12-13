@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -86,14 +87,12 @@ func createGroundedProgram(ctx context.Context, t *testing.T, c *gen.ClientWithR
 		t.Fatalf("draft %+v: %v", draft, err)
 	}
 	spec := strings.Replace(draft.SpecYaml, "program: "+template, "program: "+programID, 1)
-	withoutEnrich := filterActions(spec, func(block string) bool { return !strings.Contains(block, "kind: enrich") })
-	if _, _, err := api.CreateProgram(ctx, withoutEnrich, draft.GapsSql); err != nil {
-		t.Fatal(err)
-	}
-	enable, err := c.EnableProgramAppWithResponse(ctx, programID, groundedApp)
-	requireStatus(t, "enable rag-enrich", err, enable.StatusCode(), http.StatusNoContent, enable.Body)
 	if _, _, err := api.CreateProgram(ctx, spec, draft.GapsSql); err != nil {
 		t.Fatal(err)
+	}
+	apps, err := c.ListProgramAppsWithResponse(ctx, programID)
+	if err != nil || apps.JSON200 == nil || !slices.ContainsFunc(apps.JSON200.Items, func(e gen.AppEnable) bool { return e.AppId == groundedApp }) {
+		t.Fatalf("creation did not enable %s: %v %s", groundedApp, err, apps.Body)
 	}
 }
 

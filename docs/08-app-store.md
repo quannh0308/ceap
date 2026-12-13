@@ -143,7 +143,9 @@ the manifest version, creates the signing key and deploys the app stack.
 settings under `ceap/<stage>/app/<id>/<key>`; no response returns a secret
 value. Enable (`PUT /programs/{id}/apps/{appId}`) connects an installed app
 to one program, and a program may use an `app:` channel or method only when
-the app is enabled for it. The draft step offers only templates of installed
+the app is enabled for it. When an approver creates a new program that
+uses an installed app, creation enables the app for it, so a template
+such as `catalog-fill-grounded` is created in one step. The draft step offers only templates of installed
 apps. Uninstall disables the app in every program and removes its connector
 schedules first, then deletes its secret settings, its stack and the
 install. Only people in the user pool group `approvers` may install,

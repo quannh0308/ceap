@@ -57,7 +57,9 @@ that other programs are not affected.
 1. THE System SHALL add `PUT /programs/{id}/apps/{appId}` and
    `DELETE /programs/{id}/apps/{appId}`.
 2. WHEN a program uses an `app:` reference, THE System SHALL require the
-   app to be enabled for that program. WHEN a draft uses an app template,
+   app to be enabled for that program; WHEN an approver creates a new
+   program that uses an installed app, creation SHALL enable it. WHEN a
+   draft uses an app template,
    THE System SHALL require the app to be installed.
 3. THE System SHALL show enabled apps on the program page and offer only
    templates of installed apps in the goal page.

@@ -215,7 +215,7 @@ func TestInstalledAppsChecksCatalogInstallAndChannel(t *testing.T) {
 	reg.installs["slack-ask"] = store.Install{AppID: "slack-ask"}
 	enables := deps.AppEnables.(*fakeEnables)
 	enables.items["p1|slack-ask"] = store.AppEnable{ProgramID: "p1", AppID: "slack-ask"}
-	installed := s.buildInstalledApps()
+	installed, _ := s.buildInstalledApps(context.Background())
 	cases := []struct{ id, kind, name, want string }{
 		{"slack-ask", "ask", "slack", ""},
 		{"slack-ask", "ask", "dm", "app slack-ask does not provide dm for ask"},
@@ -243,7 +243,7 @@ func TestInstalledAppsChecksCatalogInstallAndChannel(t *testing.T) {
 	if _, err := installed.CheckAppChannel(context.Background(), "p1", "slack-ask", "ask", "slack"); err == nil {
 		t.Fatal("enable store error lost")
 	}
-	if (&Server{}).buildInstalledApps() != nil {
+	if got, _ := (&Server{}).buildInstalledApps(context.Background()); got != nil {
 		t.Fatal("no registry must give no installed apps")
 	}
 }

@@ -2,10 +2,13 @@ package api
 
 import (
 	"context"
+	"fmt"
+	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/store"
 )
 
 func (s *Server) buildDatasetReader() program.DatasetReader {
@@ -16,9 +19,13 @@ func (s *Server) PostPrograms(ctx context.Context, req gen.PostProgramsRequestOb
 	if req.Body == nil {
 		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
 	}
-	sub := program.Submission{SpecYAML: req.Body.SpecYaml, GapsSQL: req.Body.GapsSql, Actor: s.deps.Actor(ctx), Stage: s.cfg.Stage, Now: s.deps.Now(), Apps: s.buildInstalledApps()}
+	apps, pending := s.buildInstalledApps(ctx)
+	sub := program.Submission{SpecYAML: req.Body.SpecYaml, GapsSQL: req.Body.GapsSql, Actor: s.deps.Actor(ctx), Stage: s.cfg.Stage, Now: s.deps.Now(), Apps: apps}
 	created, err := program.CreateProgram(ctx, s.deps.Programs, s.buildDatasetReader(), sub)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.enableOnCreate(ctx, created, pending); err != nil {
 		return nil, err
 	}
 	body := gen.ProgramCreated{
@@ -89,4 +96,21 @@ func convertWarnings(warnings []program.Warning) []gen.ProgramIssue {
 		out[i] = gen.ProgramIssue{Path: w.Path, Message: w.Message}
 	}
 	return out
+}
+
+func (s *Server) enableOnCreate(ctx context.Context, created program.Created, pending *[]string) error {
+	if pending == nil || !created.New || created.Version.Version != 1 {
+		return nil
+	}
+	person := s.deps.Person(ctx)
+	for _, appID := range slices.Compact(slices.Sorted(slices.Values(*pending))) {
+		e := store.AppEnable{ProgramID: created.Version.ID, AppID: appID, EnabledBy: person, EnabledAt: s.deps.Now().UTC()}
+		if err := s.deps.AppEnables.PutAppEnable(ctx, e); err != nil {
+			return fmt.Errorf("enable %s for new program %s: %w", appID, e.ProgramID, err)
+		}
+		if err := s.writeAudit(ctx, person, "enable", describeEnableTarget(e.ProgramID, appID)); err != nil {
+			return err
+		}
+	}
+	return nil
 }

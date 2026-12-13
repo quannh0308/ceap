@@ -408,13 +408,19 @@ type installedApps struct {
 	catalog  app.Catalog
 	registry AppRegistry
 	enables  AppEnableStore
+	programs program.Store
+	pending  *[]string
 }
 
-func (s *Server) buildInstalledApps() program.InstalledApps {
+func (s *Server) buildInstalledApps(ctx context.Context) (apps program.InstalledApps, pending *[]string) {
 	if s.deps.AppRegistry == nil || s.deps.AppEnables == nil {
-		return nil
+		return nil, nil
 	}
-	return installedApps{catalog: s.deps.Apps, registry: s.deps.AppRegistry, enables: s.deps.AppEnables}
+	a := installedApps{catalog: s.deps.Apps, registry: s.deps.AppRegistry, enables: s.deps.AppEnables, pending: &[]string{}}
+	if s.deps.IsAppApprover != nil && s.deps.IsAppApprover(ctx) {
+		a.programs = s.deps.Programs
+	}
+	return a, a.pending
 }
 
 func (a installedApps) CheckAppChannel(ctx context.Context, programID, appID, kind, name string) (string, error) {
@@ -446,8 +452,24 @@ func (a installedApps) checkEnabled(ctx context.Context, programID, appID string
 	if err != nil {
 		return "", err
 	}
-	if !slices.ContainsFunc(enabled, func(e store.AppEnable) bool { return e.AppID == appID }) {
-		return "app " + appID + " is not enabled for program " + programID + "; enable it on the program page", nil
+	if slices.ContainsFunc(enabled, func(e store.AppEnable) bool { return e.AppID == appID }) {
+		return "", nil
 	}
-	return "", nil
+	isNew, err := a.isNewProgram(ctx, programID)
+	if err != nil || isNew {
+		*a.pending = append(*a.pending, appID)
+		return "", err
+	}
+	return "app " + appID + " is not enabled for program " + programID + "; enable it on the program page", nil
+}
+
+func (a installedApps) isNewProgram(ctx context.Context, programID string) (bool, error) {
+	if a.programs == nil {
+		return false, nil
+	}
+	_, err := a.programs.GetLatestProgram(ctx, programID)
+	if !errors.Is(err, program.ErrProgramNotFound) {
+		return false, err
+	}
+	return true, nil
 }
