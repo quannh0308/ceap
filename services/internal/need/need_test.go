@@ -123,12 +123,12 @@ func TestRequestTextNeverCarriesAValue(t *testing.T) {
 func TestSetRequest(t *testing.T) {
 	now := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
 	open := Need{ID: "template:contact", Status: StatusOpen}
-	r, err := SetRequest(open, "", "ana", now)
+	r, err := SetRequest(open, "", "", "ana", now)
 	if err != nil || r.Status != RequestOpen || r.Channel != ChannelCopy || !r.SentAt.Equal(now) {
 		t.Fatalf("SetRequest = %+v, %v", r, err)
 	}
 	open.Request = &r
-	r2, err := SetRequest(open, RequestAccepted, "bo", now.Add(time.Hour))
+	r2, err := SetRequest(open, RequestAccepted, "", "bo", now.Add(time.Hour))
 	if err != nil || !r2.SentAt.Equal(now) || r2.UpdatedBy != "bo" {
 		t.Errorf("update = %+v, %v", r2, err)
 	}
@@ -136,7 +136,7 @@ func TestSetRequest(t *testing.T) {
 		n      Need
 		status string
 	}{{open, "delivered"}, {Need{Status: StatusProposed}, ""}} {
-		if _, err := SetRequest(bad.n, bad.status, "x", now); err == nil {
+		if _, err := SetRequest(bad.n, bad.status, "", "x", now); err == nil {
 			t.Errorf("SetRequest(%v, %s) passed", bad.n, bad.status)
 		}
 	}
@@ -164,7 +164,7 @@ func TestDeliveredNeedShowsTheGain(t *testing.T) {
 	in := retail
 	in.Unlocks = ActionKinds
 	open := FindNeeds(in)[0]
-	r, err := SetRequest(open, "", "ana", now)
+	r, err := SetRequest(open, "", "", "ana", now)
 	if err != nil {
 		t.Fatal(err)
 	}

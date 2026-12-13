@@ -416,6 +416,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Name how the dataset's owner receives data requests, by copy, a signed webhook or a hand-off file (approvers group only) */
+        put: operations["setDataOwner"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/needs/{needId}/request": {
         parameters: {
             query?: never;
@@ -1438,12 +1457,29 @@ export interface components {
         };
         NeedRequest: {
             /** @enum {string} */
-            channel: "copy";
+            channel: "copy" | "webhook" | "hand_off";
             /** @enum {string} */
             status: "open" | "accepted" | "delivered" | "declined";
+            /** @description The hand-off file key in the artifacts bucket */
+            file?: string;
             /** Format: date-time */
             sentAt: string;
             updatedBy?: string;
+        };
+        DataOwnerInput: {
+            /** @enum {string} */
+            channel: "copy" | "webhook" | "hand_off";
+            /** @description The https webhook url */
+            url?: string;
+            /** @description The webhook signing secret; stored in the secrets store */
+            secret?: string;
+        };
+        DataOwner: {
+            /** @enum {string} */
+            channel: "copy" | "webhook" | "hand_off";
+            url?: string;
+            /** @description True when a signing secret is stored */
+            signed: boolean;
         };
         NeedReview: {
             /** @enum {string} */
@@ -1700,8 +1736,11 @@ export interface components {
         };
         ResultSubmission: {
             token: string;
-            /** @enum {string} */
-            kind: "answer" | "opt_out" | "receipt";
+            /**
+             * @description data_request sets a data request's status (accepted or declined) with the token from its hand-off file or webhook
+             * @enum {string}
+             */
+            kind: "answer" | "opt_out" | "receipt" | "data_request";
             answer?: string;
             /**
              * @description For an opt-out, this program only or every program; program when not set
@@ -2978,6 +3017,36 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    setDataOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataOwnerInput"];
+            };
+        };
+        responses: {
+            /** @description The owner channel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataOwner"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     requestDataNeed: {

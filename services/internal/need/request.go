@@ -37,7 +37,7 @@ func ensurePeriod(text string) string {
 	return text + "."
 }
 
-func SetRequest(n Need, status, person string, now time.Time) (Request, error) {
+func SetRequest(n Need, status, channel, person string, now time.Time) (Request, error) {
 	if n.Status == StatusDelivered || n.Status == StatusRejected || n.Status == StatusProposed {
 		return Request{}, fmt.Errorf("request need %s in status %s: %w", n.ID, n.Status, ErrBadRequest)
 	}
@@ -47,7 +47,10 @@ func SetRequest(n Need, status, person string, now time.Time) (Request, error) {
 	if !slices.Contains(ownerStatuses, status) {
 		return Request{}, fmt.Errorf("request need %s with status %q: %w", n.ID, status, ErrBadRequest)
 	}
-	r := Request{NeedID: n.ID, Channel: ChannelCopy, Status: status, SentAt: now, UpdatedBy: person,
+	if channel == "" {
+		channel = ChannelCopy
+	}
+	r := Request{NeedID: n.ID, Channel: channel, Status: status, SentAt: now, UpdatedBy: person,
 		What: strings.TrimPrefix(n.What, "No "), Rows: n.Rows, Unlocks: n.Unlocks}
 	if n.Request != nil {
 		r.SentAt = n.Request.SentAt

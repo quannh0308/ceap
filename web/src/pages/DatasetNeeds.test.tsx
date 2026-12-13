@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { buildDemoHandlers, createDemoState } from '../demo/handlers';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
-import { describeReach, type DataNeed } from './DatasetNeeds';
+import { describeChannel, describeReach, type DataNeed } from './DatasetNeeds';
 
 const approver = `h.${btoa(JSON.stringify({ 'cognito:groups': ['approvers'] }))}.s`;
 
@@ -31,6 +31,7 @@ test('asking the owner records the request and shows the text', async () => {
   const row = within(await within(card).findByRole('list', { name: 'Missing data' })).getAllByRole('listitem')[1];
   await userEvent.click(within(row).getByRole('button', { name: 'Ask the owner for this data' }));
   expect(await within(card).findByText('Asked, waiting for the owner')).toBeInTheDocument();
+  expect(within(row).getByText('Recorded, send it yourself')).toBeInTheDocument();
   await userEvent.click(within(row).getByRole('button', { name: 'Copy request' }));
   expect(within(row).getByLabelText('Request for No customer email or phone number')).toHaveTextContent('Suggested column: customer_email');
 });
@@ -59,4 +60,11 @@ test('a delivered need shows what changed', async () => {
   expect(row).toHaveTextContent('Delivered: customer email or phone number.');
   expect(row).toHaveTextContent('1,067,371 rows are now actionable.');
   expect(within(row).getByRole('link', { name: 'Set it up' })).toHaveAttribute('href', '/programs/new');
+});
+
+test('describeChannel says how the request reached the owner', () => {
+  const sentAt = '2026-12-01T00:00:00Z';
+  expect(describeChannel({ channel: 'webhook', status: 'open', sentAt })).toBe('Sent by webhook');
+  expect(describeChannel({ channel: 'hand_off', status: 'open', sentAt, file: 'handoff/needs/r/x.jsonl' })).toBe('Hand-off file: handoff/needs/r/x.jsonl');
+  expect(describeChannel({ channel: 'copy', status: 'open', sentAt })).toBe('Recorded, send it yourself');
 });

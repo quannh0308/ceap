@@ -51,3 +51,36 @@ func TestNeedsWrapErrors(t *testing.T) {
 		t.Error("put: no error")
 	}
 }
+
+func TestNeedsOwner(t *testing.T) {
+	db := &fakeDynamo{}
+	s := NewNeeds(db, "t")
+	o, err := s.GetOwner(context.Background(), "retail")
+	if err != nil || o.Channel != need.ChannelCopy {
+		t.Fatalf("default owner %+v %v", o, err)
+	}
+	want := need.Owner{Channel: need.ChannelWebhook, URL: "https://hooks.example.com/x", SecretName: "ceap/dev/dataset/retail/owner"}
+	if err := s.PutOwner(context.Background(), "retail", want); err != nil {
+		t.Fatal(err)
+	}
+	if readS(db.put.Item, "sk") != "OWNER" {
+		t.Fatalf("item %v", db.put.Item)
+	}
+	db.item = db.put.Item
+	got, err := s.GetOwner(context.Background(), "retail")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Error(diff)
+	}
+	db.items = append(db.items, db.put.Item)
+	needs, _, err := s.ListNeeds(context.Background(), "retail")
+	if err != nil || len(needs) != 0 {
+		t.Fatalf("the owner item is listed as a need: %v %v", needs, err)
+	}
+	db.err = errors.New("boom")
+	if _, err := s.GetOwner(context.Background(), "retail"); err == nil {
+		t.Error("get owner: no error")
+	}
+}

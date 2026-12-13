@@ -579,6 +579,33 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/owner:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    put:
+      operationId: setDataOwner
+      summary: Name how the dataset's owner receives data requests, by copy, a signed webhook or a hand-off file (approvers group only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataOwnerInput"
+      responses:
+        "200":
+          description: The owner channel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataOwner"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /datasets/{id}/needs/{needId}/request:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -2343,10 +2370,25 @@ components:
       type: object
       required: [channel, status, sentAt]
       properties:
-        channel: { type: string, enum: [copy] }
+        channel: { type: string, enum: [copy, webhook, hand_off] }
         status: { type: string, enum: [open, accepted, delivered, declined] }
+        file: { type: string, description: The hand-off file key in the artifacts bucket, for the hand_off channel }
         sentAt: { type: string, format: date-time }
         updatedBy: { type: string }
+    DataOwnerInput:
+      type: object
+      required: [channel]
+      properties:
+        channel: { type: string, enum: [copy, webhook, hand_off] }
+        url: { type: string, description: The https webhook url, for the webhook channel }
+        secret: { type: string, description: The webhook signing secret; stored in the secrets store, never returned }
+    DataOwner:
+      type: object
+      required: [channel, signed]
+      properties:
+        channel: { type: string, enum: [copy, webhook, hand_off] }
+        url: { type: string }
+        signed: { type: boolean, description: True when a signing secret is stored }
     NeedReview:
       type: object
       required: [action]
@@ -2835,7 +2877,8 @@ components:
           type: string
         kind:
           type: string
-          enum: [answer, opt_out, receipt]
+          enum: [answer, opt_out, receipt, data_request]
+          description: data_request sets a data request's status (accepted or declined) with the token from its hand-off file or webhook
         answer:
           type: string
           maxLength: 1000

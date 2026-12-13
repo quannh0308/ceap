@@ -16,6 +16,18 @@ export type DataNeed = components['schemas']['DataNeed'];
 const SOURCE_NAMES: Record<string, string> = { template: 'Required by a template', measured: 'Measured', proposed: 'Proposed by the language model' };
 const REQUEST_NAMES: Record<string, string> = { open: 'Asked, waiting for the owner', accepted: 'The owner accepted', delivered: 'Delivered', declined: 'The owner declined' };
 
+const SENT_NOTES: Record<string, string> = {
+  copy: 'Request recorded. Copy the text and send it to the data owner.',
+  webhook: "Request sent to the data owner's webhook.",
+  hand_off: 'Request written to a hand-off file for the data owner.',
+};
+
+export function describeChannel(r: NonNullable<DataNeed['request']>): string {
+  if (r.channel === 'webhook') return 'Sent by webhook';
+  if (r.channel === 'hand_off') return `Hand-off file: ${r.file ?? ''}`;
+  return 'Recorded, send it yourself';
+}
+
 export function describeReach(n: DataNeed): string {
   const unlocks = n.unlocks.length > 0 ? ` and unlocks ${n.unlocks.join(', ')}` : '';
   return `Reaches ${count(n.reach.rows)} rows${unlocks}.`;
@@ -35,7 +47,7 @@ function useNeedWrite(id: string) {
       ? readData(await api.POST('/datasets/{id}/needs/{needId}/request', { params: { path: { id, needId } }, body: {} }))
       : readData(await api.PUT('/datasets/{id}/needs/{needId}', { params: { path: { id, needId } }, body: { action } })),
     onSuccess: (n) => {
-      snack(n.request ? 'Request recorded. Copy the text and send it to the data owner.' : `Need ${n.status === 'rejected' ? 'rejected' : 'accepted'}.`);
+      snack(n.request ? SENT_NOTES[n.request.channel] : `Need ${n.status === 'rejected' ? 'rejected' : 'accepted'}.`);
       void queries.invalidateQueries({ queryKey: ['needs', id] });
       void queries.invalidateQueries({ queryKey: ['insights', id] });
     },
@@ -77,6 +89,15 @@ function DeliveredRow({ need }: { need: DataNeed }) {
   );
 }
 
+function RequestChips({ request }: { request: NonNullable<DataNeed['request']> }) {
+  return (
+    <>
+      <Chip>{REQUEST_NAMES[request.status] ?? request.status}</Chip>
+      <Chip>{describeChannel(request)}</Chip>
+    </>
+  );
+}
+
 function NeedRow({ need, datasetId, canWrite }: { need: DataNeed; datasetId: string; canWrite: boolean }) {
   if (need.status === 'delivered') return <DeliveredRow need={need} />;
   return (
@@ -85,7 +106,7 @@ function NeedRow({ need, datasetId, canWrite }: { need: DataNeed; datasetId: str
       <div className="chip-row">
         <Chip>{SOURCE_NAMES[need.source] ?? need.source}</Chip>
         {need.suggested && <Chip>Suggested column: {need.suggested.column} ({need.suggested.type}{need.suggested.personal ? ', personal data' : ''})</Chip>}
-        {need.request && <Chip>{REQUEST_NAMES[need.request.status] ?? need.request.status}</Chip>}
+        {need.request && <RequestChips request={need.request} />}
       </div>
       <p className="muted">{describeReach(need)} {need.effect.measured ? 'Measured: ' : ''}{need.effect.text}</p>
       <NeedActions need={need} datasetId={datasetId} canWrite={canWrite} />

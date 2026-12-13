@@ -74,6 +74,7 @@ type Deps struct {
 	Candidates      CandidateReader
 	Agent           AgentStore
 	Needs           NeedStore
+	Sender          NeedSender
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

@@ -58,11 +58,7 @@ func (s *Server) RequestDataNeed(ctx context.Context, req gen.RequestDataNeedReq
 	if err != nil {
 		return nil, err
 	}
-	status := ""
-	if req.Body != nil && req.Body.Status != nil {
-		status = string(*req.Body.Status)
-	}
-	r, err := need.SetRequest(n, status, person, s.deps.Now().UTC())
+	r, err := s.sendRequest(ctx, d.ID, n, req.Body, person)
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +70,25 @@ func (s *Server) RequestDataNeed(ctx context.Context, req gen.RequestDataNeedReq
 	}
 	n.Request = &r
 	return gen.RequestDataNeed200JSONResponse(convertNeed(n, d.ID)), nil
+}
+
+func (s *Server) sendRequest(ctx context.Context, datasetID string, n need.Need, body *gen.NeedRequestInput, person string) (need.Request, error) {
+	now := s.deps.Now().UTC()
+	if body != nil && body.Status != nil {
+		channel := ""
+		if n.Request != nil {
+			channel = n.Request.Channel
+		}
+		return need.SetRequest(n, string(*body.Status), channel, person, now)
+	}
+	if _, err := need.SetRequest(n, "", "", person, now); err != nil {
+		return need.Request{}, err
+	}
+	channel, err := s.deliverRequest(ctx, datasetID, n, now)
+	if err != nil {
+		return need.Request{}, err
+	}
+	return need.SetRequest(n, "", channel, person, now)
 }
 
 func (s *Server) findNeedForWrite(ctx context.Context, id, needID string) (string, dataset.Dataset, need.Need, error) {
@@ -152,6 +167,10 @@ func convertNeed(n need.Need, datasetID string) gen.DataNeed {
 		if r.UpdatedBy != "" {
 			out.Request.UpdatedBy = &r.UpdatedBy
 		}
+		if r.Channel == need.ChannelHandOff {
+			file := need.RequestFileKey(datasetID, n.ID)
+			out.Request.File = &file
+		}
 	}
 	if n.Status != need.StatusDelivered {
 		text := need.BuildRequestText(n, datasetID, "/data/"+datasetID)
@@ -165,6 +184,9 @@ func mapNeedError(err error, body gen.Error) (int, gen.Error, bool) {
 	case errors.Is(err, need.ErrBadNeedReview), errors.Is(err, need.ErrBadRequest):
 		body.Code = "invalid_request"
 		return http.StatusBadRequest, body, true
+	case errors.Is(err, ErrOwnerUnreachable):
+		body.Code = "owner_unreachable"
+		return http.StatusBadGateway, body, true
 	case errors.Is(err, need.ErrNeedNotFound):
 		body.Code = "not_found"
 		return http.StatusNotFound, body, true

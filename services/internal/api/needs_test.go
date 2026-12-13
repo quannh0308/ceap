@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -28,6 +29,7 @@ func (f *fakeNeeds) PutNeed(_ context.Context, _ string, n need.Need) error {
 }
 
 func (f *fakeNeeds) PutRequest(_ context.Context, _ string, r need.Request) error {
+	f.requests = slices.DeleteFunc(f.requests, func(old need.Request) bool { return old.NeedID == r.NeedID })
 	f.requests = append(f.requests, r)
 	return f.err
 }

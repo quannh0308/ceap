@@ -349,6 +349,48 @@ func (e DataNeedStatus) Valid() bool {
 	}
 }
 
+// Defines values for DataOwnerChannel.
+const (
+	DataOwnerChannelCopy    DataOwnerChannel = "copy"
+	DataOwnerChannelHandOff DataOwnerChannel = "hand_off"
+	DataOwnerChannelWebhook DataOwnerChannel = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the DataOwnerChannel enum.
+func (e DataOwnerChannel) Valid() bool {
+	switch e {
+	case DataOwnerChannelCopy:
+		return true
+	case DataOwnerChannelHandOff:
+		return true
+	case DataOwnerChannelWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DataOwnerInputChannel.
+const (
+	DataOwnerInputChannelCopy    DataOwnerInputChannel = "copy"
+	DataOwnerInputChannelHandOff DataOwnerInputChannel = "hand_off"
+	DataOwnerInputChannelWebhook DataOwnerInputChannel = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the DataOwnerInputChannel enum.
+func (e DataOwnerInputChannel) Valid() bool {
+	switch e {
+	case DataOwnerInputChannelCopy:
+		return true
+	case DataOwnerInputChannelHandOff:
+		return true
+	case DataOwnerInputChannelWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatasetCheckKind.
 const (
 	DatasetCheckKindAnomaly     DatasetCheckKind = "anomaly"
@@ -600,13 +642,19 @@ func (e ModelVersionStatus) Valid() bool {
 
 // Defines values for NeedRequestChannel.
 const (
-	Copy NeedRequestChannel = "copy"
+	NeedRequestChannelCopy    NeedRequestChannel = "copy"
+	NeedRequestChannelHandOff NeedRequestChannel = "hand_off"
+	NeedRequestChannelWebhook NeedRequestChannel = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the NeedRequestChannel enum.
 func (e NeedRequestChannel) Valid() bool {
 	switch e {
-	case Copy:
+	case NeedRequestChannelCopy:
+		return true
+	case NeedRequestChannelHandOff:
+		return true
+	case NeedRequestChannelWebhook:
 		return true
 	default:
 		return false
@@ -816,15 +864,18 @@ func (e ReadoutStatus) Valid() bool {
 
 // Defines values for ResultSubmissionKind.
 const (
-	Answer  ResultSubmissionKind = "answer"
-	OptOut  ResultSubmissionKind = "opt_out"
-	Receipt ResultSubmissionKind = "receipt"
+	Answer      ResultSubmissionKind = "answer"
+	DataRequest ResultSubmissionKind = "data_request"
+	OptOut      ResultSubmissionKind = "opt_out"
+	Receipt     ResultSubmissionKind = "receipt"
 )
 
 // Valid indicates whether the value is a known member of the ResultSubmissionKind enum.
 func (e ResultSubmissionKind) Valid() bool {
 	switch e {
 	case Answer:
+		return true
+	case DataRequest:
 		return true
 	case OptOut:
 		return true
@@ -855,16 +906,16 @@ func (e ResultSubmissionScope) Valid() bool {
 
 // Defines values for RouteConfigRequestMode.
 const (
-	Mcp     RouteConfigRequestMode = "mcp"
-	Webhook RouteConfigRequestMode = "webhook"
+	RouteConfigRequestModeMcp     RouteConfigRequestMode = "mcp"
+	RouteConfigRequestModeWebhook RouteConfigRequestMode = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the RouteConfigRequestMode enum.
 func (e RouteConfigRequestMode) Valid() bool {
 	switch e {
-	case Mcp:
+	case RouteConfigRequestModeMcp:
 		return true
-	case Webhook:
+	case RouteConfigRequestModeWebhook:
 		return true
 	default:
 		return false
@@ -1539,6 +1590,32 @@ type DataNeeds struct {
 	Version int        `json:"version"`
 }
 
+// DataOwner defines model for DataOwner.
+type DataOwner struct {
+	Channel DataOwnerChannel `json:"channel"`
+
+	// Signed True when a signing secret is stored
+	Signed bool    `json:"signed"`
+	Url    *string `json:"url,omitempty"`
+}
+
+// DataOwnerChannel defines model for DataOwner.Channel.
+type DataOwnerChannel string
+
+// DataOwnerInput defines model for DataOwnerInput.
+type DataOwnerInput struct {
+	Channel DataOwnerInputChannel `json:"channel"`
+
+	// Secret The webhook signing secret; stored in the secrets store
+	Secret *string `json:"secret,omitempty"`
+
+	// Url The https webhook url
+	Url *string `json:"url,omitempty"`
+}
+
+// DataOwnerInputChannel defines model for DataOwnerInput.Channel.
+type DataOwnerInputChannel string
+
 // DataStory The "About this data" story; numbers in needs come from the findings, never from the language model
 type DataStory struct {
 	// About What one row is, who and what it describes, the time span and size
@@ -2003,10 +2080,13 @@ type NeedReach struct {
 
 // NeedRequest defines model for NeedRequest.
 type NeedRequest struct {
-	Channel   NeedRequestChannel `json:"channel"`
-	SentAt    time.Time          `json:"sentAt"`
-	Status    NeedRequestStatus  `json:"status"`
-	UpdatedBy *string            `json:"updatedBy,omitempty"`
+	Channel NeedRequestChannel `json:"channel"`
+
+	// File The hand-off file key in the artifacts bucket
+	File      *string           `json:"file,omitempty"`
+	SentAt    time.Time         `json:"sentAt"`
+	Status    NeedRequestStatus `json:"status"`
+	UpdatedBy *string           `json:"updatedBy,omitempty"`
 }
 
 // NeedRequestChannel defines model for NeedRequest.Channel.
@@ -2354,15 +2434,17 @@ type ResultCaptured struct {
 
 // ResultSubmission defines model for ResultSubmission.
 type ResultSubmission struct {
-	Answer *string              `json:"answer,omitempty"`
-	Kind   ResultSubmissionKind `json:"kind"`
+	Answer *string `json:"answer,omitempty"`
+
+	// Kind data_request sets a data request's status (accepted or declined) with the token from its hand-off file or webhook
+	Kind ResultSubmissionKind `json:"kind"`
 
 	// Scope For an opt-out, this program only or every program; program when not set
 	Scope *ResultSubmissionScope `json:"scope,omitempty"`
 	Token string                 `json:"token"`
 }
 
-// ResultSubmissionKind defines model for ResultSubmission.Kind.
+// ResultSubmissionKind data_request sets a data request's status (accepted or declined) with the token from its hand-off file or webhook
 type ResultSubmissionKind string
 
 // ResultSubmissionScope For an opt-out, this program only or every program; program when not set
@@ -2761,6 +2843,9 @@ type ReviewDataNeedJSONRequestBody = NeedReview
 // RequestDataNeedJSONRequestBody defines body for RequestDataNeed for application/json ContentType.
 type RequestDataNeedJSONRequestBody = NeedRequestInput
 
+// SetDataOwnerJSONRequestBody defines body for SetDataOwner for application/json ContentType.
+type SetDataOwnerJSONRequestBody = DataOwnerInput
+
 // PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
 type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
 
@@ -2874,6 +2959,9 @@ type ServerInterface interface {
 	// RequestDataNeed Ask the data owner for a need, or set the status of the request (approvers group only)
 	// (POST /datasets/{id}/needs/{needId}/request)
 	RequestDataNeed(w http.ResponseWriter, r *http.Request, id DatasetId, needId NeedId)
+	// SetDataOwner Name how the dataset's owner receives data requests, by copy, a signed webhook or a hand-off file (approvers group only)
+	// (PUT /datasets/{id}/owner)
+	SetDataOwner(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetDatasetProfile Read the column profile of the latest ready version
 	// (GET /datasets/{id}/profile)
 	GetDatasetProfile(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -3607,6 +3695,32 @@ func (siw *ServerInterfaceWrapper) RequestDataNeed(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RequestDataNeed(w, r, id, needId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDataOwner operation middleware
+func (siw *ServerInterfaceWrapper) SetDataOwner(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDataOwner(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4632,6 +4746,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/checks", wrapper.ListDatasetChecks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/needs", wrapper.ListDataNeeds)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/needs/{needId}", wrapper.ReviewDataNeed)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/owner", wrapper.SetDataOwner)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/needs/{needId}/request", wrapper.RequestDataNeed)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/checks/{checkId}", wrapper.ReviewDatasetCheck)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/findings/{checkId}/expected", wrapper.MarkFindingExpected)
@@ -6283,6 +6398,85 @@ func (response RequestDataNeed502JSONResponse) VisitRequestDataNeedResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetDataOwnerRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *SetDataOwnerJSONRequestBody
+}
+
+type SetDataOwnerResponseObject interface {
+	VisitSetDataOwnerResponse(w http.ResponseWriter) error
+}
+
+type SetDataOwner200JSONResponse DataOwner
+
+func (response SetDataOwner200JSONResponse) VisitSetDataOwnerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetDataOwner400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetDataOwner400JSONResponse) VisitSetDataOwnerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetDataOwner401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetDataOwner401JSONResponse) VisitSetDataOwnerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetDataOwner403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SetDataOwner403JSONResponse) VisitSetDataOwnerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetDataOwner404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SetDataOwner404JSONResponse) VisitSetDataOwnerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8410,6 +8604,9 @@ type StrictServerInterface interface {
 	// RequestDataNeed Ask the data owner for a need, or set the status of the request (approvers group only)
 	// (POST /datasets/{id}/needs/{needId}/request)
 	RequestDataNeed(ctx context.Context, request RequestDataNeedRequestObject) (RequestDataNeedResponseObject, error)
+	// SetDataOwner Name how the dataset's owner receives data requests, by copy, a signed webhook or a hand-off file (approvers group only)
+	// (PUT /datasets/{id}/owner)
+	SetDataOwner(ctx context.Context, request SetDataOwnerRequestObject) (SetDataOwnerResponseObject, error)
 	// GetDatasetProfile Read the column profile of the latest ready version
 	// (GET /datasets/{id}/profile)
 	GetDatasetProfile(ctx context.Context, request GetDatasetProfileRequestObject) (GetDatasetProfileResponseObject, error)
@@ -9209,6 +9406,39 @@ func (sh *strictHandler) RequestDataNeed(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RequestDataNeedResponseObject); ok {
 		if err := validResponse.VisitRequestDataNeedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetDataOwner operation middleware
+func (sh *strictHandler) SetDataOwner(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request SetDataOwnerRequestObject
+
+	request.Id = id
+
+	var body SetDataOwnerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetDataOwner(ctx, request.(SetDataOwnerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetDataOwner")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetDataOwnerResponseObject); ok {
+		if err := validResponse.VisitSetDataOwnerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

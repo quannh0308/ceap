@@ -81,6 +81,9 @@ func (s *Server) PostResults(ctx context.Context, req gen.PostResultsRequestObje
 	if err != nil {
 		return nil, err
 	}
+	if in.Kind == KindDataRequest {
+		return s.captureDataRequest(ctx, in)
+	}
 	out, err := result.CaptureResult(ctx, s.buildResultDeps(), in)
 	if err != nil {
 		return nil, err

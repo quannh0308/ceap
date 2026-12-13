@@ -72,13 +72,20 @@ export function programSecretArn(config: StageConfig): string {
   return buildArn(config, 'secretsmanager', `secret:ceap/${config.stage}/program/*`);
 }
 
+export function datasetOwnerSecretArn(config: StageConfig): string {
+  return buildArn(config, 'secretsmanager', `secret:ceap/${config.stage}/dataset/*`);
+}
+
+export const NEED_REQUESTS_PREFIX = 'handoff/needs/';
+
 export function buildConnectStatements(props: RunAccessProps): iam.PolicyStatement[] {
   const arn = (service: string, resource: string) => buildArn(props.config, service, resource);
   return [
     new iam.PolicyStatement({
       actions: ['secretsmanager:CreateSecret', 'secretsmanager:PutSecretValue', 'secretsmanager:GetSecretValue'],
-      resources: [programSecretArn(props.config)],
+      resources: [programSecretArn(props.config), datasetOwnerSecretArn(props.config)],
     }),
+    new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [props.artifacts.arnForObjects(`${NEED_REQUESTS_PREFIX}*`)] }),
     new iam.PolicyStatement({ actions: ['cognito-idp:AdminGetUser'], resources: [props.userPoolArn] }),
     new iam.PolicyStatement({ actions: ['ses:GetEmailIdentity'], resources: [arn('ses', 'identity/*')] }),
     new iam.PolicyStatement({ actions: ['sns:GetTopicAttributes'], resources: [arn('sns', '*')] }),

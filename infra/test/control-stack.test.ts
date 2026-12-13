@@ -147,11 +147,22 @@ test('the API role may store program secrets, read the pool and run the channel 
       Statement: Match.arrayWith([
         Match.objectLike({
           Action: ['secretsmanager:CreateSecret', 'secretsmanager:PutSecretValue', 'secretsmanager:GetSecretValue'],
-          Resource: 'arn:aws:secretsmanager:eu-west-1:123456789012:secret:ceap/test/program/*',
+          Resource: [
+            'arn:aws:secretsmanager:eu-west-1:123456789012:secret:ceap/test/program/*',
+            'arn:aws:secretsmanager:eu-west-1:123456789012:secret:ceap/test/dataset/*',
+          ],
         }),
       ]),
     },
   });
+});
+
+test('the API role writes data request files only under handoff/needs/', () => {
+  const policies = Object.values(template.findResources('AWS::IAM::Policy'));
+  const statements = policies.flatMap((p) => p.Properties.PolicyDocument.Statement);
+  const puts = statements.filter((s: { Action: string | string[] }) => s.Action === 's3:PutObject');
+  expect(JSON.stringify(puts)).toContain('/handoff/needs/*');
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'PUT /datasets/{id}/owner' });
 });
 
 test('GET /answer, POST /results and the non-prod test webhook skip the JWT', () => {
