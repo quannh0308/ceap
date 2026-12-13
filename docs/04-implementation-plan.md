@@ -2,7 +2,7 @@
 
 **Status:** draft for review, 2026-12-11.
 
-**Summary:** CEAP is built in 27 milestones. Each one is a feature a user
+**Summary:** CEAP is built in 28 milestones. Each one is a feature a user
 can see, with its own Kiro spec in `.kiro/specs/`. Milestones 1-8 build the
 core loop for Auto-fill and Ask and end at Gate A. Milestones 9-13 add
 agents, models, Hold, Fix and Route, and the full GUI. Milestones 14-17 add
@@ -68,6 +68,7 @@ days, tests included.
 | 25 | Online scoring for any program | score a record when it arrives, in shadow first, with a drift watch | 3-4 | 23 |
 | 26 | Proven under load | run 10 million rows, hold the API latency target, and see SLO alarms and game day results | 3-4 | 21 |
 | 27 | Know your data | see what a dataset is, what is wrong with it (built-in, proposed and learned checks) and the proposed fix, with default-installed chart and check apps; GUI bug sweep | 6-8 | 18 |
+| 28 | A story people buy | understand in 30 seconds what CEAP does for a bank, a shop or a marketplace: one story in the README and GUI, a welcome page with a demo, use case packs, a bank walkthrough | 3-4 | 27 |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.
 
