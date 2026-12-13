@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { createApiClient } from './client';
+import { MAX_IN_FLIGHT, createApiClient, limitRequests } from './client';
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
@@ -62,4 +62,30 @@ test('a second 401 or a failed renewal is returned as is', async () => {
   expect(hits).toBe(2);
   expect((await createApiClient('http://api.test', () => 'old').GET('/health')).response.status).toBe(401);
   expect(hits).toBe(3);
+});
+
+test('keeps at most MAX_IN_FLIGHT requests open so a page does not burst past the Lambda limit', async () => {
+  let open = 0;
+  let peak = 0;
+  server.use(
+    http.get('http://api.test/datasets/:id', async ({ params }) => {
+      open += 1;
+      peak = Math.max(peak, open);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      open -= 1;
+      return HttpResponse.json({ id: params.id });
+    }),
+  );
+  const client = createApiClient('http://api.test', () => 'abc');
+  const ids = Array.from({ length: 12 }, (_, i) => `d${i}`);
+  const results = await Promise.all(ids.map((id) => client.GET('/datasets/{id}', { params: { path: { id } } })));
+  expect(results.map((r) => (r.data as { id: string }).id)).toEqual(ids);
+  expect(peak).toBeLessThanOrEqual(MAX_IN_FLIGHT);
+  expect(peak).toBeGreaterThan(1);
+});
+
+test('frees the slot when a request fails', async () => {
+  const send = limitRequests(async () => { throw new Error('down'); }, 1);
+  await expect(send(new Request('http://api.test/a'))).rejects.toThrow('down');
+  await expect(send(new Request('http://api.test/b'))).rejects.toThrow('down');
 });
