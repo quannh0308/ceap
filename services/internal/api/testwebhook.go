@@ -28,9 +28,10 @@ type ObjectWriter interface {
 }
 
 type TestWebhookDeps struct {
-	Secrets SecretGetter
-	Objects ObjectWriter
-	NewID   func() string
+	Secrets    SecretGetter
+	Objects    ObjectWriter
+	NewID      func() string
+	FailStatus int
 }
 
 func WithTestWebhook(stage string, deps TestWebhookDeps, next http.Handler) http.Handler {
@@ -46,6 +47,9 @@ func WithTestWebhook(stage string, deps TestWebhookDeps, next http.Handler) http
 }
 
 func receiveTestWebhook(r *http.Request, stage string, deps TestWebhookDeps) int {
+	if deps.FailStatus >= http.StatusInternalServerError {
+		return deps.FailStatus
+	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxWebhookBytes))
 	if err != nil {
 		return http.StatusBadRequest

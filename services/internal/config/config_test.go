@@ -77,6 +77,11 @@ func TestLoadConfigReadsEveryVariable(t *testing.T) {
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("config mismatch (-want +got):\n%s", diff)
 	}
+	env := makeFullEnv()
+	env["CEAP_TEST_WEBHOOK_STATUS"] = "500"
+	if got, _ := LoadConfig(makeGetenv(env)); got.TestWebhookStatus != 500 {
+		t.Fatalf("game day status = %d", got.TestWebhookStatus)
+	}
 }
 
 func TestLoadConfigNamesTheMissingVariable(t *testing.T) {

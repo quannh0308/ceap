@@ -56,6 +56,8 @@ type Config struct {
 
 	BatchSize    int
 	ChannelShare float64
+
+	TestWebhookStatus int
 }
 
 func ValidateStage(name string) error {
@@ -114,6 +116,8 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		WorkQueueURL:    getenv("CEAP_WORK_QUEUE_URL"),
 		ChecksJob:       getenv("CEAP_CHECKS_JOB"),
 		AnomalyJob:      getenv("CEAP_ANOMALY_JOB"),
+
+		TestWebhookStatus: readPositiveInt(getenv("CEAP_TEST_WEBHOOK_STATUS"), 0),
 	}, nil
 }
 

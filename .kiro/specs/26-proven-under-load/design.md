@@ -115,3 +115,12 @@ Game day scripts change only the dev stage and refuse any other stage.
   detailed metrics on every route. `GET /alarms` lists the stage alarms in
   ALARM, and the Home page shows each one as an attention item that links
   to Settings.
+- **Game day scripts.** `scripts/gameday/<name>.sh dev start|undo`; any
+  stage but `dev` exits with code 2 before a change, and `make check`
+  tests that. Bedrock is denied by pointing the proposer, API and
+  executor functions at a model id Bedrock refuses, not by an IAM deny
+  policy: the agent tooling that runs the game days may not change IAM.
+  The "app returns 500" game day makes the stage test webhook (the
+  outside app of the route and hold smokes) answer 500 through
+  `CEAP_TEST_WEBHOOK_STATUS` on the API function. Athena is slowed by
+  filling the workgroup with heavy queries over the load test table.

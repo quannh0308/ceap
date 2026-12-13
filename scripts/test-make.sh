@@ -19,6 +19,18 @@ for target in deploy destroy admin smoke data load-run; do
   done
 done
 
+for script in scripts/gameday/*.sh; do
+  [ "$(basename "$script")" = lib.sh ] && continue
+  for args in "prod start" "staging undo" "dev drop" ""; do
+    out=$(PATH=/nonexistent/aws-stub:/usr/bin:/bin bash "$script" $args 2>&1)
+    rc=$?
+    if [ "$rc" -ne 2 ]; then
+      echo "$script $args did not refuse before any change (rc=$rc): $out"
+      status=1
+    fi
+  done
+done
+
 valid=$(make deploy STAGE=dev CDK="echo cdk-ran" 2>&1)
 if ! grep -q 'cdk-ran deploy' <<<"$valid"; then
   echo "make deploy STAGE=dev does not run cdk deploy"

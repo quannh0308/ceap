@@ -22,7 +22,7 @@
   - _Requirements: 2.1-2.4_
 
 - [ ] 5. Game days
-  - [ ] 5.1 Four scripts with undo, dev only
+  - [x] 5.1 Four scripts with undo, dev only
   - [ ] 5.2 Run each; record results and gaps in doc 10
   - _Requirements: 4.1-4.3_
 

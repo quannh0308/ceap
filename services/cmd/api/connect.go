@@ -82,8 +82,9 @@ func (o smokeObjects) PutSmokeObject(ctx context.Context, key string, body []byt
 
 func buildTestWebhookDeps(awsCfg aws.Config, cfg config.Config) api.TestWebhookDeps {
 	return api.TestWebhookDeps{
-		Secrets: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
-		Objects: smokeObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.ArtifactsBucket},
-		NewID:   gap.NewRunID,
+		Secrets:    &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
+		Objects:    smokeObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.ArtifactsBucket},
+		NewID:      gap.NewRunID,
+		FailStatus: cfg.TestWebhookStatus,
 	}
 }

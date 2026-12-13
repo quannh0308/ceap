@@ -103,3 +103,14 @@ func TestTestWebhookIsAbsentInProd(t *testing.T) {
 		t.Fatalf("other paths must reach the API, status %d", rec.Code)
 	}
 }
+
+func TestTestWebhookAnswersTheGameDayStatus(t *testing.T) {
+	objects := &memObjects{}
+	deps := webhookDeps(objects)
+	deps.FailStatus = http.StatusInternalServerError
+	rec := httptest.NewRecorder()
+	WithTestWebhook("dev", deps, http.NotFoundHandler()).ServeHTTP(rec, signedRequest(t, []byte("s3cret"), `{}`))
+	if rec.Code != http.StatusInternalServerError || len(objects.keys) != 0 {
+		t.Fatalf("status %d, keys %v", rec.Code, objects.keys)
+	}
+}
