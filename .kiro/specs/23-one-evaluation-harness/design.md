@@ -116,3 +116,11 @@ holdout share is applied first and is not touched.
 - **API.** `GET /programs/{id}/candidates` and
   `GET /programs/{id}/candidate?candidate=<id>` (a query parameter,
   because ids such as `enrich:app:rag-enrich/grounded` hold slashes).
+- **Live result on dev (2026-12-13).** A practice run of `catalog-fill`
+  on `online_retail` (run `01M9RCJ8SHZ572VKWH59G2KB5V`) froze the set
+  `catalog-fill/2026-12-13/description` with 1,000 hidden values and
+  scored `auto_fill:lookup_same_key` at 30.0% exact match (95% interval
+  27.2% to 32.7%, coverage 30%, $0 per action), which made it the
+  `fill_method` champion. Grounded Enrich was not scored: its app and
+  retrieval were being fixed by milestone 22 at the same time, so Gate C
+  is still open.
