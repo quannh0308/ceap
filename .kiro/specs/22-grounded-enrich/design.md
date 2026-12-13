@@ -129,6 +129,18 @@ actions:
   records on the run page list them.
 - **Variant.** The variant is its own template app,
   `catalog-fill-grounded`, because a template's program id is its app id.
+- **Live result on dev (2026-12-13).** The index connector indexed the
+  400 `retail_catalog` entries (10,988 tokens, $0.0002). The masked check
+  on `online_retail` filled 20 of 20 and got 0 right, for $0.00064 of
+  model calls; the estimate then kept Enrich out of the run ($0 for a real
+  run), so no citations reached the run page. A direct call for stock
+  code 20000 returned "Black Vintage Clock" at confidence 0.9, citing the
+  entry for 20091: the nearest vectors are not the subject's own entry,
+  and the citation check accepts a passage about another subject. Next:
+  scope the query to the subject's passages (`sourceId` equal to the
+  subject, plus the exclude filter) and reject citations of another
+  source. Indexing the UCI descriptions alone cannot help, because the
+  masked check hides the only passage per stock code.
 - **Throttling.** Calls reuse the app call retries; there is no rate
   bucket for the method, only the per-run limit and the concurrency of 4.
 

@@ -14,7 +14,7 @@
   - [x] 2.3 Property tests
   - _Requirements: 2.1-2.4, 3.1, 3.2_
 
-- [ ] 3. Checkpoint: make check green, contract test kit passes
+- [x] 3. Checkpoint: make check green, contract test kit passes
 
 - [x] 4. Program variant and GUI
   - [x] 4.1 `catalog-fill` variant with exact match, then grounded Enrich,
@@ -23,8 +23,10 @@
   - _Requirements: 4.1_
 
 - [ ] 5. Final checkpoint
-  - [ ] 5.1 `make check` green, coverage at or above 80%
+  - [x] 5.1 `make check` green, coverage at or above 80% (Go 95.3%, Python 95.75%)
   - [ ] 5.2 Deploy; index the UCI descriptions; masked accuracy on dev
-  - [ ] 5.3 Update doc 02 (executors), doc 08 (app list) and doc 01
+    (deployed and indexed; the masked check scored 0 of 20, because
+    retrieval is not scoped to the subject: see the design's live result)
+  - [x] 5.3 Update doc 02 (executors), doc 08 (app list) and doc 01
     open decision on the Enrich source
   - _Requirements: 4.2_

@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/cloudformation"
 
+	"github.com/quannh0308/ceap/services/internal/client"
 	"github.com/quannh0308/ceap/services/internal/client/gen"
 )
 
@@ -26,9 +28,21 @@ func readGroundedDataset() string {
 	return "online_retail"
 }
 
+func readyReference(ctx context.Context, t *testing.T, api *client.API) string {
+	t.Helper()
+	id := "retail_catalog"
+	if d, err := api.FetchDataset(ctx, id); err == nil && d.Status == gen.READY {
+		return id
+	}
+	if d := uploadFixture(ctx, t, api, id, filepath.Join("..", "..", "fixtures", "retail_catalog.csv")); d.Status != gen.READY {
+		t.Fatalf("reference dataset %+v, want READY", d)
+	}
+	return id
+}
+
 func indexDescriptions(ctx context.Context, t *testing.T, c *gen.ClientWithResponses, datasetID, programID string) gen.ConnectorRun {
 	t.Helper()
-	cfg := map[string]string{"program": programID, "text_columns": "description", "source_column": "stock_code"}
+	cfg := map[string]string{"program": programID, "text_columns": "catalog_text", "source_column": "stock_code"}
 	enabled, err := c.EnableConnectorWithResponse(ctx, groundedApp, datasetID, gen.ConnectorEnable{Config: cfg})
 	if err != nil || enabled.JSON200 == nil {
 		t.Fatalf("enable the index connector: %v %s", err, enabled.Body)
@@ -83,7 +97,7 @@ func createGroundedProgram(ctx context.Context, t *testing.T, c *gen.ClientWithR
 	}
 }
 
-func TestGroundedEnrichAnswersTheMaskedCheckWithCitations(t *testing.T) {
+func TestGroundedEnrichAnswersTheMaskedCheckFromTheCatalogText(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Minute)
 	defer cancel()
 	c, api := newTokenClient(ctx, t), signInAPI(ctx, t)
@@ -95,7 +109,7 @@ func TestGroundedEnrichAnswersTheMaskedCheckWithCitations(t *testing.T) {
 	}
 	waitForAppStack(ctx, t, cloudformation.NewFromConfig(cfg), aws.ToString(installed.StackName))
 	t.Logf("install %s stack status %s", aws.ToString(installed.StackName), aws.ToString(installed.StackStatus))
-	indexed := indexDescriptions(ctx, t, c, datasetID, programID)
+	indexed := indexDescriptions(ctx, t, c, readyReference(ctx, t, api), programID)
 	if indexed.Status != gen.ConnectorRunStatusIndexed {
 		t.Fatalf("index run %+v", indexed)
 	}
