@@ -159,12 +159,12 @@ export function buildProposerStatements(props: ApiAccessProps): iam.PolicyStatem
     new iam.PolicyStatement({
       actions: ['dynamodb:Query'],
       resources: [props.table.tableArn],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'CHECK#*'] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'CHECK#*', 'NEED#*'] } },
     }),
     new iam.PolicyStatement({
       actions: ['dynamodb:PutItem'],
       resources: [props.table.tableArn],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['CHECK#*'] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['CHECK#*', 'NEED#*'] } },
     }),
     buildKeyStatement(props),
     new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config, props.config.proposerModelId)] }),

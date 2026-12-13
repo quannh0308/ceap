@@ -49,7 +49,7 @@ test('the proposer Lambda is arm64, 256 MB, 120 seconds, with the model id', () 
   });
 });
 
-test('the proposer may invoke one Bedrock model and write only proposed checks', () => {
+test('the proposer may invoke one Bedrock model and write only proposed checks and needs', () => {
   const statements = collectStatements('ceap-test-proposer-eu-west-1');
   const bedrock = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('bedrock:')));
   expect(bedrock).toEqual([expect.objectContaining({ Action: 'bedrock:InvokeModel', Resource: modelArn })]);
@@ -60,7 +60,7 @@ test('the proposer may invoke one Bedrock model and write only proposed checks',
   const actions = statements.flatMap((s) => [s.Action].flat());
   expect(actions).not.toContain('s3:DeleteObject');
   const put = statements.find((s) => [s.Action].flat().includes('dynamodb:PutItem'));
-  expect((put as { Condition?: unknown } | undefined)?.Condition).toEqual({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['CHECK#*'] } });
+  expect((put as { Condition?: unknown } | undefined)?.Condition).toEqual({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['CHECK#*', 'NEED#*'] } });
 });
 
 test('ProposeSchema runs after MarkReady and catches into RecordSchemaFailure', () => {
