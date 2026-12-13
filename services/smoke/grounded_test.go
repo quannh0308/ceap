@@ -101,12 +101,14 @@ func TestGroundedEnrichAnswersTheMaskedCheckFromTheCatalogText(t *testing.T) {
 	defer cancel()
 	c, api := newTokenClient(ctx, t), signInAPI(ctx, t)
 	datasetID, programID := readGroundedDataset(), "smoke-grounded-"+time.Now().UTC().Format("200601021504")
-	installed := installSmokeApp(ctx, t, c, groundedApp)
 	cfg, err := awsconfig.LoadDefaultConfig(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForAppStack(ctx, t, cloudformation.NewFromConfig(cfg), aws.ToString(installed.StackName))
+	cfn := cloudformation.NewFromConfig(cfg)
+	reinstallFresh(ctx, t, c, cfn, groundedApp)
+	installed := installSmokeApp(ctx, t, c, groundedApp)
+	waitForAppStack(ctx, t, cfn, aws.ToString(installed.StackName))
 	t.Logf("install %s stack status %s", aws.ToString(installed.StackName), aws.ToString(installed.StackStatus))
 	indexed := indexDescriptions(ctx, t, c, readyReference(ctx, t, api), programID)
 	if indexed.Status != gen.ConnectorRunStatusIndexed {
@@ -128,6 +130,23 @@ func TestGroundedEnrichAnswersTheMaskedCheckFromTheCatalogText(t *testing.T) {
 		t.Fatalf("enrich %+v", e)
 	}
 	logCitations(t, run)
+}
+
+func reinstallFresh(ctx context.Context, t *testing.T, c *gen.ClientWithResponses, cfn *cloudformation.Client, id string) {
+	t.Helper()
+	removeIfInstalled(t, c, id)
+	stack := "ceap-" + os.Getenv("CEAP_SMOKE_STAGE") + "-app-" + id
+	for ctx.Err() == nil {
+		got, err := c.GetAppWithResponse(ctx, id)
+		if err != nil || got.JSON200 == nil {
+			t.Fatalf("read app %s: %v", id, err)
+		}
+		_, missing := cfn.DescribeStacks(ctx, &cloudformation.DescribeStacksInput{StackName: aws.String(stack)})
+		if got.JSON200.Installed == nil && missing != nil {
+			return
+		}
+		time.Sleep(10 * time.Second)
+	}
 }
 
 func logCitations(t *testing.T, run gen.Run) {

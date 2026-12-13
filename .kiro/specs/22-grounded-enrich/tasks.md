@@ -22,11 +22,11 @@
   - [x] 4.2 Citations on the run page; cost in the preview
   - _Requirements: 4.1_
 
-- [ ] 5. Final checkpoint
+- [x] 5. Final checkpoint
   - [x] 5.1 `make check` green, coverage at or above 80% (Go 95.3%, Python 95.75%)
-  - [ ] 5.2 Deploy; index the UCI descriptions; masked accuracy on dev
-    (deployed and indexed; the masked check scored 0 of 20, because
-    retrieval is not scoped to the subject: see the design's live result)
+  - [x] 5.2 Deploy; index the UCI descriptions; masked accuracy on dev
+    (the catalog text is indexed; grounded masked accuracy 20 of 20 next
+    to Auto-fill's 1.0 at coverage 0.279: see the design's live result)
   - [x] 5.3 Update doc 02 (executors), doc 08 (app list) and doc 01
     open decision on the Enrich source
   - _Requirements: 4.2_

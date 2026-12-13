@@ -130,17 +130,26 @@ actions:
 - **Variant.** The variant is its own template app,
   `catalog-fill-grounded`, because a template's program id is its app id.
 - **Live result on dev (2026-12-13).** The index connector indexed the
-  400 `retail_catalog` entries (10,988 tokens, $0.0002). The masked check
-  on `online_retail` filled 20 of 20 and got 0 right, for $0.00064 of
-  model calls; the estimate then kept Enrich out of the run ($0 for a real
-  run), so no citations reached the run page. A direct call for stock
-  code 20000 returned "Black Vintage Clock" at confidence 0.9, citing the
-  entry for 20091: the nearest vectors are not the subject's own entry,
-  and the citation check accepts a passage about another subject. Next:
-  scope the query to the subject's passages (`sourceId` equal to the
-  subject, plus the exclude filter) and reject citations of another
-  source. Indexing the UCI descriptions alone cannot help, because the
-  masked check hides the only passage per stock code.
+  400 `retail_catalog` entries (10,988 tokens, $0.0002). The first masked
+  check on `online_retail` filled 20 of 20 and got 0 right ($0.00064):
+  retrieval took the nearest vectors of any subject, and the citation
+  check accepted a passage about another subject (stock code 20000 got
+  "Black Vintage Clock", the entry for 20091). The fix scopes the query
+  to the subject's passages (`sourceId` equal to the subject, and the
+  masked check's exclude filter), and a citation of another subject is
+  `ungrounded`. The next check got 13 of 20: the subject's own entry came
+  back each time, but the model copied the whole entry ("Product name:
+  Pink Star Box. Sold in packs of 12, ...") in 7 answers. The prompt now
+  asks for the field value only, without labels or other sentences. The
+  last check got 20 of 20 (accuracy 1.0, coverage 1.0) for $0.00044 of
+  model calls; Auto-fill's masked accuracy on the same run is 1.0 at
+  coverage 0.279. A practice run calls the app only for the masked check,
+  so the run page shows no citations until a live run (estimated $0.0114
+  for the 57 gaps). Indexing the UCI descriptions alone cannot help,
+  because the masked check hides the only passage per stock code.
+- **One-step create.** When an approver creates a new program that uses
+  an installed app, creation enables the app for it, so a program from
+  `catalog-fill-grounded` is created in one call.
 - **Throttling.** Calls reuse the app call retries; there is no rate
   bucket for the method, only the per-run limit and the concurrency of 4.
 

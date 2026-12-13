@@ -85,9 +85,13 @@ how much new infrastructure a reader must learn.
   waiting on one call. That is more states to show and to test.
 - **Tracing costs a little.** X-Ray bills per trace; sampling keeps it in
   cents for a dev stage.
-- **RAG adds a new failure.** A fill can cite a wrong passage. The masked
-  accuracy, the confidence threshold and the holdout are the guard, and
-  every fill keeps its citation for audit.
+- **RAG adds a new failure.** A fill can cite a wrong passage. Retrieval
+  is limited to the subject's own passages, a citation of another subject
+  is rejected, and the masked accuracy, the confidence threshold and the
+  holdout are the guard; every fill keeps its citation for audit. On dev
+  the masked check went from 0 of 20 (unscoped retrieval) to 13 of 20
+  (scoped, but the model copied the whole entry) to 20 of 20 once the
+  prompt asked for the value only, for $0.00044 of model calls.
 - **An agent can be wrong and costly.** It has a daily call and cost
   budget, read tools plus propose tools only, and an evaluation set of
   past incidents with expected findings.
