@@ -29,7 +29,7 @@ for:
   - Teams that already run on AWS and want the data to stay in their own account.
 notFor:
   - Dashboards only. CEAP acts; charts are a side effect.
-  - Real-time streaming. Runs are daily; online scoring is coming.
+  - Real-time streaming. Runs are daily; online scores run in shadow beside them.
   - Teams without an AWS account.
 packs:
   - id: payments

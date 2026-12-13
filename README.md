@@ -24,8 +24,7 @@
 Not for:
 
 - Dashboards only. CEAP acts; charts are a side effect.
-- Real-time streaming. Runs are daily; a program can score one record
-  online, in shadow next to the daily batch score.
+- Real-time streaming. Runs are daily; online scores run in shadow beside them.
 - Teams without an AWS account.
 
 ### Use case packs
