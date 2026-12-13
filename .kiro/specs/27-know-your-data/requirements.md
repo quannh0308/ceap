@@ -183,7 +183,7 @@ Checked on dev (`online_retail_full`, version 1) on 2026-12-12.
 | 1.2 Sentence with the schema, full explanation | Done | `services/internal/llm/bedrock.go`, `dataset/propose.go` | |
 | 1.3 One chart per column | Done | `web/src/pages/DatasetCharts.tsx` | |
 | 1.4 Histogram buckets, rows per day | Done | `jobs/src/ceap_jobs/profile/job.py` | |
-| 1.5 "About this data" story | Done | `GET /datasets/{id}/insights` (`story`) | |
+| 1.5 "About this data" story | Done | `GET /datasets/{id}/insights` (`story`), `services/internal/check/uses.go` | Good for lists only templates whose columns and findings exist in the dataset |
 | 1.6 Apache ECharts with fallbacks | Done | `web/src/ui/Chart.tsx` | |
 | 2.1 Built-in checks after every profile | Done | `jobs/src/ceap_jobs/checks/plan.py`, Glue `ceap-<stage>-checks` | |
 | 2.2 Up to 10 proposed checks, reviewed | Done | `PUT /datasets/{id}/checks/{checkId}`, Checks tab | The model still proposes the two cancellation rules apart; a person edits one into the shared `expected` rule |
@@ -199,7 +199,7 @@ Checked on dev (`online_retail_full`, version 1) on 2026-12-12.
 | 4.3 Disabled default app notes | Done | dataset page | |
 | 4.4 Cost per run, row cap | Done | App Store, `anomalyRowCap` | |
 | 5.1 "Show more" shows the full text | Done | `bugs.md` | |
-| 5.2 Bug sweep, demo and dev | Partly | `web/e2e/demo.sweep.spec.ts` | The sweep runs in demo mode only; on dev only `web/e2e/dev.spec.ts` runs |
+| 5.2 Bug sweep, demo and dev | Done | `web/e2e/demo.sweep.spec.ts`, `web/e2e/dev.sweep.spec.ts`, `make e2e-dev` | The dev sweep signs in as the smoke user; its first run found 3 bugs, listed in `bugs.md` |
 | 5.3 Failing test first, `bugs.md` | Done | `bugs.md` | |
 | 6.1 Coverage 80%, property tests | Done | `make check`: Go 95.6%, Python 95.7%, web 97.2% lines | |
 | 6.2 Findings on `online_retail_full` | Done | dev insights: 4,382 empty descriptions, 243,007 without a customer, 22,950 negative quantities (19,493 cancellations, 3,457 not), 5 negative prices, 7,465 non-product stock codes | |
