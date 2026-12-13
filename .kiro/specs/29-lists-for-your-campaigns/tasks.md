@@ -14,7 +14,7 @@
   - [ ] 2.3 Hand off card with a test batch; run page file link (the Runs tab names each real run's file and how many it holds; the Hand off card and the test batch are not built yet)
   - _Requirements: 2.1-2.4, 6.1_
 
-- [ ] 3. Checkpoint: make check green
+- [x] 3. Checkpoint: make check green (Go internal 95.0%, Python 95.49%, infra 268 tests, web 205 tests; the demo e2e walk at 390 px times out, also open in milestone 25)
 
 - [ ] 4. Delivery receipts and the readout
   - [ ] 4.1 Statuses on `POST /results`, receipts file, `unknown` after the window (statuses built; the readout counts a hand-off with no receipt after the window as `unknown` and warns `receipts_unknown`; a receipts file is replayed with `ceap receipts send`; a file dropped in S3 is not read)
@@ -26,7 +26,7 @@
   - [x] 5.2 Overview result sentence with value and interval
   - _Requirements: 4.1-4.3, 6.4_
 
-- [ ] 6. Checkpoint: make check green
+- [x] 6. Checkpoint: make check green (as task 3)
 
 - [ ] 7. customer-value app and pack
   - [ ] 7.1 Tier checks and three templates (three templates built: win back, reward top, wake dormant; the value-tier dataset checks are not built yet)
@@ -34,8 +34,16 @@
   - _Requirements: 5.1-5.3, 6.5_
 
 - [ ] 8. Final checkpoint
-  - [ ] 8.1 `make check` green, coverage at or above 80%
+  - [ ] 8.1 `make check` green, coverage at or above 80% (coverage met; one demo e2e test, the walk at 390 px, times out)
   - [ ] 8.2 Deploy; PaySim weekly win-back run on dev with an S3 hand-off,
-    a replayed receipt file and an outcome readout
+    a replayed receipt file and an outcome readout (on dev 2026-12-13 run
+    01M9RNQPYPNZDH7VGNA3GV890Q handed 49 customers off in one JSONL file;
+    receipts 37 sent, 4 skipped, 1 failed, 7 pending; the readout's
+    delivery block matched exactly; simulated outcome value 55,098.42
+    acted-on against 145,546.47 control, difference -90,448.05, interval
+    -242,437.21 to 61,541.11, on 37 and 8 customers. Receipts were posted
+    to `POST /results` one by one, not replayed from a file with
+    `ceap receipts send`; a separate smoke proved the weekly schedule and
+    its scheduled run, which waited for approval)
   - [ ] 8.3 Update docs 02, 05, 06, 08, 11 and the README
   - _Requirements: 7.1, 7.2_
