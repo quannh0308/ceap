@@ -8,7 +8,7 @@ var (
 		"asks_per_owner_per_day", "asks_per_person_per_day", "api_spend_usd_per_day",
 		"holds_per_day", "job_reruns_concurrent", "job_reruns_per_day",
 	}
-	SuccessMetrics = []string{"description_present_and_correct", "answered", "loss_vs_holdout", "time_to_fix"}
+	SuccessMetrics = []string{"description_present_and_correct", "answered", "loss_vs_holdout", "time_to_fix", "outcome_query"}
 	ChooseRules    = []string{DefaultChoose}
 	HoldTimeouts   = []string{"keep_held", "release"}
 	HoldErrors     = []string{"allow", "hold"}
@@ -32,6 +32,8 @@ const (
 	DefaultReceiptDays      = 3
 	MaxReceiptDays          = 30
 	ScheduleManual          = "manual"
+	MetricOutcomeQuery      = "outcome_query"
+	MaxOutcomeDays          = 365
 )
 
 func CostOf(a Action) float64 {

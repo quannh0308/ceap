@@ -71,8 +71,18 @@ func checkSchedule(r *report, s Spec) {
 	if s.Approve != "" && !slices.Contains(ApproveModes, s.Approve) {
 		r.addProblem("approve", "must be one of %s", strings.Join(ApproveModes, ", "))
 	}
+	checkOutcome(r, s)
 	if s.Receipts != nil && (s.Receipts.WindowDays < 1 || s.Receipts.WindowDays > MaxReceiptDays) {
 		r.addProblem("receipts.window_days", "must be from 1 to %d", MaxReceiptDays)
+	}
+}
+
+func checkOutcome(r *report, s Spec) {
+	switch {
+	case s.Success == MetricOutcomeQuery && (s.Outcome == nil || strings.TrimSpace(s.Outcome.SQL) == ""):
+		r.addProblem("outcome.sql", "is required when success is %s", MetricOutcomeQuery)
+	case s.Outcome != nil && (s.Outcome.WindowDays < 0 || s.Outcome.WindowDays > MaxOutcomeDays):
+		r.addProblem("outcome.window_days", "must be from 0 to %d", MaxOutcomeDays)
 	}
 }
 

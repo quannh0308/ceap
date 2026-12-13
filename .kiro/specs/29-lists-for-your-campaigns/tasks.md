@@ -22,7 +22,7 @@
   - _Requirements: 3.1-3.3, 6.3_
 
 - [ ] 5. Success from later behaviour
-  - [ ] 5.1 Outcome query in the outcomes job with a window and value
+  - [x] 5.1 Outcome query in the outcomes job with a window and value
   - [ ] 5.2 Overview result sentence with value and interval
   - _Requirements: 4.1-4.3, 6.4_
 

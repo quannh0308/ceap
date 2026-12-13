@@ -13,6 +13,13 @@ eligibility:
 arbitration:
   priority: 30
 holdout: 0.1
-success: answered
+success: outcome_query
+outcome:
+  window_days: 30
+  sql: |
+    SELECT name_orig AS subject,
+      CAST(newbalance_dest AS DOUBLE) > CAST(oldbalance_dest AS DOUBLE) AS succeeded,
+      CAST(amount AS DOUBLE) AS value
+    FROM {{dataset}}
 receipts:
   window_days: 3

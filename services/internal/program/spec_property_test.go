@@ -83,6 +83,9 @@ func drawValidSpec(t *rapid.T) Spec {
 		Holdout:     rapid.Float64Range(0.01, 0.5).Draw(t, "holdout"),
 		Success:     rapid.SampledFrom(SuccessMetrics).Draw(t, "success"),
 	}
+	if s.Success == MetricOutcomeQuery {
+		s.Outcome = &Outcome{SQL: "SELECT subject, true AS succeeded FROM {{dataset}}", WindowDays: rapid.IntRange(0, 90).Draw(t, "window")}
+	}
 	if rapid.Bool().Draw(t, "hasRank") {
 		s.Rank = &Rank{
 			Model: genName.Draw(t, "model"), Label: rapid.SampledFrom([]string{"", "answered"}).Draw(t, "label"),

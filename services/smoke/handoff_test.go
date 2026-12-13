@@ -15,11 +15,17 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/cloudformation"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/aws/aws-sdk-go-v2/service/glue"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
 	"github.com/quannh0308/ceap/services/internal/client"
 	"github.com/quannh0308/ceap/services/internal/client/gen"
 	"github.com/quannh0308/ceap/services/internal/executor/handoff"
+)
+
+const (
+	winBackWindowDays = 30
+	sentReceiptsQuery = `SELECT count(*) FROM "s3tablescatalog/ceap-%s-tables"."ceap"."results" WHERE program = ? AND kind = 'hand_off' AND value = 'sent'`
 )
 
 func createWinBack(ctx context.Context, t *testing.T, api *client.API, datasetID, programID string) {
@@ -116,7 +122,9 @@ func TestWinBackHandsOffOneFileAndTakesReceipts(t *testing.T) {
 	api := signInAPI(ctx, t)
 	stamp := time.Now().UTC().Format("200601021504")
 	programID := "smoke-winback-" + stamp
-	t.Cleanup(func() { deleteProgramItems(context.Background(), t, dynamodb.NewFromConfig(cfg), "ceap-"+stage+"-state", programID) })
+	t.Cleanup(func() {
+		deleteProgramItems(context.Background(), t, dynamodb.NewFromConfig(cfg), "ceap-"+stage+"-state", programID)
+	})
 	createWinBack(ctx, t, api, "smoke_paysim_"+stamp, programID)
 	run := startApprovedLiveRun(ctx, t, api, programID)
 	if run.Status != "succeeded" || run.Counts == nil || run.Counts.Executed == 0 {
@@ -136,9 +144,24 @@ func TestWinBackHandsOffOneFileAndTakesReceipts(t *testing.T) {
 	t.Logf("run %s: counts %+v, handed off %d, receipts %v, unknown %d, file s3://%s/%s",
 		run.RunId, *run.Counts, len(rows), counts,
 		len(rows)-counts["sent"]-counts["skipped"]-counts["failed"], bucket, key)
+	measureWinBack(ctx, t, api, cfg, stage, programID, run.RunDay)
+}
+
+func measureWinBack(ctx context.Context, t *testing.T, api *client.API, cfg aws.Config, stage, programID, day string) {
+	t.Helper()
+	queryFirst(ctx, t, sentReceiptsQuery, programID)
+	runDay, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asOf := runDay.AddDate(0, 0, winBackWindowDays).Format(time.DateOnly)
+	runOutcomeJob(ctx, t, glue.NewFromConfig(cfg), "ceap-"+stage+"-outcomes", programID, asOf)
 	readout, raw, err := api.FetchReadout(ctx, programID, gen.GetProgramReadoutParams{})
 	if err != nil {
 		t.Fatalf("readout: %v", err)
 	}
 	t.Logf("readout status %s: %s", readout.Status, raw)
+	if readout.Arms.Treated.Outcomes == 0 || readout.Arms.Holdout.Outcomes == 0 {
+		t.Fatalf("readout arms = %+v, want both arms measured", readout.Arms)
+	}
 }

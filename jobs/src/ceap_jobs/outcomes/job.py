@@ -22,6 +22,9 @@ FIX_DAYS = 14
 JOB_STATE_KIND = "job_state"
 JOB_SUCCEEDED = "SUCCEEDED"
 ROUTE_KIND = "route"
+HAND_OFF_KIND = "hand_off"
+RECEIPT_SENT = "sent"
+OUTCOME_DAYS = 30
 LIVE_DAYS = 30
 ANSWER_KIND = "ask"
 FILL_KIND = "auto_fill"
@@ -74,6 +77,8 @@ class OutcomeProgram:
     subject: str = ""
     field: str = "description"
     catalog: str = "s3tablescatalog"
+    outcome_sql: str = ""
+    window_days: int = OUTCOME_DAYS
 
     def table(self, name: str) -> str:
         return f"{self.catalog}.{NAMESPACE}.{name}"
@@ -172,6 +177,37 @@ def measure_answered(
     return score_hits(join_live(gaps, actions), hits, ANSWER_DAYS, as_of)
 
 
+def measure_outcome_query(
+    gaps: DataFrame,
+    actions: DataFrame,
+    results: DataFrame,
+    answers: DataFrame,
+    days: int,
+    as_of: date,
+) -> DataFrame:
+    sent = (
+        results.where((sf.col("kind") == HAND_OFF_KIND) & (sf.col("value") == RECEIPT_SENT))
+        .select("gap_id")
+        .distinct()
+        .withColumn("_sent", sf.lit(True))
+    )
+    base = join_live(gaps, actions).join(sent, "gap_id", "left")
+    measured = base.where((sf.col("arm") == "holdout") | sf.col("_sent").isNotNull())
+    found = answers.select(
+        sf.col("subject").cast("string").alias("subject"),
+        sf.col("succeeded").cast("boolean").alias("_succeeded"),
+        pick_optional(answers, "value", "double").alias("amount"),
+    )
+    rows = (
+        measured.withColumn("window_end", sf.date_add("start_day", days))
+        .join(found, "subject", "left")
+        .withColumn("_hit", sf.when(sf.col("_succeeded"), sf.lit(True)))
+        .withColumn("_replayed", sf.lit(False))
+        .withColumn("closed_by", sf.lit(None).cast("string"))
+    )
+    return finish_outcomes(rows, as_of)
+
+
 def measure_description(
     gaps: DataFrame, actions: DataFrame, results: DataFrame, snapshot: DataFrame, as_of: date
 ) -> DataFrame:
@@ -259,6 +295,15 @@ def read_answered(spark: SparkSession, p: OutcomeProgram, as_of: date) -> DataFr
     return measure_answered(gaps, actions, results, as_of)
 
 
+def read_outcome_query(spark: SparkSession, p: OutcomeProgram, as_of: date) -> DataFrame:
+    if not p.outcome_sql.strip():
+        raise OutcomeError("outcome_query_missing", "success outcome_query needs outcome.sql")
+    gaps, actions, results = read_sources(spark, p)
+    table = p.table(f"ds_{check_dataset_id(p.dataset)}")
+    answers = spark.sql(p.outcome_sql.replace("{{dataset}}", table))
+    return measure_outcome_query(gaps, actions, results, answers, p.window_days, as_of)
+
+
 def read_description(spark: SparkSession, p: OutcomeProgram, as_of: date) -> DataFrame:
     gaps, actions, results = read_sources(spark, p)
     snapshot = (
@@ -286,6 +331,7 @@ METRICS: dict[str, Callable[[SparkSession, OutcomeProgram, date], DataFrame]] = 
     "description_present_and_correct": read_description,
     "loss_vs_holdout": read_loss,
     "time_to_fix": read_time_to_fix,
+    "outcome_query": read_outcome_query,
 }
 
 
@@ -324,7 +370,10 @@ def read_program(db: ItemQuerier, table: str, program: str, catalog: str) -> Out
     if not items:
         raise OutcomeError("program_not_found", f"program {program} does not exist")
     spec = yaml.safe_load(items[0]["specYaml"]["S"]) or {}
+    outcome = spec.get("outcome") or {}
     return OutcomeProgram(
+        outcome_sql=str(outcome.get("sql", "")),
+        window_days=int(outcome.get("window_days", OUTCOME_DAYS)),
         program=program,
         success=str(spec.get("success", "")),
         dataset=str(spec.get("dataset", "")),

@@ -34,6 +34,12 @@ type Spec struct {
 	Schedule    string      `yaml:"schedule,omitempty"`
 	Approve     string      `yaml:"approve,omitempty"`
 	Receipts    *Receipts   `yaml:"receipts,omitempty"`
+	Outcome     *Outcome    `yaml:"outcome,omitempty"`
+}
+
+type Outcome struct {
+	SQL        string `yaml:"sql"`
+	WindowDays int    `yaml:"window_days"`
 }
 
 type Receipts struct {

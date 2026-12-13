@@ -83,3 +83,25 @@ func TestReceiptDays(t *testing.T) {
 		t.Fatal("receipt window default or override is wrong")
 	}
 }
+
+func TestCheckOutcome(t *testing.T) {
+	cases := []struct {
+		spec Spec
+		want string
+	}{
+		{Spec{Success: MetricOutcomeQuery, Outcome: &Outcome{SQL: "SELECT 1", WindowDays: 30}}, ""},
+		{Spec{Success: MetricOutcomeQuery}, "outcome.sql"},
+		{Spec{Success: "answered", Outcome: &Outcome{SQL: "x", WindowDays: 400}}, "outcome.window_days"},
+	}
+	for _, c := range cases {
+		var r report
+		checkOutcome(&r, c.spec)
+		got := ""
+		if len(r.problems) > 0 {
+			got = r.problems[0].Path
+		}
+		if got != c.want {
+			t.Errorf("checkOutcome(%+v) = %q, want %q", c.spec, got, c.want)
+		}
+	}
+}
