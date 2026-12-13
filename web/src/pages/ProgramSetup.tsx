@@ -13,6 +13,7 @@ import { Card, ErrorState } from '../ui/Surfaces';
 import { useSnackbar } from '../ui/Snackbar';
 import { ConnectActions } from './ConnectActions';
 import { ProgramApps } from './ProgramApps';
+import { HandOffCard } from './HandOffCard';
 import { ScheduleCard } from './ScheduleCard';
 
 export function applyLimits(form: ProgramForm, holdout: string, budgets: Record<string, string>): ProgramForm {
@@ -85,6 +86,7 @@ export function ProgramSetup({ program }: { program: Program }) {
       <DataSection program={program} />
       <h2 className="section-title">Actions it may take</h2>
       <ConnectActions id={program.id} kinds={kinds} />
+      <HandOffCard program={program} />
       <ProgramApps id={program.id} />
       <ScheduleCard program={program} />
       <LimitsSection program={program} />

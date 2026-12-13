@@ -16,6 +16,7 @@ import { Icon } from '../ui/Icon';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { useSnackbar } from '../ui/Snackbar';
 import { IdText, RelativeTime } from '../ui/Text';
+import { RunHandOffCard } from './HandOffCard';
 
 type Preview = components['schemas']['Preview'];
 type SampleGap = Preview['sample'][number];
@@ -124,6 +125,7 @@ function RunBody({ run, preview }: { run: Run; preview: Preview }) {
         <ul className="chip-row">{kinds.map(([k, v]) => <li key={k}><Chip tone="primary">{label(k)}: {count(v)}</Chip></li>)}</ul>
       </Card>
       <GroundedCard run={run} />
+      <RunHandOffCard run={run} />
       <Card title="Example records">
         <DataTable caption="Example records" columns={SAMPLE_COLUMNS} rows={preview.sample} rowKey={(g) => g.gapId} empty="This run has no example records." />
       </Card>
