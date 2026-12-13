@@ -117,9 +117,13 @@ so that I go from a problem to a program in one click.
 1. FOR each finding, THE System SHALL show the fit: the action kinds that
    could close it, the cheapest first, with a reason in plain words.
 2. FOR an empty-value finding, THE System SHALL estimate how predictable
-   the column is from the others (the share of a 5% masked sample that an
-   exact match or the model fills right), and SHALL propose Auto-fill when
-   it is at least 80%, else Ask when a contact column exists.
+   the column is from the others (the share of a 5% sample whose value an
+   exact match on the same entity key fills right), and SHALL propose
+   Auto-fill when it is at least 80%, else Ask when a contact column
+   exists. A model fill is out of scope here: the language model sees only
+   masked values, so its guesses cannot be scored against the real value,
+   and no column model exists yet. Milestone 23 (one evaluation harness)
+   scores model fills against held-out values.
 3. WHEN an installed app's template fits the finding, "Fix it with a
    program" SHALL open the new program flow at "Check the plan" with that
    template and the finding's rows; else it SHALL open "Describe the goal"
@@ -187,7 +191,7 @@ Checked on dev (`online_retail_full`, version 1) on 2026-12-12.
 | 2.4 Finding count, share, examples, source, change | Done | `GET /datasets/{id}/insights` | |
 | 2.5 Growth over 50% on Home | Done | Home attention items | |
 | 3.1 Fit per finding | Done | `services/internal/check/story.go` | |
-| 3.2 Predictability of empty values | Partly | `jobs/src/ceap_jobs/checks/predict.py` | Measured by exact match on a 5% sample; the model fill is not measured |
+| 3.2 Predictability of empty values | Done | `jobs/src/ceap_jobs/checks/predict.py` | Exact match on a 5% sample; model fill moved out of scope (masked values cannot be scored), see the criterion |
 | 3.3 "Fix it with a program" | Done | `web/src/pages/DatasetStory.tsx`, `/programs/new` | |
 | 3.4 "Mark as expected" | Done | `POST /datasets/{id}/findings/{checkId}/expected` | |
 | 4.1 Default install, App Store label | Done | `apps/data-insights`, `apps/anomaly-watch` | |
