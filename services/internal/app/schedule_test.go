@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/scheduler"
@@ -83,6 +84,41 @@ func TestDeleteConnectorSchedule(t *testing.T) {
 	if err := s.DeleteConnectorSchedule(context.Background(), "ceap-dev-app-x-y"); err == nil {
 		t.Fatal("want an error")
 	}
+}
+
+func TestPutConnectorScheduleStartsAfterOneInterval(t *testing.T) {
+	now := time.Date(2026, 12, 13, 16, 1, 44, 0, time.UTC)
+	cases := []struct {
+		expr string
+		want *time.Time
+	}{
+		{"rate(1 day)", aws.Time(now.Add(24 * time.Hour))},
+		{"rate(2 days)", aws.Time(now.Add(48 * time.Hour))},
+		{"rate(6 hours)", aws.Time(now.Add(6 * time.Hour))},
+		{"rate(30 minutes)", aws.Time(now.Add(30 * time.Minute))},
+		{"cron(0 4 ? * MON *)", nil},
+		{"rate(1 week)", nil},
+		{"rate(x days)", nil},
+	}
+	for _, c := range cases {
+		fake := &fakeSchedules{createErr: &types.ConflictException{}}
+		link := scheduledLink()
+		link.Schedule = c.expr
+		s := Scheduler{API: fake, Now: func() time.Time { return now }}
+		if err := s.PutConnectorSchedule(context.Background(), link); err != nil {
+			t.Fatal(err)
+		}
+		if !equalTime(fake.created.StartDate, c.want) || !equalTime(fake.updated.StartDate, c.want) {
+			t.Fatalf("%s: start %v / %v, want %v", c.expr, fake.created.StartDate, fake.updated.StartDate, c.want)
+		}
+	}
+}
+
+func equalTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
 }
 
 func TestCheckScheduleName(t *testing.T) {

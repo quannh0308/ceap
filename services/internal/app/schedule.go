@@ -8,7 +8,9 @@ import (
 	"net/url"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/scheduler"
@@ -29,6 +31,29 @@ type Scheduler struct {
 	API       ScheduleAPI
 	TargetARN string
 	RoleARN   string
+	Now       func() time.Time
+}
+
+var rateUnits = map[string]time.Duration{
+	"minute": time.Minute, "minutes": time.Minute, "hour": time.Hour, "hours": time.Hour,
+	"day": 24 * time.Hour, "days": 24 * time.Hour,
+}
+
+func (s Scheduler) firstRun(expr string) *time.Time {
+	fields := strings.Fields(strings.TrimSuffix(strings.TrimPrefix(expr, "rate("), ")"))
+	if !strings.HasPrefix(expr, "rate(") || len(fields) != 2 {
+		return nil
+	}
+	n, err := strconv.Atoi(fields[0])
+	unit, ok := rateUnits[fields[1]]
+	if err != nil || !ok || n < 1 {
+		return nil
+	}
+	now := time.Now
+	if s.Now != nil {
+		now = s.Now
+	}
+	return aws.Time(now().Add(time.Duration(n) * unit))
 }
 
 func ConnectorScheduleName(stage, appID, datasetID string) string {
@@ -45,13 +70,14 @@ func (s Scheduler) PutConnectorSchedule(ctx context.Context, link *ConnectorLink
 		RetryPolicy: &types.RetryPolicy{MaximumRetryAttempts: aws.Int32(0)},
 	}
 	window := &types.FlexibleTimeWindow{Mode: types.FlexibleTimeWindowModeOff}
+	start := s.firstRun(link.Schedule)
 	_, err = s.API.CreateSchedule(ctx, &scheduler.CreateScheduleInput{
-		Name: aws.String(link.ScheduleName), ScheduleExpression: aws.String(link.Schedule), FlexibleTimeWindow: window, Target: target,
+		Name: aws.String(link.ScheduleName), ScheduleExpression: aws.String(link.Schedule), FlexibleTimeWindow: window, Target: target, StartDate: start,
 	})
 	var exists *types.ConflictException
 	if errors.As(err, &exists) {
 		_, err = s.API.UpdateSchedule(ctx, &scheduler.UpdateScheduleInput{
-			Name: aws.String(link.ScheduleName), ScheduleExpression: aws.String(link.Schedule), FlexibleTimeWindow: window, Target: target,
+			Name: aws.String(link.ScheduleName), ScheduleExpression: aws.String(link.Schedule), FlexibleTimeWindow: window, Target: target, StartDate: start,
 		})
 	}
 	if err != nil {
