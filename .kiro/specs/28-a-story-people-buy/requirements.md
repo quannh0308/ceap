@@ -2,7 +2,8 @@
 
 ## Introduction
 
-CEAP works, but it is described the way an engineer sees it: "a gap-to-action
+CEAP works, but it is described the way an engineer sees it (the target story is in
+`docs/11-why-ceap.md`): "a gap-to-action
 platform", "YAML programs", "holdout". A head of data at a bank reads the
 README or the sign-in page and does not learn what CEAP would do for them on
 Monday. After this milestone, the README, the GitHub description and the
@@ -79,9 +80,10 @@ want to see my own problems named, so that I see CEAP is for me.
    what CEAP will not do (for example: "CEAP does not score credit or
    decide loans").
 3. A new pack, "Know your best and most at-risk customers", SHALL be
-   specified as a template for a later milestone: value tiers and
-   at-risk customers from transactions, with Ask and Route actions. This
-   milestone ships only its listing as "coming soon", not the model.
+   listed as "coming soon" until milestone 29 (`lists-for-your-campaigns`)
+   builds it: value tiers from transactions, a weekly hand-off of the
+   chosen customers to the customer's campaign tool, delivery receipts,
+   and spend measured against a control group.
 
 ### Requirement 4: A bank walkthrough on real-shaped data
 

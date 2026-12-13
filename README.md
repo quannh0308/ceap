@@ -153,6 +153,8 @@ See the [implementation plan](docs/04-implementation-plan.md).
 
 ## Docs
 
+- [Why CEAP](docs/11-why-ceap.md): what CEAP does for a bank, a shop or a
+  marketplace, in plain words.
 - [Vision](docs/01-vision.md): the problem, the solution, the alternatives
   and the trade-offs.
 - [High-level design](docs/02-hld.md): architecture, program spec, data

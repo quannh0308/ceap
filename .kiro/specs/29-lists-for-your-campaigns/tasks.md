@@ -1,0 +1,41 @@
+# Implementation Plan: Lists for your campaigns
+
+## Tasks
+
+- [ ] 1. Programs on a schedule
+  - [ ] 1.1 `schedule` and `approve` in the spec schema and validation
+  - [ ] 1.2 One Scheduler schedule per program, created and removed with it
+  - [ ] 1.3 Schedule card on the Setup tab with the next run time
+  - _Requirements: 1.1-1.4, 6.2_
+
+- [ ] 2. Hand-off action
+  - [ ] 2.1 `hand_off` kind, executor, S3 and webhook destinations
+  - [ ] 2.2 Control group never handed off; idempotent per run (properties)
+  - [ ] 2.3 Hand off card with a test batch; run page file link
+  - _Requirements: 2.1-2.4, 6.1_
+
+- [ ] 3. Checkpoint: make check green
+
+- [ ] 4. Delivery receipts and the readout
+  - [ ] 4.1 Statuses on `POST /results`, receipts file, `unknown` after the window
+  - [ ] 4.2 Runs tab counts; readout on sent actions
+  - _Requirements: 3.1-3.3, 6.3_
+
+- [ ] 5. Success from later behaviour
+  - [ ] 5.1 Outcome query in the outcomes job with a window and value
+  - [ ] 5.2 Overview result sentence with value and interval
+  - _Requirements: 4.1-4.3, 6.4_
+
+- [ ] 6. Checkpoint: make check green
+
+- [ ] 7. customer-value app and pack
+  - [ ] 7.1 Tier checks and three templates
+  - [ ] 7.2 Tier chart and "needs" lines; new program flow templates
+  - _Requirements: 5.1-5.3, 6.5_
+
+- [ ] 8. Final checkpoint
+  - [ ] 8.1 `make check` green, coverage at or above 80%
+  - [ ] 8.2 Deploy; PaySim weekly win-back run on dev with an S3 hand-off,
+    a replayed receipt file and an outcome readout
+  - [ ] 8.3 Update docs 02, 05, 06, 08, 11 and the README
+  - _Requirements: 7.1, 7.2_

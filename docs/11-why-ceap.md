@@ -1,0 +1,114 @@
+# Why CEAP
+
+**For:** heads of data, data product owners and their teams.
+**Status:** written 2026-12-13. Items marked *(coming)* are specified in
+milestones 28-29 and not built yet; everything else runs today.
+
+## The promise
+
+**CEAP finds what is wrong or missing in your customer data, decides the
+cheapest action that fixes it, and proves the result against a control
+group. In your own AWS account.**
+
+Understand your data. Act on what is wrong. Prove it worked.
+
+## The problem
+
+You already have the data: customers, orders, payments, logs. What you do
+not have is a steady way to turn it into action.
+
+- **Problems stay in dashboards.** A report shows 4,382 products without a
+  description or 243,007 orders without a customer. Nobody owns the fix.
+- **Every team builds its own fix.** One team writes a script, another
+  emails people, a third opens tickets. Nobody decides which action fits
+  which problem, or how often a customer may be contacted.
+- **Nobody can prove it worked.** A campaign "went well". Compared to what?
+
+## What CEAP does
+
+### 1. Understand your data
+
+Point CEAP at a table. Minutes later it tells you, in plain words, what one
+row is, what the data is good for and what it needs: "4,382 product lines
+have no description; CEAP can fill about 86% of them from other rows." Every
+number comes from a check on your data, not from a guess. Charts show every
+column; a learned scan flags the rows that look unlike the rest.
+
+### 2. Act on what is wrong
+
+For every finding CEAP proposes the cheapest action that fits, and turns it
+into a program in one click. A program says which records count as a gap,
+which actions may close them, how many per day, and how often one customer
+may be contacted.
+
+| Action | What CEAP does | Example |
+|---|---|---|
+| Auto-fill | fills a value from your own data when it is confident | a product description from another row with the same code |
+| Ask | asks the one person who knows | a buyer for a rating, a catalog owner for a description |
+| Hold | holds a risky record until someone confirms it | a payment a fraud model flags |
+| Fix | reruns the job that broke the data | a daily load that missed a partition |
+| Route | sends the problem to its owner | an issue in the owner's tracker |
+| Hand off *(coming)* | delivers a list to the system that acts on it | this week's customers to reward, to your email platform |
+
+**CEAP decides; your systems deliver.** CEAP does not replace your email
+platform, your CRM or your fraud system. It decides who, why and how many,
+within budgets and with an approver for every real run, and hands the list
+to the tool you already use.
+
+### 3. Prove it worked
+
+Every program leaves a small control group alone on purpose. CEAP then
+compares the records it acted on with the ones it did not, using your own
+later data, not the delivery tool's report.
+
+- **Measured on real runs:** 1,016 of 1,036 product descriptions filled
+  right, against 0 of 147 in the control group (UCI Online Retail II,
+  1,067,371 rows). Asked customers answered 56 points more often than the
+  control group (Olist orders, replayed).
+- When a model ranks who to act on first, it replaces the simple rule only
+  after it beats the rule on the same budget.
+
+## Three teams, one loop
+
+**A retail bank.** Hold payments a fraud model flags and confirm them with
+the account holder, measured against a control group. *(coming)* Every
+Monday, the customers worth rewarding and the ones about to leave, handed to
+the bank's campaign tool, with the extra spend proven against customers who
+got nothing.
+
+**An online shop.** Fill missing product descriptions from your own data,
+ask the catalog owner only for the rest, and keep the catalog complete as new
+products arrive.
+
+**A marketplace.** Ask buyers for a review after delivery, at most once a
+day per person, and see which reminders actually bring reviews.
+
+The loop keeps going: every new version of the data is checked again, every
+program runs on its schedule, models retrain when they can do better, and the
+App Store adds new kinds of checks, actions and connectors without changing
+CEAP's core.
+
+## Safe by design
+
+- **Runs in your own AWS account.** Your data never leaves it.
+  ([install guide](07-install-on-aws.md))
+- **Personal data is masked** before any language model sees a sample.
+  ([high-level design](02-hld.md))
+- **A person approves every first real run**, and only approvers can install
+  apps or accept checks. ([App Store](08-app-store.md))
+- **Budgets cap every action**: contacts per person per day, spend per run.
+- **Everything is audited**: installs, approvals, accepted checks.
+- **A control group is always kept**, so no result is unproven.
+
+## What CEAP is not
+
+- Not a BI tool: it acts, and dashboards are a side effect.
+- Not a campaign or email platform: it decides and hands off.
+- Not a credit or lending decision engine.
+- Not real-time today: runs are daily; online scoring is
+  [planned](09-reliability-and-ai.md).
+
+## Try it
+
+- Explore the GUI with demo data, no AWS needed: `make web-demo`.
+- Install it in your own account: [install guide](07-install-on-aws.md).
