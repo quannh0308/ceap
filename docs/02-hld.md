@@ -174,8 +174,11 @@ ceap/
 
 ## 9. Reliability, AI actions and scale
 
-- **Reliability (milestones 19-21):** one idempotency key per action call,
-  rate limits per channel, long app calls through SQS with a dead-letter
+- **Reliability (milestones 19-21):** one idempotency key per action call
+  (`Idempotency-Key: ceap:<actionId>:<n>`, kept 24 hours in each app's keys
+  table `ceap-<stage>-app-<id>-keys`; built in milestone 19), rate limits
+  per channel as a token bucket in the state table (`RATE#<stage>`; a full
+  bucket delays the action, never fails it; built in milestone 19), long app calls through SQS with a dead-letter
   queue, X-Ray traces across services, contract tests for apps and an
   install saga. Details in doc 09.
 - **AI actions (milestones 22-25):** grounded Enrich with S3 Vectors and a

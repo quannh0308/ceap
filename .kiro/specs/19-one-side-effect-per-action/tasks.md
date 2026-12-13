@@ -24,7 +24,7 @@
   - _Requirements: 3.1-3.3_
 
 - [ ] 5. Final checkpoint
-  - [ ] 5.1 `make check` green, coverage at or above 80%
+  - [x] 5.1 `make check` green, coverage at or above 80%
   - [ ] 5.2 Deploy, then the dev smoke with a fake Slack endpoint
-  - [ ] 5.3 Self-review against `code-standards.md`
+  - [x] 5.3 Self-review against `code-standards.md`
   - _Requirements: 4.2_

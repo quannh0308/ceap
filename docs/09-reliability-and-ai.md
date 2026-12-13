@@ -1,7 +1,10 @@
 # CEAP: reliability, AI actions and model serving
 
-**Status:** draft for review, 2026-12-11. Read doc 02, high-level design,
-and doc 08, App Store, first.
+**Status:** draft for review, 2026-12-11. Milestone 19 is built
+(2026-12-13): every app call carries an idempotency key, the first-party
+apps keep keys in their own keys table, and `slack-ask` has a rate limit of
+1 message per second. Milestones 20-25 are specified. Read doc 02,
+high-level design, and doc 08, App Store, first.
 
 **Summary:** Seven milestones (19-25) after the GUI redesign. Milestones
 19-21 make the distributed parts safe: one side effect per action, long
@@ -16,7 +19,8 @@ about 22-30 focused days, with Gate C after milestone 23.
 
 - **Retries can repeat side effects.** The executor stores one result per
   action, but an app that times out and is retried can post the same Slack
-  message twice. Only `github-route` is idempotent today, through a label.
+  message twice. Before milestone 19, only `github-route` was idempotent,
+  through a label.
 - **Long work runs on the API path.** A connector run must finish inside
   the API Lambda's 29 seconds, so only small files work.
 - **One request crosses many services** (API, executor, app Lambda,

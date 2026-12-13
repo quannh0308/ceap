@@ -86,6 +86,7 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | Connector lock (milestone 16) | `CONNECTOR#<datasetId>` | `LOCK` |
 | App enable (milestone 17) | `PROGRAM#<id>` | `APP#<appId>` |
 | Audit entry (milestone 17) | `AUDIT#<stage>` | `AT#<time>#<id>` |
+| Rate bucket (milestone 19) | `RATE#<stage>` | `<appId>#<channel>` |
 | Finding (milestone 27) | `FINDING#<datasetId>#<version, 6 digits>` | `<kind>:<column>` |
 
 Rules: version numbers are zero-padded to 6 digits (`VERSION#000001`), so

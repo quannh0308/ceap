@@ -87,6 +87,7 @@ whose run day falls in the readout window (the latest 100 runs).
 | Key seen, in progress | 409 `in_progress`, executor retries with backoff |
 | Bucket empty | action delayed, counted as over the rate limit |
 | Keys table unavailable | 503, executor retries; the app never acts without a key record |
+| Result cannot be stored after acting | the reply still goes back; the key stays `in_progress` until it is stale |
 
 ## Testing Strategy
 
