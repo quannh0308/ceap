@@ -29,7 +29,7 @@
 - [ ] 6. Checkpoint: make check green
 
 - [ ] 7. customer-value app and pack
-  - [ ] 7.1 Tier checks and three templates
+  - [ ] 7.1 Tier checks and three templates (three templates built: win back, reward top, wake dormant; the value-tier dataset checks are not built yet)
   - [ ] 7.2 Tier chart and "needs" lines; new program flow templates
   - _Requirements: 5.1-5.3, 6.5_
 

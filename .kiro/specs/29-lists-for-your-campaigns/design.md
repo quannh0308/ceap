@@ -163,8 +163,10 @@ What was built on 2026-12-13 differs from the design above in these ways.
   same way `POST /programs/{id}/runs` does, so the first run of a version
   still waits for an approver. There is no program delete route, and
   `approve: every_run` is parsed but not enforced yet.
-- **customer-value.** One template, named `customer-value` (Win back
-  at-risk customers), not three. The PaySim fixture has one transaction per
+- **customer-value.** Three templates: `customer-value` (Win back
+  at-risk customers), `customer-value-reward` (top 5% by amount) and
+  `customer-value-dormant` (no payment in the last 7 days of the data,
+  since PaySim covers 31 days, not 60). The PaySim fixture has one transaction per
   customer, so the tier is a rule on balance ("moved the whole balance out"),
   not spend over 90 days, and the outcome query is simulated.
 - **GUI.** The App Store pack lists `customer-value`. The Hand off,
