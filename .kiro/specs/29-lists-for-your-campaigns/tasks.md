@@ -28,9 +28,9 @@
 
 - [x] 6. Checkpoint: make check green (as task 3)
 
-- [ ] 7. customer-value app and pack
-  - [ ] 7.1 Tier checks and three templates (three templates built and run on dev 2026-12-13 on 5,000 PaySim rows: reward top found 251, wake dormant 3,863, win back 57; the value-tier dataset checks are not built yet)
-  - [ ] 7.2 Tier chart and "needs" lines; new program flow templates
+- [x] 7. customer-value app and pack
+  - [x] 7.1 Tier checks and three templates (three templates built and run on dev 2026-12-13 on 5,000 PaySim rows: reward top found 251, wake dormant 3,863, win back 57; the checks job stores one `value_tier:<amount>` item on a dataset with a person key, a time column and an amount; on dev the 5,000-row PaySim set has 255 top, 3,558 dormant, 1,187 new, 0 at risk and 0 growing, because each PaySim customer pays once)
+  - [x] 7.2 Tier chart and "needs" lines; new program flow templates (the needs say "255 top customers by amount: reward them with ...", not "had no offer in 90 days", because CEAP does not yet join past hand-offs into the tiers; the new program flow shows the three templates only on a dataset with tiers, first, with their counts; the Hand off card in Connect actions is task 2.3)
   - _Requirements: 5.1-5.3, 6.5_
 
 - [ ] 8. Final checkpoint
