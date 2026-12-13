@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/program"
 )
@@ -51,52 +50,54 @@ func PlanPromotion(champion *Version, candidate Version, decision string) []Vers
 
 var ErrTrainingInProgress = errors.New("training_in_progress")
 
+type Target struct {
+	Program string `json:"program"`
+	Dataset string `json:"dataset"`
+}
+
 type WorkflowStarter interface {
-	StartTraining(ctx context.Context, name, program string) (string, error)
+	StartTraining(ctx context.Context, name string, target Target) (string, error)
 }
 
 type ProgramLister interface {
 	ListPrograms(ctx context.Context) ([]program.Version, error)
 }
 
-func StartTraining(ctx context.Context, r Registry, programs ProgramLister, w WorkflowStarter, name string) (string, error) {
-	owner, err := findOwner(ctx, r, programs, name)
+func StartTraining(ctx context.Context, programs ProgramLister, w WorkflowStarter, name string) (string, error) {
+	target, err := FindTrainingTarget(ctx, programs, name)
 	if err != nil {
 		return "", err
 	}
-	id, err := w.StartTraining(ctx, name, owner)
+	id, err := w.StartTraining(ctx, name, target)
 	if err != nil {
 		return "", fmt.Errorf("start training %s: %w", name, err)
 	}
 	return id, nil
 }
 
-func findOwner(ctx context.Context, r Registry, programs ProgramLister, name string) (string, error) {
-	versions, err := r.ListVersions(ctx, name, 1)
-	if err != nil {
-		return "", err
-	}
-	if len(versions) > 0 {
-		return versions[0].Program, nil
-	}
-	return FindRankingProgram(ctx, programs, name)
-}
-
-func FindRankingProgram(ctx context.Context, programs ProgramLister, name string) (string, error) {
+func FindTrainingTarget(ctx context.Context, programs ProgramLister, name string) (Target, error) {
 	all, err := programs.ListPrograms(ctx)
 	if err != nil {
-		return "", fmt.Errorf("find program of model %s: %w", name, err)
+		return Target{}, fmt.Errorf("find program of model %s: %w", name, err)
 	}
-	var owners []string
+	var best *program.Version
+	var target Target
 	for i := range all {
 		b, _ := program.ParseBundle([]byte(all[i].SpecYAML), []byte(all[i].GapsSQL))
-		if b.Spec.Rank != nil && b.Spec.Rank.Model == name {
-			owners = append(owners, all[i].ID)
+		if b.Spec.Rank == nil || b.Spec.Rank.Model != name || !newer(&all[i], best) {
+			continue
 		}
+		best, target = &all[i], Target{Program: all[i].ID, Dataset: b.Spec.Dataset}
 	}
-	if len(owners) == 0 {
-		return "", fmt.Errorf("model %s: %w", name, ErrModelNotFound)
+	if best == nil {
+		return Target{}, fmt.Errorf("model %s: %w", name, ErrModelNotFound)
 	}
-	slices.Sort(owners)
-	return owners[0], nil
+	return target, nil
+}
+
+func newer(v, best *program.Version) bool {
+	if best == nil || v.CreatedAt.After(best.CreatedAt) {
+		return true
+	}
+	return v.CreatedAt.Equal(best.CreatedAt) && v.ID < best.ID
 }

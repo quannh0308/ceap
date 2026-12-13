@@ -43,6 +43,13 @@ test('a training can run as of a given day, and defaults to the day it starts', 
   expect(definition).toContain('\\"--run_day\\":\\"{% $day %}\\"');
 });
 
+test('a training reads the program and dataset it is started for, and the template fills the rest', () => {
+  const definition = readDefinition();
+  expect(definition).toContain("$exists($states.input.dataset) ? {'dataset': $states.input.dataset}");
+  expect(definition).toContain("$exists($states.input.program) ? {'program': $states.input.program}");
+  expect(definition).toContain("'features/' & ($exists($states.input.program) ? $states.input.program");
+});
+
 test('the SageMaker role reads features and writes models only in the artifacts bucket', () => {
   const roles = template.findResources('AWS::IAM::Role', { Properties: { AssumeRolePolicyDocument: { Statement: [Match.objectLike({ Principal: { Service: 'sagemaker.amazonaws.com' } })] } } });
   expect(Object.keys(roles)).toHaveLength(1);

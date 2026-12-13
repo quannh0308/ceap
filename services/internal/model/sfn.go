@@ -26,7 +26,7 @@ func NewStepFunctionsTrainer(client StepFunctionsAPI, machine string) *StepFunct
 	return &StepFunctionsTrainer{client: client, machine: machine}
 }
 
-func (s *StepFunctionsTrainer) StartTraining(ctx context.Context, name, program string) (string, error) {
+func (s *StepFunctionsTrainer) StartTraining(ctx context.Context, name string, target Target) (string, error) {
 	running, err := s.client.ListExecutions(ctx, &sfn.ListExecutionsInput{
 		StateMachineArn: aws.String(s.machine), StatusFilter: types.ExecutionStatusRunning,
 	})
@@ -38,7 +38,7 @@ func (s *StepFunctionsTrainer) StartTraining(ctx context.Context, name, program 
 			return "", ErrTrainingInProgress
 		}
 	}
-	body, err := json.Marshal(map[string]string{"model": name, "program": program})
+	body, err := json.Marshal(map[string]string{"model": name, "program": target.Program, "dataset": target.Dataset})
 	if err != nil {
 		return "", fmt.Errorf("encode training %s: %w", name, err)
 	}

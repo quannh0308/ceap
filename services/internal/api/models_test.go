@@ -30,11 +30,11 @@ func (f fakeRegistry) ListVersions(_ context.Context, name string, _ int) ([]mod
 
 type fakeTrainer struct{ busy bool }
 
-func (f fakeTrainer) StartTraining(_ context.Context, name, owner string) (string, error) {
+func (f fakeTrainer) StartTraining(_ context.Context, name string, target model.Target) (string, error) {
 	if f.busy {
 		return "", model.ErrTrainingInProgress
 	}
-	return "exec-" + name + "-" + owner, nil
+	return "exec-" + name + "-" + target.Program + "-" + target.Dataset, nil
 }
 
 func serveModel(t *testing.T, method, path string, busy bool) (status int, body map[string]any) {
@@ -43,8 +43,10 @@ func serveModel(t *testing.T, method, path string, busy bool) (status int, body 
 		{Version: 2, Program: "review-request", Status: model.StatusRejected, Metrics: model.Metrics{K: 20, Lift: 0.004}},
 		{Version: 1, Program: "review-request", Status: model.StatusChampion, Metrics: model.Metrics{K: 20, Lift: 0.15}},
 	}}
-	ranked := program.Version{ID: "fraud-check", SpecYAML: "program: fraud-check\nrank:\n  model: fraud-score\n"}
-	catalog := &fakeCatalog{programs: []program.Version{ranked}}
+	catalog := &fakeCatalog{programs: []program.Version{
+		{ID: "fraud-check", SpecYAML: "program: fraud-check\ndataset: paysim\nrank:\n  model: fraud-score\n"},
+		{ID: "review-request", SpecYAML: "program: review-request\ndataset: olist\nrank:\n  model: response-propensity\n"},
+	}}
 	deps := Deps{Models: ModelDeps{Registry: reg, Trainer: fakeTrainer{busy: busy}}, Catalog: catalog}
 	rec := httptest.NewRecorder()
 	NewHandler(config.Config{}, deps).ServeHTTP(rec, httptest.NewRequest(method, path, http.NoBody))
@@ -63,8 +65,8 @@ func TestModelRoutes(t *testing.T) {
 	}{
 		{"get", http.MethodGet, "/models/response-propensity", false, http.StatusOK, "program", "review-request"},
 		{"get unknown", http.MethodGet, "/models/ghost", false, http.StatusNotFound, "code", "model_not_found"},
-		{"train", http.MethodPost, "/models/response-propensity/train", false, http.StatusAccepted, "executionId", "exec-response-propensity-review-request"},
-		{"train first time", http.MethodPost, "/models/fraud-score/train", false, http.StatusAccepted, "executionId", "exec-fraud-score-fraud-check"},
+		{"train", http.MethodPost, "/models/response-propensity/train", false, http.StatusAccepted, "executionId", "exec-response-propensity-review-request-olist"},
+		{"train first time", http.MethodPost, "/models/fraud-score/train", false, http.StatusAccepted, "executionId", "exec-fraud-score-fraud-check-paysim"},
 		{"train unknown", http.MethodPost, "/models/ghost/train", false, http.StatusNotFound, "code", "model_not_found"},
 		{"train busy", http.MethodPost, "/models/response-propensity/train", true, http.StatusConflict, "code", "training_in_progress"},
 	}

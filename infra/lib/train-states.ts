@@ -22,6 +22,8 @@ interface TrainStateProps extends MlStackProps {
 
 const TRAIN_DAY_EXPR = '($exists($states.input.run_day) ? $states.input.run_day : $substring($states.context.Execution.StartTime, 0, 10))';
 const TRAIN_DAY = `{% ${TRAIN_DAY_EXPR} %}`;
+const TARGET_EXPR = "$merge([$exists($states.input.program) ? {'program': $states.input.program} : {}, $exists($states.input.dataset) ? {'dataset': $states.input.dataset} : {}])";
+const programExpr = (template: string) => `$exists($states.input.program) ? $states.input.program : ${template}.program`;
 const MODEL_PK = "{'S': 'MODEL#' & $model}";
 const s3Uri = (bucket: s3.IBucket, key: string) => `{% 's3://${bucket.bucketName}/' & ${key} %}`;
 
@@ -31,12 +33,13 @@ export function xgboostImage(region: string): string {
 
 export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.IChainable {
   const programs = Object.fromEntries(props.programs.map((p) => [p.model, p]));
+  const template = `$lookup(${JSON.stringify(programs)}, $states.input.model)`;
   const read = sfn.Pass.jsonata(scope, 'ReadModel', {
     assign: {
       model: '{% $states.input.model %}',
-      spec: `{% $lookup(${JSON.stringify(programs)}, $states.input.model) %}`,
+      spec: `{% $exists(${template}) ? $merge([${template}, ${TARGET_EXPR}]) : undefined %}`,
       day: TRAIN_DAY,
-      prefix: "{% 'features/' & $lookup(" + JSON.stringify(programs) + ", $states.input.model).program & '/' & " + TRAIN_DAY_EXPR + ' %}',
+      prefix: `{% 'features/' & (${programExpr(template)}) & '/' & ${TRAIN_DAY_EXPR} %}`,
     },
   });
   const champion = readChampion(scope, props);

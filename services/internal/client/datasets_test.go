@@ -48,6 +48,13 @@ func TestRegisterDataset(t *testing.T) {
 	}
 }
 
+func TestAPIErrorTextNamesEachProblem(t *testing.T) {
+	err := &APIError{Status: 400, Body: &gen.Error{Code: "invalid_program", Message: "1 problem", Details: []any{"app data-fix is not installed"}}}
+	if got := err.Error(); !strings.Contains(got, "app data-fix is not installed") {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestAPIErrorsCarryTheBody(t *testing.T) {
 	body := gen.Error{Code: "conflict", Message: "busy", Details: []any{}}
 	tests := []struct {

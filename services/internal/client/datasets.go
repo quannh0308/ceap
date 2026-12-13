@@ -30,7 +30,10 @@ func (e *APIError) Error() string {
 	if e.Body == nil {
 		return fmt.Sprintf("%s %d", ErrUnexpectedStatus, e.Status)
 	}
-	return fmt.Sprintf("%d %s: %s", e.Status, e.Body.Code, e.Body.Message)
+	if len(e.Body.Details) == 0 {
+		return fmt.Sprintf("%d %s: %s", e.Status, e.Body.Code, e.Body.Message)
+	}
+	return fmt.Sprintf("%d %s: %s %v", e.Status, e.Body.Code, e.Body.Message, e.Body.Details)
 }
 
 func (e *APIError) Unwrap() error { return ErrUnexpectedStatus }
