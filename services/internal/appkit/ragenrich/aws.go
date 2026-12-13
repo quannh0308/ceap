@@ -111,13 +111,13 @@ func (s S3Vectors) DeletePassages(ctx context.Context, index string, keys []stri
 	return nil
 }
 
-func (s S3Vectors) QueryPassages(ctx context.Context, index string, vector []float32, topK int, exclude *Exclude) ([]Passage, error) {
+func (s S3Vectors) QueryPassages(ctx context.Context, index string, vector []float32, topK int, scope Scope) ([]Passage, error) {
 	in := &s3vectors.QueryVectorsInput{
 		VectorBucketName: aws.String(s.Bucket), IndexName: aws.String(index), TopK: aws.Int32(int32(topK)),
 		QueryVector: &vectypes.VectorDataMemberFloat32{Value: vector}, ReturnMetadata: true, ReturnDistance: true,
 	}
-	if exclude != nil {
-		in.Filter = document.NewLazyDocument(BuildExcludeFilter(*exclude))
+	if filter := BuildQueryFilter(scope); filter != nil {
+		in.Filter = document.NewLazyDocument(filter)
 	}
 	out, err := s.Client.QueryVectors(ctx, in)
 	var missing *vectypes.NotFoundException
@@ -138,7 +138,24 @@ func (s S3Vectors) QueryPassages(ctx context.Context, index string, vector []flo
 	return passages, nil
 }
 
-func BuildExcludeFilter(e Exclude) map[string]any {
+func BuildQueryFilter(s Scope) map[string]any {
+	var parts []any
+	if s.SourceID != "" {
+		parts = append(parts, map[string]any{"sourceId": map[string]any{"$eq": s.SourceID}})
+	}
+	if s.Exclude != nil {
+		parts = append(parts, buildExcludeFilter(*s.Exclude))
+	}
+	switch len(parts) {
+	case 0:
+		return nil
+	case 1:
+		return parts[0].(map[string]any)
+	}
+	return map[string]any{"$and": parts}
+}
+
+func buildExcludeFilter(e Exclude) map[string]any {
 	return map[string]any{"$or": []any{
 		map[string]any{"datasetId": map[string]any{"$ne": e.DatasetID}},
 		map[string]any{"sourceId": map[string]any{"$ne": e.SourceID}},

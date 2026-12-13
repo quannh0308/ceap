@@ -57,7 +57,7 @@ func buildVector(text string) []float32 {
 type memVectors struct {
 	mu      sync.Mutex
 	indexes map[string]map[string]Passage
-	queried []*Exclude
+	queried []Scope
 	err     error
 }
 
@@ -93,16 +93,16 @@ func (m *memVectors) DeletePassages(_ context.Context, index string, keys []stri
 	return nil
 }
 
-func (m *memVectors) QueryPassages(_ context.Context, index string, vector []float32, topK int, exclude *Exclude) ([]Passage, error) {
+func (m *memVectors) QueryPassages(_ context.Context, index string, vector []float32, topK int, scope Scope) ([]Passage, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
 		return nil, m.err
 	}
-	m.queried = append(m.queried, exclude)
+	m.queried = append(m.queried, scope)
 	var out []Passage
 	for _, p := range m.indexes[index] {
-		if exclude != nil && p.DatasetID == exclude.DatasetID && p.SourceID == exclude.SourceID {
+		if !scope.Keeps(p) {
 			continue
 		}
 		p.Score = cosine(vector, p.Vector)

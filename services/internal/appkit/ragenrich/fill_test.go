@@ -47,7 +47,7 @@ func TestAGroundedFillCarriesItsCitationsTokensAndCost(t *testing.T) {
 	if len(got.Citations) != 1 || got.Citations[0].SourceID != "85123A" || got.Citations[0].DatasetID != "retail_catalog" {
 		t.Fatalf("citations %+v", got.Citations)
 	}
-	if got.Retrieved != 3 || got.TokensIn != 1000 || got.TokensOut != 40 || got.CostUSD <= 0 {
+	if got.Retrieved != 1 || got.TokensIn != 1000 || got.TokensOut != 40 || got.CostUSD <= 0 {
 		t.Fatalf("usage %+v", got)
 	}
 	if !strings.Contains(w.model.prompts[0], `"id":"p1"`) || !strings.Contains(w.embed.texts[len(w.embed.texts)-1], "description of 85123A\nprice: 2.55") {
@@ -61,9 +61,9 @@ func TestEveryFailedAnswerIsANoFillWithItsReason(t *testing.T) {
 		"broken json":    "{\"value\": ",
 		"null value":     `{"value": null, "citations": [], "confidence": 0}`,
 		"no citation":    `{"value": "X", "citations": [], "confidence": 0.9}`,
-		"made-up id":     `{"value": "X", "citations": ["p9"], "confidence": 0.9}`,
+		"made-up id":     `{"value": "X", "citations": ["p2"], "confidence": 0.9}`,
 		"not an id":      `{"value": "X", "citations": ["source-1"], "confidence": 0.9}`,
-		"low confidence": `{"value": "X", "citations": ["p2"], "confidence": 0.5}`,
+		"low confidence": `{"value": "X", "citations": ["p1"], "confidence": 0.5}`,
 	}
 	want := map[string]string{
 		"not json": NoFillBadReply, "broken json": NoFillBadReply, "null value": NoFillNoAnswer, "no citation": NoFillUngrounded,
@@ -90,18 +90,48 @@ func TestNoPassagesMeansNoModelCall(t *testing.T) {
 	}
 }
 
-func TestTheExcludedSourceIsPassedToRetrieval(t *testing.T) {
+func TestRetrievalIsScopedToTheSubjectAndKeepsTheExclude(t *testing.T) {
 	w := newWorld()
 	seedCatalog(t, w)
 	w.model.reply = `{"value": null}`
 	req := fillRequest()
-	req.Exclude, req.TopK = &Exclude{DatasetID: "retail_catalog", SourceID: "85123A"}, 50
+	req.Exclude, req.TopK = &Exclude{DatasetID: "online_retail", SourceID: "85123A"}, 50
 	_, _ = Act(context.Background(), w.deps(), buildRequest(KindEnrich, req))
-	if len(w.vectors.queried) != 1 || *w.vectors.queried[0] != *req.Exclude || strings.Contains(w.model.prompts[0], "85123A: white") {
-		t.Fatalf("queried %v prompt %s", w.vectors.queried, w.model.prompts[0])
+	want := Scope{SourceID: "85123A", Exclude: req.Exclude}
+	if len(w.vectors.queried) != 1 || w.vectors.queried[0].SourceID != want.SourceID || *w.vectors.queried[0].Exclude != *want.Exclude {
+		t.Fatalf("queried %+v", w.vectors.queried)
+	}
+	if !strings.Contains(w.model.prompts[0], "85123A: white") || strings.Contains(w.model.prompts[0], "22142") {
+		t.Fatalf("prompt %s", w.model.prompts[0])
 	}
 	if pickTopK(50, 3) != MaxTopK || pickTopK(0, 3) != 3 || pickTopK(0, 0) != DefaultTopK {
 		t.Fatal("top k")
+	}
+}
+
+func TestTheMaskedSubjectsOwnPassageIsNeverRetrieved(t *testing.T) {
+	w := newWorld()
+	seedCatalog(t, w)
+	req := fillRequest()
+	req.Exclude = &Exclude{DatasetID: "retail_catalog", SourceID: "85123A"}
+	reply, err := Act(context.Background(), w.deps(), buildRequest(KindEnrich, req))
+	got := readResult[FillResult](t, reply)
+	if err != nil || got.NoFill != NoFillNoPassages || len(w.model.prompts) != 0 {
+		t.Fatalf("fill %+v err %v", got, err)
+	}
+}
+
+func TestACitationOfAnotherSubjectIsUngrounded(t *testing.T) {
+	passages := []Passage{{Key: "a", SourceID: "20000", Text: "red lantern"}, {Key: "b", SourceID: "20091", Text: "black clock"}}
+	var res FillResult
+	JudgeAnswer(`{"value":"Black Vintage Clock","citations":["p2"],"confidence":0.9}`, "20000", passages, 0.8, &res)
+	if res.Value != nil || res.NoFill != NoFillUngrounded {
+		t.Fatalf("fill %+v", res)
+	}
+	res = FillResult{}
+	JudgeAnswer(`{"value":"Red Lantern","citations":["p1"],"confidence":0.9}`, "20000", passages, 0.8, &res)
+	if res.Value == nil || *res.Value != "Red Lantern" {
+		t.Fatalf("fill %+v", res)
 	}
 }
 
@@ -142,10 +172,11 @@ func TestEveryCitationIsARetrievedPassage(t *testing.T) {
 		confidence := rapid.Float64Range(-1, 2).Draw(t, "confidence")
 		text := fmt.Sprintf(`{"value":"v","citations":[%s],"confidence":%g}`, quoteAll(ids), confidence)
 		var res FillResult
-		JudgeAnswer(text, passages, 0.8, &res)
+		subject := fmt.Sprint(rapid.IntRange(0, n).Draw(t, "subject"))
+		JudgeAnswer(text, subject, passages, 0.8, &res)
 		for _, c := range res.Citations {
-			if !slices.ContainsFunc(passages, func(p Passage) bool { return p.SourceID == c.SourceID }) {
-				t.Fatalf("citation %+v is not retrieved", c)
+			if !slices.ContainsFunc(passages, func(p Passage) bool { return p.SourceID == c.SourceID }) || c.SourceID != subject {
+				t.Fatalf("citation %+v is not a retrieved passage of %s", c, subject)
 			}
 		}
 		if res.Value != nil && (len(res.Citations) == 0 || res.Confidence < 0.8) {

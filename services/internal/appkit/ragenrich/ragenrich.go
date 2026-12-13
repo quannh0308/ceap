@@ -91,11 +91,24 @@ type Exclude struct {
 	SourceID  string `json:"sourceId"`
 }
 
+// Scope limits retrieval to one subject's passages, minus the masked check's excluded source.
+type Scope struct {
+	SourceID string
+	Exclude  *Exclude
+}
+
+func (s Scope) Keeps(p Passage) bool {
+	if s.SourceID != "" && p.SourceID != s.SourceID {
+		return false
+	}
+	return s.Exclude == nil || p.DatasetID != s.Exclude.DatasetID || p.SourceID != s.Exclude.SourceID
+}
+
 type VectorStore interface {
 	EnsureIndex(ctx context.Context, index string) error
 	PutPassages(ctx context.Context, index string, passages []Passage) error
 	DeletePassages(ctx context.Context, index string, keys []string) error
-	QueryPassages(ctx context.Context, index string, vector []float32, topK int, exclude *Exclude) ([]Passage, error)
+	QueryPassages(ctx context.Context, index string, vector []float32, topK int, scope Scope) ([]Passage, error)
 	DeleteIndexes(ctx context.Context, prefix string) (int, error)
 }
 

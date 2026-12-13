@@ -160,7 +160,7 @@ func TestQueryPassagesReadsMetadataAndScores(t *testing.T) {
 	meta := document.NewLazyDocument(map[string]any{"sourceId": "85123A", "datasetId": "cat", "datasetVersion": 3, "offset": 4, "text": "white heart"})
 	f := &fakeVectorsAPI{reply: []vectypes.QueryOutputVector{{Key: aws.String("85123A#0"), Distance: aws.Float32(0.25), Metadata: meta}}}
 	s := S3Vectors{Client: f, Bucket: "b"}
-	got, err := s.QueryPassages(context.Background(), "ceap-dev-x", []float32{1}, 5, &Exclude{DatasetID: "cat", SourceID: "85123A"})
+	got, err := s.QueryPassages(context.Background(), "ceap-dev-x", []float32{1}, 5, Scope{SourceID: "85123A", Exclude: &Exclude{DatasetID: "cat", SourceID: "85123A"}})
 	if err != nil || len(got) != 1 {
 		t.Fatalf("got %+v err %v", got, err)
 	}
@@ -172,20 +172,44 @@ func TestQueryPassagesReadsMetadataAndScores(t *testing.T) {
 		t.Fatalf("query %+v", f.query)
 	}
 	f.queryErr = &vectypes.NotFoundException{}
-	if got, err := s.QueryPassages(context.Background(), "ceap-dev-x", []float32{1}, 5, nil); err != nil || got != nil {
+	if got, err := s.QueryPassages(context.Background(), "ceap-dev-x", []float32{1}, 5, Scope{}); err != nil || got != nil {
 		t.Fatalf("missing index %v %v", got, err)
 	}
 	f.queryErr = errBoom
-	if _, err := s.QueryPassages(context.Background(), "ceap-dev-x", []float32{1}, 5, nil); !errors.Is(err, errBoom) {
+	if _, err := s.QueryPassages(context.Background(), "ceap-dev-x", []float32{1}, 5, Scope{}); !errors.Is(err, errBoom) {
 		t.Fatalf("query err %v", err)
 	}
 }
 
-func TestTheExcludeFilterKeepsOtherSourcesAndOtherDatasets(t *testing.T) {
-	f := BuildExcludeFilter(Exclude{DatasetID: "d", SourceID: "s"})
-	raw, _ := json.Marshal(f)
-	if string(raw) != `{"$or":[{"datasetId":{"$ne":"d"}},{"sourceId":{"$ne":"s"}}]}` {
-		t.Fatalf("filter %s", raw)
+func TestTheQueryFilterScopesToTheSubjectAndKeepsTheExclude(t *testing.T) {
+	cases := []struct {
+		scope Scope
+		want  string
+	}{
+		{Scope{}, `null`},
+		{Scope{Exclude: &Exclude{DatasetID: "d", SourceID: "s"}}, `{"$or":[{"datasetId":{"$ne":"d"}},{"sourceId":{"$ne":"s"}}]}`},
+		{Scope{SourceID: "s"}, `{"sourceId":{"$eq":"s"}}`},
+		{Scope{SourceID: "s", Exclude: &Exclude{DatasetID: "d", SourceID: "s"}}, `{"$and":[{"sourceId":{"$eq":"s"}},{"$or":[{"datasetId":{"$ne":"d"}},{"sourceId":{"$ne":"s"}}]}]}`},
+	}
+	for _, c := range cases {
+		raw, _ := json.Marshal(BuildQueryFilter(c.scope))
+		if string(raw) != c.want {
+			t.Errorf("filter %+v = %s, want %s", c.scope, raw, c.want)
+		}
+	}
+	f := &fakeVectorsAPI{}
+	if _, err := (S3Vectors{Client: f, Bucket: "b"}).QueryPassages(context.Background(), "ceap-dev-x", []float32{1}, 5, Scope{}); err != nil || f.query.Filter != nil {
+		t.Fatalf("unscoped query %+v err %v", f.query, err)
+	}
+}
+
+func TestScopeKeepsOnlyTheSubjectsPassagesOutsideTheExclude(t *testing.T) {
+	s := Scope{SourceID: "a", Exclude: &Exclude{DatasetID: "d", SourceID: "a"}}
+	if !s.Keeps(Passage{SourceID: "a", DatasetID: "cat"}) || s.Keeps(Passage{SourceID: "a", DatasetID: "d"}) || s.Keeps(Passage{SourceID: "b", DatasetID: "cat"}) {
+		t.Fatal("scope")
+	}
+	if !(Scope{}).Keeps(Passage{SourceID: "z"}) {
+		t.Fatal("empty scope")
 	}
 }
 

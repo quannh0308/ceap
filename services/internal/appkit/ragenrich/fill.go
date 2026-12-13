@@ -82,7 +82,7 @@ func FillGap(ctx context.Context, deps Deps, req app.ChannelRequest) (app.Channe
 	if err != nil {
 		return app.ChannelReply{}, fmt.Errorf("embed the record of %s: %w", in.Subject, err)
 	}
-	passages, err := deps.Vectors.QueryPassages(ctx, in.Index, query.Vector, pickTopK(in.TopK, deps.TopK), in.Exclude)
+	passages, err := deps.Vectors.QueryPassages(ctx, in.Index, query.Vector, pickTopK(in.TopK, deps.TopK), Scope{SourceID: in.Subject, Exclude: in.Exclude})
 	if err != nil {
 		return app.ChannelReply{}, fmt.Errorf("retrieve passages for %s: %w", in.Subject, err)
 	}
@@ -137,7 +137,7 @@ func askModel(ctx context.Context, deps Deps, in FillRequest, passages []Passage
 	if out.Usage != nil {
 		res.TokensIn, res.TokensOut = int(aws.ToInt32(out.Usage.InputTokens)), int(aws.ToInt32(out.Usage.OutputTokens))
 	}
-	JudgeAnswer(readText(out), passages, in.MinConfidence, res)
+	JudgeAnswer(readText(out), in.Subject, passages, in.MinConfidence, res)
 	return nil
 }
 
@@ -173,7 +173,7 @@ func readText(out *bedrockruntime.ConverseOutput) string {
 	return b.String()
 }
 
-func JudgeAnswer(text string, passages []Passage, minConfidence float64, res *FillResult) {
+func JudgeAnswer(text, subject string, passages []Passage, minConfidence float64, res *FillResult) {
 	ans, ok := parseAnswer(text)
 	switch {
 	case !ok:
@@ -183,7 +183,7 @@ func JudgeAnswer(text string, passages []Passage, minConfidence float64, res *Fi
 		res.NoFill = NoFillNoAnswer
 		return
 	}
-	cited, grounded := citePassages(ans.Citations, passages)
+	cited, grounded := citePassages(ans.Citations, subject, passages)
 	if !grounded {
 		res.NoFill = NoFillUngrounded
 		return
@@ -210,7 +210,7 @@ func parseAnswer(text string) (modelAnswer, bool) {
 	return ans, true
 }
 
-func citePassages(ids []string, passages []Passage) ([]Citation, bool) {
+func citePassages(ids []string, subject string, passages []Passage) ([]Citation, bool) {
 	if len(ids) == 0 {
 		return nil, false
 	}
@@ -221,6 +221,9 @@ func citePassages(ids []string, passages []Passage) ([]Citation, bool) {
 			return nil, false
 		}
 		p := passages[n-1]
+		if p.SourceID != subject {
+			return nil, false
+		}
 		out = append(out, Citation{SourceID: p.SourceID, DatasetID: p.DatasetID, Offset: p.Offset, Text: cutText(p.Text, maxCitedText)})
 	}
 	return out, true
