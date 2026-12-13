@@ -223,6 +223,7 @@ func (e CheckReviewKind) Valid() bool {
 // Defines values for ConnectorRunStatus.
 const (
 	ConnectorRunStatusFailed   ConnectorRunStatus = "failed"
+	ConnectorRunStatusIndexed  ConnectorRunStatus = "indexed"
 	ConnectorRunStatusQueued   ConnectorRunStatus = "queued"
 	ConnectorRunStatusRunning  ConnectorRunStatus = "running"
 	ConnectorRunStatusUploaded ConnectorRunStatus = "uploaded"
@@ -232,6 +233,8 @@ const (
 func (e ConnectorRunStatus) Valid() bool {
 	switch e {
 	case ConnectorRunStatusFailed:
+		return true
+	case ConnectorRunStatusIndexed:
 		return true
 	case ConnectorRunStatusQueued:
 		return true

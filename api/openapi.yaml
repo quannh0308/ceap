@@ -1323,7 +1323,7 @@ components:
         version:
           type: integer
           description: The dataset version the run created; 0 when it could not create one
-        status: { type: string, enum: [queued, running, uploaded, failed] }
+        status: { type: string, enum: [queued, running, uploaded, indexed, failed] }
         reason: { type: string }
         at: { type: string, format: date-time }
         startedAt: { type: string, format: date-time }

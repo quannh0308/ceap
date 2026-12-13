@@ -786,7 +786,7 @@ export interface components {
             /** @description The dataset version the run created; 0 when it could not create one */
             version: number;
             /** @enum {string} */
-            status: "queued" | "running" | "uploaded" | "failed";
+            status: "queued" | "running" | "uploaded" | "indexed" | "failed";
             reason: string;
             /** Format: date-time */
             at: string;
