@@ -8,6 +8,7 @@ import { charts } from '../test/echarts';
 import { API, renderApp, server, useMockServer } from '../test/render';
 import { describeSource, exampleValue, HIDDEN, listColumns } from './DatasetColumns';
 import { groupUsers } from './DataPage';
+import { pickRefresh } from './DatasetPage';
 import { nameFromFile } from './UploadPage';
 
 useMockServer();
@@ -88,6 +89,20 @@ test('the overview shows sample values, the full explanation and connector state
   expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument();
   expect(screen.getByText(/Updated by CSV URL connector on a schedule. Last update failed./)).toBeInTheDocument();
   expect(screen.queryByText(/[A-Z]{4,}/, { selector: '.chip' })).not.toBeInTheDocument();
+});
+
+test('a queued or running connector update shows and the page keeps refreshing', async () => {
+  const run = { runId: 'r', appId: 'csv-url-connector', datasetId: 'online_retail', version: 0, reason: '', at: 'c' };
+  const connector = { appId: 'csv-url-connector', datasetId: 'online_retail', name: 'daily', schedule: 'rate(1 day)', scheduleName: 's', config: {}, enabledBy: 'a', enabledAt: 'b', lastRun: { ...run, status: 'running' as const } };
+  state.datasets.online_retail.connectors = [connector];
+  renderApp('/data/online_retail');
+  expect(await screen.findByText(/An update is running now. This page refreshes until it ends./)).toBeInTheDocument();
+  expect(pickRefresh(state.datasets.online_retail)).toBe(5000);
+  connector.lastRun = { ...run, status: 'queued' } as never;
+  expect(pickRefresh(state.datasets.online_retail)).toBe(5000);
+  connector.lastRun = { ...run, status: 'uploaded' } as never;
+  expect(pickRefresh(state.datasets.online_retail)).toBe(false);
+  expect(pickRefresh(undefined)).toBe(false);
 });
 
 test('the overview says what the data is and charts every column', async () => {

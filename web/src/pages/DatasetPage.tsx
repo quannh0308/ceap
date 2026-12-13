@@ -60,8 +60,8 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
       {dataset.status === 'FAILED' && <Banner tone="error" icon="error">Loading failed: {dataset.reason ?? 'no reason given'}</Banner>}
       {dataset.status !== 'READY' && dataset.status !== 'FAILED' && <Banner tone="info" icon="schedule">CEAP is still reading this file: {label(dataset.status).toLowerCase()}.</Banner>}
       {dataset.connectors?.map((c) => (
-        <Banner key={c.appId} tone={c.lastRun?.status === 'failed' ? 'error' : 'info'} icon="link">
-          Updated by {readableName(c.appId)} on a schedule. {c.lastRun ? `Last update ${label(c.lastRun.status).toLowerCase()}.` : 'No update yet.'}
+        <Banner key={c.appId} tone={c.lastRun?.status === 'failed' ? 'error' : 'info'} icon={isMoving(c.lastRun?.status) ? 'schedule' : 'link'}>
+          Updated by {readableName(c.appId)} on a schedule. {describeRun(c.lastRun?.status)}
         </Banner>
       ))}
       {dataset.status === 'READY' && <DatasetStory id={dataset.id} enabled />}
@@ -75,6 +75,25 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
       <Explanation dataset={dataset} />
     </>
   );
+}
+
+const MOVING_RUNS = new Set(['queued', 'running']);
+const MOVING_DATASETS = new Set(['PENDING_UPLOAD', 'INGESTING', 'PROFILING']);
+
+function isMoving(status?: string): boolean {
+  return status !== undefined && MOVING_RUNS.has(status);
+}
+
+function describeRun(status?: string): string {
+  if (status === 'queued') return 'An update is waiting to start.';
+  if (status === 'running') return 'An update is running now. This page refreshes until it ends.';
+  return status ? `Last update ${label(status).toLowerCase()}.` : 'No update yet.';
+}
+
+export function pickRefresh(dataset?: Dataset): number | false {
+  if (!dataset) return false;
+  const moving = MOVING_DATASETS.has(dataset.status) || (dataset.connectors ?? []).some((c) => isMoving(c.lastRun?.status));
+  return moving ? 5000 : false;
 }
 
 function useProfile(id: string, ready: boolean) {
@@ -115,7 +134,11 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
 export function DatasetPage() {
   const { id = '' } = useParams();
   const api = useApi();
-  const dataset = useQuery({ queryKey: ['dataset', id], queryFn: async () => readData(await api.GET('/datasets/{id}', { params: { path: { id } } })) });
+  const dataset = useQuery({
+    queryKey: ['dataset', id],
+    queryFn: async () => readData(await api.GET('/datasets/{id}', { params: { path: { id } } })),
+    refetchInterval: (query) => pickRefresh(query.state.data),
+  });
   if (dataset.isPending) return <div className="page"><Skeleton /></div>;
   if (dataset.isError) return <div className="page"><ErrorState error={dataset.error} onRetry={() => void dataset.refetch()} /></div>;
   return <DatasetView dataset={dataset.data} />;
