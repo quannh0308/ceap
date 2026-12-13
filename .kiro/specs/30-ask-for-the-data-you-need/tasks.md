@@ -25,7 +25,7 @@
   - _Requirements: 3.1-3.5, 4.1, 4.2_
 
 - [ ] 6. Final checkpoint
-  - [ ] 6.1 `make check` green, coverage at or above 80%
+  - [x] 6.1 `make check` green, coverage at or above 80% (Python 95.5%; demo e2e 18 of 18 after the chip wrap fix)
   - [x] 6.2 Deploy; the dev check on `online_retail_full` (see design.md, Dev check)
   - [x] 6.3 Update docs (02, 04, 06, 09 and the README, as the owner asked; 05, 08 and 11 not changed)
   - _Requirements: 5.1, 5.2_
