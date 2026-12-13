@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -61,6 +62,10 @@ type Webhook interface {
 	PostWebhook(ctx context.Context, url string, secret, body []byte) (int, error)
 }
 
+type RecordSink interface {
+	PutActionRecords(ctx context.Context, records []chooser.ActionRecord) error
+}
+
 type Publisher interface {
 	Publish(ctx context.Context, detailType string, detail any) error
 }
@@ -70,6 +75,7 @@ type Deps struct {
 	Files   FileStore
 	Webhook Webhook
 	Events  Publisher
+	Records RecordSink
 	Sign    func(runID, actionID string, expires time.Time) string
 	Sleep   func(ctx context.Context, d time.Duration) error
 	Now     func() time.Time
@@ -190,7 +196,21 @@ func postBatch(ctx context.Context, deps Deps, cfg Config, body []byte) error {
 	}
 }
 
+func buildRecord(a *store.Action) chooser.ActionRecord {
+	id, at, arm := a.ActionID, chooser.FormatTimestamp(a.ExecutedAt), string(chooser.ArmTreated)
+	rec := chooser.ActionRecord{
+		RunID: a.RunID, Program: a.ProgramID, GapID: a.GapID, Subject: a.Subject, Kind: Kind, Status: a.Status,
+		ActionID: &id, ChosenAt: at, ExecutedAt: &at, PSuccess: &a.PSuccess, Cost: &a.Cost, EV: &a.EV, Arm: &arm,
+	}
+	if a.Reason != "" {
+		reason := a.Reason
+		rec.Note = &reason
+	}
+	return rec
+}
+
 func settleActions(ctx context.Context, deps Deps, actions []store.Action, status, reason string, now time.Time, sum Summary) (Summary, error) {
+	var records []chooser.ActionRecord
 	for i := range actions {
 		next := actions[i]
 		next.Status, next.Reason, next.ExecutedAt = status, reason, now
@@ -201,6 +221,7 @@ func settleActions(ctx context.Context, deps Deps, actions []store.Action, statu
 		if !moved {
 			continue
 		}
+		records = append(records, buildRecord(&next))
 		if status == store.StatusExecuted {
 			sum.Executed++
 		} else {
@@ -210,6 +231,12 @@ func settleActions(ctx context.Context, deps Deps, actions []store.Action, statu
 		if err := deps.Events.Publish(ctx, EventActionExecuted, detail); err != nil {
 			return Summary{}, fmt.Errorf("emit hand-off %s: %w", next.ActionID, err)
 		}
+	}
+	if len(records) == 0 {
+		return sum, nil
+	}
+	if err := deps.Records.PutActionRecords(ctx, records); err != nil {
+		return Summary{}, fmt.Errorf("record hand-offs: %w", err)
 	}
 	return sum, nil
 }

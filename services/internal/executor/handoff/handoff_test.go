@@ -10,6 +10,7 @@ import (
 
 	"pgregory.net/rapid"
 
+	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -65,6 +66,13 @@ func (f *fakeHook) PostWebhook(_ context.Context, _ string, _, _ []byte) (int, e
 	return c, nil
 }
 
+type memRecords struct{ records []chooser.ActionRecord }
+
+func (m *memRecords) PutActionRecords(_ context.Context, r []chooser.ActionRecord) error {
+	m.records = append(m.records, r...)
+	return nil
+}
+
 type nopEvents struct{}
 
 func (nopEvents) Publish(context.Context, string, any) error { return nil }
@@ -73,7 +81,7 @@ var now = time.Date(2026, 12, 14, 6, 0, 0, 0, time.UTC)
 
 func buildDeps(a *fakeActions, f *fakeFiles, h *fakeHook) Deps {
 	return Deps{
-		Actions: a, Files: f, Webhook: h, Events: nopEvents{},
+		Actions: a, Files: f, Webhook: h, Events: nopEvents{}, Records: &memRecords{},
 		Sign:  func(_, actionID string, _ time.Time) string { return "tok-" + actionID },
 		Sleep: func(context.Context, time.Duration) error { return nil }, Now: func() time.Time { return now },
 	}
@@ -92,12 +100,17 @@ func TestExecuteHandOffWritesOneFileOfTreatedRows(t *testing.T) {
 	files := &fakeFiles{}
 	run := store.Run{RunID: "r1", ProgramID: "win-back"}
 	cfg := Config{To: ToS3, Format: FormatJSONL, Suggested: "win_back_offer", ReceiptDays: 3}
-	sum, err := ExecuteHandOff(context.Background(), buildDeps(acts, files, &fakeHook{}), run, cfg)
+	deps := buildDeps(acts, files, &fakeHook{})
+	sum, err := ExecuteHandOff(context.Background(), deps, run, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if sum.Executed != 1 || sum.Key != "handoff/win-back/r1.jsonl" {
 		t.Fatalf("summary = %+v", sum)
+	}
+	recs := deps.Records.(*memRecords).records
+	if len(recs) != 1 || *recs[0].Arm != "treated" || recs[0].Status != store.StatusExecuted || recs[0].Kind != Kind {
+		t.Fatalf("records = %+v", recs)
 	}
 	var row Row
 	if err := json.Unmarshal(files.files[sum.Key], &row); err != nil {

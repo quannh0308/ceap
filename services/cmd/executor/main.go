@@ -119,8 +119,9 @@ func buildAppDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, lin
 	}
 }
 
-func buildHandOffDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, key []byte) handoff.Deps {
+func buildHandOffDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, key []byte, writer *autofill.Writer) handoff.Deps {
 	return handoff.Deps{
+		Records: writer,
 		Actions: store.NewActions(db, cfg.TableName),
 		Files:   handoff.S3Files{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
 		Webhook: &hold.HTTPWebhook{Client: &http.Client{Timeout: ask.WebhookTimeout}, Now: time.Now},
@@ -177,7 +178,7 @@ func main() {
 		ask: askDeps, hold: holdDeps,
 		fix:     buildFixDeps(awsCfg, cfg, db),
 		route:   buildRouteDeps(awsCfg, cfg, db),
-		handoff: buildHandOffDeps(awsCfg, cfg, db, readAnswerKey(ctx, awsCfg, cfg)),
+		handoff: buildHandOffDeps(awsCfg, cfg, db, readAnswerKey(ctx, awsCfg, cfg), writer),
 		apps:    buildAppDeps(awsCfg, cfg, db, askDeps.Links),
 		catalog: loadCatalog(),
 		secrets: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
