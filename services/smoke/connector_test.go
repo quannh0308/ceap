@@ -32,8 +32,12 @@ func readCSVURL() string {
 }
 
 func enableSmokeConnector(ctx context.Context, t *testing.T, c *gen.ClientWithResponses, url string) {
+	enableConnectorFor(ctx, t, c, connectorDataset, url)
+}
+
+func enableConnectorFor(ctx context.Context, t *testing.T, c *gen.ClientWithResponses, datasetID, url string) {
 	t.Helper()
-	resp, err := c.EnableConnectorWithResponse(ctx, connectorApp, connectorDataset, gen.ConnectorEnable{Config: map[string]string{"url": url}})
+	resp, err := c.EnableConnectorWithResponse(ctx, connectorApp, datasetID, gen.ConnectorEnable{Config: map[string]string{"url": url}})
 	if err != nil || resp.JSON200 == nil {
 		t.Fatalf("enable connector: %v %s", err, resp.Body)
 	}
@@ -41,7 +45,12 @@ func enableSmokeConnector(ctx context.Context, t *testing.T, c *gen.ClientWithRe
 
 func runSmokeConnector(ctx context.Context, t *testing.T, c *gen.ClientWithResponses) gen.ConnectorRun {
 	t.Helper()
-	resp, err := c.RunConnectorWithResponse(ctx, connectorApp, connectorDataset)
+	return runConnectorFor(ctx, t, c, connectorDataset)
+}
+
+func runConnectorFor(ctx context.Context, t *testing.T, c *gen.ClientWithResponses, datasetID string) gen.ConnectorRun {
+	t.Helper()
+	resp, err := c.RunConnectorWithResponse(ctx, connectorApp, datasetID)
 	if err != nil || resp.JSON202 == nil || resp.JSON202.Status != gen.ConnectorRunStatusQueued {
 		t.Fatalf("run connector: %v %s", err, resp.Body)
 	}

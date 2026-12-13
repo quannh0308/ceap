@@ -17,6 +17,8 @@ import (
 	"github.com/quannh0308/ceap/services/internal/client/gen"
 )
 
+const fullDataset = "online_retail_queue"
+
 func TestCSVURLConnectorPullsTheFullFileThroughTheQueue(t *testing.T) {
 	url, rows := os.Getenv("CEAP_SMOKE_FULL_CSV_URL"), os.Getenv("CEAP_SMOKE_FULL_ROWS")
 	if url == "" || rows == "" {
@@ -35,15 +37,15 @@ func TestCSVURLConnectorPullsTheFullFileThroughTheQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForAppStack(ctx, t, cloudformation.NewFromConfig(cfg), aws.ToString(installed.StackName))
-	enableSmokeConnector(ctx, t, c, url)
-	t.Cleanup(func() { _, _ = c.DisableConnectorWithResponse(context.Background(), connectorApp, connectorDataset) })
+	enableConnectorFor(ctx, t, c, fullDataset, url)
+	t.Cleanup(func() { _, _ = c.DisableConnectorWithResponse(context.Background(), connectorApp, fullDataset) })
 	start := time.Now()
-	run := runSmokeConnector(ctx, t, c)
+	run := runConnectorFor(ctx, t, c, fullDataset)
 	t.Logf("connector run %s %s version %d after %s", run.RunId, run.Status, run.Version, time.Since(start).Round(time.Second))
 	if run.Status != gen.ConnectorRunStatusUploaded {
 		t.Fatalf("run %+v", run)
 	}
-	fetch := func(ctx context.Context) (gen.Dataset, error) { return api.FetchDataset(ctx, connectorDataset) }
+	fetch := func(ctx context.Context) (gen.Dataset, error) { return api.FetchDataset(ctx, fullDataset) }
 	d, err := client.WaitForDataset(ctx, fetch, wallClock{}, 30*time.Minute)
 	t.Logf("dataset %s version %d %s with %d rows after %s", d.Id, d.Version, d.Status, d.RowCount, time.Since(start).Round(time.Second))
 	if err != nil || d.Status != gen.READY || d.Version != run.Version || d.RowCount != want {
