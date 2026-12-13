@@ -25,6 +25,7 @@ import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { Scorer } from './scorer';
 import { FixResources } from './fix-resources';
+import { OpsDashboard } from './ops-dashboard';
 import { WorkQueue, buildQueueSendStatement } from './work-queue';
 import { StageConfig } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
@@ -159,9 +160,14 @@ export class ControlStack extends Stack {
     this.scorer = this.createScorer(props);
     this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
     new FixResources(this, 'Fix', { config, executor: this.executor });
-    if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config);
+    if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config, this.run.stateMachine.stateMachineArn);
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, removalPolicy });
+    new OpsDashboard(this, 'Ops', {
+      config, api: this.api, queue: this.work.queue, deadLetters: this.work.deadLetters,
+      functions: { api: handler, mcp: this.mcp, proposer: this.proposer, arbiter: this.arbiter, executor: this.executor, scorer: this.scorer.fn, worker: this.work.worker },
+      appCallLogs: [`/aws/lambda/${this.executor.functionName}`],
+    });
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
     new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
     new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });
@@ -203,6 +209,7 @@ export class ControlStack extends Stack {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
       architecture: lambda.Architecture.ARM_64,
+      tracing: lambda.Tracing.ACTIVE,
       handler: 'bootstrap',
       code: props.apiCode,
       memorySize: 256,
@@ -262,6 +269,7 @@ export class ControlStack extends Stack {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
       architecture: lambda.Architecture.ARM_64,
+      tracing: lambda.Tracing.ACTIVE,
       handler: 'bootstrap',
       code: props.mcpCode,
       memorySize: 512,
@@ -329,6 +337,7 @@ export class ControlStack extends Stack {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
       architecture: lambda.Architecture.ARM_64,
+      tracing: lambda.Tracing.ACTIVE,
       handler: 'bootstrap',
       code: props.proposerCode,
       memorySize: 256,
@@ -354,6 +363,7 @@ export class ControlStack extends Stack {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
       architecture: lambda.Architecture.ARM_64,
+      tracing: lambda.Tracing.ACTIVE,
       handler: 'bootstrap',
       code: props.arbiterCode,
       memorySize: 512,
@@ -388,6 +398,7 @@ export class ControlStack extends Stack {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
       architecture: lambda.Architecture.ARM_64,
+      tracing: lambda.Tracing.ACTIVE,
       handler: 'bootstrap',
       code: props.executorCode,
       memorySize: 512,

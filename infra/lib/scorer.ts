@@ -43,6 +43,7 @@ export class Scorer extends Construct {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
       architecture: lambda.Architecture.ARM_64,
+      tracing: lambda.Tracing.ACTIVE,
       handler: 'bootstrap',
       code: props.code,
       memorySize: 512,

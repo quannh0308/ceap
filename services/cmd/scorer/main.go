@@ -30,6 +30,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/model"
+	"github.com/quannh0308/ceap/services/internal/obs"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -87,6 +88,7 @@ func buildChecker(awsCfg aws.Config, cfg config.Config) *Checker {
 }
 
 func main() {
+	obs.Install(os.Stdout)
 	ctx := context.Background()
 	cfg, err := config.LoadScorerConfig(os.Getenv)
 	if err != nil {

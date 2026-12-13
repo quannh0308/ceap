@@ -47,7 +47,7 @@ test('no app role can read another app\'s secrets', () => {
 test('an app role has no access to the state table, the lake or the bus', () => {
   const actions = listStatements(buildAppStack(new App(), 'slack-ask', [])).flatMap((s) => [s.Action].flat());
   expect(actions.filter((a) => /^(s3|s3tables|glue|athena|events|firehose|kms):/.test(a))).toEqual([]);
-  expect(actions.sort()).toEqual(['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'logs:CreateLogStream', 'logs:PutLogEvents', 'secretsmanager:GetSecretValue']);
+  expect(actions.sort()).toEqual(['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'logs:CreateLogStream', 'logs:PutLogEvents', 'secretsmanager:GetSecretValue', 'xray:PutTelemetryRecords', 'xray:PutTraceSegments']);
 });
 
 test('the app stack owns a keys table with a 24 hour TTL that only its role can use', () => {

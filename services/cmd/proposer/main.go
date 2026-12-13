@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"log"
-	"log/slog"
 	"os"
 
 	"github.com/aws/aws-lambda-go/lambda"
@@ -17,6 +16,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/llm"
+	"github.com/quannh0308/ceap/services/internal/obs"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -58,6 +58,7 @@ func describeApps(c app.Catalog) []string {
 }
 
 func main() {
+	obs.Install(os.Stdout)
 	ctx := context.Background()
 	cfg, err := config.LoadProposerConfig(os.Getenv)
 	if err != nil {
@@ -82,7 +83,7 @@ func main() {
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Counter:  dataset.NewAthenaRuleCounter(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Labeler:  llm.NewBedrockLabeler(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
-		Logger:   slog.New(slog.NewJSONHandler(os.Stdout, nil)),
+		Logger:   obs.NewLogger(os.Stdout),
 	}
 	lambda.Start(newHandler(deps))
 }

@@ -5,9 +5,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log/slog"
 	"os"
 	"os/signal"
+
+	"github.com/quannh0308/ceap/services/internal/obs"
 )
 
 func main() {
@@ -25,7 +26,7 @@ func runMain(ctx context.Context, args []string, in io.Reader, out, errOut io.Wr
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
-	log := slog.New(slog.NewJSONHandler(errOut, nil))
+	log := obs.NewLogger(errOut)
 	if !*stdio {
 		if err := runLambda(ctx, log); err != nil {
 			log.Error("mcp lambda stopped", "error", err)

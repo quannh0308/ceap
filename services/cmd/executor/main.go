@@ -35,6 +35,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/fix"
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/executor/route"
+	"github.com/quannh0308/ceap/services/internal/obs"
 	"github.com/quannh0308/ceap/services/internal/result"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -128,6 +129,7 @@ func loadCatalog() app.Catalog {
 func addJitter(d time.Duration) time.Duration { return rand.N(d/4 + 1) }
 
 func main() {
+	obs.Install(os.Stdout)
 	ctx := context.Background()
 	cfg, err := config.LoadExecutorConfig(os.Getenv)
 	if err != nil {
@@ -146,18 +148,16 @@ func main() {
 	)
 	holdDeps, askDeps := buildHoldDeps(awsCfg, cfg, db), buildAskDeps(ctx, awsCfg, cfg, db, writer)
 	deps := executeDeps{
-		runs:      store.NewRuns(db, cfg.TableName),
-		programs:  store.NewPrograms(db, cfg.TableName),
-		files:     chooser.NewProposalFiles(s3.NewFromConfig(awsCfg), cfg.ArtifactsBucket),
-		writer:    writer,
-		executors: store.NewExecutors(db, cfg.TableName),
-		ask:       askDeps,
-		hold:      holdDeps,
-		fix:       buildFixDeps(awsCfg, cfg, db),
-		route:     buildRouteDeps(awsCfg, cfg, db),
-		apps:      buildAppDeps(awsCfg, cfg, db, askDeps.Links),
-		catalog:   loadCatalog(),
-		secrets:   &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
+		runs:     store.NewRuns(db, cfg.TableName),
+		programs: store.NewPrograms(db, cfg.TableName),
+		files:    chooser.NewProposalFiles(s3.NewFromConfig(awsCfg), cfg.ArtifactsBucket),
+		writer:   writer, executors: store.NewExecutors(db, cfg.TableName),
+		ask: askDeps, hold: holdDeps,
+		fix:     buildFixDeps(awsCfg, cfg, db),
+		route:   buildRouteDeps(awsCfg, cfg, db),
+		apps:    buildAppDeps(awsCfg, cfg, db, askDeps.Links),
+		catalog: loadCatalog(),
+		secrets: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
 		results: result.Deps{
 			Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName), Holds: holdDeps,
 			Rows:   chooser.NewProposalWriter(fh, cfg.ResultsStream, dataset.SleepContext),

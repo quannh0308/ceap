@@ -84,3 +84,10 @@ test('the change column shows -- when the run has no value or question', () => {
   expect(describeChange({ gapId: 'a', subject: 's', field: 'f', eligible: true, proposed: 'auto_fill' })).toBe('--');
   expect(describeChange({ gapId: 'a', subject: 's', field: 'f', eligible: true, proposed: 'hold' })).toBe('--');
 });
+
+test('the run page links to the trace when the stage publishes its run machine', async () => {
+  renderApp('/runs/r-seed-2', { config: { region: 'us-east-1', runMachineArn: 'arn:aws:states:us-east-1:111122223333:stateMachine:ceap-test-run' } });
+  const link = await screen.findByRole('link', { name: 'Open the trace' });
+  expect(link.getAttribute('href')).toContain('executions/details/');
+  expect(link.getAttribute('target')).toBe('_blank');
+});

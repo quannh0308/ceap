@@ -76,7 +76,7 @@ export class WorkQueue extends Construct {
     };
     if (mode !== '') environment.CEAP_WORKER_MODE = mode;
     return new lambda.Function(this, name, {
-      functionName: name, runtime: lambda.Runtime.PROVIDED_AL2023, architecture: lambda.Architecture.ARM_64, handler: 'bootstrap',
+      functionName: name, runtime: lambda.Runtime.PROVIDED_AL2023, architecture: lambda.Architecture.ARM_64, tracing: lambda.Tracing.ACTIVE, handler: 'bootstrap',
       code: props.code, memorySize: 256, timeout: Duration.minutes(minutes),
       role, logGroup, environment,
     });

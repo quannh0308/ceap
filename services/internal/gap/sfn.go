@@ -8,6 +8,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
 	"github.com/oklog/ulid/v2"
+
+	"github.com/quannh0308/ceap/services/internal/obs"
 )
 
 type StepFunctionsAPI interface {
@@ -28,9 +30,11 @@ func (s *StepFunctionsStarter) StartRun(ctx context.Context, in RunInput) error 
 	if err != nil {
 		return fmt.Errorf("encode run %s: %w", in.RunID, err)
 	}
-	_, err = s.client.StartExecution(ctx, &sfn.StartExecutionInput{
-		StateMachineArn: aws.String(s.machine), Name: aws.String(in.RunID), Input: aws.String(string(body)),
-	})
+	start := &sfn.StartExecutionInput{StateMachineArn: aws.String(s.machine), Name: aws.String(in.RunID), Input: aws.String(string(body))}
+	if header := obs.LambdaHeader(ctx); header != "" {
+		start.TraceHeader = aws.String(header)
+	}
+	_, err = s.client.StartExecution(ctx, start)
 	if err != nil {
 		return fmt.Errorf("start execution %s: %w", in.RunID, err)
 	}

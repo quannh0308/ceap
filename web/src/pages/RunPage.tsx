@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useApi, useAppConfig } from '../api/context';
+import { buildTraceUrl } from '../config';
 import { readSpec, useProgram, useRun, type Run } from '../api/queries';
 import { describeError, readData } from '../api/result';
 import type { components } from '../api/schema';
@@ -105,6 +106,12 @@ function RunBody({ run, preview }: { run: Run; preview: Preview }) {
   );
 }
 
+function TraceLink({ runId }: { runId: string }) {
+  const url = buildTraceUrl(useAppConfig(), runId);
+  if (!url) return null;
+  return <a href={url} target="_blank" rel="noopener noreferrer">Open the trace</a>;
+}
+
 function RunView({ run }: { run: Run }) {
   const program = useProgram(run.programId);
   const title = program.data ? goalTitle(readSpec(program.data.specYaml)) : readableName(run.programId);
@@ -112,7 +119,7 @@ function RunView({ run }: { run: Run }) {
     <div className="page">
       <Link to={`/programs/${run.programId}?tab=runs`} className="back-link"><Icon name="back" size={18} /> {readableName(run.programId)}</Link>
       <PageHeader title={<>{title}: {label(run.mode)}, <RelativeTime iso={run.startedAt} /></>}>
-        <div className="chip-row"><StatusChip status={run.status} /><span className="muted">Run <IdText id={run.runId} what="run id" /></span></div>
+        <div className="chip-row"><StatusChip status={run.status} /><span className="muted">Run <IdText id={run.runId} what="run id" /></span><TraceLink runId={run.runId} /></div>
       </PageHeader>
       {run.status === 'running' && <Skeleton label="The run is working" />}
       {run.error && <ErrorState error={new Error(run.error.message)} />}

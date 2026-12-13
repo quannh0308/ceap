@@ -24,6 +24,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/obs"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -72,6 +73,7 @@ func buildArbitrateDeps(ctx context.Context, awsCfg aws.Config, cfg config.Confi
 }
 
 func main() {
+	obs.Install(os.Stdout)
 	ctx := context.Background()
 	cfg, err := config.LoadArbiterConfig(os.Getenv)
 	if err != nil {

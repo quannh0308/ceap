@@ -87,6 +87,7 @@ export class AppStack extends Stack {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
       architecture: lambda.Architecture.ARM_64,
+      tracing: lambda.Tracing.ACTIVE,
       handler: 'bootstrap',
       code: lambda.Code.fromBucket(s3.Bucket.fromBucketName(this, 'Code', bucket.valueAsString), key.valueAsString),
       memorySize: 256,

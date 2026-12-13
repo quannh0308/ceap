@@ -17,10 +17,12 @@ import (
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/gap"
+	"github.com/quannh0308/ceap/services/internal/obs"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
 func main() {
+	obs.Install(os.Stdout)
 	ctx := context.Background()
 	cfg, err := config.LoadWorkerConfig(os.Getenv)
 	if err != nil {

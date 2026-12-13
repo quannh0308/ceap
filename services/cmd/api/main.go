@@ -39,6 +39,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/model"
+	"github.com/quannh0308/ceap/services/internal/obs"
 	"github.com/quannh0308/ceap/services/internal/readout"
 	"github.com/quannh0308/ceap/services/internal/result"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -121,6 +122,7 @@ func buildConnectorDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Clien
 }
 
 func main() {
+	obs.Install(os.Stdout)
 	ctx := context.Background()
 	cfg, err := config.LoadConfig(os.Getenv)
 	if err != nil {

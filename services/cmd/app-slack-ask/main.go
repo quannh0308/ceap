@@ -16,9 +16,11 @@ import (
 	"github.com/quannh0308/ceap/services/internal/appkit"
 	"github.com/quannh0308/ceap/services/internal/appkit/slackask"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/obs"
 )
 
 func main() {
+	obs.Install(os.Stdout)
 	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
 	if err != nil {
 		log.Fatalf("start slack-ask: %v", err)

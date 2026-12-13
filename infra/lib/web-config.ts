@@ -14,10 +14,12 @@ export function buildCors(webUrl: string): apigw.CorsPreflightOptions {
   };
 }
 
-export function publishWebConfig(scope: Construct, web: WebAccess, apiUrl: string, config: StageConfig): void {
+export function publishWebConfig(scope: Construct, web: WebAccess, apiUrl: string, config: StageConfig, runMachineArn: string): void {
   const body = {
     stage: config.stage,
     apiUrl,
+    region: config.region,
+    runMachineArn,
     clientId: web.clientId,
     hostedUiDomain: web.hostedUiDomain,
     redirectUri: `${web.url}/callback`,

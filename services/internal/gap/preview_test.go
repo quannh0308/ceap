@@ -250,3 +250,14 @@ func TestNewRunIDIsAULID(t *testing.T) {
 		t.Fatalf("ids %s %s", a, b)
 	}
 }
+
+func TestStepFunctionsStarterContinuesTheLambdaTrace(t *testing.T) {
+	t.Setenv("_X_AMZN_TRACE_ID", "Root=1-a-b;Parent=c;Sampled=1")
+	fake := &fakeSFN{}
+	if err := NewStepFunctionsStarter(fake, "arn:run").StartRun(context.Background(), RunInput{RunID: "R2"}); err != nil {
+		t.Fatal(err)
+	}
+	if aws.ToString(fake.in.TraceHeader) != "Root=1-a-b;Parent=c;Sampled=1" {
+		t.Fatalf("trace header %v", fake.in.TraceHeader)
+	}
+}

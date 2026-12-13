@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/obs"
 )
 
 var (
@@ -34,6 +36,7 @@ type Handler struct {
 }
 
 func (h Handler) HandleEvent(ctx context.Context, ev app.LambdaEvent) (app.ChannelReply, error) {
+	ctx = traceEvent(ctx, ev)
 	if err := verifyEvent(ctx, h.Secrets, app.SigningKeyName(h.Stage, h.AppID), ev); err != nil {
 		return SettleSignature(err)
 	}
@@ -45,6 +48,16 @@ func (h Handler) HandleEvent(ctx context.Context, ev app.LambdaEvent) (app.Chann
 		return h.Act(ctx, req)
 	}
 	return ActOnce(ctx, h.Keys, h.Now(), resolveKey(req, ev), func() (app.ChannelReply, error) { return h.Act(ctx, req) })
+}
+
+func traceEvent(ctx context.Context, ev app.LambdaEvent) context.Context {
+	trace := ev.Headers[obs.TraceHeader]
+	if trace == "" {
+		return ctx
+	}
+	ctx = obs.WithTrace(ctx, trace)
+	slog.InfoContext(ctx, "app call received")
+	return ctx
 }
 
 func resolveKey(req app.ChannelRequest, ev app.LambdaEvent) string {
@@ -67,6 +80,7 @@ type ConnectorHandler struct {
 }
 
 func (h ConnectorHandler) HandleEvent(ctx context.Context, ev app.LambdaEvent) (app.ChannelReply, error) {
+	ctx = traceEvent(ctx, ev)
 	if err := verifyEvent(ctx, h.Secrets, app.SigningKeyName(h.Stage, h.AppID), ev); err != nil {
 		return SettleSignature(err)
 	}

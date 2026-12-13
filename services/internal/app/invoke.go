@@ -12,6 +12,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
+
+	"github.com/quannh0308/ceap/services/internal/obs"
 )
 
 var ErrNotHTTPS = errors.New("an external app endpoint must use https")
@@ -45,7 +47,7 @@ func (a Caller) InvokeApp(ctx context.Context, target Target, call SignedCall) (
 }
 
 func (a Caller) invokeLambda(ctx context.Context, name string, call SignedCall) ([]byte, error) {
-	payload, err := json.Marshal(LambdaEvent{Headers: buildHeaders(call), Body: string(call.Body)})
+	payload, err := json.Marshal(LambdaEvent{Headers: buildHeaders(ctx, call), Body: string(call.Body)})
 	if err != nil {
 		return nil, fmt.Errorf("encode lambda event: %w", err)
 	}
@@ -68,7 +70,7 @@ func (a Caller) postHTTPS(ctx context.Context, endpoint string, call SignedCall)
 		return nil, fmt.Errorf("build request to %s: %w", endpoint, err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	for k, v := range buildHeaders(call) {
+	for k, v := range buildHeaders(ctx, call) {
 		req.Header.Set(k, v)
 	}
 	resp, err := a.HTTP.Do(req)
@@ -88,8 +90,11 @@ func (a Caller) postHTTPS(ctx context.Context, endpoint string, call SignedCall)
 	return body, nil
 }
 
-func buildHeaders(call SignedCall) map[string]string {
+func buildHeaders(ctx context.Context, call SignedCall) map[string]string {
 	h := map[string]string{SignatureHeader: call.Signature}
+	if trace := obs.TraceID(ctx); trace != "" {
+		h[obs.TraceHeader] = trace
+	}
 	if call.Key != "" {
 		h[KeyHeader] = call.Key
 	}

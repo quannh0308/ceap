@@ -11,6 +11,7 @@ from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as sf
 
 from ceap_jobs.gaps.job import check_program_id
+from ceap_jobs.logs import configure_logging
 from ceap_jobs.names import check_dataset_id
 from ceap_jobs.session import Catalog, build_session
 
@@ -369,5 +370,6 @@ def measure_program(
 
 def run(argv: list[str], db: ItemQuerier) -> int:
     args = parse_args(argv)
+    configure_logging()
     spark = build_session("ceap-outcomes", Catalog(args.catalog, args.catalog_id, args.warehouse))
     return sum(measure_program(spark, db, args, pid) for pid in pick_programs(spark, args))

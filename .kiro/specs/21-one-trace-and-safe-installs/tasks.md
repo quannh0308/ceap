@@ -2,11 +2,11 @@
 
 ## Tasks
 
-- [ ] 1. Tracing and structured logs
-  - [ ] 1.1 X-Ray on every Lambda and the state machines (CDK)
-  - [ ] 1.2 `internal/obs` JSON log handler with trace, run and action ids
-  - [ ] 1.3 `X-Ceap-Trace` to apps; Python jobs log JSON
-  - [ ] 1.4 One CloudWatch dashboard per stage; trace link on the run page
+- [x] 1. Tracing and structured logs
+  - [x] 1.1 X-Ray on every Lambda and the state machines (CDK)
+  - [x] 1.2 `internal/obs` JSON log handler with trace, run and action ids
+  - [x] 1.3 `X-Ceap-Trace` to apps; Python jobs log JSON
+  - [x] 1.4 One CloudWatch dashboard per stage; trace link on the run page
   - _Requirements: 1.1-1.5_
 
 - [ ] 2. Checkpoint: make check green

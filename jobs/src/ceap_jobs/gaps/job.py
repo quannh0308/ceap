@@ -13,6 +13,7 @@ from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as sf
 from pyspark.sql.window import Window
 
+from ceap_jobs.logs import configure_logging
 from ceap_jobs.names import check_dataset_id
 from ceap_jobs.session import Catalog, build_session
 
@@ -319,6 +320,9 @@ def find_eligible_gaps(
 
 def run(argv: list[str], db: ItemReader, events: EventSender) -> GapSummary:
     args = parse_args(argv)
+    configure_logging(args.run_id).info(
+        "gap run started", extra={"fields": {"program": args.program}}
+    )
     meta = RunMeta(args.run_id, args.program, args.version, args.run_day, args.mode)
     stored = read_program(db, args.state_table, args.program, args.version)
     spark = build_session("ceap-gaps", Catalog(args.catalog, args.catalog_id, args.warehouse))

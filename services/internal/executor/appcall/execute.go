@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/obs"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -77,6 +79,7 @@ type executed struct {
 }
 
 func ExecuteAppActions(ctx context.Context, deps Deps, run store.Run, call Call) (Summary, error) {
+	ctx = obs.WithRun(ctx, run.RunID)
 	appID, name, ok := app.ParseChannelRef(call.Ref)
 	if !ok {
 		return Summary{}, fmt.Errorf("run %s channel %q: %w", run.RunID, call.Ref, app.ErrBadReply)
@@ -143,6 +146,7 @@ func resolveTarget(stage string, in *store.Install) app.Target {
 }
 
 func executeAction(ctx context.Context, deps Deps, d app.Dispatcher, reason string, a store.Action, call Call) (status string, delayed bool, err error) {
+	ctx = obs.WithAction(ctx, a.ActionID)
 	next := a
 	next.Status, next.Reason = store.StatusFailed, reason
 	if reason == "" {
@@ -178,7 +182,9 @@ func dispatchOne(ctx context.Context, deps Deps, d app.Dispatcher, a store.Actio
 		}
 		req.Gap["answerUrl"], req.Gap["optOutUrl"] = answer, optOut
 	}
-	return settleReply(app.DispatchAction(ctx, d, req))
+	status, reason = settleReply(app.DispatchAction(ctx, d, req))
+	slog.InfoContext(ctx, "app call", "ref", call.Ref, "status", status, "reason", reason)
+	return status, reason
 }
 
 func buildRequest(a store.Action, call Call) app.ChannelRequest {
