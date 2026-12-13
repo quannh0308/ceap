@@ -75,7 +75,15 @@ def load_taxi_partition(spark: SparkSession, landing_uri: str, partition_day: da
 def generate_taxi_trips(seed: int, days: int, missing: list[int], short: list[int]) -> list[list[str]]: ...
 ```
 
-`load_taxi_partition` uses Iceberg `overwritePartitions`. The generator returns plain rows, because the Glue image has no pandas. The fixture
+`load_taxi_partition` uses Iceberg `overwritePartitions`. The table also
+carries the `_ingest_day` and `_dataset_version` columns that the gaps job
+reads, and the load adds them to an older table that lacks them. After each
+load, `register_taxi_dataset` writes the column profiles for version 1 and
+puts the `DATASET#taxi_trips` record as `READY` with a confirmed schema
+(entity key and time column `partition_day`). Its `createdAt` is the first
+loaded day, because a run picks the newest confirmed version created on or
+before its run day, and the taxi runs use the trip days. So the gaps job, the program
+draft and the GUI see the table like an uploaded dataset. The generator returns plain rows, because the Glue image has no pandas. The fixture
 generator adds a 14-day taxi-shaped fixture with one missing and one short
 day.
 

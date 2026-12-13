@@ -71,7 +71,7 @@ class FakeTable:
 
 
 def test_dataset_item_is_a_ready_version_with_partition_day_as_the_key() -> None:
-    item = build_dataset_item(420, 8, "2026-01-02T03:04:05Z")
+    item = build_dataset_item(420, 8, "2026-01-01T00:00:00Z", "2026-01-02T03:04:05Z")
     assert item["pk"] == {"S": "DATASET#taxi_trips"}
     assert item["sk"] == {"S": "VERSION#000001"}
     assert item["gsi1pk"] == {"S": "CATALOG#DATASET"}
@@ -80,6 +80,8 @@ def test_dataset_item_is_a_ready_version_with_partition_day_as_the_key() -> None
     assert item["schemaStatus"] == {"S": "CONFIRMED"}
     assert item["table"] == {"S": "ds_taxi_trips"}
     assert item["rowCount"] == {"N": "420"}
+    assert item["createdAt"] == {"S": "2026-01-01T00:00:00Z"}
+    assert item["confirmedAt"] == {"S": "2026-01-02T03:04:05Z"}
     schema = item["schema"]["M"]
     assert schema["entityKey"] == {"L": [{"S": "partition_day"}]}
     assert schema["timeColumn"] == {"S": "partition_day"}
@@ -99,6 +101,7 @@ def test_register_profiles_the_table_and_writes_the_dataset_record(
     assert "partition_day" in names
     assert db.items[0]["TableName"] == "ceap-test-state"
     assert db.items[0]["Item"]["rowCount"] == {"N": str(rows)}
+    assert db.items[0]["Item"]["createdAt"] == {"S": f"{DAY.isoformat()}T00:00:00Z"}
 
 
 def test_loaded_rows_carry_the_version_columns_the_gaps_job_snapshots(

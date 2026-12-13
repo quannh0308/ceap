@@ -54,7 +54,7 @@ def load_taxi_partition(
     return spark.table(table).where(sf.col("partition_day") == sf.lit(partition_day)).count()
 
 
-def build_dataset_item(rows: int, columns: int, now: str) -> dict[str, Any]:
+def build_dataset_item(rows: int, columns: int, created: str, now: str) -> dict[str, Any]:
     version = f"VERSION#{TAXI_VERSION:06d}"
     schema = {
         "source": {"S": "user"},
@@ -74,7 +74,7 @@ def build_dataset_item(rows: int, columns: int, now: str) -> dict[str, Any]:
         "table": {"S": TAXI_TABLE},
         "rowCount": {"N": str(rows)},
         "columnCount": {"N": str(columns)},
-        "createdAt": {"S": now},
+        "createdAt": {"S": created},
         "updatedAt": {"S": now},
         "schemaStatus": {"S": "CONFIRMED"},
         "schema": {"M": schema},
@@ -90,8 +90,14 @@ def register_taxi_dataset(
     profiles = add_charts(df, profile_columns(df))
     write_profiles(spark, profiles, TAXI_DATASET, TAXI_VERSION, profiles_table)
     rows = profiles[0].row_count if profiles else 0
-    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    db.put_item(TableName=state_table, Item=build_dataset_item(rows, len(profiles), now))
+    first = df.agg(sf.min(TAXI_KEY)).first()
+    created = f"{first[0].isoformat()}T00:00:00Z" if first and first[0] else format_now()
+    item = build_dataset_item(rows, len(profiles), created, format_now())
+    db.put_item(TableName=state_table, Item=item)
+
+
+def format_now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
