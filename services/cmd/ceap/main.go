@@ -28,7 +28,8 @@ const usage = "usage: ceap login|health --stage <stage>\n       ceap dataset upl
 	"       ceap preview <program> [--day yyyy-mm-dd] --stage <stage>\n" +
 	"       ceap run start <program> [--version n] [--day yyyy-mm-dd] --stage <stage>\n" +
 	"       ceap run approve <runId> [--reject] --stage <stage>\n       ceap run status <runId> --stage <stage>\n" +
-	"       ceap readout <program> [--from yyyy-mm-dd] [--to yyyy-mm-dd] [--json] --stage <stage>"
+	"       ceap readout <program> [--from yyyy-mm-dd] [--to yyyy-mm-dd] [--json] --stage <stage>\n" +
+	"       ceap receipts send <receipts.jsonl> --stage <stage>"
 
 type terminal struct {
 	in  *bufio.Reader
@@ -74,6 +75,8 @@ func run(ctx context.Context, args []string) int {
 		return runLive(ctx, args[1:])
 	case "readout":
 		return runReadout(ctx, args[1:])
+	case "receipts":
+		return runReceipts(ctx, args[1:])
 	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	stage := fs.String("stage", "", "stage name")

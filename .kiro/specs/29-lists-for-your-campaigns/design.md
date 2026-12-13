@@ -69,9 +69,12 @@ only.
 ### Receipts
 
 `POST /results` already takes signed results; it gains statuses `sent`,
-`skipped`, `failed` for hand-off actions. A receipts file
-`handoff/<program>/<runId>.receipts.jsonl` is read by the outcomes job.
-Missing receipts after the window become `unknown`.
+`skipped`, `failed` for hand-off actions. A receipts file (one JSON line
+per action: `receiptToken`, `status`) is replayed through the same route
+with `ceap receipts send <file>`, so every receipt passes one check.
+The readout counts a hand-off with no receipt inside the window as
+`pending` and after it as `unknown`; nothing is written for a missing
+receipt, so it can never turn into `sent`.
 
 ### Outcome query
 
@@ -137,12 +140,14 @@ What was built on 2026-12-13 differs from the design above in these ways.
   an optional `value` (stored as `amount`).
 - **Receipt signing.** Each hand-off row carries its own `receiptToken`,
   signed with the stage answer key and valid for the receipt window. The
-  campaign tool posts it to `POST /results` with `kind: receipt`. There is
-  no per-program hand-off secret yet, and no receipts file reader.
+  campaign tool posts it to `POST /results` with `kind: receipt`, or
+  replays a receipts file with `ceap receipts send`. There is no
+  per-program hand-off secret yet, and no reader for a file dropped in S3.
 - **`unknown`.** An action with no `sent` receipt is left out of the
-  treated arm, so it can never count as sent. There is no sweep that writes
-  `unknown` after the window, and the readout does not yet show handed off,
-  sent, skipped, failed and unknown counts.
+  treated arm, so it can never count as sent. `unknown` is computed at read
+  time from the receipt window (no sweep job writes it); the readout's
+  `delivery` block and the Overview show handed off, sent, skipped, failed,
+  unknown and pending, and the readout warns `receipts_unknown`.
 - **Destination.** The executor writes to the stage artifacts bucket under
   `handoff/`; the executor role can put objects under that prefix only. A
   customer-named bucket and the webhook destination's URL and secret are

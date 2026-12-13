@@ -17,7 +17,7 @@
 - [ ] 3. Checkpoint: make check green
 
 - [ ] 4. Delivery receipts and the readout
-  - [ ] 4.1 Statuses on `POST /results`, receipts file, `unknown` after the window (statuses built; the readout counts a hand-off with no receipt after the window as `unknown` and warns `receipts_unknown`; the receipts file reader is not built yet)
+  - [ ] 4.1 Statuses on `POST /results`, receipts file, `unknown` after the window (statuses built; the readout counts a hand-off with no receipt after the window as `unknown` and warns `receipts_unknown`; a receipts file is replayed with `ceap receipts send`; a file dropped in S3 is not read)
   - [ ] 4.2 Runs tab counts; readout on sent actions (the readout and the Overview show handed off, sent, skipped, failed, unknown and pending; per-run counts on the Runs tab are not built yet)
   - _Requirements: 3.1-3.3, 6.3_
 
