@@ -3,9 +3,11 @@ import { useApps, useProgramIds } from '../api/queries';
 import type { components } from '../api/schema';
 import { findTemplateUsers, listCategories } from '../lib/apps';
 import { readableName } from '../lib/words';
+import { story, type Pack } from '../content/story';
 import { Chip } from '../ui/Chip';
 import { Icon, type IconName } from '../ui/Icon';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
+import { Tabs, useTab } from '../ui/Tabs';
 
 type AppSummary = components['schemas']['AppSummary'];
 
@@ -48,18 +50,37 @@ function AppCard({ app, programIds }: { app: AppSummary; programIds: string[] })
   );
 }
 
+const TABS = [{ id: 'packs', label: 'By question' }, { id: 'all', label: 'All apps' }];
+
+function PackSection({ pack, apps, programIds }: { pack: Pack; apps: AppSummary[]; programIds: string[] }) {
+  const members = apps.filter((a) => pack.apps.includes(a.id));
+  return (
+    <section aria-label={pack.title} className="pack">
+      <h2 className="section-title">{pack.comingSoon ? `${pack.title} (coming soon)` : pack.title}</h2>
+      <p>{pack.question}</p>
+      <p className="muted">Needs: {pack.needs} {pack.wont}</p>
+      {members.length > 0 && <ul aria-label={`${pack.title} apps`} className="card-grid">{members.map((a) => <AppCard key={a.id} app={a} programIds={programIds} />)}</ul>}
+    </section>
+  );
+}
+
+function AppList({ apps, programIds, tab }: { apps: AppSummary[]; programIds: string[]; tab: string }) {
+  if (tab === 'packs') return <div role="tabpanel" id="panel-packs">{story.packs.map((p) => <PackSection key={p.id} pack={p} apps={apps} programIds={programIds} />)}</div>;
+  return <ul aria-label="Apps" id="panel-all" className="card-grid">{apps.map((a) => <AppCard key={a.id} app={a} programIds={programIds} />)}</ul>;
+}
+
 export function AppsPage() {
   const apps = useApps();
   const { ids } = useProgramIds();
+  const [tab, setTab] = useTab(TABS);
   return (
     <div className="page">
       <PageHeader title="Apps" subtitle="Apps add ready-made programs, ways to ask people, data connectors and actions. Installing one changes no program; you turn it on per program." />
+      <Tabs tabs={TABS} current={tab} onSelect={setTab} label="Group apps" />
       {apps.isPending && <Skeleton />}
       {apps.isError && <ErrorState error={apps.error} onRetry={() => void apps.refetch()} />}
       {apps.data && apps.data.items.length === 0 && <EmptyState icon="apps" title="No apps" text="The catalog has no apps." />}
-      {apps.data && apps.data.items.length > 0 && (
-        <ul aria-label="Apps" className="card-grid">{apps.data.items.map((a) => <AppCard key={a.id} app={a} programIds={ids} />)}</ul>
-      )}
+      {apps.data && apps.data.items.length > 0 && <AppList apps={apps.data.items} programIds={ids} tab={tab} />}
     </div>
   );
 }

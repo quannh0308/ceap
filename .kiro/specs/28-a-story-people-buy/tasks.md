@@ -18,10 +18,12 @@
     the owner to set
   - _Requirements: 1.1-1.4, 5.1_
 
-- [ ] 3. Signed-out welcome page and "Try the demo"
+- [x] 3. Signed-out welcome page and "Try the demo" ("Try the demo" opens
+  the README's laptop demo, because the deployed build ships no demo data)
   - _Requirements: 2.1, 2.2, 5.1_
 
-- [ ] 4. Use case packs in the App Store, with the "coming soon" pack
+- [x] 4. Use case packs in the App Store, with the "coming soon" pack
+  (packs live in `story.yaml`; `GET /apps` is unchanged)
   - _Requirements: 3.1-3.3_
 
 - [ ] 5. Checkpoint: make check green
@@ -32,7 +34,7 @@
   - [ ] 6.3 `docs/11-for-banks.md`
   - _Requirements: 4.1-4.3, 6.2_
 
-- [ ] 7. Same words everywhere: screen titles and empty states
+- [x] 7. Same words everywhere: screen titles and empty states
   - _Requirements: 1.5_
 
 - [ ] 8. Story review and final checkpoint

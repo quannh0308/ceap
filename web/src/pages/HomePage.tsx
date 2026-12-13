@@ -88,7 +88,7 @@ export function HomePage() {
   const now = new Date();
   return (
     <div className="page">
-      <PageHeader title={greet(now.getHours())} subtitle="CEAP finds missing or wrong values in your data and fixes each one with the cheapest action that works." />
+      <PageHeader title={greet(now.getHours())} subtitle="Understand your data, act on what is wrong, and prove it worked against a control group." />
       {loading && <Skeleton />}
       {!loading && ids.length === 0 && <FirstTime />}
       {!loading && ids.length > 0 && (

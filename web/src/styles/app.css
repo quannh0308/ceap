@@ -1184,6 +1184,55 @@ details > summary {
   margin: 10vh auto;
 }
 
+.welcome {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-3);
+}
+
+.welcome-hero {
+  padding: var(--space-4) 0;
+}
+
+.welcome-headline {
+  font: var(--md-sys-typescale-headline-large);
+  margin: 0 0 var(--space-2);
+}
+
+.welcome-where {
+  font: var(--md-sys-typescale-title-large);
+  color: var(--md-sys-color-primary);
+  margin: 0 0 var(--space-3);
+}
+
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.welcome-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-3);
+}
+
+.welcome-shot {
+  width: 100%;
+  height: auto;
+  border-radius: var(--md-sys-shape-corner-small);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.welcome-list {
+  padding-left: var(--space-4);
+  line-height: 1.6;
+}
+
+.welcome-muted {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
 .section-title {
   font: var(--md-sys-typescale-title-medium);
   margin: var(--space-2) 0;

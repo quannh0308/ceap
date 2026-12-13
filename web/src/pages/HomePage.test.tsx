@@ -16,6 +16,7 @@ test('home shows what needs you, then a card per program with its result', async
   server.use(...buildDemoHandlers(API, state));
   const { container } = renderApp('/');
   const needs = await screen.findByRole('heading', { name: /Needs you/ });
+  expect(screen.getByText('Understand your data, act on what is wrong, and prove it worked against a control group.')).toBeInTheDocument();
   const list = within(needs.closest('section') as HTMLElement);
   expect((await list.findByText('Online retail needs its columns confirmed')).closest('a')).toHaveAttribute('href', '/data/online_retail?tab=columns');
   expect(await list.findByText(/Review request: Webhook is turned off/)).toBeInTheDocument();

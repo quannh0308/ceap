@@ -3,19 +3,12 @@ import { useAppConfig } from '../api/context';
 import { useSession } from '../auth/session';
 import { AppShell } from '../ui/AppShell';
 import { Button } from '../ui/Button';
-import { Card, Skeleton } from '../ui/Surfaces';
+import { Skeleton } from '../ui/Surfaces';
+import { Welcome } from '../pages/Welcome';
 
 function SignIn() {
   const { signIn, error } = useSession();
-  return (
-    <div className="sign-in">
-      <Card title="Sign in to CEAP" variant="elevated">
-        <p>CEAP finds missing or wrong values in your data and fixes each one with the cheapest action that works.</p>
-        {error && <p role="alert">{error}</p>}
-        <Button onClick={signIn}>Sign in</Button>
-      </Card>
-    </div>
-  );
+  return <Welcome onSignIn={signIn} error={error} />;
 }
 
 function Account() {

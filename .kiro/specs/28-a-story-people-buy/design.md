@@ -42,14 +42,14 @@ case packs, safe by design, try it (demo, install), then the existing
 Material 3 hero (display-small headline, body-large where line, two
 buttons: filled "Try the demo", outlined "Sign in"), three step cards with
 screenshots, proof chips with source links, pack cards, safe-by-design
-list. "Try the demo" loads the app in demo mode in the same tab
-(`?demo=1`), with a banner "You are in the demo. Nothing here is real
-data."
+list. "Try the demo" opens the README's "Try it" section: the demo
+(`make web-demo`) runs on the visitor's laptop, because `make build-web`
+refuses a deployed bundle that holds the demo handlers.
 
 ### Use case packs
 
-`apps/packs.yaml` maps packs to app ids. `GET /apps` gains `pack` per app;
-the App Store groups by pack with the pack's question as the heading, and
+The `packs` list in `story.yaml` maps packs to app ids, so the API is
+unchanged. The App Store groups by pack with the pack's question as the heading, and
 keeps a "All apps" tab. The "coming soon" pack has no apps and no install
 button.
 

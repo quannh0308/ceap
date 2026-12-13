@@ -11,7 +11,7 @@ useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API)));
 
 test('the Apps page shows each app with an icon, category, install state and users', async () => {
-  const { container } = renderApp('/apps');
+  const { container } = renderApp('/apps?tab=all');
   expect(await screen.findByRole('heading', { name: 'Apps' })).toBeInTheDocument();
   const list = await screen.findByRole('list', { name: 'Apps' });
   const catalog = within(list).getByRole('listitem', { name: 'catalog-fill' });
@@ -22,6 +22,21 @@ test('the Apps page shows each app with an icon, category, install state and use
   expect(slack).toHaveTextContent('Not installed');
   expect(catalog.querySelector('.avatar svg')).not.toBeNull();
   expect(within(list).getByRole('listitem', { name: 'anomaly-watch' })).toHaveTextContent('Cost per run: About $0.05 per run');
+  await expectNoSeriousIssues(container);
+});
+
+test('the Apps page groups apps by the question they answer, with a coming-soon pack and no install there', async () => {
+  const { container } = renderApp('/apps');
+  const payments = await screen.findByRole('region', { name: 'Stop suspicious payments' });
+  expect(payments).toHaveTextContent('Which payments should wait until the account holder confirms them?');
+  expect(payments).toHaveTextContent('CEAP does not score credit');
+  expect(within(payments).getByRole('listitem', { name: 'anomaly-watch' })).toBeInTheDocument();
+  const soon = screen.getByRole('region', { name: 'Know your best and most at-risk customers' });
+  expect(within(soon).getByRole('heading', { name: 'Know your best and most at-risk customers (coming soon)' })).toBeInTheDocument();
+  expect(within(soon).queryByRole('listitem')).toBeNull();
+  expect(within(soon).queryByRole('button')).toBeNull();
+  await userEvent.click(screen.getByRole('tab', { name: 'All apps' }));
+  expect(await screen.findByRole('list', { name: 'Apps' })).toBeInTheDocument();
   await expectNoSeriousIssues(container);
 });
 
@@ -110,7 +125,7 @@ test('an unknown app shows the error, and install text', async () => {
 });
 
 test('a default app says it was installed by default', async () => {
-  renderApp('/apps');
+  renderApp('/apps?tab=all');
   const card = (await screen.findByRole('link', { name: /Data insights/ })).closest('li, article, div') as HTMLElement;
   expect(card).toHaveTextContent('Installed by default');
   renderApp('/apps/data-insights');
