@@ -29,7 +29,11 @@
 - [ ] 5. Checkpoint: make check green
 
 - [ ] 6. Bank walkthrough
-  - [ ] 6.1 Record a real fraud-check run on the PaySim fixture into demo data
+  - [x] 6.1 Record a real fraud-check run on the PaySim fixture into demo data
+    (`make demo-record`, recorded 2026-12-13 on dev; the gap SQL's payment
+    clock is shifted so fixture day 7 is the run day; the run found 59
+    payments and held none, because none scored at or above 0.8, so the
+    walkthrough shows no held payment and the result has no outcomes yet)
   - [ ] 6.2 Guided tour in demo mode
   - [x] 6.3 `docs/11-for-banks.md`
   - _Requirements: 4.1-4.3, 6.2_

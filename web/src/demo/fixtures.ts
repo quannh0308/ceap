@@ -1,4 +1,5 @@
 import type { components } from '../api/schema';
+import { buildPaysimColumns, buildPaysimDataset } from './paysim';
 import { buildRetailFullColumns, RETAIL_FULL_ROWS } from './retailFull';
 
 type Dataset = components['schemas']['Dataset'];
@@ -39,6 +40,7 @@ export const demoColumns: Record<string, ColumnProfile[]> = {
     buildColumn('review_score', 'bigint', '5'),
   ],
   online_retail_full: buildRetailFullColumns(),
+  paysim: buildPaysimColumns(),
 };
 
 function buildDataset(id: string, key: string, time: string, pii: string, meanings: Record<string, string>): Dataset {
@@ -77,5 +79,6 @@ export function buildDemoDatasets(): Record<string, Dataset> {
     online_retail: buildDataset('online_retail', 'StockCode', 'InvoiceDate', 'Customer ID', { StockCode: 'product code', Description: 'product name' }),
     olist_orders: buildDataset('olist_orders', 'order_id', 'order_purchase_timestamp', 'customer_id', { review_score: 'stars from 1 to 5' }),
     online_retail_full: buildFullDataset(),
+    paysim: buildPaysimDataset(),
   };
 }

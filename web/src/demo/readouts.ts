@@ -1,8 +1,10 @@
 import type { components } from '../api/schema';
+import { buildPaysimReadout } from './paysim';
 
 type Readout = components['schemas']['Readout'];
 
 export function buildDemoReadout(programId: string): Readout {
+  if (programId === 'fraud-check') return buildPaysimReadout();
   return {
     programId,
     window: { from: '2026-11-10', to: '2026-12-09' },

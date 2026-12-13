@@ -1,0 +1,1403 @@
+{
+  "recordedAt": "2026-12-13T21:28:36Z",
+  "dataset": {
+    "columnCount": 11,
+    "connectors": [],
+    "findings": [
+      {
+        "checkId": "anomaly:rows",
+        "column": "",
+        "examples": [
+          {
+            "amount": "4900726.56",
+            "is_flagged_fraud": "0",
+            "is_fraud": "0",
+            "name_orig": "(personal data)",
+            "newbalance_dest": "5078318.16",
+            "newbalance_orig": "3389.58",
+            "oldbalance_dest": "177591.6",
+            "oldbalance_org": "4904116.14",
+            "step": "673",
+            "type": "DEBIT",
+            "why": "oldbalance org 4,904,116.14 is far above the usual 0 to 198,380.13; amount 4,900,726.56 is far above the usual 1,792.34 to 261,537.66"
+          },
+          {
+            "amount": "1991785.41",
+            "is_flagged_fraud": "0",
+            "is_fraud": "0",
+            "name_orig": "(personal data)",
+            "newbalance_dest": "2106660.94",
+            "newbalance_orig": "11719.69",
+            "oldbalance_dest": "114875.53",
+            "oldbalance_org": "2003505.1",
+            "step": "195",
+            "type": "CASH_IN",
+            "why": "oldbalance org 2,003,505.10 is far above the usual 0 to 198,380.13; amount 1,991,785.41 is far above the usual 1,792.34 to 261,537.66"
+          },
+          {
+            "amount": "757402.9",
+            "is_flagged_fraud": "1",
+            "is_fraud": "1",
+            "name_orig": "(personal data)",
+            "newbalance_dest": "886736.92",
+            "newbalance_orig": "0.0",
+            "oldbalance_dest": "129334.02",
+            "oldbalance_org": "778744.45",
+            "step": "689",
+            "type": "TRANSFER",
+            "why": "is fraud 1 is far above the usual 0 to 0; is flagged fraud 1 is far above the usual 0 to 0"
+          },
+          {
+            "amount": "2341463.7",
+            "is_flagged_fraud": "0",
+            "is_fraud": "0",
+            "name_orig": "(personal data)",
+            "newbalance_dest": "2375188.18",
+            "newbalance_orig": "21045.34",
+            "oldbalance_dest": "33724.48",
+            "oldbalance_org": "2362509.04",
+            "step": "656",
+            "type": "CASH_OUT",
+            "why": "oldbalance org 2,362,509.04 is far above the usual 0 to 198,380.13; amount 2,341,463.70 is far above the usual 1,792.34 to 261,537.66"
+          },
+          {
+            "amount": "1089617.34",
+            "is_flagged_fraud": "0",
+            "is_fraud": "0",
+            "name_orig": "(personal data)",
+            "newbalance_dest": "1090144.79",
+            "newbalance_orig": "47046.81",
+            "oldbalance_dest": "527.45",
+            "oldbalance_org": "1136664.15",
+            "step": "736",
+            "type": "TRANSFER",
+            "why": "oldbalance org 1,136,664.15 is far above the usual 0 to 198,380.13; amount 1,089,617.34 is far above the usual 1,792.34 to 261,537.66"
+          }
+        ],
+        "explain": "5 rows look unlike the rest of the data: their values together sit far from the usual ones.",
+        "failing": 5,
+        "fillable": null,
+        "fit": {
+          "goal": "Hold the unusual rows for a person to review",
+          "kind": "hold",
+          "label": "Hold",
+          "reason": "These rows look unlike the rest; hold them for a person to review.",
+          "template": null
+        },
+        "kind": "anomaly",
+        "previous": null,
+        "sentence": "5 rows look unlike the rest of the data: their values together sit far from the usual ones.",
+        "share": 0.001,
+        "source": "learned"
+      }
+    ],
+    "id": "paysim",
+    "reason": null,
+    "rowCount": 5000,
+    "schema": {
+      "confirmedAt": "2026-12-13T20:51:40Z",
+      "confirmedBy": "demo@example.com",
+      "entityKey": [
+        "name_orig"
+      ],
+      "meanings": {
+        "amount": "The amount of money involved in the transaction.",
+        "is_flagged_fraud": "Indicates if the transaction has been flagged as potentially",
+        "is_fraud": "Indicates if the transaction is suspected to be fraudulent.",
+        "name_dest": "The destination account holder's name.",
+        "name_orig": "The original account holder's name.",
+        "newbalance_dest": "The destination account balance after the transaction.",
+        "newbalance_orig": "The original account balance after the transaction.",
+        "oldbalance_dest": "The destination account balance before the transaction.",
+        "oldbalance_org": "The original account balance before the transaction.",
+        "step": "The step number in the transaction process.",
+        "type": "The type of transaction."
+      },
+      "piiColumns": [
+        "name_orig",
+        "name_dest"
+      ],
+      "reasons": [
+        "The 'step' column is unique for each transaction and is a bigint, suggesting it is a key that can be used to identify each transaction. The 'type' column has a high number of distinct values, indicating it is a key that can be used to categorize the type of transaction. The 'name_orig' and 'name_dest' columns contain personal data, as they are the names of the account holders involved in the transaction.",
+        "The 'step' column is a bigint and is unique for each transaction, making it a suitable time column to order the events of the transaction process. The 'type' column, while not a time column, is essential for categorizing the transaction and is used in conjunction with the 'step' column to understand the sequence of events.",
+        "The 'name_orig' and 'name_dest' columns contain personal data, as they are the names of the account holders involved in the transaction. These columns are considered personal data because they can be used to identify individuals.",
+        "the story used a number that is not in the facts; CEAP wrote the facts instead"
+      ],
+      "source": "llm",
+      "status": "CONFIRMED",
+      "suggestedKey": [],
+      "summary": null,
+      "timeColumn": "step"
+    },
+    "status": "READY",
+    "table": "ceap.ds_paysim",
+    "version": 1
+  },
+  "profile": {
+    "columns": [
+      {
+        "distinctCount": 738,
+        "histogram": {
+          "above": 53,
+          "below": 48,
+          "counts": [
+            249,
+            242,
+            249,
+            242,
+            242,
+            249,
+            243,
+            242,
+            249,
+            242,
+            242,
+            249,
+            243,
+            242,
+            249,
+            242,
+            242,
+            249,
+            243,
+            249
+          ],
+          "empty": 0,
+          "high": 735,
+          "low": 8
+        },
+        "masked": false,
+        "max": "743",
+        "mean": 371.9258,
+        "min": "1",
+        "name": "step",
+        "nonNullCount": 5000,
+        "nullCount": 0,
+        "rowCount": 5000,
+        "rowsPerDay": null,
+        "topValues": [
+          {
+            "count": 7,
+            "value": "1"
+          },
+          {
+            "count": 7,
+            "value": "10"
+          },
+          {
+            "count": 7,
+            "value": "101"
+          },
+          {
+            "count": 7,
+            "value": "102"
+          },
+          {
+            "count": 7,
+            "value": "103"
+          },
+          {
+            "count": 7,
+            "value": "105"
+          },
+          {
+            "count": 7,
+            "value": "106"
+          },
+          {
+            "count": 7,
+            "value": "107"
+          },
+          {
+            "count": 7,
+            "value": "109"
+          },
+          {
+            "count": 7,
+            "value": "11"
+          }
+        ],
+        "type": "bigint"
+      },
+      {
+        "distinctCount": 5,
+        "histogram": null,
+        "masked": false,
+        "max": "TRANSFER",
+        "mean": null,
+        "min": "CASH_IN",
+        "name": "type",
+        "nonNullCount": 5000,
+        "nullCount": 0,
+        "rowCount": 5000,
+        "rowsPerDay": null,
+        "topValues": [
+          {
+            "count": 1060,
+            "value": "CASH_OUT"
+          },
+          {
+            "count": 1012,
+            "value": "TRANSFER"
+          },
+          {
+            "count": 1006,
+            "value": "DEBIT"
+          },
+          {
+            "count": 973,
+            "value": "PAYMENT"
+          },
+          {
+            "count": 949,
+            "value": "CASH_IN"
+          }
+        ],
+        "type": "string"
+      },
+      {
+        "distinctCount": 4989,
+        "histogram": {
+          "above": 55,
+          "below": 51,
+          "counts": [
+            2988,
+            780,
+            347,
+            208,
+            152,
+            103,
+            70,
+            42,
+            41,
+            26,
+            27,
+            28,
+            22,
+            16,
+            14,
+            6,
+            10,
+            4,
+            6,
+            4
+          ],
+          "empty": 0,
+          "high": 635663,
+          "low": 717.56
+        },
+        "masked": false,
+        "max": "1.3733576E7",
+        "mean": 67147.99898399989,
+        "min": "100.24",
+        "name": "amount",
+        "nonNullCount": 5000,
+        "nullCount": 0,
+        "rowCount": 5000,
+        "rowsPerDay": null,
+        "topValues": [
+          {
+            "count": 2,
+            "value": "3340.59"
+          },
+          {
+            "count": 2,
+            "value": "39436.8"
+          },
+          {
+            "count": 2,
+            "value": "42891.25"
+          },
+          {
+            "count": 1,
+            "value": "1.3733576E7"
+          },
+          {
+            "count": 1,
+            "value": "100.24"
+          },
+          {
+            "count": 1,
+            "value": "10001.33"
+          },
+          {
+            "count": 1,
+            "value": "10003.55"
+          },
+          {
+            "count": 1,
+            "value": "10006.96"
+          },
+          {
+            "count": 1,
+            "value": "10009.48"
+          },
+          {
+            "count": 1,
+            "value": "10014.75"
+          }
+        ],
+        "type": "double"
+      },
+      {
+        "distinctCount": 5012,
+        "histogram": null,
+        "masked": true,
+        "max": null,
+        "mean": null,
+        "min": null,
+        "name": "name_orig",
+        "nonNullCount": 5000,
+        "nullCount": 0,
+        "rowCount": 5000,
+        "rowsPerDay": null,
+        "topValues": null,
+        "type": "string"
+      },
+      {
+        "distinctCount": 2976,
+        "histogram": {
+          "above": 55,
+          "below": 0,
+          "counts": [
+            2431,
+            773,
+            750,
+            312,
+            190,
+            114,
+            72,
+            68,
+            43,
+            31,
+            33,
+            25,
+            19,
+            15,
+            8,
+            14,
+            16,
+            13,
+            9,
+            9
+          ],
+          "empty": 0,
+          "high": 448973.31,
+          "low": 0
+        },
+        "masked": false,
+        "max": "4904116.14",
+        "mean": 52469.84478599995,
+        "min": "0.0",
+        "name": "oldbalance_org",
+        "nonNullCount": 5000,
+        "nullCount": 0,
+        "rowCount": 5000,
+        "rowsPerDay": null,
+        "topValues": [
+          {
+            "count": 2023,
+            "value": "0.0"
+          },
+          {
+            "count": 1,
+            "value": "100000.33"
+          },
+          {
+            "count": 1,
+            "value": "100115.41"
+          },
+          {
+            "count": 1,
+            "value": "100118.11"
+          },
+          {
+            "count": 1,
+            "value": "100176.01"
+          },
+          {
+            "count": 1,
+            "value": "10025.81"
+          },
+          {
+            "count": 1,
+            "value": "100342.4"
+          },
+          {
+            "count": 1,
+            "value": "100430.91"
+          },
+          {
+            "count": 1,
+            "value": "100460.55"
+          },
+          {
+            "count": 1,
+            "value": "100493.96"
+          }
+        ],
+        "type": "double"
+      },
+      {
+        "distinctCount": 2932,
+        "histogram": {
+          "above": 55,
+          "below": 0,
+          "counts": [
+            2246,
+            124,
+            139,
+            125,
+            148,
+            156,
+            148,
+            133,
+            149,
+            137,
+            146,
+            135,
+            137,
+            130,
+            161,
+            156,
+            142,
+            140,
+            155,
+            138
+          ],
+          "empty": 0,
+          "high": 48965.87,
+          "low": 0
+        },
+        "masked": false,
+        "max": "49951.26",
+        "mean": 14629.577631999975,
+        "min": "0.0",
+        "name": "newbalance_orig",
+        "nonNullCount": 5000,
+        "nullCount": 0,
+        "rowCount": 5000,
+        "rowsPerDay": null,
+        "topValues": [
+          {
+            "count": 2080,
+            "value": "0.0"
+          },
+          {
+            "count": 1,
+            "value": "10056.09"
+          },
+          {
+            "count": 1,
+            "value": "10061.3"
+          },
+          {
+            "count": 1,
+            "value": "10068.66"
+          },
+          {
+            "count": 1,
+            "value": "10072.76"
+          },
+          {
+            "count": 1,
+            "value": "10074.12"
+          },
+          {
+            "count": 1,
+            "value": "10086.4"
+          },
+          {
+            "count": 1,
+            "value": "10138.44"
+          },
+          {
+            "count": 1,
+            "value": "10151.78"
+          },
+          {
+            "count": 1,
+            "value": "10163.47"
+          }
+        ],
+        "type": "double"
+      },
+      {
+        "distinctCount": 5028,
+        "histogram": null,
+        "masked": true,
+        "max": null,
+        "mean": null,
+        "min": null,
+        "name": "name_dest",
+        "nonNullCount": 5000,
+        "nullCount": 0,
+        "rowCount": 5000,
+        "rowsPerDay": null,
+        "topValues": null,
+        "type": "string"
+      },
+      {
+        "distinctCount": 4015,
+        "histogram": {
+          "above": 55,
+          "below": 0,
+          "counts": [
+            1169,
+            177,
+            186,
+            203,
+            202,
+            200,
+            170,
+            221,
+            221,
+            195,
+            221,
+            181,
+            216,
+            180,
+            195,
+            205,
+            203,
+            199,
+            187,
+            214
+          ],
+          "empty": 0,
+          "high": 197818.78,
+          "low": 0
+        },
+        "masked": false,
+        "max": "199978.57",
+        "mean": 81424.65764599989,
+        "min": "0.0",
+        "name": "oldbalance_dest",
+        "nonNullCount": 5000,
+        "nullCount": 0,
+        "rowCount": 5000,
+        "rowsPerDay": null,
+        "topValues": [
+          {
+            "count": 973,
+            "value": "0.0"
+          },
+          {
+            "count": 1,
+            "value": "100113.2"
+          },
+          {
+            "count": 1,
+            "value": "100134.39"
+          },
+          {
+            "count": 1,
+            "value": "100147.84"
+          },
+          {
+            "count": 1,
+            "value": "100202.16"
+          },
+          {
+            "count": 1,
+            "value": "100236.84"
+          },
+          {
+            "count": 1,
+            "value": "100262.05"
+          },
+          {
+            "count": 1,
+            "value": "100333.01"
+          },
+          {
+            "count": 1,
+            "value": "100338.45"
+          },
+          {
+            "count": 1,
+            "value": "100383.99"
+          }
+        ],
+        "type": "double"
+      },
+      {
+        "distinctCount": 4048,
+        "histogram": {
+          "above": 55,
+          "below": 0,
+          "counts": [
+            1224,
+            443,
+            537,
+            582,
+            564,
+            618,
+            397,
+            183,
+            112,
+            65,
+            49,
+            34,
+            26,
+            25,
+            26,
+            13,
+            19,
+            11,
+            8,
+            9
+          ],
+          "empty": 0,
+          "high": 651695.76,
+          "low": 0
+        },
+        "masked": false,
+        "max": "5078318.16",
+        "mean": 133279.1572779998,
+        "min": "0.0",
+        "name": "newbalance_dest",
+        "nonNullCount": 5000,
+        "nullCount": 0,
+        "rowCount": 5000,
+        "rowsPerDay": null,
+        "topValues": [
+          {
+            "count": 973,
+            "value": "0.0"
+          },
+          {
+            "count": 2,
+            "value": "33383.93"
+          },
+          {
+            "count": 1,
+            "value": "100015.75"
+          },
+          {
+            "count": 1,
+            "value": "100052.73"
+          },
+          {
+            "count": 1,
+            "value": "100067.49"
+          },
+          {
+            "count": 1,
+            "value": "100198.87"
+          },
+          {
+            "count": 1,
+            "value": "100203.35"
+          },
+          {
+            "count": 1,
+            "value": "100273.56"
+          },
+          {
+            "count": 1,
+            "value": "100324.36"
+          },
+          {
+            "count": 1,
+            "value": "100371.35"
+          }
+        ],
+        "type": "double"
+      },
+      {
+        "distinctCount": 2,
+        "histogram": {
+          "above": 0,
+          "below": 0,
+          "counts": [
+            4943,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            57
+          ],
+          "empty": 0,
+          "high": 1,
+          "low": 0
+        },
+        "masked": false,
+        "max": "1",
+        "mean": 0.0114,
+        "min": "0",
+        "name": "is_fraud",
+        "nonNullCount": 5000,
+        "nullCount": 0,
+        "rowCount": 5000,
+        "rowsPerDay": null,
+        "topValues": [
+          {
+            "count": 4943,
+            "value": "0"
+          },
+          {
+            "count": 57,
+            "value": "1"
+          }
+        ],
+        "type": "bigint"
+      },
+      {
+        "distinctCount": 2,
+        "histogram": {
+          "above": 2,
+          "below": 0,
+          "counts": [
+            4998,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "empty": 0,
+          "high": 0,
+          "low": 0
+        },
+        "masked": false,
+        "max": "1",
+        "mean": 0.0004,
+        "min": "0",
+        "name": "is_flagged_fraud",
+        "nonNullCount": 5000,
+        "nullCount": 0,
+        "rowCount": 5000,
+        "rowsPerDay": null,
+        "topValues": [
+          {
+            "count": 4998,
+            "value": "0"
+          },
+          {
+            "count": 2,
+            "value": "1"
+          }
+        ],
+        "type": "bigint"
+      }
+    ],
+    "id": "paysim",
+    "version": 1
+  },
+  "insights": {
+    "checksRun": 15,
+    "findings": [
+      {
+        "checkId": "anomaly:rows",
+        "column": "",
+        "examples": [
+          {
+            "amount": "4900726.56",
+            "is_flagged_fraud": "0",
+            "is_fraud": "0",
+            "name_orig": "(personal data)",
+            "newbalance_dest": "5078318.16",
+            "newbalance_orig": "3389.58",
+            "oldbalance_dest": "177591.6",
+            "oldbalance_org": "4904116.14",
+            "step": "673",
+            "type": "DEBIT",
+            "why": "oldbalance org 4,904,116.14 is far above the usual 0 to 198,380.13; amount 4,900,726.56 is far above the usual 1,792.34 to 261,537.66"
+          },
+          {
+            "amount": "1991785.41",
+            "is_flagged_fraud": "0",
+            "is_fraud": "0",
+            "name_orig": "(personal data)",
+            "newbalance_dest": "2106660.94",
+            "newbalance_orig": "11719.69",
+            "oldbalance_dest": "114875.53",
+            "oldbalance_org": "2003505.1",
+            "step": "195",
+            "type": "CASH_IN",
+            "why": "oldbalance org 2,003,505.10 is far above the usual 0 to 198,380.13; amount 1,991,785.41 is far above the usual 1,792.34 to 261,537.66"
+          },
+          {
+            "amount": "757402.9",
+            "is_flagged_fraud": "1",
+            "is_fraud": "1",
+            "name_orig": "(personal data)",
+            "newbalance_dest": "886736.92",
+            "newbalance_orig": "0.0",
+            "oldbalance_dest": "129334.02",
+            "oldbalance_org": "778744.45",
+            "step": "689",
+            "type": "TRANSFER",
+            "why": "is fraud 1 is far above the usual 0 to 0; is flagged fraud 1 is far above the usual 0 to 0"
+          },
+          {
+            "amount": "2341463.7",
+            "is_flagged_fraud": "0",
+            "is_fraud": "0",
+            "name_orig": "(personal data)",
+            "newbalance_dest": "2375188.18",
+            "newbalance_orig": "21045.34",
+            "oldbalance_dest": "33724.48",
+            "oldbalance_org": "2362509.04",
+            "step": "656",
+            "type": "CASH_OUT",
+            "why": "oldbalance org 2,362,509.04 is far above the usual 0 to 198,380.13; amount 2,341,463.70 is far above the usual 1,792.34 to 261,537.66"
+          },
+          {
+            "amount": "1089617.34",
+            "is_flagged_fraud": "0",
+            "is_fraud": "0",
+            "name_orig": "(personal data)",
+            "newbalance_dest": "1090144.79",
+            "newbalance_orig": "47046.81",
+            "oldbalance_dest": "527.45",
+            "oldbalance_org": "1136664.15",
+            "step": "736",
+            "type": "TRANSFER",
+            "why": "oldbalance org 1,136,664.15 is far above the usual 0 to 198,380.13; amount 1,089,617.34 is far above the usual 1,792.34 to 261,537.66"
+          }
+        ],
+        "explain": "5 rows look unlike the rest of the data: their values together sit far from the usual ones.",
+        "failing": 5,
+        "fillable": null,
+        "fit": {
+          "goal": "Hold the unusual financial transactions for a person to review",
+          "kind": "hold",
+          "label": "Hold",
+          "reason": "These rows look unlike the rest; hold them for a person to review.",
+          "template": null
+        },
+        "kind": "anomaly",
+        "previous": null,
+        "sentence": "5 rows look unlike the rest of the data: their values together sit far from the usual ones.",
+        "share": 0.001,
+        "source": "learned"
+      }
+    ],
+    "id": "paysim",
+    "roles": {
+      "entityKey": [
+        "name_orig"
+      ],
+      "personalData": [
+        "name_orig",
+        "name_dest"
+      ],
+      "timeColumn": "step"
+    },
+    "story": {
+      "about": [
+        "5,000 financial transactions, each about one name orig.",
+        "It has 11 columns, dated by step, and name orig and name dest is personal data that CEAP never shows."
+      ],
+      "goodFor": [
+        "Hold risky payments and ask the account holder before they are released (fraud-check)."
+      ],
+      "needs": [
+        "5 rows look unlike the rest of the data: their values together sit far from the usual ones.",
+        "Data to ask for first: No customer email or phone number. CEAP cannot ask any customer anything without a way to reach them."
+      ],
+      "source": "rules"
+    },
+    "summary": "5,000 rows and 11 columns, about each name orig, dated by step.",
+    "version": 1
+  },
+  "specYaml": "program: fraud-check\ndataset: paysim\ngaps: gaps.sql\nsubject: name_orig\neligibility:\n  exclude: []\n  cooldown_days: 0\nactions:\n  - kind: hold\n    min_score: 0.8\n    max_hold_hours: 24\n    on_timeout: keep_held\n    on_error: allow\n  - kind: ask\n    who: account_holder\n    channel: push\nchoose: best_value_minus_cost\narbitration:\n  priority: 90\n  budget:\n    asks_per_person_per_day: 3\n    holds_per_day: 500\nholdout: 0.05\nsuccess: loss_vs_holdout\nrank:\n  model: fraud-risk\n  label: is_fraud\n  features: features.sql\n",
+  "gapsSql": "SELECT\n  concat_ws('-', CAST(step AS STRING), name_orig, CAST(CAST(round(amount * 100) AS BIGINT) AS STRING)) AS subject,\n  'fraud_decision' AS field,\n  'the payment has no fraud decision yet' AS detail\nFROM {{dataset}}\nWHERE type IN ('TRANSFER', 'CASH_OUT')\n  AND to_date(timestamp '2026-12-07 00:00:00' + make_interval(0, 0, 0, 0, CAST(step AS INT), 0, 0)) = date '{{run_day}}'\n  AND concat_ws('-', CAST(step AS STRING), name_orig, CAST(CAST(round(amount * 100) AS BIGINT) AS STRING))\n    NOT IN (SELECT subject FROM {{online_decisions}})\n",
+  "dryRun": {
+    "datasetVersion": 1,
+    "error": null,
+    "finishedAt": "2026-12-13T21:30:49.043Z",
+    "mode": "dry_run",
+    "preview": {
+      "budget": [
+        {
+          "cap": 3,
+          "daysNeeded": 0,
+          "key": "asks_per_person_per_day",
+          "proposed": 0
+        },
+        {
+          "cap": 500,
+          "daysNeeded": 0,
+          "key": "holds_per_day",
+          "proposed": 0
+        }
+      ],
+      "cost": {
+        "athenaBytes": 4259,
+        "glueDpuSeconds": 171,
+        "paidApiCalls": 0,
+        "usd": 0.02
+      },
+      "datasetRows": 5000,
+      "eligibleGaps": 59,
+      "eligibleSubjects": 59,
+      "gapsFound": 59,
+      "holdout": 0,
+      "holdoutEstimate": 3,
+      "notEligible": {
+        "cooldown": 0
+      },
+      "notes": {
+        "score_below_threshold": 59
+      },
+      "proposed": {
+        "ask": 0,
+        "hold": 0,
+        "none": 59
+      },
+      "sample": [
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "084a30b0d42a2669",
+          "proposed": "none",
+          "subject": "165-C6496493759-583277"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "0e5affad8b26f6e9",
+          "proposed": "none",
+          "subject": "167-C3430205157-6141241"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "10737b6aebd11061",
+          "proposed": "none",
+          "subject": "156-C8721782512-246960"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "14b4809b298fdfaf",
+          "proposed": "none",
+          "subject": "165-C2336581569-124306"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "219620ae120acfdf",
+          "proposed": "none",
+          "subject": "160-C3242881479-6629542"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "2659352d5d844aca",
+          "proposed": "none",
+          "subject": "151-C5331422941-3993168"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "2d71b54e7268c219",
+          "proposed": "none",
+          "subject": "146-C3202902743-878357"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "3d9912eb73bd32a7",
+          "proposed": "none",
+          "subject": "149-C6260859494-4569227"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "3dac2b15d37908dc",
+          "proposed": "none",
+          "subject": "144-C259240043-1108569"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "3f1c0a20d1d68d73",
+          "proposed": "none",
+          "subject": "147-C3830087601-21728393"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "4277c69a07cfc2bb",
+          "proposed": "none",
+          "subject": "149-C558625214-5866008"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "4d66e2f58a97b178",
+          "proposed": "none",
+          "subject": "146-C2472420679-30802373"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "507ad4fccb6040b4",
+          "proposed": "none",
+          "subject": "147-C2023620463-3074299"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "54f8973268aff88a",
+          "proposed": "none",
+          "subject": "149-C3957559824-2077513"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "562cf03cab77f9ac",
+          "proposed": "none",
+          "subject": "149-C4372179568-1369500"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "569c7a9c17c96126",
+          "proposed": "none",
+          "subject": "157-C7171709287-2743195"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "577ce7224cf1139b",
+          "proposed": "none",
+          "subject": "163-C4857291662-4942935"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "59d980b8bef462b3",
+          "proposed": "none",
+          "subject": "145-C9737942295-1662348"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "5eb90850b22a8c7c",
+          "proposed": "none",
+          "subject": "144-C7101882100-3064105"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "60188fc9d2707f8d",
+          "proposed": "none",
+          "subject": "146-C8534380592-372684"
+        }
+      ],
+      "subjects": 59
+    },
+    "programId": "fraud-check",
+    "programVersion": 1,
+    "runDay": "2026-12-13",
+    "runId": "01M9RMXGT7K19BSQG04SDMVKAY",
+    "startedAt": "2026-12-13T21:28:36Z",
+    "status": "succeeded"
+  },
+  "liveRun": {
+    "approvedAt": "2026-12-13T21:30:50Z",
+    "approvedBy": "demo@example.com",
+    "counts": {
+      "allowed": 0,
+      "answered": 0,
+      "deferred": 0,
+      "executed": 0,
+      "failed": 0,
+      "gaps": 59,
+      "none": 58
+    },
+    "datasetVersion": 1,
+    "error": null,
+    "finishedAt": "2026-12-13T21:33:59.535Z",
+    "mode": "live",
+    "preview": {
+      "budget": [
+        {
+          "cap": 3,
+          "daysNeeded": 0,
+          "key": "asks_per_person_per_day",
+          "proposed": 0
+        },
+        {
+          "cap": 500,
+          "daysNeeded": 0,
+          "key": "holds_per_day",
+          "proposed": 0
+        }
+      ],
+      "cost": {
+        "athenaBytes": 4259,
+        "glueDpuSeconds": 158,
+        "paidApiCalls": 0,
+        "usd": 0.02
+      },
+      "datasetRows": 5000,
+      "eligibleGaps": 59,
+      "eligibleSubjects": 59,
+      "gapsFound": 59,
+      "holdout": 1,
+      "holdoutEstimate": 3,
+      "notEligible": {
+        "cooldown": 0
+      },
+      "notes": {
+        "score_below_threshold": 58
+      },
+      "proposed": {
+        "ask": 0,
+        "hold": 0,
+        "none": 58
+      },
+      "sample": [
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "084a30b0d42a2669",
+          "proposed": "none",
+          "subject": "165-C6496493759-583277"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "0e5affad8b26f6e9",
+          "proposed": "none",
+          "subject": "167-C3430205157-6141241"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "10737b6aebd11061",
+          "proposed": "none",
+          "subject": "156-C8721782512-246960"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "14b4809b298fdfaf",
+          "proposed": "none",
+          "subject": "165-C2336581569-124306"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "219620ae120acfdf",
+          "proposed": "none",
+          "subject": "160-C3242881479-6629542"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "2659352d5d844aca",
+          "proposed": "none",
+          "subject": "151-C5331422941-3993168"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "2d71b54e7268c219",
+          "proposed": "none",
+          "subject": "146-C3202902743-878357"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "3d9912eb73bd32a7",
+          "proposed": "none",
+          "subject": "149-C6260859494-4569227"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "3dac2b15d37908dc",
+          "proposed": "none",
+          "subject": "144-C259240043-1108569"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "3f1c0a20d1d68d73",
+          "proposed": "none",
+          "subject": "147-C3830087601-21728393"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "4277c69a07cfc2bb",
+          "proposed": "none",
+          "subject": "149-C558625214-5866008"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "4d66e2f58a97b178",
+          "proposed": "none",
+          "subject": "146-C2472420679-30802373"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "507ad4fccb6040b4",
+          "proposed": "none",
+          "subject": "147-C2023620463-3074299"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "54f8973268aff88a",
+          "proposed": "none",
+          "subject": "149-C3957559824-2077513"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "562cf03cab77f9ac",
+          "proposed": "none",
+          "subject": "149-C4372179568-1369500"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "569c7a9c17c96126",
+          "proposed": "none",
+          "subject": "157-C7171709287-2743195"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "577ce7224cf1139b",
+          "proposed": "none",
+          "subject": "163-C4857291662-4942935"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "59d980b8bef462b3",
+          "proposed": "none",
+          "subject": "145-C9737942295-1662348"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "5eb90850b22a8c7c",
+          "proposed": "none",
+          "subject": "144-C7101882100-3064105"
+        },
+        {
+          "eligible": true,
+          "field": "fraud_decision",
+          "gapId": "60188fc9d2707f8d",
+          "proposed": "none",
+          "subject": "146-C8534380592-372684"
+        }
+      ],
+      "subjects": 59
+    },
+    "programId": "fraud-check",
+    "programVersion": 1,
+    "runDay": "2026-12-13",
+    "runId": "01M9RN1K07KPV350CQYQMV909C",
+    "startedAt": "2026-12-13T21:30:50Z",
+    "status": "succeeded"
+  },
+  "readout": {
+    "arms": {
+      "holdout": {
+        "outcomes": 0,
+        "rate": 0,
+        "successes": 0
+      },
+      "treated": {
+        "outcomes": 0,
+        "rate": 0,
+        "successes": 0
+      }
+    },
+    "autofill": null,
+    "budget": [
+      {
+        "deferred": 0,
+        "key": "asks_per_person_per_day",
+        "used": 0
+      },
+      {
+        "deferred": 0,
+        "key": "holds_per_day",
+        "used": 0
+      }
+    ],
+    "enrich": null,
+    "fraud": {
+      "holdout": {
+        "frictionPer1000": 0,
+        "lossPer1000": 0,
+        "payments": 0
+      },
+      "kept": 0,
+      "released": 0,
+      "timedOut": 0,
+      "treated": {
+        "frictionPer1000": 0,
+        "lossPer1000": 0,
+        "payments": 0
+      }
+    },
+    "holdoutShare": {
+      "actual": 0,
+      "target": 0.05
+    },
+    "kinds": [],
+    "lift": null,
+    "metric": "loss_vs_holdout",
+    "model": {
+      "championVersion": 4,
+      "k": 20,
+      "modelValue": 0,
+      "offlineLift": 1,
+      "replayed": false,
+      "ruleValue": 0
+    },
+    "organicFactor": null,
+    "programId": "fraud-check",
+    "replayAuc": null,
+    "replayed": false,
+    "status": "insufficient_data",
+    "warnings": [],
+    "window": {
+      "from": "2026-11-15",
+      "to": "2026-12-13"
+    }
+  }
+}

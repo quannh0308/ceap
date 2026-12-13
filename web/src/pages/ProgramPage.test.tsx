@@ -45,9 +45,9 @@ test('too few outcomes explain the wait instead of 0%', async () => {
 });
 
 test('a program with no real run says when results come', async () => {
-  renderApp('/programs/fraud-check');
+  renderApp('/programs/data-fix');
   expect(await screen.findByText(/No real run yet/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Try a practice run' })).toHaveAttribute('href', '/programs/fraud-check?tab=runs');
+  expect(screen.getByRole('link', { name: 'Try a practice run' })).toHaveAttribute('href', '/programs/data-fix?tab=runs');
 });
 
 test('the runs tab lists runs and asks before a real run', async () => {

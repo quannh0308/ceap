@@ -1,6 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { components } from '../api/schema';
 import type { DemoState } from './handlers';
+import { buildPaysimRuns } from './paysim';
 import { buildDemoReadout } from './readouts';
 
 type Run = components['schemas']['Run'];
@@ -76,6 +77,7 @@ export function seedDemoRuns(state: DemoState, now: number = Date.now()): DemoSt
       ...(mode === 'live' ? { counts: buildDemoCounts(preview, status), approvedBy: 'demo@example.com' } : {}),
     };
   });
+  buildPaysimRuns().forEach((run) => (state.runs[run.runId] = run));
   return state;
 }
 

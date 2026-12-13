@@ -27,7 +27,7 @@ WEB_URL = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name 
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: load-run data fixtures setup check test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
+.PHONY: demo-record load-run data fixtures setup check test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
 
 setup:
 	mise install
@@ -110,6 +110,10 @@ e2e-dev: stage-check
 
 web-screenshots:
 	cd web && CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" CEAP_SCREENSHOTS=1 $(RUN) npx playwright test --reporter=line -g "screenshots"
+
+demo-record: stage-check
+	@if [ -z "$${CEAP_SMOKE_PAYSIM_DATASET:-}" ]; then echo "CEAP_SMOKE_PAYSIM_DATASET is required" >&2; exit 2; fi
+	cd services && AWS_REGION=$(REGION) CEAP_SMOKE_STAGE=$(STAGE) CEAP_DEMO_RECORD=$(CURDIR)/web/src/demo/paysim.json $(RUN) go test -tags smoke -count=1 -timeout 30m -run TestRecordFraudCheckDemo ./smoke/...
 
 web-demo:
 	cd web && $(RUN) npx vite --mode demo --host 127.0.0.1 --port 5173 --strictPort

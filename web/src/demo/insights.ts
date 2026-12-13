@@ -1,4 +1,5 @@
 import type { components } from '../api/schema';
+import { buildPaysimInsights } from './paysim';
 
 type Insights = components['schemas']['DatasetInsights'];
 type Finding = components['schemas']['Finding'];
@@ -47,5 +48,6 @@ export const retailFullInsights: Insights = {
 
 export function buildDemoInsights(id: string, version: number): Insights {
   if (id === 'online_retail_full') return retailFullInsights;
+  if (id === 'paysim') return buildPaysimInsights();
   return { id, version, summary: '', roles: { entityKey: [], personalData: [] }, checksRun: 0, findings: [], story: { source: 'rules', about: [], goodFor: [], needs: [] } };
 }
