@@ -181,7 +181,12 @@ model with no versions. Train now shows only once a program has outcomes
 to learn from. **Agent access** explains what an AI agent may do without a
 person, lists your agent tokens with what each allows and how many uses are
 left, and creates a token for one program with plain choices ("Start a real
-run", "Approve a run"). The token is shown once. **About** shows the stage,
+run", "Approve a run"). The token is shown once. **Operations agent**
+turns the agent on or off (off by default; the approvers group only) and
+shows today's spend against the $0.25 daily budget and the share of
+proposals accepted in the last 30 days. When the agent is on, each failed
+run on Home gets a proposal under it: what happened, why, one suggested
+change, Accept (opens the page to make the change) and Dismiss. **About** shows the stage,
 the version and the API status.
 
 ![Models](images/gui/models.png)
