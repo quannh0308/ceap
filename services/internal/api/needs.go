@@ -154,7 +154,7 @@ func convertNeed(n need.Need, datasetID string) gen.DataNeed {
 		}
 	}
 	if n.Status != need.StatusDelivered {
-		text := need.BuildRequestText(n, datasetID, "/datasets/"+datasetID)
+		text := need.BuildRequestText(n, datasetID, "/data/"+datasetID)
 		out.RequestText = &text
 	}
 	return out

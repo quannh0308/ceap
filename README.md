@@ -55,9 +55,12 @@ Not for:
 - Install it in your own AWS account: [install guide](docs/07-install-on-aws.md).
 - Read [why CEAP](docs/11-why-ceap.md) for what it does for a bank, a shop or a marketplace.
 
-> **Status:** milestones 1-27 are built, tested and running on a dev stage
-> in AWS; milestone 26's landing-file cleanup and milestone 25's drift view
-> and cost estimate are left. Milestones 29 and 30 are being built. See
+> **Status:** milestones 1-27 and 30 are built, tested and running on a
+> dev stage in AWS; milestone 26's landing-file cleanup and milestone 25's
+> drift view and cost estimate are left. Milestone 30 lists the data a
+> table lacks, why it matters and what it unlocks, and records a request to
+> the owner; sending it through Route or Ask is left. Milestone 29 is being
+> built. See
 > [reliability, AI actions and model serving](docs/09-reliability-and-ai.md)
 > and [scale and availability](docs/10-scale-and-availability.md).
 

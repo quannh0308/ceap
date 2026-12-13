@@ -148,3 +148,18 @@ What was built on 2026-12-13 differs from the design above in these ways:
   for requests older than 30 days (4.2, the `FindStale` rule exists but no
   page calls it), an owner channel named at confirm (3.5), and
   `explain_dataset` carrying the top 3 needs.
+- **Docs.** The owner asked for docs 02, 04, 06 and 09 and the README
+  status; docs 05, 08 and 11 named in the tasks were not changed.
+
+## Dev check, 2026-12-13
+
+`GET /datasets/online_retail_full/needs` on dev (1,067,371 rows) after one
+proposer refresh returned, in this order: "customer_id is empty on
+243,007 rows (22.8%)" (measured, unlocks review-request); "No customer
+email or phone number" (required, unlocks review-request and ask); "No
+delivery date" (required by review-request); then 5 proposed needs, among
+them "product category" and "reason code on cancellations". "Ask the
+owner" recorded a request with status open, the owner status moved it to
+accepted, and the story ended with "Data to ask for first: customer_id is
+empty on 243,007 rows (22.8%)." The test request and the accepted test need
+were reset afterwards.

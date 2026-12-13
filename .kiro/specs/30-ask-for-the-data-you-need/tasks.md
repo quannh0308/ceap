@@ -26,6 +26,6 @@
 
 - [ ] 6. Final checkpoint
   - [ ] 6.1 `make check` green, coverage at or above 80%
-  - [ ] 6.2 Deploy; the dev check on `online_retail_full`
-  - [ ] 6.3 Update docs 02, 05, 06, 08 and 11
+  - [x] 6.2 Deploy; the dev check on `online_retail_full` (see design.md, Dev check)
+  - [x] 6.3 Update docs (02, 04, 06, 09 and the README, as the owner asked; 05, 08 and 11 not changed)
   - _Requirements: 5.1, 5.2_

@@ -9,7 +9,7 @@ const ROWS = 1_067_371;
 
 function requestText(n: DataNeed): string {
   const s = n.suggested;
-  return `Data request for online_retail_full: ${n.what}.\nWhy it matters: ${n.why}\nReach: ${n.reach.rows.toLocaleString('en-US')} rows.\nIt unlocks: ${n.unlocks.join(', ')}.\nSuggested column: ${s?.column} (${s?.type}).\nDataset page: /datasets/online_retail_full\n`;
+  return `Data request for online_retail_full: ${n.what}.\nWhy it matters: ${n.why}\nReach: ${n.reach.rows.toLocaleString('en-US')} rows.\nIt unlocks: ${n.unlocks.join(', ')}.\nSuggested column: ${s?.column} (${s?.type}).\nDataset page: /data/online_retail_full\n`;
 }
 
 function withText(n: DataNeed): DataNeed {
