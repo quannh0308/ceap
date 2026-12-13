@@ -132,8 +132,9 @@ CEAP's core.
   on request (p95 at most 300 ms on dev,
   [milestone 11](../.kiro/specs/11-stop-fraud-while-checking/tasks.md)); online scoring for any program is
   *(coming)* in [milestone 25](09-reliability-and-ai.md).
-- Not a customer segmentation tool: it builds campaign lists from rules
-  (milestone 29), not a full set of value tiers.
+- Not a customer segmentation tool: it puts customers in five value tiers
+  by simple rules (milestone 29) to build campaign lists, not a model of
+  customer value.
 
 ## Try it
 

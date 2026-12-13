@@ -139,6 +139,11 @@ flowchart LR
   days) and the column charts. `anomaly-watch` adds the learned scan. The
   stage installs both; a person can turn either off in the App Store, and
   the dataset page then says which cards are gone.
+- **Value tiers are rules.** On a dataset with a person key, a time
+  column and an amount, the checks job also stores one `value_tier:<amount>`
+  item with customers per tier (top 5% by spend, dormant, at risk, new,
+  growing). It is not a failing finding; insights return it as
+  `valueTiers`, and the customer-value templates act on three tiers.
 - **One Glue pass per job.** The checks job counts every check in one
   aggregate. The anomaly job fits an isolation forest on a sample of up to
   1 million rows and scores every row; versions above `anomalyRowCap` are

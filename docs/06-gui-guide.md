@@ -80,7 +80,15 @@ of the findings by rows affected and one row per finding with its count,
 share, source (Built-in, Proposed or Learned), the change since the last
 version, the cheapest action that fits (such as "Auto-fill", "Ask" or
 "Expected") with the reason, and "Fix it with a program", which opens the
-new program flow with the matching template or a drafted goal. A finding
+new program flow with the matching template or a drafted goal. On a
+transactions dataset (a person key, a time column and an amount) a
+**Customers by value** card follows: a bar chart of customers per tier (top,
+at risk, dormant, new, steady or growing), the ready-made programs that act
+on a tier with their counts, and the line "CEAP picks the customers; your
+campaign tool contacts them". The needs then name those tiers, for example
+"251 top customers by amount: reward them with Reward top customers". In
+the new program flow, the three customer-value templates show only on such
+a dataset, first, with how many customers each would reach. A finding
 that fits Explain only has "Mark as expected": it stores an accepted check
 that covers the finding, a snackbar confirms it, and the finding shows as
 Expected from then on. For an
