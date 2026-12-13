@@ -577,6 +577,99 @@ func (e PaymentType) Valid() bool {
 	}
 }
 
+// Defines values for ProposalConfidence.
+const (
+	High   ProposalConfidence = "high"
+	Low    ProposalConfidence = "low"
+	Medium ProposalConfidence = "medium"
+)
+
+// Valid indicates whether the value is a known member of the ProposalConfidence enum.
+func (e ProposalConfidence) Valid() bool {
+	switch e {
+	case High:
+		return true
+	case Low:
+		return true
+	case Medium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalKind.
+const (
+	ConnectionDisabled ProposalKind = "ConnectionDisabled"
+	ConnectorStalled   ProposalKind = "ConnectorStalled"
+	InstallFailed      ProposalKind = "InstallFailed"
+	ReadoutDropped     ProposalKind = "ReadoutDropped"
+	RunFailed          ProposalKind = "RunFailed"
+)
+
+// Valid indicates whether the value is a known member of the ProposalKind enum.
+func (e ProposalKind) Valid() bool {
+	switch e {
+	case ConnectionDisabled:
+		return true
+	case ConnectorStalled:
+		return true
+	case InstallFailed:
+		return true
+	case ReadoutDropped:
+		return true
+	case RunFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalStatus.
+const (
+	ProposalStatusAccepted  ProposalStatus = "accepted"
+	ProposalStatusAnalysing ProposalStatus = "analysing"
+	ProposalStatusDismissed ProposalStatus = "dismissed"
+	ProposalStatusOpen      ProposalStatus = "open"
+	ProposalStatusPaused    ProposalStatus = "paused"
+)
+
+// Valid indicates whether the value is a known member of the ProposalStatus enum.
+func (e ProposalStatus) Valid() bool {
+	switch e {
+	case ProposalStatusAccepted:
+		return true
+	case ProposalStatusAnalysing:
+		return true
+	case ProposalStatusDismissed:
+		return true
+	case ProposalStatusOpen:
+		return true
+	case ProposalStatusPaused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalDecisionDecision.
+const (
+	ProposalDecisionDecisionAccept  ProposalDecisionDecision = "accept"
+	ProposalDecisionDecisionDismiss ProposalDecisionDecision = "dismiss"
+)
+
+// Valid indicates whether the value is a known member of the ProposalDecisionDecision enum.
+func (e ProposalDecisionDecision) Valid() bool {
+	switch e {
+	case ProposalDecisionDecisionAccept:
+		return true
+	case ProposalDecisionDecisionDismiss:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadoutStatus.
 const (
 	ReadoutStatusInsufficientData ReadoutStatus = "insufficient_data"
@@ -815,6 +908,21 @@ type ActionResult struct {
 	CapturedAt time.Time `json:"capturedAt"`
 	Kind       string    `json:"kind"`
 	Source     string    `json:"source"`
+}
+
+// AgentSettings defines model for AgentSettings.
+type AgentSettings struct {
+	AcceptRate30d *float32 `json:"acceptRate30d,omitempty"`
+	Accepted30d   int      `json:"accepted30d"`
+	BudgetUsd     float32  `json:"budgetUsd"`
+	Decided30d    int      `json:"decided30d"`
+	Enabled       bool     `json:"enabled"`
+	SpentTodayUsd float32  `json:"spentTodayUsd"`
+}
+
+// AgentSettingsRequest defines model for AgentSettingsRequest.
+type AgentSettingsRequest struct {
+	Enabled bool `json:"enabled"`
 }
 
 // Alarm defines model for Alarm.
@@ -1785,6 +1893,49 @@ type ProgramVersion struct {
 	Version   int       `json:"version"`
 }
 
+// Proposal defines model for Proposal.
+type Proposal struct {
+	Cause      string             `json:"cause"`
+	Change     string             `json:"change"`
+	Confidence ProposalConfidence `json:"confidence"`
+	CostUsd    float32            `json:"costUsd"`
+	CreatedAt  time.Time          `json:"createdAt"`
+	DecidedAt  *time.Time         `json:"decidedAt,omitempty"`
+	DecidedBy  *string            `json:"decidedBy,omitempty"`
+	Effect     string             `json:"effect"`
+	Evidence   []string           `json:"evidence"`
+	ItemId     string             `json:"itemId"`
+	Kind       ProposalKind       `json:"kind"`
+	Status     ProposalStatus     `json:"status"`
+	Subject    string             `json:"subject"`
+	ToolCalls  int                `json:"toolCalls"`
+	What       string             `json:"what"`
+	Why        string             `json:"why"`
+}
+
+// ProposalConfidence defines model for Proposal.Confidence.
+type ProposalConfidence string
+
+// ProposalKind defines model for Proposal.Kind.
+type ProposalKind string
+
+// ProposalStatus defines model for Proposal.Status.
+type ProposalStatus string
+
+// ProposalDecision defines model for ProposalDecision.
+type ProposalDecision struct {
+	Decision ProposalDecisionDecision `json:"decision"`
+}
+
+// ProposalDecisionDecision defines model for ProposalDecision.Decision.
+type ProposalDecisionDecision string
+
+// ProposalList defines model for ProposalList.
+type ProposalList struct {
+	Items  []Proposal `json:"items"`
+	Paused bool       `json:"paused"`
+}
+
 // Readout defines model for Readout.
 type Readout struct {
 	Arms struct {
@@ -2217,6 +2368,9 @@ type GetRunParams struct {
 // GetRunParamsInclude defines parameters for GetRun.
 type GetRunParamsInclude string
 
+// PutAgentSettingsJSONRequestBody defines body for PutAgentSettings for application/json ContentType.
+type PutAgentSettingsJSONRequestBody = AgentSettingsRequest
+
 // PutAppConfigJSONRequestBody defines body for PutAppConfig for application/json ContentType.
 type PutAppConfigJSONRequestBody = AppConfigRequest
 
@@ -2249,6 +2403,9 @@ type PostProgramPreviewJSONRequestBody = PreviewRequest
 
 // PostProgramRunJSONRequestBody defines body for PostProgramRun for application/json ContentType.
 type PostProgramRunJSONRequestBody = PreviewRequest
+
+// DecideProposalJSONRequestBody defines body for DecideProposal for application/json ContentType.
+type DecideProposalJSONRequestBody = ProposalDecision
 
 // PostResultsJSONRequestBody defines body for PostResults for application/json ContentType.
 type PostResultsJSONRequestBody = ResultSubmission
@@ -2335,6 +2492,25 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// GetAgentSettings Read whether the operations agent is on, today's spend and the accept rate over 30 days
+	//
+	// Corresponds with GET /agent (the `GetAgentSettings` operationId).
+	GetAgentSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutAgentSettingsWithBody Turn the operations agent on or off for this stage
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /agent (the `PutAgentSettings` operationId).
+	PutAgentSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutAgentSettings Turn the operations agent on or off for this stage
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /agent (the `PutAgentSettings` operationId).
+	PutAgentSettings(ctx context.Context, body PutAgentSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAlarms List the stage alarms that are firing now
 	//
@@ -2635,6 +2811,25 @@ type ClientInterface interface {
 	// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
 	PostProgramRun(ctx context.Context, id string, body PostProgramRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListProposals List the operations agent's proposals, newest first, and whether the agent is paused for today
+	//
+	// Corresponds with GET /proposals (the `ListProposals` operationId).
+	ListProposals(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideProposalWithBody Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /proposals/{itemId}/decision (the `DecideProposal` operationId).
+	DecideProposalWithBody(ctx context.Context, itemId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideProposal Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /proposals/{itemId}/decision (the `DecideProposal` operationId).
+	DecideProposal(ctx context.Context, itemId string, body DecideProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostResultsWithBody Capture the answer to an ask, or an opt-out; the answer token is the only credential
 	//
 	// Takes any type of body and a specified content type.
@@ -2703,6 +2898,55 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /tokens/{id} (the `DeleteToken` operationId).
 	DeleteToken(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetAgentSettings Read whether the operations agent is on, today's spend and the accept rate over 30 days
+//
+// Corresponds with GET /agent (the `GetAgentSettings` operationId).
+func (c *Client) GetAgentSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentSettingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutAgentSettingsWithBody Turn the operations agent on or off for this stage
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /agent (the `PutAgentSettings` operationId).
+func (c *Client) PutAgentSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAgentSettingsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutAgentSettings Turn the operations agent on or off for this stage
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /agent (the `PutAgentSettings` operationId).
+func (c *Client) PutAgentSettings(ctx context.Context, body PutAgentSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAgentSettingsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ListAlarms List the stage alarms that are firing now
@@ -3514,6 +3758,55 @@ func (c *Client) PostProgramRun(ctx context.Context, id string, body PostProgram
 	return c.Client.Do(req)
 }
 
+// ListProposals List the operations agent's proposals, newest first, and whether the agent is paused for today
+//
+// Corresponds with GET /proposals (the `ListProposals` operationId).
+func (c *Client) ListProposals(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProposalsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideProposalWithBody Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /proposals/{itemId}/decision (the `DecideProposal` operationId).
+func (c *Client) DecideProposalWithBody(ctx context.Context, itemId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideProposalRequestWithBody(c.Server, itemId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideProposal Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /proposals/{itemId}/decision (the `DecideProposal` operationId).
+func (c *Client) DecideProposal(ctx context.Context, itemId string, body DecideProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideProposalRequest(c.Server, itemId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // PostResultsWithBody Capture the answer to an ask, or an opt-out; the answer token is the only credential
 //
 // Takes any type of body and a specified content type.
@@ -3691,6 +3984,73 @@ func (c *Client) DeleteToken(ctx context.Context, id string, reqEditors ...Reque
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetAgentSettingsRequest constructs an http.Request for the GetAgentSettings method
+func NewGetAgentSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/agent"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutAgentSettingsRequest calls the generic PutAgentSettings builder with application/json body
+func NewPutAgentSettingsRequest(server string, body PutAgentSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutAgentSettingsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutAgentSettingsRequestWithBody constructs an http.Request for the PutAgentSettings method, with any body, and a specified content type
+func NewPutAgentSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/agent"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewListAlarmsRequest constructs an http.Request for the ListAlarms method
@@ -5360,6 +5720,80 @@ func NewPostProgramRunRequestWithBody(server string, id string, contentType stri
 	return req, nil
 }
 
+// NewListProposalsRequest constructs an http.Request for the ListProposals method
+func NewListProposalsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/proposals"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDecideProposalRequest calls the generic DecideProposal builder with application/json body
+func NewDecideProposalRequest(server string, itemId string, body DecideProposalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideProposalRequestWithBody(server, itemId, "application/json", bodyReader)
+}
+
+// NewDecideProposalRequestWithBody constructs an http.Request for the DecideProposal method, with any body, and a specified content type
+func NewDecideProposalRequestWithBody(server string, itemId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "itemId", itemId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/proposals/" + pathParam0 + "/decision"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostResultsRequest calls the generic PostResults builder with application/json body
 func NewPostResultsRequest(server string, body PostResultsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -5729,6 +6163,27 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetAgentSettingsWithResponse Read whether the operations agent is on, today's spend and the accept rate over 30 days
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /agent (the `GetAgentSettings` operationId).
+	GetAgentSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAgentSettingsResponse, error)
+
+	// PutAgentSettingsWithBodyWithResponse Turn the operations agent on or off for this stage
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /agent (the `PutAgentSettings` operationId).
+	PutAgentSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAgentSettingsResponse, error)
+
+	// PutAgentSettingsWithResponse Turn the operations agent on or off for this stage
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /agent (the `PutAgentSettings` operationId).
+	PutAgentSettingsWithResponse(ctx context.Context, body PutAgentSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutAgentSettingsResponse, error)
+
 	// ListAlarmsWithResponse List the stage alarms that are firing now
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -6086,6 +6541,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /programs/{id}/runs (the `PostProgramRun` operationId).
 	PostProgramRunWithResponse(ctx context.Context, id string, body PostProgramRunJSONRequestBody, reqEditors ...RequestEditorFn) (*PostProgramRunResponse, error)
 
+	// ListProposalsWithResponse List the operations agent's proposals, newest first, and whether the agent is paused for today
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /proposals (the `ListProposals` operationId).
+	ListProposalsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListProposalsResponse, error)
+
+	// DecideProposalWithBodyWithResponse Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /proposals/{itemId}/decision (the `DecideProposal` operationId).
+	DecideProposalWithBodyWithResponse(ctx context.Context, itemId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideProposalResponse, error)
+
+	// DecideProposalWithResponse Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /proposals/{itemId}/decision (the `DecideProposal` operationId).
+	DecideProposalWithResponse(ctx context.Context, itemId string, body DecideProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideProposalResponse, error)
+
 	// PostResultsWithBodyWithResponse Capture the answer to an ask, or an opt-out; the answer token is the only credential
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -6162,6 +6638,109 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /tokens/{id} (the `DeleteToken` operationId).
 	DeleteTokenWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteTokenResponse, error)
+}
+
+type GetAgentSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AgentSettings
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAgentSettingsResponse) GetJSON200() *AgentSettings {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetAgentSettingsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAgentSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAgentSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAgentSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAgentSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutAgentSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AgentSettings
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutAgentSettingsResponse) GetJSON200() *AgentSettings {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutAgentSettingsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutAgentSettingsResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r PutAgentSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutAgentSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutAgentSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutAgentSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type ListAlarmsResponse struct {
@@ -8672,6 +9251,116 @@ func (r PostProgramRunResponse) ContentType() string {
 	return ""
 }
 
+type ListProposalsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProposalList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProposalsResponse) GetJSON200() *ProposalList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListProposalsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProposalsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProposalsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProposalsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProposalsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Proposal
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DecideProposalResponse) GetJSON200() *Proposal {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DecideProposalResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DecideProposalResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DecideProposalResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideProposalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostResultsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -9097,6 +9786,45 @@ func (r DeleteTokenResponse) ContentType() string {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
+}
+
+// GetAgentSettingsWithResponse Read whether the operations agent is on, today's spend and the accept rate over 30 days
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /agent (the `GetAgentSettings` operationId).
+func (c *ClientWithResponses) GetAgentSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAgentSettingsResponse, error) {
+	rsp, err := c.GetAgentSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAgentSettingsResponse(rsp)
+}
+
+// PutAgentSettingsWithBodyWithResponse Turn the operations agent on or off for this stage
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /agent (the `PutAgentSettings` operationId).
+func (c *ClientWithResponses) PutAgentSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAgentSettingsResponse, error) {
+	rsp, err := c.PutAgentSettingsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAgentSettingsResponse(rsp)
+}
+
+// PutAgentSettingsWithResponse Turn the operations agent on or off for this stage
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /agent (the `PutAgentSettings` operationId).
+func (c *ClientWithResponses) PutAgentSettingsWithResponse(ctx context.Context, body PutAgentSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutAgentSettingsResponse, error) {
+	rsp, err := c.PutAgentSettings(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAgentSettingsResponse(rsp)
 }
 
 // ListAlarmsWithResponse List the stage alarms that are firing now
@@ -9762,6 +10490,45 @@ func (c *ClientWithResponses) PostProgramRunWithResponse(ctx context.Context, id
 	return ParsePostProgramRunResponse(rsp)
 }
 
+// ListProposalsWithResponse List the operations agent's proposals, newest first, and whether the agent is paused for today
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /proposals (the `ListProposals` operationId).
+func (c *ClientWithResponses) ListProposalsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListProposalsResponse, error) {
+	rsp, err := c.ListProposals(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProposalsResponse(rsp)
+}
+
+// DecideProposalWithBodyWithResponse Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /proposals/{itemId}/decision (the `DecideProposal` operationId).
+func (c *ClientWithResponses) DecideProposalWithBodyWithResponse(ctx context.Context, itemId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideProposalResponse, error) {
+	rsp, err := c.DecideProposalWithBody(ctx, itemId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideProposalResponse(rsp)
+}
+
+// DecideProposalWithResponse Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /proposals/{itemId}/decision (the `DecideProposal` operationId).
+func (c *ClientWithResponses) DecideProposalWithResponse(ctx context.Context, itemId string, body DecideProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideProposalResponse, error) {
+	rsp, err := c.DecideProposal(ctx, itemId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideProposalResponse(rsp)
+}
+
 // PostResultsWithBodyWithResponse Capture the answer to an ask, or an opt-out; the answer token is the only credential
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -9903,6 +10670,79 @@ func (c *ClientWithResponses) DeleteTokenWithResponse(ctx context.Context, id st
 		return nil, err
 	}
 	return ParseDeleteTokenResponse(rsp)
+}
+
+// ParseGetAgentSettingsResponse parses an HTTP response from a GetAgentSettingsWithResponse call
+func ParseGetAgentSettingsResponse(rsp *http.Response) (*GetAgentSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAgentSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AgentSettings
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutAgentSettingsResponse parses an HTTP response from a PutAgentSettingsWithResponse call
+func ParsePutAgentSettingsResponse(rsp *http.Response) (*PutAgentSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutAgentSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AgentSettings
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseListAlarmsResponse parses an HTTP response from a ListAlarmsWithResponse call
@@ -11821,6 +12661,86 @@ func ParsePostProgramRunResponse(rsp *http.Response) (*PostProgramRunResponse, e
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProposalsResponse parses an HTTP response from a ListProposalsWithResponse call
+func ParseListProposalsResponse(rsp *http.Response) (*ListProposalsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProposalsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProposalList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideProposalResponse parses an HTTP response from a DecideProposalWithResponse call
+func ParseDecideProposalResponse(rsp *http.Response) (*DecideProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Proposal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest Conflict

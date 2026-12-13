@@ -27,9 +27,8 @@ import (
 )
 
 const (
-	defaultBudgetUSD = 0.25
-	novaLiteIn       = 0.06
-	novaLiteOut      = 0.24
+	novaLiteIn  = 0.06
+	novaLiteOut = 0.24
 )
 
 var agentReadTools = []string{"explain_dataset", "explain_action", "explain_app", "get_readout", "list_findings", "list_gaps", "list_apps"}
@@ -54,7 +53,7 @@ func runAgentLambda(ctx context.Context, log *slog.Logger) error {
 		return fmt.Errorf("start agent: %w", err)
 	}
 	db := dynamodb.NewFromConfig(awsCfg)
-	agents := store.NewAgentStore(db, cfg.TableName, cfg.Stage, readFloat(os.Getenv("AGENT_BUDGET_USD"), defaultBudgetUSD))
+	agents := store.NewAgentStore(db, cfg.TableName, cfg.Stage, readFloat(os.Getenv("AGENT_BUDGET_USD"), store.DefaultAgentBudgetUSD))
 	svc := &agent.Service{
 		Agent: &agent.Agent{
 			Model: bedrockruntime.NewFromConfig(awsCfg), ModelID: cfg.BedrockModelID, Budget: agents, Now: time.Now,

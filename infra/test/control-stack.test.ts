@@ -74,7 +74,7 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
 
 test('every log group keeps logs for 30 days', () => {
   const groups = template.findResources('AWS::Logs::LogGroup');
-  expect(Object.keys(groups)).toHaveLength(13);
+  expect(Object.keys(groups)).toHaveLength(14);
   for (const group of Object.values(groups)) {
     expect(group.Properties.RetentionInDays).toBe(30);
   }
@@ -215,5 +215,5 @@ test('every control Lambda role can read every lake table through Lake Formation
   const grants = template.findResources('AWS::LakeFormation::PrincipalPermissions', {
     Properties: { Permissions: ['SELECT', 'DESCRIBE'], Resource: { Table: Match.objectLike({ DatabaseName: 'ceap', TableWildcard: {} }) } },
   });
-  expect(Object.keys(grants)).toHaveLength(6);
+  expect(Object.keys(grants)).toHaveLength(7);
 });

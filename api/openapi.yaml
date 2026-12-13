@@ -281,6 +281,81 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /proposals:
+    get:
+      operationId: listProposals
+      summary: List the operations agent's proposals, newest first, and whether the agent is paused for today
+      responses:
+        "200":
+          description: The proposals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProposalList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /proposals/{itemId}/decision:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: decideProposal
+      summary: Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProposalDecision"
+      responses:
+        "200":
+          description: The decided proposal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Proposal"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /agent:
+    get:
+      operationId: getAgentSettings
+      summary: Read whether the operations agent is on, today's spend and the accept rate over 30 days
+      responses:
+        "200":
+          description: The agent settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: putAgentSettings
+      summary: Turn the operations agent on or off for this stage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentSettingsRequest"
+      responses:
+        "200":
+          description: The agent settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /alarms:
     get:
       operationId: listAlarms
@@ -1550,6 +1625,88 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Alarm"
+    Proposal:
+      type: object
+      required: [itemId, kind, subject, cause, what, why, evidence, change, effect, confidence, status, toolCalls, costUsd, createdAt]
+      properties:
+        itemId:
+          type: string
+        kind:
+          type: string
+          enum: [RunFailed, ConnectionDisabled, InstallFailed, ConnectorStalled, ReadoutDropped]
+        subject:
+          type: string
+        cause:
+          type: string
+        what:
+          type: string
+        why:
+          type: string
+        evidence:
+          type: array
+          items:
+            type: string
+        change:
+          type: string
+        effect:
+          type: string
+        confidence:
+          type: string
+          enum: [low, medium, high]
+        status:
+          type: string
+          enum: [analysing, open, paused, accepted, dismissed]
+        toolCalls:
+          type: integer
+        costUsd:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+    ProposalList:
+      type: object
+      required: [items, paused]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Proposal"
+        paused:
+          type: boolean
+    ProposalDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [accept, dismiss]
+    AgentSettings:
+      type: object
+      required: [enabled, budgetUsd, spentTodayUsd, decided30d, accepted30d]
+      properties:
+        enabled:
+          type: boolean
+        budgetUsd:
+          type: number
+        spentTodayUsd:
+          type: number
+        decided30d:
+          type: integer
+        accepted30d:
+          type: integer
+        acceptRate30d:
+          type: number
+    AgentSettingsRequest:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
     Alarm:
       type: object
       required: [name, description, since]

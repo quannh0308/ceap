@@ -65,6 +65,7 @@ type Deps struct {
 	CheckStore      check.Store
 	Alarms          AlarmReader
 	Candidates      CandidateReader
+	Agent           AgentStore
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

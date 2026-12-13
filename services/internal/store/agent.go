@@ -15,6 +15,8 @@ import (
 	"github.com/quannh0308/ceap/services/internal/agent"
 )
 
+const DefaultAgentBudgetUSD = 0.25
+
 var ErrProposalNotOpen = errors.New("the proposal is not open")
 
 type AgentStore struct {

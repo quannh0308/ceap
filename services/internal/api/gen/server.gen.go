@@ -580,6 +580,99 @@ func (e PaymentType) Valid() bool {
 	}
 }
 
+// Defines values for ProposalConfidence.
+const (
+	High   ProposalConfidence = "high"
+	Low    ProposalConfidence = "low"
+	Medium ProposalConfidence = "medium"
+)
+
+// Valid indicates whether the value is a known member of the ProposalConfidence enum.
+func (e ProposalConfidence) Valid() bool {
+	switch e {
+	case High:
+		return true
+	case Low:
+		return true
+	case Medium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalKind.
+const (
+	ConnectionDisabled ProposalKind = "ConnectionDisabled"
+	ConnectorStalled   ProposalKind = "ConnectorStalled"
+	InstallFailed      ProposalKind = "InstallFailed"
+	ReadoutDropped     ProposalKind = "ReadoutDropped"
+	RunFailed          ProposalKind = "RunFailed"
+)
+
+// Valid indicates whether the value is a known member of the ProposalKind enum.
+func (e ProposalKind) Valid() bool {
+	switch e {
+	case ConnectionDisabled:
+		return true
+	case ConnectorStalled:
+		return true
+	case InstallFailed:
+		return true
+	case ReadoutDropped:
+		return true
+	case RunFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalStatus.
+const (
+	ProposalStatusAccepted  ProposalStatus = "accepted"
+	ProposalStatusAnalysing ProposalStatus = "analysing"
+	ProposalStatusDismissed ProposalStatus = "dismissed"
+	ProposalStatusOpen      ProposalStatus = "open"
+	ProposalStatusPaused    ProposalStatus = "paused"
+)
+
+// Valid indicates whether the value is a known member of the ProposalStatus enum.
+func (e ProposalStatus) Valid() bool {
+	switch e {
+	case ProposalStatusAccepted:
+		return true
+	case ProposalStatusAnalysing:
+		return true
+	case ProposalStatusDismissed:
+		return true
+	case ProposalStatusOpen:
+		return true
+	case ProposalStatusPaused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalDecisionDecision.
+const (
+	ProposalDecisionDecisionAccept  ProposalDecisionDecision = "accept"
+	ProposalDecisionDecisionDismiss ProposalDecisionDecision = "dismiss"
+)
+
+// Valid indicates whether the value is a known member of the ProposalDecisionDecision enum.
+func (e ProposalDecisionDecision) Valid() bool {
+	switch e {
+	case ProposalDecisionDecisionAccept:
+		return true
+	case ProposalDecisionDecisionDismiss:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadoutStatus.
 const (
 	ReadoutStatusInsufficientData ReadoutStatus = "insufficient_data"
@@ -818,6 +911,21 @@ type ActionResult struct {
 	CapturedAt time.Time `json:"capturedAt"`
 	Kind       string    `json:"kind"`
 	Source     string    `json:"source"`
+}
+
+// AgentSettings defines model for AgentSettings.
+type AgentSettings struct {
+	AcceptRate30d *float32 `json:"acceptRate30d,omitempty"`
+	Accepted30d   int      `json:"accepted30d"`
+	BudgetUsd     float32  `json:"budgetUsd"`
+	Decided30d    int      `json:"decided30d"`
+	Enabled       bool     `json:"enabled"`
+	SpentTodayUsd float32  `json:"spentTodayUsd"`
+}
+
+// AgentSettingsRequest defines model for AgentSettingsRequest.
+type AgentSettingsRequest struct {
+	Enabled bool `json:"enabled"`
 }
 
 // Alarm defines model for Alarm.
@@ -1788,6 +1896,49 @@ type ProgramVersion struct {
 	Version   int       `json:"version"`
 }
 
+// Proposal defines model for Proposal.
+type Proposal struct {
+	Cause      string             `json:"cause"`
+	Change     string             `json:"change"`
+	Confidence ProposalConfidence `json:"confidence"`
+	CostUsd    float32            `json:"costUsd"`
+	CreatedAt  time.Time          `json:"createdAt"`
+	DecidedAt  *time.Time         `json:"decidedAt,omitempty"`
+	DecidedBy  *string            `json:"decidedBy,omitempty"`
+	Effect     string             `json:"effect"`
+	Evidence   []string           `json:"evidence"`
+	ItemId     string             `json:"itemId"`
+	Kind       ProposalKind       `json:"kind"`
+	Status     ProposalStatus     `json:"status"`
+	Subject    string             `json:"subject"`
+	ToolCalls  int                `json:"toolCalls"`
+	What       string             `json:"what"`
+	Why        string             `json:"why"`
+}
+
+// ProposalConfidence defines model for Proposal.Confidence.
+type ProposalConfidence string
+
+// ProposalKind defines model for Proposal.Kind.
+type ProposalKind string
+
+// ProposalStatus defines model for Proposal.Status.
+type ProposalStatus string
+
+// ProposalDecision defines model for ProposalDecision.
+type ProposalDecision struct {
+	Decision ProposalDecisionDecision `json:"decision"`
+}
+
+// ProposalDecisionDecision defines model for ProposalDecision.Decision.
+type ProposalDecisionDecision string
+
+// ProposalList defines model for ProposalList.
+type ProposalList struct {
+	Items  []Proposal `json:"items"`
+	Paused bool       `json:"paused"`
+}
+
 // Readout defines model for Readout.
 type Readout struct {
 	Arms struct {
@@ -2220,6 +2371,9 @@ type GetRunParams struct {
 // GetRunParamsInclude defines parameters for GetRun.
 type GetRunParamsInclude string
 
+// PutAgentSettingsJSONRequestBody defines body for PutAgentSettings for application/json ContentType.
+type PutAgentSettingsJSONRequestBody = AgentSettingsRequest
+
 // PutAppConfigJSONRequestBody defines body for PutAppConfig for application/json ContentType.
 type PutAppConfigJSONRequestBody = AppConfigRequest
 
@@ -2253,6 +2407,9 @@ type PostProgramPreviewJSONRequestBody = PreviewRequest
 // PostProgramRunJSONRequestBody defines body for PostProgramRun for application/json ContentType.
 type PostProgramRunJSONRequestBody = PreviewRequest
 
+// DecideProposalJSONRequestBody defines body for DecideProposal for application/json ContentType.
+type DecideProposalJSONRequestBody = ProposalDecision
+
 // PostResultsJSONRequestBody defines body for PostResults for application/json ContentType.
 type PostResultsJSONRequestBody = ResultSubmission
 
@@ -2267,6 +2424,12 @@ type PostTokensJSONRequestBody = TokenRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetAgentSettings Read whether the operations agent is on, today's spend and the accept rate over 30 days
+	// (GET /agent)
+	GetAgentSettings(w http.ResponseWriter, r *http.Request)
+	// PutAgentSettings Turn the operations agent on or off for this stage
+	// (PUT /agent)
+	PutAgentSettings(w http.ResponseWriter, r *http.Request)
 	// ListAlarms List the stage alarms that are firing now
 	// (GET /alarms)
 	ListAlarms(w http.ResponseWriter, r *http.Request)
@@ -2387,6 +2550,12 @@ type ServerInterface interface {
 	// PostProgramRun Start a live run; the first live run of a program version waits for a person to approve it
 	// (POST /programs/{id}/runs)
 	PostProgramRun(w http.ResponseWriter, r *http.Request, id string)
+	// ListProposals List the operations agent's proposals, newest first, and whether the agent is paused for today
+	// (GET /proposals)
+	ListProposals(w http.ResponseWriter, r *http.Request)
+	// DecideProposal Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
+	// (POST /proposals/{itemId}/decision)
+	DecideProposal(w http.ResponseWriter, r *http.Request, itemId string)
 	// PostResults Capture the answer to an ask, or an opt-out; the answer token is the only credential
 	// (POST /results)
 	PostResults(w http.ResponseWriter, r *http.Request)
@@ -2418,6 +2587,34 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetAgentSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAgentSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutAgentSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAgentSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListAlarms operation middleware
 func (siw *ServerInterfaceWrapper) ListAlarms(w http.ResponseWriter, r *http.Request) {
@@ -3539,6 +3736,46 @@ func (siw *ServerInterfaceWrapper) PostProgramRun(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListProposals operation middleware
+func (siw *ServerInterfaceWrapper) ListProposals(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProposals(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideProposal operation middleware
+func (siw *ServerInterfaceWrapper) DecideProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideProposal(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PostResults operation middleware
 func (siw *ServerInterfaceWrapper) PostResults(w http.ResponseWriter, r *http.Request) {
 
@@ -3869,6 +4106,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}/runs", wrapper.RunConnector)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/connector-runs/{id}", wrapper.GetConnectorRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/proposals", wrapper.ListProposals)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/proposals/{itemId}/decision", wrapper.DecideProposal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent", wrapper.GetAgentSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agent", wrapper.PutAgentSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/alarms", wrapper.ListAlarms)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets", wrapper.ListDatasets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets", wrapper.PostDatasets)
@@ -3926,6 +4167,91 @@ type TooLargeJSONResponse Error
 type UnauthorizedJSONResponse Error
 
 type UnprocessableJSONResponse Error
+
+type GetAgentSettingsRequestObject struct {
+}
+
+type GetAgentSettingsResponseObject interface {
+	VisitGetAgentSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetAgentSettings200JSONResponse AgentSettings
+
+func (response GetAgentSettings200JSONResponse) VisitGetAgentSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetAgentSettings401JSONResponse) VisitGetAgentSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAgentSettingsRequestObject struct {
+	Body *PutAgentSettingsJSONRequestBody
+}
+
+type PutAgentSettingsResponseObject interface {
+	VisitPutAgentSettingsResponse(w http.ResponseWriter) error
+}
+
+type PutAgentSettings200JSONResponse AgentSettings
+
+func (response PutAgentSettings200JSONResponse) VisitPutAgentSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAgentSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PutAgentSettings401JSONResponse) VisitPutAgentSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAgentSettings403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response PutAgentSettings403JSONResponse) VisitPutAgentSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type ListAlarmsRequestObject struct {
 }
@@ -6618,6 +6944,106 @@ func (response PostProgramRun409JSONResponse) VisitPostProgramRunResponse(w http
 	return err
 }
 
+type ListProposalsRequestObject struct {
+}
+
+type ListProposalsResponseObject interface {
+	VisitListProposalsResponse(w http.ResponseWriter) error
+}
+
+type ListProposals200JSONResponse ProposalList
+
+func (response ListProposals200JSONResponse) VisitListProposalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProposals401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListProposals401JSONResponse) VisitListProposalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideProposalRequestObject struct {
+	ItemId string `json:"itemId"`
+	Body   *DecideProposalJSONRequestBody
+}
+
+type DecideProposalResponseObject interface {
+	VisitDecideProposalResponse(w http.ResponseWriter) error
+}
+
+type DecideProposal200JSONResponse Proposal
+
+func (response DecideProposal200JSONResponse) VisitDecideProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideProposal400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DecideProposal400JSONResponse) VisitDecideProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideProposal401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DecideProposal401JSONResponse) VisitDecideProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideProposal409JSONResponse struct{ ConflictJSONResponse }
+
+func (response DecideProposal409JSONResponse) VisitDecideProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostResultsRequestObject struct {
 	JSONBody     *PostResultsJSONRequestBody
 	FormdataBody *PostResultsFormdataRequestBody
@@ -7065,6 +7491,12 @@ func (response DeleteToken404JSONResponse) VisitDeleteTokenResponse(w http.Respo
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetAgentSettings Read whether the operations agent is on, today's spend and the accept rate over 30 days
+	// (GET /agent)
+	GetAgentSettings(ctx context.Context, request GetAgentSettingsRequestObject) (GetAgentSettingsResponseObject, error)
+	// PutAgentSettings Turn the operations agent on or off for this stage
+	// (PUT /agent)
+	PutAgentSettings(ctx context.Context, request PutAgentSettingsRequestObject) (PutAgentSettingsResponseObject, error)
 	// ListAlarms List the stage alarms that are firing now
 	// (GET /alarms)
 	ListAlarms(ctx context.Context, request ListAlarmsRequestObject) (ListAlarmsResponseObject, error)
@@ -7185,6 +7617,12 @@ type StrictServerInterface interface {
 	// PostProgramRun Start a live run; the first live run of a program version waits for a person to approve it
 	// (POST /programs/{id}/runs)
 	PostProgramRun(ctx context.Context, request PostProgramRunRequestObject) (PostProgramRunResponseObject, error)
+	// ListProposals List the operations agent's proposals, newest first, and whether the agent is paused for today
+	// (GET /proposals)
+	ListProposals(ctx context.Context, request ListProposalsRequestObject) (ListProposalsResponseObject, error)
+	// DecideProposal Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
+	// (POST /proposals/{itemId}/decision)
+	DecideProposal(ctx context.Context, request DecideProposalRequestObject) (DecideProposalResponseObject, error)
 	// PostResults Capture the answer to an ask, or an opt-out; the answer token is the only credential
 	// (POST /results)
 	PostResults(ctx context.Context, request PostResultsRequestObject) (PostResultsResponseObject, error)
@@ -7248,6 +7686,61 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetAgentSettings operation middleware
+func (sh *strictHandler) GetAgentSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetAgentSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAgentSettings(ctx, request.(GetAgentSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAgentSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAgentSettingsResponseObject); ok {
+		if err := validResponse.VisitGetAgentSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAgentSettings operation middleware
+func (sh *strictHandler) PutAgentSettings(w http.ResponseWriter, r *http.Request) {
+	var request PutAgentSettingsRequestObject
+
+	var body PutAgentSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutAgentSettings(ctx, request.(PutAgentSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAgentSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAgentSettingsResponseObject); ok {
+		if err := validResponse.VisitPutAgentSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListAlarms operation middleware
@@ -8362,6 +8855,63 @@ func (sh *strictHandler) PostProgramRun(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PostProgramRunResponseObject); ok {
 		if err := validResponse.VisitPostProgramRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProposals operation middleware
+func (sh *strictHandler) ListProposals(w http.ResponseWriter, r *http.Request) {
+	var request ListProposalsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProposals(ctx, request.(ListProposalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProposals")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProposalsResponseObject); ok {
+		if err := validResponse.VisitListProposalsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideProposal operation middleware
+func (sh *strictHandler) DecideProposal(w http.ResponseWriter, r *http.Request, itemId string) {
+	var request DecideProposalRequestObject
+
+	request.ItemId = itemId
+
+	var body DecideProposalJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideProposal(ctx, request.(DecideProposalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideProposal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideProposalResponseObject); ok {
+		if err := validResponse.VisitDecideProposalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -193,6 +193,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the operations agent's proposals, newest first, and whether the agent is paused for today */
+        get: operations["listProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/proposals/{itemId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes */
+        post: operations["decideProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read whether the operations agent is on, today's spend and the accept rate over 30 days */
+        get: operations["getAgentSettings"];
+        /** Turn the operations agent on or off for this stage */
+        put: operations["putAgentSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/alarms": {
         parameters: {
             query?: never;
@@ -936,6 +990,48 @@ export interface components {
         };
         AlarmList: {
             items: components["schemas"]["Alarm"][];
+        };
+        Proposal: {
+            itemId: string;
+            /** @enum {string} */
+            kind: "RunFailed" | "ConnectionDisabled" | "InstallFailed" | "ConnectorStalled" | "ReadoutDropped";
+            subject: string;
+            cause: string;
+            what: string;
+            why: string;
+            evidence: string[];
+            change: string;
+            effect: string;
+            /** @enum {string} */
+            confidence: "low" | "medium" | "high";
+            /** @enum {string} */
+            status: "analysing" | "open" | "paused" | "accepted" | "dismissed";
+            toolCalls: number;
+            costUsd: number;
+            /** Format: date-time */
+            createdAt: string;
+            decidedBy?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+        };
+        ProposalList: {
+            items: components["schemas"]["Proposal"][];
+            paused: boolean;
+        };
+        ProposalDecision: {
+            /** @enum {string} */
+            decision: "accept" | "dismiss";
+        };
+        AgentSettings: {
+            enabled: boolean;
+            budgetUsd: number;
+            spentTodayUsd: number;
+            decided30d: number;
+            accepted30d: number;
+            acceptRate30d?: number;
+        };
+        AgentSettingsRequest: {
+            enabled: boolean;
         };
         Alarm: {
             name: string;
@@ -2274,6 +2370,103 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    listProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    decideProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalDecision"];
+            };
+        };
+        responses: {
+            /** @description The decided proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getAgentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The agent settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putAgentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The agent settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listAlarms: {
