@@ -2463,6 +2463,9 @@ type RunCounts struct {
 
 	// OverRateLimit Actions that waited for a channel's rate limit before they were sent; they are delayed, never dropped
 	OverRateLimit *int `json:"overRateLimit,omitempty"`
+
+	// Receipts Delivery receipts for the run's hand-off actions. A hand-off with no receipt is pending or unknown, never sent.
+	Receipts *RunReceipts `json:"receipts,omitempty"`
 }
 
 // RunDecision defines model for RunDecision.
@@ -2485,6 +2488,13 @@ type RunError struct {
 // RunList defines model for RunList.
 type RunList struct {
 	Items []RunSummary `json:"items"`
+}
+
+// RunReceipts Delivery receipts for the run's hand-off actions. A hand-off with no receipt is pending or unknown, never sent.
+type RunReceipts struct {
+	Failed  int `json:"failed"`
+	Sent    int `json:"sent"`
+	Skipped int `json:"skipped"`
 }
 
 // RunSummary defines model for RunSummary.

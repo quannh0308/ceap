@@ -11,7 +11,7 @@ import { describeSaved, initialValues } from './ConnectActions';
 import { describeAppChoice } from './ProgramApps';
 import { computeWindow } from './ProgramOverview';
 import type { Run, RunSummary } from '../api/queries';
-import { actedOn, handOffFile, readHandOffFormat } from './ProgramRuns';
+import { actedOn, describeReceipts, handOffFile, readHandOffFormat, readReceiptDays } from './ProgramRuns';
 import { applyLimits } from './ProgramSetup';
 
 useMockServer();
@@ -177,4 +177,16 @@ test('a hand-off program names the file each real run wrote', () => {
   const detail = { counts: { executed: 49 } } as unknown as Run;
   expect(handOffFile('win-back', summary, 'jsonl', detail)).toBe('49 in handoff/win-back/r1.jsonl');
   expect(handOffFile('win-back', { ...summary, mode: 'dry_run' }, 'jsonl', detail)).toBe('');
+});
+
+test('the runs tab counts receipts per run; a missing receipt is pending, then unknown, never sent', () => {
+  expect(readReceiptDays({})).toBe(3);
+  expect(readReceiptDays({ receipts: { window_days: 5 } })).toBe(5);
+  const run = { mode: 'live', startedAt: '2026-12-13T00:00:00Z', finishedAt: '2026-12-13T00:10:00Z', counts: { executed: 51, receipts: { sent: 38, skipped: 5, failed: 1 } } } as unknown as Run;
+  const inside = Date.parse('2026-12-14T00:00:00Z');
+  const after = Date.parse('2026-12-17T00:00:00Z');
+  expect(describeReceipts(run, 3, inside)).toBe('38 sent, 5 skipped, 1 failed, 7 pending');
+  expect(describeReceipts(run, 3, after)).toBe('38 sent, 5 skipped, 1 failed, 7 unknown');
+  expect(describeReceipts({ ...run, counts: { executed: 2 } } as unknown as Run, 3, inside)).toBe('0 sent, 0 skipped, 0 failed, 2 pending');
+  expect(describeReceipts({ ...run, mode: 'dry_run' } as unknown as Run, 3, inside)).toBe('');
 });

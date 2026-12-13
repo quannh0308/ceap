@@ -214,6 +214,11 @@ func (s *Actions) getActions(ctx context.Context, runID string, ids []string) ([
 
 type ActionCounts struct {
 	Allowed, Deferred, Executed, Failed, Answered, RateLimited int
+	Receipts                                                   ReceiptCounts
+}
+
+type ReceiptCounts struct {
+	Sent, Skipped, Failed int
 }
 
 func (c *ActionCounts) add(sk, status string) {
@@ -237,8 +242,8 @@ func (s *Actions) CountRunActions(ctx context.Context, runID string) (ActionCoun
 	in := &dynamodb.QueryInput{
 		TableName:                aws.String(s.table),
 		KeyConditionExpression:   aws.String("pk = :pk AND begins_with(sk, :action)"),
-		ProjectionExpression:     aws.String("sk, #s, rateLimited"),
-		ExpressionAttributeNames: map[string]string{"#s": "status"},
+		ProjectionExpression:     aws.String("sk, #s, rateLimited, #k, answer"),
+		ExpressionAttributeNames: map[string]string{"#s": "status", "#k": "kind"},
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":pk": &types.AttributeValueMemberS{Value: RunKey(runID)}, ":action": &types.AttributeValueMemberS{Value: "ACTION#"},
 		},
@@ -258,11 +263,28 @@ func (s *Actions) CountRunActions(ctx context.Context, runID string) (ActionCoun
 			if sk != nil {
 				c.add(sk.Value, readValue(status))
 			}
+			c.Receipts.add(item)
 		}
 		if len(out.LastEvaluatedKey) == 0 {
 			return c, nil
 		}
 		in.ExclusiveStartKey = out.LastEvaluatedKey
+	}
+}
+
+func (r *ReceiptCounts) add(item map[string]types.AttributeValue) {
+	kind, _ := item["kind"].(*types.AttributeValueMemberS)
+	if readValue(kind) != "receipt" {
+		return
+	}
+	answer, _ := item["answer"].(*types.AttributeValueMemberS)
+	switch readValue(answer) {
+	case "sent":
+		r.Sent++
+	case "skipped":
+		r.Skipped++
+	case "failed":
+		r.Failed++
 	}
 }
 

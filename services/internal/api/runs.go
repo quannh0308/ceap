@@ -102,6 +102,9 @@ func convertCounts(p *chooser.Preview, c store.ActionCounts) *gen.RunCounts {
 	if c.RateLimited > 0 {
 		out.OverRateLimit = &c.RateLimited
 	}
+	if r := c.Receipts; r != (store.ReceiptCounts{}) {
+		out.Receipts = &gen.RunReceipts{Sent: r.Sent, Skipped: r.Skipped, Failed: r.Failed}
+	}
 	if p != nil {
 		out.Gaps, out.None = p.GapsFound, p.Proposed[chooser.KindNone]
 	}

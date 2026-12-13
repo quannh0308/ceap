@@ -1808,6 +1808,13 @@ export interface components {
             answered: number;
             /** @description Actions that waited for a channel's rate limit before they were sent; they are delayed, never dropped */
             overRateLimit?: number;
+            receipts?: components["schemas"]["RunReceipts"];
+        };
+        /** @description Delivery receipts for the run's hand-off actions. A hand-off with no receipt is pending or unknown, never sent. */
+        RunReceipts: {
+            sent: number;
+            skipped: number;
+            failed: number;
         };
         RunDecision: {
             /**

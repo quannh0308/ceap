@@ -3040,6 +3040,19 @@ components:
         overRateLimit:
           type: integer
           description: Actions that waited for a channel's rate limit before they were sent; they are delayed, never dropped
+        receipts:
+          $ref: "#/components/schemas/RunReceipts"
+    RunReceipts:
+      type: object
+      description: Delivery receipts for the run's hand-off actions. A hand-off with no receipt is pending or unknown, never sent.
+      required: [sent, skipped, failed]
+      properties:
+        sent:
+          type: integer
+        skipped:
+          type: integer
+        failed:
+          type: integer
     RunDecision:
       type: object
       properties:

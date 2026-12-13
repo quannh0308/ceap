@@ -34,6 +34,23 @@ export function handOffFile(programId: string, run: RunSummary, format: string, 
   return `${count(detail.counts.executed)} in handoff/${programId}/${run.runId}.${format}`;
 }
 
+export const DEFAULT_RECEIPT_DAYS = 3;
+const DAY_MS = 86_400_000;
+
+export function readReceiptDays(spec: { receipts?: { window_days?: number } }): number {
+  return spec.receipts?.window_days ?? DEFAULT_RECEIPT_DAYS;
+}
+
+export function describeReceipts(detail: Run | undefined, receiptDays: number, now: number): string {
+  if (detail?.mode !== 'live' || !detail.counts) return '';
+  const r = detail.counts.receipts ?? { sent: 0, skipped: 0, failed: 0 };
+  const missing = Math.max(detail.counts.executed - r.sent - r.skipped - r.failed, 0);
+  const ended = Date.parse(detail.finishedAt ?? detail.startedAt) + receiptDays * DAY_MS;
+  const parts = [`${count(r.sent)} sent`, `${count(r.skipped)} skipped`, `${count(r.failed)} failed`];
+  if (missing > 0) parts.push(`${count(missing)} ${now > ended ? 'unknown' : 'pending'}`);
+  return parts.join(', ');
+}
+
 export function useStartRun(id: string, mode: 'live' | 'dry_run') {
   const api = useApi();
   const navigate = useNavigate();
@@ -69,7 +86,15 @@ export function StartRealRun({ id, latestPractice, title }: { id: string; latest
   );
 }
 
-export function ProgramRuns({ id, runs, title, handOff }: { id: string; runs: RunSummary[]; title: string; handOff?: string }) {
+interface ProgramRunsProps {
+  id: string;
+  runs: RunSummary[];
+  title: string;
+  handOff?: string;
+  receiptDays?: number;
+}
+
+export function ProgramRuns({ id, runs, title, handOff, receiptDays = DEFAULT_RECEIPT_DAYS }: ProgramRunsProps) {
   const sorted = sortRuns(runs);
   const details = useRuns(sorted.map((r) => r.runId));
   const byId = new Map(details.flatMap((d) => (d.data ? [[d.data.runId, d.data] as const] : [])));
@@ -81,7 +106,11 @@ export function ProgramRuns({ id, runs, title, handOff }: { id: string; runs: Ru
     { key: 'started', header: 'Started', render: (r) => <RelativeTime iso={r.startedAt} /> },
     { key: 'totals', header: 'Records', render: (r) => describeTotals(byId.get(r.runId)) },
   ];
-  if (handOff) columns.push({ key: 'file', header: 'Handed off (artifacts bucket)', render: (r) => handOffFile(id, r, handOff, byId.get(r.runId)) });
+  if (handOff) {
+    const now = Date.now();
+    columns.push({ key: 'file', header: 'Handed off (artifacts bucket)', render: (r) => handOffFile(id, r, handOff, byId.get(r.runId)) });
+    columns.push({ key: 'receipts', header: 'Receipts from your tool', render: (r) => describeReceipts(byId.get(r.runId), receiptDays, now) });
+  }
   const actions = (
     <>
       <Button variant="tonal" onClick={() => practice.mutate()} disabled={practice.isPending}>Practice run</Button>

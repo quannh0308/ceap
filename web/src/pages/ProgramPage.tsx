@@ -9,7 +9,7 @@ import { TabPanel, Tabs, useTab, type TabItem } from '../ui/Tabs';
 import { CandidatesCard } from './CandidatesCard';
 import { ModelCard } from './ModelCard';
 import { ProgramOverview } from './ProgramOverview';
-import { ProgramRuns, readHandOffFormat } from './ProgramRuns';
+import { ProgramRuns, readHandOffFormat, readReceiptDays } from './ProgramRuns';
 import { ProgramSetup } from './ProgramSetup';
 
 export const STATUS_LABELS = { live: 'Live', practice: 'Practice runs only', new: 'Not run yet' };
@@ -26,7 +26,7 @@ interface ViewProps {
 
 function TabContent({ tab, id, program, runs, title }: ViewProps & { tab: string; title: string }) {
   const spec = readSpec(program.specYaml);
-  if (tab === 'runs') return <ProgramRuns id={id} runs={runs} title={title} handOff={readHandOffFormat(spec)} />;
+  if (tab === 'runs') return <ProgramRuns id={id} runs={runs} title={title} handOff={readHandOffFormat(spec)} receiptDays={readReceiptDays(spec)} />;
   if (tab === 'setup') return <ProgramSetup program={program} />;
   if (tab === 'candidates') {
     const model = spec.rank?.model;

@@ -171,16 +171,24 @@ func TestGetAction(t *testing.T) {
 	}
 }
 
+func receipt(sk, status string) map[string]types.AttributeValue {
+	return map[string]types.AttributeValue{
+		"sk": &types.AttributeValueMemberS{Value: sk}, "kind": &types.AttributeValueMemberS{Value: "receipt"}, "answer": &types.AttributeValueMemberS{Value: status},
+	}
+}
+
 func TestCountRunActionsCountsStatusesAndAnswers(t *testing.T) {
 	item := func(sk, status string) map[string]types.AttributeValue {
 		return map[string]types.AttributeValue{"sk": &types.AttributeValueMemberS{Value: sk}, "status": &types.AttributeValueMemberS{Value: status}}
 	}
 	db := &actionDynamo{pages: [][]map[string]types.AttributeValue{
 		{item("ACTION#a", StatusAllowed), item("ACTION#b", StatusSending), item("ACTION#c", StatusDeferred)},
-		{item("ACTION#d", StatusExecuted), item("ACTION#d#RESULT", ""), item("ACTION#e", StatusFailed), {"x": &types.AttributeValueMemberS{Value: "y"}}},
+		{item("ACTION#d", StatusExecuted), item("ACTION#d#RESULT", ""), item("ACTION#e", StatusFailed), {"x": &types.AttributeValueMemberS{Value: "y"}},
+			receipt("ACTION#f#RESULT", "sent"), receipt("ACTION#g#RESULT", "sent"), receipt("ACTION#h#RESULT", "skipped"), receipt("ACTION#i#RESULT", "failed"), receipt("ACTION#j#RESULT", "delivered")},
 	}}
 	got, err := NewActions(db, "t").CountRunActions(context.Background(), "r")
-	if err != nil || got != (ActionCounts{Allowed: 2, Deferred: 1, Executed: 1, Failed: 1, Answered: 1}) {
+	want := ActionCounts{Allowed: 2, Deferred: 1, Executed: 1, Failed: 1, Answered: 6, Receipts: ReceiptCounts{Sent: 2, Skipped: 1, Failed: 1}}
+	if err != nil || got != want {
 		t.Fatalf("counts %+v, err %v", got, err)
 	}
 	db.err = errBoom

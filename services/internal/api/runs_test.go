@@ -310,3 +310,13 @@ func TestConvertPreviewCarriesTheOnlineCost(t *testing.T) {
 		t.Fatal("batch program has no online cost")
 	}
 }
+
+func TestConvertCountsAddsReceiptsOnlyWhenThereAreAny(t *testing.T) {
+	if got := convertCounts(nil, store.ActionCounts{Executed: 3}); got.Receipts != nil {
+		t.Fatalf("receipts %+v, want none", got.Receipts)
+	}
+	got := convertCounts(nil, store.ActionCounts{Executed: 3, Receipts: store.ReceiptCounts{Sent: 1, Skipped: 1}})
+	if got.Receipts == nil || got.Receipts.Sent != 1 || got.Receipts.Skipped != 1 || got.Receipts.Failed != 0 {
+		t.Fatalf("receipts %+v", got.Receipts)
+	}
+}

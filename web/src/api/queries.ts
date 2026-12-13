@@ -19,6 +19,7 @@ export interface ProgramSpec extends GoalSpec {
   dataset?: string;
   eligibility?: { exclude?: string[]; cooldown_days?: number };
   rank?: { model?: string };
+  receipts?: { window_days?: number };
 }
 
 export function readSpec(specYaml?: string): ProgramSpec {
