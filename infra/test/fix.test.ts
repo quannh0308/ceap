@@ -14,6 +14,19 @@ test('the data stack has the taxi load job with its landing file', () => {
   });
 });
 
+test('the Glue role may list the taxi landing file, so the taxi load can read it', () => {
+  data.hasResourceProperties('AWS::IAM::Policy', {
+    PolicyDocument: {
+      Statement: Match.arrayWith([
+        Match.objectLike({
+          Action: 's3:ListBucket',
+          Condition: { StringLike: { 's3:prefix': Match.arrayWith(['taxi/taxi_trips.csv', 'taxi/taxi_trips.csv/*']) } },
+        }),
+      ]),
+    },
+  });
+});
+
 test('a rule on the default bus sends Glue state changes of stage jobs to the executor', () => {
   control.hasResourceProperties('AWS::Events::Rule', {
     Name: 'ceap-test-glue-job-state',

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
@@ -102,6 +105,25 @@ test('the run routes sit behind the JWT authorizer', () => {
   for (const key of ['POST /programs/{id}/preview', 'POST /programs/{id}/runs', 'GET /runs/{id}', 'POST /runs/{id}/approve']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
   }
+});
+
+function readOperations(): string[] {
+  let path = '';
+  const out: string[] = [];
+  for (const line of readFileSync(join(__dirname, '../../api/openapi.yaml'), 'utf8').split('\n')) {
+    const found = /^ {2}(\/\S*):\s*$/.exec(line);
+    if (found) path = found[1];
+    const method = /^ {4}(get|put|post|delete|patch):/.exec(line);
+    if (method && path !== '/mcp') out.push(`${method[1].toUpperCase()} ${path}`);
+  }
+  return out;
+}
+
+test('every operation in the REST contract has an API Gateway route', () => {
+  const keys = Object.values(template.findResources('AWS::ApiGatewayV2::Route')).map((r) => r.Properties.RouteKey);
+  const missing = readOperations().filter((op) => !keys.includes(op));
+  expect(readOperations().length).toBeGreaterThan(40);
+  expect(missing).toEqual([]);
 });
 
 test('PUT /programs/{id}/actions sits behind the JWT authorizer', () => {

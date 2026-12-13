@@ -144,7 +144,7 @@ export function buildStorageStatements(props: IngestJobsProps): iam.PolicyStatem
     new iam.PolicyStatement({
       actions: ['s3:ListBucket'],
       resources: [props.landing.bucketArn],
-      conditions: { StringLike: { 's3:prefix': [`${UPLOADS_PREFIX}*`] } },
+      conditions: { StringLike: { 's3:prefix': [`${UPLOADS_PREFIX}*`, TAXI_LANDING_KEY, `${TAXI_LANDING_KEY}/*`] } },
     }),
     new iam.PolicyStatement({
       actions: ['s3:PutObject'],
