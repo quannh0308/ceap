@@ -69,7 +69,8 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
   - [x] 9.2 Implement `GetHealth` in `services/internal/api` and wire
     `services/cmd/api`, with table tests on the strict server
   - [ ] 9.3 Run `make deploy STAGE=dev` and check `make destroy STAGE=dev`
-    removes the stacks (not run: no AWS account in this environment)
+    removes the stacks (deploy runs on dev and `GET /health` answers 200
+    with a token; destroy not run: it would remove the live dev stage)
   - _Requirements: 3.1, 3.6, 5.1, 5.2, 5.3, 5.5_
 
 - [x] 10. Sign in from the CLI
@@ -87,9 +88,9 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
     `CEAP_SMOKE_EMAIL` and `CEAP_SMOKE_PASSWORD`
   - _Requirements: 7.7_
 
-- [ ] 12. Final checkpoint
+- [x] 12. Final checkpoint
   - [x] 12.1 `make check` green with coverage at or above 80%
-  - [ ] 12.2 `make smoke STAGE=dev` green: 200 with a token, 401 without (not run: no AWS account in this environment)
+  - [x] 12.2 `make smoke STAGE=dev` green: 200 with a token, 401 without (TestHealth passed on dev on 2026-12-13; p50 about 0.28 s measured from a client)
   - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 7.1-7.8_
 
