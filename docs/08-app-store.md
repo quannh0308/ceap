@@ -200,6 +200,12 @@ provides:
 - **`costPerRun`** is plain words that the App Store shows on the app's
   card and page, so a person sees the cost before they keep an app on.
 
+- **`requires`** lists, per template, the columns it needs:
+  `{id, what, why, anyOf, column, type, personal}`. A column matches when
+  its name contains one of `anyOf`. A missing column becomes a data need
+  on every dataset page, with the template in its unlocks; a present one
+  empty on more than 5% of rows becomes a measured need (milestone 30).
+
 ### The customer-value app (milestone 29)
 
 `customer-value` is a declarative template app. Its template, "Win back

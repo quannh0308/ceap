@@ -171,7 +171,11 @@ read time from three sources:
 "Ask the owner for this data" records a data request and gives the text to
 copy: the need, the reach, what it unlocks and a suggested column. When a
 new version brings the column, the need is no longer raised and its
-request shows as delivered. The story names the top need in one sentence.
+request shows as delivered, with the gain kept from the time of asking:
+rows now actionable and templates now available. Home shows one attention
+item for open requests older than 30 days. The story names the top need in
+one sentence. Sending the request through Route, Ask or a hand-off file is
+not built yet; the owner gets the copied text.
 
 ## 5. Model training
 

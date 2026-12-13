@@ -112,7 +112,10 @@ on until Customer ID is filled", or "Not measured"). "Ask the owner for
 this data" records a request and shows "Asked, waiting for the owner";
 "Copy request" shows the request text and copies it, ready for the owner's
 tracker or email. A proposed need has Accept and Reject instead. When a new
-version brings the column, the card shows "Now available". The story's
+version brings the column, the card shows "Delivered" with the rows now
+actionable, the templates now available and a "Set it up" link. Home lists
+"N data requests have waited for the data owner for more than 30 days"
+under Needs you when a request is still open after 30 days. The story's
 "what it needs" ends with the top need, for example "Data to ask for first:
 Customer ID is empty on 243,007 rows (22.8%)."
 

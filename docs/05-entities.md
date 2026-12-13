@@ -35,6 +35,8 @@ lifecycle, whether or not it has its own row.
 | **Story** | what one row is, what the data is good for, and what it needs; the language model words it, the counts come from the findings | about, good for, needs, source (`llm`, `rules`) | "Each row is one product line of an invoice" |
 | **Check** | a named rule over one dataset; built in, proposed by the language model, or learned | id (`<kind>:<column>`), kind, column, rule, source (`built_in`, `proposed`, `learned`), status | `not_empty:description`, built in |
 | **Finding** | the result of one check on one dataset version | check, failing rows, share, up to 5 masked examples, previous count, fillable share, fit | 4,382 rows have no description, 92% fillable |
+| **Data need** | data the dataset does not have, or a role column empty on more than 5% of rows; required by a template, measured, or proposed by the language model | id (`template:`, `measured:` or `proposed:<column>`), what, why, unlocks, reach rows, effect, suggested column, status | "customer_id is empty on 243,007 rows (22.8%)", measured |
+| **Data request** | a data need sent to the dataset's owner, with the owner's answer | need, channel (`copy`), status (`open`, `accepted`, `declined`, `delivered`), sent at, rows and unlocks at the time of asking | open since 2026-12-13 |
 | **Fit** | the cheapest action kind that can close a finding, with a reason; computed when read | kind, label, reason, template, goal | Auto-fill with `catalog-fill` |
 
 ### Run: one pass of the flow
@@ -91,6 +93,8 @@ Every stored entity has one home. Iceberg tables live in namespace `ceap`.
 | DynamoDB | Story, with the schema | on the Dataset record |
 | DynamoDB | Check (proposed and accepted) | `CHECK#<dataset>` / `<checkId>` |
 | DynamoDB | Finding | `FINDING#<dataset>#<version>` / `<checkId>` |
+| DynamoDB | Proposed data need | `NEED#<dataset>` / `proposed:<column>` |
+| DynamoDB | Data request | `NEED#<dataset>` / `REQUEST#<needId>` |
 | Iceberg | Gap | `gaps` (run, subject, gap type) |
 | Iceberg | Action, copied for analytics | `actions` |
 | Iceberg | Result | `results`, written by Firehose |
@@ -111,6 +115,10 @@ Every stored entity has one home. Iceberg tables live in namespace `ceap`.
 - **Fit** is computed from a Finding and the installed apps each time the
   dataset is read, so installing a template changes it at once. The
   "what it needs" points of the Story are built the same way.
+- **Template and measured data needs** are computed from the app manifests'
+  `requires` and the column profile each time they are read. A request
+  whose need is no longer raised shows as delivered, with the rows now
+  actionable and the templates now available.
 
 ## 4. Relationships
 

@@ -35,11 +35,13 @@ have no description; CEAP can fill about 86% of them from other rows." Every
 number comes from a check on your data, not from a guess. Charts show every
 column; a learned scan flags the rows that look unlike the rest.
 
-*(coming)* CEAP also tells you what your data does not have and should:
-"there is no customer email, so CEAP cannot ask any customer anything",
-"the customer id is empty on 243,007 lines", "there is no product
-category". Each need says what it would unlock, and one click asks the
-team that owns the data to provide it.
+CEAP also tells you what your data does not have and should: "there is no
+customer email, so CEAP cannot ask any customer anything", "the customer id
+is empty on 243,007 lines", "there is no product category". Each need says
+what it would unlock. "Ask the owner" records the request and gives you its
+text to send; when a new version brings the column, CEAP says how many rows
+are now actionable and which templates you can set up. Home reminds you of
+requests that waited more than 30 days.
 
 ### 2. Act on what is wrong
 
