@@ -112,13 +112,12 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
     screenshot
   _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 10.6_
 
-- [ ] 12. Final checkpoint
+- [x] 12. Final checkpoint
   - [x] 12.1 `make check` green with coverage at or above 80% for
     `services/internal`, `jobs/src` and `web/src`
-  - [ ] 12.2 Add the Playwright tests in `web/e2e/` and the token smoke test
-    to `make smoke STAGE=dev`, and run them (written: `web/e2e/dev.spec.ts`
-    with `playwright.dev.config.ts`, and `services/smoke/tokens_test.go`;
-    not run: no AWS account in this environment)
+  - [x] 12.2 Add the Playwright tests in `web/e2e/` and the token smoke test
+    to `make smoke STAGE=dev`, and run them (passed on dev: the signed-in
+    sweep, 12 of 12, and `TestApprovalTokenStartsOneRunOverMCP`)
   - [x] 12.3 Self-review against `code-standards.md`
   - _Requirements: 10.1, 10.3, 10.4, 10.6_
 

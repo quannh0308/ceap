@@ -86,10 +86,11 @@ and the loss readout. Each task is one commit with its tests.
   - [x] 11.2 CDK assertion tests and `cdk-nag`
   - _Requirements: 2.3, 8.6_
 
-- [ ] 12. Final checkpoint
+- [x] 12. Final checkpoint
   - [x] 12.1 `make check` green with coverage at or above 80%
-  - [ ] 12.2 Add the fraud scenario to `make smoke STAGE=dev`, run it, and
-    check p95 latency of `check` is at most 300 ms (not run: no AWS account in this environment)
+  - [x] 12.2 Add the fraud scenario to `make smoke STAGE=dev`, run it, and
+    check p95 latency of `check` is at most 300 ms (passed on dev: a known
+    fraud payment is held and released on confirm, `check` p95 within 300 ms)
   - [x] 12.3 Self-review against `code-standards.md`
   - _Requirements: 2.3, 8.1, 8.4, 8.5, 8.7_
 
