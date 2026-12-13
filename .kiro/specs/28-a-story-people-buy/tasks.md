@@ -28,7 +28,7 @@
 
 - [x] 5. Checkpoint: make check green
 
-- [ ] 6. Bank walkthrough
+- [x] 6. Bank walkthrough
   - [x] 6.1 Record a real fraud-check run on the PaySim fixture into demo data
     (`make demo-record`, recorded 2026-12-13 on dev; the gap SQL's payment
     clock is shifted so fixture day 7 is the run day; the run found 59
@@ -43,10 +43,10 @@
 - [x] 7. Same words everywhere: screen titles and empty states
   - _Requirements: 1.5_
 
-- [ ] 8. Story review and final checkpoint
+- [x] 8. Story review and final checkpoint
   - [x] 8.1 Five-second and first-run tests by a no-context reviewer;
     fixes; `story-review.md` (run as a written checklist by the builder,
     because the host refused a separate reviewer agent; a fresh-reader pass
     is still owed)
-  - [ ] 8.2 `make check` green; deploy web; new screenshots
+  - [x] 8.2 `make check` green; deploy web; new screenshots
   - _Requirements: 6.1_

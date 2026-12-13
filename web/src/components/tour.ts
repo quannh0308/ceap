@@ -9,7 +9,7 @@ export const BANK_TOUR: TourStep[] = [
   { title: 'See what is wrong', text: 'Data health: the built-in checks and the scan for unusual rows, each with the cheapest fix.', path: '/data/paysim?tab=checks' },
   { title: 'Set the goal', text: 'The fraud-check program: hold a risky payment and ask the account holder, with a daily cap on holds and a control group.', path: '/programs/fraud-check' },
   { title: 'Act on what is wrong', text: 'A practice run changes nothing. A real run starts only after a person approves it. Both runs here were recorded on a real CEAP install: open one to see what it found and why it held what it held.', path: '/programs/fraud-check?tab=runs' },
-  { title: 'Prove it worked', text: 'The result compares the payments CEAP acted on with the control group it left alone on purpose. Outcomes arrive with the daily outcomes job; until then the page says it has not enough data.', path: '/programs/fraud-check' },
+  { title: 'Prove it worked', text: 'The result compares the payments CEAP acted on with the control group it left alone on purpose. Outcomes arrive with the daily outcomes job, so this recording still shows 0 payments on both sides.', path: '/programs/fraud-check' },
 ];
 
 const STEP_KEY = 'ceap.bankTour.step';

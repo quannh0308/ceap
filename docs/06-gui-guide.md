@@ -13,6 +13,8 @@ recorded on dev with `make demo-record`. Next, Back and End tour work from
 the keyboard. Settings > About shows how far the tour got, counted in this
 browser only and never sent anywhere.
 
+![The retail bank tour, last step](images/gui/bank-tour.png)
+
 ## Find your way
 
 The navigation has four places: **Home**, **Data**, **Programs** and
