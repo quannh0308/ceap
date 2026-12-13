@@ -84,6 +84,54 @@ actions:
 | Cost cap reached | remaining gaps fall through, counted as "Over today's budget" |
 | Bedrock throttling | rate limit from milestone 19, then retry |
 
+## As built
+
+- **The method answers at choose time.** The grounded method is a
+  chooser estimator, like the exact-match lookup. In a real run the
+  arbiter calls the app once per treated gap (at most 200 calls a run,
+  4 at a time), so a `no_fill` falls through to Ask in the same run. The
+  enrich executor then writes the chosen fills from the proposal batches,
+  the same way Auto-fill does. A practice run calls the app only for the
+  masked check and estimates what a real run would cost.
+- **Masked check.** Each run hides the known value of 20 subjects, asks
+  the app with the subject's own passages filtered out (dataset and source
+  id), and scores the answers. Its correct share is the success chance a
+  practice run uses. The run, the readout (`enrich`) and the run page show
+  this accuracy next to Auto-fill's, for Gate C.
+- **Cost cap.** The cap is the program budget `api_spend_usd_per_day`, an
+  existing budget key, not a field on the action. A program with an enrich
+  action must set it. Each call reserves the method's `costPerCallUsd`
+  from the manifest before it runs; spend is kept in micro-USD on
+  `BUDGET#<program>#api_spend` / `DAY#<day>`. A gap over the cap gets the
+  note `over_budget` and falls through. Keys are snake_case
+  (`min_confidence`, `top_k`).
+- **Manifest.** Model ids are config defaults (`embedding_model`,
+  `text_model`, `top_k`); `permissions` lists `bedrock: [...]` and
+  `vectors: own`. The stack holds one vector bucket
+  `ceap-<stage>-app-rag-enrich`; the app creates the index
+  `ceap-<stage>-<program>` on its first batch (256 dimensions, cosine,
+  `text` kept as non-filterable metadata). Before uninstall the API sends
+  the app a signed `purge` call, so the bucket is empty when
+  CloudFormation deletes it.
+- **Indexer.** The connector has `kind: index` and the config keys
+  `program`, `text_columns` and `source_column`. The worker reads the
+  distinct text rows of the dataset's latest READY version through Athena
+  (at most 50,000 rows), leaves out PII columns, replaces e-mail
+  addresses and phone numbers, and sends batches of 200 documents as
+  signed calls of kind `index`. The connector run ends `indexed` with a
+  summary in its reason. Uploaded txt, md or pdf files are not read
+  directly: upload them as a CSV dataset first. A source that leaves the
+  dataset keeps its passages until the next purge.
+- **Chunks.** Tokens are counted as 4 per 3 words; passages are 800
+  tokens with 80 tokens of overlap.
+- **Citations.** A fill's source is `grounded in N passages` followed by
+  one `dataset/source@offset: text` line per cited passage. The example
+  records on the run page list them.
+- **Variant.** The variant is its own template app,
+  `catalog-fill-grounded`, because a template's program id is its app id.
+- **Throttling.** Calls reuse the app call retries; there is no rate
+  bucket for the method, only the per-run limit and the concurrency of 4.
+
 ## Testing Strategy
 
 - Unit tests with a fake embedder and fake model; property tests for the
