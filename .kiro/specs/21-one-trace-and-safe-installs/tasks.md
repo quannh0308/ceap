@@ -21,8 +21,11 @@
   - [x] 4.2 Fail-each-step tests; App Store page polls install status
   - _Requirements: 3.1-3.3_
 
-- [ ] 5. Final checkpoint
+- [x] 5. Final checkpoint
   - [x] 5.1 `make check` green, coverage at or above 80%
-  - [ ] 5.2 Deploy; trace one live run end to end; install and uninstall
-    one app on dev and leave none installed
+  - [x] 5.2 Deploy; trace one live run end to end; install and uninstall
+    one app on dev and leave none installed (2026-12-13: practice run of
+    `catalog-fill` traced as one X-Ray trace, 138 s, with `ceap-dev-api`
+    and `ceap-dev-arbiter`; `github-route` installed through
+    `ceap-dev-install` (SUCCEEDED) and uninstalled, stack gone)
   - [x] 5.3 Update doc 02 architecture and doc 07 operations
