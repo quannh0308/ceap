@@ -29,5 +29,7 @@
 - [ ] 6. Final checkpoint
   - [x] 6.1 `make check` green, coverage at or above 80%
   - [ ] 6.2 Deploy; delete the synthetic dataset's landing files after the
-    test; leave dev as before
+    test; leave dev as before (deployed, game days undone, dataset and
+    program records and the `ds_load_202612131805` table removed; the
+    landing file and 8 run files in S3 still need deleting by hand)
   - [x] 6.3 Update doc 07 with the cost of a 10 million row run

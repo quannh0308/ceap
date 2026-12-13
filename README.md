@@ -7,7 +7,9 @@ right person. Every use case is one YAML program on one shared flow, and every
 program is measured against a holdout.
 
 > **Status:** milestones 1-22 are built, tested and running on a dev stage
-> in AWS. Milestones 23-26 are specified: see
+> in AWS. Milestone 26 is built and measured on dev (10 million rows, k6,
+> four game days); its landing-file cleanup is left. Milestones 23-25 are
+> specified: see
 > [reliability, AI actions and model serving](docs/09-reliability-and-ai.md)
 > and [scale and availability](docs/10-scale-and-availability.md). Try the
 > GUI without AWS with `make web-demo`, and read the

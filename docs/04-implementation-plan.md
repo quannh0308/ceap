@@ -98,6 +98,7 @@ Gate A.
 - **22-25:** AI actions are grounded and measured the same way as models,
   and an agent helps operators without acting on its own.
 - **26:** the scale and availability targets in doc 10 are measured.
+  Done on dev 2026-12-13: results and gaps are in doc 10, section 7.
 
 ## 4. Test plan per milestone
 
