@@ -143,3 +143,22 @@ func readItem(ctx context.Context, t *testing.T, db *dynamodb.Client, table, pk,
 	}
 	return m
 }
+
+func TestOnlineDriftAndCostReachTheGUI(t *testing.T) {
+	ctx := context.Background()
+	api := signInAPI(ctx, t)
+	board, err := api.FetchCandidates(ctx, onlineProgram)
+	if err != nil || board.Drift == nil || len(board.Drift.Features) == 0 {
+		t.Fatalf("drift %+v err %v", board.Drift, err)
+	}
+	t.Logf("drift week %s features %+v", board.Drift.Week, board.Drift.Features)
+	started, err := api.StartPreview(ctx, onlineProgram, gen.PreviewRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := waitForPreview(ctx, t, api, started.RunId)
+	if run.Preview == nil || run.Preview.Cost.Online == nil {
+		t.Fatalf("run %s preview %+v error %+v", run.RunId, run.Preview, run.Error)
+	}
+	t.Logf("run %s online cost %+v", run.RunId, *run.Preview.Cost.Online)
+}

@@ -50,3 +50,13 @@ test('the deployed GUI shows a token secret once and revokes the token', async (
   await expect(page.getByRole('button', { name: `Revoke ${label}` })).toHaveCount(0);
   await expect(page.getByRole('row', { name: new RegExp(label) })).toContainText('Revoked');
 });
+
+test('the deployed GUI shows drift and the online scoring cost of an online program', async ({ page }) => {
+  const runId = process.env.CEAP_E2E_ONLINE_RUN ?? '';
+  await page.goto('/programs/review-request?tab=candidates');
+  await expect(page.getByRole('heading', { name: 'Drift' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('region', { name: 'Drift per model input table' })).toBeVisible();
+  test.skip(!runId, 'needs CEAP_E2E_ONLINE_RUN, a practice run of an online program');
+  await page.goto(`/runs/${runId}`);
+  await expect(page.getByRole('list', { name: 'Key numbers' })).toContainText('Online scoring');
+});

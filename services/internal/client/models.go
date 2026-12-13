@@ -28,3 +28,14 @@ func (a *API) StartTraining(ctx context.Context, name string) (string, error) {
 	}
 	return resp.JSON202.ExecutionId, nil
 }
+
+func (a *API) FetchCandidates(ctx context.Context, programID string) (gen.CandidateBoard, error) {
+	resp, err := a.client.ListProgramCandidatesWithResponse(ctx, programID)
+	if err != nil {
+		return gen.CandidateBoard{}, fmt.Errorf("fetch candidates of %s: %w", programID, err)
+	}
+	if resp.JSON200 == nil {
+		return gen.CandidateBoard{}, fmt.Errorf("fetch candidates of %s: %w", programID, pickError(resp.StatusCode(), resp.JSON404))
+	}
+	return *resp.JSON200, nil
+}

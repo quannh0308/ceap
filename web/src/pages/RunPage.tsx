@@ -36,7 +36,7 @@ export function buildStats(run: Run, preview: Preview) {
 export function buildOnlineStat(online?: Preview['cost']['online']) {
   if (!online) return [];
   const caption = `Estimated cost a month to score each new record as it arrives, for ${count(online.scoresPerMonth)} records a month (as many as the dataset holds now).`;
-  return [{ label: 'Online scoring', value: money(online.usdPerMonth), caption }];
+  return [{ label: 'Online scoring', value: online.usdPerMonth < 0.01 ? 'Under $0.01' : money(online.usdPerMonth), caption }];
 }
 
 function describeCost(modelUsd?: number): string {

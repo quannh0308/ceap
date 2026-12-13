@@ -139,4 +139,5 @@ test('a program scored online shows the monthly cost of online scoring', () => {
   expect(stat.label).toBe('Online scoring');
   expect(stat.value).toBe('$1.08');
   expect(stat.caption).toMatch(/1,000,000 records a month/);
+  expect(buildOnlineStat({ scoresPerMonth: 2000, usdPerMonth: 0 })[0].value).toBe('Under $0.01');
 });
