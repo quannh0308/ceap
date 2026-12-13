@@ -3,6 +3,7 @@ import type { components } from '../api/schema';
 import { parse } from 'yaml';
 import { buildDemoDatasets, demoColumns } from './fixtures';
 import { applyAccepted, buildCheckHandlers, createCheckState, type CheckState } from './checks';
+import { buildNeedHandlers, createNeedState, type NeedState } from './needs';
 import { buildDemoInsights } from './insights';
 import { demoTemplates } from './programs';
 import { buildAppHandlers, createAppState, findTemplateApp, type AppState } from './apps';
@@ -24,6 +25,7 @@ export interface DemoState {
   actions: Record<string, components['schemas']['ExecutorConfig']>;
   apps: AppState;
   checks: CheckState;
+  needs?: NeedState;
   agent?: AgentState;
 }
 
@@ -113,5 +115,5 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
 }
 
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildDatasetHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState()))];
+  return [...buildDatasetHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildNeedHandlers(base, (state.needs ??= createNeedState())), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState()))];
 }

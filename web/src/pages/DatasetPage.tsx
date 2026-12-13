@@ -13,6 +13,7 @@ import { TabPanel, Tabs, useTab } from '../ui/Tabs';
 import { RelativeTime, ShowMore } from '../ui/Text';
 import { DatasetChecks } from './DatasetChecks';
 import { DatasetColumns, exampleValue } from './DatasetColumns';
+import { DatasetNeeds } from './DatasetNeeds';
 import { DatasetStory } from './DatasetStory';
 import { DefaultAppNotes, useDisabledDefaults } from './DefaultAppNotes';
 import type { ColumnProfile, Dataset } from './schemaForm';
@@ -52,6 +53,15 @@ function ColumnCharts({ columns, hidden }: { columns: ColumnProfile[]; hidden: b
   return <Suspense fallback={<Skeleton label="Loading charts" />}><DatasetCharts columns={columns} /></Suspense>;
 }
 
+function ReadyCards({ dataset }: { dataset: Dataset }) {
+  return (
+    <>
+      <DatasetStory id={dataset.id} enabled />
+      {dataset.schema.status === 'CONFIRMED' && <DatasetNeeds id={dataset.id} />}
+    </>
+  );
+}
+
 function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
   const disabled = useDisabledDefaults();
   return (
@@ -64,7 +74,7 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
           Updated by {readableName(c.appId)} on a schedule. {describeRun(c.lastRun?.status)}
         </Banner>
       ))}
-      {dataset.status === 'READY' && <DatasetStory id={dataset.id} enabled />}
+      {dataset.status === 'READY' && <ReadyCards dataset={dataset} />}
       <WhatItIs dataset={dataset} />
       <ColumnCharts columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} />
       <Card title="Sample values">
