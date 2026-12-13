@@ -41,6 +41,7 @@ type Config struct {
 	Region          string
 	AppDeployerRole string
 	AppCodePrefix   string
+	InstallMachine  string
 	ConnectorTarget string
 	ConnectorRole   string
 	WorkQueueURL    string
@@ -99,6 +100,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		Region:          getenv("AWS_REGION"),
 		AppDeployerRole: getenv("CEAP_APP_DEPLOYER_ROLE"),
 		AppCodePrefix:   getenv("CEAP_APP_CODE_PREFIX"),
+		InstallMachine:  getenv("CEAP_INSTALL_MACHINE"),
 		ConnectorTarget: getenv("CEAP_CONNECTOR_TARGET_ARN"),
 		ConnectorRole:   getenv("CEAP_CONNECTOR_ROLE_ARN"),
 		WorkQueueURL:    getenv("CEAP_WORK_QUEUE_URL"),

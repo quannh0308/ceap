@@ -10,6 +10,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/app/install"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -23,6 +24,10 @@ type AppDeployer interface {
 	DeleteAppStack(ctx context.Context, name string) error
 	WriteAppSecret(ctx context.Context, name string, value []byte) error
 	DeleteAppSecret(ctx context.Context, name string) error
+}
+
+type InstallStarter interface {
+	StartInstall(ctx context.Context, ev install.Event) error
 }
 
 type AppRegistry interface {
@@ -87,12 +92,11 @@ func (s *Server) InstallApp(ctx context.Context, req gen.InstallAppRequestObject
 	if err != nil {
 		return nil, err
 	}
-	installs, err := s.readInstalls(ctx)
-	if err != nil {
+	if err := s.checkNotInstalled(ctx, req.Id); err != nil {
 		return nil, err
 	}
-	if _, ok := installs[req.Id]; ok {
-		return nil, fmt.Errorf("install %s: %w", req.Id, store.ErrAppInstalled)
+	if entry.Manifest.Runtime() == app.RuntimeLambda && s.deps.Installer != nil {
+		return s.startInstall(ctx, &entry, person)
 	}
 	now := s.deps.Now().UTC()
 	in := store.Install{AppID: req.Id, Version: entry.Manifest.Version, InstalledBy: person, InstalledAt: now, Runtime: entry.Manifest.Runtime()}
@@ -117,6 +121,30 @@ func (s *Server) InstallApp(ctx context.Context, req gen.InstallAppRequestObject
 		out.SigningKey = &key
 	}
 	return gen.InstallApp200JSONResponse(out), nil
+}
+
+func (s *Server) checkNotInstalled(ctx context.Context, appID string) error {
+	installs, err := s.readInstalls(ctx)
+	if err != nil {
+		return err
+	}
+	if in, ok := installs[appID]; ok && in.Status != install.StatusFailed {
+		return fmt.Errorf("install %s: %w", appID, store.ErrAppInstalled)
+	}
+	return nil
+}
+
+func (s *Server) startInstall(ctx context.Context, entry *app.Entry, person string) (gen.InstallAppResponseObject, error) {
+	m := &entry.Manifest
+	ev := install.Event{AppID: m.App, Version: m.Version, Manifest: string(entry.Raw), Hash: store.HashManifest(entry.Raw), InstalledBy: person}
+	if err := s.deps.Installer.StartInstall(ctx, ev); err != nil {
+		return nil, err
+	}
+	if err := s.writeAudit(ctx, person, "install", "app:"+m.App); err != nil {
+		return nil, err
+	}
+	in := store.Install{AppID: m.App, Version: m.Version, InstalledBy: person, InstalledAt: s.deps.Now().UTC(), Runtime: app.RuntimeLambda, Status: install.StatusInstalling}
+	return gen.InstallApp202JSONResponse(convertInstall(&in)), nil
 }
 
 func (s *Server) deployAppRuntime(ctx context.Context, m *app.Manifest, in *store.Install) (string, error) {
@@ -265,10 +293,17 @@ func convertAppSummary(m *app.Manifest, installs map[string]store.Install, disab
 		out.CostPerRun = &m.CostPerRun
 	}
 	if in, ok := installs[m.App]; ok {
-		install := convertInstall(&in)
-		out.Installed = &install
+		installed := convertInstall(&in)
+		out.Installed = &installed
 	}
 	return out
+}
+
+func optionalText(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
 }
 
 func joinChannels(channels []app.Channel) []string {
@@ -288,6 +323,10 @@ func convertInstall(in *store.Install) gen.AppInstall {
 	}
 	if in.StackName != "" {
 		out.StackName, out.StackStatus = &in.StackName, &in.StackStatus
+	}
+	if in.Status != "" {
+		out.Status = (*gen.AppInstallStatus)(&in.Status)
+		out.FailedStep, out.Reason = optionalText(in.FailedStep), optionalText(in.Reason)
 	}
 	if len(in.Config) > 0 {
 		values := maps.Clone(in.Config)
@@ -358,7 +397,9 @@ func (a installedApps) CheckAppChannel(ctx context.Context, programID, appID, ki
 	if err != nil {
 		return "", err
 	}
-	if !slices.ContainsFunc(list, func(in store.Install) bool { return in.AppID == appID && !in.Disabled }) { //nolint:gocritic // the predicate signature is fixed
+	if !slices.ContainsFunc(list, func(in store.Install) bool {
+		return in.AppID == appID && !in.Disabled && (in.Status == "" || in.Status == install.StatusInstalled)
+	}) { //nolint:gocritic // the predicate signature is fixed
 		return "app " + appID + " is not installed in this stage", nil
 	}
 	p := entry.Manifest.Provides

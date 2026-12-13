@@ -180,7 +180,12 @@ ceap/
   per channel as a token bucket in the state table (`RATE#<stage>`; a full
   bucket delays the action, never fails it; built in milestone 19), long app calls through SQS with a dead-letter
   queue, X-Ray traces across services, contract tests for apps and an
-  install saga. Details in doc 09.
+  install saga (built in milestone 21: X-Ray on every Lambda and state
+  machine, the API passes its trace to the run and install executions,
+  JSON logs carry `traceId`, `runId` and `actionId`, apps get
+  `X-Ceap-Trace`, one dashboard `ceap-<stage>`, the contract test kit
+  `appkit/contracttest`, and the install state machine
+  `ceap-<stage>-install` with an undo step for each step). Details in doc 09.
 - **AI actions (milestones 22-25):** grounded Enrich with S3 Vectors and a
   Bedrock text model, one evaluation harness for models, prompts and fill
   methods, an operations agent that only proposes, and online scoring

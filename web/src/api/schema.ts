@@ -826,6 +826,15 @@ export interface components {
             secretsSet?: string[];
             stackName?: string;
             stackStatus?: string;
+            /**
+             * @description Install progress; a missing status means installed
+             * @enum {string}
+             */
+            status?: "installing" | "installed" | "failed" | "failed_cleanup";
+            /** @description The install step that failed */
+            failedStep?: string;
+            /** @description Why the install failed */
+            reason?: string;
             /** @description The external app's signing key, shown only in the install response. */
             signingKey?: string;
         };
@@ -1882,6 +1891,15 @@ export interface operations {
         responses: {
             /** @description The install */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppInstall"];
+                };
+            };
+            /** @description A Lambda app's install started; poll GET /apps/{id} for its status */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

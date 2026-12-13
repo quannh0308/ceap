@@ -46,6 +46,9 @@ type Install struct {
 	Config      map[string]string `dynamodbav:"config,omitempty"`
 	SecretsSet  []string          `dynamodbav:"secretsSet,omitempty"`
 	Disabled    bool              `dynamodbav:"disabled,omitempty"`
+	Status      string            `dynamodbav:"status,omitempty"`
+	FailedStep  string            `dynamodbav:"failedStep,omitempty"`
+	Reason      string            `dynamodbav:"reason,omitempty"`
 	ByDefault   bool              `dynamodbav:"-"`
 }
 
@@ -122,8 +125,9 @@ func (s *Apps) PutInstall(ctx context.Context, in Install) error {
 	item["pk"] = &types.AttributeValueMemberS{Value: InstallKey(s.stage)}
 	item["sk"] = &types.AttributeValueMemberS{Value: AppKey(in.AppID)}
 	_, err = s.client.PutItem(ctx, &dynamodb.PutItemInput{
-		TableName: aws.String(s.table), Item: item, ConditionExpression: aws.String("attribute_not_exists(pk) OR disabled = :t"),
-		ExpressionAttributeValues: map[string]types.AttributeValue{":t": &types.AttributeValueMemberBOOL{Value: true}},
+		TableName: aws.String(s.table), Item: item, ConditionExpression: aws.String("attribute_not_exists(pk) OR disabled = :t OR #st = :failed"),
+		ExpressionAttributeNames:  map[string]string{"#st": "status"},
+		ExpressionAttributeValues: map[string]types.AttributeValue{":t": &types.AttributeValueMemberBOOL{Value: true}, ":failed": &types.AttributeValueMemberS{Value: "failed"}},
 	})
 	var failed *types.ConditionalCheckFailedException
 	if errors.As(err, &failed) {
@@ -165,6 +169,35 @@ func (s *Apps) DeleteInstall(ctx context.Context, appID string) error {
 		return fmt.Errorf("uninstall %s: %w", appID, err)
 	}
 	return nil
+}
+
+func (s *Apps) ForgetInstall(ctx context.Context, appID string) error {
+	if _, err := s.client.DeleteItem(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.table), Key: s.installKey(appID)}); err != nil {
+		return fmt.Errorf("forget install %s: %w", appID, err)
+	}
+	return nil
+}
+
+func (s *Apps) MarkInstall(ctx context.Context, appID, status, failedStep, reason string) error {
+	_, err := s.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName: aws.String(s.table), Key: s.installKey(appID),
+		UpdateExpression:         aws.String("SET appId = :a, #st = :s, failedStep = :f, reason = :r"),
+		ExpressionAttributeNames: map[string]string{"#st": "status"},
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":a": &types.AttributeValueMemberS{Value: appID}, ":s": &types.AttributeValueMemberS{Value: status},
+			":f": &types.AttributeValueMemberS{Value: failedStep}, ":r": &types.AttributeValueMemberS{Value: reason},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("mark install %s %s: %w", appID, status, err)
+	}
+	return nil
+}
+
+func (s *Apps) installKey(appID string) map[string]types.AttributeValue {
+	return map[string]types.AttributeValue{
+		"pk": &types.AttributeValueMemberS{Value: InstallKey(s.stage)}, "sk": &types.AttributeValueMemberS{Value: AppKey(appID)},
+	}
 }
 
 func (s *Apps) ListInstalls(ctx context.Context) ([]Install, error) {

@@ -116,3 +116,24 @@ test('a default app says it was installed by default', async () => {
   renderApp('/apps/data-insights');
   expect((await screen.findAllByText('Installed by default')).length).toBeGreaterThan(0);
 });
+
+test('a Lambda app install shows installing, polls, then shows it installed', async () => {
+  let reads = 0;
+  const base = { id: 'slack-ask', version: '1.0.0', publisher: 'ceap', summary: 'Ask in Slack.', contract: 1, runtime: 'lambda', provides: { templates: [], channels: [], methods: [], connectors: [], models: [], panels: [] }, permissions: [], config: [], manifestYaml: '' };
+  server.use(http.get(`${API}/apps/slack-ask`, () => {
+    reads++;
+    const status = reads < 2 ? 'installing' : 'installed';
+    return HttpResponse.json({ ...base, installed: { appId: 'slack-ask', version: '1.0.0', registryVersion: 1, installedBy: 'ann', installedAt: '2026-12-13T10:00:00Z', status } });
+  }));
+  renderApp('/apps/slack-ask', { config: { pollMs: 20 } });
+  expect(await screen.findByText(/^Installing\./)).toBeInTheDocument();
+  expect(await screen.findByText(/^Installed by ann/)).toBeInTheDocument();
+});
+
+test('a failed install says which step failed and offers to try again', async () => {
+  const base = { id: 'slack-ask', version: '1.0.0', publisher: 'ceap', summary: 'Ask in Slack.', contract: 1, runtime: 'lambda', provides: { templates: [], channels: [], methods: [], connectors: [], models: [], panels: [] }, permissions: [], config: [], manifestYaml: '' };
+  server.use(http.get(`${API}/apps/slack-ask`, () => HttpResponse.json({ ...base, installed: { appId: 'slack-ask', version: '1.0.0', registryVersion: 0, installedBy: '', installedAt: '2026-12-13T10:00:00Z', status: 'failed', failedStep: 'createStack', reason: 'no role' } })));
+  renderApp('/apps/slack-ask');
+  expect(await screen.findByText(/Install failed at step createStack: no role\. Everything it created was removed/)).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Install' })).toBeInTheDocument();
+});

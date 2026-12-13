@@ -79,6 +79,9 @@ func (m *memoryTable) GetItem(context.Context, *dynamodb.GetItemInput, ...func(*
 }
 
 func (m *memoryTable) UpdateItem(context.Context, *dynamodb.UpdateItemInput, ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error) {
+	if m.err != nil {
+		return nil, m.err
+	}
 	return &dynamodb.UpdateItemOutput{}, nil
 }
 
@@ -167,4 +170,24 @@ func TestRecordedVersionsOnlyGrow(t *testing.T) {
 			last, lastHash = n, h
 		}
 	})
+}
+
+func TestForgetAndMarkInstall(t *testing.T) {
+	db := newMemoryTable()
+	s := NewApps(db, "t", "dev")
+	ctx := context.Background()
+	_ = s.PutInstall(ctx, Install{AppID: "a"})
+	if err := s.ForgetInstall(ctx, "a"); err != nil || len(db.items) != 0 {
+		t.Fatalf("forget %v items %v", err, db.items)
+	}
+	if err := s.MarkInstall(ctx, "a", "failed", "createStack", "no role"); err != nil {
+		t.Fatal(err)
+	}
+	db.err = errBoom
+	if err := s.ForgetInstall(ctx, "a"); !errors.Is(err, errBoom) {
+		t.Fatalf("forget err %v", err)
+	}
+	if err := s.MarkInstall(ctx, "a", "failed", "", ""); !errors.Is(err, errBoom) {
+		t.Fatalf("mark err %v", err)
+	}
 }

@@ -114,6 +114,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AppInstall"
+        "202":
+          description: A Lambda app's install started; poll GET /apps/{id} for its status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppInstall"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1375,6 +1381,12 @@ components:
           items: { type: string }
         stackName: { type: string }
         stackStatus: { type: string }
+        status:
+          type: string
+          description: Install progress; a missing status means installed
+          enum: [installing, installed, failed, failed_cleanup]
+        failedStep: { type: string, description: The install step that failed }
+        reason: { type: string, description: Why the install failed }
         signingKey:
           type: string
           description: The external app's signing key, shown only in the install response.

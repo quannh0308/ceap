@@ -215,6 +215,57 @@ while the core keeps sole control of budgets, approval and the holdout.
   action, which is small next to sending an email or a Slack message.
 - **Per-app stacks add deploy time.** Installing a Lambda app takes a few
   minutes. Declarative apps install instantly.
+
+### Installing a Lambda app is a saga (milestone 21)
+
+`POST /apps/{id}/install` for a Lambda app answers `202` with
+`status: installing` and starts the state machine `ceap-<stage>-install`.
+Its steps, each run by the `ceap-<stage>-installer` Lambda:
+
+```text
+record(installing) -> createStack -> wait CREATE_COMPLETE -> putSecrets -> markInstalled
+undo, in reverse:     deleteRecord <- deleteStack (wait gone) <- deleteSecrets
+```
+
+When a step fails, the undo steps of every step done so far run in reverse
+order. The install item then says `status: failed`, the step that failed
+and the reason; no stack and no signing key are left, so a retry starts
+clean. If an undo step itself fails, the status is `failed_cleanup` and the
+GUI says some parts are left. The App Store page polls `GET /apps/{id}`
+while the status is `installing`. Declarative and external apps install in
+one call as before; an external app still gets its signing key once in the
+`200` reply. The signing key of a Lambda app is made inside the installer
+Lambda, so it never appears in the execution history.
+
+### Test your app against the contract
+
+`services/internal/appkit/contracttest` checks an app against the app
+contract with six checks: a bad signature is refused before any network
+call, the same idempotency key gives the same reply, the reply fits the
+schema (contract 1, a known status, JSON result) and 64 KB, the app calls
+only the hosts its manifest lists, and it answers inside the 30-second
+limit. Give it the manifest, one valid request and a builder for your
+handler; the kit hands the builder fake secrets, a recording HTTP client
+and an in-memory keys store:
+
+```go
+func TestMyAppKeepsTheContract(t *testing.T) {
+	contracttest.Run(t, contracttest.Target{
+		Manifest:   contracttest.ReadManifest(t, "app.yaml"),
+		Request:    body,
+		WantStatus: app.StatusSent,
+		Respond:    func(r *http.Request) *http.Response { return contracttest.Reply(r, 200, `{"ok":true}`) },
+		Build: func(env contracttest.Env) contracttest.Handler {
+			return appkit.Handler{Secrets: env.Secrets, Stage: env.Stage, AppID: "my-app", Keys: env.Keys, Now: env.Now, Act: act}.HandleEvent
+		},
+	})
+}
+```
+
+An external app can point the kit at its HTTPS endpoint with
+`contracttest.EndpointHandler(url, client)`; the host check then covers
+only what the kit can see. CI runs the kit on `slack-ask`, `github-route`
+and `csv-url-connector` in `make check`.
 - **Public catalog later.** The first catalog lives in this repo, and only
   apps from it can be installed. A public catalog needs signing and review,
   which is out of scope for now.

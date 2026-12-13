@@ -30,6 +30,7 @@ import (
 	"github.com/quannh0308/ceap/apps"
 	"github.com/quannh0308/ceap/services/internal/api"
 	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/app/install"
 	"github.com/quannh0308/ceap/services/internal/bus"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/config"
@@ -98,6 +99,13 @@ func loadCatalog() app.Catalog {
 	return catalog
 }
 
+func buildInstaller(awsCfg aws.Config, machine string) api.InstallStarter {
+	if machine == "" {
+		return nil
+	}
+	return install.Starter{Client: sfn.NewFromConfig(awsCfg), Machine: machine, Now: time.Now}
+}
+
 func buildAppDeployer(awsCfg aws.Config) app.Deployer {
 	return app.Deployer{Stacks: cloudformation.NewFromConfig(awsCfg), Secrets: secretsmanager.NewFromConfig(awsCfg)}
 }
@@ -141,7 +149,7 @@ func main() {
 		Profiles: dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Programs: store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(),
-		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage), NewSigningKey: app.NewSigningKey, AppDeployer: buildAppDeployer(awsCfg),
+		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage), NewSigningKey: app.NewSigningKey, AppDeployer: buildAppDeployer(awsCfg), Installer: buildInstaller(awsCfg, cfg.InstallMachine),
 		AppEnables: store.NewEnables(db, cfg.TableName), Audit: store.NewAudit(db, cfg.TableName, cfg.Stage),
 		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
 		DatasetVersions: datasets,

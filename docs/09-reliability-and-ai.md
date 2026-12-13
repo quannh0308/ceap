@@ -7,7 +7,12 @@ apps keep keys in their own keys table, and `slack-ask` has a rate limit of
 go through the SQS queue `ceap-<stage>-work` and a worker Lambda with a
 10-minute app call, a dead-letter queue and an alarm; on dev the full
 1,067,371-row Online Retail II file went through `csv-url-connector` to
-READY in 6 min 17 s. Milestones 21-25 are
+READY in 6 min 17 s. Milestone 21 is built (2026-12-13): X-Ray active
+tracing on every Lambda and state machine, JSON logs with `traceId`,
+`runId` and `actionId`, the `X-Ceap-Trace` header to apps, one stage
+dashboard `ceap-<stage>`, the `appkit/contracttest` kit run in CI on all
+three first-party Lambda apps, and installs of Lambda apps as the saga
+`ceap-<stage>-install`. Milestones 22-25 are
 specified. Read doc 02,
 high-level design, and doc 08, App Store, first.
 

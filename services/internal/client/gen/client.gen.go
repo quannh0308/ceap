@@ -58,6 +58,30 @@ func (e AppInstallRuntime) Valid() bool {
 	}
 }
 
+// Defines values for AppInstallStatus.
+const (
+	AppInstallStatusFailed        AppInstallStatus = "failed"
+	AppInstallStatusFailedCleanup AppInstallStatus = "failed_cleanup"
+	AppInstallStatusInstalled     AppInstallStatus = "installed"
+	AppInstallStatusInstalling    AppInstallStatus = "installing"
+)
+
+// Valid indicates whether the value is a known member of the AppInstallStatus enum.
+func (e AppInstallStatus) Valid() bool {
+	switch e {
+	case AppInstallStatusFailed:
+		return true
+	case AppInstallStatusFailedCleanup:
+		return true
+	case AppInstallStatusInstalled:
+		return true
+	case AppInstallStatusInstalling:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppPermissionSecrets.
 const (
 	Own AppPermissionSecrets = "own"
@@ -756,9 +780,15 @@ type AppInstall struct {
 	AppId string `json:"appId"`
 
 	// Config The app's plain config values
-	Config          *map[string]string `json:"config,omitempty"`
-	InstalledAt     time.Time          `json:"installedAt"`
-	InstalledBy     string             `json:"installedBy"`
+	Config *map[string]string `json:"config,omitempty"`
+
+	// FailedStep The install step that failed
+	FailedStep  *string   `json:"failedStep,omitempty"`
+	InstalledAt time.Time `json:"installedAt"`
+	InstalledBy string    `json:"installedBy"`
+
+	// Reason Why the install failed
+	Reason          *string            `json:"reason,omitempty"`
 	RegistryVersion int                `json:"registryVersion"`
 	Runtime         *AppInstallRuntime `json:"runtime,omitempty"`
 
@@ -769,11 +799,17 @@ type AppInstall struct {
 	SigningKey  *string `json:"signingKey,omitempty"`
 	StackName   *string `json:"stackName,omitempty"`
 	StackStatus *string `json:"stackStatus,omitempty"`
-	Version     string  `json:"version"`
+
+	// Status Install progress; a missing status means installed
+	Status  *AppInstallStatus `json:"status,omitempty"`
+	Version string            `json:"version"`
 }
 
 // AppInstallRuntime defines model for AppInstall.Runtime.
 type AppInstallRuntime string
+
+// AppInstallStatus Install progress; a missing status means installed
+type AppInstallStatus string
 
 // AppList defines model for AppList.
 type AppList struct {
@@ -6141,6 +6177,8 @@ type InstallAppResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AppInstall
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *AppInstall
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -6158,6 +6196,11 @@ type InstallAppResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InstallAppResponse) GetJSON200() *AppInstall {
 	return r.JSON200
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r InstallAppResponse) GetJSON202() *AppInstall {
+	return r.JSON202
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -9568,6 +9611,13 @@ func ParseInstallAppResponse(rsp *http.Response) (*InstallAppResponse, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest AppInstall
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest

@@ -1,4 +1,4 @@
-import { CfnOutput, Duration, Stack, StackProps, Validations } from 'aws-cdk-lib';
+import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps, Validations } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
@@ -25,6 +25,7 @@ import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { Scorer } from './scorer';
 import { FixResources } from './fix-resources';
+import { InstallSaga } from './install-saga';
 import { OpsDashboard } from './ops-dashboard';
 import { WorkQueue, buildQueueSendStatement } from './work-queue';
 import { StageConfig } from './stage-config';
@@ -90,6 +91,7 @@ export interface ControlStackProps extends StackProps {
   executorCode: lambda.Code;
   scorerCode: lambda.Code;
   workerCode: lambda.Code;
+  installerCode: lambda.Code;
   appsAsset: string;
   apps: LambdaApp[];
   version: string;
@@ -132,6 +134,7 @@ export class ControlStack extends Stack {
   readonly scorer: Scorer;
   readonly apps: AppTemplates;
   readonly work: WorkQueue;
+  readonly install: InstallSaga;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
@@ -154,6 +157,7 @@ export class ControlStack extends Stack {
     const handler = this.createApiFunction(props);
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(buildQueueSendStatement(this.work.queue));
+    this.install = this.createInstallSaga(props, handler, removalPolicy);
     this.api = this.createHttpApi(props, handler);
     this.mcp = this.createMcpFunction(props);
     this.addMcpRoute(this.mcp);
@@ -163,11 +167,7 @@ export class ControlStack extends Stack {
     if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config, this.run.stateMachine.stateMachineArn);
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, removalPolicy });
-    new OpsDashboard(this, 'Ops', {
-      config, api: this.api, queue: this.work.queue, deadLetters: this.work.deadLetters,
-      functions: { api: handler, mcp: this.mcp, proposer: this.proposer, arbiter: this.arbiter, executor: this.executor, scorer: this.scorer.fn, worker: this.work.worker },
-      appCallLogs: [`/aws/lambda/${this.executor.functionName}`],
-    });
+    this.createDashboard(config, handler);
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
     new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
     new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });
@@ -189,6 +189,24 @@ export class ControlStack extends Stack {
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
       encryption: dynamodb.TableEncryptionV2.customerManagedKey(key),
       removalPolicy: pickRemovalPolicy(config),
+    });
+  }
+
+  private createInstallSaga(props: ControlStackProps, handler: lambda.Function, removalPolicy: RemovalPolicy): InstallSaga {
+    const saga = new InstallSaga(this, 'Install', {
+      config: props.config, key: props.key, table: this.table, artifacts: props.artifacts, code: props.installerCode,
+      deployerRoleArn: this.apps.deployer.roleArn, codePrefix: this.apps.prefix, removalPolicy,
+    });
+    saga.stateMachine.grantStartExecution(handler);
+    handler.addEnvironment('CEAP_INSTALL_MACHINE', saga.stateMachine.stateMachineArn);
+    return saga;
+  }
+
+  private createDashboard(config: StageConfig, handler: lambda.Function): void {
+    new OpsDashboard(this, 'Ops', {
+      config, api: this.api, queue: this.work.queue, deadLetters: this.work.deadLetters,
+      functions: { api: handler, installer: this.install.fn, mcp: this.mcp, proposer: this.proposer, arbiter: this.arbiter, executor: this.executor, scorer: this.scorer.fn, worker: this.work.worker },
+      appCallLogs: [`/aws/lambda/${this.executor.functionName}`],
     });
   }
 

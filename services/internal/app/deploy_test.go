@@ -28,10 +28,21 @@ func (f *fakeStacks) DeleteStack(_ context.Context, in *cloudformation.DeleteSta
 	return &cloudformation.DeleteStackOutput{}, f.err
 }
 
+func (f *fakeStacks) DescribeStacks(_ context.Context, in *cloudformation.DescribeStacksInput, _ ...func(*cloudformation.Options)) (*cloudformation.DescribeStacksOutput, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	if aws.ToString(in.StackName) == "gone" {
+		return &cloudformation.DescribeStacksOutput{}, nil
+	}
+	return &cloudformation.DescribeStacksOutput{Stacks: []cfntypes.Stack{{StackStatus: cfntypes.StackStatusCreateFailed, StackStatusReason: aws.String("no role")}}}, nil
+}
+
 type fakeSecretAPI struct {
 	createErr, deleteErr error
 	calls                []string
 	window               int64
+	forced               bool
 }
 
 func (f *fakeSecretAPI) CreateSecret(context.Context, *secretsmanager.CreateSecretInput, ...func(*secretsmanager.Options)) (*secretsmanager.CreateSecretOutput, error) {
@@ -51,6 +62,7 @@ func (f *fakeSecretAPI) PutSecretValue(context.Context, *secretsmanager.PutSecre
 
 func (f *fakeSecretAPI) DeleteSecret(_ context.Context, in *secretsmanager.DeleteSecretInput, _ ...func(*secretsmanager.Options)) (*secretsmanager.DeleteSecretOutput, error) {
 	f.window = aws.ToInt64(in.RecoveryWindowInDays)
+	f.forced = aws.ToBool(in.ForceDeleteWithoutRecovery)
 	return &secretsmanager.DeleteSecretOutput{}, f.deleteErr
 }
 
@@ -106,5 +118,33 @@ func TestNamesAndKeys(t *testing.T) {
 	}
 	if a, b := NewSigningKey(), NewSigningKey(); len(a) < 40 || a == b {
 		t.Fatalf("keys %s %s", a, b)
+	}
+}
+
+func TestReadStackStatusAndPurgeSecret(t *testing.T) {
+	st := &fakeStacks{}
+	d := Deployer{Stacks: st, Secrets: &fakeSecretAPI{}}
+	status, reason, err := d.ReadStackStatus(context.Background(), "s")
+	if err != nil || status != "CREATE_FAILED" || reason != "no role" {
+		t.Fatalf("%s %s %v", status, reason, err)
+	}
+	if status, _, _ := d.ReadStackStatus(context.Background(), "gone"); status != StackGone {
+		t.Fatalf("empty: %s", status)
+	}
+	st.err = errors.New("Stack with id s does not exist")
+	if status, _, err := d.ReadStackStatus(context.Background(), "s"); err != nil || status != StackGone {
+		t.Fatalf("missing: %s %v", status, err)
+	}
+	st.err = errors.New("throttled")
+	if _, _, err := d.ReadStackStatus(context.Background(), "s"); err == nil {
+		t.Fatal("error lost")
+	}
+	sec := &fakeSecretAPI{}
+	if err := (Deployer{Secrets: sec}).PurgeAppSecret(context.Background(), "k"); err != nil || !sec.forced {
+		t.Fatalf("purge %v forced %v", err, sec.forced)
+	}
+	sec.deleteErr = errors.New("x")
+	if err := (Deployer{Secrets: sec}).PurgeAppSecret(context.Background(), "k"); err == nil {
+		t.Fatal("error lost")
 	}
 }

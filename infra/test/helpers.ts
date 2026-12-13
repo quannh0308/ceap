@@ -47,7 +47,7 @@ export function fakeApiAsset(): string {
 
 function fakeCodes() {
   const code = () => lambda.Code.fromAsset(fakeApiAsset());
-  return { apiCode: code(), mcpCode: code(), proposerCode: code(), arbiterCode: code(), executorCode: code(), scorerCode: code(), workerCode: code() };
+  return { apiCode: code(), mcpCode: code(), proposerCode: code(), arbiterCode: code(), executorCode: code(), scorerCode: code(), workerCode: code(), installerCode: code() };
 }
 
 export interface Stacks {

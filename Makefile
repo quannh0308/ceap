@@ -53,6 +53,8 @@ build-lambdas:
 		-o build/scorer/bootstrap ./cmd/scorer
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/worker/bootstrap ./cmd/worker
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/installer/bootstrap ./cmd/installer
 	for id in slack-ask github-route csv-url-connector; do \
 		(cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 			-o build/app-bin/$$id/bootstrap ./cmd/app-$$id) && \

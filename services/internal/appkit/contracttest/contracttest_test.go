@@ -59,7 +59,9 @@ func buildApp(b behaviour) func(env Env) Handler {
 			return app.ChannelReply{Contract: 1, Status: b.status, Result: json.RawMessage(result)}, nil
 		}
 		if b.noCheck {
-			return func(ctx context.Context, ev app.LambdaEvent) (app.ChannelReply, error) { return act(ctx, app.ChannelRequest{}) }
+			return func(ctx context.Context, _ app.LambdaEvent) (app.ChannelReply, error) {
+				return act(ctx, app.ChannelRequest{})
+			}
 		}
 		return appkit.Handler{Secrets: env.Secrets, Stage: env.Stage, AppID: "demo", Act: act}.HandleEvent
 	}

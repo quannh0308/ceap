@@ -53,6 +53,7 @@ type Deps struct {
 	Apps            app.Catalog
 	AppRegistry     AppRegistry
 	AppDeployer     AppDeployer
+	Installer       InstallStarter
 	NewSigningKey   func() string
 	Approvers       ApproverCheck
 	Connectors      ConnectorDeps

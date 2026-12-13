@@ -49,6 +49,26 @@ undo:  DeleteRecord  <- DeleteStack       <- DeleteSecrets
 The install route starts the state machine and answers 202 with the
 install status; the App Store page polls it.
 
+As built: the saga covers Lambda apps, the only runtime with a stack.
+Declarative and external apps still install in one call (an external app
+must get its signing key once in the reply). Each step is one call of the
+`ceap-<stage>-installer` Lambda, so the signing key is made inside the
+Lambda and never enters the execution history. A failed step runs the undo
+steps of every step done so far, including its own, then `markFailed`
+writes `status: failed` with `failedStep` and `reason` on the install item
+(the undo deletes the item first, so nothing else is left). Undo of the
+stack waits until CloudFormation reports `DELETE_COMPLETE`. Secrets are
+deleted without a recovery window so a retry can create them again.
+
+Tracing as built: functions use `Tracing.ACTIVE`; the API passes its
+`_X_AMZN_TRACE_ID` header as `TraceHeader` when it starts the run and
+install executions, so the Step Functions execution and the Lambdas it
+calls join the API request's trace. The run page links to the run's
+Step Functions execution page, which shows its X-Ray trace; the web
+config carries `region` and `runMachineArn` for this. App call outcomes
+on the dashboard come from a Logs Insights query over the executor's
+`app call` log lines, since the executor emits no metric for them.
+
 ## Data Models
 
 | Item | pk | sk | New fields |
@@ -57,8 +77,9 @@ install status; the App Store page polls it.
 
 ## Correctness Properties
 
-1. For any failing step, after the undo steps no install item, app stack
-   or app secret exists. (Requirements 3.2, 3.3)
+1. For any failing step, after the undo steps no installed or installing
+   item, app stack or app secret exists; one `failed` item names the step
+   and the reason, and a retry replaces it. (Requirements 3.2, 3.3)
 2. Every log line of a traced request carries the same `traceId`.
    (Requirement 1.2)
 

@@ -213,6 +213,18 @@ approval token that you create in the GUI under **Settings > Agent access**.
   alarm). One run of the 1,067,371-row file costs well under one cent of
   SQS and Lambda; its ingest and profiling Glue jobs cost the same as an
   upload.
+- **Tracing and dashboard:** every Lambda and state machine sends traces to
+  X-Ray. X-Ray records 100,000 traces a month free, then about $5 per
+  million; a dev stage stays inside the free tier. The dashboard
+  `ceap-<stage>` (requests, errors and p95 latency per service, API
+  requests, work queue depth, DLQ size and app call outcomes) costs $3 a
+  month after the first three dashboards of the account. The app call
+  widget runs a Logs Insights query on the executor log group, billed per
+  GB scanned when you open it. To follow one run, open the run page and
+  click **Open the trace**: it opens the run's Step Functions execution,
+  whose X-Ray trace includes the API call that started it.
+- **Installs:** installing a Lambda app runs the state machine
+  `ceap-<stage>-install` (a few state transitions, under one cent).
 - **Guard:** the stage's `monthlyBudgetUsd` creates an AWS Budgets alarm that
   emails `alarmEmail`.
 

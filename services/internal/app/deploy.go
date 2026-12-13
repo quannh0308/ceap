@@ -20,6 +20,7 @@ const (
 	HandlerFile        = "handler.zip"
 	StackCreating      = "CREATE_IN_PROGRESS"
 	scheduledForDelete = "scheduled for deletion"
+	StackGone          = "DELETE_COMPLETE"
 )
 
 var ErrInstallFailed = errors.New("the app stack could not be created")
@@ -39,6 +40,7 @@ func StackName(stage, appID string) string {
 type StackAPI interface {
 	CreateStack(ctx context.Context, in *cloudformation.CreateStackInput, opts ...func(*cloudformation.Options)) (*cloudformation.CreateStackOutput, error)
 	DeleteStack(ctx context.Context, in *cloudformation.DeleteStackInput, opts ...func(*cloudformation.Options)) (*cloudformation.DeleteStackOutput, error)
+	DescribeStacks(ctx context.Context, in *cloudformation.DescribeStacksInput, opts ...func(*cloudformation.Options)) (*cloudformation.DescribeStacksOutput, error)
 }
 
 type SecretAPI interface {
@@ -108,6 +110,29 @@ func (d Deployer) DeleteAppSecret(ctx context.Context, name string) error {
 	var missing *smtypes.ResourceNotFoundException
 	if err != nil && !errors.As(err, &missing) {
 		return fmt.Errorf("delete secret %s: %w", name, err)
+	}
+	return nil
+}
+
+func (d Deployer) ReadStackStatus(ctx context.Context, name string) (status, reason string, err error) {
+	out, err := d.Stacks.DescribeStacks(ctx, &cloudformation.DescribeStacksInput{StackName: aws.String(name)})
+	if err != nil && strings.Contains(err.Error(), "does not exist") {
+		return StackGone, "", nil
+	}
+	if err != nil {
+		return "", "", fmt.Errorf("describe stack %s: %w", name, err)
+	}
+	if len(out.Stacks) == 0 {
+		return StackGone, "", nil
+	}
+	return string(out.Stacks[0].StackStatus), aws.ToString(out.Stacks[0].StackStatusReason), nil
+}
+
+func (d Deployer) PurgeAppSecret(ctx context.Context, name string) error {
+	_, err := d.Secrets.DeleteSecret(ctx, &secretsmanager.DeleteSecretInput{SecretId: aws.String(name), ForceDeleteWithoutRecovery: aws.Bool(true)})
+	var missing *smtypes.ResourceNotFoundException
+	if err != nil && !errors.As(err, &missing) {
+		return fmt.Errorf("purge secret %s: %w", name, err)
 	}
 	return nil
 }

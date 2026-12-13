@@ -43,7 +43,9 @@ test('the API may start only the run and train state machines and send only to t
   expect(start).toEqual([
     expect.objectContaining({ Action: 'states:StartExecution' }),
     expect.objectContaining({ Action: ['states:StartExecution', 'states:ListExecutions'], Resource: expect.stringContaining('stateMachine:ceap-test-train') }),
+    expect.objectContaining({ Action: 'states:StartExecution' }),
   ]);
+  expect(JSON.stringify(start[2].Resource)).toContain('InstallStateMachine');
   expect(JSON.stringify(start[0].Resource)).toContain('RunStateMachine');
   const send = statements.filter(hasPrefix('events:'));
   expect(send).toEqual([expect.objectContaining({ Action: 'events:PutEvents' })]);

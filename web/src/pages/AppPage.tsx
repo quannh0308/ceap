@@ -29,7 +29,7 @@ function useAppWrites(id: string) {
   const refresh = (text: string) => () => { snack(text); void queries.invalidateQueries({ queryKey: ['apps'] }); void queries.invalidateQueries({ queryKey: ['app', id] }); };
   const path = { params: { path: { id } } };
   return {
-    install: useMutation({ mutationFn: async () => readData(await api.POST('/apps/{id}/install', path)), onSuccess: refresh('App installed.') }),
+    install: useMutation({ mutationFn: async () => readData(await api.POST('/apps/{id}/install', path)), onSuccess: (out) => refresh(out.status === 'installing' ? 'Install started.' : 'App installed.')() }),
     uninstall: useMutation({ mutationFn: async () => expectNoContent(await api.DELETE('/apps/{id}/install', path)), onSuccess: refresh('App uninstalled.') }),
     configure: useMutation({ mutationFn: async (body: AppConfigRequest) => expectNoContent(await api.PUT('/apps/{id}/config', { ...path, body })), onSuccess: refresh('Settings saved.') }),
   };
@@ -118,6 +118,25 @@ function InstalledPanels({ app }: { app: AppDetail }) {
   );
 }
 
+function FailedInstall({ app, cleanup }: { app: AppDetail; cleanup: boolean }) {
+  const left = cleanup ? ' Some parts could not be removed; check the stage dashboard.' : ' Everything it created was removed, so you can try again.';
+  const step = app.installed?.failedStep ?? 'unknown';
+  const reason = app.installed?.reason ?? 'no reason given';
+  return (
+    <>
+      <Banner tone="error" icon="error">Install failed at step {step}: {reason}.{left}</Banner>
+      <InstallPanel app={app} />
+    </>
+  );
+}
+
+function InstallState({ app }: { app: AppDetail }) {
+  const status = app.installed?.status;
+  if (status === 'installing') return <Banner tone="info" icon="schedule">Installing. CEAP is creating the app&apos;s stack and keys; this page updates by itself.</Banner>;
+  if (status === 'failed' || status === 'failed_cleanup') return <FailedInstall app={app} cleanup={status === 'failed_cleanup'} />;
+  return app.installed ? <InstalledPanels app={app} /> : <InstallPanel app={app} />;
+}
+
 function AppDetailView({ app }: { app: AppDetail }) {
   const categories = listCategories(app.provides);
   return (
@@ -131,7 +150,7 @@ function AppDetailView({ app }: { app: AppDetail }) {
         {app.costPerRun && <p>Cost per run: {app.costPerRun}</p>}
       </Card>
       <Card title="What it may access"><PermissionList app={app} /></Card>
-      {app.installed ? <InstalledPanels app={app} /> : <InstallPanel app={app} />}
+      <InstallState app={app} />
     </>
   );
 }
@@ -139,7 +158,11 @@ function AppDetailView({ app }: { app: AppDetail }) {
 export function AppPage() {
   const { id = '' } = useParams();
   const api = useApi();
-  const app = useQuery({ queryKey: ['app', id], queryFn: async () => readData(await api.GET('/apps/{id}', { params: { path: { id } } })) });
+  const pollMs = useAppConfig().pollMs ?? 5000;
+  const app = useQuery({
+    queryKey: ['app', id], queryFn: async () => readData(await api.GET('/apps/{id}', { params: { path: { id } } })),
+    refetchInterval: (q) => (q.state.data?.installed?.status === 'installing' ? pollMs : false),
+  });
   return (
     <div className="page">
       <Link to="/apps" className="back-link"><Icon name="back" size={18} /> Apps</Link>
