@@ -200,6 +200,8 @@ test('passes cdk-nag AwsSolutions', () => {
 
 test('GET /programs/{id}/readout sits behind the JWT authorizer and the API reads the replay model', () => {
   template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'GET /programs/{id}/readout', AuthorizationType: 'JWT' });
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'GET /programs/{id}/candidates', AuthorizationType: 'JWT' });
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'GET /programs/{id}/candidate', AuthorizationType: 'JWT' });
   template.hasResourceProperties('AWS::Lambda::Function', {
     Environment: { Variables: Match.objectLike({ CEAP_ARTIFACTS_BUCKET: Match.anyValue(), CEAP_ATHENA_WORKGROUP: Match.anyValue() }) },
   });
