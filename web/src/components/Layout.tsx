@@ -5,6 +5,7 @@ import { AppShell } from '../ui/AppShell';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Surfaces';
 import { Welcome } from '../pages/Welcome';
+import { BankTour } from './BankTour';
 
 function SignIn() {
   const { signIn, error } = useSession();
@@ -27,6 +28,7 @@ export function Layout() {
   return (
     <AppShell demo={config.demo} account={<Account />}>
       <Outlet />
+      {config.demo && <BankTour />}
     </AppShell>
   );
 }

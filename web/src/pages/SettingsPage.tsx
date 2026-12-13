@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useApi } from '../api/context';
+import { useApi, useAppConfig } from '../api/context';
+import { BANK_TOUR, readTourReached } from '../components/tour';
 import { readSpec, useProgramIds, usePrograms } from '../api/queries';
 import { readData } from '../api/result';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
@@ -30,6 +31,7 @@ function ModelsSection() {
 
 function AboutSection() {
   const api = useApi();
+  const config = useAppConfig();
   const health = useQuery({ queryKey: ['health'], queryFn: async () => readData(await api.GET('/health')) });
   if (health.isPending) return <Skeleton lines={2} />;
   if (health.isError) return <ErrorState error={health.error} onRetry={() => void health.refetch()} />;
@@ -39,6 +41,7 @@ function AboutSection() {
         <div><dt>Stage</dt><dd>{health.data.stage}</dd></div>
         <div><dt>Version</dt><dd><code>{health.data.version}</code></dd></div>
         <div><dt>Service</dt><dd>{health.data.status === 'ok' ? 'Working' : health.data.status}</dd></div>
+        {config.demo && <div><dt>Bank tour</dt><dd>Reached step {readTourReached()} of {BANK_TOUR.length} in this browser (counted here only, never sent)</dd></div>}
       </dl>
     </Card>
   );

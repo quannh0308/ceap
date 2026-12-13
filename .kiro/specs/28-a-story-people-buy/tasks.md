@@ -34,7 +34,9 @@
     clock is shifted so fixture day 7 is the run day; the run found 59
     payments and held none, because none scored at or above 0.8, so the
     walkthrough shows no held payment and the result has no outcomes yet)
-  - [ ] 6.2 Guided tour in demo mode
+  - [x] 6.2 Guided tour in demo mode (five steps, skippable, keyboard
+    reachable; the furthest step is counted in this browser only and shown
+    in Settings > About in demo mode)
   - [x] 6.3 `docs/11-for-banks.md`
   - _Requirements: 4.1-4.3, 6.2_
 
