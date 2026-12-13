@@ -8,6 +8,7 @@ import { demoTemplates } from './programs';
 import { buildAppHandlers, createAppState, findTemplateApp, type AppState } from './apps';
 import { buildModelHandlers } from './models';
 import { buildRunHandlers } from './runs';
+import { buildAgentHandlers, createAgentState, type AgentState } from './agent';
 
 type SchemaConfirmation = components['schemas']['SchemaConfirmation'];
 
@@ -23,6 +24,7 @@ export interface DemoState {
   actions: Record<string, components['schemas']['ExecutorConfig']>;
   apps: AppState;
   checks: CheckState;
+  agent?: AgentState;
 }
 
 function buildProgram(id: string, version: number, specYaml: string, gapsSql: string): ProgramVersion {
@@ -111,5 +113,5 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
 }
 
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildDatasetHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps)];
+  return [...buildDatasetHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState()))];
 }

@@ -7,6 +7,7 @@ import type { components } from '../api/schema';
 import { count } from '../lib/format';
 import { label, readableName } from '../lib/words';
 import { Icon } from '../ui/Icon';
+import { findProposal, ProposalCard, useProposals } from './Proposal';
 
 type Dataset = components['schemas']['Dataset'];
 type AppSummary = components['schemas']['AppSummary'];
@@ -88,20 +89,27 @@ function useAttention(ids: string[]): AttentionItem[] {
 
 export function Attention({ programIds }: { programIds: string[] }) {
   const items = useAttention(programIds);
+  const proposals = useProposals();
+  const paused = proposals.data?.paused ?? false;
   if (items.length === 0) return <p className="muted"><Icon name="check" size={18} /> Nothing needs you right now.</p>;
   return (
     <section aria-labelledby="needs-you">
       <h2 id="needs-you">Needs you ({items.length})</h2>
+      {paused && <p className="muted">The agent is paused for today: its daily budget is used up. New items wait for you.</p>}
       <ul className="list-items">
-        {items.map((item) => (
-          <li key={item.key}>
-            <Link to={item.to} className="list-item">
-              <span className="attention"><Icon name="error" /></span>
-              <span className="list-item-text">{item.text}</span>
-              <Icon name="chevron" />
-            </Link>
-          </li>
-        ))}
+        {items.map((item) => {
+          const proposal = findProposal(proposals.data?.items ?? [], item.key);
+          return (
+            <li key={item.key}>
+              <Link to={item.to} className="list-item">
+                <span className="attention"><Icon name="error" /></span>
+                <span className="list-item-text">{item.text}</span>
+                <Icon name="chevron" />
+              </Link>
+              {proposal && <ProposalCard proposal={proposal} to={item.to} />}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

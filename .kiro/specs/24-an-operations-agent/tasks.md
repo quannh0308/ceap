@@ -13,10 +13,10 @@
 
 - [ ] 3. Checkpoint: make check green
 
-- [ ] 4. Proposals in the GUI
-  - [ ] 4.1 Proposal under its attention item, Accept and Dismiss,
+- [x] 4. Proposals in the GUI
+  - [x] 4.1 Proposal under its attention item, Accept and Dismiss,
     audit entries
-  - [ ] 4.2 Off by default; on and accept rate in Settings
+  - [x] 4.2 Off by default; on and accept rate in Settings
   - _Requirements: 2.1-2.4, 3.3, 4.2_
 
 - [ ] 5. Incident evaluation set in CI

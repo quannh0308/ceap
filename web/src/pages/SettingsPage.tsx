@@ -7,10 +7,12 @@ import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../ui/Surfac
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { AgentAccess } from './AgentAccess';
 import { ModelCard } from './ModelCard';
+import { OpsAgentCard } from './OpsAgentCard';
 
 const SECTIONS = [
   { id: 'models', label: 'Models' },
   { id: 'agents', label: 'Agent access' },
+  { id: 'operations', label: 'Operations agent' },
   { id: 'about', label: 'About' },
 ];
 
@@ -48,11 +50,12 @@ export function SettingsPage() {
   const current = SECTIONS.some((s) => s.id === section) ? section : 'models';
   return (
     <div className="page">
-      <PageHeader title="Settings" subtitle="Models, agent access and this installation." />
+      <PageHeader title="Settings" subtitle="Models, agent access, the operations agent and this installation." />
       <Tabs label="Settings" tabs={SECTIONS} current={current} onSelect={(id) => navigate(`/settings/${id}`)} />
       <TabPanel id={current}>
         {current === 'models' && <ModelsSection />}
         {current === 'agents' && <AgentAccess />}
+        {current === 'operations' && <OpsAgentCard />}
         {current === 'about' && <AboutSection />}
       </TabPanel>
     </div>
