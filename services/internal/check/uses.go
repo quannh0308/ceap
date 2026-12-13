@@ -26,8 +26,8 @@ func ChooseUses(findings []Finding, c Context, columns []string) []Use {
 		out = append(out, Use{Template: "fraud-check", Text: "Hold risky payments and ask the account holder before they are released (fraud-check)."})
 	}
 	if f := findFixable(findings, c); f != nil {
-		out = append(out, Use{Template: "data-fix", Text: fmt.Sprintf("Send the %s %s with %s to the owner of the data to fix (data-fix).",
-			formatCount(f.Failing), plural(c), describeBreak(*f))})
+		out = append(out, Use{Template: "data-fix", Text: fmt.Sprintf("Send the %s rows with %s to the owner of the data to fix (data-fix).",
+			formatCount(f.Failing), describeBreak(*f))})
 	}
 	return out[:min(len(out), MaxUses)]
 }
@@ -45,10 +45,10 @@ func findFillable(findings []Finding, c Context) *Finding {
 func describeFill(f Finding, c Context) string {
 	name := humanName(f.Column) + "s"
 	if f.Fillable != nil && *f.Fillable < FillableFloor {
-		return fmt.Sprintf("Fill the %s missing %s, from other %s where they agree and by asking the catalog owner for the rest (catalog-fill).",
-			formatCount(f.Failing), name, plural(c))
+		return fmt.Sprintf("Fill the %s missing %s from other rows with the same %s where they agree, and ask the catalog owner for the rest (catalog-fill).",
+			formatCount(f.Failing), name, keyName(c))
 	}
-	return fmt.Sprintf("Fill the %s missing %s from other %s of the same %s (catalog-fill).", formatCount(f.Failing), name, plural(c), keyName(c))
+	return fmt.Sprintf("Fill the %s missing %s from other rows with the same %s (catalog-fill).", formatCount(f.Failing), name, keyName(c))
 }
 
 func findFixable(findings []Finding, c Context) *Finding {
@@ -92,7 +92,7 @@ func MatchUses(points []string, uses []Use) []string {
 	out := make([]string, len(uses))
 	for i, u := range uses {
 		out[i] = u.Text
-		if j := slices.IndexFunc(points, func(p string) bool { return strings.Contains(p, "("+u.Template+")") }); j >= 0 {
+		if j := slices.IndexFunc(points, func(p string) bool { return strings.Contains(p, u.Template) }); j >= 0 {
 			out[i] = points[j]
 		}
 	}

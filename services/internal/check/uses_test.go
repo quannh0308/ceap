@@ -20,11 +20,11 @@ func TestChooseUses(t *testing.T) {
 		want     []string
 	}{
 		{"retail", retailStoryFindings(), []string{"customer_id"}, retailColumnNames, []string{
-			"Fill the 4,382 missing descriptions from other product lines of the same stock code (catalog-fill).",
-			"Send the 5 product lines with a negative price to the owner of the data to fix (data-fix).",
+			"Fill the 4,382 missing descriptions from other rows with the same stock code (catalog-fill).",
+			"Send the 5 rows with a negative price to the owner of the data to fix (data-fix).",
 		}},
 		{"low fill share", []Finding{{Kind: "not_empty", Column: "description", Failing: 10, Fillable: &low}}, nil, retailColumnNames, []string{
-			"Fill the 10 missing descriptions, from other product lines where they agree and by asking the catalog owner for the rest (catalog-fill).",
+			"Fill the 10 missing descriptions from other rows with the same stock code where they agree, and ask the catalog owner for the rest (catalog-fill).",
 		}},
 		{"orders", nil, []string{"customer_email"}, []string{"order_id", "customer_email", "review_score", "delivered_at"}, []string{
 			"Ask customers for a review after their order is delivered (review-request).",
@@ -67,8 +67,8 @@ func TestChooseUsesNeverListsMoreThanThreeAndNamesItsTemplate(t *testing.T) {
 
 func TestMatchUsesKeepsTheWordingThatNamesEachTemplate(t *testing.T) {
 	uses := []Use{{Template: "catalog-fill", Text: "Fill (catalog-fill)."}, {Template: "data-fix", Text: "Fix (data-fix)."}}
-	points := []string{"fraud-check: hold payments", "Fill the 4 blanks from sibling rows (catalog-fill)."}
-	want := []string{"Fill the 4 blanks from sibling rows (catalog-fill).", "Fix (data-fix)."}
+	points := []string{"fraud-check: hold payments", "Use catalog-fill to fill the 4 blanks from sibling rows."}
+	want := []string{"Use catalog-fill to fill the 4 blanks from sibling rows.", "Fix (data-fix)."}
 	if diff := cmp.Diff(want, MatchUses(points, uses)); diff != "" {
 		t.Fatal(diff)
 	}

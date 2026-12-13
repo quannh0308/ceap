@@ -24,7 +24,10 @@ export const retailFullInsights: Insights = {
       'Each row is one product line on an invoice of an online gift shop: 1,067,371 lines from Dec 2009 to Dec 2011, sold to customers in 42 countries.',
       'A line says which product was sold, how many, at what price and when; most buyers are shops that resell the gifts.',
     ],
-    goodFor: ['Filling in missing product descriptions', 'Asking customers about their orders', 'Spotting returns and cancellations'],
+    goodFor: [
+      'Fill the 4,382 missing descriptions from other rows with the same stock code (catalog-fill).',
+      'Send the 5 rows with a negative price to the owner of the data to fix (data-fix).',
+    ],
     needs: [
       '4,382 product lines have no description.',
       "About 1 in 4 product lines (243,007) has no customer, so CEAP can't ask anyone about those.",

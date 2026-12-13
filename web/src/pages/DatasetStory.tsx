@@ -40,7 +40,12 @@ export function AboutThisData({ story }: { story: Insights['story'] }) {
     <Card title="About this data">
       <div className="story">
         {story.about.map((line) => <p key={line} className="story-lead">{line}</p>)}
-        {story.goodFor.length > 0 && <p><strong>Good for:</strong> {story.goodFor.join('; ')}.</p>}
+        {story.goodFor.length > 0 && (
+          <div>
+            <p><strong>Good for:</strong></p>
+            <ul className="story-needs" aria-label="Good for">{story.goodFor.map((g) => <li key={g}>{g}</li>)}</ul>
+          </div>
+        )}
         {story.needs.length > 0 && (
           <div>
             <p><strong>What it needs:</strong></p>

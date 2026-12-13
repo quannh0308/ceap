@@ -19,7 +19,12 @@ test('the dataset overview opens with the story and the data health card', async
   const { container } = renderApp('/data/online_retail_full');
   const about = (await screen.findByRole('heading', { name: 'About this data' })).closest('section') as HTMLElement;
   expect(about).toHaveTextContent('1,067,371 lines from Dec 2009 to Dec 2011');
-  expect(about).toHaveTextContent('Good for: Filling in missing product descriptions');
+  const uses = within(within(about).getByRole('list', { name: 'Good for' })).getAllByRole('listitem');
+  expect(uses.map((u) => u.textContent)).toEqual([
+    'Fill the 4,382 missing descriptions from other rows with the same stock code (catalog-fill).',
+    'Send the 5 rows with a negative price to the owner of the data to fix (data-fix).',
+  ]);
+  expect(about).not.toHaveTextContent('.;');
   expect(about).toHaveTextContent('4,382 product lines have no description.');
   expect(about).toHaveTextContent('(243,007) has no customer');
   const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;

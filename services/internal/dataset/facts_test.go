@@ -172,7 +172,7 @@ func TestRefreshStoryKeepsOnlyTheUsesThatFitTheData(t *testing.T) {
 	if diff := cmp.Diff([]string{"Fill in the 3,000 blank descriptions (catalog-fill)."}, got.GoodFor); diff != "" {
 		t.Fatal(diff)
 	}
-	if !strings.Contains(rig.labeler.prompts[0].User, `"uses":["Fill the 3,000 missing descriptions from other product lines of the same stock code (catalog-fill)."]`) {
+	if !strings.Contains(rig.labeler.prompts[0].User, `"uses":["Fill the 3,000 missing descriptions from other rows with the same stock code (catalog-fill)."]`) {
 		t.Fatalf("prompt %s", rig.labeler.prompts[0].User)
 	}
 }
