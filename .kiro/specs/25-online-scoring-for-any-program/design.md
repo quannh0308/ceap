@@ -99,5 +99,15 @@ What was built differs from the design above in these ways:
   the training feature table, and sends a `ModelDrifted` attention item.
 - **Leaving shadow** is not automatic: the agreement record says whether
   the rule holds; a `live` flag on `PROGRAM#<id>` / `ONLINE` turns it off.
-- **Open:** drift on the Candidates tab (3.2) and the online cost in the
-  preview (4.2).
+- **Drift on the Candidates tab.** `GET /programs/{id}/candidates`
+  carries `drift`, the newest `DRIFT#<program>` week with each feature's
+  PSI, sorted highest first, and `drifted` above 0.2. The tab shows it as a
+  table when the program has a model.
+- **Online cost in the preview.** For `rank.serving: online` the preview's
+  `cost.online` holds `scoresPerMonth` (as many new records a month as the
+  dataset holds now) and `usdPerMonth`: Lambda requests at $0.20 per
+  million, a 512 MB, 20 ms score at the arm GB-second price, and one
+  DynamoDB read ($0.125 per million) and one shadow write ($0.625 per
+  million), about $1.08 per million scores. It is kept out of `cost.usd`,
+  which is the cost of the run. The GUI adds an "Online scoring" tile and
+  the CLI adds it to the cost line.

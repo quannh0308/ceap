@@ -139,7 +139,7 @@ not run yet offers "Start a practice run", which opens its Runs tab.
 
 ![Programs](images/gui/programs.png)
 
-A program page has three tabs. **Overview** answers "did it work?": the
+A program page has four tabs. **Overview** answers "did it work?": the
 results for a time window you choose, the share of acted-on records that
 reached the goal next to the control group, the range of the true
 difference, and a summary of the latest real run. When there is not enough
@@ -162,11 +162,20 @@ end.
 
 ![Program setup](images/gui/program-setup.png)
 
+**Candidates** lists every fill method, prompt and model the program could
+use, each with its score on the same frozen test set, and the champion in
+use today. A program with a model also shows **Drift**: the newest weekly
+check of each model input, its PSI against the training window, and
+"Drifted" when it is above 0.2, the point where the model may score worse
+than it did in training. Before the first check it says when one runs.
+
 ## A run
 
 You do: open a run from the Runs tab or from "Open the run". You see: four
 numbers with a caption each (missing values found, could act on, acted on,
-cost), and two labelled bars of where the records went. The first, "All N
+cost); a program scored online (`rank.serving: online`) adds a fifth,
+"Online scoring", the estimated cost a month to score each new record as
+it arrives, for as many new records a month as the dataset holds now. Then two labelled bars of where the records went. The first, "All N
 records CEAP could act on", splits into CEAP acts, no action fits and the
 control group. The second, "Of the N CEAP acted on", splits into done, over
 today's budget, waiting and failed. Each part has its own colour. Then what

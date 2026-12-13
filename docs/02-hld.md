@@ -224,7 +224,12 @@ batch scores and writes `AGREEMENT#<program>`; a program may leave shadow
 only when 99% agree within 0.01. Weekly (Mondays, or with `--drift`) the
 job computes PSI per feature between the training features and today's
 vectors, writes `DRIFT#<program>`, and sends a `ModelDrifted` attention
-item when any PSI is above 0.2. A champion with an `endpoint` field is
+item when any PSI is above 0.2; the Candidates tab shows the newest
+check per feature (`drift` in `GET /programs/{id}/candidates`). The
+preview of an online program adds `cost.online`: the monthly cost of
+scoring as many new records as the dataset holds now, at Lambda request
+and arm GB-second prices for a 512 MB, 20 ms score plus one DynamoDB read
+and one write, about $1.08 per million records. A champion with an `endpoint` field is
 scored on SageMaker Serverless Inference with one retry; no such model
 exists yet, so no endpoint is deployed.
 
