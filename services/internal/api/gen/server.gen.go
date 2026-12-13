@@ -2175,8 +2175,11 @@ type Readout struct {
 		Holdout    ArmStats  `json:"holdout"`
 		Treated    ArmStats  `json:"treated"`
 	} `json:"arms"`
-	Autofill     *ReadoutAutofill `json:"autofill"`
-	Budget       []BudgetSpend    `json:"budget"`
+	Autofill *ReadoutAutofill `json:"autofill"`
+	Budget   []BudgetSpend    `json:"budget"`
+
+	// Delivery Hand-off actions by receipt. A missing receipt is pending inside the receipt window and unknown after it, never sent.
+	Delivery     *ReadoutDelivery `json:"delivery,omitempty"`
 	Enrich       *ReadoutEnrich   `json:"enrich"`
 	Fraud        *ReadoutFraud    `json:"fraud,omitempty"`
 	HoldoutShare struct {
@@ -2211,6 +2214,17 @@ type ReadoutAutofill struct {
 	Checked             int     `json:"checked"`
 	ExpectedCorrectRate float64 `json:"expectedCorrectRate"`
 	MaskedAccuracy      float64 `json:"maskedAccuracy"`
+}
+
+// ReadoutDelivery Hand-off actions by receipt. A missing receipt is pending inside the receipt window and unknown after it, never sent.
+type ReadoutDelivery struct {
+	Failed      int `json:"failed"`
+	HandedOff   int `json:"handedOff"`
+	Pending     int `json:"pending"`
+	ReceiptDays int `json:"receiptDays"`
+	Sent        int `json:"sent"`
+	Skipped     int `json:"skipped"`
+	Unknown     int `json:"unknown"`
 }
 
 // ReadoutEnrich Masked accuracy of grounded fills, to compare with auto-fill's

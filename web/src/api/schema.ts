@@ -1907,6 +1907,7 @@ export interface components {
             overRateLimit?: number;
             model?: components["schemas"]["ReadoutModel"];
             fraud?: components["schemas"]["ReadoutFraud"];
+            delivery?: components["schemas"]["ReadoutDelivery"];
             timeToFix?: components["schemas"]["ReadoutTimeToFix"];
             programId: string;
             window: components["schemas"]["ReadoutWindow"];
@@ -1951,6 +1952,16 @@ export interface components {
             medianHours: number | null;
             /** Format: double */
             p90Hours: number | null;
+        };
+        /** @description Hand-off actions by receipt. A missing receipt is pending inside the receipt window and unknown after it, never sent. */
+        ReadoutDelivery: {
+            handedOff: number;
+            sent: number;
+            skipped: number;
+            failed: number;
+            unknown: number;
+            pending: number;
+            receiptDays: number;
         };
         ReadoutFraud: {
             treated: components["schemas"]["LossStats"];

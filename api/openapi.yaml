@@ -3205,6 +3205,8 @@ components:
           $ref: "#/components/schemas/ReadoutModel"
         fraud:
           $ref: "#/components/schemas/ReadoutFraud"
+        delivery:
+          $ref: "#/components/schemas/ReadoutDelivery"
         timeToFix:
           $ref: "#/components/schemas/ReadoutTimeToFix"
         programId:
@@ -3298,6 +3300,25 @@ components:
         p90Hours:
           type: [number, "null"]
           format: double
+    ReadoutDelivery:
+      type: object
+      description: Hand-off actions by receipt. A missing receipt is pending inside the receipt window and unknown after it, never sent.
+      required: [handedOff, sent, skipped, failed, unknown, pending, receiptDays]
+      properties:
+        handedOff:
+          type: integer
+        sent:
+          type: integer
+        skipped:
+          type: integer
+        failed:
+          type: integer
+        unknown:
+          type: integer
+        pending:
+          type: integer
+        receiptDays:
+          type: integer
     ReadoutFraud:
       type: object
       required: [treated, holdout, released, kept, timedOut]

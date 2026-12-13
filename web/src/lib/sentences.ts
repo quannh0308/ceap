@@ -99,3 +99,11 @@ export function waitingSentence(readout: Readout, minOutcomes = 30): string {
   const have = `${count(treated.outcomes)} acted-on and ${count(holdout.outcomes)} control-group outcomes are in`;
   return `Outcomes arrive after each run\u2019s wait time (7 days for descriptions, 14 for answers). ${have}; the first result shows after ${minOutcomes} of each.`;
 }
+
+export function deliverySentence(delivery: NonNullable<Readout['delivery']>): string {
+  const { handedOff, sent, skipped, failed, unknown, pending, receiptDays } = delivery;
+  const parts = [`${count(sent)} sent`, `${count(skipped)} skipped`, `${count(failed)} failed`];
+  if (unknown > 0) parts.push(`${count(unknown)} unknown (no receipt within ${receiptDays} days)`);
+  if (pending > 0) parts.push(`${count(pending)} still waiting for a receipt`);
+  return `Handed ${count(handedOff)} to your campaign tool: ${parts.join(', ')}. Only sent ones count as acted on.`;
+}

@@ -66,6 +66,9 @@ func convertReadout(r readout.Readout) gen.Readout {
 		out.Fraud = &gen.ReadoutFraud{Treated: convertLoss(f.Treated), Holdout: convertLoss(f.Holdout), Released: f.Released, Kept: f.Kept, TimedOut: f.TimedOut}
 	}
 	out.TimeToFix = convertTimeToFix(r.TimeToFix)
+	if d := r.Delivery; d != nil {
+		out.Delivery = &gen.ReadoutDelivery{HandedOff: d.HandedOff, Sent: d.Sent, Skipped: d.Skipped, Failed: d.Failed, Unknown: d.Unknown, Pending: d.Pending, ReceiptDays: d.ReceiptDays}
+	}
 	if m := r.Model; m != nil {
 		out.Model = &gen.ReadoutModel{
 			ChampionVersion: m.Version, OfflineLift: m.OfflineLift, K: m.K, ModelValue: m.ModelValue, RuleValue: m.RuleValue,

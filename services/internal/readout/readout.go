@@ -114,6 +114,7 @@ type Readout struct {
 	Model                     *ModelSection
 	Fraud                     *Fraud
 	TimeToFix                 *TimeToFix
+	Delivery                  *Delivery
 	Warnings                  []string
 }
 
@@ -201,7 +202,7 @@ func BuildReadout(ctx context.Context, q QueryRunner, p program.Spec, w Window, 
 	}
 	r.Autofill = buildAutofill(p, x.Masked, r.Arms[armTreated], r.Kinds)
 	r.Enrich = buildGrounded(x.EnrichMasked)
-	if err := readMetric(ctx, q, params, extra, p.Success, &r); err != nil {
+	if err := readMetric(ctx, q, params, extra, p, &r); err != nil {
 		return Readout{}, err
 	}
 	if x.Champion != nil && p.Rank != nil {
@@ -216,13 +217,22 @@ func BuildReadout(ctx context.Context, q QueryRunner, p program.Spec, w Window, 
 	return r, nil
 }
 
-func readMetric(ctx context.Context, q QueryRunner, params []string, extra, metric string, r *Readout) error {
+func readMetric(ctx context.Context, q QueryRunner, params []string, extra string, p program.Spec, r *Readout) error {
 	var err error
-	switch metric {
+	switch p.Success {
 	case MetricLoss:
 		r.Fraud, err = readFraud(ctx, q, params, extra)
 	case MetricTimeToFix:
 		r.TimeToFix, err = readTimeToFix(ctx, q, params, extra)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	if r.Delivery, err = readDelivery(ctx, q, params, p); err != nil {
+		return err
+	}
+	if r.Delivery != nil && r.Delivery.Unknown > 0 {
+		r.Warnings = append(r.Warnings, WarnUnknown)
+	}
+	return nil
 }

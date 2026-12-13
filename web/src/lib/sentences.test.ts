@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import type { components } from '../api/schema';
-import { actedHeading, buildActedSegments, buildEligibleSegments, countNotEligible, describeFunnel, eligibleHeading, goalTitle, resultSentence, subjectNoun, waitingSentence } from './sentences';
+import { actedHeading, deliverySentence, buildActedSegments, buildEligibleSegments, countNotEligible, describeFunnel, eligibleHeading, goalTitle, resultSentence, subjectNoun, waitingSentence } from './sentences';
 
 type Preview = components['schemas']['Preview'];
 type Readout = components['schemas']['Readout'];
@@ -62,4 +62,10 @@ test('the result sentence and the waiting sentence', () => {
   const fraud = { treated: { lossPer1000: 12, payments: 1, loss: 1 }, holdout: { lossPer1000: 30, payments: 1, loss: 1 } } as unknown as Readout['fraud'];
   expect(resultSentence(readout({ fraud }))).toMatch(/Loss per 1,000 payments was 12 with CEAP and 30/);
   expect(waitingSentence(readout({ status: 'insufficient_data' }))).toMatch(/978 acted-on and 106 control-group outcomes are in; the first result shows after 30 of each/);
+});
+
+test('the delivery sentence names every receipt status and never counts a missing receipt as sent', () => {
+  const text = deliverySentence({ handedOff: 51, sent: 37, skipped: 4, failed: 1, unknown: 7, pending: 2, receiptDays: 3 });
+  expect(text).toBe('Handed 51 to your campaign tool: 37 sent, 4 skipped, 1 failed, 7 unknown (no receipt within 3 days), 2 still waiting for a receipt. Only sent ones count as acted on.');
+  expect(deliverySentence({ handedOff: 5, sent: 5, skipped: 0, failed: 0, unknown: 0, pending: 0, receiptDays: 3 })).not.toMatch(/unknown|waiting/);
 });
