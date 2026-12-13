@@ -9,6 +9,7 @@ from ceap_jobs.data.fixtures import (
     CONTACTS_HEADER,
     OLIST_HEADER,
     PAYSIM_HEADER,
+    REFERENCE_HEADER,
     RETAIL_HEADER,
     generate_fixtures,
 )
@@ -100,6 +101,7 @@ def test_main_writes_fixtures(tmp_path: Path, capsys: pytest.CaptureFixture[str]
         "olist_orders.csv",
         "online_retail.csv",
         "paysim.csv",
+        "retail_catalog.csv",
         "taxi_trips.csv",
     ]
     assert "online_retail.csv" in capsys.readouterr().out
@@ -108,3 +110,15 @@ def test_main_writes_fixtures(tmp_path: Path, capsys: pytest.CaptureFixture[str]
 def test_known_gaps_count_the_subjects_with_a_gap(generated: dict[str, Path]) -> None:
     known = json.loads(generated["known_gaps.json"].read_text(encoding="utf-8"))
     assert known == {"catalog-fill": 57, "review-request": 751}
+
+
+def test_reference_text_names_every_described_stock_code_once(generated: dict[str, Path]) -> None:
+    with generated["retail_catalog.csv"].open(encoding="utf-8", newline="") as handle:
+        assert next(csv.reader(handle)) == REFERENCE_HEADER
+    reference = read_rows(generated["retail_catalog.csv"])
+    retail = read_rows(generated["online_retail.csv"])
+    described = {row["StockCode"]: row["Description"] for row in retail if row["Description"]}
+    assert [row["StockCode"] for row in reference] == sorted(described)
+    for row in reference:
+        assert described[row["StockCode"]].title() in row["CatalogText"]
+        assert row["CatalogText"].startswith(f"Catalog entry {row['StockCode']}.")

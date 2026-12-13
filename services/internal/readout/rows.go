@@ -143,6 +143,21 @@ func buildAutofill(p program.Spec, masked []chooser.MaskedCheck, treated ArmStat
 	return a
 }
 
+func buildGrounded(masked []chooser.MaskedCheck) *Grounded {
+	if len(masked) == 0 {
+		return nil
+	}
+	g := &Grounded{}
+	correct, sent := 0, 0
+	for _, m := range masked {
+		g.Checked += m.Filled
+		correct += m.Correct
+		sent += m.Masked
+	}
+	g.MaskedAccuracy, g.Coverage = rate(correct, g.Checked), rate(g.Checked, sent)
+	return g
+}
+
 func hasAutofill(p program.Spec) bool {
 	for i := range p.Actions {
 		a := &p.Actions[i]

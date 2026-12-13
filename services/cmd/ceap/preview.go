@@ -112,6 +112,9 @@ func printPreview(w io.Writer, run gen.Run, v gen.ProgramVersion) {
 	if run.Autofill != nil {
 		fmt.Fprintln(w, formatAutofill(*run.Autofill))
 	}
+	if run.Enrich != nil {
+		fmt.Fprintln(w, formatEnrich(*run.Enrich))
+	}
 	line(fmt.Sprintf("holdout (%g%%)", spec.Spec.Holdout*100), fmt.Sprintf("%s %s, an estimate, no action", formatCount(p.HoldoutEstimate), unit))
 	line("estimated cost", fmt.Sprintf("$%.2f compute, %d paid API calls", p.Cost.Usd, p.Cost.PaidApiCalls))
 	fmt.Fprintln(w, "sample")

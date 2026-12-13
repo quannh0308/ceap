@@ -41,6 +41,9 @@ func (e ExtrasReader) ReadExtras(ctx context.Context, programID string, version 
 	if found && run.Preview != nil && run.Preview.Autofill != nil {
 		x.Masked = run.Preview.Autofill.Masked
 	}
+	if found && run.Preview != nil && run.Preview.Enrich != nil {
+		x.EnrichMasked = run.Preview.Enrich.Masked
+	}
 	if cfg, err := e.Configs.GetExecutorConfig(ctx, programID, kindAsk); err == nil && cfg.Replay.Enabled {
 		x.OrganicFactor = cfg.Replay.OrganicFactor
 		x.ReplayAUC = e.readAUC(ctx, programID)

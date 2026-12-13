@@ -182,3 +182,16 @@ func formatAutofill(a gen.AutofillSummary) string {
 	}
 	return fmt.Sprintf("auto_fill (>= %.2f)  %s fills, masked accuracy %s", a.MinConfidence, formatCount(fills), accuracy)
 }
+
+func formatEnrich(e gen.EnrichSummary) string {
+	filled, correct := 0, 0
+	for _, m := range e.Masked {
+		filled, correct = filled+m.Filled, correct+m.Correct
+	}
+	accuracy := "n/a"
+	if filled > 0 {
+		accuracy = fmt.Sprintf("%.2f", float64(correct)/float64(filled))
+	}
+	return fmt.Sprintf("enrich (>= %.2f)  %d calls, %d fills, masked accuracy %s, spent $%.4f, a real run about $%.4f, cap $%.2f a day",
+		e.MinConfidence, e.Calls, e.Fills, accuracy, e.SpentUsd, e.EstimatedUsd, e.CapUsd)
+}

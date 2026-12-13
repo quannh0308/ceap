@@ -55,6 +55,7 @@ type Window struct {
 
 type Extras struct {
 	Masked        []chooser.MaskedCheck
+	EnrichMasked  []chooser.MaskedCheck
 	OrganicFactor float64
 	ReplayAUC     *float64
 	Champion      *Champion
@@ -82,6 +83,12 @@ type Autofill struct {
 	Checked                             int
 }
 
+// Grounded is the masked accuracy of grounded enrich fills, next to auto-fill's for the Gate C comparison.
+type Grounded struct {
+	MaskedAccuracy, Coverage float64
+	Checked                  int
+}
+
 type BudgetUse struct {
 	Key            string
 	Used, Deferred int
@@ -98,6 +105,7 @@ type Readout struct {
 	Lift                      *Lift
 	Kinds                     []KindStats
 	Autofill                  *Autofill
+	Enrich                    *Grounded
 	Budget                    []BudgetUse
 	HoldoutShare              HoldoutShare
 	Replayed                  bool
@@ -191,6 +199,7 @@ func BuildReadout(ctx context.Context, q QueryRunner, p program.Spec, w Window, 
 		r.Lift, r.Status = &lift, StatusOK
 	}
 	r.Autofill = buildAutofill(p, x.Masked, r.Arms[armTreated], r.Kinds)
+	r.Enrich = buildGrounded(x.EnrichMasked)
 	if err := readMetric(ctx, q, params, extra, p.Success, &r); err != nil {
 		return Readout{}, err
 	}

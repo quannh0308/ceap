@@ -16,10 +16,10 @@
 
 - [ ] 3. Checkpoint: make check green, contract test kit passes
 
-- [ ] 4. Program variant and GUI
-  - [ ] 4.1 `catalog-fill` variant with exact match, then grounded Enrich,
+- [x] 4. Program variant and GUI
+  - [x] 4.1 `catalog-fill` variant with exact match, then grounded Enrich,
     then Ask
-  - [ ] 4.2 Citations on the run page; cost in the preview
+  - [x] 4.2 Citations on the run page; cost in the preview
   - _Requirements: 4.1_
 
 - [ ] 5. Final checkpoint

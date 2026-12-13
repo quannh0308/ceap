@@ -5,7 +5,7 @@ import { buildTraceUrl } from '../config';
 import { readSpec, useProgram, useRun, type Run } from '../api/queries';
 import { describeError, readData } from '../api/result';
 import type { components } from '../api/schema';
-import { count, money } from '../lib/format';
+import { cents, count, money, percent } from '../lib/format';
 import { actedHeading, buildActedSegments, buildEligibleSegments, eligibleHeading, countNotEligible, goalTitle } from '../lib/sentences';
 import { label, readableName } from '../lib/words';
 import { Button } from '../ui/Button';
@@ -28,8 +28,13 @@ export function buildStats(run: Run, preview: Preview) {
     { label: 'Missing values found', value: count(preview.gapsFound), caption: `In ${count(preview.datasetRows)} rows of data.` },
     { label: 'Could act on', value: count(preview.eligibleGaps), caption: `${count(countNotEligible(preview))} were left out by the program's rules.` },
     { label: run.mode === 'live' ? 'Acted on' : 'Would act on', value: count(acted), caption: 'Records that got an action.' },
-    { label: 'Cost', value: money(preview.cost.usd), caption: 'Estimated cloud cost of this run.' },
+    { label: 'Cost', value: money(preview.cost.usd), caption: describeCost(preview.cost.modelUsd) },
   ];
+}
+
+function describeCost(modelUsd?: number): string {
+  if (!modelUsd) return 'Estimated cloud cost of this run.';
+  return `Estimated cloud cost of this run. Includes ${cents(modelUsd)} for the language models.`;
 }
 
 function ActionChip({ gap }: { gap: SampleGap }) {
@@ -42,11 +47,23 @@ const SAMPLE_COLUMNS: Column<SampleGap>[] = [
   { key: 'record', header: 'Record', render: (g) => (g.subject.length > 12 ? <IdText id={g.subject} what="record key" /> : g.subject) },
   { key: 'missing', header: 'What was missing', render: (g) => g.field.replace(/_/g, ' ') },
   { key: 'action', header: 'Action', render: (g) => <ActionChip gap={g} /> },
-  { key: 'change', header: 'What CEAP would do', render: (g) => describeChange(g) },
+  { key: 'change', header: 'What CEAP would do', render: (g) => <ChangeCell gap={g} /> },
 ];
+
+function ChangeCell({ gap }: { gap: SampleGap }) {
+  if (!gap.citations?.length) return <>{describeChange(gap)}</>;
+  return (
+    <>
+      {describeChange(gap)}
+      <ul className="citations" aria-label={`Passages for ${gap.subject}`}>{gap.citations.map((c) => <li key={c}>{c}</li>)}</ul>
+    </>
+  );
+}
 
 export function describeChange(g: SampleGap): string {
   if (g.proposed === 'auto_fill' && g.value) return `Fill in \u201c${g.value}\u201d`;
+  if (g.proposed === 'enrich' && g.value) return `Fill in \u201c${g.value}\u201d from your reference text`;
+  if (g.proposed === 'enrich') return 'Fill it from your reference text when a passage says';
   if (g.proposed === 'ask' && g.question) return `Ask \u201c${g.question}\u201d`;
   return '--';
 }
@@ -99,10 +116,48 @@ function RunBody({ run, preview }: { run: Run; preview: Preview }) {
       <Card title="What it did">
         <ul className="chip-row">{kinds.map(([k, v]) => <li key={k}><Chip tone="primary">{label(k)}: {count(v)}</Chip></li>)}</ul>
       </Card>
+      <GroundedCard run={run} />
       <Card title="Example records">
         <DataTable caption="Example records" columns={SAMPLE_COLUMNS} rows={preview.sample} rowKey={(g) => g.gapId} empty="This run has no example records." />
       </Card>
     </>
+  );
+}
+
+type Enrich = NonNullable<Run['enrich']>;
+
+function sumMasked(checks: Enrich['masked']) {
+  return checks.reduce((t, m) => ({ filled: t.filled + m.filled, correct: t.correct + m.correct }), { filled: 0, correct: 0 });
+}
+
+export function describeGrounded(run: Run, enrich: Enrich): string[] {
+  const lines: string[] = [];
+  const g = sumMasked(enrich.masked);
+  lines.push(g.filled > 0
+    ? `Masked check: ${count(g.correct)} of the ${count(g.filled)} hidden values it filled were right (${percent(g.correct / g.filled)}).`
+    : 'No hidden value was checked yet.');
+  const a = run.autofill ? sumMasked(run.autofill.masked) : undefined;
+  if (a && a.filled > 0) lines.push(`Exact match from other rows: ${percent(a.correct / a.filled)} right on ${count(a.filled)} hidden values.`);
+  lines.push(`${count(enrich.calls)} model calls cost ${cents(enrich.spentUsd)}.`);
+  if (enrich.estimatedUsd > 0 && enrich.costPerCallUsd > 0) {
+    const calls = Math.round(enrich.estimatedUsd / enrich.costPerCallUsd);
+    lines.push(`A real run would cost about ${cents(enrich.estimatedUsd)} for ${count(calls)} calls, under the daily cap of ${cents(enrich.capUsd)}.`);
+  }
+  if (enrich.overBudget > 0) lines.push(`${count(enrich.overBudget)} were over today\u2019s budget and went to the next action.`);
+  return lines;
+}
+
+function GroundedCard({ run }: { run: Run }) {
+  const enrich = run.enrich;
+  if (!enrich) return null;
+  const reasons = Object.entries(enrich.noFill).filter(([, n]) => n > 0);
+  return (
+    <Card title="Filled from reference text">
+      {describeGrounded(run, enrich).map((line) => <p key={line}>{line}</p>)}
+      {reasons.length > 0 && (
+        <ul className="chip-row" aria-label="Why some were not filled">{reasons.map(([k, n]) => <li key={k}><Chip>{count(n)} {label(k)}</Chip></li>)}</ul>
+      )}
+    </Card>
   );
 }
 

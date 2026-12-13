@@ -7,10 +7,12 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/app/install"
+	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -77,6 +79,12 @@ func (s *Server) GetApp(ctx context.Context, req gen.GetAppRequestObject) (gen.G
 		perm := gen.AppPermission{Network: &p.Network}
 		if p.Secrets != "" {
 			perm.Secrets = (*gen.AppPermissionSecrets)(&p.Secrets)
+		}
+		if len(p.Bedrock) > 0 {
+			perm.Bedrock = &p.Bedrock
+		}
+		if p.Vectors != "" {
+			perm.Vectors = (*gen.AppPermissionVectors)(&p.Vectors)
 		}
 		detail.Permissions = append(detail.Permissions, perm)
 	}
@@ -188,6 +196,9 @@ func (s *Server) UninstallApp(ctx context.Context, req gen.UninstallAppRequestOb
 	if !ok {
 		return nil, fmt.Errorf("uninstall %s: %w", req.Id, store.ErrAppNotInstalled)
 	}
+	if err := s.purgeAppData(ctx, &entry.Manifest, in); err != nil {
+		return nil, err
+	}
 	if err := s.removeAppEverywhere(ctx, person, in); err != nil {
 		return nil, err
 	}
@@ -198,6 +209,27 @@ func (s *Server) UninstallApp(ctx context.Context, req gen.UninstallAppRequestOb
 		return nil, err
 	}
 	return gen.UninstallApp204Response{}, nil
+}
+
+func (s *Server) purgeAppData(ctx context.Context, m *app.Manifest, in store.Install) error {
+	run := s.deps.Connectors.Run
+	if !m.UsesVectors() || in.StackName == "" || run.Invoker == nil || run.Keys == nil {
+		return nil
+	}
+	key, err := run.Keys.GetSecret(ctx, app.SigningKeyName(s.cfg.Stage, in.AppID))
+	if err != nil {
+		return fmt.Errorf("purge %s: %w", in.AppID, err)
+	}
+	d := app.Dispatcher{Invoker: run.Invoker, Target: app.Target{Runtime: app.TargetLambda, Name: in.StackName}, Key: key, Sleep: dataset.SleepContext}
+	req := app.ChannelRequest{ActionID: "purge-" + in.AppID, IdempotencyKey: "purge:" + s.deps.Now().UTC().Format(time.RFC3339), Kind: "purge", Gap: map[string]any{}, Config: map[string]string{}}
+	reply, err := app.DispatchAction(ctx, d, req)
+	if err == nil && reply.Status != app.StatusSent {
+		err = fmt.Errorf("the app replied %s: %w", reply.Status, app.ErrBadReply)
+	}
+	if err != nil {
+		return fmt.Errorf("purge the indexes of %s before uninstall: %w", in.AppID, err)
+	}
+	return nil
 }
 
 func (s *Server) removeAppEverywhere(ctx context.Context, person string, in store.Install) error {

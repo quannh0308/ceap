@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { compact, count, dateTime, day, formatCell, money, percent, points, relative, shortId } from './format';
+import { cents, compact, count, dateTime, day, formatCell, money, percent, points, relative, shortId } from './format';
 
 test('count adds thousands separators and parses back', () => {
   expect(count(1067371)).toBe('1,067,371');
@@ -17,6 +17,8 @@ test('points and money read like words', () => {
   expect(points(0.559)).toBe('56 points');
   expect(points(-0.01)).toBe('1 point');
   expect(money(1234.5)).toBe('$1,234.50');
+  expect(cents(0.0042)).toBe('$0.0042');
+  expect(cents(2)).toBe('$2.00');
 });
 
 test('relative says how long ago or ahead', () => {

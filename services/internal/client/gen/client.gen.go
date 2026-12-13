@@ -84,13 +84,28 @@ func (e AppInstallStatus) Valid() bool {
 
 // Defines values for AppPermissionSecrets.
 const (
-	Own AppPermissionSecrets = "own"
+	AppPermissionSecretsOwn AppPermissionSecrets = "own"
 )
 
 // Valid indicates whether the value is a known member of the AppPermissionSecrets enum.
 func (e AppPermissionSecrets) Valid() bool {
 	switch e {
-	case Own:
+	case AppPermissionSecretsOwn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppPermissionVectors.
+const (
+	AppPermissionVectorsOwn AppPermissionVectors = "own"
+)
+
+// Valid indicates whether the value is a known member of the AppPermissionVectors enum.
+func (e AppPermissionVectors) Valid() bool {
+	switch e {
+	case AppPermissionVectorsOwn:
 		return true
 	default:
 		return false
@@ -833,12 +848,20 @@ type AppList struct {
 
 // AppPermission defines model for AppPermission.
 type AppPermission struct {
+	// Bedrock Bedrock model ids the app's role may invoke
+	Bedrock *[]string             `json:"bedrock,omitempty"`
 	Network *[]string             `json:"network,omitempty"`
 	Secrets *AppPermissionSecrets `json:"secrets,omitempty"`
+
+	// Vectors The app owns one vector bucket
+	Vectors *AppPermissionVectors `json:"vectors,omitempty"`
 }
 
 // AppPermissionSecrets defines model for AppPermission.Secrets.
 type AppPermissionSecrets string
+
+// AppPermissionVectors The app owns one vector bucket
+type AppPermissionVectors string
 
 // AppProvides defines model for AppProvides.
 type AppProvides struct {
@@ -1251,6 +1274,32 @@ type DayCount struct {
 	Day string `json:"day"`
 }
 
+// EnrichSummary What grounded enrich did in the run; a dry run calls the app only for the masked check
+type EnrichSummary struct {
+	Calls int `json:"calls"`
+
+	// CapUsd The program's daily cap, arbitration.budget.api_spend_usd_per_day
+	CapUsd         float64 `json:"capUsd"`
+	CostPerCallUsd float64 `json:"costPerCallUsd"`
+
+	// EstimatedUsd In a dry run, what the proposed enrich calls of a real run would cost
+	EstimatedUsd  float64       `json:"estimatedUsd"`
+	Fills         int           `json:"fills"`
+	Masked        []MaskedCheck `json:"masked"`
+	MinConfidence float64       `json:"minConfidence"`
+
+	// NoFill Answers without a fill, per reason (no_passages, bad_reply, ungrounded, no_answer, below_threshold)
+	NoFill map[string]int `json:"noFill"`
+
+	// OverBudget Calls not made because the daily cap was reached
+	OverBudget int `json:"overBudget"`
+
+	// SpentUsd What this run's calls cost
+	SpentUsd  float64 `json:"spentUsd"`
+	TokensIn  int     `json:"tokensIn"`
+	TokensOut int     `json:"tokensOut"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Code    string `json:"code"`
@@ -1523,8 +1572,11 @@ type Preview struct {
 type PreviewCost struct {
 	AthenaBytes    int64   `json:"athenaBytes"`
 	GlueDpuSeconds float64 `json:"glueDpuSeconds"`
-	PaidApiCalls   int     `json:"paidApiCalls"`
-	Usd            float64 `json:"usd"`
+
+	// ModelUsd Embedding and text model cost of the run, included in usd
+	ModelUsd     *float64 `json:"modelUsd,omitempty"`
+	PaidApiCalls int      `json:"paidApiCalls"`
+	Usd          float64  `json:"usd"`
 }
 
 // PreviewRequest defines model for PreviewRequest.
@@ -1611,6 +1663,7 @@ type Readout struct {
 	} `json:"arms"`
 	Autofill     *ReadoutAutofill `json:"autofill"`
 	Budget       []BudgetSpend    `json:"budget"`
+	Enrich       *ReadoutEnrich   `json:"enrich"`
 	Fraud        *ReadoutFraud    `json:"fraud,omitempty"`
 	HoldoutShare struct {
 		Actual float64 `json:"actual"`
@@ -1641,6 +1694,13 @@ type ReadoutAutofill struct {
 	Checked             int     `json:"checked"`
 	ExpectedCorrectRate float64 `json:"expectedCorrectRate"`
 	MaskedAccuracy      float64 `json:"maskedAccuracy"`
+}
+
+// ReadoutEnrich Masked accuracy of grounded fills, to compare with auto-fill's
+type ReadoutEnrich struct {
+	Checked        int     `json:"checked"`
+	Coverage       float64 `json:"coverage"`
+	MaskedAccuracy float64 `json:"maskedAccuracy"`
 }
 
 // ReadoutFraud defines model for ReadoutFraud.
@@ -1747,8 +1807,11 @@ type Run struct {
 	// Counts Gaps found, gaps with kind none, and the Action items of a live run by status, plus the answers captured
 	Counts         *RunCounts `json:"counts,omitempty"`
 	DatasetVersion int        `json:"datasetVersion"`
-	Error          *RunError  `json:"error"`
-	FinishedAt     *time.Time `json:"finishedAt,omitempty"`
+
+	// Enrich What grounded enrich did in the run; a dry run calls the app only for the masked check
+	Enrich     *EnrichSummary `json:"enrich,omitempty"`
+	Error      *RunError      `json:"error"`
+	FinishedAt *time.Time     `json:"finishedAt,omitempty"`
 
 	// Gaps One page of gaps, present when include is gaps
 	Gaps *[]GapRow `json:"gaps,omitempty"`
@@ -1831,16 +1894,18 @@ type RunSummary struct {
 
 // SampleGap defines model for SampleGap.
 type SampleGap struct {
-	Eligible bool    `json:"eligible"`
-	Field    string  `json:"field"`
-	GapId    string  `json:"gapId"`
-	Proposed *string `json:"proposed,omitempty"`
+	// Citations For a grounded Enrich fill, the passages it came from, as dataset/source@offset followed by the passage text
+	Citations *[]string `json:"citations,omitempty"`
+	Eligible  bool      `json:"eligible"`
+	Field     string    `json:"field"`
+	GapId     string    `json:"gapId"`
+	Proposed  *string   `json:"proposed,omitempty"`
 
 	// Question The question an Ask would send.
 	Question *string `json:"question,omitempty"`
 	Subject  string  `json:"subject"`
 
-	// Value The value an Auto-fill would write.
+	// Value The value an Auto-fill or a grounded Enrich would write.
 	Value *string `json:"value,omitempty"`
 }
 

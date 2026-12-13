@@ -36,6 +36,12 @@ export function money(usd: number): string {
   return USD.format(usd);
 }
 
+const SMALL_USD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+export function cents(usd: number): string {
+  return SMALL_USD.format(usd);
+}
+
 export function relative(iso: string, now: number = Date.now()): string {
   const seconds = (new Date(iso).getTime() - now) / 1000;
   if (Number.isNaN(seconds)) return iso;

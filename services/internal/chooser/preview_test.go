@@ -122,11 +122,23 @@ func TestSampleShowsTheFilledValueAndTheQuestion(t *testing.T) {
 	}
 }
 
+func TestSampleShowsAGroundedFillWithItsCitations(t *testing.T) {
+	gaps := []Gap{{GapID: "a", Subject: "85123A", Field: "description"}, {GapID: "b", Subject: "22142", Field: "description"}}
+	props := []Proposal{
+		{GapID: "a", Kind: kindEnrich, Value: "WHITE HEART", Source: "grounded in 1 passages\ncat/85123A@0: Item 85123A white heart"},
+		{GapID: "b", Kind: kindEnrich},
+	}
+	got := buildSample(gaps, props)
+	if got[0].Value != "WHITE HEART" || len(got[0].Citations) != 1 || got[0].Citations[0] != "cat/85123A@0: Item 85123A white heart" || got[1].Citations != nil {
+		t.Fatalf("sample %+v", got)
+	}
+}
+
 func TestEstimateUSD(t *testing.T) {
 	for _, tc := range []struct {
 		cost Cost
 		want float64
-	}{{Cost{}, 0}, {Cost{GlueDPUSeconds: 3600}, 0.44}, {Cost{AthenaBytes: 1 << 40}, 5}, {Cost{GlueDPUSeconds: 900, AthenaBytes: 1 << 39}, 2.61}} {
+	}{{Cost{}, 0}, {Cost{GlueDPUSeconds: 3600}, 0.44}, {Cost{AthenaBytes: 1 << 40}, 5}, {Cost{GlueDPUSeconds: 900, AthenaBytes: 1 << 39}, 2.61}, {Cost{GlueDPUSeconds: 3600, ModelUSD: 0.00421}, 0.4442}} {
 		if got := estimateUSD(tc.cost); got != tc.want {
 			t.Fatalf("cost %+v: %v, want %v", tc.cost, got, tc.want)
 		}

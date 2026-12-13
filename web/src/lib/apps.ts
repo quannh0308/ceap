@@ -8,6 +8,8 @@ type AppSummary = components['schemas']['AppSummary'];
 export function describePermission(p: AppPermission, appId: string, stage: string): string {
   if (p.secrets === 'own') return `Keeps its own secrets, such as a token, in your secret store (ceap/${stage}/app/${appId}/).`;
   if (p.network && p.network.length > 0) return `Talks to these internet sites: ${p.network.join(', ')}.`;
+  if (p.bedrock && p.bedrock.length > 0) return `Calls only these AI models in your account: ${p.bedrock.join(', ')}.`;
+  if (p.vectors === 'own') return 'Keeps its own search index of your reference text in your account.';
   return 'Needs no extra access.';
 }
 

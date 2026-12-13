@@ -8,10 +8,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"pgregory.net/rapid"
 
+	"github.com/quannh0308/ceap/apps"
 	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/program"
@@ -299,5 +301,46 @@ func TestReadApproverGroup(t *testing.T) {
 		if got := readApproverGroup(map[string]string{"cognito:groups": c.claim}); got != c.want {
 			t.Errorf("%q: got %v", c.claim, got)
 		}
+	}
+}
+
+type purgeInvoker struct{ calls []app.ChannelRequest }
+
+func (p *purgeInvoker) InvokeApp(_ context.Context, target app.Target, call app.SignedCall) ([]byte, error) {
+	var req app.ChannelRequest
+	_ = json.Unmarshal(call.Body, &req)
+	if target.Name == "ceap-dev-app-rag-enrich" && app.VerifySignature([]byte("k"), call.Body, call.Signature) {
+		p.calls = append(p.calls, req)
+	}
+	return []byte(`{"contract":1,"status":"sent","result":{"deletedIndexes":1}}`), nil
+}
+
+type staticKey struct{}
+
+func (staticKey) GetSecret(context.Context, string) ([]byte, error) { return []byte("k"), nil }
+
+func TestUninstallingAVectorAppPurgesItsIndexesFirst(t *testing.T) {
+	a := newAdminTest(t)
+	files := mustReadAppFiles(t)
+	files["slack-ask/app.yaml"] = &fstest.MapFile{Data: []byte(slackManifest)}
+	raw, _ := apps.Catalog.ReadFile("rag-enrich/app.yaml")
+	files["rag-enrich/app.yaml"] = &fstest.MapFile{Data: raw}
+	catalog, err := app.LoadCatalog(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.deps.Apps = catalog
+	a.reg.installs["rag-enrich"] = store.Install{AppID: "rag-enrich", Runtime: app.RuntimeLambda, StackName: "ceap-dev-app-rag-enrich"}
+	inv := &purgeInvoker{}
+	a.deps.Connectors.Run = app.ConnectorDeps{Invoker: inv, Keys: staticKey{}}
+	if code, out, _ := a.call(t, http.MethodDelete, "/apps/rag-enrich/install", ""); code != http.StatusNoContent {
+		t.Fatalf("code %d out %v", code, out)
+	}
+	if len(inv.calls) != 1 || inv.calls[0].Kind != "purge" {
+		t.Fatalf("calls %+v", inv.calls)
+	}
+	installSlack(a)
+	if code, _, _ := a.call(t, http.MethodDelete, "/apps/slack-ask/install", ""); code != http.StatusNoContent || len(inv.calls) != 1 {
+		t.Fatalf("slack uninstall %d calls %d", code, len(inv.calls))
 	}
 }

@@ -44,14 +44,14 @@ func (f *fakeObjects) GetObject(_ context.Context, in *s3.GetObjectInput, _ ...f
 
 func TestReadExtrasTakesMaskedChecksAndTheReplayModel(t *testing.T) {
 	masked := []chooser.MaskedCheck{{Field: "description", Filled: 10, Correct: 9}}
-	run := store.Run{Preview: &chooser.Preview{Autofill: &chooser.AutofillSummary{Masked: masked}}}
+	run := store.Run{Preview: &chooser.Preview{Autofill: &chooser.AutofillSummary{Masked: masked}, Enrich: &chooser.EnrichSummary{Masked: masked}}}
 	objects := &fakeObjects{body: `{"auc": 0.68, "weight": -1}`}
 	e := ExtrasReader{
 		Runs: fakeApprovals{run: run, found: true}, Objects: objects, Bucket: "b",
 		Configs: fakeConfigs{store.ExecutorConfig{Replay: store.Replay{Enabled: true, OrganicFactor: 0.1}}},
 	}
 	x, err := e.ReadExtras(context.Background(), "review-request", 1)
-	if err != nil || len(x.Masked) != 1 || x.OrganicFactor != 0.1 || *x.ReplayAUC != 0.68 {
+	if err != nil || len(x.Masked) != 1 || len(x.EnrichMasked) != 1 || x.OrganicFactor != 0.1 || *x.ReplayAUC != 0.68 {
 		t.Fatalf("extras %+v, err %v", x, err)
 	}
 	if objects.keys[0] != "replay/review-request/model.json" {

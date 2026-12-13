@@ -1,0 +1,9 @@
+app: catalog-fill-grounded
+version: 1.0.0
+publisher: ceap
+summary: Catalog fill that also looks descriptions up in your reference text with rag-enrich when no matching row has one, then asks the catalog owner.
+contract: 1
+provides:
+  templates:
+    - name: catalog-fill-grounded
+      dir: template

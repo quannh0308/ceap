@@ -275,3 +275,28 @@ func TestCountHeldOutMakesTheFunnelAddUp(t *testing.T) {
 		}
 	})
 }
+
+func TestGetRunReturnsTheEnrichSectionAndTheModelCost(t *testing.T) {
+	r := finishedRun()
+	r.Preview.Cost.ModelUSD = 0.0042
+	r.Preview.Enrich = &chooser.EnrichSummary{
+		MinConfidence: 0.8, CostPerCallUSD: 0.0002, CapUSD: 2, Calls: 21, Fills: 19, NoFill: map[string]int{"ungrounded": 2},
+		SpentUSD: 0.0042, EstimatedUSD: 0.0114, Masked: []chooser.MaskedCheck{{Field: "description", Masked: 20, Filled: 19, Correct: 18, Accuracy: 0.947}},
+	}
+	runs := &memRuns{runs: map[string]store.Run{testRunID: r}}
+	_, body := serve(t, runDeps(runs, nil, nil), http.MethodGet, "/runs/"+testRunID, "")
+	e := body["enrich"].(map[string]any)
+	if e["calls"] != 21.0 || e["estimatedUsd"] != 0.0114 || e["noFill"].(map[string]any)["ungrounded"] != 2.0 || len(e["masked"].([]any)) != 1 {
+		t.Fatalf("enrich %v", e)
+	}
+	cost := body["preview"].(map[string]any)["cost"].(map[string]any)
+	if cost["modelUsd"] != 0.0042 {
+		t.Fatalf("cost %v", cost)
+	}
+	r.Preview.Enrich, r.Preview.Cost.ModelUSD = &chooser.EnrichSummary{}, 0
+	runs.runs[testRunID] = r
+	_, body = serve(t, runDeps(runs, nil, nil), http.MethodGet, "/runs/"+testRunID, "")
+	if e := body["enrich"].(map[string]any); e["noFill"] == nil || body["preview"].(map[string]any)["cost"].(map[string]any)["modelUsd"] != nil {
+		t.Fatalf("empty enrich %v", body)
+	}
+}

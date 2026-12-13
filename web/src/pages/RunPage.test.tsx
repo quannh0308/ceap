@@ -91,3 +91,44 @@ test('the run page links to the trace when the stage publishes its run machine',
   expect(link.getAttribute('href')).toContain('executions/details/');
   expect(link.getAttribute('target')).toBe('_blank');
 });
+
+test('a grounded fill shows the passages it came from and what the models cost', async () => {
+  const seed = state.runs['r-seed-2'];
+  const preview = seed.preview!;
+  state.runs['r-g'] = {
+    ...seed, runId: 'r-g',
+    preview: {
+      ...preview, cost: { ...preview.cost, usd: 0.0242, modelUsd: 0.0042 },
+      sample: [{ gapId: 'g1', subject: '85123A', field: 'description', eligible: true, proposed: 'enrich', value: 'WHITE HANGING HEART', citations: ['retail_catalog/85123A@0: Item 85123A: white hanging heart t-light holder'] }],
+    },
+    autofill: { minConfidence: 0.9, fills: { description: 40 }, meanConfidence: 0.95, fellThrough: 3, masked: [{ field: 'description', masked: 1000, filled: 900, correct: 880, accuracy: 0.978, coverage: 0.9, smallSample: false, blockedLowAccuracy: false }] },
+    enrich: {
+      minConfidence: 0.8, costPerCallUsd: 0.0002, capUsd: 2, calls: 21, fills: 19, overBudget: 0, noFill: { ungrounded: 2 }, tokensIn: 18000, tokensOut: 600,
+      spentUsd: 0.0042, estimatedUsd: 0, masked: [{ field: 'description', masked: 20, filled: 19, correct: 18, accuracy: 0.947, coverage: 0.95, smallSample: true, blockedLowAccuracy: false }],
+    },
+  };
+  const { container } = renderApp('/runs/r-g');
+  const examples = await screen.findByRole('region', { name: 'Example records' });
+  expect(within(examples).getByText('Fill in \u201cWHITE HANGING HEART\u201d from your reference text')).toBeInTheDocument();
+  expect(within(examples).getByText('retail_catalog/85123A@0: Item 85123A: white hanging heart t-light holder')).toBeInTheDocument();
+  const grounded = screen.getByRole('region', { name: 'Filled from reference text' });
+  expect(within(grounded).getByText(/18 of the 19 hidden values it filled were right \(94\.7%\)/)).toBeInTheDocument();
+  expect(within(grounded).getByText(/Exact match from other rows: 97\.8% right/)).toBeInTheDocument();
+  expect(within(grounded).getByText(/21 model calls cost \$0\.0042/)).toBeInTheDocument();
+  expect(within(grounded).getByText(/2 Not grounded in a passage/)).toBeInTheDocument();
+  expect(screen.getByText(/Includes \$0\.0042 for the language models/)).toBeInTheDocument();
+  await expectNoSeriousIssues(container);
+});
+
+test('a practice run with grounded enrich says what a real run would cost', async () => {
+  const seed = state.runs['r-seed-1'];
+  state.runs['r-gd'] = {
+    ...seed, runId: 'r-gd',
+    enrich: { minConfidence: 0.8, costPerCallUsd: 0.0002, capUsd: 2, calls: 20, fills: 0, overBudget: 0, noFill: {}, tokensIn: 0, tokensOut: 0, spentUsd: 0.004, estimatedUsd: 0.0114, masked: [] },
+  };
+  renderApp('/runs/r-gd');
+  const grounded = await screen.findByRole('region', { name: 'Filled from reference text' });
+  expect(within(grounded).getByText(/A real run would cost about \$0\.0114 for 57 calls, under the daily cap of \$2\.00/)).toBeInTheDocument();
+  expect(within(grounded).getByText(/No hidden value was checked yet/)).toBeInTheDocument();
+  expect(describeChange({ gapId: 'a', subject: 's', field: 'f', eligible: true, proposed: 'enrich' })).toBe('Fill it from your reference text when a passage says');
+});

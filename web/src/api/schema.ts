@@ -820,6 +820,13 @@ export interface components {
             /** @enum {string} */
             secrets?: "own";
             network?: string[];
+            /** @description Bedrock model ids the app's role may invoke */
+            bedrock?: string[];
+            /**
+             * @description The app owns one vector bucket
+             * @enum {string}
+             */
+            vectors?: "own";
         };
         AppDetail: components["schemas"]["AppSummary"] & {
             config: components["schemas"]["AppConfigKey"][];
@@ -1350,6 +1357,7 @@ export interface components {
             preview: components["schemas"]["Preview"] | null;
             error: components["schemas"]["RunError"] | null;
             autofill?: components["schemas"]["AutofillSummary"];
+            enrich?: components["schemas"]["EnrichSummary"];
             approvedBy?: string;
             /** Format: date-time */
             approvedAt?: string;
@@ -1447,6 +1455,39 @@ export interface components {
             fellThrough: number;
             masked: components["schemas"]["MaskedCheck"][];
         };
+        /** @description What grounded enrich did in the run; a dry run calls the app only for the masked check */
+        EnrichSummary: {
+            /** Format: double */
+            minConfidence: number;
+            /** Format: double */
+            costPerCallUsd: number;
+            /**
+             * Format: double
+             * @description The program's daily cap, arbitration.budget.api_spend_usd_per_day
+             */
+            capUsd: number;
+            calls: number;
+            fills: number;
+            /** @description Calls not made because the daily cap was reached */
+            overBudget: number;
+            /** @description Answers without a fill, per reason (no_passages, bad_reply, ungrounded, no_answer, below_threshold) */
+            noFill: {
+                [key: string]: number;
+            };
+            tokensIn: number;
+            tokensOut: number;
+            /**
+             * Format: double
+             * @description What this run's calls cost
+             */
+            spentUsd: number;
+            /**
+             * Format: double
+             * @description In a dry run, what the proposed enrich calls of a real run would cost
+             */
+            estimatedUsd: number;
+            masked: components["schemas"]["MaskedCheck"][];
+        };
         MaskedCheck: {
             field: string;
             masked: number;
@@ -1501,6 +1542,11 @@ export interface components {
             /** Format: int64 */
             athenaBytes: number;
             paidApiCalls: number;
+            /**
+             * Format: double
+             * @description Embedding and text model cost of the run, included in usd
+             */
+            modelUsd?: number;
         };
         SampleGap: {
             gapId: string;
@@ -1508,8 +1554,10 @@ export interface components {
             field: string;
             eligible: boolean;
             proposed?: string;
-            /** @description The value an Auto-fill would write. */
+            /** @description The value an Auto-fill or a grounded Enrich would write. */
             value?: string;
+            /** @description For a grounded Enrich fill, the passages it came from, as dataset/source@offset followed by the passage text */
+            citations?: string[];
             /** @description The question an Ask would send. */
             question?: string;
         };
@@ -1531,6 +1579,7 @@ export interface components {
             lift: components["schemas"]["Lift"] | null;
             kinds: components["schemas"]["KindStats"][];
             autofill: components["schemas"]["ReadoutAutofill"] | null;
+            enrich?: components["schemas"]["ReadoutEnrich"] | null;
             budget: components["schemas"]["BudgetSpend"][];
             holdoutShare: {
                 /** Format: double */
@@ -1603,6 +1652,14 @@ export interface components {
             checked: number;
             /** Format: double */
             expectedCorrectRate: number;
+        };
+        /** @description Masked accuracy of grounded fills, to compare with auto-fill's */
+        ReadoutEnrich: {
+            /** Format: double */
+            maskedAccuracy: number;
+            /** Format: double */
+            coverage: number;
+            checked: number;
         };
         BudgetSpend: {
             key: string;

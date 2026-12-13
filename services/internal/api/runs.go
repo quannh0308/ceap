@@ -77,7 +77,7 @@ func (s *Server) GetRun(ctx context.Context, req gen.GetRunRequestObject) (gen.G
 		out.Error = &gen.RunError{Code: r.ErrorCode, Message: r.ErrorMessage}
 	}
 	if r.Preview != nil {
-		out.Autofill = convertAutofill(r.Preview.Autofill)
+		out.Autofill, out.Enrich = convertAutofill(r.Preview.Autofill), convertEnrich(r.Preview.Enrich)
 	}
 	if r.ApprovedBy != "" {
 		out.ApprovedBy, out.ApprovedAt = &r.ApprovedBy, new(r.ApprovedAt.UTC())
@@ -119,11 +119,32 @@ func convertAutofill(a *chooser.AutofillSummary) *gen.AutofillSummary {
 	if out.Fills == nil {
 		out.Fills = map[string]int{}
 	}
-	for i, m := range a.Masked {
-		out.Masked[i] = gen.MaskedCheck{
+	out.Masked = convertMasked(a.Masked)
+	return out
+}
+
+func convertMasked(checks []chooser.MaskedCheck) []gen.MaskedCheck {
+	out := make([]gen.MaskedCheck, len(checks))
+	for i, m := range checks {
+		out[i] = gen.MaskedCheck{
 			Field: m.Field, Masked: m.Masked, Filled: m.Filled, Correct: m.Correct, Accuracy: m.Accuracy,
 			Coverage: m.Coverage, SmallSample: m.SmallSample, BlockedLowAccuracy: m.BlockedLowAccuracy,
 		}
+	}
+	return out
+}
+
+func convertEnrich(e *chooser.EnrichSummary) *gen.EnrichSummary {
+	if e == nil {
+		return nil
+	}
+	out := &gen.EnrichSummary{
+		MinConfidence: e.MinConfidence, CostPerCallUsd: e.CostPerCallUSD, CapUsd: e.CapUSD, Calls: e.Calls, Fills: e.Fills,
+		OverBudget: e.OverBudget, NoFill: maps.Clone(e.NoFill), TokensIn: e.TokensIn, TokensOut: e.TokensOut,
+		SpentUsd: e.SpentUSD, EstimatedUsd: e.EstimatedUSD, Masked: convertMasked(e.Masked),
+	}
+	if out.NoFill == nil {
+		out.NoFill = map[string]int{}
 	}
 	return out
 }
@@ -147,12 +168,19 @@ func convertPreview(p *chooser.Preview) *gen.Preview {
 		Budget: []gen.BudgetUse{}, Sample: []gen.SampleGap{},
 		Cost: gen.PreviewCost{Usd: p.Cost.USD, GlueDpuSeconds: p.Cost.GlueDPUSeconds, AthenaBytes: p.Cost.AthenaBytes, PaidApiCalls: p.Cost.PaidAPICalls},
 	}
+	if p.Cost.ModelUSD > 0 {
+		out.Cost.ModelUsd = &p.Cost.ModelUSD
+	}
 	for _, b := range p.Budget {
 		out.Budget = append(out.Budget, gen.BudgetUse{Key: b.Key, Proposed: b.Proposed, Cap: b.Cap, DaysNeeded: b.DaysNeeded})
 	}
-	for _, g := range p.Sample {
+	for i := range p.Sample {
+		g := &p.Sample[i]
 		sample := gen.SampleGap{GapId: g.GapID, Subject: g.Subject, Field: g.Field, Eligible: g.Eligible}
 		sample.Proposed, sample.Value, sample.Question = optionalString(g.Proposed), optionalString(g.Value), optionalString(g.Question)
+		if len(g.Citations) > 0 {
+			sample.Citations = &g.Citations
+		}
 		out.Sample = append(out.Sample, sample)
 	}
 	return out

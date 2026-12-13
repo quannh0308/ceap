@@ -14,6 +14,10 @@ EMPTY_DESCRIPTION_SHARE = 0.02
 KNOWN_GAPS_NAME = "known_gaps.json"
 CONTACTS_NAME = "olist_contacts.csv"
 CONTACTS_HEADER = ["order_id", "customer_id", "email"]
+REFERENCE_NAME = "retail_catalog.csv"
+REFERENCE_HEADER = ["StockCode", "CatalogText"]
+PACK_SIZES = [1, 2, 4, 6, 12, 24]
+WAREHOUSES = ["the north warehouse", "the south warehouse", "a partner supplier"]
 SIMULATOR_DOMAIN = "simulator.amazonses.com"
 
 RETAIL_HEADER = [
@@ -73,6 +77,7 @@ def generate_fixtures(out_dir: Path, seed: int = 42) -> list[Path]:
         write_csv(path, header, build(random.Random(f"{seed}:{name}")))
         paths.append(path)
     paths.append(write_contacts(out_dir))
+    paths.append(write_reference(out_dir, random.Random(f"{seed}:{REFERENCE_NAME}")))
     paths.append(write_known_gaps(out_dir))
     paths.append(write_taxi_trips(out_dir, seed))
     return paths
@@ -87,6 +92,23 @@ def write_contacts(out_dir: Path) -> Path:
         for n, row in enumerate(orders)
     )
     write_csv(path, CONTACTS_HEADER, rows)
+    return path
+
+
+def write_reference(out_dir: Path, rng: random.Random) -> Path:
+    path = out_dir / REFERENCE_NAME
+    with (out_dir / "online_retail.csv").open(encoding="utf-8", newline="") as handle:
+        rows_in = csv.DictReader(handle)
+        described = {row["StockCode"]: row["Description"] for row in rows_in if row["Description"]}
+    rows = (
+        [
+            code,
+            f"Catalog entry {code}. Product name: {described[code].title()}. "
+            f"Sold in packs of {rng.choice(PACK_SIZES)}, shipped from {rng.choice(WAREHOUSES)}.",
+        ]
+        for code in sorted(described)
+    )
+    write_csv(path, REFERENCE_HEADER, rows)
     return path
 
 

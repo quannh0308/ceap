@@ -49,6 +49,9 @@ func convertReadout(r readout.Readout) gen.Readout {
 	if a := r.Autofill; a != nil {
 		out.Autofill = &gen.ReadoutAutofill{MaskedAccuracy: a.MaskedAccuracy, Checked: a.Checked, ExpectedCorrectRate: a.ExpectedCorrectRate}
 	}
+	if g := r.Enrich; g != nil {
+		out.Enrich = &gen.ReadoutEnrich{MaskedAccuracy: g.MaskedAccuracy, Coverage: g.Coverage, Checked: g.Checked}
+	}
 	for _, k := range r.Kinds {
 		out.Kinds = append(out.Kinds, gen.KindStats{Kind: k.Kind, Executed: k.Executed, SuccessRate: k.SuccessRate, AnswersPer1000: k.AnswersPer1000})
 	}

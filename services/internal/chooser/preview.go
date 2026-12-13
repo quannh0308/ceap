@@ -55,6 +55,7 @@ type BudgetUse struct {
 type SampleGap struct {
 	GapID, Subject, Field, Proposed string
 	Value, Question                 string
+	Citations                       []string
 	Eligible                        bool
 }
 
@@ -201,8 +202,18 @@ func describeSample(g Gap, p *Proposal) SampleGap {
 	switch p.Kind {
 	case kindAutoFill:
 		s.Value = p.Value
+	case kindEnrich:
+		s.Value, s.Citations = p.Value, readCitations(p.Source)
 	case kindAsk:
 		s.Question = fmt.Sprintf("Could you tell us the %s for %s?", strings.ReplaceAll(g.Field, "_", " "), g.Subject)
 	}
 	return s
+}
+
+func readCitations(source string) []string {
+	lines := strings.Split(source, "\n")
+	if len(lines) < 2 || !strings.HasPrefix(lines[0], "grounded in") {
+		return nil
+	}
+	return lines[1:]
 }

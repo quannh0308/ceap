@@ -1363,6 +1363,11 @@ components:
       properties:
         secrets: { type: string, enum: [own] }
         network: { type: array, items: { type: string } }
+        bedrock:
+          type: array
+          description: Bedrock model ids the app's role may invoke
+          items: { type: string }
+        vectors: { type: string, enum: [own], description: The app owns one vector bucket }
     AppDetail:
       allOf:
         - $ref: "#/components/schemas/AppSummary"
@@ -2319,6 +2324,8 @@ components:
             - type: "null"
         autofill:
           $ref: "#/components/schemas/AutofillSummary"
+        enrich:
+          $ref: "#/components/schemas/EnrichSummary"
         approvedBy:
           type: string
         approvedAt:
@@ -2497,6 +2504,40 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MaskedCheck"
+    EnrichSummary:
+      type: object
+      description: What grounded enrich did in the run; a dry run calls the app only for the masked check
+      required: [minConfidence, costPerCallUsd, capUsd, calls, fills, overBudget, noFill, tokensIn, tokensOut, spentUsd, estimatedUsd, masked]
+      properties:
+        minConfidence: { type: number, format: double }
+        costPerCallUsd: { type: number, format: double }
+        capUsd:
+          type: number
+          format: double
+          description: The program's daily cap, arbitration.budget.api_spend_usd_per_day
+        calls: { type: integer }
+        fills: { type: integer }
+        overBudget:
+          type: integer
+          description: Calls not made because the daily cap was reached
+        noFill:
+          type: object
+          description: Answers without a fill, per reason (no_passages, bad_reply, ungrounded, no_answer, below_threshold)
+          additionalProperties: { type: integer }
+        tokensIn: { type: integer }
+        tokensOut: { type: integer }
+        spentUsd:
+          type: number
+          format: double
+          description: What this run's calls cost
+        estimatedUsd:
+          type: number
+          format: double
+          description: In a dry run, what the proposed enrich calls of a real run would cost
+        masked:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaskedCheck"
     MaskedCheck:
       type: object
       required: [field, masked, filled, correct, accuracy, coverage, smallSample, blockedLowAccuracy]
@@ -2597,6 +2638,10 @@ components:
           format: int64
         paidApiCalls:
           type: integer
+        modelUsd:
+          type: number
+          format: double
+          description: Embedding and text model cost of the run, included in usd
     SampleGap:
       type: object
       required: [gapId, subject, field, eligible]
@@ -2613,7 +2658,11 @@ components:
           type: string
         value:
           type: string
-          description: The value an Auto-fill would write.
+          description: The value an Auto-fill or a grounded Enrich would write.
+        citations:
+          type: array
+          description: For a grounded Enrich fill, the passages it came from, as dataset/source@offset followed by the passage text
+          items: { type: string }
         question:
           type: string
           description: The question an Ask would send.
@@ -2658,6 +2707,10 @@ components:
         autofill:
           oneOf:
             - $ref: "#/components/schemas/ReadoutAutofill"
+            - type: "null"
+        enrich:
+          oneOf:
+            - $ref: "#/components/schemas/ReadoutEnrich"
             - type: "null"
         budget:
           type: array
@@ -2798,6 +2851,14 @@ components:
         expectedCorrectRate:
           type: number
           format: double
+    ReadoutEnrich:
+      type: object
+      description: Masked accuracy of grounded fills, to compare with auto-fill's
+      required: [maskedAccuracy, coverage, checked]
+      properties:
+        maskedAccuracy: { type: number, format: double }
+        coverage: { type: number, format: double }
+        checked: { type: integer }
     BudgetSpend:
       type: object
       required: [key, used, deferred]

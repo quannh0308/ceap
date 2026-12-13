@@ -6,6 +6,8 @@ test('permissions read in plain words', () => {
   expect(describePermission({ secrets: 'own' }, 'slack-ask', 'dev')).toMatch(/^Keeps its own secrets.*\(ceap\/dev\/app\/slack-ask\/\)\.$/);
   expect(describePermission({ network: ['a.example', 'b.example'] }, 'x', 'dev')).toBe('Talks to these internet sites: a.example, b.example.');
   expect(describePermission({}, 'x', 'dev')).toBe('Needs no extra access.');
+  expect(describePermission({ bedrock: ['m1', 'm2'] }, 'x', 'dev')).toBe('Calls only these AI models in your account: m1, m2.');
+  expect(describePermission({ vectors: 'own' }, 'x', 'dev')).toBe('Keeps its own search index of your reference text in your account.');
   expect(describePermissions([], 'x', 'dev')[0]).toMatch(/^Needs no extra access/);
 });
 
