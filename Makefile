@@ -109,7 +109,7 @@ e2e-dev: stage-check
 	cd web && CEAP_E2E_URL="$(WEB_URL)" CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" $(RUN) npx playwright test -c playwright.dev.config.ts --reporter=line
 
 web-screenshots:
-	cd web && CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" CEAP_SCREENSHOTS=1 $(RUN) npx playwright test --reporter=line -g "screenshots"
+	cd web && CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" CEAP_SCREENSHOTS=1 $(RUN) npx playwright test --reporter=line -g "screenshots|retail bank tour"
 
 demo-record: stage-check
 	@if [ -z "$${CEAP_SMOKE_PAYSIM_DATASET:-}" ]; then echo "CEAP_SMOKE_PAYSIM_DATASET is required" >&2; exit 2; fi

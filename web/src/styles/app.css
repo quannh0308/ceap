@@ -1405,6 +1405,15 @@ details > summary {
   font-size: 0.75rem;
 }
 
+@media (max-width: 839px) {
+  .tour {
+    position: static;
+    width: auto;
+    margin-bottom: 16px;
+    box-shadow: none;
+  }
+}
+
 .tour-actions {
   display: flex;
   flex-wrap: wrap;

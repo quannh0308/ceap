@@ -27,8 +27,8 @@ export function Layout() {
   if (!idToken) return <SignIn />;
   return (
     <AppShell demo={config.demo} account={<Account />}>
-      <Outlet />
       {config.demo && <BankTour />}
+      <Outlet />
     </AppShell>
   );
 }

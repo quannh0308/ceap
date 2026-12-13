@@ -80,6 +80,7 @@ test('every demo page passes axe with no serious or critical issue', async ({ pa
 
 test('screenshots of every page for the GUI guide', async ({ page }) => {
   test.skip(!process.env.CEAP_SCREENSHOTS, 'run with make web-screenshots');
+  await page.addInitScript(() => localStorage.setItem('ceap.bankTour.step', '-1'));
   for (const [width, suffix] of [[1280, ''], [390, '-phone']] as const) {
     await page.setViewportSize({ width, height: 844 });
     for (const stop of STOPS) {
@@ -105,3 +106,22 @@ test('the checks tab accepts the cancellation check and the finding turns propos
   await expect(page.getByText('Check accepted. It runs with the next checks.')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Accepted checks' })).toContainText('Invoices starting with C are cancellations');
 });
+
+for (const width of [1280, 390]) {
+  test(`the retail bank tour walks five steps at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    const tour = page.getByRole('region', { name: 'Retail bank tour' });
+    await tour.getByRole('button', { name: 'Start the tour' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: /paysim/i })).toBeVisible();
+    for (const step of [2, 3, 4, 5]) {
+      await tour.getByRole('button', { name: 'Next' }).click();
+      await expect(tour).toContainText(`Step ${step} of 5`);
+    }
+    await page.waitForLoadState('networkidle');
+    expect(await readSeriousIssues(page)).toEqual([]);
+    if (process.env.CEAP_SCREENSHOTS && width === 1280) await page.screenshot({ path: '../docs/images/gui/bank-tour.png' });
+    await tour.getByRole('button', { name: 'Finish' }).click();
+    await expect(tour).toBeHidden();
+  });
+}

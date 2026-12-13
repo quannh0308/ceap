@@ -26,7 +26,7 @@
   (packs live in `story.yaml`; `GET /apps` is unchanged)
   - _Requirements: 3.1-3.3_
 
-- [ ] 5. Checkpoint: make check green
+- [x] 5. Checkpoint: make check green
 
 - [ ] 6. Bank walkthrough
   - [x] 6.1 Record a real fraud-check run on the PaySim fixture into demo data
