@@ -34,6 +34,12 @@ have no description; CEAP can fill about 86% of them from other rows." Every
 number comes from a check on your data, not from a guess. Charts show every
 column; a learned scan flags the rows that look unlike the rest.
 
+*(coming)* CEAP also tells you what your data does not have and should:
+"there is no customer email, so CEAP cannot ask any customer anything",
+"the customer id is empty on 243,007 lines", "there is no product
+category". Each need says what it would unlock, and one click asks the
+team that owns the data to provide it.
+
 ### 2. Act on what is wrong
 
 For every finding CEAP proposes the cheapest action that fits, and turns it
