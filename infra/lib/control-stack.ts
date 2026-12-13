@@ -25,6 +25,7 @@ import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { Scorer } from './scorer';
 import { ProgramSchedules, apiFunctionArn } from './program-schedules';
+import { addReceiptsRule } from './receipts-rule';
 import { FixResources } from './fix-resources';
 import { InstallSaga } from './install-saga';
 import { OpsDashboard } from './ops-dashboard';
@@ -175,6 +176,7 @@ export class ControlStack extends Stack {
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(buildQueueSendStatement(this.work.queue));
     this.programSchedules.buildApiStatements(config).forEach((st) => handler.addToRolePolicy(st));
+    addReceiptsRule(this, config, props.artifacts, handler);
     this.install = this.createInstallSaga(props, handler, removalPolicy);
     this.api = this.createHttpApi(props, handler);
     this.mcp = this.createMcpFunction(props);

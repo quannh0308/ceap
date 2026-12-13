@@ -48,6 +48,7 @@ type Deps struct {
 	Route           route.ConnectDeps
 	Hold            hold.ConnectDeps
 	Results         result.Deps
+	ReceiptFiles    ReceiptFileReader
 	Counts          ActionCounter
 	Readouts        ReadoutDeps
 	ActionDetails   ActionDetailReader

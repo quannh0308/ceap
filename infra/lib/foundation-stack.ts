@@ -32,7 +32,7 @@ export class FoundationStack extends Stack {
     const { config } = props;
     this.key = this.createKey(config);
     this.landing = this.createBucket(config, 'landing', true);
-    this.artifacts = this.createBucket(config, 'artifacts', false);
+    this.artifacts = this.createBucket(config, 'artifacts', true);
     const pool = this.createUserPool(config);
     this.userPool = pool;
     this.userPoolClient = pool.addClient('CliClient', {

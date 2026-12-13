@@ -166,8 +166,8 @@ func main() {
 		Counts:  store.NewActions(db, cfg.TableName), Candidates: candidate.NewRegistry(db, cfg.TableName),
 		ActionDetails: actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
 		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine)},
-		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient),
-		Findings:      store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg),
+		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient), ReceiptFiles: result.S3Files{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
+		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg),
 		CheckStore: store.NewChecks(db, cfg.TableName), Needs: store.NewNeeds(db, cfg.TableName), Agent: store.NewAgentStore(db, cfg.TableName, cfg.Stage, store.DefaultAgentBudgetUSD),
 		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Schedules: buildProgramSchedules(awsCfg, cfg),
 	}

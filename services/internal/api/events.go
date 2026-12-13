@@ -14,6 +14,11 @@ type HTTPProxy func(ctx context.Context, req events.APIGatewayV2HTTPRequest) (ev
 
 type ScheduledRunner interface {
 	StartScheduledRun(ctx context.Context, programID string) error
+	CaptureReceiptsFile(ctx context.Context, key string) error
+}
+
+type receiptsFileEvent struct {
+	ReceiptsFile string `json:"receiptsFile"`
 }
 
 func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context, raw json.RawMessage) (any, error) {
@@ -21,6 +26,10 @@ func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context
 		var scheduled gap.ScheduledRun
 		if json.Unmarshal(raw, &scheduled) == nil && scheduled.ScheduledRun != "" {
 			return nil, runs.StartScheduledRun(ctx, scheduled.ScheduledRun)
+		}
+		var file receiptsFileEvent
+		if json.Unmarshal(raw, &file) == nil && file.ReceiptsFile != "" {
+			return nil, runs.CaptureReceiptsFile(ctx, file.ReceiptsFile)
 		}
 		var req events.APIGatewayV2HTTPRequest
 		if err := json.Unmarshal(raw, &req); err != nil {
