@@ -46,6 +46,7 @@ type Records interface {
 	PutInstall(ctx context.Context, in store.Install) error
 	ForgetInstall(ctx context.Context, appID string) error
 	MarkInstall(ctx context.Context, appID, status, failedStep, reason string) error
+	MarkInstalled(ctx context.Context, appID, stackStatus string) error
 }
 
 type Deployer interface {
@@ -98,7 +99,7 @@ func (s Saga) RunStep(ctx context.Context, ev Event) (Result, error) {
 	case StepPutSecrets:
 		return Result{}, s.Deployer.WriteAppSecret(ctx, app.SigningKeyName(s.Settings.Stage, ev.AppID), []byte(s.NewKey()))
 	case StepMark:
-		return Result{}, s.Records.MarkInstall(ctx, ev.AppID, StatusInstalled, "", "")
+		return s.markInstalled(ctx, ev)
 	}
 	return s.runUndo(ctx, ev)
 }
@@ -127,6 +128,14 @@ func (s Saga) record(ctx context.Context, ev Event) error {
 		AppID: ev.AppID, Registry: registry, Version: ev.Version, InstalledBy: ev.InstalledBy, InstalledAt: now, Runtime: app.RuntimeLambda,
 		StackName: app.StackName(s.Settings.Stage, ev.AppID), StackStatus: app.StackCreating, Status: StatusInstalling,
 	})
+}
+
+func (s Saga) markInstalled(ctx context.Context, ev Event) (Result, error) {
+	status, reason, err := s.Deployer.ReadStackStatus(ctx, app.StackName(s.Settings.Stage, ev.AppID))
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{StackStatus: status, Reason: reason}, s.Records.MarkInstalled(ctx, ev.AppID, status)
 }
 
 func (s Saga) markFailed(ctx context.Context, ev Event) error {

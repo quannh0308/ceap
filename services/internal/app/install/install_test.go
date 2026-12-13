@@ -52,6 +52,16 @@ func (w *world) MarkInstall(_ context.Context, appID, status, failedStep, reason
 	return nil
 }
 
+func (w *world) MarkInstalled(_ context.Context, appID, stackStatus string) error {
+	if err := w.fail("mark:" + StatusInstalled); err != nil {
+		return err
+	}
+	in := w.installs[appID]
+	in.AppID, in.Status, in.StackStatus, in.FailedStep, in.Reason = appID, StatusInstalled, stackStatus, "", ""
+	w.installs[appID] = in
+	return nil
+}
+
 func (w *world) CreateAppStack(_ context.Context, req app.StackRequest) error {
 	w.stacks[req.Name] = "CREATE_COMPLETE"
 	return w.fail(StepCreateStack)
@@ -122,8 +132,8 @@ func TestAFullInstallLeavesAnInstalledApp(t *testing.T) {
 	if in.Status != StatusInstalled || in.Registry != 3 || in.StackName != "ceap-dev-app-slack-ask" || w.secrets["ceap/dev/app/slack-ask/signing-key"] != "key" {
 		t.Fatalf("install %+v secrets %v", in, w.secrets)
 	}
-	if w.stacks["ceap-dev-app-slack-ask"] == "" {
-		t.Fatal("no stack")
+	if w.stacks["ceap-dev-app-slack-ask"] == "" || in.StackStatus != "CREATE_COMPLETE" {
+		t.Fatalf("stacks %v install stack status %q", w.stacks, in.StackStatus)
 	}
 }
 

@@ -15,8 +15,9 @@ import (
 )
 
 type memoryTable struct {
-	items map[string]map[string]types.AttributeValue
-	err   error
+	items  map[string]map[string]types.AttributeValue
+	err    error
+	update *dynamodb.UpdateItemInput
 }
 
 func newMemoryTable() *memoryTable {
@@ -78,10 +79,11 @@ func (m *memoryTable) GetItem(context.Context, *dynamodb.GetItemInput, ...func(*
 	return &dynamodb.GetItemOutput{}, nil
 }
 
-func (m *memoryTable) UpdateItem(context.Context, *dynamodb.UpdateItemInput, ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error) {
+func (m *memoryTable) UpdateItem(_ context.Context, in *dynamodb.UpdateItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error) {
 	if m.err != nil {
 		return nil, m.err
 	}
+	m.update = in
 	return &dynamodb.UpdateItemOutput{}, nil
 }
 
@@ -189,5 +191,22 @@ func TestForgetAndMarkInstall(t *testing.T) {
 	}
 	if err := s.MarkInstall(ctx, "a", "failed", "", ""); !errors.Is(err, errBoom) {
 		t.Fatalf("mark err %v", err)
+	}
+	if err := s.MarkInstalled(ctx, "a", "CREATE_COMPLETE"); !errors.Is(err, errBoom) {
+		t.Fatalf("mark installed err %v", err)
+	}
+}
+
+func TestMarkInstalledWritesTheStackStatus(t *testing.T) {
+	db := newMemoryTable()
+	s := NewApps(db, "t", "dev")
+	if err := s.MarkInstalled(context.Background(), "a", "CREATE_COMPLETE"); err != nil {
+		t.Fatal(err)
+	}
+	values := db.update.ExpressionAttributeValues
+	status, _ := values[":s"].(*types.AttributeValueMemberS)
+	stack, _ := values[":ss"].(*types.AttributeValueMemberS)
+	if !strings.Contains(*db.update.UpdateExpression, "stackStatus = :ss") || status.Value != "installed" || stack.Value != "CREATE_COMPLETE" {
+		t.Fatalf("update %s values %v", *db.update.UpdateExpression, values)
 	}
 }

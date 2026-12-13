@@ -194,6 +194,22 @@ func (s *Apps) MarkInstall(ctx context.Context, appID, status, failedStep, reaso
 	return nil
 }
 
+func (s *Apps) MarkInstalled(ctx context.Context, appID, stackStatus string) error {
+	_, err := s.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName: aws.String(s.table), Key: s.installKey(appID),
+		UpdateExpression:         aws.String("SET appId = :a, #st = :s, stackStatus = :ss, failedStep = :e, reason = :e"),
+		ExpressionAttributeNames: map[string]string{"#st": "status"},
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":a": &types.AttributeValueMemberS{Value: appID}, ":s": &types.AttributeValueMemberS{Value: "installed"},
+			":ss": &types.AttributeValueMemberS{Value: stackStatus}, ":e": &types.AttributeValueMemberS{Value: ""},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("mark install %s installed: %w", appID, err)
+	}
+	return nil
+}
+
 func (s *Apps) installKey(appID string) map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{
 		"pk": &types.AttributeValueMemberS{Value: InstallKey(s.stage)}, "sk": &types.AttributeValueMemberS{Value: AppKey(appID)},
