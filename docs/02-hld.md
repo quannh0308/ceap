@@ -140,9 +140,13 @@ per action. The first fill method of the spec is the champion; another
 method passes offline only when it beats the champion's lower bound.
 Trained XGBoost versions are written as `model` candidates. The
 Candidates tab and the MCP tools `list_candidates` and
-`explain_candidate` show the scorecards. The live challenger arm (a
-stable 20% of treated gaps, holdout first) and the live promotion rule
-are built as functions; routing gaps to a challenger is not wired yet.
+`explain_candidate` show the scorecards. In a live run, a fill method
+that passed offline runs as a challenger on a stable 20% of treated
+gaps; the holdout is split off first and keeps its share. Each arm runs
+one fill method. The readout shows champion, challenger and holdout, and
+applies the live rule: after 100 outcomes per arm, a challenger whose
+lift interval is above the champion's is promoted, otherwise it is
+retired.
 
 ## 6. API and MCP
 

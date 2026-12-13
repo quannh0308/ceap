@@ -6,11 +6,9 @@ action that works: fill it, fetch it, fix it, hold it, route it, or ask the
 right person. Every use case is one YAML program on one shared flow, and every
 program is measured against a holdout.
 
-> **Status:** milestones 1-22 are built, tested and running on a dev stage
+> **Status:** milestones 1-23 are built, tested and running on a dev stage
 > in AWS. Milestone 26 is built and measured on dev (10 million rows, k6,
-> four game days); its landing-file cleanup is left. Milestone 23 is
-> partly built and deployed: candidates, frozen evaluation sets and
-> scorecards, without the live challenger arm. Milestone 24 is
+> four game days); its landing-file cleanup is left. Milestone 24 is
 > built and running on dev: an operations agent reads each failed run and
 > files one proposal a person accepts or dismisses. Milestone 25 is
 > specified: see

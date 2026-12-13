@@ -54,7 +54,7 @@ about 22-30 focused days, with Gate C after milestone 23.
 | 20 | Long work off the API path | connector runs and other long app calls go through SQS to a worker Lambda with a dead-letter queue; the API answers 202 |
 | 21 | One trace and safe installs | X-Ray tracing and one trace id in every log and app call; contract tests for every app; install runs as a saga with undo steps |
 | 22 | Grounded Enrich | the `rag-enrich` app indexes reference text in S3 Vectors and fills a gap only from retrieved passages, with a citation |
-| 23 | One evaluation harness | models, prompt versions and fill methods are candidates scored on frozen evaluation sets and then on the holdout (built: registry, frozen sets, scorecards, offline gate, Candidates tab and MCP tools; the live challenger arm is not wired yet) |
+| 23 | One evaluation harness | models, prompt versions and fill methods are candidates scored on frozen evaluation sets and then on the holdout (built: registry, frozen sets, scorecards, offline gate, challenger arm in live runs, three-arm readout with the live promotion rule, Candidates tab and MCP tools; Gate C met on accuracy, 20 of 20 against 29.4%, but grounded Enrich costs $0.0002 per fill against $0) |
 | | **Gate C** | grounded Enrich beats exact-match fill on masked accuracy at the same or lower cost per fill |
 | 24 | An operations agent | a Bedrock tool-use agent reads attention items through CEAP's MCP tools and files proposals a person approves |
 | 25 | Online scoring for any program | the champion of any program can serve from a Lambda scorer, in shadow first, with a weekly drift check |

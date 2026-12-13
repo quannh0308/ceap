@@ -134,6 +134,24 @@ holdout share is applied first and is not touched.
   `catalog-fill/2026-12-13/description` with 1,000 hidden values and
   scored `auto_fill:lookup_same_key` at 30.0% exact match (95% interval
   27.2% to 32.7%, coverage 30%, $0 per action), which made it the
-  `fill_method` champion. Grounded Enrich was not scored: its app and
-  retrieval were being fixed by milestone 22 at the same time, so Gate C
-  is still open.
+  `fill_method` champion. Grounded Enrich was not scored then, because
+  milestone 22 was fixing its retrieval.
+- **Gate C on dev (2026-12-13).** The grounded smoke installed
+  `rag-enrich` fresh, indexed 400 catalog texts ($0.0002 of embeddings)
+  and ran a practice run of `catalog-fill-grounded`. On that run's set
+  exact match scored 29.4% (interval 26.6% to 32.3%) on 1,000 hidden values and became the
+  champion. Grounded Enrich filled 20 of 20 hidden descriptions right
+  (SmallSample: the bootstrap interval of an all-correct sample is
+  100% to 100%, the Wilson 95% lower bound is 83.9%), at $0.0002 per
+  fill and $0.00044 spent on Bedrock, and was stored as
+  `offline_passed`. Gate C is met on accuracy and not on cost (exact
+  match costs $0); doc 04 records it.
+- **Challenger arm on dev (2026-12-13).** The smoke
+  `TestChallengerArmInALiveRun` seeds a catalog-fill program's board with
+  `ask:` as an offline-passed challenger and runs it live on
+  `online_retail` (57 gaps). The readout showed champion 10 of 35,
+  challenger 0 of 14 and holdout 0 of 8 (holdout share 14.0% against a
+  10% target, from 57 subjects), and the live check said `running`,
+  needs 100 outcomes per arm. Firehose can land the action records after
+  the first outcomes run, so the smoke reruns the outcomes job until the
+  challenger arm shows.
