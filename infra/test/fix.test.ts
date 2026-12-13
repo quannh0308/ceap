@@ -27,6 +27,23 @@ test('the Glue role may list the taxi landing file, so the taxi load can read it
   });
 });
 
+test('the taxi load registers the taxi_trips dataset, so a data-fix program can be created on it', () => {
+  data.hasResourceProperties('AWS::Glue::Job', {
+    Name: 'ceap-test-taxi-load',
+    DefaultArguments: Match.objectLike({ '--state_table': 'ceap-test-state' }),
+  });
+  data.hasResourceProperties('AWS::IAM::Policy', {
+    PolicyDocument: {
+      Statement: Match.arrayWith([
+        Match.objectLike({
+          Action: ['dynamodb:PutItem', 'dynamodb:DeleteItem'],
+          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': Match.arrayWith(['DATASET#taxi_trips']) } },
+        }),
+      ]),
+    },
+  });
+});
+
 test('a rule on the default bus sends Glue state changes of stage jobs to the executor', () => {
   control.hasResourceProperties('AWS::Events::Rule', {
     Name: 'ceap-test-glue-job-state',

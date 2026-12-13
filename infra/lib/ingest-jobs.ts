@@ -21,6 +21,7 @@ export const REPLAY_PREFIX = 'replay/';
 export const FEATURES_PREFIX = 'features/';
 export const MODELS_PREFIX = 'models/';
 export const TAXI_LANDING_KEY = 'taxi/taxi_trips.csv';
+export const TAXI_DATASET_KEY = 'DATASET#taxi_trips';
 
 export interface IngestJobsProps {
   config: StageConfig;
@@ -82,7 +83,7 @@ export class IngestJobs extends Construct {
     const scoreArgs = { ...replayArgs, '--additional-python-modules': `${PROGRAM_MODULES},xgboost==2.1.3` };
     this.trainJobName = this.createJob(config, 'train', scoreArgs, security).ref;
     this.scoreJobName = this.createJob(config, 'score', scoreArgs, security).ref;
-    const taxiArgs = { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY) };
+    const taxiArgs = { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY), '--state_table': stateTableName(config) };
     this.taxiLoadJobName = this.createJob(config, 'taxi-load', taxiArgs, security).ref;
   }
 
@@ -218,7 +219,7 @@ export function buildRunStatements(config: StageConfig): iam.PolicyStatement[] {
     new iam.PolicyStatement({
       actions: ['dynamodb:PutItem', 'dynamodb:DeleteItem'],
       resources: [arn('dynamodb', `table/${stateTableName(config)}`)],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${FINDING_PREFIX}*`] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${FINDING_PREFIX}*`, TAXI_DATASET_KEY] } },
     }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [arn('events', `event-bus/${busName(config)}`)] }),
   ];
