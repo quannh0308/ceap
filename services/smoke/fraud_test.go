@@ -34,7 +34,7 @@ var paysimFixture = filepath.Join("..", "..", "fixtures", "paysim.csv")
 func buildFraudPayment(step int) gen.Payment {
 	return gen.Payment{
 		TransactionId: fmt.Sprintf("T-smoke-%d", step), NameOrig: fmt.Sprintf("C-smoke-%d", step), Type: gen.TRANSFER,
-		Amount: 181000, OldbalanceOrg: 181000, NewbalanceOrig: 0, Step: step,
+		Amount: 27124.53, OldbalanceOrg: 71257.87, NewbalanceOrig: 0, OldbalanceDest: 119060.35, NewbalanceDest: 146184.88, Step: step,
 	}
 }
 
