@@ -76,6 +76,7 @@ test('the ranked programs come from the program folders', () => {
   ]);
   expect(ranked[0].dataset).toBe('paysim');
   expect(ranked[1].featuresSql).toContain('order_id AS subject');
+  expect(ranked.map((p) => p.serving)).toEqual(['batch', 'online']);
 });
 
 test('a program without a rank block is not ranked', () => {

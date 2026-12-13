@@ -9,7 +9,7 @@ import (
 
 var ErrNotAnItem = errors.New("the event is not an attention item")
 
-var AttentionKinds = []string{"RunFailed", "ConnectionDisabled", "InstallFailed", "ConnectorStalled", "ReadoutDropped"}
+var AttentionKinds = []string{"RunFailed", "ConnectionDisabled", "InstallFailed", "ConnectorStalled", "ReadoutDropped", "ModelDrifted"}
 
 type envelope struct {
 	Source     string          `json:"source"`

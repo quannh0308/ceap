@@ -41,6 +41,7 @@ export function readRankedProgram(dir: string): RankedProgram | undefined {
     label: rank.label ?? '',
     budgetPerDay: Number(rank.budget_per_day ?? DEFAULT_BUDGET),
     minLift: Number(rank.min_lift ?? DEFAULT_MIN_LIFT),
+    serving: rank.serving ?? 'batch',
   };
 }
 

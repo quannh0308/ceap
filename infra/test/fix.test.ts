@@ -36,7 +36,7 @@ test('the taxi load registers the taxi_trips dataset, so a data-fix program can 
     PolicyDocument: {
       Statement: Match.arrayWith([
         Match.objectLike({
-          Action: ['dynamodb:PutItem', 'dynamodb:DeleteItem'],
+          Action: ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
           Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': Match.arrayWith(['DATASET#taxi_trips']) } },
         }),
       ]),

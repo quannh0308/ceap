@@ -158,9 +158,9 @@ test('the checks job writes only finding items and the API may start only the ch
   const writes = statements.filter((s) => [s.Action].flat().some((a) => a === 'dynamodb:PutItem' || a === 'dynamodb:DeleteItem'));
   expect(writes).toEqual([
     expect.objectContaining({
-      Action: ['dynamodb:PutItem', 'dynamodb:DeleteItem'],
+      Action: ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
       Resource: 'arn:aws:dynamodb:eu-west-1:123456789012:table/ceap-test-state',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'DATASET#taxi_trips'] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'DATASET#taxi_trips', 'FEATURES#*', 'AGREEMENT#*', 'DRIFT#*'] } },
     }),
   ]);
   const api = JSON.stringify(control.findResources('AWS::IAM::Policy'));

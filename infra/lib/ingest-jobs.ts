@@ -82,7 +82,7 @@ export class IngestJobs extends Construct {
     this.featuresJobName = this.createJob(config, 'features', replayArgs, security).ref;
     const scoreArgs = { ...replayArgs, '--additional-python-modules': `${PROGRAM_MODULES},xgboost==2.1.3` };
     this.trainJobName = this.createJob(config, 'train', scoreArgs, security).ref;
-    this.scoreJobName = this.createJob(config, 'score', scoreArgs, security).ref;
+    this.scoreJobName = this.createJob(config, 'score', { ...scoreArgs, '--bus_name': busName(config) }, security).ref;
     const taxiArgs = { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY), '--state_table': stateTableName(config) };
     this.taxiLoadJobName = this.createJob(config, 'taxi-load', taxiArgs, security).ref;
   }
@@ -207,6 +207,7 @@ export function checksJobName(config: StageConfig): string {
 }
 
 export const FINDING_PREFIX = 'FINDING#';
+export const ONLINE_PREFIXES = ['FEATURES#*', 'AGREEMENT#*', 'DRIFT#*'];
 
 export function busName(config: StageConfig): string {
   return `ceap-${config.stage}`;
@@ -217,9 +218,9 @@ export function buildRunStatements(config: StageConfig): iam.PolicyStatement[] {
   return [
     new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:Query'], resources: [arn('dynamodb', `table/${stateTableName(config)}`)] }),
     new iam.PolicyStatement({
-      actions: ['dynamodb:PutItem', 'dynamodb:DeleteItem'],
+      actions: ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
       resources: [arn('dynamodb', `table/${stateTableName(config)}`)],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${FINDING_PREFIX}*`, TAXI_DATASET_KEY] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${FINDING_PREFIX}*`, TAXI_DATASET_KEY, ...ONLINE_PREFIXES] } },
     }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [arn('events', `event-bus/${busName(config)}`)] }),
   ];

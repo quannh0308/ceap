@@ -22,6 +22,7 @@ export interface RankedProgram {
   label: string;
   budgetPerDay: number;
   minLift: number;
+  serving: string;
 }
 
 export interface MlStackProps extends StackProps {

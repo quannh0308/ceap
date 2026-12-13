@@ -13,10 +13,12 @@ from ceap_jobs.score.job import (
     XGBoostScorer,
     list_score_columns,
     parse_args,
+    publish_online,
     read_champion,
     report_skipped,
     score_gaps,
     score_program,
+    watch_drift,
     write_scores,
 )
 from tests.features.olist import PROGRAM, load_olist
@@ -61,13 +63,53 @@ def olist(spark: SparkSession) -> SparkSession:
 
 def test_score_gaps_scores_the_latest_run_subjects(olist: SparkSession) -> None:
     champion = ChampionRef("response-propensity", 3, "s3://b/k")
-    scores = score_gaps(olist, PROGRAM, champion, RUN_DAY, DelayScorer())
+    scored = score_gaps(olist, PROGRAM, champion, RUN_DAY, DelayScorer())
+    scores = scored.frame
     rows = scores.collect()
     assert len(rows) == 50
     assert all(
         r["model_version"] == 3 and 0 < r["score"] <= 1 and r["day"] == RUN_DAY for r in rows
     )
     assert write_scores(scores, PROGRAM.table("scores_review_request")) == 50
+    db = OnlineDb(
+        [{"subject": {"S": r["subject"]}, "score": {"N": repr(r["score"])}} for r in rows]
+    )
+    agreement = publish_online(db, "t", "review-request", scored, RUN_DAY)
+    assert agreement == {"pairs": 50, "agreed": 50, "share": 1.0, "leaveShadow": True}
+    assert sum(len(w["t"]) for w in db.writes) == 50
+    train = olist.createDataFrame([{c: 100.0 for c in scored.columns} for _ in range(20)])
+    train.writeTo(PROGRAM.table("features_review_request")).using("iceberg").createOrReplace()
+    events = SentEvents()
+    args = parse_args(["--programs_json", "[]", "--state_table", "t", "--bus_name", "b", "--drift"])
+    args.events = events
+    assert watch_drift(olist, db, args, PROGRAM, scored)
+    assert events.sent[0]["DetailType"] == "ModelDrifted"
+
+
+class SentEvents:
+    def __init__(self) -> None:
+        self.sent: list[dict[str, Any]] = []
+
+    def put_events(self, **kwargs: Any) -> Any:
+        self.sent.extend(kwargs["Entries"])
+        return {}
+
+
+class OnlineDb:
+    def __init__(self, items: list[dict[str, Any]]) -> None:
+        self.items = items
+        self.writes: list[dict[str, Any]] = []
+        self.puts: list[dict[str, Any]] = []
+
+    def batch_write_item(self, **kwargs: Any) -> Any:
+        self.writes.append(kwargs["RequestItems"])
+        return {}
+
+    def put_item(self, **kwargs: Any) -> Any:
+        self.puts.append(kwargs)
+
+    def query(self, **kwargs: Any) -> Any:
+        return {"Items": self.items}
 
 
 def test_read_champion() -> None:

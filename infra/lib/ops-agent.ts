@@ -12,7 +12,7 @@ import { Construct } from 'constructs';
 import { StageConfig } from './stage-config';
 
 export const AGENT_BUDGET_USD = '0.25';
-export const ATTENTION_KINDS = ['RunFailed', 'ConnectionDisabled', 'InstallFailed', 'ConnectorStalled', 'ReadoutDropped'];
+export const ATTENTION_KINDS = ['RunFailed', 'ConnectionDisabled', 'InstallFailed', 'ConnectorStalled', 'ReadoutDropped', 'ModelDrifted'];
 
 export interface OpsAgentProps {
   config: StageConfig;
