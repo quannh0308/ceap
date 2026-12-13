@@ -19,7 +19,7 @@
   - [x] 4.2 Off by default; on and accept rate in Settings
   - _Requirements: 2.1-2.4, 3.3, 4.2_
 
-- [ ] 5. Incident evaluation set in CI
+- [x] 5. Incident evaluation set in CI
   - _Requirements: 4.1_
 
 - [ ] 6. Final checkpoint

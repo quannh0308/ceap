@@ -85,6 +85,7 @@ test-go:
 	cd services && $(RUN) go vet -tags smoke ./smoke/...
 	cd services && $(RUN) ./scripts/lint-selftest.sh
 	cd services && $(RUN) ./scripts/coverage.sh
+	cd services && $(RUN) go test -run TestIncidentEvaluationSet -v ./internal/agent/ | grep 'incident hit rate'
 
 test-py:
 	cd jobs && $(RUN) uv run --frozen ruff check .
