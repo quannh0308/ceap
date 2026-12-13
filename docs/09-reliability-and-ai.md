@@ -100,7 +100,8 @@ how much new infrastructure a reader must learn.
   budget, read tools plus propose tools only, and an evaluation set of
   past incidents with expected findings.
 - **Online scoring can drift from batch.** Shadow mode compares the two
-  before the online score is used.
+  before the online score is used. Built in milestone 25: shadow scores,
+  a daily agreement record and a weekly PSI check per feature.
 
 ## 5. Plan
 

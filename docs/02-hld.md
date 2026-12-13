@@ -185,7 +185,7 @@ request shows as delivered. The story names the top need in one sentence.
 | Train | SageMaker training job, built-in XGBoost |
 | Evaluate | offline in the job, must beat the champion at a fixed action budget; the result is written as a candidate |
 | Register, deploy | model file in S3, record in DynamoDB |
-| Score | Glue batch job daily for gaps; Go Lambda online for fraud |
+| Score | Glue batch job daily for gaps; Go Lambda online for any program with `rank.serving: online` (milestone 25) |
 | Experiments | notebook toolkit for tuning, comparison and promotion |
 
 A model replaces a program's rule only after it beats the rule on the
@@ -206,6 +206,23 @@ one fill method. The readout shows champion, challenger and holdout, and
 applies the live rule: after 100 outcomes per arm, a challenger whose
 lift interval is above the champion's is promoted, otherwise it is
 retired.
+
+**Online scoring (milestone 25).** A program declares
+`rank.serving: online`. `POST /programs/{id}/score` on the scorer Lambda
+scores one subject with the champion's `trees.json`, held in memory per
+model and checked again every 60 seconds, so a promotion is served within
+a minute. The daily score job writes each subject's batch feature vector
+to the state table (`FEATURES#<program>`); the scorer reads that row and
+lays any fields sent with the record on top, with the same zero default
+as batch. Online scores are stored as shadow scores
+(`ONLINE#<program>#<day>`). The next score run compares them with the
+batch scores and writes `AGREEMENT#<program>`; a program may leave shadow
+only when 99% agree within 0.01. Weekly (Mondays, or with `--drift`) the
+job computes PSI per feature between the training features and today's
+vectors, writes `DRIFT#<program>`, and sends a `ModelDrifted` attention
+item when any PSI is above 0.2. A champion with an `endpoint` field is
+scored on SageMaker Serverless Inference with one retry; no such model
+exists yet, so no endpoint is deployed.
 
 ## 6. API and MCP
 

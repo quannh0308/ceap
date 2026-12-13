@@ -70,3 +70,34 @@ drops its cached model; a 5-minute cache TTL is the fallback.
 - Go tests for the scorer and cache reload; Python tests for the split
   feature job; the shared parity test.
 - Dev: shadow the response model for a day of replayed Olist events.
+
+## Build vs spec
+
+What was built differs from the design above in these ways:
+
+- **One table.** Feature rows (`FEATURES#<program>` / `SUBJECT#<subject>`),
+  shadow scores (`ONLINE#<program>#<day>`), the daily agreement
+  (`AGREEMENT#<program>` / `DAY#<day>`) and drift (`DRIFT#<program>` /
+  `WEEK#<day>`) live in the state table, not in a separate
+  `ceap-<stage>-features` table or the Iceberg tables `online_scores` and
+  `drift`. The tech steering keeps one DynamoDB table, and the Glue role
+  may write only these key prefixes.
+- **The batch score job owns the split.** For a program with
+  `rank.serving: online`, the daily score job writes each subject's batch
+  vector as its feature row, then compares the day's shadow scores with the
+  batch scores. The scorer lays fields sent with the record over the row.
+  Both paths use the same zero default for a missing value, which is the
+  parity rule the tests pin.
+- **Reload.** The scorer checks the champion pointer every 60 seconds per
+  model, inside the 5-minute rule. The `ModelPromoted` rule to the scorer
+  is not wired; `ChampionCache.Drop` exists for it.
+- **Serverless path.** A champion with an `endpoint` field goes to an
+  injected SageMaker client with one retry; the Lambda wires no client yet,
+  because no non-tree model exists, so such a call fails and the batch
+  score stays the fallback. No endpoint is deployed.
+- **Drift** runs in the score job on Mondays or with `--drift`, against
+  the training feature table, and sends a `ModelDrifted` attention item.
+- **Leaving shadow** is not automatic: the agreement record says whether
+  the rule holds; a `live` flag on `PROGRAM#<id>` / `ONLINE` turns it off.
+- **Open:** drift on the Candidates tab (3.2) and the online cost in the
+  preview (4.2).

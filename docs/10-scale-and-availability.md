@@ -22,6 +22,7 @@ it (milestone 26, plus milestones 19-21 in doc 09).
 | Actions per run | 100,000 per action kind | about 1,000 measured; one executor call per kind caps it lower (section 2) |
 | Programs per stage | 100 active, each with a daily run | 5 on dev |
 | Data loss | none for confirmed data (RPO 0 in one Region) | DynamoDB point-in-time recovery on; artifacts bucket versioned |
+| Online score latency | p95 under 50 ms after warm start | p95 28 ms, median 21 ms Lambda duration over 40 shadow scores of `review-request` (one cold start 649 ms, which loads `trees.json`); 40 of 40 agreed with batch within 0.01 (2026-12-13) |
 | Recovery in one Region | under 1 hour (RTO) for any single-service fault | state table restored to a point in time in 274 s (game day, 2026-12-13) |
 
 Targets are design goals for a single-tenant stage. Numbers marked
