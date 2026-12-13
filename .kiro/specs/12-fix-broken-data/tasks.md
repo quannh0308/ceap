@@ -81,15 +81,15 @@ commit with its tests.
     with unit tests, and the `time_to_fix` measure in the outcomes job
   - _Requirements: 7.1, 7.2, 8.6_
 
-- [ ] 12. Final checkpoint
+- [x] 12. Final checkpoint
   - [x] 12.0 Dispatch `route` in `cmd/executor` and the run workflow, carry
     the gap's `reason`, `rows` and `expected_rows` onto the route action, and
     claim `ROUTE#<program>#<subject>` / `DAY#<day>` so a gap is routed at
     most once per day
   - [x] 12.1 `make check` green with coverage at or above 80%
-  - [ ] 12.2 Add the fix and route scenarios to `make smoke STAGE=dev` and
-    run them (written: `SCENARIO=fix` and `SCENARIO=route`; not run: no AWS
-    account in this environment)
+  - [x] 12.2 Add the fix and route scenarios to `make smoke STAGE=dev` and
+    run them (passed on dev: `SCENARIO=fix` reran the missing partition and
+    `SCENARIO=route` routed the gap once with its row counts)
   - [x] 12.3 Self-review against `code-standards.md`
   - _Requirements: 8.1, 8.4, 8.5, 8.7_
 
