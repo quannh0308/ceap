@@ -2,17 +2,19 @@
 
 ## Tasks
 
-- [ ] 1. One story source
-  - [ ] 1.1 `story.yaml` with headline, steps, safe-by-design facts and
-    packs; proof lines from `make story-proof STAGE=dev`
-  - [ ] 1.2 Tests: every proof and safety fact has a source that exists
+- [x] 1. One story source
+  - [x] 1.1 `story.yaml` with headline, steps, safe-by-design facts and
+    packs; proof lines from the dev readouts of 2026-12-13, kept in
+    `docs/proof/2026-12-13.md`
+  - [x] 1.2 Tests: every proof and safety fact has a source that exists
   - _Requirements: 1.1, 4.3, 5.2_
 
-- [ ] 2. README rewrite
-  - [ ] 2.1 Story block first (headline, fig9, proof, for / not for,
+- [x] 2. README rewrite
+  - [x] 2.1 Story block first (headline, fig9, proof, for / not for,
     packs, safe by design, try it), engineering after
-  - [ ] 2.2 README check script in `make check`
-  - [ ] 2.3 GitHub description and topics text in `positioning.md` for
+  - [x] 2.2 README check in `make check` (a vitest test in
+    `web/src/content/story.test.ts`, run by `make test-web`)
+  - [x] 2.3 GitHub description and topics text in `positioning.md` for
     the owner to set
   - _Requirements: 1.1-1.4, 5.1_
 

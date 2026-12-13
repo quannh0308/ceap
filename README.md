@@ -1,21 +1,65 @@
 # CEAP
 
-**Customer Engagement and Action Platform**: a gap-to-action platform on
-AWS. CEAP finds gaps in your data and closes each one with the cheapest
-action that works: fill it, fetch it, fix it, hold it, route it, or ask the
-right person. Every use case is one YAML program on one shared flow, and every
-program is measured against a holdout.
+<!-- story:start -->
+**CEAP finds what is wrong or missing in your customer data, decides the cheapest action that fixes it, and proves the result against a control group. In your own AWS account.**
 
-> **Status:** milestones 1-23 are built, tested and running on a dev stage
-> in AWS. Milestone 26 is built and measured on dev (10 million rows, k6,
-> four game days); its landing-file cleanup is left. Milestone 24 is
-> built and running on dev: an operations agent reads each failed run and
-> files one proposal a person accepts or dismisses. Milestone 25 is
-> specified: see
+1. **Understand your data:** A plain story of every table, a chart per column, built-in checks and a scan for unusual rows.
+2. **Act on what is wrong:** The cheapest action for each problem, within daily budgets, and a person approves the first real run.
+3. **Prove it worked:** A control group that CEAP leaves alone on purpose shows what the actions changed.
+
+### Measured on real runs
+
+- 1,016 of 1,036 product descriptions present and right after CEAP acted; 0 of 147 in the control group (UCI Online Retail II, 1,067,371 rows). ([source](docs/proof/2026-12-13.md))
+- Asked customers answered 61.6% of the time; the control group answered 5.7% (Olist orders, replayed). ([source](docs/proof/2026-12-13.md))
+- 10 million rows ready in 24 minutes and a live run in 3 minutes, for about $0.47 of Glue compute in total. ([source](docs/10-scale-and-availability.md))
+- API reads at 50 requests per second: p95 131 ms, 99.92% answered (k6, 10 minutes). ([source](docs/10-scale-and-availability.md))
+- Grounded Enrich wrote 20 of 20 hidden product descriptions right; copying from a matching row got 29.4%. ([source](docs/09-reliability-and-ai.md))
+- The operations agent named the expected cause of 13 of 16 recorded failures, for $0.0058 in total. ([source](docs/09-reliability-and-ai.md))
+
+### Who it is for
+
+- Data teams that own customer, order or payment tables and must show what their work changed.
+- Teams that already run on AWS and want the data to stay in their own account.
+
+Not for:
+
+- Dashboards only. CEAP acts; charts are a side effect.
+- Real-time streaming. Runs are daily; online scoring is coming.
+- Teams without an AWS account.
+
+### Use case packs
+
+- **Stop suspicious payments** (`fraud-check`, `anomaly-watch`): Which payments should wait until the account holder confirms them? Needs: a payments table with an amount, a time and an account id. CEAP does not score credit, decide loans or replace your fraud system.
+- **Complete your product catalog** (`catalog-fill`, `catalog-fill-grounded`, `rag-enrich`, `data-insights`): Which products miss a description, and who can fill it? Needs: a product or order table with a product code and a description column. CEAP does not write marketing copy; it fills from your own rows or asks the owner.
+- **Hear from your customers** (`review-request`, `slack-ask`): Which customers should we ask for a review, and how often? Needs: an order table with a delivery date and a customer contact. CEAP does not send bulk campaigns; it asks one person at a time within a daily cap.
+- **Keep your data pipelines whole** (`data-fix`, `github-route`, `csv-url-connector`): Which daily loads missed data, and who fixes them? Needs: a table loaded by a scheduled job, with a load date. CEAP does not run your pipelines; it reruns the failed job or opens an issue for its owner.
+- **Know your best and most at-risk customers** (coming soon): Who are your most valuable customers, and who is about to leave? Needs: a transactions table with a customer id, an amount and a time. Not built yet. CEAP does not build customer segments or value tiers today.
+
+### Safe by design
+
+- Runs in your own AWS account. Your data does not leave it. ([source](docs/07-install-on-aws.md))
+- Personal data is masked before a language model sees any sample. ([source](services/internal/llm/prompt.go))
+- A person approves the first real run of every program version. ([source](services/internal/gap/live.go))
+- Budgets cap every action, for example asks per person per day. ([source](services/internal/arbiter/budget.go))
+- App changes, accepted checks and agent proposals are written to an audit log. ([source](services/internal/store/audit.go))
+- Every program keeps a control group that CEAP leaves alone on purpose. ([source](services/internal/chooser/holdout.go))
+<!-- story:end -->
+
+| Understand your data | Act on what is wrong | Prove it worked |
+|---|---|---|
+| ![About this data](docs/images/gui/dataset.png) | ![A run](docs/images/gui/run.png) | ![A result against the control group](docs/images/gui/program-overview.png) |
+
+### Try it
+
+- Explore the GUI with demo data on your laptop, no AWS needed: `make web-demo`.
+- Install it in your own AWS account: [install guide](docs/07-install-on-aws.md).
+- Read [why CEAP](docs/11-why-ceap.md) for what it does for a bank, a shop or a marketplace.
+
+> **Status:** milestones 1-24, 26 and 27 are built, tested and running on
+> a dev stage in AWS; milestone 26's landing-file cleanup is left.
+> Milestones 25 (online scoring), 29 and 30 are being built. See
 > [reliability, AI actions and model serving](docs/09-reliability-and-ai.md)
-> and [scale and availability](docs/10-scale-and-availability.md). Try the
-> GUI without AWS with `make web-demo`, and read the
-> [GUI guide](docs/06-gui-guide.md).
+> and [scale and availability](docs/10-scale-and-availability.md).
 
 ## What problem does it solve?
 

@@ -1,0 +1,78 @@
+headline: CEAP finds what is wrong or missing in your customer data, decides the cheapest action that fixes it, and proves the result against a control group.
+where: In your own AWS account.
+steps:
+  - title: Understand your data
+    text: A plain story of every table, a chart per column, built-in checks and a scan for unusual rows.
+    image: dataset.png
+  - title: Act on what is wrong
+    text: The cheapest action for each problem, within daily budgets, and a person approves the first real run.
+    image: run.png
+  - title: Prove it worked
+    text: A control group that CEAP leaves alone on purpose shows what the actions changed.
+    image: program-overview.png
+proof:
+  - text: 1,016 of 1,036 product descriptions present and right after CEAP acted; 0 of 147 in the control group (UCI Online Retail II, 1,067,371 rows).
+    source: docs/proof/2026-12-13.md
+  - text: Asked customers answered 61.6% of the time; the control group answered 5.7% (Olist orders, replayed).
+    source: docs/proof/2026-12-13.md
+  - text: 10 million rows ready in 24 minutes and a live run in 3 minutes, for about $0.47 of Glue compute in total.
+    source: docs/10-scale-and-availability.md
+more:
+  - text: "API reads at 50 requests per second: p95 131 ms, 99.92% answered (k6, 10 minutes)."
+    source: docs/10-scale-and-availability.md
+  - text: Grounded Enrich wrote 20 of 20 hidden product descriptions right; copying from a matching row got 29.4%.
+    source: docs/09-reliability-and-ai.md
+  - text: The operations agent named the expected cause of 13 of 16 recorded failures, for $0.0058 in total.
+    source: docs/09-reliability-and-ai.md
+for:
+  - Data teams that own customer, order or payment tables and must show what their work changed.
+  - Teams that already run on AWS and want the data to stay in their own account.
+notFor:
+  - Dashboards only. CEAP acts; charts are a side effect.
+  - Real-time streaming. Runs are daily; online scoring is coming.
+  - Teams without an AWS account.
+packs:
+  - id: payments
+    title: Stop suspicious payments
+    question: Which payments should wait until the account holder confirms them?
+    needs: A payments table with an amount, a time and an account id.
+    wont: CEAP does not score credit, decide loans or replace your fraud system.
+    apps: [fraud-check, anomaly-watch]
+  - id: catalog
+    title: Complete your product catalog
+    question: Which products miss a description, and who can fill it?
+    needs: A product or order table with a product code and a description column.
+    wont: CEAP does not write marketing copy; it fills from your own rows or asks the owner.
+    apps: [catalog-fill, catalog-fill-grounded, rag-enrich, data-insights]
+  - id: customers
+    title: Hear from your customers
+    question: Which customers should we ask for a review, and how often?
+    needs: An order table with a delivery date and a customer contact.
+    wont: CEAP does not send bulk campaigns; it asks one person at a time within a daily cap.
+    apps: [review-request, slack-ask]
+  - id: pipelines
+    title: Keep your data pipelines whole
+    question: Which daily loads missed data, and who fixes them?
+    needs: A table loaded by a scheduled job, with a load date.
+    wont: CEAP does not run your pipelines; it reruns the failed job or opens an issue for its owner.
+    apps: [data-fix, github-route, csv-url-connector]
+  - id: value
+    title: Know your best and most at-risk customers
+    question: Who are your most valuable customers, and who is about to leave?
+    needs: A transactions table with a customer id, an amount and a time.
+    wont: Not built yet. CEAP does not build customer segments or value tiers today.
+    apps: []
+    comingSoon: true
+safe:
+  - text: Runs in your own AWS account. Your data does not leave it.
+    source: docs/07-install-on-aws.md
+  - text: Personal data is masked before a language model sees any sample.
+    source: services/internal/llm/prompt.go
+  - text: A person approves the first real run of every program version.
+    source: services/internal/gap/live.go
+  - text: Budgets cap every action, for example asks per person per day.
+    source: services/internal/arbiter/budget.go
+  - text: App changes, accepted checks and agent proposals are written to an audit log.
+    source: services/internal/store/audit.go
+  - text: Every program keeps a control group that CEAP leaves alone on purpose.
+    source: services/internal/chooser/holdout.go

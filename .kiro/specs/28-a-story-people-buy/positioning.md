@@ -77,3 +77,15 @@ worked.**
 - Do not claim real-time: runs are daily; online scoring is milestone 25.
 - Do not claim it replaces a fraud system: it holds and confirms payments
   a model flags, with a person in the loop.
+
+## GitHub description and topics (for the owner to set)
+
+- **Description:** Finds what is wrong or missing in your customer data,
+  decides the cheapest action that fixes it, and proves the result against
+  a control group. In your own AWS account.
+- **Topics:** `data-quality`, `customer-data`, `control-group`,
+  `holdout-testing`, `aws`, `serverless`, `apache-iceberg`, `step-functions`,
+  `go`, `react`
+
+Set them with `gh repo edit --description "..." --add-topic data-quality ...`
+or in the repository settings.
