@@ -22,3 +22,11 @@ text cut off without an ellipsis or title, a colour-contrast issue (axe, at
 1280 px), and an internal link that lands on Home. Its first run found no
 other bug: the only hits were the `visually-hidden` table captions (meant
 to be off screen, now skipped) and the expected 404s.
+
+## Open after the milestone 10-13 smoke reruns (2026-12-13)
+
+| Smoke | Result on dev | Cause | State |
+|---|---|---|---|
+| Data fix (`SCENARIO=fix`, `SCENARIO=route`) | Fail: `create program: 400 invalid_program: 1 problem` after all 14 taxi days loaded | The smoke never installed the `data-fix` template app, so the program fails the "app is not installed" check (most likely; the client hides the problem text) | The smoke now uploads `fixtures/taxi_trips.csv` to `taxi/taxi_trips.csv` (the load succeeded) and installs `data-fix` before it creates the program; both scenarios still need a rerun (about 20 min each) |
+| GUI token test (`make e2e-dev`) | Fail: timeout selecting the program | The Program list hides smoke programs (`preferRealIds`), so `smoke-token-*` cannot be picked; dev has no real program whose ask approvers include the smoke user | Needs a real-named program on dev with the smoke user as an ask approver, then `CEAP_E2E_TOKEN_PROGRAM=<id> make e2e-dev STAGE=dev` |
+| Fraud (`TestFraudCheckHoldsAKnownFraudAndReleasesItOnConfirm`) | Still running at the 50-minute limit | | Rerun and read the result |

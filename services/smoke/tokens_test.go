@@ -11,6 +11,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/quannh0308/ceap/services/internal/client"
 	"github.com/quannh0308/ceap/services/internal/client/gen"
 )
 
@@ -58,6 +59,15 @@ func checkTokenListHidesSecrets(ctx context.Context, t *testing.T, c *gen.Client
 	}
 }
 
+func nameSmokeUserApprover(ctx context.Context, t *testing.T, api *client.API, programID string) {
+	t.Helper()
+	approvers := []string{requireEnv(t, "CEAP_SMOKE_EMAIL")}
+	req := gen.ExecutorConfigRequest{Ask: &gen.AskConfigRequest{Approvers: &approvers}}
+	if _, err := api.ConnectAsk(ctx, programID, req); err != nil {
+		t.Fatalf("name the smoke user as approver of %s: %v", programID, err)
+	}
+}
+
 func TestApprovalTokenStartsOneRunOverMCP(t *testing.T) {
 	ctx := context.Background()
 	api, tokens := signInAPI(ctx, t), newTokenClient(ctx, t)
@@ -65,6 +75,7 @@ func TestApprovalTokenStartsOneRunOverMCP(t *testing.T) {
 	ordersID, programID := "smoke_token_orders_"+stamp, "smoke-token-"+stamp
 	confirmOrdersDataset(ctx, t, api, ordersID)
 	createReviewRequest(ctx, t, api, ordersID, programID)
+	nameSmokeUserApprover(ctx, t, api, programID)
 	issued := issueSmokeToken(ctx, t, tokens, programID)
 	cs := connectMCP(ctx, t)
 	defer cs.Close()

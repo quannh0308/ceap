@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -34,10 +36,29 @@ const (
 	taxiMissing   = "2026-01-10"
 	taxiDays      = 14
 	routeWaitStep = 15 * time.Second
+	taxiLanding   = "taxi/taxi_trips.csv"
 )
 
-func loadTaxiDays(ctx context.Context, t *testing.T, jobs *glue.Client, stage string) {
+var taxiFixture = filepath.Join("..", "..", "fixtures", "taxi_trips.csv")
+
+func uploadTaxiFixture(ctx context.Context, t *testing.T, cfg aws.Config, stage string) {
 	t.Helper()
+	bucket := readStackOutput(ctx, t, cloudformation.NewFromConfig(cfg), "ceap-"+stage+"-foundation", "LandingBucket")
+	file, err := os.Open(taxiFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	put := &s3.PutObjectInput{Bucket: aws.String(bucket), Key: aws.String(taxiLanding), Body: file}
+	if _, err := s3.NewFromConfig(cfg).PutObject(ctx, put); err != nil {
+		t.Fatalf("upload %s to %s/%s: %v", taxiFixture, bucket, taxiLanding, err)
+	}
+}
+
+func loadTaxiDays(ctx context.Context, t *testing.T, cfg aws.Config, stage string) {
+	t.Helper()
+	uploadTaxiFixture(ctx, t, cfg, stage)
+	jobs := glue.NewFromConfig(cfg)
 	job := fmt.Sprintf("ceap-%s-taxi-load", stage)
 	for d := 1; d <= taxiDays; d++ {
 		day := fmt.Sprintf("2026-01-%02d", d)
@@ -69,6 +90,7 @@ func waitForJobRun(ctx context.Context, t *testing.T, jobs *glue.Client, job, ru
 
 func createDataFix(ctx context.Context, t *testing.T, api *client.API, programID string, keep func(line string) bool) {
 	t.Helper()
+	installTemplateApp(ctx, t, "data-fix")
 	spec, err := fs.ReadFile(app.OpenTemplates(apps.Catalog), "data-fix/program.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -118,8 +140,7 @@ func TestDataFixRerunsTheMissingPartition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	jobs := glue.NewFromConfig(cfg)
-	loadTaxiDays(ctx, t, jobs, stage)
+	loadTaxiDays(ctx, t, cfg, stage)
 	api := signInAPI(ctx, t)
 	programID := fmt.Sprintf("data-fix-smoke-%d", time.Now().Unix())
 	createDataFix(ctx, t, api, programID, func(b string) bool { return strings.HasPrefix(b, "kind: fix") })
@@ -209,7 +230,7 @@ func TestDataFixRoutesAGapOnceWithItsRowCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	loadTaxiDays(ctx, t, glue.NewFromConfig(cfg), stage)
+	loadTaxiDays(ctx, t, cfg, stage)
 	stacks := cloudformation.NewFromConfig(cfg)
 	bucket := readStackOutput(ctx, t, stacks, "ceap-"+stage+"-foundation", "ArtifactsBucket")
 	apiURL := readStackOutput(ctx, t, stacks, "ceap-"+stage+"-control", "ApiUrl")
