@@ -107,5 +107,7 @@ we ask at all?
 
 1. **Option A?** Yes or no.
 2. **Rust.** Keep it as a stretch goal for the online fraud scorer, or drop it.
-3. **Enrich source.** Milestone 22 makes the first Enrich grounded in
-   reference text (doc 09); which reference text to use is still open.
+3. **Enrich source.** Decided in milestone 22: the reference text is a
+   dataset's own text columns, indexed by the `rag-enrich` app's index
+   connector. Files must first be uploaded as a CSV dataset. The first
+   source is the UCI Online Retail II descriptions.

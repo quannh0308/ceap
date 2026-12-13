@@ -17,6 +17,10 @@ code. Everything is in one GitHub repo and one CDK app.
 - **Executors, one per action kind:** Ask (SES, SNS), Auto-fill and Enrich
   (lookups, models, Bedrock, outside APIs), Fix (Glue job reruns), Hold (a
   flag on the record), Route (webhooks and tools on other MCP servers).
+  Grounded Enrich (milestone 22) is the `rag-enrich` app's method: it
+  answers at choose time from the passages it retrieves, cites them, and
+  stays under the program's `api_spend_usd_per_day`; the Enrich executor
+  then writes the chosen fills like Auto-fill does.
 - **Data plane (Python, SQL):** Glue Spark jobs find gaps and build features
   and batch scores. Athena serves profiles, metrics and holdout readouts.
 - **Stores:** S3 Tables (Apache Iceberg) for the lake, partitioned by day.

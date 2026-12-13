@@ -161,6 +161,12 @@ MCP tool installs, enables or uninstalls.
 4. `csv-url-connector`: pull a CSV from an HTTPS URL on a schedule.
 5. `data-insights` and `anomaly-watch` (milestone 27): the two default apps,
    below.
+6. `rag-enrich` (milestone 22): grounded Enrich. Its index connector turns
+   a dataset's text columns into passages in one S3 Vectors bucket; its
+   `grounded` method fills a value only when the passages say it, with
+   citations. About $0.0002 per gap.
+7. `catalog-fill-grounded` (milestone 22): the catalog-fill template with
+   exact match, then grounded Enrich, then Ask.
 
 **Default apps.** A manifest with `default: true` is installed by the stage
 on its own. No deploy step seeds it: the API treats a default app with no
