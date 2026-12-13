@@ -11,7 +11,7 @@
   - [x] 2.3 Property tests: no write route but `propose_change`
   - _Requirements: 1.2, 1.3, 3.1, 3.2_
 
-- [ ] 3. Checkpoint: make check green
+- [x] 3. Checkpoint: make check green
 
 - [x] 4. Proposals in the GUI
   - [x] 4.1 Proposal under its attention item, Accept and Dismiss,
@@ -22,7 +22,12 @@
 - [x] 5. Incident evaluation set in CI
   - _Requirements: 4.1_
 
-- [ ] 6. Final checkpoint
-  - [ ] 6.1 `make check` green, coverage at or above 80%
-  - [ ] 6.2 Deploy; seed one failing run on dev; check the proposal
-  - [ ] 6.3 Update doc 02 (API and MCP) and doc 03 (customer journey)
+- [x] 6. Final checkpoint
+  - [x] 6.1 `make check` green, coverage at or above 80%
+  - [x] 6.2 Deploy; seed one failing run on dev; check the proposal
+  - [x] 6.3 Update doc 02 (API and MCP) and doc 03 (customer journey)
+
+Open after the build (see design.md, As built): publishers for
+`ConnectionDisabled`, `InstallFailed`, `ConnectorStalled` and
+`ReadoutDropped`; the `search_logs` and `get_trace` tools; a program diff
+view on Accept; decisions by approval token.
