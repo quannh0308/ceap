@@ -23,8 +23,11 @@
   - [x] 4.3 "Over the rate limit" count in the readout and the run page
   - _Requirements: 3.1-3.3_
 
-- [ ] 5. Final checkpoint
+- [x] 5. Final checkpoint
   - [x] 5.1 `make check` green, coverage at or above 80%
-  - [ ] 5.2 Deploy, then the dev smoke with a fake Slack endpoint
+  - [x] 5.2 Deploy, then the dev smoke with a fake Slack endpoint (ran
+    `TestSlackAskPostsOnceForOneKey` on dev: installs slack-ask, runs its
+    handler against the deployed keys table with a fake Slack server, 3
+    concurrent calls and 1 retry, one post; then uninstalls)
   - [x] 5.3 Self-review against `code-standards.md`
   - _Requirements: 4.2_
