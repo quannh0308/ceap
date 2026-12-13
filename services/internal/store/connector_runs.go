@@ -89,7 +89,7 @@ func (s *ConnectorRuns) ClaimRun(ctx context.Context, run app.ConnectorRun, atte
 }
 
 func (s *ConnectorRuns) FinishRun(ctx context.Context, run app.ConnectorRun, now time.Time) error {
-	return s.endRun(ctx, run, now, "#s = :running")
+	return s.endRun(ctx, run, now, "#s IN (:running, :queued)")
 }
 
 func (s *ConnectorRuns) FailRun(ctx context.Context, run app.ConnectorRun, now time.Time) error {

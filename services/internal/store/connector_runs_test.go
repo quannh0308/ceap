@@ -3,10 +3,12 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
 	"github.com/quannh0308/ceap/services/internal/app"
@@ -66,12 +68,28 @@ func TestEndRunIgnoresAFinishedRun(t *testing.T) {
 	if err := s.FinishRun(context.Background(), run, runAt); err != nil {
 		t.Fatal(err)
 	}
+	checkValuesUsed(t, db.update)
 	if err := s.FailRun(context.Background(), run, runAt); err != nil {
 		t.Fatal(err)
 	}
+	checkValuesUsed(t, db.update)
+	if err := s.ClaimRun(context.Background(), run, 1, runAt); err == nil {
+		t.Fatal("want claimed")
+	}
+	checkValuesUsed(t, db.update)
 	db.updateErr = errors.New("boom")
 	if err := s.FinishRun(context.Background(), run, runAt); err == nil {
 		t.Fatal("want error")
+	}
+}
+
+func checkValuesUsed(t *testing.T, in *dynamodb.UpdateItemInput) {
+	t.Helper()
+	expr := aws.ToString(in.UpdateExpression) + " " + aws.ToString(in.ConditionExpression)
+	for k := range in.ExpressionAttributeValues {
+		if !strings.Contains(expr, k) {
+			t.Fatalf("value %s is not used in %q", k, expr)
+		}
 	}
 }
 
