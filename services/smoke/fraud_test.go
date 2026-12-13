@@ -45,7 +45,7 @@ func createFraudCheck(ctx context.Context, t *testing.T, api *client.API, datase
 	}
 	d := waitForSchema(ctx, t, api, datasetID)
 	if _, err := api.ConfirmSchema(ctx, datasetID, gen.SchemaConfirmation{
-		Version: d.Version, EntityKey: []string{"step", "name_orig"}, TimeColumn: "step",
+		Version: d.Version, EntityKey: []string{"name_orig"}, TimeColumn: "step",
 		PiiColumns: d.Schema.PiiColumns, Meanings: &d.Schema.Meanings,
 	}); err != nil {
 		t.Fatal(err)
