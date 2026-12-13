@@ -143,19 +143,27 @@ A program page has four tabs. **Overview** answers "did it work?": the
 results for a time window you choose, the share of acted-on records that
 reached the goal next to the control group, the range of the true
 difference, and a summary of the latest real run. When there is not enough
-data yet, it says why.
+data yet, it says why. A program that hands lists to your campaign tool also
+says how many records it handed off and how many the tool reported sent,
+skipped or failed; a record with no report after the receipt window shows as
+unknown, never as sent.
 
 ![Program overview](images/gui/program-overview.png)
 
 **Runs** lists every run with its status and records, and holds the two
 buttons: "Practice run" shows what CEAP would do and changes nothing;
-"Start a real run" acts on your records after a person approves it.
+"Start a real run" acts on your records after a person approves it. For a
+program that hands off a list, a column names the file each real run wrote
+in the artifacts bucket and how many records it holds.
 
 ![Program runs](images/gui/program-runs.png)
 
 **Setup** shows the saved state of the program: the data and what counts as
 missing, each action it may take and whether it is connected, the apps
-turned on for this program, the budgets and the control group. Each card
+turned on for this program, the schedule, the budgets and the control
+group. The Schedule card says in plain words when the program runs (only
+when started, every day, or every week on a day) and when the next run is,
+in UTC; the first real run of each version still waits for a person. Each card
 has an Edit button; saving makes a new program version, and runs already
 done keep theirs. The program files (YAML and SQL) are folded away at the
 end.

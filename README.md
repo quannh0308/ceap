@@ -60,8 +60,9 @@ Not for:
 > drift view and cost estimate are left. Milestone 30 lists the data a
 > table lacks, why it matters and what it unlocks, and records a request to
 > the owner; sending it through Route or Ask is left. Milestone 29 is partly
-> built: hand-off files, receipts and outcome-query readouts run on dev;
-> schedules and its GUI cards are left. See
+> built: hand-off files, receipts, outcome-query readouts and one
+> schedule per program run on dev; the Hand off card and the customer-value
+> tier pack are left. See
 > [reliability, AI actions and model serving](docs/09-reliability-and-ai.md)
 > and [scale and availability](docs/10-scale-and-availability.md).
 
