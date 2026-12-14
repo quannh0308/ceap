@@ -185,7 +185,8 @@ func (h homeFixture) storeRollup(t *testing.T) {
 	t.Helper()
 	body, _ := json.Marshal(home.Rollup{Status: home.StateReady, Table: "rollup_shop_orders_product", Rows: 300, BuiltAt: "2026-12-14T10:00:00Z",
 		Versions: map[string]int{"shop_orders": 1, "shop_items": 1, "shop_reviews": 1, "shop_customers": 1, "shop_products": 1},
-		Filters:  map[string]int64{"no_review": 12, "few_photos": 150}, NoReviewPeople: 9, NoReviewProducts: 11, FewPhotoPeople: 400, Buyers: 900})
+		Filters:  map[string]int64{"no_review": 12, "few_photos": 150}, NoReviewPeople: 9, NoReviewProducts: 11, FewPhotoPeople: 400, Buyers: 900,
+		EmptyRecords: map[string]int64{"shop_orders": 31}})
 	h.blobs.items["ROLLUP#shop_orders/PRODUCT"] = body
 }
 
@@ -205,7 +206,7 @@ func TestGetDataHomeBuildsTheSummaryAndStartsTheRollup(t *testing.T) {
 	h.storeRollup(t)
 	_, body = serve(t, h.deps, http.MethodGet, "/datasets/shop_orders/home", "")
 	first := body["actions"].([]any)[0].(map[string]any)
-	if first["id"] != "status-columns" || len(h.jobs.jobs) != 1 {
+	if first["id"] != "campaign-questions" || len(h.jobs.jobs) != 1 {
 		t.Fatalf("first action %v jobs %v", first, h.jobs.jobs)
 	}
 	if code, _ := serve(t, h.deps, http.MethodGet, "/datasets/missing_set/home", ""); code != http.StatusNotFound {
@@ -298,7 +299,7 @@ func TestListDatasetActionsRanksWithState(t *testing.T) {
 	if reviews["state"] != "blocked" || reviews["blocked"] != home.NoContact || reviews["count"] != 9.0 || reviews["why"] != "9 people own 11 products with no review." {
 		t.Fatalf("reviews %v", reviews)
 	}
-	if byID["request-order_delivered_customer_date"]["by"] != "source" || byID["status-columns"]["state"] != "suggested" {
+	if byID["request-shop_orders"]["by"] != "source" || byID["request-shop_orders"]["count"] != 31.0 || byID["status-columns"]["state"] != "suggested" {
 		t.Fatalf("actions %v", byID)
 	}
 }
@@ -336,22 +337,22 @@ func TestStartDatasetActionOpensADataRequest(t *testing.T) {
 	needs := &fakeNeeds{}
 	h.deps.Needs, h.deps.Person, h.deps.IsAppApprover = needs, func(context.Context) string { return "sub-mia" }, func(context.Context) bool { return true }
 	h.deps.Audit = &fakeAudit{}
-	code, body := serve(t, h.deps, http.MethodPost, "/datasets/shop_orders/actions/request-order_delivered_customer_date/start", `{}`)
+	code, body := serve(t, h.deps, http.MethodPost, "/datasets/shop_orders/actions/request-shop_orders/start", `{}`)
 	if code != http.StatusOK || body["state"] != "running" || len(needs.requests) != 1 || needs.requests[0].NeedID != "measured:order_delivered_customer_date" {
 		t.Fatalf("status %d body %v requests %+v", code, body, needs.requests)
 	}
 	_, body = serve(t, h.deps, http.MethodGet, "/datasets/shop_orders/actions", "")
 	for _, a := range body["actions"].([]any) {
-		if m := a.(map[string]any); m["id"] == "request-order_delivered_customer_date" && m["state"] != "running" {
+		if m := a.(map[string]any); m["id"] == "request-shop_orders" && m["state"] != "running" {
 			t.Fatalf("request state %v", m)
 		}
 	}
-	if code, _ := serve(t, h.deps, http.MethodPost, "/datasets/shop_orders/actions/request-order_delivered_customer_date/start", `{}`); code != http.StatusOK || len(needs.requests) != 1 {
+	if code, _ := serve(t, h.deps, http.MethodPost, "/datasets/shop_orders/actions/request-shop_orders/start", `{}`); code != http.StatusOK || len(needs.requests) != 1 {
 		t.Fatalf("a second start sends again: %d", code)
 	}
 	other := newHomeFixture()
 	other.deps.Needs, other.deps.Person, other.deps.IsAppApprover = &fakeNeeds{}, func(context.Context) string { return "sub-mia" }, func(context.Context) bool { return false }
-	if code, _ := serve(t, other.deps, http.MethodPost, "/datasets/shop_orders/actions/request-order_delivered_customer_date/start", `{}`); code != http.StatusForbidden {
+	if code, _ := serve(t, other.deps, http.MethodPost, "/datasets/shop_orders/actions/request-shop_orders/start", `{}`); code != http.StatusForbidden {
 		t.Fatalf("a person outside approvers: %d", code)
 	}
 }

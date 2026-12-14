@@ -15,11 +15,14 @@ const (
 	FixCustomers = "customers"
 	FixCEAP      = "ceap"
 	MaxIssues    = 5
+
+	MinRequestShare = 0.001
 )
 
 var (
 	customerFilled = regexp.MustCompile(`review|comment|score|photo|answer|rating`)
 	ceapChecks     = map[string]string{"unique_key": "Repeated keys", "relation": "Values that contradict each other", "anomaly": "Unusual records"}
+	rolePrefixes   = map[string]string{RoleOrders: "order_", RoleProducts: "product_", RoleCustomers: "customer_", RoleReviews: "review_"}
 )
 
 // Issue is one quality problem of the family with who can fix it.
@@ -71,12 +74,13 @@ func findEmpty(f Family, m Member) []Issue {
 		if c.NullCount == 0 || m.Rows == 0 || !f.hasRole(m.Dataset, c.Name) {
 			continue
 		}
-		issue := Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + words(c.Name), Dataset: m.Dataset, Column: c.Name,
+		issue := Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + labelColumn(m.Role, c.Name), Dataset: m.Dataset, Column: c.Name,
 			Count: c.NullCount, Unit: unitOf(m.Role), Share: float64(c.NullCount) / float64(m.Rows), FixBy: FixSource}
-		if customerFilled.MatchString(plain(c.Name)) {
+		switch {
+		case customerFilled.MatchString(plain(c.Name)):
 			issue.FixBy = FixCustomers
-		} else {
-			issue.ActionID = RequestAction(c.Name)
+		case issue.Share >= MinRequestShare:
+			issue.ActionID = RequestAction(m.Dataset)
 		}
 		out = append(out, issue)
 	}
@@ -128,6 +132,48 @@ func Completeness(f Family) float64 {
 
 func words(col string) string { return strings.ReplaceAll(col, "_", " ") }
 
-func RequestAction(column string) string { return "request-" + column }
+func labelColumn(role, col string) string {
+	name := strings.ToLower(col)
+	if p := rolePrefixes[role]; strings.HasPrefix(name, p) && len(name) > len(p) {
+		col = col[len(p):]
+	}
+	return words(col)
+}
+
+func RequestAction(dataset string) string { return "request-" + dataset }
+
+// SourceRequest is one data request to a table's owner: the empty columns worth asking for, largest first.
+type SourceRequest struct {
+	Dataset, Role, Unit string
+	Rows                int64
+	Columns             []Issue
+}
+
+func GroupRequests(f Family, issues []Issue) []SourceRequest {
+	var out []SourceRequest
+	for i := range issues {
+		is := issues[i]
+		if is.FixBy != FixSource || is.ActionID == "" || is.Column == "" {
+			continue
+		}
+		at := slices.IndexFunc(out, func(r SourceRequest) bool { return r.Dataset == is.Dataset })
+		if at < 0 {
+			m := f.member(is.Dataset)
+			out = append(out, SourceRequest{Dataset: is.Dataset, Role: m.Role, Unit: is.Unit, Rows: m.Rows})
+			at = len(out) - 1
+		}
+		out[at].Columns = append(out[at].Columns, is)
+	}
+	return out
+}
+
+func PlanRequests(f Family) []SourceRequest {
+	var issues []Issue
+	for _, m := range f.Members {
+		issues = append(issues, findEmpty(f, m)...)
+	}
+	slices.SortStableFunc(issues, func(a, b Issue) int { return cmp.Compare(b.Count, a.Count) })
+	return GroupRequests(f, issues)
+}
 
 func formatCount(n int64) string { return need.FormatCount(n) }

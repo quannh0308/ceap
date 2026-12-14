@@ -39,16 +39,17 @@ type PlanTable struct {
 
 // Plan is what the rollup and status jobs read: the family tables at fixed versions.
 type Plan struct {
-	Dataset  string     `json:"dataset"`
-	Table    string     `json:"table"`
-	Lines    *PlanTable `json:"lines,omitempty"`
-	Orders   *PlanTable `json:"orders,omitempty"`
-	People   *PlanTable `json:"people,omitempty"`
-	Products *PlanTable `json:"products,omitempty"`
-	Reviews  *PlanTable `json:"reviews,omitempty"`
-	Main     *PlanTable `json:"main,omitempty"`
-	Flags    []Flag     `json:"flags,omitempty"`
-	Programs []string   `json:"programs,omitempty"`
+	Dataset  string      `json:"dataset"`
+	Table    string      `json:"table"`
+	Lines    *PlanTable  `json:"lines,omitempty"`
+	Orders   *PlanTable  `json:"orders,omitempty"`
+	People   *PlanTable  `json:"people,omitempty"`
+	Products *PlanTable  `json:"products,omitempty"`
+	Reviews  *PlanTable  `json:"reviews,omitempty"`
+	Main     *PlanTable  `json:"main,omitempty"`
+	Flags    []Flag      `json:"flags,omitempty"`
+	Programs []string    `json:"programs,omitempty"`
+	Empty    []PlanTable `json:"empty,omitempty"`
 }
 
 type Flag struct {
@@ -67,6 +68,7 @@ type Rollup struct {
 	NoReviewProducts int64            `json:"noReviewProducts"`
 	FewPhotoPeople   int64            `json:"fewPhotoPeople"`
 	Buyers           int64            `json:"buyers"`
+	EmptyRecords     map[string]int64 `json:"emptyRecords"`
 	BuiltAt          string           `json:"builtAt,omitempty"`
 	StartedAt        time.Time        `json:"startedAt,omitzero"`
 }
@@ -114,6 +116,13 @@ func PlanRollup(f Family) (Plan, bool) {
 		p.Products.Key, p.Products.Category, p.Products.Photos = s.Item, s.Category, s.Photos
 		p.Products.Columns = otherColumns(f.Table(s.Products).Columns, s.Item)
 	}
+	for _, r := range PlanRequests(f) {
+		t := planTable(f, r.Dataset)
+		for i := range r.Columns {
+			t.Columns = append(t.Columns, r.Columns[i].Column)
+		}
+		p.Empty = append(p.Empty, *t)
+	}
 	return p, p.Lines.Person != "" || p.Orders != nil
 }
 
@@ -146,7 +155,8 @@ func RefreshRollup(ctx context.Context, b BlobStore, jobs JobStarter, job string
 		return Rollup{}, err
 	}
 	want := p.Versions()
-	if maps.Equal(r.Versions, want) && r.Status == StateReady {
+	fresh := r.EmptyRecords != nil || len(p.Empty) == 0
+	if maps.Equal(r.Versions, want) && r.Status == StateReady && fresh {
 		return r, nil
 	}
 	if r.Status == StateBuilding && maps.Equal(r.Versions, want) && now.Sub(r.StartedAt) < RebuildAfter {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/home"
@@ -116,7 +117,7 @@ func (s *Server) startDataRequest(ctx context.Context, a home.Action) (home.Acti
 	}
 	n, found := findNeed(needs, a.NeedID)
 	if !found {
-		n = need.Need{ID: a.NeedID, Source: need.SourceMeasured, What: fmt.Sprintf("%s is empty on %s %s", a.Column, need.FormatCount(a.Count), a.Unit),
+		n = need.Need{ID: a.NeedID, Source: need.SourceMeasured, What: fmt.Sprintf("%s empty on %s %s", strings.Join(a.Columns, ", "), need.FormatCount(a.Count), a.Unit),
 			Why: a.Why, Rows: a.Count, Status: need.StatusOpen}
 		if err := s.deps.Needs.PutNeed(ctx, a.Dataset, n); err != nil {
 			return home.Action{}, err

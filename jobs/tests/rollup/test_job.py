@@ -90,6 +90,7 @@ def shop(spark: SparkSession) -> dict[str, Any]:
             "key": "order_id",
             "score": "review_score",
         },
+        "empty": [{"dataset": "t_products", "version": 1, "columns": ["category", "photos"]}],
     }
 
 
@@ -119,6 +120,7 @@ def test_run_rolls_up_one_pinned_version_per_table(
     assert state["noReviewPeople"] == 1 and state["noReviewProducts"] == 1
     assert state["buyers"] == 2 and state["fewPhotoPeople"] == 1
     assert state["versions"]["t_items"] == 2 and state["status"] == "ready"
+    assert state["emptyRecords"] == {"t_products": 1}
     item = db.items[("ROLLUP#t_orders", "PRODUCT")]
     assert json.loads(item["body"]["S"]) == state
     again = run(args(shop), db, spark)
@@ -134,7 +136,7 @@ def test_run_without_orders_products_or_reviews(spark: SparkSession, shop: dict[
     state = run(args(plan), FakeDb(), spark)
     assert state["rows"] == 3
     assert state["filters"] == {"no_review": 0, "low_score": 0, "few_photos": 0, "incomplete": 0}
-    assert state["buyers"] == 4
+    assert state["buyers"] == 4 and state["emptyRecords"] == {}
 
 
 def test_write_rollup_partitions_by_key_so_empty_tasks_open_no_file(spark: SparkSession) -> None:
@@ -163,6 +165,10 @@ def test_write_rollup_adds_the_key_partition_to_an_old_table(spark: SparkSession
 def test_check_plan_rejects_unsafe_names(shop: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
         check_plan({**shop, "lines": {**shop["lines"], "item": "x`; drop"}})
+    with pytest.raises(ValueError):
+        check_plan({**shop, "empty": [{"dataset": "t_products", "version": 1, "columns": ["a`b"]}]})
+    with pytest.raises(ValueError):
+        check_plan({**shop, "empty": [{"dataset": "t_products", "version": "x", "columns": ["a"]}]})
     with pytest.raises(ValueError):
         check_plan({**shop, "table": "ds_orders"})
     with pytest.raises(ValueError):

@@ -39,6 +39,10 @@ def check_plan(plan: Plan) -> Plan:
             check_dataset_id(t["dataset"])
             names = [v for k, v in t.items() if k not in SKIP_KEYS and v]
             check_columns(part, [*names, *t.get("columns", [])])
+    for t in plan.get("empty", []):
+        check_dataset_id(t["dataset"])
+        int(t["version"])
+        check_columns("empty", t["columns"])
     for f in plan.get("flags", []):
         check_columns("flags", [f["name"], f["column"]])
     if not all(PROGRAM.match(p) for p in plan.get("programs", [])):
@@ -212,6 +216,14 @@ def summarize(rows: DataFrame, pairs: DataFrame) -> dict[str, int]:
     return out
 
 
+def count_empty(spark: SparkSession, catalog: str, plan: Plan) -> dict[str, int]:
+    out = {}
+    for t in plan.get("empty", []):
+        empty = reduce(lambda a, b: a | b, [c(name).isNull() for name in t["columns"]])
+        out[t["dataset"]] = pinned(spark, catalog, t).where(empty).count()
+    return out
+
+
 def check_partitioned(spark: SparkSession, table: str) -> bool:
     return any(r["col_name"] == "Part 0" for r in spark.sql(f"DESCRIBE TABLE {table}").collect())
 
@@ -225,7 +237,9 @@ def write_rollup(spark: SparkSession, rows: DataFrame, table: str, key: str) -> 
     rows.writeTo(table).append()
 
 
-def build_state(plan: Plan, counts: dict[str, int], now: datetime) -> dict[str, Any]:
+def build_state(
+    plan: Plan, counts: dict[str, int], now: datetime, empty: dict[str, int] | None = None
+) -> dict[str, Any]:
     versions = {
         t["dataset"]: int(t["version"])
         for t in (plan.get(p) for p in ("lines", "orders", "people", "products", "reviews"))
@@ -239,6 +253,7 @@ def build_state(plan: Plan, counts: dict[str, int], now: datetime) -> dict[str, 
         "rows": counts.pop("all"),
         "filters": {f: counts.pop(f) for f in FILTERS},
         "builtAt": stamp,
+        "emptyRecords": empty or {},
         **counts,
     }
     return {
@@ -270,7 +285,8 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> d
     rows = rows.cache()
     table = f"{args.catalog}.{NAMESPACE}.{plan['table']}"
     write_rollup(spark, rows, table, "product")
-    item = build_state(plan, summarize(rows, pairs), datetime.now(UTC))
+    empty = count_empty(spark, args.catalog, plan)
+    item = build_state(plan, summarize(rows, pairs), datetime.now(UTC), empty)
     db.put_item(TableName=args.state_table, Item=item)
     rows.unpersist()
     result: dict[str, Any] = json.loads(item["body"]["S"])

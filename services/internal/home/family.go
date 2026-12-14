@@ -165,13 +165,15 @@ func (f Family) Member(role string) (Member, bool) {
 	return f.Members[i], true
 }
 
-func (f Family) Table(id string) business.Table {
+func (f Family) Table(id string) business.Table { return f.member(id).Table }
+
+func (f Family) member(id string) Member {
 	for _, m := range f.Members {
 		if m.Dataset == id {
-			return m.Table
+			return m
 		}
 	}
-	return business.Table{}
+	return Member{}
 }
 
 func (f Family) Versions() map[string]int {

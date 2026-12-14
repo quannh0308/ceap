@@ -1,6 +1,7 @@
 package home
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -35,7 +36,7 @@ func TestFindIssuesRanksByRowsAndNamesWhoFixes(t *testing.T) {
 		byID[is.ID] = is
 	}
 	delivery := byID["empty:olist_orders_full:order_delivered_customer_date"]
-	if delivery.Count != 2965 || delivery.FixBy != FixSource || delivery.Unit != "orders" || delivery.ActionID != "request-order_delivered_customer_date" {
+	if delivery.Count != 2965 || delivery.FixBy != FixSource || delivery.Unit != "orders" || delivery.ActionID != "request-olist_orders_full" || delivery.Label != "No delivered customer date" {
 		t.Fatalf("delivery %+v", delivery)
 	}
 	if photos := byID["rollup:few_photos"]; photos.Count != 16489 || photos.FixBy != FixCustomers {
@@ -70,7 +71,11 @@ func TestSuggestActionsRanksAndBlocksWithoutContact(t *testing.T) {
 	if _, ok := FindAction(all, "segment-dormant"); ok {
 		t.Fatal("an empty segment gets no action")
 	}
-	if req, ok := FindAction(all, "request-order_delivered_customer_date"); !ok || req.By != BySource || req.NeedID != "measured:order_delivered_customer_date" {
+	req, ok := FindAction(all, "request-olist_orders_full")
+	if !ok || req.By != BySource || req.NeedID != "measured:order_delivered_customer_date" || req.Count != 2965 || req.Title != "Ask the source owner to fill 2 order columns" {
+		t.Fatalf("request %+v", req)
+	}
+	if req.Why != "2,965 orders (3.0%) miss delivered customer date or delivered carrier date." || !strings.Contains(req.Evidence, "`order_delivered_carrier_date` 1,783 empty") {
 		t.Fatalf("request %+v", req)
 	}
 	assertRanked(t, all)
@@ -81,8 +86,9 @@ func assertRanked(t *testing.T, all []Action) {
 	if st, ok := FindAction(all, ActionStatus); !ok || st.Count != 99441 || st.Unit != "orders" {
 		t.Fatalf("status %+v", st)
 	}
+	ranked := slices.DeleteFunc(slices.Clone(all), func(a Action) bool { return a.By == ByCEAP })
 	for i := range all {
-		if all[i].Rank != i+1 || (i > 0 && all[i].Count > all[i-1].Count) {
+		if all[i].Rank != i+1 || (i > 0 && i < len(ranked) && ranked[i].Count > ranked[i-1].Count) {
 			t.Fatalf("rank %d %+v", i, all[i])
 		}
 	}
@@ -95,11 +101,11 @@ func TestSuggestActionsReadState(t *testing.T) {
 	x := olistFacts()
 	x.Family.Members[0].Columns = append(x.Family.Members[0].Columns, col("email", "string", 10, 99441, 0))
 	x.Running = map[string]bool{"campaign-photos-olist-orders-full": true}
-	x.Needs = map[string]string{"measured:order_delivered_customer_date": "delivered", "measured:order_delivered_carrier_date": "open"}
+	x.Needs = map[string]string{"measured:order_delivered_customer_date": "done", "measured:order_delivered_carrier_date": "done", "measured:product_category_name": "open"}
 	x.StatusOn = true
 	all := SuggestActions(x)
 	want := map[string]string{ActionPhotos: StateRunning, ActionReviews: StateSuggested, ActionStatus: StateRunning,
-		"request-order_delivered_customer_date": StateDone, "request-order_delivered_carrier_date": StateRunning}
+		"request-olist_orders_full": StateDone, "request-olist_products": StateRunning}
 	for id, state := range want {
 		if a, _ := FindAction(all, id); a.State != state {
 			t.Fatalf("%s state %s want %s", id, a.State, state)
@@ -133,7 +139,7 @@ func TestBuildHomeShowsOneScreen(t *testing.T) {
 	if len(h.Notes) != 2 || len(h.Issues) != MaxIssues || len(h.Actions) != TopActions || len(h.Contains) != 5 {
 		t.Fatalf("home %+v", h)
 	}
-	if h.Contains[1].Label != "Order lines (product id, price)" || h.Contains[2].Label != "Products (product category name, product photos qty)" {
+	if h.Contains[1].Label != "Order lines (product id, price)" || h.Contains[2].Label != "Products (category name, photos qty)" {
 		t.Fatalf("contains %+v", h.Contains)
 	}
 	if h.Completeness <= 0.9 || h.Completeness >= 1 {

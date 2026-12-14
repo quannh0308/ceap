@@ -3,6 +3,7 @@ package home
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -30,7 +31,7 @@ const (
 	StateDone      = "done"
 	StateBlocked   = "blocked"
 
-	NoContact   = "no contact column"
+	NoContact   = "no contact column; replay mode can still run it"
 	MinHoldout  = 0.1
 	CooldownDay = 30
 )
@@ -47,6 +48,7 @@ type Action struct {
 	Holdout                            float64
 	ProgramID, NeedID, Link            string
 	Dataset, Column, Segment           string
+	Columns                            []string
 }
 
 // Facts are what the action rules read; nil parts mean CEAP has not measured them yet.
@@ -88,9 +90,48 @@ func SuggestActions(x Facts) []Action {
 	for i := range out {
 		resolveState(x, &out[i])
 	}
-	slices.SortStableFunc(out, func(a, b Action) int { return cmp.Compare(b.Count, a.Count) })
+	out = rankActions(out)
 	for i := range out {
 		out[i].Rank = i + 1
+	}
+	return out
+}
+
+func rankActions(all []Action) []Action {
+	var status []Action
+	out := slices.DeleteFunc(slices.Clone(all), func(a Action) bool {
+		if a.By == ByCEAP {
+			status = append(status, a)
+		}
+		return a.By == ByCEAP
+	})
+	slices.SortStableFunc(out, func(a, b Action) int { return cmp.Compare(b.Count, a.Count) })
+	at := 0
+	for _, by := range []string{ByCustomers, BySource} {
+		if i := slices.IndexFunc(out, func(a Action) bool { return a.By == by }); i >= at {
+			at = i + 1
+		}
+	}
+	return slices.Insert(out, at, status...)
+}
+
+func PickTop(all []Action) []Action {
+	picked := map[int]bool{}
+	campaign := slices.IndexFunc(all, func(a Action) bool { return a.Kind == KindCampaign })
+	if campaign < 0 {
+		campaign = slices.IndexFunc(all, func(a Action) bool { return a.By == ByCustomers })
+	}
+	for _, i := range []int{campaign, slices.IndexFunc(all, func(a Action) bool { return a.By == BySource }),
+		slices.IndexFunc(all, func(a Action) bool { return a.By == ByCEAP })} {
+		picked[i] = i >= 0
+	}
+	delete(picked, -1)
+	for i := 0; i < len(all) && len(picked) < TopActions; i++ {
+		picked[i] = true
+	}
+	out := make([]Action, 0, TopActions)
+	for _, i := range slices.Sorted(maps.Keys(picked)) {
+		out = append(out, all[i])
 	}
 	return out
 }
@@ -181,17 +222,48 @@ func segmentActions(x Facts) []Action {
 
 func requestActions(x Facts) []Action {
 	var out []Action
-	for i := range x.Issues {
-		is := &x.Issues[i]
-		if is.FixBy != FixSource || is.Column == "" || slices.ContainsFunc(out, func(a Action) bool { return a.ID == RequestAction(is.Column) }) {
-			continue
+	for _, r := range GroupRequests(x.Family, x.Issues) {
+		top := r.Columns[0]
+		a := Action{ID: RequestAction(r.Dataset), Kind: KindDataRequest, By: BySource, Count: requestCount(x, r), Unit: r.Unit,
+			Dataset: r.Dataset, Column: top.Column, NeedID: "measured:" + top.Column, Link: "/data/" + r.Dataset + "/details/columns"}
+		var names, evidence []string
+		for i := range r.Columns {
+			c := &r.Columns[i]
+			a.Columns = append(a.Columns, c.Column)
+			names = append(names, labelColumn(r.Role, c.Column))
+			evidence = append(evidence, fmt.Sprintf("%#q %s empty", c.Column, formatCount(c.Count)))
 		}
-		out = append(out, Action{ID: RequestAction(is.Column), Kind: KindDataRequest, By: BySource, Title: "Ask the source owner to fill " + words(is.Column),
-			Why:      fmt.Sprintf("%s %s (%.1f%%) have no %s.", formatCount(is.Count), is.Unit, 100*is.Share, words(is.Column)),
-			Evidence: fmt.Sprintf("profile of %s: %s empty values in %s", is.Dataset, formatCount(is.Count), is.Column),
-			Count:    is.Count, Unit: is.Unit, Dataset: is.Dataset, Column: is.Column, NeedID: "measured:" + is.Column, Link: "/data/" + is.Dataset + "/details/columns"})
+		a.Title, a.Why = describeRequest(r, names, a.Count)
+		a.Evidence = fmt.Sprintf("profile of %s version %d: %s", r.Dataset, x.Family.Table(r.Dataset).Version, strings.Join(evidence, ", "))
+		out = append(out, a)
 	}
 	return out
+}
+
+func requestCount(x Facts, r SourceRequest) int64 {
+	if x.Rollup != nil && x.Rollup.EmptyRecords != nil {
+		if n, ok := x.Rollup.EmptyRecords[r.Dataset]; ok {
+			return n
+		}
+	}
+	return r.Columns[0].Count
+}
+
+func describeRequest(r SourceRequest, names []string, count int64) (title, why string) {
+	share := 0.0
+	if r.Rows > 0 {
+		share = 100 * float64(count) / float64(r.Rows)
+	}
+	if len(names) == 1 {
+		return "Ask the source owner to fill " + names[0], fmt.Sprintf("%s %s (%.1f%%) have no %s.", formatCount(count), r.Unit, share, names[0])
+	}
+	noun := strings.TrimSuffix(unitOf(r.Role), "s")
+	if r.Role == RoleLines || r.Role == RoleOther || r.Role == "" {
+		noun = "source"
+	}
+	list := strings.Join(names[:len(names)-1], ", ") + " or " + names[len(names)-1]
+	return fmt.Sprintf("Ask the source owner to fill %d %s columns", len(names), noun),
+		fmt.Sprintf("%s %s (%.1f%%) miss %s.", formatCount(count), r.Unit, share, list)
 }
 
 func resolveState(x Facts, a *Action) {
@@ -201,10 +273,8 @@ func resolveState(x Facts, a *Action) {
 		a.State = StateRunning
 	case a.Kind == KindCampaign && a.Blocked != "":
 		a.State = StateBlocked
-	case a.Kind == KindDataRequest && x.Needs[a.NeedID] == "delivered":
-		a.State = StateDone
-	case a.Kind == KindDataRequest && x.Needs[a.NeedID] != "":
-		a.State = StateRunning
+	case a.Kind == KindDataRequest:
+		a.State = requestState(x.Needs, a)
 	case a.Kind == KindStatus && x.StatusOn:
 		a.State = StateRunning
 	}
@@ -216,4 +286,20 @@ func FindAction(all []Action, id string) (Action, bool) {
 		return Action{}, false
 	}
 	return all[i], true
+}
+
+func requestState(needs map[string]string, a *Action) string {
+	states := make([]string, 0, len(a.Columns))
+	for _, c := range a.Columns {
+		if st := needs["measured:"+c]; st != "" {
+			states = append(states, st)
+		}
+	}
+	switch {
+	case len(states) == 0:
+		return StateSuggested
+	case len(states) == len(a.Columns) && !slices.ContainsFunc(states, func(s string) bool { return s != StateDone && s != "delivered" }):
+		return StateDone
+	}
+	return StateRunning
 }

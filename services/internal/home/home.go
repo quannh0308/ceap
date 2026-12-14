@@ -55,10 +55,7 @@ func BuildHome(x Facts) Home {
 		}
 		h.Notes = append(h.Notes, x.Questions[i].Finding)
 	}
-	h.Actions = SuggestActions(x)
-	if len(h.Actions) > TopActions {
-		h.Actions = h.Actions[:TopActions]
-	}
+	h.Actions = PickTop(SuggestActions(x))
 	return h
 }
 
@@ -119,7 +116,7 @@ func describeMember(f Family, m Member) string {
 	for _, p := range parts {
 		if p != "" && m.Dataset != "" {
 			if _, ok := m.Column(p); ok {
-				named = append(named, words(p))
+				named = append(named, labelColumn(m.Role, p))
 			}
 		}
 	}
@@ -136,9 +133,8 @@ func buildHeadline(x Facts) []Headline {
 	if from, to, ok := timeSpan(f); ok {
 		out[0].Note = from + " to " + to
 	}
-	if r := x.Rollup; r != nil && r.Rows > 0 && f.ID != f.Shop.Products {
-		out = append(out, Headline{Label: "products", Value: float64(r.Rows), Unit: "count",
-			Note: formatCount(r.Filters["no_review"]) + " with no review"})
+	if p, ok := productsHeadline(x); ok {
+		out = append(out, p)
 	}
 	if c := x.Customers; c != nil && c.People > 0 {
 		out = append(out, Headline{Label: "people", Value: float64(c.People), Unit: "count", Note: formatCount(c.Repeat) + " bought more than once"})
@@ -148,4 +144,16 @@ func buildHeadline(x Facts) []Headline {
 		out = out[:MaxHeadline]
 	}
 	return out
+}
+
+func productsHeadline(x Facts) (Headline, bool) {
+	f := x.Family
+	if f.Shop.Products == "" || f.ID == f.Shop.Products {
+		return Headline{}, false
+	}
+	if r := x.Rollup; r != nil && r.Rows > 0 && r.Status == StateReady {
+		return Headline{Label: "products", Value: float64(r.Rows), Unit: "count", Note: formatCount(r.Filters["no_review"]) + " with no review"}, true
+	}
+	rows := f.Table(f.Shop.Products).Rows
+	return Headline{Label: "products", Value: float64(rows), Unit: "count", Note: "review counts are being built"}, rows > 0
 }
