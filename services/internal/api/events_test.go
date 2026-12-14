@@ -10,7 +10,12 @@ import (
 	"github.com/quannh0308/ceap/services/internal/business"
 )
 
-type fakeScheduledRuns struct{ started, files, mined []string }
+type fakeScheduledRuns struct{ started, files, mined, refreshed []string }
+
+func (f *fakeScheduledRuns) RefreshHome(_ context.Context, datasetID, programID string) error {
+	f.refreshed = append(f.refreshed, datasetID+"|"+programID)
+	return nil
+}
 
 func (f *fakeScheduledRuns) MineQuestions(_ context.Context, id string) (business.Stored, error) {
 	f.mined = append(f.mined, id)
@@ -49,6 +54,15 @@ func TestRouteEventsStartsAScheduledRunOrServesHTTP(t *testing.T) {
 	}
 	if _, err := route(context.Background(), json.RawMessage(`{"mineQuestions":"olist"}`)); err != nil || len(runs.mined) != 1 {
 		t.Fatalf("mined %v err %v", runs.mined, err)
+	}
+	if _, err := route(context.Background(), json.RawMessage(`{"refreshHome":"olist"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := route(context.Background(), json.RawMessage(`{"refreshProgram":"campaign-reviews-olist"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if len(runs.refreshed) != 2 || runs.refreshed[0] != "olist|" || runs.refreshed[1] != "|campaign-reviews-olist" {
+		t.Fatalf("refreshed %v", runs.refreshed)
 	}
 	if _, err := route(context.Background(), json.RawMessage(`[1]`)); err == nil {
 		t.Fatal("want an error for an unknown event")

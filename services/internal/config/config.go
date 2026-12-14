@@ -55,6 +55,8 @@ type Config struct {
 	WorkerMode      string
 	ChecksJob       string
 	AnomalyJob      string
+	RollupJob       string
+	StatusJob       string
 
 	BatchSize    int
 	ChannelShare float64
@@ -120,6 +122,8 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		WorkQueueURL:    getenv("CEAP_WORK_QUEUE_URL"),
 		ChecksJob:       getenv("CEAP_CHECKS_JOB"),
 		AnomalyJob:      getenv("CEAP_ANOMALY_JOB"),
+		RollupJob:       getenv("CEAP_ROLLUP_JOB"),
+		StatusJob:       getenv("CEAP_STATUS_JOB"),
 
 		TestWebhookStatus: readPositiveInt(getenv("CEAP_TEST_WEBHOOK_STATUS"), 0),
 	}, nil

@@ -17,6 +17,13 @@ type ScheduledRunner interface {
 	StartScheduledRun(ctx context.Context, programID string) error
 	CaptureReceiptsFile(ctx context.Context, key string) error
 	MineQuestions(ctx context.Context, datasetID string) (business.Stored, error)
+	RefreshHome(ctx context.Context, datasetID, programID string) error
+}
+
+// RefreshHomeEvent asks the API function to rebuild the data home tables after an ingest or a program run.
+type RefreshHomeEvent struct {
+	RefreshHome    string `json:"refreshHome"`
+	RefreshProgram string `json:"refreshProgram"`
 }
 
 type mineQuestionsEvent struct {
@@ -41,6 +48,10 @@ func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context
 		if json.Unmarshal(raw, &mine) == nil && mine.MineQuestions != "" {
 			_, err := runs.MineQuestions(ctx, mine.MineQuestions)
 			return nil, err
+		}
+		var refresh RefreshHomeEvent
+		if json.Unmarshal(raw, &refresh) == nil && (refresh.RefreshHome != "" || refresh.RefreshProgram != "") {
+			return nil, runs.RefreshHome(ctx, refresh.RefreshHome, refresh.RefreshProgram)
 		}
 		var req events.APIGatewayV2HTTPRequest
 		if err := json.Unmarshal(raw, &req); err != nil {

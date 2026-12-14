@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 
 	"github.com/quannh0308/ceap/services/internal/config"
+	"github.com/quannh0308/ceap/services/internal/home"
 )
 
 type fakeGlueStarter struct {
@@ -58,5 +60,26 @@ func TestGlueChecksStartsTheAnomalyJobToo(t *testing.T) {
 	built, ok := buildChecksRunner(aws.Config{}, config.Config{ChecksJob: "c", AnomalyJob: "a"}).(glueChecks)
 	if !ok || len(built.jobs) != 2 {
 		t.Fatalf("runner %+v", built)
+	}
+}
+
+func TestGlueJobsPassesThePlan(t *testing.T) {
+	fake := &fakeGlueStarter{}
+	plan := home.Plan{Dataset: "olist", Table: "rollup_olist_product"}
+	if err := (glueJobs{client: fake}).StartJob(context.Background(), "ceap-dev-rollup", plan); err != nil {
+		t.Fatal(err)
+	}
+	if aws.ToString(fake.in.JobName) != "ceap-dev-rollup" || !strings.Contains(fake.in.Arguments["--plan"], `"table":"rollup_olist_product"`) {
+		t.Fatalf("in %+v", fake.in)
+	}
+	fake.err = errors.New("boom")
+	if err := (glueJobs{client: fake}).StartJob(context.Background(), "j", plan); err == nil {
+		t.Fatal("want error")
+	}
+	if buildHomeDeps(aws.Config{}, config.Config{}, nil).Jobs != nil {
+		t.Fatal("no job names, no runner")
+	}
+	if d := buildHomeDeps(aws.Config{}, config.Config{RollupJob: "r", StatusJob: "s"}, nil); d.Jobs == nil || d.RollupJob != "r" || d.StatusJob != "s" {
+		t.Fatalf("deps %+v", d)
 	}
 }

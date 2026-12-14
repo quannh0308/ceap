@@ -2,14 +2,17 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 
+	"github.com/quannh0308/ceap/services/internal/api"
 	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/config"
+	"github.com/quannh0308/ceap/services/internal/home"
 )
 
 type glueStarter interface {
@@ -32,6 +35,27 @@ func (g glueChecks) StartChecks(ctx context.Context, datasetID string, version i
 		}
 	}
 	return nil
+}
+
+type glueJobs struct{ client glueStarter }
+
+func (g glueJobs) StartJob(ctx context.Context, job string, plan home.Plan) error {
+	body, err := json.Marshal(plan)
+	if err != nil {
+		return fmt.Errorf("encode the %s plan of %s: %w", job, plan.Dataset, err)
+	}
+	if _, err := g.client.StartJobRun(ctx, &glue.StartJobRunInput{JobName: aws.String(job), Arguments: map[string]string{"--plan": string(body)}}); err != nil {
+		return fmt.Errorf("start %s on %s: %w", job, plan.Dataset, err)
+	}
+	return nil
+}
+
+func buildHomeDeps(awsCfg aws.Config, cfg config.Config, blobs home.BlobStore) api.HomeDeps {
+	deps := api.HomeDeps{Blobs: blobs, RollupJob: cfg.RollupJob, StatusJob: cfg.StatusJob}
+	if cfg.RollupJob != "" || cfg.StatusJob != "" {
+		deps.Jobs = glueJobs{client: glue.NewFromConfig(awsCfg)}
+	}
+	return deps
 }
 
 func buildChecksRunner(awsCfg aws.Config, cfg config.Config) check.Runner {

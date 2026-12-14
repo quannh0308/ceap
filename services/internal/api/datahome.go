@@ -1,0 +1,327 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/business"
+	"github.com/quannh0308/ceap/services/internal/check"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/need"
+	"github.com/quannh0308/ceap/services/internal/program"
+)
+
+const customersSK = "LATEST"
+
+// HomeDeps are the stores and jobs behind the data home pages.
+type HomeDeps struct {
+	Blobs     home.BlobStore
+	Jobs      home.JobStarter
+	RollupJob string
+	StatusJob string
+}
+
+func customersKey(id string) string { return "CUSTOMERS#" + id }
+
+func (s *Server) loadFamily(ctx context.Context, id string) (home.Family, business.Stored, error) {
+	if err := dataset.ValidateDatasetID(id); err != nil {
+		return home.Family{}, business.Stored{}, err
+	}
+	stored, _, err := s.readStored(ctx, id)
+	if err != nil {
+		return home.Family{}, business.Stored{}, err
+	}
+	programs, _, err := s.readCatalog(ctx)
+	if err != nil {
+		return home.Family{}, business.Stored{}, err
+	}
+	confirmed, err := s.readConfirmed(ctx, id)
+	if err != nil {
+		return home.Family{}, business.Stored{}, err
+	}
+	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Confirmed: confirmed}
+	f, err := home.LoadFamily(ctx, src, id, stored.Result)
+	if errors.Is(err, business.ErrNoReadyVersion) {
+		return home.Family{}, business.Stored{}, fmt.Errorf("data home of %s: %w", id, dataset.ErrNotFound)
+	}
+	return f, stored, err
+}
+
+func (s *Server) collectFacts(ctx context.Context, f home.Family, stored business.Stored) (home.Facts, error) {
+	x := home.Facts{Family: f, Questions: stored.Result.Questions}
+	var err error
+	if x.Rollup, err = s.refreshRollup(ctx, f); err != nil {
+		return home.Facts{}, err
+	}
+	if x.Customers, err = s.readCustomers(ctx, f); err != nil {
+		return home.Facts{}, err
+	}
+	findings, err := s.listFamilyFindings(ctx, f)
+	if err != nil {
+		return home.Facts{}, err
+	}
+	x.Issues = home.FindIssues(f, x.Rollup, findings)
+	if x.Running, err = s.findRunning(ctx, f); err != nil {
+		return home.Facts{}, err
+	}
+	if x.Needs, err = s.readNeedStates(ctx, f); err != nil {
+		return home.Facts{}, err
+	}
+	if s.deps.Home.Blobs != nil {
+		setting, err := home.ReadSetting(ctx, s.deps.Home.Blobs, f.ID)
+		x.StatusOn = setting.Enabled
+		return x, err
+	}
+	return x, nil
+}
+
+func (s *Server) refreshRollup(ctx context.Context, f home.Family) (*home.Rollup, error) {
+	p, ok := home.PlanRollup(f)
+	if !ok || s.deps.Home.Blobs == nil {
+		return nil, nil
+	}
+	r, err := home.RefreshRollup(ctx, s.deps.Home.Blobs, s.deps.Home.Jobs, s.deps.Home.RollupJob, p, s.deps.Now().UTC())
+	if err != nil || r.Status == "" {
+		return nil, err
+	}
+	return &r, nil
+}
+
+func (s *Server) readCustomers(ctx context.Context, f home.Family) (*home.Customers, error) {
+	if s.deps.Home.Blobs == nil {
+		return nil, nil
+	}
+	var c home.Customers
+	body, ok, err := s.deps.Home.Blobs.GetBlob(ctx, customersKey(f.ID), customersSK)
+	if err != nil || !ok {
+		return nil, err
+	}
+	if err := json.Unmarshal(body, &c); err != nil {
+		return nil, fmt.Errorf("decode customers of %s: %w", f.ID, err)
+	}
+	if !maps.Equal(c.Versions, f.Versions()) {
+		return nil, nil
+	}
+	return &c, nil
+}
+
+func (s *Server) listFamilyFindings(ctx context.Context, f home.Family) (map[string][]check.Finding, error) {
+	out := map[string][]check.Finding{}
+	if s.deps.Findings == nil {
+		return out, nil
+	}
+	for _, m := range f.Members {
+		all, err := s.deps.Findings.ListFindings(ctx, m.Dataset, m.Version)
+		if err != nil {
+			return nil, err
+		}
+		out[m.Dataset] = check.SelectFailing(all)
+	}
+	return out, nil
+}
+
+func (s *Server) findRunning(ctx context.Context, f home.Family) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, id := range []string{home.ActionReviews, home.ActionPhotos, home.ActionQuestions} {
+		pid := home.ProgramID(id, f.ID)
+		v, err := s.deps.Programs.GetLatestProgram(ctx, pid)
+		if errors.Is(err, program.ErrProgramNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
+		out[pid] = len(problems) == 0 && program.IsScheduled(b.Spec)
+	}
+	return out, nil
+}
+
+func (s *Server) readNeedStates(ctx context.Context, f home.Family) (map[string]string, error) {
+	out := map[string]string{}
+	if s.deps.Needs == nil {
+		return out, nil
+	}
+	for _, m := range f.Members {
+		_, needs, err := s.findNeeds(ctx, m.Dataset)
+		if err != nil {
+			return nil, err
+		}
+		for i := range needs {
+			switch {
+			case needs[i].Status == need.StatusDelivered:
+				out[needs[i].ID] = home.StateDone
+			case needs[i].Request != nil:
+				out[needs[i].ID] = needs[i].Request.Status
+			}
+		}
+	}
+	return out, nil
+}
+
+func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObject) (gen.GetDataHomeResponseObject, error) {
+	f, stored, err := s.loadFamily(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	x, err := s.collectFacts(ctx, f, stored)
+	if err != nil {
+		return nil, err
+	}
+	h := home.BuildHome(x)
+	out := gen.DataHome{Id: f.ID, Sentence: h.Sentence, Family: convertFamily(f), Headline: []gen.Headline{}, Contains: []gen.ContentRow{},
+		Quality: gen.QualitySummary{Completeness: h.Completeness, Issues: convertIssues(h.Issues)}, Actions: convertActions(h.Actions)}
+	for _, hl := range h.Headline {
+		out.Headline = append(out.Headline, gen.Headline{Label: hl.Label, Value: hl.Value, Unit: optional(hl.Unit), Note: optional(hl.Note)})
+	}
+	for _, c := range h.Contains {
+		out.Contains = append(out.Contains, gen.ContentRow{Label: c.Label, Dataset: c.Dataset, Rows: c.Rows})
+	}
+	notes := append([]string{}, h.Notes...)
+	out.Notes = &notes
+	return gen.GetDataHome200JSONResponse(out), nil
+}
+
+func convertFamily(f home.Family) gen.DataFamily {
+	out := gen.DataFamily{Id: f.ID, Name: f.Name}
+	for _, m := range f.Members {
+		out.Tables = append(out.Tables, struct {
+			Dataset string `json:"dataset"`
+			Name    string `json:"name"`
+			Role    string `json:"role"`
+			Rows    int64  `json:"rows"`
+			Version int    `json:"version"`
+		}{m.Dataset, m.Dataset, m.Role, m.Rows, m.Version})
+	}
+	return out
+}
+
+func convertIssues(issues []home.Issue) []gen.QualityIssue {
+	out := make([]gen.QualityIssue, 0, len(issues))
+	for i := range issues {
+		is := &issues[i]
+		out = append(out, gen.QualityIssue{Id: is.ID, Label: is.Label, Dataset: is.Dataset, Column: optional(is.Column), Count: is.Count,
+			Unit: is.Unit, Share: is.Share, FixBy: is.FixBy, ActionId: optional(is.ActionID)})
+	}
+	return out
+}
+
+func convertActions(all []home.Action) []gen.SuggestedAction {
+	out := make([]gen.SuggestedAction, 0, len(all))
+	for i := range all {
+		out = append(out, convertAction(all[i]))
+	}
+	return out
+}
+
+func convertAction(a home.Action) gen.SuggestedAction {
+	out := gen.SuggestedAction{Id: a.ID, Kind: a.Kind, By: a.By, Title: a.Title, Why: a.Why, Count: a.Count, Unit: a.Unit, Rank: a.Rank, State: a.State,
+		Evidence: optional(a.Evidence), Blocked: optional(a.Blocked), Cadence: optional(a.Cadence), Ask: optional(a.Ask),
+		ProgramId: optional(a.ProgramID), NeedId: optional(a.NeedID), Link: optional(a.Link)}
+	if a.Holdout > 0 {
+		out.Holdout = &a.Holdout
+	}
+	return out
+}
+
+func (s *Server) GetDatasetCustomers(ctx context.Context, req gen.GetDatasetCustomersRequestObject) (gen.GetDatasetCustomersResponseObject, error) {
+	f, _, err := s.loadFamily(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	out := gen.DatasetCustomers{Id: f.ID, State: home.StateUnavailable, Segments: segmentsOf(nil)}
+	sql, ok := home.CustomersSQL(f)
+	if !ok {
+		out.Reason = optional("No table in this family names the person behind each order.")
+		return gen.GetDatasetCustomers200JSONResponse(out), nil
+	}
+	c, err := s.readCustomers(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	if c == nil {
+		if c, err = s.measureCustomers(ctx, f, sql); err != nil {
+			return nil, err
+		}
+	}
+	return gen.GetDatasetCustomers200JSONResponse(convertCustomers(f.ID, *c)), nil
+}
+
+func (s *Server) measureCustomers(ctx context.Context, f home.Family, sql string) (*home.Customers, error) {
+	rows, err := s.deps.Readouts.Queries.RunQuery(ctx, sql, nil)
+	if err != nil {
+		return nil, fmt.Errorf("customers of %s: %w: %w", f.ID, dataset.ErrQueryFailed, err)
+	}
+	raw := make([][]string, 0, len(rows))
+	for _, r := range rows {
+		raw = append(raw, r)
+	}
+	c, err := home.ReadCustomers(f, sql, raw)
+	if err != nil {
+		return nil, err
+	}
+	if s.deps.Home.Blobs != nil {
+		body, err := json.Marshal(c)
+		if err != nil {
+			return nil, fmt.Errorf("encode customers of %s: %w", f.ID, err)
+		}
+		if err := s.deps.Home.Blobs.PutBlob(ctx, customersKey(f.ID), customersSK, body, s.deps.Now().UTC()); err != nil {
+			return nil, err
+		}
+	}
+	return &c, nil
+}
+
+type segmentRow = struct {
+	ActionId *string `json:"actionId,omitempty"` //nolint:revive // the generated struct names the field
+	Label    string  `json:"label"`
+	People   int64   `json:"people"`
+	Segment  string  `json:"segment"`
+	Share    float64 `json:"share"`
+}
+
+var segmentLabels = map[string]string{"champions": "Champions", "loyal": "Loyal", "new": "New", "at_risk": "At risk", "dormant": "Dormant"}
+
+func segmentsOf(c *home.Customers) []segmentRow {
+	out := []segmentRow{}
+	if c == nil {
+		return out
+	}
+	for _, sg := range c.Segments {
+		row := segmentRow{Segment: sg.Name, Label: segmentLabels[sg.Name], People: sg.People}
+		if c.People > 0 {
+			row.Share = float64(sg.People) / float64(c.People)
+		}
+		if sg.Name == "at_risk" || sg.Name == "dormant" {
+			row.ActionId = optional(home.SegmentPrefix + sg.Name)
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+func convertCustomers(id string, c home.Customers) gen.DatasetCustomers {
+	out := gen.DatasetCustomers{Id: id, State: home.StateReady, People: c.People, Repeat: c.Repeat, Active90: &c.Active90, Active180: &c.Active180,
+		MaxOrders: &c.MaxOrders, Contactable: &c.Contactable, Segments: segmentsOf(&c)}
+	if c.TopRegion != "" {
+		out.TopRegion = &struct {
+			Label string  `json:"label"`
+			Share float64 `json:"share"`
+		}{c.TopRegion, c.TopShare}
+	}
+	return out
+}
+
+func parseBuiltAt(v string) *time.Time {
+	t, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		return nil
+	}
+	return &t
+}

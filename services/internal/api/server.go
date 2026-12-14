@@ -81,6 +81,7 @@ type Deps struct {
 	Groups          GroupStore
 	Needs           NeedStore
 	Sender          NeedSender
+	Home            HomeDeps
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
