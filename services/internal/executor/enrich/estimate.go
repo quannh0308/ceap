@@ -20,7 +20,7 @@ import (
 
 const (
 	MaxCallsPerRun  = 200
-	MaskedSample    = 20
+	MaskedSample    = 200
 	callConcurrency = 4
 	maskedPrefix    = "masked:"
 	usdScale        = 1e6
