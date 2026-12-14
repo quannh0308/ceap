@@ -81,7 +81,9 @@ func ValidateConfirmation(req Confirmation, cols []ColumnProfile) error {
 		return &FieldError{Field: "entityKey", Reason: "must name 1 or 2 columns"}
 	case findUnknown(req.EntityKey) != "":
 		return &FieldError{Field: "entityKey", Reason: "unknown column " + findUnknown(req.EntityKey)}
-	case !slices.Contains(timeColumnTypes, types[req.TimeColumn]):
+	case req.TimeColumn == "" && hasDateColumn(types):
+		return &FieldError{Field: "timeColumn", Reason: "must name a column when the data has a timestamp or date column"}
+	case req.TimeColumn != "" && !slices.Contains(timeColumnTypes, types[req.TimeColumn]):
 		return &FieldError{Field: "timeColumn", Reason: "must name a timestamp, date or bigint column"}
 	case findUnknown(req.PIIColumns) != "":
 		return &FieldError{Field: "piiColumns", Reason: "unknown column " + findUnknown(req.PIIColumns)}
@@ -95,4 +97,13 @@ func ValidateConfirmation(req Confirmation, cols []ColumnProfile) error {
 		}
 	}
 	return nil
+}
+
+func hasDateColumn(types map[string]string) bool {
+	for _, t := range types {
+		if t == "timestamp" || t == "date" {
+			return true
+		}
+	}
+	return false
 }

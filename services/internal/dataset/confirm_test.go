@@ -3,6 +3,7 @@ package dataset
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -61,6 +62,7 @@ func TestConfirmSchemaRejectsBadFields(t *testing.T) {
 		{"entityKey", func(c *Confirmation) { c.EntityKey = []string{"ghost"} }},
 		{"timeColumn", func(c *Confirmation) { c.TimeColumn = "price" }},
 		{"timeColumn", func(c *Confirmation) { c.TimeColumn = "ghost" }},
+		{"timeColumn", func(c *Confirmation) { c.TimeColumn = "" }},
 		{"piiColumns", func(c *Confirmation) { c.PIIColumns = []string{"ghost"} }},
 		{"meanings", func(c *Confirmation) { c.Meanings = map[string]string{"ghost": "x"} }},
 		{"meanings", func(c *Confirmation) { c.Meanings = map[string]string{"price": strings.Repeat("p", 61)} }},
@@ -84,6 +86,16 @@ func TestConfirmSchemaAcceptsABigintTimeColumn(t *testing.T) {
 	req.TimeColumn = "quantity"
 	if _, err := ConfirmSchema(context.Background(), &fakeRepo{latest: readyRetail()}, &fakeReader{columns: retailProfile()}, req, "u", now); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestConfirmSchemaAcceptsNoTimeColumnWhenNoneIsADate(t *testing.T) {
+	req := retailConfirmation()
+	req.TimeColumn = ""
+	cols := slices.DeleteFunc(retailProfile(), func(c ColumnProfile) bool { return c.Type == "timestamp" || c.Type == "date" })
+	got, err := ConfirmSchema(context.Background(), &fakeRepo{latest: readyRetail()}, &fakeReader{columns: cols}, req, "u", now)
+	if err != nil || got.TimeColumn != "" || got.Status != SchemaConfirmed {
+		t.Fatalf("schema = %+v, err = %v", got, err)
 	}
 }
 
