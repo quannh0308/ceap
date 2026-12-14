@@ -144,3 +144,14 @@ CEAP's core.
 
 - Explore the GUI with demo data, no AWS needed: `make web-demo`.
 - Install it in your own account: [install guide](07-install-on-aws.md).
+
+## CEAP asks the questions
+
+The main purpose of CEAP is to understand data well enough to ask the
+right questions itself, then answer them. It tags what each column means,
+finds how tables link, and asks questions from a library of patterns
+keyed by meaning: which items sell most, who is active or at risk, where
+trust is at risk, and which customers to ask for a missing review. A
+language model may propose more questions, grounded in the profile and
+past questions, and a person accepts each one. Every number comes from
+SQL that reads one pinned version of each table; the model only words it.

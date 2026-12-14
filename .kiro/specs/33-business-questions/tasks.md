@@ -31,8 +31,15 @@
   - [ ] 5.2 "Ask these N people" opens a review-request program with the ranking
   - _Requirements: 3.3, 5.1-5.3_
 
+- [ ] 7. Techniques
+  - [ ] 7.1 RFM segments pattern (person, time, amount)
+  - [ ] 7.2 Role classifier: rules plus cached Titan embeddings, LLM for low confidence
+  - [ ] 7.3 Join discovery by key value overlap and name similarity, one-click confirm
+  - [ ] 7.4 RAG-grounded question proposals over the milestone 22 retrieval path
+  - _Requirements: 6.1-6.6_
+
 - [ ] 6. Proof on dev
   - [ ] 6.1 Olist group answers match the coordinator's Athena check
   - [ ] 6.2 Sensible questions on online_retail_full and a PaySim dataset
   - [ ] 6.3 Docs 02, 06, 12, README; `make check` green
-  - _Requirements: 6.1, 6.2_
+  - _Requirements: 7.1, 7.2_

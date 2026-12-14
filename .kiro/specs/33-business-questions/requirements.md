@@ -98,7 +98,27 @@ them.
    SELECT, only the group's tables, row and cost caps.
 3. A proposed question SHALL run only after a person accepts it.
 
-### Requirement 6: Proof on dev
+### Requirement 6: Techniques
+
+1. Role tagging SHALL use a cheap classifier first: rules over column
+   names, types and value profiles, plus Bedrock Titan embeddings of the
+   column name and meaning, cached per column. Only low-confidence
+   columns go to the language model.
+2. Join discovery SHALL propose links between READY datasets by value
+   overlap of candidate keys and embedding similarity of column names,
+   shown for one-click confirm, stored as milestone 31 joins.
+3. Question generation SHALL use the pattern library as the floor, plus
+   a retrieval-grounded language model that reads the profile, roles, a
+   small glossary and similar past questions (the milestone 22 S3
+   Vectors path) before it proposes questions (Requirement 5).
+4. Segmentation: an RFM pattern SHALL apply to any group with person,
+   time and amount, with quantile segments champions, at risk, dormant
+   and new, and their counts.
+5. Questions SHALL be ranked by effect size. Learned ranking and
+   propensity-ranked ask lists with a holdout are milestone 34.
+6. Bedrock spend for the dev checks SHALL stay under $0.25.
+
+### Requirement 7: Proof on dev
 
 1. On the Olist group the answers SHALL match the coordinator's Athena
    check (top category cama_mesa_banho 11,115 items in 9,417 orders;

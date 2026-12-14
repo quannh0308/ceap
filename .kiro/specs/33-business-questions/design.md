@@ -63,6 +63,22 @@ Deferred to a later task in this milestone: the LLM proposes up to 5
 questions with SQL; the milestone 27 validator checks them; a person
 accepts each before it runs.
 
+## Techniques, where each fits
+
+Deterministic SQL wherever a wrong number would mislead; models only
+where they choose or word, never where they count.
+
+| Step | Technique | Status |
+|---|---|---|
+| Role tagging | rules over names, types, profiles; Titan embeddings cached per column; LLM for low confidence | rules built; embeddings and LLM open |
+| Join discovery | key value overlap plus name embedding similarity, one-click confirm into milestone 31 joins | open |
+| Question generation | pattern library floor; RAG-grounded LLM proposals through the read-only validator | patterns built; proposals open |
+| Answers | version-pinned SQL; LLM words results under the story guard | SQL built; wording open |
+| Segmentation | RFM quantile segments (champions, at risk, dormant, new) | built |
+| Ranking | effect size now; learned ranking in milestone 34 | effect size |
+
+Bedrock budget for the dev checks: under $0.25.
+
 ## Results on dev
 
 See tasks.md task 6.
