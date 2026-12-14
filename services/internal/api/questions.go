@@ -109,6 +109,7 @@ func convertQuestions(id string, r business.Result) gen.DatasetQuestions {
 			Score: f.Score, Support: f.Support, Sql: f.SQL, Action: f.Action}
 		q.Next.Kind, q.Next.Label = gen.DataQuestionNextKind(f.Next.Kind), f.Next.Label
 		q.Next.Template, q.Next.Goal, q.Next.Rule = optional(f.Next.Template), optional(f.Next.Goal), optional(f.Next.Rule)
+		q.Next.Spec, q.Next.Gaps = optional(f.Next.Spec), optional(f.Next.Gaps)
 		for _, b := range f.Chart {
 			q.Chart = append(q.Chart, struct {
 				Label string  `json:"label"`

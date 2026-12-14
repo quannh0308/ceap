@@ -2193,7 +2193,7 @@ components:
       properties:
         kind:
           type: string
-          description: The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text
+          description: The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text, segment, target, pattern
         dataset: { type: string }
         columns:
           type: array
@@ -2228,6 +2228,12 @@ components:
             rule:
               type: string
               description: The condition a proposed check keeps
+            spec:
+              type: string
+              description: A prefilled program spec (YAML) the new program starts from
+            gaps:
+              type: string
+              description: The gap SQL that goes with the prefilled spec
         chart:
           type: array
           items:

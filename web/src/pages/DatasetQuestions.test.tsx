@@ -47,6 +47,13 @@ test('openNext sends a check to the checks tab', () => {
   expect(to).toHaveLength(1);
 });
 
+test('openNext starts a prefilled program at the review step', () => {
+  const to: string[] = [];
+  openNext('olist', { kind: 'program', label: 'z', template: 'review-request', spec: 'program: x', gaps: 'SELECT 1' }, (t) => to.push(t));
+  expect(to).toEqual(['/programs/new']);
+  expect(JSON.parse(localStorage.getItem('ceap.draft') ?? '{}')).toMatchObject({ step: 2, specYaml: 'program: x', gapsSql: 'SELECT 1' });
+});
+
 test('fact kinds have plain names', () => {
   expect(nameKind('skew')).toBe('Few hold most');
   expect(nameKind('new_kind')).toBe('new_kind');

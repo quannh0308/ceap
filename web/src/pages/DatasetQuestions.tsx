@@ -22,6 +22,8 @@ const KIND_NAMES: Record<string, string> = {
   outlier: 'Outlier',
   spike: 'Spike',
   repeated_text: 'Repeated text',
+  target: 'Who to ask',
+  pattern: 'Common values',
 };
 
 const ACTION_NAMES: Record<string, string> = {
@@ -65,6 +67,11 @@ function QuestionChart({ q }: { q: DataQuestion }) {
 }
 
 export function openNext(datasetId: string, next: DataQuestion['next'], navigate: (to: string) => void): void {
+  if (next.kind === 'program' && next.spec && next.gaps) {
+    saveDraft({ step: 2, datasetId, template: next.template, specYaml: next.spec, gapsSql: next.gaps });
+    navigate('/programs/new');
+    return;
+  }
   if (next.kind === 'program') {
     saveDraft(next.template ? { step: 1, datasetId, template: next.template } : { step: 1, datasetId, goal: next.goal ?? '' });
     navigate('/programs/new');

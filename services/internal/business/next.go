@@ -17,6 +17,8 @@ type Next struct {
 	Template string
 	Goal     string
 	Rule     string
+	Spec     string
+	Gaps     string
 }
 
 func PlanNext(f *Fact) Next {
@@ -28,6 +30,8 @@ func PlanNext(f *Fact) Next {
 		}
 		return Next{Kind: NextCheck, Label: fmt.Sprintf("Propose a check on %s", f.Dataset),
 			Rule: fmt.Sprintf("%s >= %s - INTERVAL '1' DAY", f.Columns[0], f.Columns[1])}
+	case "target":
+		return f.Next
 	case "segment":
 		return Next{Kind: NextProgram, Label: "Start a program for these segments", Template: "customer-value"}
 	case "repeat":

@@ -1322,7 +1322,7 @@ export interface components {
             questions: components["schemas"]["DataQuestion"][];
         };
         DataQuestion: {
-            /** @description The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text */
+            /** @description The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text, segment, target, pattern */
             kind: string;
             dataset: string;
             columns: string[];
@@ -1348,6 +1348,10 @@ export interface components {
                 goal?: string;
                 /** @description The condition a proposed check keeps */
                 rule?: string;
+                /** @description A prefilled program spec (YAML) the new program starts from */
+                spec?: string;
+                /** @description The gap SQL that goes with the prefilled spec */
+                gaps?: string;
             };
             chart: {
                 label: string;

@@ -24,7 +24,7 @@ type Read struct {
 }
 
 func Probes(g Group) []Probe {
-	return slices.Concat(OrderProbes(g), RepeatProbes(g), LagProbes(g), RateProbes(g), RFMProbes(g))
+	return slices.Concat(OrderProbes(g), RepeatProbes(g), LagProbes(g), RateProbes(g), RFMProbes(g), TargetProbes(g))
 }
 
 func Mine(ctx context.Context, q readout.QueryRunner, g Group) (Result, error) {
@@ -45,6 +45,9 @@ func Mine(ctx context.Context, q readout.QueryRunner, g Group) (Result, error) {
 			return Result{}, fmt.Errorf("mine facts: %w", errs[n])
 		}
 		facts = append(facts, p.Facts(toCells(rows[n]))...)
+	}
+	if len(facts) < MinFacts {
+		facts = append(facts, PatternFacts(g)...)
 	}
 	return Result{Questions: PickQuestions(facts), Reads: g.reads(), Probes: len(probes)}, nil
 }

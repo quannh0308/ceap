@@ -1672,11 +1672,14 @@ type DataQuestion struct {
 	// Finding The mined fact in plain words, every number from the query result
 	Finding string `json:"finding"`
 
-	// Kind The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text
+	// Kind The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text, segment, target, pattern
 	Kind string `json:"kind"`
 
 	// Next The step the question opens, prefilled
 	Next struct {
+		// Gaps The gap SQL that goes with the prefilled spec
+		Gaps *string `json:"gaps,omitempty"`
+
 		// Goal The goal a new program is drafted from when no template fits
 		Goal  *string              `json:"goal,omitempty"`
 		Kind  DataQuestionNextKind `json:"kind"`
@@ -1684,6 +1687,9 @@ type DataQuestion struct {
 
 		// Rule The condition a proposed check keeps
 		Rule *string `json:"rule,omitempty"`
+
+		// Spec A prefilled program spec (YAML) the new program starts from
+		Spec *string `json:"spec,omitempty"`
 
 		// Template The template a new program starts from
 		Template *string `json:"template,omitempty"`
