@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from pyspark.sql import SparkSession
 
+from ceap_jobs.ingest import job
 from ceap_jobs.ingest.job import (
     IngestError,
     add_ingest_columns,
@@ -83,6 +84,21 @@ def test_read_source_rejects_numeric_header(spark: SparkSession, tmp_path: Path)
 def test_read_source_rejects_empty_file(spark: SparkSession, tmp_path: Path) -> None:
     with pytest.raises(IngestError, match="no header row"):
         read_source(spark, write_file(tmp_path, ""), "csv")
+
+
+QUOTED_TEXT = 'id,comment\n1,"two\nlines"\n2,"said ""hi"""\n'
+
+
+def test_read_source_keeps_quoted_line_breaks(spark: SparkSession, tmp_path: Path) -> None:
+    rows = read_source(spark, write_file(tmp_path, QUOTED_TEXT), "csv").collect()
+    assert [(r["id"], r["comment"]) for r in rows] == [("1", "two\nlines"), ("2", 'said "hi"')]
+
+
+def test_read_source_reads_large_files_by_line(
+    spark: SparkSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(job, "MULTILINE_MAX_BYTES", 0)
+    assert read_source(spark, write_file(tmp_path, QUOTED_TEXT), "csv").count() == 3
 
 
 def test_read_source_reads_parquet(spark: SparkSession, tmp_path: Path) -> None:

@@ -16,6 +16,7 @@ SourceFormat = Literal["csv", "parquet"]
 TYPE_ORDER = ["bigint", "double", "timestamp", "boolean"]
 NAMESPACE = "ceap"
 REPLACEMENT_CHAR = "\ufffd"
+MULTILINE_MAX_BYTES = 512 * 1024 * 1024
 NUMBER = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
 
 
@@ -37,8 +38,19 @@ def read_source(spark: SparkSession, uri: str, fmt: SourceFormat) -> DataFrame:
     if fmt == "parquet":
         return spark.read.parquet(uri)
     names = read_header(spark, uri)
-    df = spark.read.option("header", "true").option("encoding", "UTF-8").csv(uri)
-    return df.toDF(*names)
+    reader = spark.read.option("header", "true").option("encoding", "UTF-8").option("escape", '"')
+    if measure_bytes(spark, uri) <= MULTILINE_MAX_BYTES:
+        reader = reader.option("multiLine", "true")
+    return reader.csv(uri).toDF(*names)
+
+
+def measure_bytes(spark: SparkSession, uri: str) -> int:
+    jvm = spark.sparkContext._jvm
+    if jvm is None:
+        raise IngestError("no JVM in the Spark session")
+    path = jvm.org.apache.hadoop.fs.Path(uri)
+    conf = spark.sparkContext._jsc.hadoopConfiguration()
+    return int(path.getFileSystem(conf).getContentSummary(path).getLength())
 
 
 def normalize_column_names(names: list[str]) -> list[str]:
