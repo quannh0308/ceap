@@ -120,3 +120,26 @@ func TestListRoutesReportStoreErrors(t *testing.T) {
 		t.Fatalf("programs with runs down: status = %d", code)
 	}
 }
+
+func TestListDatasetsNamesTheFamilyOfLinkedTables(t *testing.T) {
+	at := time.Date(2026, 12, 9, 8, 0, 0, 0, time.UTC)
+	catalog := &fakeCatalog{datasets: []dataset.Dataset{{ID: "shop_orders", UpdatedAt: at}, {ID: "shop_items", UpdatedAt: at}, {ID: "paysim", UpdatedAt: at}}}
+	rec := httptest.NewRecorder()
+	deps := Deps{Catalog: catalog, Groups: memGroups{"shop_orders": {"shop_items", "gone"}}}
+	NewHandler(config.Config{}, deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/datasets", http.NoBody))
+	var body struct {
+		Items []struct {
+			ID     string            `json:"id"`
+			Family map[string]string `json:"family"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	want := map[string]map[string]string{"shop_orders": {"id": "shop_orders", "name": "Shop"}, "shop_items": {"id": "shop_orders", "name": "Shop"}, "paysim": nil}
+	for _, it := range body.Items {
+		if diff := cmp.Diff(want[it.ID], it.Family); diff != "" {
+			t.Fatalf("%s family (-want +got):\n%s", it.ID, diff)
+		}
+	}
+}

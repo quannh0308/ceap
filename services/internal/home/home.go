@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/quannh0308/ceap/services/internal/business"
 )
 
 const (
@@ -49,12 +51,7 @@ func BuildHome(x Facts) Home {
 	for _, m := range f.Members {
 		h.Contains = append(h.Contains, Content{Label: describeMember(f, m), Dataset: m.Dataset, Rows: m.Rows})
 	}
-	for i := range x.Questions {
-		if len(h.Notes) == MaxNotes {
-			break
-		}
-		h.Notes = append(h.Notes, x.Questions[i].Finding)
-	}
+	h.Notes = buildNotes(x)
 	h.Actions = PickTop(SuggestActions(x))
 	return h
 }
@@ -137,7 +134,7 @@ func buildHeadline(x Facts) []Headline {
 		out = append(out, p)
 	}
 	if c := x.Customers; c != nil && c.People > 0 {
-		out = append(out, Headline{Label: "people", Value: float64(c.People), Unit: "count", Note: formatCount(c.Repeat) + " bought more than once"})
+		out = append(out, Headline{Label: "people", Value: float64(c.People), Unit: "count", Note: describePeople(f, *c)})
 	}
 	out = append(out, Headline{Label: "complete", Value: Completeness(f), Unit: "share"})
 	if len(out) > MaxHeadline {
@@ -156,4 +153,47 @@ func productsHeadline(x Facts) (Headline, bool) {
 	}
 	rows := f.Table(f.Shop.Products).Rows
 	return Headline{Label: "products", Value: float64(rows), Unit: "count", Note: "review counts are being built"}, rows > 0
+}
+
+func describePeople(f Family, c Customers) string {
+	if f.Shop.People == "" {
+		return formatCount(c.Repeat) + " bought more than once"
+	}
+	ids := f.Table(f.Shop.People).Rows
+	if ids <= c.People {
+		return formatCount(c.Repeat) + " bought more than once"
+	}
+	return formatCount(ids) + " customer ids; one person can have several"
+}
+
+func buildNotes(x Facts) []string {
+	var out []string
+	for i := range x.Questions {
+		if n, ok := judgeRelation(x.Questions[i]); ok {
+			out = append(out, n)
+			break
+		}
+	}
+	if c := x.Customers; c != nil && c.People > 0 && float64(c.Repeat) < 0.1*float64(c.People) {
+		out = append(out, fmt.Sprintf("Only %.1f%% of people bought more than once, so most sales come from first-time buyers.", 100*float64(c.Repeat)/float64(c.People)))
+	}
+	return out[:min(len(out), MaxNotes)]
+}
+
+func judgeRelation(fact business.Fact) (string, bool) {
+	if fact.Kind != "relation" || len(fact.Columns) != 3 || len(fact.Chart) < 2 {
+		return "", false
+	}
+	hi, lo := fact.Chart[0], fact.Chart[0]
+	for _, b := range fact.Chart {
+		if b.Value > hi.Value {
+			hi = b
+		}
+		if b.Value < lo.Value {
+			lo = b
+		}
+	}
+	score, from, to := words(fact.Columns[0]), labelColumn(RoleOrders, fact.Columns[1]), labelColumn(RoleOrders, fact.Columns[2])
+	return fmt.Sprintf("Orders with %s %s took %.1f days from %s to %s, against %.1f days at score %s. A shorter wait is likely to lift the score.",
+		score, hi.Label, hi.Value, from, to, lo.Value, lo.Label), true
 }

@@ -1253,6 +1253,13 @@ export interface components {
             rowCount: number;
             /** Format: date-time */
             updatedAt: string;
+            family?: components["schemas"]["FamilyRef"];
+        };
+        /** @description The family a table belongs to - its main dataset and the name every page shows */
+        FamilyRef: {
+            id: string;
+            /** @example Olist */
+            name: string;
         };
         ProgramList: {
             items: components["schemas"]["ProgramSummary"][];
@@ -2567,6 +2574,8 @@ export interface components {
             /** @description Who can fix it - the source system owner, the customers, or CEAP itself */
             fixBy: string;
             actionId?: string;
+            /** @description How much the gap matters - key dates, contacts and ids are high, optional free text is low */
+            severity?: string;
         };
         SuggestedAction: {
             /** @example campaign-reviews */
@@ -2597,6 +2606,11 @@ export interface components {
             needId?: string;
             /** @description The page the started action lives on */
             link?: string;
+            /**
+             * Format: date-time
+             * @description For a running action, when it started or last wrote its output
+             */
+            since?: string;
         };
         StartAction: {
             cadence?: string;

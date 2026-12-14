@@ -2,6 +2,8 @@
 package home
 
 import (
+	"cmp"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -131,11 +133,37 @@ func nameFamily(g business.Group) string {
 	for _, t := range g.Tables {
 		ids = append(ids, t.Dataset)
 	}
+	return NameFamily(g.Main, ids)
+}
+
+// Placement is the family a table belongs to.
+type Placement struct{ Main, Name string }
+
+func PlaceTables(linked map[string][]string) map[string]Placement {
+	mains := slices.Collect(maps.Keys(linked))
+	slices.SortFunc(mains, func(a, b string) int { return cmp.Or(cmp.Compare(len(linked[b]), len(linked[a])), cmp.Compare(a, b)) })
+	out := map[string]Placement{}
+	for _, main := range mains {
+		if _, placed := out[main]; placed || len(linked[main]) == 0 {
+			continue
+		}
+		ids := append([]string{main}, linked[main]...)
+		p := Placement{Main: main, Name: NameFamily(main, ids)}
+		for _, id := range ids {
+			if _, placed := out[id]; !placed {
+				out[id] = p
+			}
+		}
+	}
+	return out
+}
+
+func NameFamily(main string, ids []string) string {
 	prefix := commonPrefix(ids)
 	if i := strings.LastIndex(prefix, "_"); len(ids) > 1 && i > 0 {
 		prefix = prefix[:i]
 	} else {
-		prefix = g.Main
+		prefix = main
 	}
 	words := strings.Fields(strings.ReplaceAll(prefix, "_", " "))
 	for i, w := range words {

@@ -2014,6 +2014,15 @@ components:
         updatedAt:
           type: string
           format: date-time
+        family:
+          $ref: "#/components/schemas/FamilyRef"
+    FamilyRef:
+      type: object
+      description: The family a table belongs to - its main dataset and the name every page shows
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string, example: Olist }
     ProgramList:
       type: object
       required: [items]
@@ -4250,6 +4259,10 @@ components:
           pattern: "^(source|customers|ceap)$"
           description: Who can fix it - the source system owner, the customers, or CEAP itself
         actionId: { type: string }
+        severity:
+          type: string
+          pattern: "^(high|medium|low)$"
+          description: How much the gap matters - key dates, contacts and ids are high, optional free text is low
     SuggestedAction:
       type: object
       required: [id, kind, by, title, why, count, unit, rank, state]
@@ -4287,6 +4300,10 @@ components:
         programId: { type: string }
         needId: { type: string }
         link: { type: string, description: "The page the started action lives on" }
+        since:
+          type: string
+          format: date-time
+          description: For a running action, when it started or last wrote its output
     StartAction:
       type: object
       properties:

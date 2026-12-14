@@ -67,18 +67,25 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 		return home.Facts{}, err
 	}
 	x.Issues = home.FindIssues(f, x.Rollup, findings)
-	if x.Running, err = s.findRunning(ctx, f); err != nil {
+	if x.Running, x.Since, err = s.findRunning(ctx, f); err != nil {
 		return home.Facts{}, err
 	}
 	if x.Needs, err = s.readNeedStates(ctx, f); err != nil {
 		return home.Facts{}, err
 	}
-	if s.deps.Home.Blobs != nil {
-		setting, err := home.ReadSetting(ctx, s.deps.Home.Blobs, f.ID)
-		x.StatusOn = setting.Enabled
-		return x, err
+	if s.deps.Home.Blobs == nil {
+		return x, nil
 	}
-	return x, nil
+	setting, err := home.ReadSetting(ctx, s.deps.Home.Blobs, f.ID)
+	if err != nil {
+		return home.Facts{}, err
+	}
+	x.StatusOn = setting.Enabled
+	r, ok, err := home.ReadStatusResult(ctx, s.deps.Home.Blobs, f.ID)
+	if at := parseBuiltAt(r.LastWritten); ok && at != nil {
+		x.StatusWritten = *at
+	}
+	return x, err
 }
 
 func (s *Server) refreshRollup(ctx context.Context, f home.Family) (*home.Rollup, error) {
@@ -126,8 +133,8 @@ func (s *Server) listFamilyFindings(ctx context.Context, f home.Family) (map[str
 	return out, nil
 }
 
-func (s *Server) findRunning(ctx context.Context, f home.Family) (map[string]bool, error) {
-	out := map[string]bool{}
+func (s *Server) findRunning(ctx context.Context, f home.Family) (running map[string]bool, since map[string]time.Time, err error) {
+	running, since = map[string]bool{}, map[string]time.Time{}
 	for _, id := range []string{home.ActionReviews, home.ActionPhotos, home.ActionQuestions} {
 		pid := home.ProgramID(id, f.ID)
 		v, err := s.deps.Programs.GetLatestProgram(ctx, pid)
@@ -135,12 +142,12 @@ func (s *Server) findRunning(ctx context.Context, f home.Family) (map[string]boo
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
-		out[pid] = len(problems) == 0 && program.IsScheduled(b.Spec)
+		running[pid], since[pid] = len(problems) == 0 && program.IsScheduled(b.Spec), v.CreatedAt
 	}
-	return out, nil
+	return running, since, nil
 }
 
 func (s *Server) readNeedStates(ctx context.Context, f home.Family) (map[string]string, error) {
@@ -207,7 +214,7 @@ func convertIssues(issues []home.Issue) []gen.QualityIssue {
 	for i := range issues {
 		is := &issues[i]
 		out = append(out, gen.QualityIssue{Id: is.ID, Label: is.Label, Dataset: is.Dataset, Column: optional(is.Column), Count: is.Count,
-			Unit: is.Unit, Share: is.Share, FixBy: is.FixBy, ActionId: optional(is.ActionID)})
+			Unit: is.Unit, Share: is.Share, FixBy: is.FixBy, ActionId: optional(is.ActionID), Severity: optional(is.Severity)})
 	}
 	return out
 }
@@ -226,6 +233,9 @@ func convertAction(a home.Action) gen.SuggestedAction {
 		ProgramId: optional(a.ProgramID), NeedId: optional(a.NeedID), Link: optional(a.Link)}
 	if a.Holdout > 0 {
 		out.Holdout = &a.Holdout
+	}
+	if !a.Since.IsZero() {
+		out.Since = &a.Since
 	}
 	return out
 }

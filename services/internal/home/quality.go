@@ -17,10 +17,16 @@ const (
 	MaxIssues    = 5
 
 	MinRequestShare = 0.001
+
+	SeverityHigh   = "high"
+	SeverityMedium = "medium"
+	SeverityLow    = "low"
 )
 
 var (
-	customerFilled = regexp.MustCompile(`review|comment|score|photo|answer|rating`)
+	customerFilled = regexp.MustCompile(`review|comment|score|answer|rating`)
+	freeText       = regexp.MustCompile(`comment|title|message|description|note|text`)
+	severityRank   = map[string]int{SeverityHigh: 0, SeverityMedium: 1, SeverityLow: 2}
 	ceapChecks     = map[string]string{"unique_key": "Repeated keys", "relation": "Values that contradict each other", "anomaly": "Unusual records"}
 	rolePrefixes   = map[string]string{RoleOrders: "order_", RoleProducts: "product_", RoleCustomers: "customer_", RoleReviews: "review_"}
 )
@@ -33,6 +39,7 @@ type Issue struct {
 	Share                      float64
 	FixBy                      string
 	ActionID                   string
+	Severity                   string
 }
 
 func unitOf(role string) string {
@@ -63,8 +70,34 @@ func FindIssues(f Family, r *Rollup, findings map[string][]check.Finding) []Issu
 	if r != nil && r.Status != "" && r.Rows > 0 {
 		out = append(out, rollupIssues(*r)...)
 	}
-	slices.SortStableFunc(out, func(a, b Issue) int { return cmp.Compare(b.Count, a.Count) })
+	rankIssues(out)
 	return out
+}
+
+func rankIssues(out []Issue) {
+	slices.SortStableFunc(out, func(a, b Issue) int {
+		return cmp.Or(cmp.Compare(severityRank[a.Severity], severityRank[b.Severity]), cmp.Compare(b.Count, a.Count))
+	})
+}
+
+func (f Family) roleOf(dataset, column string) string {
+	for _, t := range f.Tags {
+		if t.Dataset == dataset && t.Column == column {
+			return t.Role
+		}
+	}
+	return ""
+}
+
+func rateSeverity(f Family, m Member, column string) string {
+	name := plain(column)
+	switch role := f.roleOf(m.Dataset, column); {
+	case role == "text" || freeText.MatchString(name):
+		return SeverityLow
+	case slices.Contains(m.Key, column), contactName.MatchString(name), role == "key", role == "time", strings.HasSuffix(name, "id"):
+		return SeverityHigh
+	}
+	return SeverityMedium
 }
 
 func findEmpty(f Family, m Member) []Issue {
@@ -75,7 +108,7 @@ func findEmpty(f Family, m Member) []Issue {
 			continue
 		}
 		issue := Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + labelColumn(m.Role, c.Name), Dataset: m.Dataset, Column: c.Name,
-			Count: c.NullCount, Unit: unitOf(m.Role), Share: float64(c.NullCount) / float64(m.Rows), FixBy: FixSource}
+			Count: c.NullCount, Unit: unitOf(m.Role), Share: float64(c.NullCount) / float64(m.Rows), FixBy: FixSource, Severity: rateSeverity(f, m, c.Name)}
 		switch {
 		case customerFilled.MatchString(plain(c.Name)):
 			issue.FixBy = FixCustomers
@@ -96,7 +129,7 @@ func convertFindings(m Member, findings []check.Finding) []Issue {
 			continue
 		}
 		out = append(out, Issue{ID: "check:" + m.Dataset + ":" + fd.CheckID, Label: label, Dataset: m.Dataset, Column: fd.Column,
-			Count: fd.Failing, Unit: unitOf(m.Role), Share: fd.Share, FixBy: FixCEAP, ActionID: ActionStatus})
+			Count: fd.Failing, Unit: unitOf(m.Role), Share: fd.Share, FixBy: FixCEAP, ActionID: ActionStatus, Severity: SeverityMedium})
 	}
 	return out
 }
@@ -105,11 +138,11 @@ func rollupIssues(r Rollup) []Issue {
 	var out []Issue
 	if n := r.Filters["no_review"]; n > 0 {
 		out = append(out, Issue{ID: "rollup:no_review", Label: "No review", Dataset: r.Table, Count: n, Unit: RoleProducts,
-			Share: float64(n) / float64(r.Rows), FixBy: FixCustomers, ActionID: ActionReviews})
+			Share: float64(n) / float64(r.Rows), FixBy: FixCustomers, ActionID: ActionReviews, Severity: SeverityMedium})
 	}
 	if n := r.Filters["few_photos"]; n > 0 {
 		out = append(out, Issue{ID: "rollup:few_photos", Label: "1 photo or none", Dataset: r.Table, Count: n, Unit: RoleProducts,
-			Share: float64(n) / float64(r.Rows), FixBy: FixCustomers, ActionID: ActionPhotos})
+			Share: float64(n) / float64(r.Rows), FixBy: FixSource, Severity: SeverityMedium})
 	}
 	return out
 }

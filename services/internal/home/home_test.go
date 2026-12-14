@@ -29,7 +29,7 @@ func olistFacts() Facts {
 		Questions: []business.Fact{{Kind: "target", Finding: "162 product id values have no review.", Support: 135, SQL: "WITH target"}, {Finding: "Second."}, {Finding: "Third."}}}
 }
 
-func TestFindIssuesRanksByRowsAndNamesWhoFixes(t *testing.T) {
+func TestFindIssuesRanksBySeverityThenRowsAndNamesWhoFixes(t *testing.T) {
 	x := olistFacts()
 	byID := map[string]Issue{}
 	for _, is := range x.Issues {
@@ -39,7 +39,10 @@ func TestFindIssuesRanksByRowsAndNamesWhoFixes(t *testing.T) {
 	if delivery.Count != 2965 || delivery.FixBy != FixSource || delivery.Unit != "orders" || delivery.ActionID != "request-olist_orders_full" || delivery.Label != "No delivered customer date" {
 		t.Fatalf("delivery %+v", delivery)
 	}
-	if photos := byID["rollup:few_photos"]; photos.Count != 16489 || photos.FixBy != FixCustomers {
+	if delivery.Severity != SeverityHigh {
+		t.Fatalf("a missing key date is high: %+v", delivery)
+	}
+	if photos := byID["rollup:few_photos"]; photos.Count != 16489 || photos.FixBy != FixSource || photos.Severity != SeverityMedium {
 		t.Fatalf("photos %+v", photos)
 	}
 	if dup := byID["check:olist_order_reviews:unique_key"]; dup.FixBy != FixCEAP || dup.Count != 814 {
@@ -49,8 +52,30 @@ func TestFindIssuesRanksByRowsAndNamesWhoFixes(t *testing.T) {
 		t.Fatal("no review issue")
 	}
 	for i := 1; i < len(x.Issues); i++ {
-		if x.Issues[i].Count > x.Issues[i-1].Count {
-			t.Fatal("issues not ranked")
+		a, b := x.Issues[i-1], x.Issues[i]
+		if severityRank[b.Severity] < severityRank[a.Severity] || (a.Severity == b.Severity && b.Count > a.Count) {
+			t.Fatalf("issues not ranked: %+v before %+v", a, b)
+		}
+	}
+}
+
+func TestRateSeverityReadsTheColumnRole(t *testing.T) {
+	x := olistFacts()
+	reviews, _ := x.Family.Member(RoleReviews)
+	products, _ := x.Family.Member(RoleProducts)
+	cases := []struct {
+		m    Member
+		col  string
+		want string
+	}{
+		{reviews, "review_comment_title", SeverityLow},
+		{products, "product_category_name", SeverityMedium},
+		{products, "product_id", SeverityHigh},
+		{reviews, "buyer_email", SeverityHigh},
+	}
+	for _, c := range cases {
+		if got := rateSeverity(x.Family, c.m, c.col); got != c.want {
+			t.Fatalf("%s: %s want %s", c.col, got, c.want)
 		}
 	}
 }
@@ -88,8 +113,14 @@ func assertRanked(t *testing.T, all []Action) {
 	}
 	ranked := slices.DeleteFunc(slices.Clone(all), func(a Action) bool { return a.By == ByCEAP })
 	for i := range all {
-		if all[i].Rank != i+1 || (i > 0 && i < len(ranked) && ranked[i].Count > ranked[i-1].Count) {
+		if all[i].Rank != i+1 {
 			t.Fatalf("rank %d %+v", i, all[i])
+		}
+	}
+	for i := 1; i < len(ranked); i++ {
+		a, b := ranked[i-1], ranked[i]
+		if tierOf(b) < tierOf(a) || (tierOf(a) == tierOf(b) && b.Count > a.Count) {
+			t.Fatalf("%s before %s", a.ID, b.ID)
 		}
 	}
 	if _, ok := FindAction(all, "nope"); ok {
@@ -136,7 +167,13 @@ func TestBuildHomeShowsOneScreen(t *testing.T) {
 	if len(h.Headline) != 4 || h.Headline[0].Value != 99441 || h.Headline[1].Note != "162 with no review" || h.Headline[2].Value != 96096 || h.Headline[3].Unit != "share" {
 		t.Fatalf("headline %+v", h.Headline)
 	}
-	if len(h.Notes) != 2 || len(h.Issues) != MaxIssues || len(h.Actions) != TopActions || len(h.Contains) != 5 {
+	if len(h.Notes) != 1 || h.Notes[0] != "Only 3.1% of people bought more than once, so most sales come from first-time buyers." {
+		t.Fatalf("notes %q", h.Notes)
+	}
+	if h.Headline[2].Note != "99,441 customer ids; one person can have several" {
+		t.Fatalf("people note %q", h.Headline[2].Note)
+	}
+	if len(h.Issues) != MaxIssues || len(h.Actions) != TopActions || len(h.Contains) != 5 {
 		t.Fatalf("home %+v", h)
 	}
 	if h.Contains[1].Label != "Order lines (product id, price)" || h.Contains[2].Label != "Products (category name, photos qty)" {
@@ -148,6 +185,27 @@ func TestBuildHomeShowsOneScreen(t *testing.T) {
 	one := BuildHome(Facts{Family: BuildFamily(paysimGroup(), nil)})
 	if one.Sentence != "A dataset: 1,000 rows, in 1 table." || len(one.Headline) != 2 || one.Completeness != 1 {
 		t.Fatalf("paysim %+v", one)
+	}
+}
+
+func TestNotesTurnARelationIntoAJudgement(t *testing.T) {
+	x := olistFacts()
+	x.Questions = append(x.Questions,
+		business.Fact{Kind: "contradiction", Finding: "In 15,902 of 110,196 rows; the other way round it is 76,955 rows."},
+		business.Fact{Kind: "relation", Columns: []string{"review_score", "order_purchase_timestamp", "order_delivered_customer_date"},
+			Chart: []business.Bar{{Label: "1", Value: 21.3}, {Label: "3", Value: 14}, {Label: "5", Value: 10.7}}})
+	notes := buildNotes(x)
+	want := "Orders with review score 1 took 21.3 days from purchase timestamp to delivered customer date, against 10.7 days at score 5. A shorter wait is likely to lift the score."
+	if len(notes) != 2 || notes[0] != want {
+		t.Fatalf("notes %q", notes)
+	}
+	for _, n := range notes {
+		if strings.Contains(n, "other way round") {
+			t.Fatalf("a contradiction sentence leaked: %q", n)
+		}
+	}
+	if len(buildNotes(Facts{Family: x.Family})) != 0 {
+		t.Fatal("no facts, no notes")
 	}
 }
 

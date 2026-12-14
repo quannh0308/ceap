@@ -40,9 +40,9 @@ func (s *Server) SetDatasetStatusColumns(ctx context.Context, req gen.SetDataset
 	return gen.SetDatasetStatusColumns200JSONResponse(out), err
 }
 
-func (s *Server) turnStatusOn(ctx context.Context, f home.Family, a home.Action) (home.Action, error) {
-	if a.State != home.StateRunning {
-		if err := s.writeStatusSetting(ctx, f, true); err != nil {
+func (s *Server) turnStatusOn(ctx context.Context, x home.Facts, a home.Action) (home.Action, error) {
+	if !x.StatusOn {
+		if err := s.writeStatusSetting(ctx, x.Family, true); err != nil {
 			return home.Action{}, err
 		}
 	}

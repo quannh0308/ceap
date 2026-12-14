@@ -3,9 +3,12 @@ package api
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -21,12 +24,62 @@ func (s *Server) ListDatasets(ctx context.Context, _ gen.ListDatasetsRequestObje
 	if err != nil {
 		return nil, fmt.Errorf("list datasets: %w", err)
 	}
+	places, err := s.placeTables(ctx, datasets)
+	if err != nil {
+		return nil, fmt.Errorf("list datasets: %w", err)
+	}
 	items := make([]gen.DatasetSummary, 0, len(datasets))
 	for i := range datasets {
 		d := &datasets[i]
-		items = append(items, gen.DatasetSummary{Id: d.ID, Version: d.Version, Status: gen.DatasetStatus(d.Status), RowCount: d.RowCount, UpdatedAt: d.UpdatedAt.UTC()})
+		item := gen.DatasetSummary{Id: d.ID, Version: d.Version, Status: gen.DatasetStatus(d.Status), RowCount: d.RowCount, UpdatedAt: d.UpdatedAt.UTC()}
+		if p, ok := places[d.ID]; ok {
+			item.Family = &gen.FamilyRef{Id: p.Main, Name: p.Name}
+		}
+		items = append(items, item)
 	}
 	return gen.ListDatasets200JSONResponse{Items: items}, nil
+}
+
+func (s *Server) placeTables(ctx context.Context, datasets []dataset.Dataset) (map[string]home.Placement, error) {
+	programs, err := s.deps.Catalog.ListPrograms(ctx)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{}
+	for i := range datasets {
+		known[datasets[i].ID] = true
+	}
+	linked := map[string][]string{}
+	for i := range datasets {
+		id := datasets[i].ID
+		ids, err := s.findLinked(ctx, id, programs)
+		if err != nil {
+			return nil, err
+		}
+		linked[id] = slices.DeleteFunc(ids, func(o string) bool { return o == id || !known[o] })
+	}
+	return home.PlaceTables(linked), nil
+}
+
+func (s *Server) findLinked(ctx context.Context, id string, programs []program.Version) ([]string, error) {
+	ids := business.GroupJoins(id, programs)
+	confirmed, err := s.readConfirmed(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	stored, _, err := s.readStored(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range stored.Result.Reads {
+		confirmed = append(confirmed, r.Dataset)
+	}
+	for _, c := range confirmed {
+		if !slices.Contains(ids, c) {
+			ids = append(ids, c)
+		}
+	}
+	return ids, nil
 }
 
 func (s *Server) ListPrograms(ctx context.Context, _ gen.ListProgramsRequestObject) (gen.ListProgramsResponseObject, error) {

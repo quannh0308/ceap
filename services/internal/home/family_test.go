@@ -88,3 +88,19 @@ func TestCommonPrefix(t *testing.T) {
 		t.Fatal("prefix")
 	}
 }
+
+func TestPlaceTablesPutsEachTableInItsLargestFamily(t *testing.T) {
+	got := PlaceTables(map[string][]string{
+		"olist_orders_full": {"olist_customers", "olist_order_reviews", "olist_order_items", "olist_products"},
+		"olist_products":    {"olist_order_items"},
+		"paysim":            nil,
+	})
+	for _, id := range []string{"olist_orders_full", "olist_customers", "olist_order_items", "olist_products"} {
+		if got[id] != (Placement{Main: "olist_orders_full", Name: "Olist"}) {
+			t.Fatalf("%s placed %+v", id, got[id])
+		}
+	}
+	if _, ok := got["paysim"]; ok {
+		t.Fatal("a table with no links has no family")
+	}
+}

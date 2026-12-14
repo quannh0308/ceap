@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/business"
 )
@@ -15,6 +16,7 @@ const (
 	ActionPhotos    = "campaign-photos"
 	ActionQuestions = "campaign-questions"
 	ActionStatus    = "status-columns"
+	ActionContact   = "request-contact"
 	SegmentPrefix   = "segment-"
 
 	KindCampaign    = "campaign"
@@ -31,7 +33,7 @@ const (
 	StateDone      = "done"
 	StateBlocked   = "blocked"
 
-	NoContact   = "no contact column; replay mode can still run it"
+	NoContact   = "No email or phone column yet. A test run without sending still works."
 	MinHoldout  = 0.1
 	CooldownDay = 30
 )
@@ -47,8 +49,9 @@ type Action struct {
 	State, Blocked, Cadence, Ask       string
 	Holdout                            float64
 	ProgramID, NeedID, Link            string
-	Dataset, Column, Segment           string
+	Dataset, Column, Segment, What     string
 	Columns                            []string
+	Since                              time.Time
 }
 
 // Facts are what the action rules read; nil parts mean CEAP has not measured them yet.
@@ -59,8 +62,11 @@ type Facts struct {
 	Issues    []Issue
 	Questions []business.Fact
 	Running   map[string]bool
+	Since     map[string]time.Time
 	Needs     map[string]string
 	StatusOn  bool
+
+	StatusWritten time.Time
 }
 
 func ProgramID(actionID, datasetID string) string {
@@ -82,6 +88,7 @@ func HasContact(f Family) bool {
 
 func SuggestActions(x Facts) []Action {
 	out := campaignActions(x)
+	out = append(out, contactActions(x, out)...)
 	out = append(out, segmentActions(x)...)
 	out = append(out, requestActions(x)...)
 	out = append(out, Action{ID: ActionStatus, Kind: KindStatus, By: ByCEAP, Title: "Write status columns on every record",
@@ -97,6 +104,18 @@ func SuggestActions(x Facts) []Action {
 	return out
 }
 
+func tierOf(a Action) int {
+	switch {
+	case a.ID == ActionContact:
+		return 0
+	case a.State == StateBlocked:
+		return 3
+	case a.State == StateSuggested:
+		return 1
+	}
+	return 2
+}
+
 func rankActions(all []Action) []Action {
 	var status []Action
 	out := slices.DeleteFunc(slices.Clone(all), func(a Action) bool {
@@ -105,29 +124,53 @@ func rankActions(all []Action) []Action {
 		}
 		return a.By == ByCEAP
 	})
-	slices.SortStableFunc(out, func(a, b Action) int { return cmp.Compare(b.Count, a.Count) })
-	at := 0
-	for _, by := range []string{ByCustomers, BySource} {
-		if i := slices.IndexFunc(out, func(a Action) bool { return a.By == by }); i >= at {
-			at = i + 1
+	slices.SortStableFunc(out, func(a, b Action) int { return cmp.Or(cmp.Compare(tierOf(a), tierOf(b)), cmp.Compare(b.Count, a.Count)) })
+	for i := range status {
+		out = slices.Insert(out, placeStatus(out, tierOf(status[i])), status[i])
+	}
+	return out
+}
+
+func placeStatus(out []Action, tier int) int {
+	at, lower := len(out), 0
+	for i := range out {
+		switch t := tierOf(out[i]); {
+		case t < tier:
+			lower = i + 1
+		case t > tier && at == len(out):
+			at = i
 		}
 	}
-	return slices.Insert(out, at, status...)
+	after := lower
+	for _, by := range []string{ByCustomers, BySource} {
+		if i := slices.IndexFunc(out[:at], func(a Action) bool { return a.By == by }); i+1 > after {
+			after = i + 1
+		}
+	}
+	return min(after, at)
 }
 
 func PickTop(all []Action) []Action {
 	picked := map[int]bool{}
-	campaign := slices.IndexFunc(all, func(a Action) bool { return a.Kind == KindCampaign })
-	if campaign < 0 {
-		campaign = slices.IndexFunc(all, func(a Action) bool { return a.By == ByCustomers })
+	runnable := func(by string, kind string) int {
+		return slices.IndexFunc(all, func(a Action) bool {
+			return a.State != StateBlocked && (by == "" || a.By == by) && (kind == "" || a.Kind == kind)
+		})
 	}
-	for _, i := range []int{campaign, slices.IndexFunc(all, func(a Action) bool { return a.By == BySource }),
-		slices.IndexFunc(all, func(a Action) bool { return a.By == ByCEAP })} {
-		picked[i] = i >= 0
+	customers := runnable(ByCustomers, KindCampaign)
+	if customers < 0 {
+		customers = runnable(ByCustomers, "")
+	}
+	for _, i := range []int{customers, runnable(BySource, ""), runnable(ByCEAP, "")} {
+		picked[i] = true
 	}
 	delete(picked, -1)
-	for i := 0; i < len(all) && len(picked) < TopActions; i++ {
-		picked[i] = true
+	for _, blocked := range []bool{false, true} {
+		for i := 0; i < len(all) && len(picked) < TopActions; i++ {
+			if (all[i].State == StateBlocked) == blocked {
+				picked[i] = true
+			}
+		}
 	}
 	out := make([]Action, 0, TopActions)
 	for _, i := range slices.Sorted(maps.Keys(picked)) {
@@ -201,6 +244,27 @@ func reviewCampaign(x Facts) (Action, bool) {
 	return a, a.Count > 0
 }
 
+func contactActions(x Facts, campaigns []Action) []Action {
+	reach := int64(0)
+	for i := range campaigns {
+		if campaigns[i].Blocked == NoContact {
+			reach = max(reach, campaigns[i].Count)
+		}
+	}
+	if reach == 0 {
+		return nil
+	}
+	if x.Customers != nil && x.Customers.People > 0 {
+		reach = x.Customers.People
+	}
+	ds := cmp.Or(x.Family.Shop.People, x.Family.ID)
+	return []Action{{ID: ActionContact, Kind: KindDataRequest, By: BySource, Title: "Add a contact column so CEAP can ask customers",
+		Why: fmt.Sprintf("No table has an email or phone column, so CEAP cannot send campaigns to the %s people who bought. "+
+			"Ask the source owner to add one. Until then a test run without sending still works.", formatCount(reach)),
+		Count: reach, Unit: "people", Dataset: ds, Column: "contact", Columns: []string{"contact"}, NeedID: "measured:contact",
+		What: "an email or phone column for each customer", Link: "/data/" + ds + "/details/columns"}}
+}
+
 func segmentActions(x Facts) []Action {
 	if x.Customers == nil {
 		return nil
@@ -214,7 +278,7 @@ func segmentActions(x Facts) []Action {
 			Cadence: "weekly", Holdout: MinHoldout, Unit: "people", Dataset: x.Family.ID,
 			Link: "/programs/new?template=" + segmentTemplates[s.Name] + "&dataset=" + x.Family.ID}
 		a.Count, a.Segment, a.Evidence = s.People, s.Name, x.Customers.SQL
-		a.Why = fmt.Sprintf("%s people are %s by recency, frequency and spend.", formatCount(s.People), words(s.Name))
+		a.Why = fmt.Sprintf("%s people are %s: they bought before but not lately.", formatCount(s.People), words(s.Name))
 		out = append(out, a)
 	}
 	return out
@@ -270,13 +334,13 @@ func resolveState(x Facts, a *Action) {
 	a.State = StateSuggested
 	switch {
 	case a.Kind == KindCampaign && x.Running[a.ProgramID]:
-		a.State = StateRunning
+		a.State, a.Since = StateRunning, x.Since[a.ProgramID]
 	case a.Kind == KindCampaign && a.Blocked != "":
 		a.State = StateBlocked
 	case a.Kind == KindDataRequest:
 		a.State = requestState(x.Needs, a)
-	case a.Kind == KindStatus && x.StatusOn:
-		a.State = StateRunning
+	case a.Kind == KindStatus && (x.StatusOn || !x.StatusWritten.IsZero()):
+		a.State, a.Since = StateRunning, x.StatusWritten
 	}
 }
 

@@ -54,7 +54,7 @@ func (s *Server) StartDatasetAction(ctx context.Context, req gen.StartDatasetAct
 	case home.KindDataRequest:
 		a, err = s.startDataRequest(ctx, a)
 	case home.KindStatus:
-		a, err = s.turnStatusOn(ctx, x.Family, a)
+		a, err = s.turnStatusOn(ctx, x, a)
 	}
 	if err != nil {
 		return nil, err
@@ -117,8 +117,11 @@ func (s *Server) startDataRequest(ctx context.Context, a home.Action) (home.Acti
 	}
 	n, found := findNeed(needs, a.NeedID)
 	if !found {
-		n = need.Need{ID: a.NeedID, Source: need.SourceMeasured, What: fmt.Sprintf("%s empty on %s %s", strings.Join(a.Columns, ", "), need.FormatCount(a.Count), a.Unit),
-			Why: a.Why, Rows: a.Count, Status: need.StatusOpen}
+		what := a.What
+		if what == "" {
+			what = fmt.Sprintf("%s empty on %s %s", strings.Join(a.Columns, ", "), need.FormatCount(a.Count), a.Unit)
+		}
+		n = need.Need{ID: a.NeedID, Source: need.SourceMeasured, What: what, Why: a.Why, Rows: a.Count, Status: need.StatusOpen}
 		if err := s.deps.Needs.PutNeed(ctx, a.Dataset, n); err != nil {
 			return home.Action{}, err
 		}

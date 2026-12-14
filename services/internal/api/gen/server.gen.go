@@ -2030,6 +2030,8 @@ type DatasetStatus string
 
 // DatasetSummary defines model for DatasetSummary.
 type DatasetSummary struct {
+	// Family The family a table belongs to - its main dataset and the name every page shows
+	Family    *FamilyRef    `json:"family,omitempty"`
 	Id        string        `json:"id"`
 	RowCount  int64         `json:"rowCount"`
 	Status    DatasetStatus `json:"status"`
@@ -2129,6 +2131,14 @@ type ExecutorConfigRequest struct {
 	Fix   *FixConfigRequest   `json:"fix,omitempty"`
 	Hold  *HoldConfigRequest  `json:"hold,omitempty"`
 	Route *RouteConfigRequest `json:"route,omitempty"`
+}
+
+// FamilyRef The family a table belongs to - its main dataset and the name every page shows
+type FamilyRef struct {
+	Id string `json:"id"`
+
+	// Name Example: Olist
+	Name string `json:"name"`
 }
 
 // FeatureDrift defines model for FeatureDrift.
@@ -2671,8 +2681,11 @@ type QualityIssue struct {
 	Id    string `json:"id"`
 
 	// Label Example: No delivery date
-	Label string  `json:"label"`
-	Share float64 `json:"share"`
+	Label string `json:"label"`
+
+	// Severity How much the gap matters - key dates, contacts and ids are high, optional free text is low
+	Severity *string `json:"severity,omitempty"`
+	Share    float64 `json:"share"`
 
 	// Unit Example: orders
 	Unit string `json:"unit"`
@@ -3093,7 +3106,10 @@ type SuggestedAction struct {
 	NeedId    *string `json:"needId,omitempty"`
 	ProgramId *string `json:"programId,omitempty"`
 	Rank      int     `json:"rank"`
-	State     string  `json:"state"`
+
+	// Since For a running action, when it started or last wrote its output
+	Since *time.Time `json:"since,omitempty"`
+	State string     `json:"state"`
 
 	// Title Example: Daily review campaign
 	Title string `json:"title"`

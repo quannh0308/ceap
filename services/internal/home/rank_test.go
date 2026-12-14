@@ -39,10 +39,10 @@ func TestRequestsMergePerTableAndDropTinyGaps(t *testing.T) {
 	x.Rollup.EmptyRecords = map[string]int64{"olist_products": 611}
 	all := SuggestActions(x)
 	req, ok := FindAction(all, "request-olist_products")
-	if !ok || req.Count != 611 || req.Title != "Ask the source owner to fill 3 product columns" || len(req.Columns) != 3 {
+	if !ok || req.Count != 611 || req.Title != "Ask the source owner to fill 4 product columns" || len(req.Columns) != 4 {
 		t.Fatalf("products request %+v", req)
 	}
-	if req.Why != "611 products (1.9%) miss category name, name len or description len." {
+	if req.Why != "611 products (1.9%) miss category name, photos qty, name len or description len." {
 		t.Fatalf("why %q", req.Why)
 	}
 	if slices.Contains(req.Columns, "product_weight_g") {
@@ -50,7 +50,7 @@ func TestRequestsMergePerTableAndDropTinyGaps(t *testing.T) {
 	}
 	n := 0
 	for _, a := range all {
-		if a.Kind == KindDataRequest {
+		if a.Kind == KindDataRequest && a.ID != ActionContact {
 			n++
 		}
 	}
@@ -63,16 +63,63 @@ func TestRequestsMergePerTableAndDropTinyGaps(t *testing.T) {
 	}
 }
 
-func TestStatusColumnsFollowTheTopCampaignAndRequest(t *testing.T) {
+func TestStatusColumnsFollowTheTopRunnableCustomerAndSourceActions(t *testing.T) {
 	all := SuggestActions(olistWithProductGaps())
 	at := slices.IndexFunc(all, func(a Action) bool { return a.ID == ActionStatus })
-	firstCustomers := slices.IndexFunc(all, func(a Action) bool { return a.By == ByCustomers })
+	firstCustomers := slices.IndexFunc(all, func(a Action) bool { return a.By == ByCustomers && a.State != StateBlocked })
 	firstSource := slices.IndexFunc(all, func(a Action) bool { return a.By == BySource })
 	if at != max(firstCustomers, firstSource)+1 {
 		t.Fatalf("status at %d, customers %d, source %d: %+v", at, firstCustomers, firstSource, all)
 	}
-	if all[0].ID != ActionQuestions {
+}
+
+func TestBlockedCampaignsGoLastAndTheContactFixLeads(t *testing.T) {
+	all := SuggestActions(olistWithProductGaps())
+	if all[0].ID != ActionContact || all[0].Kind != KindDataRequest || all[0].By != BySource || all[0].Title != "Add a contact column so CEAP can ask customers" {
 		t.Fatalf("first %+v", all[0])
+	}
+	if all[0].Count != 96096 || all[0].Unit != "people" || all[0].Dataset != "olist_customers" || all[0].NeedID != "measured:contact" {
+		t.Fatalf("contact fix %+v", all[0])
+	}
+	seenBlocked := false
+	for _, a := range all {
+		if a.State == StateBlocked {
+			seenBlocked = true
+			continue
+		}
+		if seenBlocked {
+			t.Fatalf("%s can run but sits under a blocked action: %+v", a.ID, all)
+		}
+	}
+	if !seenBlocked {
+		t.Fatal("olist campaigns are blocked without a contact column")
+	}
+	top := PickTop(all)
+	if top[0].ID != ActionContact || slices.ContainsFunc(top, func(a Action) bool { return a.State == StateBlocked }) {
+		t.Fatalf("top %+v", top)
+	}
+}
+
+func TestNoContactFixWhenCampaignsCanRun(t *testing.T) {
+	x := olistFacts()
+	x.Family.Members[0].Columns = append(x.Family.Members[0].Columns, col("email", "string", 10, 99441, 0))
+	if _, ok := FindAction(SuggestActions(x), ActionContact); ok {
+		t.Fatal("a family with a contact column needs no contact fix")
+	}
+}
+
+func TestStatusColumnsShowWhenTheyWereLastWritten(t *testing.T) {
+	x := olistFacts()
+	at := time.Date(2026, 12, 14, 23, 11, 4, 0, time.UTC)
+	x.StatusWritten = at
+	st, _ := FindAction(SuggestActions(x), ActionStatus)
+	if st.State != StateRunning || !st.Since.Equal(at) {
+		t.Fatalf("written status columns are on: %+v", st)
+	}
+	x.Since = map[string]time.Time{"campaign-photos-olist-orders-full": at}
+	x.Running = map[string]bool{"campaign-photos-olist-orders-full": true}
+	if p, _ := FindAction(SuggestActions(x), ActionPhotos); !p.Since.Equal(at) || p.State != StateRunning {
+		t.Fatalf("running campaign %+v", p)
 	}
 }
 
@@ -82,7 +129,7 @@ func TestPickTopHoldsOneActionPerAudience(t *testing.T) {
 		t.Fatalf("top %+v", top)
 	}
 	got := []string{top[0].By, top[1].By, top[2].By}
-	if !slices.Contains(got, ByCustomers) || !slices.Contains(got, BySource) || !slices.Contains(got, ByCEAP) || top[0].Kind != KindCampaign {
+	if !slices.Contains(got, ByCustomers) || !slices.Contains(got, BySource) || !slices.Contains(got, ByCEAP) || top[0].ID != ActionContact {
 		t.Fatalf("audiences %v", got)
 	}
 	only := PickTop([]Action{{ID: "a", By: ByCustomers, Kind: KindProgram}, {ID: "b", By: ByCustomers, Kind: KindProgram}})
@@ -114,9 +161,9 @@ func TestPickTopNeverRepeatsAnAction(t *testing.T) {
 	})
 }
 
-func TestBlockedCampaignSaysReplayCanRunIt(t *testing.T) {
+func TestBlockedCampaignSaysATestRunStillWorks(t *testing.T) {
 	reviews, _ := FindAction(SuggestActions(olistFacts()), ActionReviews)
-	if reviews.State != StateBlocked || reviews.Blocked != "no contact column; replay mode can still run it" {
+	if reviews.State != StateBlocked || reviews.Blocked != "No email or phone column yet. A test run without sending still works." {
 		t.Fatalf("reviews %+v", reviews)
 	}
 }
@@ -129,7 +176,7 @@ func TestHeadlineUsesTheProductsProfileWhileTheRollupBuilds(t *testing.T) {
 		t.Fatalf("headline %+v", h)
 	}
 	x.Rollup = olistRollup()
-	if h := buildHeadline(x); h[1].Note != "162 with no review" || h[2].Note != "2,997 bought more than once" {
+	if h := buildHeadline(x); h[1].Note != "162 with no review" || h[2].Note != "99,441 customer ids; one person can have several" {
 		t.Fatalf("headline %+v", h)
 	}
 }
@@ -169,7 +216,7 @@ func TestRequestStateReadsEveryColumn(t *testing.T) {
 func TestPlanRollupCountsEmptyRecordsOfEachRequest(t *testing.T) {
 	x := olistWithProductGaps()
 	p, _ := PlanRollup(x.Family)
-	if len(p.Empty) != 2 || p.Empty[0].Dataset != "olist_orders_full" || len(p.Empty[1].Columns) != 3 || p.Empty[1].Version != 2 {
+	if len(p.Empty) != 2 || p.Empty[0].Dataset != "olist_orders_full" || len(p.Empty[1].Columns) != 4 || p.Empty[1].Version != 2 {
 		t.Fatalf("empty %+v", p.Empty)
 	}
 	ctx, now := context.Background(), time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)

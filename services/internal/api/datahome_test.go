@@ -206,7 +206,7 @@ func TestGetDataHomeBuildsTheSummaryAndStartsTheRollup(t *testing.T) {
 	h.storeRollup(t)
 	_, body = serve(t, h.deps, http.MethodGet, "/datasets/shop_orders/home", "")
 	first := body["actions"].([]any)[0].(map[string]any)
-	if first["id"] != "campaign-questions" || len(h.jobs.jobs) != 1 {
+	if first["id"] != home.ActionContact || first["title"] != "Add a contact column so CEAP can ask customers" || len(h.jobs.jobs) != 1 {
 		t.Fatalf("first action %v jobs %v", first, h.jobs.jobs)
 	}
 	if code, _ := serve(t, h.deps, http.MethodGet, "/datasets/missing_set/home", ""); code != http.StatusNotFound {
@@ -301,6 +301,14 @@ func TestListDatasetActionsRanksWithState(t *testing.T) {
 	}
 	if byID["request-shop_orders"]["by"] != "source" || byID["request-shop_orders"]["count"] != 31.0 || byID["status-columns"]["state"] != "suggested" {
 		t.Fatalf("actions %v", byID)
+	}
+	written, _ := json.Marshal(home.StatusResult{Table: "status_shop_orders", Rows: 1000, LastWritten: "2026-12-14T23:11:04Z"})
+	h.blobs.items["STATUS#shop_orders/RESULT"] = written
+	_, body = serve(t, h.deps, http.MethodGet, "/datasets/shop_orders/actions", "")
+	for _, a := range body["actions"].([]any) {
+		if m := a.(map[string]any); m["id"] == home.ActionStatus && (m["state"] != "running" || m["since"] != "2026-12-14T23:11:04Z") {
+			t.Fatalf("written status columns are on: %v", m)
+		}
 	}
 }
 
