@@ -57,7 +57,7 @@ Not for:
 - Install it in your own AWS account: [install guide](docs/07-install-on-aws.md).
 - Read [why CEAP](docs/11-why-ceap.md) for what it does for a bank, a shop or a marketplace.
 
-> **Status:** milestones 1-27, 30 and 31 are built, tested and running on a
+> **Status:** milestones 1-27 and 30-32 are built, tested and running on a
 > dev stage in AWS; milestone 26's landing-file cleanup and milestone 25's
 > drift view and cost estimate are left. Milestone 30 lists the data a
 > table lacks, why it matters and what it unlocks, and sends a request to
@@ -72,6 +72,10 @@ Not for:
 > more tables, the gap SQL reads them as `{{dataset:<name>}}`, each run
 > records the version of every table it read, and data health counts rows
 > with no match in each joined table.
+> Milestone 32 loads five real Olist tables (about 100,000 orders); a
+> combined review request over orders, customers and reviews found the
+> 646 delivered orders with no review that Athena counts
+> ([real data](docs/12-real-data.md)).
 
 ## What problem does it solve?
 

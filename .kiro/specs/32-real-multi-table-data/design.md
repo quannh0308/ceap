@@ -70,3 +70,27 @@ keep its time.
   does not.
 - Dev: five datasets READY with confirmed schemas; key overlaps from
   Athena; the connectors disabled and the app uninstalled afterwards.
+
+## Combined program on dev
+
+On 2026-12-14 the program in `fixtures/olist` (orders joined to
+customers and reviews, delivered orders with no review, `too_recent`
+excluded) ran as a dry run (run 01M9T17M1QB7ACGFACGP9QE5WD):
+
+- 646 gaps, 646 eligible. The read-only Athena query with the same
+  rules and run day gives 646. Customers has two versions; the run reads
+  version 2 only, so rows are not counted twice.
+- `datasetsRead`: orders v1, customers v2, reviews v1.
+- Relation findings: "768 rows have no matching row in
+  olist_order_reviews (matched on order id)"; customers 0 of 99,441
+  missing, so no finding shows.
+
+The smoke test deletes its program; dev keeps only the datasets.
+
+## Story guard
+
+The written story for `olist_customers` named "AA" as the most common
+state. The guard checked numbers only. It now also requires every
+quoted value in the story to be a value in the facts (a column name or
+a top value, compared without case and with `_` as a space); otherwise
+CEAP drops the story and writes its own from the facts.

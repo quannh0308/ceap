@@ -70,10 +70,31 @@ Read-only Athena queries on the loaded tables, 2026-12-14:
 - Data health ran on every table: 4 findings on orders, 4 on reviews, 3
   on order lines, 9 on products, none on customers. Order lines have
   shipping limit dates up to 2020-04-09, 18 months after the last order.
-- The written story for customers says the most common state is "AA".
-  The language model wrote it; the most common state is SP (41,746
-  customers). The counts in the story come from the profile and are
-  right.
+- The written story for customers once said the most common state is
+  "AA"; it is SP (41,746 customers). The guard on the written story
+  checked numbers only. It now also checks every quoted value against
+  the facts and falls back to a story CEAP writes from the facts when
+  one is missing. The regenerated story names no state and no wrong
+  value.
 
-The next step is one combined program from milestone 31, for example a
-review request that reads orders, customers and reviews together.
+## One combined program on the real tables
+
+A review request over `olist_orders_full`, joined to `olist_customers`
+and `olist_order_reviews`, asks about delivered orders with no review.
+The spec and SQL are in [fixtures/olist](../fixtures/olist). A dry run
+on dev on 2026-12-14 (run `01M9T17M1QB7ACGFACGP9QE5WD`, run day
+2026-12-14):
+
+- 646 gaps, all 646 eligible. A read-only Athena query with the same
+  rules counted 646 delivered orders with a customer row and no review.
+  No delivered order falls inside the 7-day window, because the data
+  ends in 2018.
+- The run read orders version 1, customers version 2 and reviews
+  version 1.
+- Relation findings on the orders: "768 rows have no matching row in
+  olist_order_reviews (matched on order id)". Every order has its
+  customer (0 of 99,441 missing), so no customer finding shows.
+
+The smoke test `TestCombinedProgramOnOlistFindsDeliveredOrdersWithoutAReview`
+repeats this run when `CEAP_SMOKE_OLIST=1` and deletes its program
+afterwards.

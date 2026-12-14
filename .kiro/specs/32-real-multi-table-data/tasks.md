@@ -23,7 +23,9 @@
 - [x] 5. Source note `docs/12-real-data.md`, linked from the README
   - _Requirements: 3.3_
 
-- [ ] 6. One combined program from milestone 31 as a dry run on the Olist datasets (follow-up, after milestone 31)
+- [x] 6. One combined program from milestone 31 as a dry run on the Olist datasets
+  - [x] 6.1 Review request over orders, customers and reviews: 646 gaps, the count Athena gives (run 01M9T17M1QB7ACGFACGP9QE5WD); smoke test added
+  - [x] 6.2 The dataset story falls back when it quotes a value that is not in the facts
   - _Requirements: 4.1_
 
 - [x] 7. Dev left clean: connectors disabled, csv-url-connector uninstalled, no programs or schedules
