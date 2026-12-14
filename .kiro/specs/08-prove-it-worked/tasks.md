@@ -87,7 +87,7 @@ with the Gate A smoke scenario for catalog fill and review request.
 
 - [x] 12. Final checkpoint and Gate A
   - [x] 12.1 `make check` green with coverage at 80% or more
-  - [ ] 12.2 `make smoke STAGE=dev SCENARIO=readout` green for both programs (not run: no AWS account in this environment)
+  - [x] 12.2 `make smoke STAGE=dev SCENARIO=readout` green for both programs (passed on dev 2026-12-14 in 1,747 s: review-request treated 0/497, holdout 3/45; catalog-fill treated 12/49, holdout 0/8)
   - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 7.4, 7.5_
 
