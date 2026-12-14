@@ -122,6 +122,9 @@ func buildBatch(ctx context.Context, deps arbitrateDeps, run store.Run, spec pro
 		if err != nil {
 			return askBatch{}, err
 		}
+		if address == "" && cfg.Replay.Enabled {
+			address = "replay:" + a.Subject
+		}
 		if address == "" {
 			a.Status, a.Reason = store.StatusFailed, ask.ReasonNoContact
 			batch.noContact = append(batch.noContact, a)

@@ -228,3 +228,28 @@ func TestArbitrateUsesTheWebhookURLAsThePerson(t *testing.T) {
 		t.Fatalf("out %+v, err %v, used %v", out, err, budgets.used)
 	}
 }
+
+func TestArbitrateReplaysAnAskWithoutAContact(t *testing.T) {
+	cases := []struct {
+		name     string
+		contacts *store.Contacts
+	}{
+		{"no contacts dataset", nil},
+		{"subject missing from contacts", &store.Contacts{Dataset: "c", Key: "order_id", Address: "email"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			deps, budgets, putter, _ := stubArbitrateDeps(t)
+			cfg := store.ExecutorConfig{Replay: store.Replay{Enabled: true}, Channels: map[string]store.Channel{"email": {Enabled: true, Contacts: c.contacts}}}
+			deps.executors = stubExecutors{cfg: cfg}
+			deps.files = stubFiles{props: []chooser.Proposal{askProposal("g1", "o1"), askProposal("g9", "nobody")}}
+			out, err := arbitrateRun(context.Background(), deps, chooseInput{RunID: runID, Mode: "live"})
+			if err != nil || out.NoContact != 0 || out.Allowed != 2 || len(putter.put) != 0 {
+				t.Fatalf("out %+v, err %v, failed %v", out, err, putter.put)
+			}
+			if budgets.used["BUDGET#shared#person:key:replay:nobody"] != 1 {
+				t.Fatalf("used %v", budgets.used)
+			}
+		})
+	}
+}
