@@ -27,6 +27,7 @@ type ReviewRoles struct {
 	Key, Status, Done      string
 	Person, Owner, Item    string
 	At                     string
+	Model                  *Model
 }
 
 func pickColumn(t Table, keep func(c dataset.ColumnProfile) bool) string {
@@ -110,6 +111,7 @@ func FindReviewRoles(g Group) (ReviewRoles, bool) {
 		r, ok := orderRoles(t)
 		if ok && r.fill(g) {
 			r.resolvePeople(g)
+			r.Model = g.Model
 			return r, true
 		}
 	}
@@ -123,24 +125,37 @@ func (r ReviewRoles) peopleJoin() string {
 	return fmt.Sprintf(" JOIN %s u ON u.%s = o.%s", Pin(*r.People), quote(r.Person), quote(r.Person))
 }
 
+func (r ReviewRoles) scoreParts() (cte, join, order string) {
+	if r.Model == nil {
+		return "", "", ""
+	}
+	cte = fmt.Sprintf("sc AS (SELECT subject, max(score) score FROM %s WHERE model_version = %d GROUP BY 1), ", r.Model.scoresTable(), r.Model.Version)
+	return cte, fmt.Sprintf(" LEFT JOIN sc ON sc.subject = CAST(o.%s AS varchar)", quote(r.Key)), "own.score DESC NULLS LAST, "
+}
+
 func TargetSQL(r ReviewRoles) string {
 	k, item, pj := quote(r.Key), quote(r.Item), r.peopleJoin()
-	return fmt.Sprintf(`WITH o AS %s, l AS %s, r AS (SELECT DISTINCT %s FROM %s WHERE %s IS NOT NULL), `+
+	scCTE, scJoin, scOrder := r.scoreParts()
+	score := "CAST(NULL AS double)"
+	if r.Model != nil {
+		score = "max(sc.score)"
+	}
+	return fmt.Sprintf(`WITH o AS %s, l AS %s, r AS (SELECT DISTINCT %s FROM %s WHERE %s IS NOT NULL), %s`+
 		`sales AS (SELECT %s item, count(*) n FROM l GROUP BY 1), `+
 		`open AS (SELECT l.%s item FROM l LEFT JOIN r ON r.%s = l.%s GROUP BY 1 HAVING count(r.%s) = 0), `+
-		`own AS (SELECT l.%s item, %s person, max(%s) delivered FROM l JOIN open ON open.item = l.%s JOIN o ON o.%s = l.%s%s `+
+		`own AS (SELECT l.%s item, %s person, max(%s) delivered, %s score FROM l JOIN open ON open.item = l.%s JOIN o ON o.%s = l.%s%s%s `+
 		`LEFT JOIN r ON r.%s = o.%s WHERE o.%s = '%s' AND r.%s IS NULL GROUP BY 1, 2), `+
 		`past AS (SELECT %s person, count(*) reviews FROM o%s JOIN r ON r.%s = o.%s GROUP BY 1) `+
 		`SELECT own.item, CAST(own.person AS varchar), s.n, CAST(own.delivered AS varchar), coalesce(p.reviews, 0), `+
 		`(SELECT count(*) FROM open), (SELECT count(DISTINCT person) FROM own), (SELECT count(DISTINCT item) FROM own), `+
 		`(SELECT count(DISTINCT own.person) FROM own JOIN past ON past.person = own.person) `+
 		`FROM own JOIN sales s ON s.item = own.item LEFT JOIN past p ON p.person = own.person `+
-		`ORDER BY s.n DESC, own.delivered DESC, coalesce(p.reviews, 0) DESC, own.item LIMIT %d`,
-		Pin(r.Orders), Pin(r.Lines), k, Pin(r.Reviews), k,
+		`ORDER BY s.n DESC, %sown.delivered DESC, coalesce(p.reviews, 0) DESC, own.item LIMIT %d`,
+		Pin(r.Orders), Pin(r.Lines), k, Pin(r.Reviews), k, scCTE,
 		item, item, k, k, k,
-		item, r.Owner, ts("o."+quote(r.At)), item, k, k, pj,
+		item, r.Owner, ts("o."+quote(r.At)), score, item, k, k, pj, scJoin,
 		k, k, quote(r.Status), strings.ReplaceAll(r.Done, "'", "''"), k,
-		r.Owner, pj, k, k, TargetRows)
+		r.Owner, pj, k, k, scOrder, TargetRows)
 }
 
 func TargetProbes(g Group) []Probe {
@@ -169,11 +184,25 @@ func targetFacts(r ReviewRoles, sql string, rows [][]string) []Fact {
 	return []Fact{{
 		Kind: "target", Dataset: r.Orders.Dataset + " with " + r.Lines.Dataset + " and " + r.Reviews.Dataset, Columns: []string{r.Item, r.Person, r.Key},
 		Question: fmt.Sprintf("Who could review the %s %s values that have no review yet?", count(v[0]), item),
-		Finding: fmt.Sprintf("%s %s values have no review; %s people own %s of them in %s orders with no review, and %s of these people reviewed before. Ranked by sales, then the most recent %s, then past reviews.",
-			count(v[0]), item, count(v[1]), count(v[2]), done, count(v[3]), words(r.At)),
+		Finding: fmt.Sprintf("%s %s values have no review; %s people own %s of them in %s orders with no review, and %s of these people reviewed before. %s",
+			count(v[0]), item, count(v[1]), count(v[2]), done, count(v[3]), r.rankWords()),
 		Score: 2 + math.Log10(float64(v[1])), Support: v[1], SQL: sql, Chart: bars, Action: "program",
 		Next: Next{Kind: NextProgram, Label: "Ask these people for reviews, in this order", Template: "review-request", Spec: TargetSpec(r), Gaps: TargetGaps(r)},
 	}}
+}
+
+func (r ReviewRoles) rankWords() string {
+	if r.Model == nil {
+		return fmt.Sprintf("Ranked by sales, then the most recent %s, then past reviews; there is no trained response model yet, so the order is by rule.", words(r.At))
+	}
+	return fmt.Sprintf("Ranked by sales, then the %s v%d score, then the most recent %s, then past reviews.", r.Model.Name, r.Model.Version, words(r.At))
+}
+
+func (r ReviewRoles) rankBlock() string {
+	if r.Model == nil {
+		return ""
+	}
+	return fmt.Sprintf("rank:\n  model: %s\n  label: answered\n  serving: batch\n", r.Model.Name)
 }
 
 func TargetSpec(r ReviewRoles) string {
@@ -184,7 +213,7 @@ func TargetSpec(r ReviewRoles) string {
 	return fmt.Sprintf("program: %s-review-targeting\ndataset: %s\njoins:\n%sgaps: gaps.sql\nsubject: %s\n"+
 		"eligibility:\n  cooldown_days: 30\nactions:\n  - kind: ask\n    who: customer\n    channel: email\n"+
 		"choose: best_value_minus_cost\narbitration:\n  priority: 30\n  budget:\n    asks_per_person_per_day: 1\n"+
-		"holdout: 0.10\nsuccess: answered\n", strings.ReplaceAll(r.Orders.Dataset, "_", "-"), r.Orders.Dataset, joins, r.Key)
+		"holdout: 0.10\nsuccess: answered\n%s", strings.ReplaceAll(r.Orders.Dataset, "_", "-"), r.Orders.Dataset, joins, r.Key, r.rankBlock())
 }
 
 func TargetGaps(r ReviewRoles) string {

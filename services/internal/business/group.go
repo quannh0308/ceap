@@ -38,6 +38,7 @@ type Group struct {
 	Main   string
 	Tables []Table
 	Links  []Link
+	Model  *Model
 }
 
 type Versions interface {
@@ -49,6 +50,7 @@ type Sources struct {
 	Profiles dataset.ProfileReader
 	Programs []program.Version
 	Worder   QuestionWorder
+	Models   Champions
 }
 
 func GroupJoins(id string, programs []program.Version) []string {

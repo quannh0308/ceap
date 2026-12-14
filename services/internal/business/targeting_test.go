@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/model"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/readout"
 )
@@ -115,4 +116,58 @@ type emptyRunner struct{}
 
 func (emptyRunner) RunQuery(context.Context, string, []string) ([]readout.Row, error) {
 	return nil, nil
+}
+
+func TestTargetRanksByModelScoreWhenAChampionExists(t *testing.T) {
+	g := reviewGroup()
+	g.Model = &Model{Name: "response-propensity", Version: 7, Program: "review-request"}
+	r, _ := FindReviewRoles(g)
+	sql := TargetSQL(r)
+	for _, s := range []string{`"scores_review_request" WHERE model_version = 7`, "ORDER BY s.n DESC, own.score DESC NULLS LAST, own.delivered DESC"} {
+		if !strings.Contains(sql, s) {
+			t.Fatalf("%q missing in %s", s, sql)
+		}
+	}
+	f := targetFacts(r, sql, [][]string{{"p1", "u1", "7", "2018-08-01", "1", "5", "4", "3", "1"}})
+	if !strings.Contains(f[0].Finding, "response-propensity v7 score") {
+		t.Fatalf("finding = %s", f[0].Finding)
+	}
+	b, problems := program.ParseBundle([]byte(f[0].Next.Spec), []byte(f[0].Next.Gaps))
+	if len(problems) > 0 || b.Spec.Rank == nil || b.Spec.Rank.Model != "response-propensity" {
+		t.Fatalf("spec = %s problems = %v", f[0].Next.Spec, problems)
+	}
+}
+
+func TestTargetSaysRuleOrderWithoutAChampion(t *testing.T) {
+	r, _ := FindReviewRoles(reviewGroup())
+	f := targetFacts(r, "SQL", [][]string{{"p1", "u1", "7", "2018-08-01", "1", "5", "4", "3", "1"}})
+	if !strings.Contains(f[0].Finding, "no trained response model yet") || strings.Contains(f[0].Next.Spec, "rank:") {
+		t.Fatalf("fact = %+v", f[0])
+	}
+}
+
+type fakeChampions map[string]model.Version
+
+func (f fakeChampions) GetChampion(_ context.Context, name string) (model.Version, bool, error) {
+	v, ok := f[name]
+	return v, ok, nil
+}
+
+func TestFindModelPicksTheChampionOfAGroupProgram(t *testing.T) {
+	g := reviewGroup()
+	progs := []program.Version{
+		{ID: "catalog", DatasetID: "orders", SpecYAML: "program: catalog\n"},
+		{ID: "review-request", DatasetID: "orders", SpecYAML: "program: review-request\nrank:\n  model: response-propensity\n"},
+	}
+	champs := fakeChampions{"response-propensity": {Version: 7, Program: "review-request"}}
+	m, err := FindModel(t.Context(), champs, progs, g)
+	if err != nil || m == nil || m.Version != 7 || m.Name != "response-propensity" {
+		t.Fatalf("model = %+v %v", m, err)
+	}
+	if m, _ := FindModel(t.Context(), fakeChampions{}, progs, g); m != nil {
+		t.Fatalf("model without champion = %+v", m)
+	}
+	if m, _ := FindModel(t.Context(), nil, progs, g); m != nil {
+		t.Fatal("nil champions must give no model")
+	}
 }

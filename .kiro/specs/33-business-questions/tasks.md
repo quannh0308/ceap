@@ -30,7 +30,7 @@
 
 - [ ] 5. More facts and actions
   - [x] 5.1 RFM segments for person, time and amount (fifths of recency, frequency and spend per person: champions, loyal, new, at risk, dormant)
-  - [x] 5.2 Review targeting and the pattern floor (`targeting.go`: for a group with an order key, a status, a person, a scored review table and a line table with an item, the items with no review and the people who own them in done orders with no review, ranked by item sales, then delivery recency, then past reviews; its next step opens a prefilled review program with a 30-day cooldown. `floor.go`: common item and person values only when mining yields fewer than 3 facts)
+  - [x] 5.2 Review targeting and the pattern floor (`targeting.go`: for a group with an order key, a status, a person, a scored review table and a line table with an item, the items with no review and the people who own them in done orders with no review, ranked by item sales, then the champion response model's score when a program of the group has one (`model.go`; the prefilled spec then carries a `rank:` block), then delivery recency, then past reviews; without a champion the fact says the order is by rule; its next step opens a prefilled review program with a 30-day cooldown. `floor.go`: common item and person values only when mining yields fewer than 3 facts)
   - [x] 5.3 Actions open a prefilled program, check or data request (`next` on each question: contradictions propose a check rule, repeats and segments start `customer-value`, days by score starts `review-request`, repeated placeholder text opens the data request card)
   - _Requirements: 5.2_
 

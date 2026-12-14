@@ -55,7 +55,7 @@ func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored,
 	if err != nil {
 		return business.Stored{}, err
 	}
-	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Worder: s.deps.Worder}
+	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Worder: s.deps.Worder, Models: s.deps.Models.Registry}
 	st := s.deps.Questions
 	if st == nil {
 		st = discardQuestions{}
