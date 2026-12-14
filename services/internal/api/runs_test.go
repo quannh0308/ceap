@@ -127,7 +127,7 @@ func TestPostProgramPreviewStartsADryRun(t *testing.T) {
 	if diff := cmp.Diff(map[string]any{"runId": testRunID, "status": "running"}, body); diff != "" {
 		t.Fatalf("body (-want +got):\n%s", diff)
 	}
-	want := gap.RunInput{RunID: testRunID, ProgramID: "catalog-fill", ProgramVersion: 1, DatasetVersion: 1, DatasetRows: 4000, RunDay: "2026-12-09", Mode: "dry_run"}
+	want := gap.RunInput{RunID: testRunID, ProgramID: "catalog-fill", ProgramVersion: 1, DatasetVersion: 1, DatasetRows: 4000, RunDay: "2026-12-09", Mode: "dry_run", Joins: []store.DatasetRead{}}
 	if diff := cmp.Diff([]gap.RunInput{want}, starter.runs); diff != "" || len(events.types) != 1 {
 		t.Fatalf("started (-want +got):\n%s events %v", diff, events.types)
 	}

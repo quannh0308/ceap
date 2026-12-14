@@ -19,7 +19,7 @@ var (
 	identifierPattern  = regexp.MustCompile(IdentifierRule)
 	knownPlaceholders  = []string{DatasetPlaceholder, RunDayPlaceholder, OnlinePlaceholder}
 	statementKeywords  = []string{"SELECT", "WITH"}
-	placeholderPattern = regexp.MustCompile(`^\{\{([a-z_]+)\}\}`)
+	placeholderPattern = regexp.MustCompile(`^\{\{([a-z_]+(?::[a-z0-9_]+)?)\}\}`)
 )
 
 type sqlScan struct {
@@ -96,7 +96,7 @@ func isWordByte(c byte) bool {
 	return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
 }
 
-func checkGapsSQL(r *report, text string) {
+func checkGapsSQL(r *report, text string, joins map[string]string) {
 	scan := scanSQL(text)
 	if len(scan.words) == 0 || !slices.Contains(statementKeywords, scan.words[0]) {
 		r.addProblem(gapsPath, "must be one SELECT or WITH statement")
@@ -113,10 +113,11 @@ func checkGapsSQL(r *report, text string) {
 		r.addProblem(gapsPath, "must read the dataset through {{%s}}", DatasetPlaceholder)
 	}
 	for i, name := range scan.placeholders {
-		if !slices.Contains(knownPlaceholders, name) && slices.Index(scan.placeholders, name) == i {
-			r.addProblem(gapsPath, "has the unknown placeholder {{%s}}; use {{dataset}} or {{run_day}}", name)
+		if !isKnownPlaceholder(name, joins) && slices.Index(scan.placeholders, name) == i {
+			r.addProblem(gapsPath, "has the unknown placeholder {{%s}}; use {{dataset}}, {{run_day}} or {{dataset:<join>}} for a name in joins", name)
 		}
 	}
+	checkJoinsUsed(r, scan.placeholders, joins)
 }
 
 func checkExclude(r *report, names []string) {

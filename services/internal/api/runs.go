@@ -68,7 +68,7 @@ func (s *Server) GetRun(ctx context.Context, req gen.GetRunRequestObject) (gen.G
 	out := gen.Run{
 		RunId: r.RunID, ProgramId: r.ProgramID, ProgramVersion: r.ProgramVersion, DatasetVersion: r.DatasetVersion,
 		Mode: gen.RunMode(r.Mode), Status: gen.RunStatus(r.Status), RunDay: r.RunDay, StartedAt: r.StartedAt.UTC(),
-		Preview: convertPreview(r.Preview),
+		Preview: convertPreview(r.Preview), DatasetsRead: convertReads(r.Reads),
 	}
 	if !r.FinishedAt.IsZero() {
 		out.FinishedAt = new(r.FinishedAt.UTC())
@@ -197,4 +197,15 @@ func readApprovalVia(ctx context.Context) string {
 		return via
 	}
 	return ViaPerson
+}
+
+func convertReads(reads []store.DatasetRead) *[]gen.DatasetRead {
+	if len(reads) == 0 {
+		return nil
+	}
+	out := make([]gen.DatasetRead, 0, len(reads))
+	for _, r := range reads {
+		out = append(out, gen.DatasetRead{Name: r.Name, Dataset: r.DatasetID, Version: r.Version})
+	}
+	return &out
 }

@@ -59,7 +59,7 @@ func (s *Server) GetProgram(ctx context.Context, req gen.GetProgramRequestObject
 	}
 	return gen.GetProgram200JSONResponse{
 		Id: v.ID, Version: v.Version, Hash: v.Hash, SpecYaml: v.SpecYAML, GapsSql: v.GapsSQL,
-		DatasetId: v.DatasetID, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt.UTC(),
+		DatasetId: v.DatasetID, Joins: program.ReadJoins(v.SpecYAML), CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt.UTC(),
 	}, nil
 }
 

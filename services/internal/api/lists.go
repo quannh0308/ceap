@@ -41,7 +41,7 @@ func (s *Server) ListPrograms(ctx context.Context, _ gen.ListProgramsRequestObje
 		if err != nil {
 			return nil, fmt.Errorf("list programs: %w", err)
 		}
-		item := gen.ProgramSummary{Id: p.ID, Version: p.Version, Dataset: p.DatasetID}
+		item := gen.ProgramSummary{Id: p.ID, Version: p.Version, Dataset: p.DatasetID, Joins: program.ReadJoins(p.SpecYAML)}
 		if len(runs) > 0 {
 			item.LastRunStatus = &runs[0].Status
 		}

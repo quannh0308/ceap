@@ -525,6 +525,7 @@ const (
 	FindingKindNonNegative FindingKind = "non_negative"
 	FindingKindNotEmpty    FindingKind = "not_empty"
 	FindingKindPattern     FindingKind = "pattern"
+	FindingKindRelation    FindingKind = "relation"
 	FindingKindRule        FindingKind = "rule"
 	FindingKindUniqueKey   FindingKind = "unique_key"
 	FindingKindVolume      FindingKind = "volume"
@@ -545,6 +546,8 @@ func (e FindingKind) Valid() bool {
 		return true
 	case FindingKindPattern:
 		return true
+	case FindingKindRelation:
+		return true
 	case FindingKindRule:
 		return true
 	case FindingKindUniqueKey:
@@ -561,6 +564,7 @@ const (
 	FindingSourceBuiltIn  FindingSource = "built_in"
 	FindingSourceLearned  FindingSource = "learned"
 	FindingSourceProposed FindingSource = "proposed"
+	FindingSourceRelation FindingSource = "relation"
 )
 
 // Valid indicates whether the value is a known member of the FindingSource enum.
@@ -571,6 +575,8 @@ func (e FindingSource) Valid() bool {
 	case FindingSourceLearned:
 		return true
 	case FindingSourceProposed:
+		return true
+	case FindingSourceRelation:
 		return true
 	default:
 		return false
@@ -1726,6 +1732,13 @@ type DatasetProfile struct {
 	Version int             `json:"version"`
 }
 
+// DatasetRead defines model for DatasetRead.
+type DatasetRead struct {
+	Dataset string `json:"dataset"`
+	Name    string `json:"name"`
+	Version int    `json:"version"`
+}
+
 // DatasetRegistration defines model for DatasetRegistration.
 type DatasetRegistration struct {
 	FileName string        `json:"fileName"`
@@ -1863,7 +1876,10 @@ type Finding struct {
 	// Fillable For an empty-value finding, the share of a 5% masked sample of filled rows that other rows of the same key fill right, from 0 to 1
 	Fillable *float32    `json:"fillable"`
 	Fit      *FindingFit `json:"fit,omitempty"`
-	Kind     FindingKind `json:"kind"`
+
+	// Joined For a relation finding, the joined dataset that has no matching row
+	Joined *string     `json:"joined,omitempty"`
+	Kind   FindingKind `json:"kind"`
 
 	// Previous Failing rows in the previous version, null when there is none
 	Previous *int64 `json:"previous"`
@@ -2247,10 +2263,13 @@ type ProgramSubmission struct {
 
 // ProgramSummary defines model for ProgramSummary.
 type ProgramSummary struct {
-	Dataset       string  `json:"dataset"`
-	Id            string  `json:"id"`
-	LastRunStatus *string `json:"lastRunStatus,omitempty"`
-	Version       int     `json:"version"`
+	Dataset string `json:"dataset"`
+	Id      string `json:"id"`
+
+	// Joins The extra datasets the program combines, by join name
+	Joins         map[string]string `json:"joins,omitempty"`
+	LastRunStatus *string           `json:"lastRunStatus,omitempty"`
+	Version       int               `json:"version"`
 }
 
 // ProgramVersion defines model for ProgramVersion.
@@ -2261,8 +2280,11 @@ type ProgramVersion struct {
 	GapsSql   string    `json:"gapsSql"`
 	Hash      string    `json:"hash"`
 	Id        string    `json:"id"`
-	SpecYaml  string    `json:"specYaml"`
-	Version   int       `json:"version"`
+
+	// Joins The extra datasets the program combines, by join name
+	Joins    map[string]string `json:"joins,omitempty"`
+	SpecYaml string            `json:"specYaml"`
+	Version  int               `json:"version"`
 }
 
 // Proposal defines model for Proposal.
@@ -2492,6 +2514,9 @@ type Run struct {
 	// Counts Gaps found, gaps with kind none, and the Action items of a live run by status, plus the answers captured
 	Counts         *RunCounts `json:"counts,omitempty"`
 	DatasetVersion int        `json:"datasetVersion"`
+
+	// DatasetsRead Every dataset the run read and its version; the base dataset has the name dataset
+	DatasetsRead *[]DatasetRead `json:"datasetsRead,omitempty"`
 
 	// Enrich What grounded enrich did in the run; a dry run calls the app only for the masked check
 	Enrich     *EnrichSummary `json:"enrich,omitempty"`

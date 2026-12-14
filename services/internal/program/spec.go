@@ -20,21 +20,22 @@ const (
 )
 
 type Spec struct {
-	Program     string      `yaml:"program"`
-	Dataset     string      `yaml:"dataset"`
-	Gaps        string      `yaml:"gaps"`
-	Subject     string      `yaml:"subject"`
-	Eligibility Eligibility `yaml:"eligibility"`
-	Actions     []Action    `yaml:"actions"`
-	Choose      string      `yaml:"choose"`
-	Arbitration Arbitration `yaml:"arbitration"`
-	Holdout     float64     `yaml:"holdout"`
-	Success     string      `yaml:"success"`
-	Rank        *Rank       `yaml:"rank,omitempty"`
-	Schedule    string      `yaml:"schedule,omitempty"`
-	Approve     string      `yaml:"approve,omitempty"`
-	Receipts    *Receipts   `yaml:"receipts,omitempty"`
-	Outcome     *Outcome    `yaml:"outcome,omitempty"`
+	Program     string            `yaml:"program"`
+	Dataset     string            `yaml:"dataset"`
+	Joins       map[string]string `yaml:"joins,omitempty"`
+	Gaps        string            `yaml:"gaps"`
+	Subject     string            `yaml:"subject"`
+	Eligibility Eligibility       `yaml:"eligibility"`
+	Actions     []Action          `yaml:"actions"`
+	Choose      string            `yaml:"choose"`
+	Arbitration Arbitration       `yaml:"arbitration"`
+	Holdout     float64           `yaml:"holdout"`
+	Success     string            `yaml:"success"`
+	Rank        *Rank             `yaml:"rank,omitempty"`
+	Schedule    string            `yaml:"schedule,omitempty"`
+	Approve     string            `yaml:"approve,omitempty"`
+	Receipts    *Receipts         `yaml:"receipts,omitempty"`
+	Outcome     *Outcome          `yaml:"outcome,omitempty"`
 }
 
 type Outcome struct {

@@ -27,13 +27,14 @@ func (e *InProgressError) Error() string { return fmt.Sprintf("run %s: %s", e.Ru
 func (e *InProgressError) Unwrap() error { return ErrRunInProgress }
 
 type RunInput struct {
-	RunID          string `json:"runId"`
-	ProgramID      string `json:"programId"`
-	ProgramVersion int    `json:"programVersion"`
-	DatasetVersion int    `json:"datasetVersion"`
-	DatasetRows    int    `json:"datasetRows"`
-	RunDay         string `json:"runDay"`
-	Mode           string `json:"mode"`
+	RunID          string              `json:"runId"`
+	ProgramID      string              `json:"programId"`
+	ProgramVersion int                 `json:"programVersion"`
+	DatasetVersion int                 `json:"datasetVersion"`
+	DatasetRows    int                 `json:"datasetRows"`
+	RunDay         string              `json:"runDay"`
+	Mode           string              `json:"mode"`
+	Joins          []store.DatasetRead `json:"joins"`
 }
 
 type Starter interface {
@@ -92,11 +93,39 @@ func buildRun(ctx context.Context, deps Deps, req PreviewRequest, mode string) (
 	if err != nil {
 		return store.Run{}, err
 	}
+	reads, err := pickReads(ctx, deps.Datasets, v, ds.Version, day)
+	if err != nil {
+		return store.Run{}, err
+	}
 	return store.Run{
 		RunID: deps.NewID(), ProgramID: v.ID, Mode: mode, Status: store.StatusRunning, RunDay: day,
 		ProgramVersion: v.Version, DatasetVersion: ds.Version, DatasetRows: int(ds.RowCount),
-		StartedAt: deps.Now().UTC().Truncate(time.Second),
+		StartedAt: deps.Now().UTC().Truncate(time.Second), Reads: reads,
 	}, nil
+}
+
+func pickReads(ctx context.Context, versions DatasetVersions, v program.Version, version int, day string) ([]store.DatasetRead, error) {
+	reads := []store.DatasetRead{{Name: program.DatasetPlaceholder, DatasetID: v.DatasetID, Version: version}}
+	joins := program.ReadJoins(v.SpecYAML)
+	for _, name := range program.JoinNames(joins) {
+		id := joins[name]
+		d, err := pickDatasetVersion(ctx, versions, id, day)
+		if err != nil {
+			return nil, fmt.Errorf("join %s: %w", name, err)
+		}
+		reads = append(reads, store.DatasetRead{Name: name, DatasetID: id, Version: d.Version})
+	}
+	return reads, nil
+}
+
+func joinReads(reads []store.DatasetRead) []store.DatasetRead {
+	joins := []store.DatasetRead{}
+	for _, r := range reads {
+		if r.Name != program.DatasetPlaceholder {
+			joins = append(joins, r)
+		}
+	}
+	return joins
 }
 
 func claimRun(ctx context.Context, deps Deps, r store.Run) error {
@@ -144,7 +173,7 @@ func pickDatasetVersion(ctx context.Context, versions DatasetVersions, id, day s
 }
 
 func startWorkflow(ctx context.Context, deps Deps, r store.Run) error {
-	in := RunInput{RunID: r.RunID, ProgramID: r.ProgramID, ProgramVersion: r.ProgramVersion, DatasetVersion: r.DatasetVersion, DatasetRows: r.DatasetRows, RunDay: r.RunDay, Mode: r.Mode}
+	in := RunInput{RunID: r.RunID, ProgramID: r.ProgramID, ProgramVersion: r.ProgramVersion, DatasetVersion: r.DatasetVersion, DatasetRows: r.DatasetRows, RunDay: r.RunDay, Mode: r.Mode, Joins: joinReads(r.Reads)}
 	err := deps.Events.Publish(ctx, "RunStarted", in)
 	if err == nil {
 		err = deps.Starter.StartRun(ctx, in)

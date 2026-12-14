@@ -11,7 +11,7 @@ import (
 
 func checkSQL(text string) []Problem {
 	var r report
-	checkGapsSQL(&r, text)
+	checkGapsSQL(&r, text, nil)
 	return r.problems
 }
 
@@ -40,7 +40,7 @@ func TestCheckGapsSQL(t *testing.T) {
 		{"banned", "SELECT 1 FROM {{dataset}}; delete FROM t", gaps("must hold one statement, found 2", "must not use DELETE")},
 		{"banned word inside", "WITH x AS (SELECT 1) MERGE INTO t USING {{dataset}}", gaps("must not use MERGE")},
 		{"no placeholder", "SELECT * FROM ceap.ds_online_retail", gaps("must read the dataset through {{dataset}}")},
-		{"unknown placeholder", "SELECT {{subject}}, {{subject}} FROM {{dataset}}", gaps("has the unknown placeholder {{subject}}; use {{dataset}} or {{run_day}}")},
+		{"unknown placeholder", "SELECT {{subject}}, {{subject}} FROM {{dataset}}", gaps("has the unknown placeholder {{subject}}; use {{dataset}}, {{run_day}} or {{dataset:<join>}} for a name in joins")},
 		{"open literal", "SELECT 'x FROM {{dataset}}", gaps("must read the dataset through {{dataset}}")},
 		{"open comment", "SELECT 1 FROM {{dataset}} /* x", gaps()},
 	}

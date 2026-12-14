@@ -33,6 +33,13 @@ type Run struct {
 	ApprovedBy, ApprovedVia                                         string
 	StartedAt, FinishedAt, ApprovedAt                               time.Time
 	Preview                                                         *chooser.Preview
+	Reads                                                           []DatasetRead
+}
+
+type DatasetRead struct {
+	Name      string `json:"name" dynamodbav:"name"`
+	DatasetID string `json:"dataset" dynamodbav:"datasetId"`
+	Version   int    `json:"version" dynamodbav:"version"`
 }
 
 type RunStore interface {
@@ -70,6 +77,7 @@ type runItem struct {
 	ApprovedAt     string           `dynamodbav:"approvedAt,omitempty"`
 	ApprovedVia    string           `dynamodbav:"approvedVia,omitempty"`
 	Preview        *chooser.Preview `dynamodbav:"preview,omitempty"`
+	Reads          []DatasetRead    `dynamodbav:"reads,omitempty"`
 }
 
 type Runs struct {
@@ -89,7 +97,7 @@ func buildRunItem(r Run) runItem {
 		RunID: r.RunID, ProgramID: r.ProgramID, ProgramVersion: r.ProgramVersion, DatasetVersion: r.DatasetVersion,
 		DatasetRows: r.DatasetRows, Mode: r.Mode, Status: r.Status, RunDay: r.RunDay,
 		StartedAt: r.StartedAt.UTC().Format(time.RFC3339), Preview: r.Preview, ApprovedBy: r.ApprovedBy,
-		ApprovedVia: r.ApprovedVia,
+		ApprovedVia: r.ApprovedVia, Reads: r.Reads,
 	}
 	if !r.ApprovedAt.IsZero() {
 		item.ApprovedAt = r.ApprovedAt.UTC().Format(time.RFC3339)
@@ -180,7 +188,7 @@ func convertRunItem(raw map[string]types.AttributeValue) (Run, error) {
 		RunID: item.RunID, ProgramID: item.ProgramID, Mode: item.Mode, Status: item.Status, RunDay: item.RunDay,
 		ErrorCode: item.ErrorCode, ErrorMessage: item.ErrorMessage, ProgramVersion: item.ProgramVersion,
 		DatasetVersion: item.DatasetVersion, DatasetRows: item.DatasetRows, StartedAt: started, Preview: item.Preview,
-		ApprovedBy: item.ApprovedBy, ApprovedVia: item.ApprovedVia,
+		ApprovedBy: item.ApprovedBy, ApprovedVia: item.ApprovedVia, Reads: item.Reads,
 	}
 	if r.FinishedAt, err = parseOptionalTime(item.FinishedAt); err != nil {
 		return Run{}, fmt.Errorf("decode run %s finishedAt: %w", item.RunID, err)

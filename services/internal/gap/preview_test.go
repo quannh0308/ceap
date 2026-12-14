@@ -133,6 +133,7 @@ func TestStartPreviewUsesTheLatestVersionAndToday(t *testing.T) {
 	want := store.Run{
 		RunID: "01JF3Q8M6Y4K2T9W0B5N7C1D2E", ProgramID: "catalog-fill", Mode: "dry_run", Status: "running", RunDay: "2026-12-09",
 		ProgramVersion: 3, DatasetVersion: 1, DatasetRows: 1000, StartedAt: now,
+		Reads: []store.DatasetRead{{Name: "dataset", DatasetID: "online_retail", Version: 1}},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("run (-want +got):\n%s", diff)
@@ -235,7 +236,7 @@ func TestStepFunctionsStarterNamesTheExecutionAfterTheRun(t *testing.T) {
 	if err := json.Unmarshal([]byte(aws.ToString(fake.in.Input)), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got != in || aws.ToString(fake.in.Name) != "R1" || aws.ToString(fake.in.StateMachineArn) != "arn:run" {
+	if !cmp.Equal(got, in) || aws.ToString(fake.in.Name) != "R1" || aws.ToString(fake.in.StateMachineArn) != "arn:run" {
 		t.Fatalf("input %+v", fake.in)
 	}
 	fake.err = errBoom

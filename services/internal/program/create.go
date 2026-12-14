@@ -93,7 +93,11 @@ func validateSubmission(ctx context.Context, ds DatasetReader, sub Submission) (
 	if err != nil {
 		return Bundle{}, nil, err
 	}
-	if problems = sortProblems(slices.Concat(problems, appProblems, schemaProblems)); len(problems) > 0 {
+	joinProblems, err := checkJoinedDatasets(ctx, ds, b.Spec.Joins)
+	if err != nil {
+		return Bundle{}, nil, err
+	}
+	if problems = sortProblems(slices.Concat(problems, appProblems, schemaProblems, joinProblems)); len(problems) > 0 {
 		return Bundle{}, nil, &ProblemsError{Problems: problems}
 	}
 	return b, warnings, nil

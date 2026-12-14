@@ -1766,6 +1766,11 @@ components:
           type: integer
         dataset:
           type: string
+        joins:
+          type: object
+          description: The extra datasets the program combines, by join name
+          x-go-type-skip-optional-pointer: true
+          additionalProperties: { type: string }
         lastRunStatus:
           type: string
     RunList:
@@ -2232,14 +2237,14 @@ components:
         checkId: { type: string, example: "not_empty:description" }
         kind:
           type: string
-          enum: [not_empty, unique_key, non_negative, pattern, fresh, volume, anomaly, rule, expected]
+          enum: [not_empty, unique_key, non_negative, pattern, fresh, volume, anomaly, rule, expected, relation]
         column: { type: string }
         explain:
           type: string
           description: What the check found, in plain words
         source:
           type: string
-          enum: [built_in, proposed, learned]
+          enum: [built_in, proposed, learned, relation]
         failing:
           type: integer
           format: int64
@@ -2256,6 +2261,9 @@ components:
           type: [integer, "null"]
           format: int64
           description: Failing rows in the previous version, null when there is none
+        joined:
+          type: string
+          description: For a relation finding, the joined dataset that has no matching row
         sentence:
           type: string
           description: The finding as one plain sentence without the trend, for the data health card
@@ -2606,6 +2614,11 @@ components:
           type: string
         datasetId:
           type: string
+        joins:
+          type: object
+          description: The extra datasets the program combines, by join name
+          x-go-type-skip-optional-pointer: true
+          additionalProperties: { type: string }
         createdBy:
           type: string
         createdAt:
@@ -2913,6 +2926,13 @@ components:
           type: string
         status:
           type: string
+    DatasetRead:
+      type: object
+      required: [name, dataset, version]
+      properties:
+        name: { type: string }
+        dataset: { type: string }
+        version: { type: integer }
     Run:
       type: object
       required: [runId, programId, programVersion, datasetVersion, mode, status, runDay, startedAt, preview, error]
@@ -2925,6 +2945,11 @@ components:
           type: integer
         datasetVersion:
           type: integer
+        datasetsRead:
+          type: array
+          description: Every dataset the run read and its version; the base dataset has the name dataset
+          items:
+            $ref: "#/components/schemas/DatasetRead"
         mode:
           type: string
           enum: [dry_run, live]

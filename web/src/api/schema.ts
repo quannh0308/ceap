@@ -1087,6 +1087,10 @@ export interface components {
             id: string;
             version: number;
             dataset: string;
+            /** @description The extra datasets the program combines, by join name */
+            joins?: {
+                [key: string]: string;
+            };
             lastRunStatus?: string;
         };
         RunList: {
@@ -1349,12 +1353,12 @@ export interface components {
             /** @example not_empty:description */
             checkId: string;
             /** @enum {string} */
-            kind: "not_empty" | "unique_key" | "non_negative" | "pattern" | "fresh" | "volume" | "anomaly" | "rule" | "expected";
+            kind: "not_empty" | "unique_key" | "non_negative" | "pattern" | "fresh" | "volume" | "anomaly" | "rule" | "expected" | "relation";
             column: string;
             /** @description What the check found, in plain words */
             explain: string;
             /** @enum {string} */
-            source: "built_in" | "proposed" | "learned";
+            source: "built_in" | "proposed" | "learned" | "relation";
             /** Format: int64 */
             failing: number;
             /** @description Failing rows divided by all rows, from 0 to 1 */
@@ -1368,6 +1372,8 @@ export interface components {
              * @description Failing rows in the previous version, null when there is none
              */
             previous?: number | null;
+            /** @description For a relation finding, the joined dataset that has no matching row */
+            joined?: string;
             /** @description The finding as one plain sentence without the trend, for the data health card */
             sentence?: string;
             /** @description For an empty-value finding, the share of a 5% masked sample of filled rows that other rows of the same key fill right, from 0 to 1 */
@@ -1598,6 +1604,10 @@ export interface components {
             specYaml: string;
             gapsSql: string;
             datasetId: string;
+            /** @description The extra datasets the program combines, by join name */
+            joins?: {
+                [key: string]: string;
+            };
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
@@ -1762,11 +1772,18 @@ export interface components {
             runId: string;
             status: string;
         };
+        DatasetRead: {
+            name: string;
+            dataset: string;
+            version: number;
+        };
         Run: {
             runId: string;
             programId: string;
             programVersion: number;
             datasetVersion: number;
+            /** @description Every dataset the run read and its version; the base dataset has the name dataset */
+            datasetsRead?: components["schemas"]["DatasetRead"][];
             /** @enum {string} */
             mode: "dry_run" | "live";
             /** @enum {string} */
