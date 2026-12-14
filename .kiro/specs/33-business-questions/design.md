@@ -66,13 +66,23 @@ Learned ranking is milestone 34.
 
 ## API, MCP and GUI
 
-`GET /datasets/{id}/questions` loads the group, discovers links, mines
-and returns the questions with the versions read and the number of
-queries. MCP `list_questions` maps to it. The Overview card "Questions
-CEAP asked about this data" shows each question, finding, kind, action,
-an ECharts bar chart when the fact has one, and the SQL in a folded
-block. Results are not stored yet; each call runs the probes (about
-10-20 s on the Olist group).
+Mining runs once per new version, never inside a request. After the
+anomaly step, the ingest workflow invokes the API function
+asynchronously with `{"mineQuestions": "<id>"}`; it loads the group,
+discovers links, mines, and stores the result (questions with SQL,
+chart rows, scores, the versions read and the number of queries) as
+item `QUESTIONS#<id>` / `LATEST`. `GET /datasets/{id}/questions` reads
+that item and checks each read version against the current READY,
+confirmed version (DynamoDB only). When all match it answers
+`status: ready`. Otherwise (never mined, a new version was confirmed,
+or a joined table moved on) it starts the same asynchronous mining and
+answers `status: mining` with the previous questions, if any. The API
+function timeout is 90 s, so a mining run on the Olist group (10-20 s)
+fits; HTTP requests still end at the 29 s gateway limit. MCP
+`list_questions` maps to it. The Overview card "Questions CEAP asked
+about this data" shows each question, finding, kind, action, an
+ECharts bar chart when the fact has one, and the SQL in a folded block;
+while mining it polls every 10 s.
 
 ## Results on dev
 

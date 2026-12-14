@@ -493,6 +493,24 @@ func (e DatasetFormat) Valid() bool {
 	}
 }
 
+// Defines values for DatasetQuestionsStatus.
+const (
+	Mining DatasetQuestionsStatus = "mining"
+	Ready  DatasetQuestionsStatus = "ready"
+)
+
+// Valid indicates whether the value is a known member of the DatasetQuestionsStatus enum.
+func (e DatasetQuestionsStatus) Valid() bool {
+	switch e {
+	case Mining:
+		return true
+	case Ready:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatasetStatus.
 const (
 	FAILED        DatasetStatus = "FAILED"
@@ -1763,6 +1781,9 @@ type DatasetProfile struct {
 type DatasetQuestions struct {
 	Id string `json:"id"`
 
+	// MinedAt When the stored questions were mined
+	MinedAt *time.Time `json:"minedAt,omitempty"`
+
 	// Probes How many fact queries ran
 	Probes    int            `json:"probes"`
 	Questions []DataQuestion `json:"questions"`
@@ -1770,7 +1791,13 @@ type DatasetQuestions struct {
 		Dataset string `json:"dataset"`
 		Version int    `json:"version"`
 	} `json:"reads"`
+
+	// Status ready when the stored questions read the current version of every table; mining while CEAP mines them again
+	Status DatasetQuestionsStatus `json:"status"`
 }
+
+// DatasetQuestionsStatus ready when the stored questions read the current version of every table; mining while CEAP mines them again
+type DatasetQuestionsStatus string
 
 // DatasetRead defines model for DatasetRead.
 type DatasetRead struct {
@@ -3027,7 +3054,7 @@ type ServerInterface interface {
 	// GetDatasetProfile Read the column profile of the latest ready version
 	// (GET /datasets/{id}/profile)
 	GetDatasetProfile(w http.ResponseWriter, r *http.Request, id DatasetId)
-	// ListDatasetQuestions Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+	// ListDatasetQuestions Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
 	// (GET /datasets/{id}/questions)
 	ListDatasetQuestions(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// PatchDatasetSchema Confirm or correct the schema of the latest ready version
@@ -8794,7 +8821,7 @@ type StrictServerInterface interface {
 	// GetDatasetProfile Read the column profile of the latest ready version
 	// (GET /datasets/{id}/profile)
 	GetDatasetProfile(ctx context.Context, request GetDatasetProfileRequestObject) (GetDatasetProfileResponseObject, error)
-	// ListDatasetQuestions Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+	// ListDatasetQuestions Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
 	// (GET /datasets/{id}/questions)
 	ListDatasetQuestions(ctx context.Context, request ListDatasetQuestionsRequestObject) (ListDatasetQuestionsResponseObject, error)
 	// PatchDatasetSchema Confirm or correct the schema of the latest ready version

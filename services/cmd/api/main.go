@@ -34,6 +34,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/app/install"
 	"github.com/quannh0308/ceap/services/internal/bus"
+	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -177,7 +178,7 @@ func main() {
 		ActionDetails: actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
 		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine)},
 		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient), ReceiptFiles: result.S3Files{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
-		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg),
+		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg), Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Miner: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction},
 		CheckStore: store.NewChecks(db, cfg.TableName), Needs: store.NewNeeds(db, cfg.TableName), Sender: buildNeedSender(awsCfg, cfg, db), Agent: store.NewAgentStore(db, cfg.TableName, cfg.Stage, store.DefaultAgentBudgetUSD),
 		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Schedules: buildProgramSchedules(awsCfg, cfg),
 	}

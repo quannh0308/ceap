@@ -226,7 +226,7 @@ var Tools = []Tool{
 	{
 		Name:        "list_questions",
 		Operation:   "ListDatasetQuestions",
-		Description: "Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data",
+		Description: "Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table",
 		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
 		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
 			var in struct {

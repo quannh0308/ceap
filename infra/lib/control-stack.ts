@@ -35,6 +35,7 @@ import { OpsAgent } from './ops-agent';
 import { StageConfig } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
 
+export const API_TIMEOUT_SECONDS = 90;
 export const RUN_INDEX = 'gsi1';
 
 export const ROUTES: [string, apigw.HttpMethod][] = [
@@ -187,7 +188,7 @@ export class ControlStack extends Stack {
     new FixResources(this, 'Fix', { config, executor: this.executor });
     if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config, this.run.stateMachine.stateMachineArn);
     this.proposer = this.createProposerFunction(props);
-    this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, removalPolicy });
+    this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, apiFunctionArn: apiFunctionArn(props.config), removalPolicy });
     this.createDashboard(config, handler);
     this.slo = new SloAlarms(this, 'Slo', { config, key: props.key, api: this.api, queues: [this.work.queue], deadLetters: [this.work.deadLetters] });
     handler.addToRolePolicy(buildAlarmReadStatement(config));
@@ -264,7 +265,7 @@ export class ControlStack extends Stack {
       handler: 'bootstrap',
       code: props.apiCode,
       memorySize: 256,
-      timeout: Duration.seconds(29),
+      timeout: Duration.seconds(API_TIMEOUT_SECONDS),
       role,
       logGroup,
       environment: this.buildApiEnvironment(props),
@@ -273,6 +274,7 @@ export class ControlStack extends Stack {
 
   private wireApiEvents(props: ControlStackProps, handler: lambda.Function): void {
     this.programSchedules.buildApiStatements(props.config).forEach((st) => handler.addToRolePolicy(st));
+    handler.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [apiFunctionArn(props.config)] }));
     addReceiptsRule(this, props.config, props.artifacts, handler);
   }
 

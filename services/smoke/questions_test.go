@@ -7,6 +7,9 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
+
+	gen "github.com/quannh0308/ceap/services/internal/client/gen"
 )
 
 func TestQuestionsAreMinedFromEachDataset(t *testing.T) {
@@ -18,10 +21,7 @@ func TestQuestionsAreMinedFromEachDataset(t *testing.T) {
 	c := newTokenClient(ctx, t)
 	seen := map[string]string{}
 	for _, id := range ids {
-		res, err := c.ListDatasetQuestionsWithResponse(ctx, id)
-		if err != nil || res.JSON200 == nil {
-			t.Fatalf("questions of %s: %v %s", id, err, res.Body)
-		}
+		res := readReadyQuestions(ctx, t, c, id)
 		if len(res.JSON200.Questions) == 0 {
 			t.Fatalf("%s: no questions", id)
 		}
@@ -37,4 +37,21 @@ func TestQuestionsAreMinedFromEachDataset(t *testing.T) {
 		}
 		seen[top] = id
 	}
+}
+
+func readReadyQuestions(ctx context.Context, t *testing.T, c *gen.ClientWithResponses, id string) *gen.ListDatasetQuestionsResponse {
+	t.Helper()
+	for range 18 {
+		res, err := c.ListDatasetQuestionsWithResponse(ctx, id)
+		if err != nil || res.JSON200 == nil {
+			t.Fatalf("questions of %s: %v %s", id, err, res.Body)
+		}
+		if res.JSON200.Status == gen.Ready {
+			t.Logf("%s served from the store, mined at %v", id, res.JSON200.MinedAt)
+			return res
+		}
+		time.Sleep(10 * time.Second)
+	}
+	t.Fatalf("%s: still mining after 3 minutes", id)
+	return nil
 }

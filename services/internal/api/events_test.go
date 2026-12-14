@@ -6,9 +6,16 @@ import (
 	"testing"
 
 	"github.com/aws/aws-lambda-go/events"
+
+	"github.com/quannh0308/ceap/services/internal/business"
 )
 
-type fakeScheduledRuns struct{ started, files []string }
+type fakeScheduledRuns struct{ started, files, mined []string }
+
+func (f *fakeScheduledRuns) MineQuestions(_ context.Context, id string) (business.Stored, error) {
+	f.mined = append(f.mined, id)
+	return business.Stored{}, nil
+}
 
 func (f *fakeScheduledRuns) CaptureReceiptsFile(_ context.Context, key string) error {
 	f.files = append(f.files, key)
@@ -39,6 +46,9 @@ func TestRouteEventsStartsAScheduledRunOrServesHTTP(t *testing.T) {
 	}
 	if _, err := route(context.Background(), json.RawMessage(`{"receiptsFile":"handoff/w/r.receipts.jsonl"}`)); err != nil || len(runs.files) != 1 {
 		t.Fatalf("files %v err %v", runs.files, err)
+	}
+	if _, err := route(context.Background(), json.RawMessage(`{"mineQuestions":"olist"}`)); err != nil || len(runs.mined) != 1 {
+		t.Fatalf("mined %v err %v", runs.mined, err)
 	}
 	if _, err := route(context.Background(), json.RawMessage(`[1]`)); err == nil {
 		t.Fatal("want an error for an unknown event")

@@ -33,12 +33,25 @@ export function nameKind(kind: string): string {
   return KIND_NAMES[kind] ?? kind;
 }
 
+const MINING_POLL_MS = 10_000;
+
+function MiningNote({ mining, minedAt }: { mining: boolean; minedAt?: string }) {
+  if (!mining) return minedAt ? <p className="muted">Mined {new Date(minedAt).toLocaleString()}.</p> : null;
+  return (
+    <p role="status">
+      CEAP is mining this data again because a table has a new version. This takes up to a minute; the page updates by
+      itself.{minedAt ? ' Until then you see the questions from the previous version.' : ''}
+    </p>
+  );
+}
+
 function useQuestions(id: string) {
   const api = useApi();
   return useQuery({
     queryKey: ['questions', id],
     queryFn: async () => readData(await api.GET('/datasets/{id}/questions', { params: { path: { id } } })),
     staleTime: 5 * 60 * 1000,
+    refetchInterval: (query) => (query.state.data?.status === 'mining' ? MINING_POLL_MS : false),
   });
 }
 
@@ -82,7 +95,8 @@ export function DatasetQuestions({ id }: { id: string }) {
         with delivery time, and rows far from the rest. It read {tables} and ran {data.probes} queries. Every number comes from
         those queries.
       </p>
-      {data.questions.length === 0 ? <p>No fact stood out strongly enough to ask about.</p> : (
+      <MiningNote mining={data.status === 'mining'} minedAt={data.minedAt} />
+      {data.questions.length === 0 && data.status === 'mining' ? null : data.questions.length === 0 ? <p>No fact stood out strongly enough to ask about.</p> : (
         <ol className="questions">{data.questions.map((q) => <QuestionItem key={q.question} q={q} />)}</ol>
       )}
     </Card>

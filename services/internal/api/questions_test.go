@@ -4,10 +4,15 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/service/lambda"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/business"
+	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/readout"
 )
 
 func TestConvertQuestionsKeepsChartsAndReads(t *testing.T) {
@@ -25,5 +30,99 @@ func TestListDatasetQuestionsRejectsBadIds(t *testing.T) {
 	var field *dataset.FieldError
 	if !errors.As(err, &field) && !errors.Is(err, dataset.ErrInvalid) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+type memQuestions struct {
+	items map[string]business.Stored
+}
+
+func (m *memQuestions) ReadQuestions(_ context.Context, id string) (business.Stored, bool, error) {
+	s, ok := m.items[id]
+	return s, ok, nil
+}
+
+func (m *memQuestions) WriteQuestions(_ context.Context, s business.Stored) error {
+	m.items[s.Dataset] = s
+	return nil
+}
+
+type recordingMiner struct{ ids []string }
+
+func (r *recordingMiner) MineLater(_ context.Context, id string) error {
+	r.ids = append(r.ids, id)
+	return nil
+}
+
+type emptyProfiles struct{}
+
+func (emptyProfiles) ReadProfile(context.Context, string, int) ([]dataset.ColumnProfile, error) {
+	return nil, nil
+}
+
+type noRows struct{}
+
+func (noRows) RunQuery(context.Context, string, []string) ([]readout.Row, error) { return nil, nil }
+
+func readyOrders(v int) listedVersions {
+	return listedVersions{{ID: "orders", Version: v, Status: dataset.StatusReady, Schema: dataset.Schema{Status: dataset.SchemaConfirmed, EntityKey: []string{"order_id"}}}}
+}
+
+func TestListDatasetQuestionsServesStoredOrStartsMining(t *testing.T) {
+	stored := business.Stored{Dataset: "orders", MinedAt: time.Unix(9, 0).UTC(), Result: business.Result{Reads: []business.Read{{Dataset: "orders", Version: 2}},
+		Questions: []business.Fact{{Kind: "repeat"}}}}
+	cases := []struct {
+		name    string
+		version int
+		items   map[string]business.Stored
+		status  gen.DatasetQuestionsStatus
+		mined   int
+	}{
+		{"current", 2, map[string]business.Stored{"orders": stored}, gen.Ready, 0},
+		{"stale", 3, map[string]business.Stored{"orders": stored}, gen.Mining, 1},
+		{"never mined", 2, map[string]business.Stored{}, gen.Mining, 1},
+	}
+	for _, c := range cases {
+		miner := &recordingMiner{}
+		s := NewServer(config.Config{}, Deps{DatasetVersions: readyOrders(c.version), Questions: &memQuestions{items: c.items}, Miner: miner})
+		out, err := s.ListDatasetQuestions(context.Background(), gen.ListDatasetQuestionsRequestObject{Id: "orders"})
+		body, _ := out.(gen.ListDatasetQuestions200JSONResponse)
+		if err != nil || body.Status != c.status || len(miner.ids) != c.mined {
+			t.Errorf("%s: status %v mined %v err %v", c.name, body.Status, miner.ids, err)
+		}
+	}
+	s := NewServer(config.Config{}, Deps{DatasetVersions: listedVersions{}, Questions: &memQuestions{items: map[string]business.Stored{}}})
+	if _, err := s.ListDatasetQuestions(context.Background(), gen.ListDatasetQuestionsRequestObject{Id: "orders"}); !errors.Is(err, business.ErrNoReadyVersion) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMineQuestionsStoresTheResult(t *testing.T) {
+	qs := &memQuestions{items: map[string]business.Stored{}}
+	deps := Deps{DatasetVersions: readyOrders(4), Profiles: emptyProfiles{}, Readouts: ReadoutDeps{Queries: noRows{}}, Questions: qs}
+	if _, err := NewServer(config.Config{}, deps).MineQuestions(context.Background(), "orders"); err != nil || qs.items["orders"].Result.Reads[0].Version != 4 {
+		t.Fatalf("stored %+v err %v", qs.items, err)
+	}
+	deps.Questions = nil
+	out, err := NewServer(config.Config{}, deps).ListDatasetQuestions(context.Background(), gen.ListDatasetQuestionsRequestObject{Id: "orders"})
+	if body, _ := out.(gen.ListDatasetQuestions200JSONResponse); err != nil || body.Status != gen.Ready || body.MinedAt == nil {
+		t.Fatalf("live out %+v err %v", out, err)
+	}
+}
+
+type recordingInvoker struct{ in *lambda.InvokeInput }
+
+func (r *recordingInvoker) Invoke(_ context.Context, in *lambda.InvokeInput, _ ...func(*lambda.Options)) (*lambda.InvokeOutput, error) {
+	r.in = in
+	return &lambda.InvokeOutput{}, nil
+}
+
+func TestLambdaMinerInvokesTheAPIAsynchronously(t *testing.T) {
+	inv := &recordingInvoker{}
+	if err := (LambdaMiner{Client: inv, Function: "f"}).MineLater(context.Background(), "olist"); err != nil {
+		t.Fatal(err)
+	}
+	if string(inv.in.Payload) != `{"mineQuestions":"olist"}` || inv.in.InvocationType != "Event" {
+		t.Fatalf("in %+v", inv.in)
 	}
 }

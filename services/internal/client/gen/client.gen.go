@@ -490,6 +490,24 @@ func (e DatasetFormat) Valid() bool {
 	}
 }
 
+// Defines values for DatasetQuestionsStatus.
+const (
+	Mining DatasetQuestionsStatus = "mining"
+	Ready  DatasetQuestionsStatus = "ready"
+)
+
+// Valid indicates whether the value is a known member of the DatasetQuestionsStatus enum.
+func (e DatasetQuestionsStatus) Valid() bool {
+	switch e {
+	case Mining:
+		return true
+	case Ready:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatasetStatus.
 const (
 	FAILED        DatasetStatus = "FAILED"
@@ -1760,6 +1778,9 @@ type DatasetProfile struct {
 type DatasetQuestions struct {
 	Id string `json:"id"`
 
+	// MinedAt When the stored questions were mined
+	MinedAt *time.Time `json:"minedAt,omitempty"`
+
 	// Probes How many fact queries ran
 	Probes    int            `json:"probes"`
 	Questions []DataQuestion `json:"questions"`
@@ -1767,7 +1788,13 @@ type DatasetQuestions struct {
 		Dataset string `json:"dataset"`
 		Version int    `json:"version"`
 	} `json:"reads"`
+
+	// Status ready when the stored questions read the current version of every table; mining while CEAP mines them again
+	Status DatasetQuestionsStatus `json:"status"`
 }
+
+// DatasetQuestionsStatus ready when the stored questions read the current version of every table; mining while CEAP mines them again
+type DatasetQuestionsStatus string
 
 // DatasetRead defines model for DatasetRead.
 type DatasetRead struct {
@@ -3220,7 +3247,7 @@ type ClientInterface interface {
 	// Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
 	GetDatasetProfile(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListDatasetQuestions Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+	// ListDatasetQuestions Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
 	//
 	// Corresponds with GET /datasets/{id}/questions (the `ListDatasetQuestions` operationId).
 	ListDatasetQuestions(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4033,7 +4060,7 @@ func (c *Client) GetDatasetProfile(ctx context.Context, id DatasetId, reqEditors
 	return c.Client.Do(req)
 }
 
-// ListDatasetQuestions Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+// ListDatasetQuestions Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
 //
 // Corresponds with GET /datasets/{id}/questions (the `ListDatasetQuestions` operationId).
 func (c *Client) ListDatasetQuestions(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7428,7 +7455,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
 	GetDatasetProfileWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetProfileResponse, error)
 
-	// ListDatasetQuestionsWithResponse Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+	// ListDatasetQuestionsWithResponse Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -11755,7 +11782,7 @@ func (c *ClientWithResponses) GetDatasetProfileWithResponse(ctx context.Context,
 	return ParseGetDatasetProfileResponse(rsp)
 }
 
-// ListDatasetQuestionsWithResponse Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+// ListDatasetQuestionsWithResponse Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
 //
 // Returns a wrapper object for the known response body format(s).
 //

@@ -133,8 +133,18 @@ test('the workflow walks INGESTING, PROFILING and READY in order', () => {
     'ProposeSchema',
     'RunChecks',
     'RunAnomaly',
+    'MineQuestions',
     'Ready',
   ]);
+});
+
+test('MineQuestions starts the api asynchronously and never fails the ingest', () => {
+  const mine = definition.States.MineQuestions;
+  expect(JSON.stringify(mine)).toContain('aws-sdk:lambda:invoke');
+  expect(mine.Arguments?.InvocationType).toBe('Event');
+  expect(mine.Arguments?.FunctionName).toContain('function:ceap-test-api');
+  expect(mine.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'Ready' })]);
+  expect(mine.Next).toBe('Ready');
 });
 
 test('a failed schema proposal and a failed check still end in Ready', () => {
@@ -143,8 +153,8 @@ test('a failed schema proposal and a failed check still end in Ready', () => {
   expect(definition.States.ChecksFailed.Next).toBe('RunAnomaly');
   expect(definition.States.RunChecks.Next).toBe('RunAnomaly');
   expect(definition.States.RunAnomaly.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'AnomalyFailed' })]);
-  expect(definition.States.AnomalyFailed.Next).toBe('Ready');
-  expect(definition.States.RunAnomaly.Next).toBe('Ready');
+  expect(definition.States.AnomalyFailed.Next).toBe('MineQuestions');
+  expect(definition.States.RunAnomaly.Next).toBe('MineQuestions');
   expect(definition.States.RunAnomaly.Arguments?.JobName).toBe('ceap-test-anomaly');
   expect(definition.States.RunChecks.Arguments?.JobName).toBe('ceap-test-checks');
 });

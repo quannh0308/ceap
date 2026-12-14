@@ -38,6 +38,7 @@ export interface IngestWorkflowProps {
   ingestJobName: string;
   profileJobName: string;
   proposer: lambda.IFunction;
+  apiFunctionArn: string;
   removalPolicy: RemovalPolicy;
 }
 
@@ -80,7 +81,7 @@ export class IngestWorkflow extends Construct {
 
   private buildDefinition(props: IngestWorkflowProps): sfn.IChainable {
     const ready = new sfn.Succeed(this, 'Ready');
-    const anomaly = this.runGlueStep(anomalyJobName(props.config), 'RunAnomaly', 'AnomalyFailed', ready);
+    const anomaly = this.runGlueStep(anomalyJobName(props.config), 'RunAnomaly', 'AnomalyFailed', this.mineQuestions(props, ready));
     const checks = this.runGlueStep(checksJobName(props.config), 'RunChecks', 'ChecksFailed', anomaly);
     const failed = this.markStatus(props, 'RecordFailure', 'FAILED', { reason: FAILURE_REASON });
     failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: '{% $states.input.Error %}' }));
@@ -113,6 +114,19 @@ export class IngestWorkflow extends Construct {
     checks.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.input %}' });
     checks.next(next);
     return checks;
+  }
+
+  private mineQuestions(props: IngestWorkflowProps, next: sfn.IChainable): sfn.TaskStateBase {
+    const mine = tasks.CallAwsService.jsonata(this, 'MineQuestions', {
+      service: 'lambda',
+      action: 'invoke',
+      iamResources: [props.apiFunctionArn],
+      iamAction: 'lambda:InvokeFunction',
+      parameters: { FunctionName: props.apiFunctionArn, InvocationType: 'Event', Payload: "{% $string({'mineQuestions': $id}) %}" },
+    });
+    mine.addCatch(next, { errors: [sfn.Errors.ALL], outputs: '{% $states.input %}' });
+    mine.next(next);
+    return mine;
   }
 
   private proposeSchema(props: IngestWorkflowProps, ready: sfn.IChainable): sfn.TaskStateBase {

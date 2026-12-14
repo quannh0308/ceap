@@ -51,7 +51,7 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
     Architectures: ['arm64'],
     Handler: 'bootstrap',
     MemorySize: 256,
-    Timeout: 29,
+    Timeout: 90,
     Environment: {
       Variables: {
         CEAP_STAGE: 'test',

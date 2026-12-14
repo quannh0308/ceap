@@ -348,7 +348,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data */
+        /** Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table */
         get: operations["listDatasetQuestions"];
         put?: never;
         post?: never;
@@ -1303,6 +1303,16 @@ export interface components {
         };
         DatasetQuestions: {
             id: string;
+            /**
+             * @description ready when the stored questions read the current version of every table; mining while CEAP mines them again
+             * @enum {string}
+             */
+            status: "ready" | "mining";
+            /**
+             * Format: date-time
+             * @description When the stored questions were mined
+             */
+            minedAt?: string;
             /** @description How many fact queries ran */
             probes: number;
             reads: {

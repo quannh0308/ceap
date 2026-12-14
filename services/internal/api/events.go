@@ -7,6 +7,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 
+	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/gap"
 )
 
@@ -15,6 +16,11 @@ type HTTPProxy func(ctx context.Context, req events.APIGatewayV2HTTPRequest) (ev
 type ScheduledRunner interface {
 	StartScheduledRun(ctx context.Context, programID string) error
 	CaptureReceiptsFile(ctx context.Context, key string) error
+	MineQuestions(ctx context.Context, datasetID string) (business.Stored, error)
+}
+
+type mineQuestionsEvent struct {
+	MineQuestions string `json:"mineQuestions"`
 }
 
 type receiptsFileEvent struct {
@@ -30,6 +36,11 @@ func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context
 		var file receiptsFileEvent
 		if json.Unmarshal(raw, &file) == nil && file.ReceiptsFile != "" {
 			return nil, runs.CaptureReceiptsFile(ctx, file.ReceiptsFile)
+		}
+		var mine mineQuestionsEvent
+		if json.Unmarshal(raw, &mine) == nil && mine.MineQuestions != "" {
+			_, err := runs.MineQuestions(ctx, mine.MineQuestions)
+			return nil, err
 		}
 		var req events.APIGatewayV2HTTPRequest
 		if err := json.Unmarshal(raw, &req); err != nil {

@@ -142,5 +142,5 @@ const QUESTIONS: Questions['questions'] = [
 ];
 
 export function buildDemoQuestions(id: string, version: number): Questions {
-  return { id, probes: 1, reads: [{ dataset: id, version }], questions: QUESTIONS.map((q) => ({ ...q, dataset: id })) };
+  return { id, status: 'ready', minedAt: '2026-12-14T12:00:00Z', probes: 1, reads: [{ dataset: id, version }], questions: QUESTIONS.map((q) => ({ ...q, dataset: id })) };
 }

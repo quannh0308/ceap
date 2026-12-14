@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/business"
@@ -9,29 +10,66 @@ import (
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
+type QuestionMiner interface {
+	MineLater(ctx context.Context, datasetID string) error
+}
+
 func (s *Server) ListDatasetQuestions(ctx context.Context, req gen.ListDatasetQuestionsRequestObject) (gen.ListDatasetQuestionsResponseObject, error) {
 	if err := dataset.ValidateDatasetID(req.Id); err != nil {
 		return nil, err
 	}
+	if s.deps.Questions == nil {
+		st, err := s.MineQuestions(ctx, req.Id)
+		return gen.ListDatasetQuestions200JSONResponse(convertStored(req.Id, st, business.StatusReady)), err
+	}
+	st, ok, err := s.deps.Questions.ReadQuestions(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	current, err := business.IsCurrent(ctx, s.deps.DatasetVersions, st)
+	if err != nil || (ok && current) {
+		return gen.ListDatasetQuestions200JSONResponse(convertStored(req.Id, st, business.StatusReady)), err
+	}
+	if err := s.startMining(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	return gen.ListDatasetQuestions200JSONResponse(convertStored(req.Id, st, business.StatusMining)), nil
+}
+
+func (s *Server) startMining(ctx context.Context, id string) error {
+	all, err := s.deps.DatasetVersions.ListDatasetVersions(ctx, id)
+	if err != nil {
+		return err
+	}
+	if _, ok := business.PickReady(all); !ok {
+		return fmt.Errorf("questions of %s: %w", id, business.ErrNoReadyVersion)
+	}
+	if s.deps.Miner == nil {
+		return nil
+	}
+	return s.deps.Miner.MineLater(ctx, id)
+}
+
+func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored, error) {
 	programs, all, err := s.readCatalog(ctx)
 	if err != nil {
-		return nil, err
+		return business.Stored{}, err
 	}
 	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs}
-	g, err := business.LoadGroup(ctx, src, req.Id)
-	if err != nil {
-		return nil, err
+	st := s.deps.Questions
+	if st == nil {
+		st = discardQuestions{}
 	}
-	q := s.deps.Readouts.Queries
-	if g, err = business.Discover(ctx, q, src, g, all); err != nil {
-		return nil, err
-	}
-	r, err := business.Mine(ctx, q, g)
-	if err != nil {
-		return nil, err
-	}
-	return gen.ListDatasetQuestions200JSONResponse(convertQuestions(req.Id, r)), nil
+	return business.MineAndStore(ctx, src, s.deps.Readouts.Queries, all, st, id, s.deps.Now().UTC())
 }
+
+type discardQuestions struct{}
+
+func (discardQuestions) ReadQuestions(context.Context, string) (business.Stored, bool, error) {
+	return business.Stored{}, false, nil
+}
+
+func (discardQuestions) WriteQuestions(context.Context, business.Stored) error { return nil }
 
 func (s *Server) readCatalog(ctx context.Context) ([]program.Version, []dataset.Dataset, error) {
 	if s.deps.Catalog == nil {
@@ -45,8 +83,20 @@ func (s *Server) readCatalog(ctx context.Context) ([]program.Version, []dataset.
 	return programs, all, err
 }
 
+func convertStored(id string, st business.Stored, status string) gen.DatasetQuestions {
+	out := convertQuestions(id, st.Result)
+	out.Status = gen.DatasetQuestionsStatus(status)
+	if !st.MinedAt.IsZero() {
+		out.MinedAt = &st.MinedAt
+	}
+	return out
+}
+
 func convertQuestions(id string, r business.Result) gen.DatasetQuestions {
-	out := gen.DatasetQuestions{Id: id, Probes: r.Probes, Questions: []gen.DataQuestion{}}
+	out := gen.DatasetQuestions{Id: id, Probes: r.Probes, Questions: []gen.DataQuestion{}, Reads: []struct {
+		Dataset string `json:"dataset"`
+		Version int    `json:"version"`
+	}{}}
 	for _, read := range r.Reads {
 		out.Reads = append(out.Reads, struct {
 			Dataset string `json:"dataset"`

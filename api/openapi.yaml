@@ -489,7 +489,7 @@ paths:
       operationId: listDatasetQuestions
       x-mcp-tool: list_questions
       x-mcp-access: read
-      summary: Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+      summary: Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
       responses:
         "200":
           description: The strongest mined facts as questions, the datasets and versions read
@@ -2161,9 +2161,17 @@ components:
           type: string
     DatasetQuestions:
       type: object
-      required: [id, reads, probes, questions]
+      required: [id, status, reads, probes, questions]
       properties:
         id: { type: string }
+        status:
+          type: string
+          enum: [ready, mining]
+          description: ready when the stored questions read the current version of every table; mining while CEAP mines them again
+        minedAt:
+          type: string
+          format: date-time
+          description: When the stored questions were mined
         probes:
           type: integer
           description: How many fact queries ran

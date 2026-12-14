@@ -91,6 +91,7 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | Finding (milestone 27) | `FINDING#<datasetId>#<version, 6 digits>` | `<kind>:<column>` |
 | Proposed data need (milestone 30) | `NEED#<datasetId>` | `proposed:<column>` |
 | Data request (milestone 30) | `NEED#<datasetId>` | `REQUEST#<needId>` |
+| Stored questions (milestone 33) | `QUESTIONS#<datasetId>` | `LATEST` |
 
 Rules: version numbers are zero-padded to 6 digits (`VERSION#000001`), so
 they sort. Index `gsi1` (`gsi1pk = RUN#<runId>`, `gsi1sk = RUN`) finds a run

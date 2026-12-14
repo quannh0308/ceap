@@ -18,7 +18,7 @@
 - [x] 3. API, MCP and Overview
   - [x] 3.1 `GET /datasets/{id}/questions` and MCP `list_questions`
   - [x] 3.2 Overview card with finding, chart, SQL and action
-  - [ ] 3.3 Store question, SQL, rows and versions read, instead of mining on every call
+  - [x] 3.3 Store question, SQL, rows and versions read, instead of mining on every call (item `QUESTIONS#<id>`/`LATEST`; mined after the anomaly step of each ingest and again when a read version is no longer current)
   - _Requirements: 4.1, 4.2_
 
 - [ ] 4. Language model steps

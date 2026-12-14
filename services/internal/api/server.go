@@ -11,6 +11,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -73,6 +74,8 @@ type Deps struct {
 	Alarms          AlarmReader
 	Candidates      CandidateReader
 	Agent           AgentStore
+	Questions       business.Store
+	Miner           QuestionMiner
 	Needs           NeedStore
 	Sender          NeedSender
 
