@@ -1,0 +1,79 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useApi } from '../../api/context';
+import { readData } from '../../api/result';
+import type { components } from '../../api/schema';
+
+export type DataHome = components['schemas']['DataHome'];
+export type SuggestedAction = components['schemas']['SuggestedAction'];
+export type QualityIssue = components['schemas']['QualityIssue'];
+export type DatasetProducts = components['schemas']['DatasetProducts'];
+export type ProductRow = components['schemas']['ProductRow'];
+export type DatasetCustomers = components['schemas']['DatasetCustomers'];
+export type StatusColumns = components['schemas']['StatusColumns'];
+export type StartAction = components['schemas']['StartAction'];
+
+export interface ProductQuery {
+  sort: string;
+  filter: string;
+  q: string;
+  offset: number;
+  limit: number;
+}
+
+export const FIRST_PAGE: ProductQuery = { sort: 'units', filter: 'all', q: '', offset: 0, limit: 25 };
+
+export function useDataHome(id: string) {
+  const api = useApi();
+  return useQuery({ queryKey: ['data-home', id], queryFn: async () => readData(await api.GET('/datasets/{id}/home', { params: { path: { id } } })) });
+}
+
+export function useProducts(id: string, query: ProductQuery = FIRST_PAGE) {
+  const api = useApi();
+  const params = { path: { id }, query: { ...query, q: query.q || undefined } };
+  return useQuery({
+    queryKey: ['data-products', id, query],
+    queryFn: async () => readData(await api.GET('/datasets/{id}/products', { params })),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useCustomers(id: string) {
+  const api = useApi();
+  return useQuery({ queryKey: ['data-customers', id], queryFn: async () => readData(await api.GET('/datasets/{id}/customers', { params: { path: { id } } })) });
+}
+
+export function useActions(id: string) {
+  const api = useApi();
+  return useQuery({ queryKey: ['data-actions', id], queryFn: async () => readData(await api.GET('/datasets/{id}/actions', { params: { path: { id } } })) });
+}
+
+export function useStatusColumns(id: string) {
+  const api = useApi();
+  return useQuery({ queryKey: ['data-status', id], queryFn: async () => readData(await api.GET('/datasets/{id}/status', { params: { path: { id } } })) });
+}
+
+function useRefreshHome(id: string): () => Promise<void> {
+  const client = useQueryClient();
+  return async () => {
+    await Promise.all(['data-home', 'data-actions', 'data-products', 'data-status'].map((key) => client.invalidateQueries({ queryKey: [key, id] })));
+  };
+}
+
+export function useStartAction(id: string) {
+  const api = useApi();
+  const refresh = useRefreshHome(id);
+  return useMutation({
+    mutationFn: async ({ actionId, body }: { actionId: string; body: StartAction }) =>
+      readData(await api.POST('/datasets/{id}/actions/{actionId}/start', { params: { path: { id, actionId } }, body })),
+    onSuccess: refresh,
+  });
+}
+
+export function useSetStatusColumns(id: string) {
+  const api = useApi();
+  const refresh = useRefreshHome(id);
+  return useMutation({
+    mutationFn: async (enabled: boolean) => readData(await api.PUT('/datasets/{id}/status', { params: { path: { id } }, body: { enabled } })),
+    onSuccess: refresh,
+  });
+}
