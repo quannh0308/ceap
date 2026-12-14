@@ -482,6 +482,31 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/questions:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: listDatasetQuestions
+      x-mcp-tool: list_questions
+      x-mcp-access: read
+      summary: Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+      responses:
+        "200":
+          description: The strongest mined facts as questions, the datasets and versions read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetQuestions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/BadGateway"
   /datasets/{id}/insights/run:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -2134,6 +2159,57 @@ components:
           $ref: "#/components/schemas/Candidate"
         explanation:
           type: string
+    DatasetQuestions:
+      type: object
+      required: [id, reads, probes, questions]
+      properties:
+        id: { type: string }
+        probes:
+          type: integer
+          description: How many fact queries ran
+        reads:
+          type: array
+          items:
+            type: object
+            required: [dataset, version]
+            properties:
+              dataset: { type: string }
+              version: { type: integer }
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataQuestion"
+    DataQuestion:
+      type: object
+      required: [kind, dataset, columns, question, finding, score, support, sql, action, chart]
+      properties:
+        kind:
+          type: string
+          description: The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text
+        dataset: { type: string }
+        columns:
+          type: array
+          items: { type: string }
+        question: { type: string }
+        finding:
+          type: string
+          description: The mined fact in plain words, every number from the query result
+        score: { type: number, format: double }
+        support: { type: integer, format: int64 }
+        sql:
+          type: string
+          description: The version-pinned query behind the fact; empty when the fact comes from the column profile
+        action:
+          type: string
+          description: What the question leads to, explain, check, segment or program
+        chart:
+          type: array
+          items:
+            type: object
+            required: [label, value]
+            properties:
+              label: { type: string }
+              value: { type: number, format: double }
     DatasetInsights:
       type: object
       required: [id, version, summary, story, roles, findings, checksRun]

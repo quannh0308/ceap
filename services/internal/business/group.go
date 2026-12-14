@@ -4,7 +4,6 @@ package business
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -12,7 +11,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
-var ErrNoReadyVersion = errors.New("no ready, confirmed version")
+var ErrNoReadyVersion = fmt.Errorf("no ready, confirmed version: %w", program.ErrSchemaNotConfirmed)
 
 type Table struct {
 	Dataset string

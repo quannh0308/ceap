@@ -16,13 +16,13 @@
 
 - [ ] 3. SQL compile and answers
   - [ ] 3.1 Compile each pattern to pinned SQL; parse rows to facts
-  - [ ] 3.2 `GET /datasets/{id}/questions` and MCP `list_questions`
+  - [x] 3.2 `GET /datasets/{id}/questions` and MCP `list_questions`
   - [ ] 3.3 Store question, SQL, rows and versions read
   - [ ] 3.4 LLM wording under the story guard
   - _Requirements: 3.1-3.3, 4.3_
 
 - [ ] 4. Overview cards
-  - [ ] 4.1 "Questions CEAP asked about this data" with chart, SQL and action
+  - [x] 4.1 "Questions CEAP asked about this data" with chart, SQL and action
   - [ ] 4.2 Rank by goal fed, then effect size
   - _Requirements: 4.1, 4.2_
 

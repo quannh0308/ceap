@@ -33,6 +33,7 @@ var wantTools = map[string]string{
 	"list_candidates":   "ListProgramCandidates",
 	"explain_candidate": "ExplainCandidate",
 	"list_data_needs":   "ListDataNeeds",
+	"list_questions":    "ListDatasetQuestions",
 }
 
 func findTool(t failer, name string) *Tool {

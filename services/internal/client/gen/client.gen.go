@@ -1619,6 +1619,30 @@ type DataOwnerInput struct {
 // DataOwnerInputChannel defines model for DataOwnerInput.Channel.
 type DataOwnerInputChannel string
 
+// DataQuestion defines model for DataQuestion.
+type DataQuestion struct {
+	// Action What the question leads to, explain, check, segment or program
+	Action string `json:"action"`
+	Chart  []struct {
+		Label string  `json:"label"`
+		Value float64 `json:"value"`
+	} `json:"chart"`
+	Columns []string `json:"columns"`
+	Dataset string   `json:"dataset"`
+
+	// Finding The mined fact in plain words, every number from the query result
+	Finding string `json:"finding"`
+
+	// Kind The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text
+	Kind     string  `json:"kind"`
+	Question string  `json:"question"`
+	Score    float64 `json:"score"`
+
+	// Sql The version-pinned query behind the fact; empty when the fact comes from the column profile
+	Sql     string `json:"sql"`
+	Support int64  `json:"support"`
+}
+
 // DataStory The "About this data" story; numbers in needs come from the findings, never from the language model
 type DataStory struct {
 	// About What one row is, who and what it describes, the time span and size
@@ -1730,6 +1754,19 @@ type DatasetProfile struct {
 	Columns []ColumnProfile `json:"columns"`
 	Id      string          `json:"id"`
 	Version int             `json:"version"`
+}
+
+// DatasetQuestions defines model for DatasetQuestions.
+type DatasetQuestions struct {
+	Id string `json:"id"`
+
+	// Probes How many fact queries ran
+	Probes    int            `json:"probes"`
+	Questions []DataQuestion `json:"questions"`
+	Reads     []struct {
+		Dataset string `json:"dataset"`
+		Version int    `json:"version"`
+	} `json:"reads"`
 }
 
 // DatasetRead defines model for DatasetRead.
@@ -3183,6 +3220,11 @@ type ClientInterface interface {
 	// Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
 	GetDatasetProfile(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListDatasetQuestions Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+	//
+	// Corresponds with GET /datasets/{id}/questions (the `ListDatasetQuestions` operationId).
+	ListDatasetQuestions(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PatchDatasetSchemaWithBody Confirm or correct the schema of the latest ready version
 	//
 	// Takes any type of body and a specified content type.
@@ -3981,6 +4023,21 @@ func (c *Client) SetDataOwner(ctx context.Context, id DatasetId, body SetDataOwn
 // Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
 func (c *Client) GetDatasetProfile(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDatasetProfileRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDatasetQuestions Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+//
+// Corresponds with GET /datasets/{id}/questions (the `ListDatasetQuestions` operationId).
+func (c *Client) ListDatasetQuestions(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatasetQuestionsRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -5724,6 +5781,40 @@ func NewGetDatasetProfileRequest(server string, id DatasetId) (*http.Request, er
 	return req, nil
 }
 
+// NewListDatasetQuestionsRequest constructs an http.Request for the ListDatasetQuestions method
+func NewListDatasetQuestionsRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/questions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPatchDatasetSchemaRequest calls the generic PatchDatasetSchema builder with application/json body
 func NewPatchDatasetSchemaRequest(server string, id DatasetId, body PatchDatasetSchemaJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -7336,6 +7427,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
 	GetDatasetProfileWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetProfileResponse, error)
+
+	// ListDatasetQuestionsWithResponse Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/questions (the `ListDatasetQuestions` operationId).
+	ListDatasetQuestionsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDatasetQuestionsResponse, error)
 
 	// PatchDatasetSchemaWithBodyWithResponse Confirm or correct the schema of the latest ready version
 	//
@@ -9273,6 +9371,82 @@ func (r GetDatasetProfileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDatasetProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDatasetQuestionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatasetQuestions
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatasetQuestionsResponse) GetJSON200() *DatasetQuestions {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListDatasetQuestionsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDatasetQuestionsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDatasetQuestionsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ListDatasetQuestionsResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r ListDatasetQuestionsResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatasetQuestionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatasetQuestionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatasetQuestionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatasetQuestionsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -11581,6 +11755,19 @@ func (c *ClientWithResponses) GetDatasetProfileWithResponse(ctx context.Context,
 	return ParseGetDatasetProfileResponse(rsp)
 }
 
+// ListDatasetQuestionsWithResponse Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/questions (the `ListDatasetQuestions` operationId).
+func (c *ClientWithResponses) ListDatasetQuestionsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDatasetQuestionsResponse, error) {
+	rsp, err := c.ListDatasetQuestions(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatasetQuestionsResponse(rsp)
+}
+
 // PatchDatasetSchemaWithBodyWithResponse Confirm or correct the schema of the latest ready version
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -13354,6 +13541,67 @@ func ParseGetDatasetProfileResponse(rsp *http.Response) (*GetDatasetProfileRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest DatasetProfile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDatasetQuestionsResponse parses an HTTP response from a ListDatasetQuestionsWithResponse call
+func ParseListDatasetQuestionsResponse(rsp *http.Response) (*ListDatasetQuestionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatasetQuestionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatasetQuestions
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

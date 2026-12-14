@@ -339,6 +339,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data */
+        get: operations["listDatasetQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/insights/run": {
         parameters: {
             query?: never;
@@ -1281,6 +1300,38 @@ export interface components {
             candidate: components["schemas"]["Candidate"];
             champion?: components["schemas"]["Candidate"];
             explanation: string;
+        };
+        DatasetQuestions: {
+            id: string;
+            /** @description How many fact queries ran */
+            probes: number;
+            reads: {
+                dataset: string;
+                version: number;
+            }[];
+            questions: components["schemas"]["DataQuestion"][];
+        };
+        DataQuestion: {
+            /** @description The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text */
+            kind: string;
+            dataset: string;
+            columns: string[];
+            question: string;
+            /** @description The mined fact in plain words, every number from the query result */
+            finding: string;
+            /** Format: double */
+            score: number;
+            /** Format: int64 */
+            support: number;
+            /** @description The version-pinned query behind the fact; empty when the fact comes from the column profile */
+            sql: string;
+            /** @description What the question leads to, explain, check, segment or program */
+            action: string;
+            chart: {
+                label: string;
+                /** Format: double */
+                value: number;
+            }[];
         };
         DatasetInsights: {
             id: string;
@@ -2922,6 +2973,33 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    listDatasetQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The strongest mined facts as questions, the datasets and versions read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetQuestions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             502: components["responses"]["BadGateway"];
         };
     };

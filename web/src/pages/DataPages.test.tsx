@@ -189,7 +189,7 @@ test('the full retail data shows its real gaps, with no chart of personal data',
   expect(screen.getByText('9,668 below -3 and 10,197 above 108, in grey.')).toBeInTheDocument();
   expect(screen.queryByRole('table', { name: /customer_id/ })).not.toBeInTheDocument();
   expect(await screen.findByText(/checks found rows to look at/)).toBeInTheDocument();
-  expect(charts).toHaveLength(9);
+  expect(charts).toHaveLength(11);
   await expectNoSeriousIssues(container);
 });
 

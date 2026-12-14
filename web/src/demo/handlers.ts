@@ -5,6 +5,7 @@ import { buildDemoDatasets, demoColumns } from './fixtures';
 import { applyAccepted, buildCheckHandlers, createCheckState, type CheckState } from './checks';
 import { buildNeedHandlers, createNeedState, type NeedState } from './needs';
 import { buildDemoInsights } from './insights';
+import { buildDemoQuestions } from './questions';
 import { demoTemplates } from './programs';
 import { buildAppHandlers, createAppState, findTemplateApp, type AppState } from './apps';
 import { buildModelHandlers } from './models';
@@ -41,6 +42,15 @@ export function createDemoState(): DemoState {
 
 function notFound(what: string) {
   return HttpResponse.json({ code: 'not_found', message: `${what} not found`, details: [] }, { status: 404 });
+}
+
+function buildQuestionHandlers(base: string, state: DemoState): HttpHandler[] {
+  return [
+    http.get(`${base}/datasets/:id/questions`, ({ params }) => {
+      const d = state.datasets[String(params.id)];
+      return d ? HttpResponse.json(buildDemoQuestions(d.id, d.version)) : notFound('dataset');
+    }),
+  ];
 }
 
 export function buildDatasetHandlers(base: string, state: DemoState): HttpHandler[] {
@@ -115,5 +125,5 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
 }
 
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildDatasetHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildNeedHandlers(base, (state.needs ??= createNeedState())), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState()))];
+  return [...buildDatasetHandlers(base, state), ...buildQuestionHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildNeedHandlers(base, (state.needs ??= createNeedState())), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState()))];
 }

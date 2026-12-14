@@ -16,6 +16,7 @@ import { DatasetChecks } from './DatasetChecks';
 import { DatasetColumns, exampleValue } from './DatasetColumns';
 import { DatasetNeeds } from './DatasetNeeds';
 import { DatasetStory } from './DatasetStory';
+import { DatasetQuestions } from './DatasetQuestions';
 import { DefaultAppNotes, useDisabledDefaults } from './DefaultAppNotes';
 import type { ColumnProfile, Dataset } from './schemaForm';
 
@@ -58,6 +59,7 @@ function ReadyCards({ dataset }: { dataset: Dataset }) {
   return (
     <>
       <DatasetStory id={dataset.id} enabled />
+      {dataset.schema.status === 'CONFIRMED' && <DatasetQuestions id={dataset.id} />}
       {dataset.schema.status === 'CONFIRMED' && <DatasetNeeds id={dataset.id} />}
     </>
   );

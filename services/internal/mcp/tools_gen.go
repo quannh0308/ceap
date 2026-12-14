@@ -224,6 +224,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "list_questions",
+		Operation:   "ListDatasetQuestions",
+		Description: "Read the questions CEAP asked about a dataset and the datasets linked to it, from facts it mined in the data",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListDatasetQuestions(ctx, gen.ListDatasetQuestionsRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListDatasetQuestionsResponse)
+		},
+	},
+	{
 		Name:        "preview_actions",
 		Operation:   "PostProgramPreview",
 		Description: "Start a dry run of a stored program and return its run id",
