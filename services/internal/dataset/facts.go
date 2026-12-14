@@ -18,6 +18,8 @@ const (
 
 var (
 	numberPattern = regexp.MustCompile(`\d[\d,]*(?:\.\d+)?`)
+	quotePattern  = regexp.MustCompile("(?:^|[^\\pL\\pN])['\"\u2018\u201c`]([^'\"\u2018\u2019\u201c\u201d`\n]{1,60})['\"\u2019\u201d`]")
+	jsonString    = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"`)
 	actionKinds   = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route"}
 )
 
@@ -133,16 +135,35 @@ func CollectNumbers(texts ...string) map[string]bool {
 	return out
 }
 
+func CollectValues(factsText string) map[string]bool {
+	out := map[string]bool{}
+	for _, m := range jsonString.FindAllStringSubmatch(factsText, -1) {
+		out[normalizeValue(m[1])] = true
+	}
+	return out
+}
+
+func IsQuoteGrounded(text string, values map[string]bool) bool {
+	for _, m := range quotePattern.FindAllStringSubmatch(text, -1) {
+		if !values[normalizeValue(m[1])] {
+			return false
+		}
+	}
+	return true
+}
+
+func normalizeValue(v string) string {
+	return strings.TrimSpace(strings.ToLower(strings.ReplaceAll(v, "_", " ")))
+}
+
 func GroundStory(s *Schema, factsText string) {
-	allowed := CollectNumbers(factsText)
-	grounded := func(points []string) bool {
-		return !slices.ContainsFunc(points, func(p string) bool { return !IsGrounded(p, allowed) })
-	}
-	if !grounded(s.About) || !IsGrounded(s.Summary, allowed) {
+	numbers, values := CollectNumbers(factsText), CollectValues(factsText)
+	fits := func(p string) bool { return IsGrounded(p, numbers) && IsQuoteGrounded(p, values) }
+	if slices.ContainsFunc(s.About, func(p string) bool { return !fits(p) }) || !fits(s.Summary) {
 		s.About, s.Summary = nil, ""
-		s.Reasons = append(s.Reasons, "the story used a number that is not in the facts; CEAP wrote the facts instead")
+		s.Reasons = append(s.Reasons, "the story used a number or a value that is not in the facts; CEAP wrote the facts instead")
 	}
-	s.GoodFor = slices.DeleteFunc(slices.Clone(s.GoodFor), func(p string) bool { return !IsGrounded(p, allowed) })
+	s.GoodFor = slices.DeleteFunc(slices.Clone(s.GoodFor), func(p string) bool { return !fits(p) })
 }
 
 func (d ProposeDeps) readFindings(ctx context.Context, v Dataset) []check.Finding {

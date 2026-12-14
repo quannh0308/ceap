@@ -50,6 +50,32 @@ func TestGroundStoryDropsAStoryWithANumberThatIsNotInTheFacts(t *testing.T) {
 	}
 }
 
+func TestGroundStoryDropsAStoryThatQuotesAValueThatIsNotInTheFacts(t *testing.T) {
+	facts := `{"rows":"99,441","topValues":[{"column":"customer_state","values":["SP","RJ"]}]}`
+	tests := []struct {
+		name string
+		text string
+		kept bool
+	}{
+		{"value in the facts", "The customer's most common state is 'SP'.", true},
+		{"column name in the facts", "Each customer has a \"customer state\".", true},
+		{"value not in the facts", "The customer's most common state is 'AA'.", false},
+		{"curly quotes", "The most common state is “AA”.", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := Schema{About: []string{tt.text}, Summary: "99,441 customers.", GoodFor: []string{"Asking people in 'AA'", "Asking customers"}}
+			GroundStory(&s, facts)
+			if got := s.About != nil && s.Summary != ""; got != tt.kept {
+				t.Fatalf("kept = %v, want %v: %+v", got, tt.kept, s)
+			}
+			if len(s.GoodFor) != 1 || s.GoodFor[0] != "Asking customers" {
+				t.Fatalf("good for %+v", s.GoodFor)
+			}
+		})
+	}
+}
+
 func TestProposeSchemaSendsFactsAndStoresValidProposedChecks(t *testing.T) {
 	rig := newProposeRig(5)
 	store := &memoryChecks{list: []check.Check{{ID: check.ProposedCheckID("stock_code <> ''"), Status: check.StatusRejected}}}
