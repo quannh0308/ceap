@@ -102,8 +102,12 @@ holdout share is applied first and is not touched.
   action is the method's per-call cost; p95 latency is in the scorecard
   type but is not measured by the masked checks yet, so it stays empty.
 - **Champion.** The first fill method in the spec with at least 20 rows
-  becomes the `fill_method` champion; every other method is gated against
-  its lower bound. No cost cap is applied yet (cap 0 means none).
+  becomes the `fill_method` champion. Every other method passes offline
+  only when its lower bound is above the champion's upper bound and its
+  cost per correct fill (`costPerCorrect` on the scorecard: total cost
+  over correct fills) times the run's eligible gaps fits within the
+  program's `api_spend_usd_per_day`. A method that costs nothing always
+  fits; a method that costs money and fills nothing right fails.
 - **Models.** The training workflow writes `model#<name>@<version>` with
   status `champion` or `rejected`, its lift and AUC, and on promotion the
   `CHAMPION#model` pointer. Training has no bootstrap interval yet.

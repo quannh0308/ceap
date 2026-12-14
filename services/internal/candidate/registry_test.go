@@ -110,13 +110,27 @@ func TestRecordMakesTheFirstMethodChampionAndGatesTheNext(t *testing.T) {
 	}
 }
 
-func TestRecordPassesAFillMethodThatBeatsTheChampion(t *testing.T) {
-	reg := NewRegistry(newFakeDynamo(), "state")
-	p := catalogPreview(20)
-	p.Autofill.Masked[0].Correct = 10
-	got, err := Record(context.Background(), reg, FromPreview(catalogSpec(), "2026-12-13", p), "t")
-	if err != nil || got[1].Status != StatusOfflinePassed {
-		t.Fatalf("got %+v %v", got, err)
+func TestRecordGatesOnAccuracyAndTheDailySpendCap(t *testing.T) {
+	spec := catalogSpec()
+	spec.Arbitration.Budget = map[string]float64{program.SpendBudgetKey: 0.05}
+	tests := []struct {
+		name     string
+		eligible int
+		want     string
+	}{
+		{"fits the cap", 1000, StatusOfflinePassed},
+		{"over the cap", 2000, StatusOfflineFailed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := catalogPreview(20)
+			p.Autofill.Masked[0].Correct = 10
+			p.EligibleGaps = tt.eligible
+			got, err := Record(context.Background(), NewRegistry(newFakeDynamo(), "state"), FromPreview(spec, "2026-12-13", p), "t")
+			if err != nil || got[1].Status != tt.want {
+				t.Fatalf("got %+v %v", got, err)
+			}
+		})
 	}
 }
 

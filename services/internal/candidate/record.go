@@ -17,6 +17,7 @@ type Store interface {
 
 func FromPreview(spec program.Spec, runDay string, p chooser.Preview) []Candidate {
 	var out []Candidate
+	spend := Spend{CapUSD: spec.Arbitration.Budget[program.SpendBudgetKey], DailyVolume: p.EligibleGaps}
 	for i := range spec.Actions {
 		a := &spec.Actions[i]
 		checks, cost := maskedOf(a.Kind, p)
@@ -27,7 +28,7 @@ func FromPreview(spec program.Spec, runDay string, p chooser.Preview) []Candidat
 		set := fmt.Sprintf("%s/%s/%s", spec.Program, runDay, m.Field)
 		id := a.Kind + ":" + a.Method
 		card := ScoreCounts(MetricExactMatch, set+"|"+id, m.Correct, m.Filled, m.Masked, cost)
-		out = append(out, Candidate{Program: spec.Program, Kind: KindFillMethod, ID: id, EvalSet: set, Scorecard: card})
+		out = append(out, Candidate{Program: spec.Program, Kind: KindFillMethod, ID: id, EvalSet: set, Scorecard: card, Spend: spend})
 	}
 	return out
 }
@@ -79,9 +80,9 @@ func recordOne(ctx context.Context, s Store, board *Board, c Candidate, at strin
 		c.Status, c.Reason = StatusChampion, "current champion, rescored"
 	case keepLiveStatus(board, &c):
 	case champ != nil:
-		c.Status, c.Reason = GateOffline(c.Scorecard, &champ.Scorecard, 0)
+		c.Status, c.Reason = GateOffline(c.Scorecard, &champ.Scorecard, c.Spend)
 	default:
-		c.Status, c.Reason = GateOffline(c.Scorecard, nil, 0)
+		c.Status, c.Reason = GateOffline(c.Scorecard, nil, c.Spend)
 	}
 	board.Candidates = append(board.Candidates, c)
 	return c, s.PutCandidate(ctx, c)

@@ -7,20 +7,44 @@ import (
 
 const DefaultChallengerShare = 0.2
 
-func GateOffline(c Scorecard, champion *Scorecard, costCap float64) (status, reason string) {
+// Spend is the program's daily spend cap and the fills a day is expected to need.
+type Spend struct {
+	CapUSD      float64
+	DailyVolume int
+}
+
+func GateOffline(c Scorecard, champion *Scorecard, spend Spend) (status, reason string) {
 	if c.Rows < MinSetRows {
 		return StatusScored, fmt.Sprintf("needs %d evaluation rows, has %d", MinSetRows, c.Rows)
 	}
-	if costCap > 0 && c.CostPerAction > costCap {
-		return StatusOfflineFailed, fmt.Sprintf("costs $%.5f per action, over the cap of $%.5f", c.CostPerAction, costCap)
+	if ok, why := checkSpend(c, spend); !ok {
+		return StatusOfflineFailed, why
 	}
 	if champion == nil {
 		return StatusOfflinePassed, "no champion yet"
 	}
-	if c.Value <= champion.CI95[0] {
-		return StatusOfflineFailed, fmt.Sprintf("%s %.3f does not beat the champion's lower bound %.3f", c.Metric, c.Value, champion.CI95[0])
+	if c.CI95[0] <= champion.CI95[1] {
+		return StatusOfflineFailed, fmt.Sprintf("%s lower bound %.3f is not above the champion's upper bound %.3f", c.Metric, c.CI95[0], champion.CI95[1])
 	}
-	return StatusOfflinePassed, fmt.Sprintf("%s %.3f beats the champion's lower bound %.3f", c.Metric, c.Value, champion.CI95[0])
+	return StatusOfflinePassed, fmt.Sprintf("%s lower bound %.3f is above the champion's upper bound %.3f, and %s", c.Metric, c.CI95[0], champion.CI95[1], describeSpend(c, spend))
+}
+
+func checkSpend(c Scorecard, spend Spend) (ok bool, reason string) {
+	if c.CostPerAction <= 0 {
+		return true, ""
+	}
+	if c.Value <= 0 {
+		return false, fmt.Sprintf("costs $%.5f per action and filled nothing right", c.CostPerAction)
+	}
+	if c.CostPerCorrect*float64(spend.DailyVolume) > spend.CapUSD {
+		return false, fmt.Sprintf("%s, over the daily spend cap of $%.2f", describeSpend(c, spend), spend.CapUSD)
+	}
+	return true, ""
+}
+
+func describeSpend(c Scorecard, spend Spend) string {
+	return fmt.Sprintf("$%.5f per correct fill x %d fills a day = $%.4f a day against a cap of $%.2f",
+		c.CostPerCorrect, spend.DailyVolume, c.CostPerCorrect*float64(spend.DailyVolume), spend.CapUSD)
 }
 
 type ArmResult struct {

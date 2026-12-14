@@ -83,7 +83,7 @@ export function CandidatesCard({ programId, hasModel = false }: { programId: str
     <>
     <Card title="Candidates">
       <p>Every way this program can fill or rank is a candidate. Each one is scored on the same frozen test set of hidden values,
-        and it replaces the champion only when it beats the champion's lower bound there and then again live against the holdout.</p>
+        and it replaces the champion only when its lower bound is above the champion's upper bound there, its cost per correct fill fits the daily spend cap, and it wins again live against the holdout.</p>
       {items.length === 0 ? <p>No candidates scored yet. A practice run scores each fill method on hidden values.</p>
         : <ul className="candidate-list">{items.map((c) => <CandidateRow key={`${c.kind}:${c.id}`} c={c} />)}</ul>}
     </Card>

@@ -39,8 +39,10 @@ that two candidates are compared on the same data.
    match for fills, lift at the daily budget and AUC for ranking, plus
    cost per action and p95 latency.
 2. THE scorecard SHALL include a 95% interval from a bootstrap.
-3. A candidate SHALL pass offline only when it beats the champion's lower
-   interval bound at no more than the cost cap.
+3. A candidate SHALL pass offline only when its lower interval bound is
+   above the champion's upper interval bound, and its cost per correct
+   fill times the expected daily fills fits within the program's daily
+   spend cap (`api_spend_usd_per_day`).
 
 ### Requirement 3: Live check against the holdout
 

@@ -16,7 +16,7 @@ export function buildDemoCandidates(program: string): CandidateBoard {
     sets: [{ id: evalSet, rows: 100, truth: 'masked values', frozenAt: '2026-12-13T10:00:00Z' }],
     candidates: [
       { program, kind: 'fill_method', id: 'auto_fill:lookup_same_key', status: 'champion', reason: 'first fill method of the program, so it is the champion', evalSet, scoredAt: '2026-12-13T10:00:00Z', scorecard: card(0.85, [0.78, 0.92], 100, 0) },
-      { program, kind: 'fill_method', id: 'enrich:app:rag-enrich/grounded', status: 'offline_failed', reason: "exact_match 0.000 does not beat the champion's lower bound 0.780", evalSet, scoredAt: '2026-12-13T10:00:00Z', scorecard: card(0, [0, 0], 20, 0.00003) },
+      { program, kind: 'fill_method', id: 'enrich:app:rag-enrich/grounded', status: 'offline_failed', reason: "costs $0.00003 per action and filled nothing right", evalSet, scoredAt: '2026-12-13T10:00:00Z', scorecard: card(0, [0, 0], 20, 0.00003) },
     ],
   };
 }

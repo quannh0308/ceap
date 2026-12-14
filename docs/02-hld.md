@@ -255,7 +255,9 @@ are all candidates in one registry (`CANDIDATE#<program>` in the state
 table). Each practice run scores every fill method on the same frozen
 set of hidden values, with a 95% bootstrap interval, coverage and cost
 per action. The first fill method of the spec is the champion; another
-method passes offline only when it beats the champion's lower bound.
+method passes offline only when its lower bound is above the champion's
+upper bound and its cost per correct fill, times the expected daily
+fills, fits within the program's daily spend cap.
 Trained XGBoost versions are written as `model` candidates. The
 Candidates tab and the MCP tools `list_candidates` and
 `explain_candidate` show the scorecards. In a live run, a fill method

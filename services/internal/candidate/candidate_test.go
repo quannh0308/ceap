@@ -51,27 +51,41 @@ func TestScoreCountsIsTheSameOnARerunOfAFrozenSet(t *testing.T) {
 }
 
 func TestGateOffline(t *testing.T) {
-	champ := Scorecard{Metric: MetricExactMatch, Value: 0.8, CI95: [2]float64{0.7, 0.9}, Rows: 100}
+	champ := Scorecard{Metric: MetricExactMatch, Value: 0.3, CI95: [2]float64{0.27, 0.32}, Rows: 1000}
+	strong := Scorecard{Rows: 200, Value: 0.95, CI95: [2]float64{0.92, 0.98}, CostPerAction: 0.0002, CostPerCorrect: 0.00021}
 	tests := []struct {
 		name     string
 		card     Scorecard
 		champion *Scorecard
-		cap      float64
+		spend    Spend
 		want     string
 	}{
-		{"too few rows", Scorecard{Rows: 5, Value: 1}, &champ, 0, StatusScored},
-		{"over the cost cap", Scorecard{Rows: 50, Value: 0.95, CostPerAction: 0.01}, &champ, 0.001, StatusOfflineFailed},
-		{"no champion", Scorecard{Rows: 50, Value: 0.1}, nil, 0, StatusOfflinePassed},
-		{"below the lower bound", Scorecard{Rows: 50, Value: 0.7}, &champ, 0, StatusOfflineFailed},
-		{"above the lower bound", Scorecard{Rows: 50, Value: 0.75}, &champ, 0, StatusOfflinePassed},
+		{"too few rows", Scorecard{Rows: 5, Value: 1}, &champ, Spend{}, StatusScored},
+		{"no champion", Scorecard{Rows: 50, Value: 0.1}, nil, Spend{}, StatusOfflinePassed},
+		{"value above champion but interval overlaps", Scorecard{Rows: 50, Value: 0.35, CI95: [2]float64{0.31, 0.4}}, &champ, Spend{}, StatusOfflineFailed},
+		{"interval above champion, free", Scorecard{Rows: 50, Value: 0.6, CI95: [2]float64{0.5, 0.7}}, &champ, Spend{}, StatusOfflinePassed},
+		{"interval above, fits the cap", strong, &champ, Spend{CapUSD: 2, DailyVolume: 1000}, StatusOfflinePassed},
+		{"interval above, over the cap", strong, &champ, Spend{CapUSD: 0.1, DailyVolume: 1000}, StatusOfflineFailed},
+		{"costs money and no cap", strong, &champ, Spend{DailyVolume: 10}, StatusOfflineFailed},
+		{"costs money and never right", Scorecard{Rows: 50, Value: 0, CostPerAction: 0.01}, nil, Spend{CapUSD: 5, DailyVolume: 1}, StatusOfflineFailed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, reason := GateOffline(tt.card, tt.champion, tt.cap)
+			got, reason := GateOffline(tt.card, tt.champion, tt.spend)
 			if got != tt.want || reason == "" {
 				t.Fatalf("got %s (%s), want %s", got, reason, tt.want)
 			}
 		})
+	}
+}
+
+func TestCostPerCorrect(t *testing.T) {
+	card := ScoreCounts(MetricExactMatch, "s", 19, 20, 20, 0.0002)
+	if card.CostPerCorrect != 0.00021053 {
+		t.Fatalf("cost per correct %v", card.CostPerCorrect)
+	}
+	if free := ScoreCounts(MetricExactMatch, "s", 0, 0, 20, 0); free.CostPerCorrect != 0 {
+		t.Fatalf("free method %v", free.CostPerCorrect)
 	}
 }
 

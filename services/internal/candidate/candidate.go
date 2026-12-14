@@ -27,15 +27,16 @@ const (
 )
 
 type Scorecard struct {
-	Metric        string     `json:"metric" dynamodbav:"metric"`
-	Value         float64    `json:"value" dynamodbav:"value"`
-	CI95          [2]float64 `json:"ci95" dynamodbav:"ci95"`
-	Rows          int        `json:"rows" dynamodbav:"rows"`
-	Failed        int        `json:"failed" dynamodbav:"failed"`
-	Coverage      float64    `json:"coverage" dynamodbav:"coverage"`
-	CostPerAction float64    `json:"costPerAction" dynamodbav:"costPerAction"`
-	P95Ms         *float64   `json:"p95Ms,omitempty" dynamodbav:"p95Ms,omitempty"`
-	AUC           *float64   `json:"auc,omitempty" dynamodbav:"auc,omitempty"`
+	Metric         string     `json:"metric" dynamodbav:"metric"`
+	Value          float64    `json:"value" dynamodbav:"value"`
+	CI95           [2]float64 `json:"ci95" dynamodbav:"ci95"`
+	Rows           int        `json:"rows" dynamodbav:"rows"`
+	Failed         int        `json:"failed" dynamodbav:"failed"`
+	Coverage       float64    `json:"coverage" dynamodbav:"coverage"`
+	CostPerAction  float64    `json:"costPerAction" dynamodbav:"costPerAction"`
+	CostPerCorrect float64    `json:"costPerCorrect" dynamodbav:"costPerCorrect"`
+	P95Ms          *float64   `json:"p95Ms,omitempty" dynamodbav:"p95Ms,omitempty"`
+	AUC            *float64   `json:"auc,omitempty" dynamodbav:"auc,omitempty"`
 }
 
 type Candidate struct {
@@ -48,6 +49,7 @@ type Candidate struct {
 	ScoredAt  string    `json:"scoredAt" dynamodbav:"scoredAt"`
 	LiveArm   string    `json:"liveArm,omitempty" dynamodbav:"liveArm,omitempty"`
 	Scorecard Scorecard `json:"scorecard" dynamodbav:"scorecard"`
+	Spend     Spend     `json:"-" dynamodbav:"-"`
 }
 
 type Outcome struct {
@@ -75,6 +77,9 @@ func ScoreOutcomes(metric, seed string, rows []Outcome) Scorecard {
 	card.Value = round(float64(correct) / float64(len(rows)))
 	card.Coverage = round(float64(filled) / float64(len(rows)))
 	card.CostPerAction = math.Round(cost/float64(len(rows))*1e8) / 1e8
+	if correct > 0 {
+		card.CostPerCorrect = math.Round(cost/float64(correct)*1e8) / 1e8
+	}
 	card.CI95 = Bootstrap(correct, len(rows), seed)
 	if len(ms) > 0 {
 		p := Percentile(ms, 0.95)
