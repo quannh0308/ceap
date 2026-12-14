@@ -18,7 +18,8 @@ const (
 	DatasetCatalogKey = "CATALOG#DATASET"
 	ProgramCatalogKey = "CATALOG#PROGRAM"
 	ListPageSize      = 20
-	catalogScanLimit  = 1000
+	CatalogListSize   = 500
+	catalogScanLimit  = 5000
 )
 
 type Catalog struct {
@@ -36,7 +37,7 @@ func (c *Catalog) queryLatestItems(ctx context.Context, partition string) ([]map
 	var latest []map[string]types.AttributeValue
 	seen := map[string]bool{}
 	var start map[string]types.AttributeValue
-	for scanned := 0; scanned < catalogScanLimit && len(latest) < ListPageSize; {
+	for scanned := 0; scanned < catalogScanLimit && len(latest) < CatalogListSize; {
 		out, err := c.client.Query(ctx, &dynamodb.QueryInput{
 			TableName: aws.String(c.table), IndexName: aws.String(RunIndex),
 			KeyConditionExpression:    aws.String("gsi1pk = :pk"),
@@ -58,7 +59,7 @@ func (c *Catalog) queryLatestItems(ctx context.Context, partition string) ([]map
 func appendLatest(latest []map[string]types.AttributeValue, seen map[string]bool, items []map[string]types.AttributeValue) []map[string]types.AttributeValue {
 	for _, item := range items {
 		id := readCatalogID(item)
-		if seen[id] || len(latest) >= ListPageSize {
+		if seen[id] || len(latest) >= CatalogListSize {
 			continue
 		}
 		seen[id] = true

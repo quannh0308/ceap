@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -68,13 +69,24 @@ func TestListDatasetsKeepsTheNewestVersionOfEachAcrossPages(t *testing.T) {
 	}
 }
 
-func TestListDatasetsStopsAtThePageSize(t *testing.T) {
+func TestListDatasetsReturnsMoreThanOnePageOfDatasets(t *testing.T) {
 	var page []map[string]types.AttributeValue
-	for i := range ListPageSize + 5 {
-		page = append(page, putDatasetItem(t, string(rune('a'+i)), 1))
+	for i := range ListPageSize + 25 {
+		page = append(page, putDatasetItem(t, fmt.Sprintf("ds%03d", i), 1))
 	}
 	got, err := NewCatalog(&catalogDynamo{pages: [][]map[string]types.AttributeValue{page}}, "t").ListDatasets(context.Background())
-	if err != nil || len(got) != ListPageSize {
+	if err != nil || len(got) != ListPageSize+25 {
+		t.Fatalf("len = %d, err = %v", len(got), err)
+	}
+}
+
+func TestListDatasetsStopsAtTheCatalogSize(t *testing.T) {
+	var page []map[string]types.AttributeValue
+	for i := range CatalogListSize + 5 {
+		page = append(page, putDatasetItem(t, fmt.Sprintf("ds%04d", i), 1))
+	}
+	got, err := NewCatalog(&catalogDynamo{pages: [][]map[string]types.AttributeValue{page}}, "t").ListDatasets(context.Background())
+	if err != nil || len(got) != CatalogListSize {
 		t.Fatalf("len = %d, err = %v", len(got), err)
 	}
 }
