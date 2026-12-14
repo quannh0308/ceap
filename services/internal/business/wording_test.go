@@ -99,14 +99,18 @@ func TestWordingProposesADrillOnlyWhenTheValidatorAccepts(t *testing.T) {
 		"valid":       {`{"question": "Why?", "filter": "status <> 'delivered'", "group_by": "status"}`, true},
 		"two queries": {`{"question": "Why?", "filter": "1=1; SELECT 2", "group_by": "status"}`, false},
 		"bad group":   {`{"question": "Why?", "filter": "status = 'x'", "group_by": "nope"}`, false},
+		"personal":    {`{"question": "Why?", "filter": "status = 'x'", "group_by": "customer_id"}`, false},
+		"person":      {`{"question": "Why?", "filter": "status = 'x'", "group_by": "person_id"}`, false},
 		"no json":     {`Why?`, false},
 		"no function": {`{"question": "Why?", "filter": "sleep(5) = 1", "group_by": "status"}`, false},
 	}
 	for name, c := range cases {
 		f := []Fact{wordFact()}
 		f[0].Dataset = "orders"
+		g := reviewGroup()
+		g.Tables[0].Notes = &Notes{PII: []string{"customer_id"}}
 		w := Worder{Embed: wordEmbedder{}, Converse: &fakeConverse{reply: c.reply}, Model: "m"}
-		if err := w.WordQuestions(t.Context(), reviewGroup(), f); err != nil {
+		if err := w.WordQuestions(t.Context(), g, f); err != nil {
 			t.Fatal(err)
 		}
 		if got := f[0].Drill != nil; got != c.want {
