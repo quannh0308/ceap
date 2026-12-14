@@ -202,6 +202,7 @@ func paretoFacts(t Table, col, sql string, rows [][]string) []Fact {
 const (
 	MaxRateProbes = 6
 	MinRateLift   = 2.0
+	MinRateHits   = 10
 )
 
 func isCategory(t Table, c dataset.ColumnProfile) bool {
@@ -238,7 +239,9 @@ func rateFacts(t Table, score, cat, sql string, rows [][]string) []Fact {
 	}
 	top, err1 := strconv.ParseFloat(rows[0][2], 64)
 	all, err2 := strconv.ParseFloat(rows[0][3], 64)
-	if err1 != nil || err2 != nil || all <= 0 || top/all < MinRateLift {
+	n, err3 := strconv.ParseFloat(rows[0][1], 64)
+	hits := int64(math.Round(top * n))
+	if err1 != nil || err2 != nil || err3 != nil || all <= 0 || top/all < MinRateLift || hits < MinRateHits {
 		return nil
 	}
 	var bars []Bar
@@ -249,7 +252,7 @@ func rateFacts(t Table, score, cat, sql string, rows [][]string) []Fact {
 	return []Fact{{
 		Kind: "relation", Dataset: t.Dataset, Columns: []string{score, cat},
 		Question: fmt.Sprintf("Why is %s %.1fx higher when %s is %q?", words(score), top/all, words(cat), rows[0][0]),
-		Finding:  fmt.Sprintf("Average %s is %.4f for %s %q against %.4f over all %s rows.", words(score), top, words(cat), rows[0][0], all, t.Dataset),
-		Score:    top / all, Support: MinSupport, SQL: sql, Chart: bars, Action: "program",
+		Finding:  fmt.Sprintf("Average %s is %.4f for %s %q (%s rows) against %.4f over all %s rows.", words(score), top, words(cat), rows[0][0], count(int64(n)), all, t.Dataset),
+		Score:    top / all, Support: hits, SQL: sql, Chart: bars, Action: "program",
 	}}
 }

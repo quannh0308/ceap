@@ -2,44 +2,40 @@
 
 ## Tasks
 
-- [x] 1. Roles and dataset group
-  - [ ] 1.1 `AssignRoles` from meaning words then column names, no dataset ids
-  - [x] 1.2 `LoadGroup`: current READY confirmed version per table, joins from programs
-  - [x] 1.3 Version-pin test: no compiled query reads a `ds_` table outside a pinned CTE
-  - [x] 1.4 Features job pins each join to its recorded version
-  - _Requirements: 1.1-1.4_
+- [x] 1. Group and version pin
+  - [x] 1.1 `LoadGroup`: current READY confirmed version and profile per table, joins from programs
+  - [x] 1.2 `Discover`: key links with at least 50% value overlap, test datasets skipped
+  - [x] 1.3 Version-pin test: no query reads a `ds_` table outside a pinned subquery
+  - [x] 1.4 Features job pins the base table and each join to its recorded version
+  - _Requirements: 1.1-1.3_
 
-- [ ] 2. Pattern library and applicability
-  - [ ] 2.1 Patterns top_items, people, trust, review_targets with needed roles
-  - [ ] 2.2 `Apply` returns applicable questions and missing roles, deterministic
-  - _Requirements: 2.1-2.3_
+- [x] 2. Fact miners
+  - [x] 2.1 Profile facts: concentration, repeated text, outliers, spikes
+  - [x] 2.2 Query facts: date-order contradictions, repeats, skew, days by score, rate by category
+  - [x] 2.3 Scores, support floors and variety (2 per kind first, 8 in total)
+  - _Requirements: 2.1-2.7, 3.1, 3.2_
 
-- [ ] 3. SQL compile and answers
-  - [ ] 3.1 Compile each pattern to pinned SQL; parse rows to facts
-  - [x] 3.2 `GET /datasets/{id}/questions` and MCP `list_questions`
-  - [ ] 3.3 Store question, SQL, rows and versions read
-  - [ ] 3.4 LLM wording under the story guard
-  - _Requirements: 3.1-3.3, 4.3_
-
-- [ ] 4. Overview cards
-  - [x] 4.1 "Questions CEAP asked about this data" with chart, SQL and action
-  - [ ] 4.2 Rank by goal fed, then effect size
+- [x] 3. API, MCP and Overview
+  - [x] 3.1 `GET /datasets/{id}/questions` and MCP `list_questions`
+  - [x] 3.2 Overview card with finding, chart, SQL and action
+  - [ ] 3.3 Store question, SQL, rows and versions read, instead of mining on every call
   - _Requirements: 4.1, 4.2_
 
-- [ ] 5. Proposed questions and actions
-  - [ ] 5.1 LLM proposes up to 5 questions; read-only validator; human accept
-  - [ ] 5.2 "Ask these N people" opens a review-request program with the ranking
-  - _Requirements: 3.3, 5.1-5.3_
+- [ ] 4. Language model steps
+  - [ ] 4.1 RAG-grounded wording of each question under the story guard
+  - [ ] 4.2 Proposed next SQL through the read-only validator, accepted by a person
+  - [ ] 4.3 Role tagging with cached Titan embeddings, LLM for low confidence
+  - [ ] 4.4 Join links shown for one-click confirm into milestone 31 joins
+  - _Requirements: 3.3, 5.1, 5.3_
 
-- [ ] 7. Techniques
-  - [ ] 7.1 RFM segments pattern (person, time, amount)
-  - [ ] 7.2 Role classifier: rules plus cached Titan embeddings, LLM for low confidence
-  - [ ] 7.3 Join discovery by key value overlap and name similarity, one-click confirm
-  - [ ] 7.4 RAG-grounded question proposals over the milestone 22 retrieval path
-  - _Requirements: 6.1-6.6_
+- [ ] 5. More facts and actions
+  - [ ] 5.1 RFM segments for person, time and amount
+  - [ ] 5.2 Pattern floor when mining finds too little
+  - [ ] 5.3 Actions open a prefilled program, check or data request
+  - _Requirements: 5.2_
 
 - [ ] 6. Proof on dev
-  - [ ] 6.1 Olist group answers match the coordinator's Athena check
-  - [ ] 6.2 Sensible questions on online_retail_full and a PaySim dataset
+  - [ ] 6.1 Olist, online_retail_full and PaySim get different top questions on dev
+  - [ ] 6.2 Olist numbers match the coordinator's Athena check or are explained
   - [ ] 6.3 Docs 02, 06, 12, README; `make check` green
-  - _Requirements: 7.1, 7.2_
+  - _Requirements: 6.1, 6.2_

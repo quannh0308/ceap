@@ -150,8 +150,12 @@ func TestRelationParsers(t *testing.T) {
 		t.Fatalf("pareto = %+v", f)
 	}
 	rows := [][]string{{"TRANSFER", "500", "0.05", "0.01"}, {"PAYMENT", "500", "0.001", "0.01"}}
-	if f := rateFacts(people, "is_fraud", "type", "SQL", rows); len(f) != 1 || !strings.Contains(f[0].Question, "5.0x") {
+	if f := rateFacts(people, "is_fraud", "type", "SQL", rows); len(f) != 1 || !strings.Contains(f[0].Question, "5.0x") || f[0].Support != 25 {
 		t.Fatalf("rate = %+v", f)
+	}
+	rare := [][]string{{"TRANSFER", "100", "0.05", "0.01"}, {"PAYMENT", "500", "0.001", "0.01"}}
+	if f := rateFacts(people, "is_fraud", "type", "SQL", rare); f != nil {
+		t.Fatalf("5 hits must not be a fact: %+v", f)
 	}
 	lags := [][]string{{"1", "300", "21.3", "4"}, {"5", "900", "10.7", "4"}}
 	f := bestLags("r", "score", [][2]string{{`b."bought"`, `b."delivered"`}, {`a."w"`, `b."d"`}}, "SQL", lags)
