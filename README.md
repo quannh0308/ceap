@@ -76,6 +76,12 @@ Not for:
 > combined review request over orders, customers and reviews found the
 > 646 delivered orders with no review that Athena counts
 > ([real data](docs/12-real-data.md)).
+> Milestone 33 is in progress: CEAP mines a dataset and the tables linked
+> to it for notable facts and asks about the strongest ones, for example
+> why 1-star Olist reviews come with deliveries 21.3 days after purchase
+> against 10.7 days for 5-star ones. Every number comes from SQL pinned to
+> the current version of each table. Wording by the language model,
+> proposed next queries and RFM segments are left.
 
 ## What problem does it solve?
 

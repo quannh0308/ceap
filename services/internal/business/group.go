@@ -91,14 +91,11 @@ func LoadGroup(ctx context.Context, s Sources, id string) (Group, error) {
 	if err != nil {
 		return Group{}, err
 	}
-	g := Group{Main: id, Tables: []Table{main}}
-	for _, j := range GroupJoins(id, s.Programs) {
-		t, err := LoadTable(ctx, s, j)
-		if err != nil {
-			return Group{}, err
-		}
-		g.Tables = append(g.Tables, t)
+	joined, err := loadTables(ctx, s, GroupJoins(id, s.Programs))
+	if err != nil {
+		return Group{}, err
 	}
+	g := Group{Main: id, Tables: append([]Table{main}, joined...)}
 	g.Links = FindLinks(g.Tables)
 	return g, nil
 }

@@ -148,10 +148,13 @@ CEAP's core.
 ## CEAP asks the questions
 
 The main purpose of CEAP is to understand data well enough to ask the
-right questions itself, then answer them. It tags what each column means,
-finds how tables link, and asks questions from a library of patterns
-keyed by meaning: which items sell most, who is active or at risk, where
-trust is at risk, and which customers to ask for a missing review. A
-language model may propose more questions, grounded in the profile and
-past questions, and a person accepts each one. Every number comes from
-SQL that reads one pinned version of each table; the model only words it.
+right questions itself, then answer them. It reads a dataset and the
+tables linked to it, mines them for notable facts (one value that holds
+most rows, a few sellers that hold most sales, dates in the wrong order,
+scores that move with delivery time, rows far from the rest) and asks
+about the strongest ones with the real names and numbers of that data.
+On the Olist tables it asks why 1-star reviews come with deliveries 21.3
+days after purchase against 10.7 days for 5-star ones; on payments it
+asks why fraud is 2.5x higher for one transfer type. Every number comes
+from SQL that reads one pinned version of each table; a language model
+may word the question, never count.

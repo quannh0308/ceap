@@ -2,9 +2,11 @@ package business
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/readout"
@@ -87,25 +89,48 @@ func otherHolder(g Group, col string) string {
 
 func Discover(ctx context.Context, q readout.QueryRunner, s Sources, g Group, all []dataset.Dataset) (Group, error) {
 	for len(g.Tables) < MaxTables {
-		found := false
-		for ic := range FindCandidates(g, all) {
-			c := &FindCandidates(g, all)[ic]
-			rows, err := q.RunQuery(ctx, OverlapSQL(g, *c), nil)
-			if err != nil || !overlaps(rows) || len(g.Tables) >= MaxTables {
-				continue
-			}
-			t, err := LoadTable(ctx, s, c.Table.Dataset)
-			if err != nil {
-				return Group{}, err
-			}
-			g.Tables, found = append(g.Tables, t), true
-		}
-		if !found {
+		ids := linkedCandidates(ctx, q, g, FindCandidates(g, all))
+		if len(ids) == 0 {
 			break
 		}
+		tables, err := loadTables(ctx, s, ids[:min(len(ids), MaxTables-len(g.Tables))])
+		if err != nil {
+			return Group{}, err
+		}
+		g.Tables = append(g.Tables, tables...)
 	}
 	g.Links = FindLinks(g.Tables)
 	return g, nil
+}
+
+func linkedCandidates(ctx context.Context, q readout.QueryRunner, g Group, cands []Candidate) []string {
+	ok := make([]bool, len(cands))
+	var wg sync.WaitGroup
+	for n := range cands {
+		wg.Go(func() {
+			rows, err := q.RunQuery(ctx, OverlapSQL(g, cands[n]), nil)
+			ok[n] = err == nil && overlaps(rows)
+		})
+	}
+	wg.Wait()
+	var ids []string
+	for n := range cands {
+		if ok[n] {
+			ids = append(ids, cands[n].Table.Dataset)
+		}
+	}
+	return ids
+}
+
+func loadTables(ctx context.Context, s Sources, ids []string) ([]Table, error) {
+	out := make([]Table, len(ids))
+	errs := make([]error, len(ids))
+	var wg sync.WaitGroup
+	for n, id := range ids {
+		wg.Go(func() { out[n], errs[n] = LoadTable(ctx, s, id) })
+	}
+	wg.Wait()
+	return out, errors.Join(errs...)
 }
 
 func overlaps(rows []readout.Row) bool {

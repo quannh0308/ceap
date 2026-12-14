@@ -71,7 +71,14 @@ under "Needs you".
 
 ![Data](images/gui/data.png)
 
-The dataset page has three tabs. **Overview** opens with **About this data**:
+The dataset page has three tabs. On a confirmed dataset the **Overview**
+also shows **Questions CEAP asked about this data**: up to 8 facts CEAP
+mined from the dataset and the tables linked to it, each as a question
+with its finding, a bar chart when it has one, the SQL behind it and what
+it leads to (an explanation, a check, a segment or a program). The card
+names every table and version it read.
+
+**Overview** opens with **About this data**:
 what one row is, the time span and size, what the data is good for, and
 what it needs, the top three gaps with their exact counts (for example
 "4,382 product lines have no description"). The counts come from the

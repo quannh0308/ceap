@@ -200,6 +200,32 @@ flowchart LR
 - **An LLM words, code counts.** The story's "what it needs" numbers come
   from the findings at read time, so they stay true after the next load.
 
+### Questions CEAP asks (milestone 33)
+
+CEAP mines the data for notable facts and asks about the strongest ones,
+in `services/internal/business`.
+
+- **The group:** the dataset, the datasets its programs join, and READY
+  datasets linked by a key whose distinct values overlap by 50% or more
+  (at most 6 tables, test datasets skipped). On Olist this finds
+  reviews, order lines, customers and products from `olist_orders_full`.
+- **Facts from the profile:** a value that holds a large share, a long
+  text repeated 5 or more times, a maximum 50x the average, a day with 5x
+  the median rows. These cost no query.
+- **Facts from pinned SQL:** dates in the unusual order in a table or
+  across a link, id values that repeat, the top 1% of an id that holds
+  most rows, days between dates that move with a score, and a score or
+  flag rate that is 2x higher in one category. Columns qualify by type
+  and values, never by dataset name.
+- **Version pin:** every query reads
+  `(SELECT * FROM "ds_<id>" WHERE _dataset_version = <n>)` at the current
+  READY version; an unpinned join counts each row once per loaded version.
+- **Questions:** facts sort by score and support; at most 2 per kind come
+  first and 8 in total, each with its SQL and the action it leads to.
+  `GET /datasets/{id}/questions` and MCP `list_questions` return them.
+  Language model wording, proposed next SQL, embeddings for roles and
+  RFM segments are not built yet.
+
 ### Ask for the data you need
 
 The checks say what is wrong with the columns a dataset has. Data needs say
