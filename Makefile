@@ -27,7 +27,7 @@ WEB_URL = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name 
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: demo-record load-run data fixtures setup check test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
+.PHONY: demo-record load-run data fixtures setup check test-files test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
 
 setup:
 	mise install
@@ -36,7 +36,7 @@ setup:
 	$(RUN) npm ci
 	cd web && $(RUN) npm ci
 
-check: test-go test-py test-infra test-make test-web test-e2e
+check: test-files test-go test-py test-infra test-make test-web test-e2e
 
 build-lambdas:
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
@@ -133,6 +133,9 @@ test-web:
 
 test-make:
 	./scripts/test-make.sh
+
+test-files:
+	./scripts/check-files.sh
 
 stage-check:
 	@if ! [[ "$(STAGE)" =~ $(STAGE_RULE) ]]; then \

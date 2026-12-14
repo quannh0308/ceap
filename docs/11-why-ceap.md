@@ -85,7 +85,7 @@ later data, not the delivery tool's report.
   gaps took 3 minutes, for about $0.47 of Glue compute in total. API reads
   at 50 requests per second had a p95 of 131 ms, and 99.92% were answered.
 - **Measured on AI actions** ([reliability and AI](09-reliability-and-ai.md)):
-  grounded Enrich wrote 20 of 20 hidden descriptions right, against 29.4%
+  grounded Enrich wrote 195 of 200 hidden descriptions right, against 28.0%
   for copying from a matching row, for $0.0002 a fill. The operations agent
   named the expected cause of 13 of 16 recorded failures, for $0.0058 in
   total. A person accepts or dismisses each of its proposals.

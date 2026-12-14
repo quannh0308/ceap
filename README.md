@@ -13,7 +13,7 @@
 - Asked customers answered 61.6% of the time; the control group answered 5.7% (Olist orders, replayed). ([source](docs/proof/2026-12-13.md))
 - 10 million rows ready in 24 minutes and a live run in 3 minutes, for about $0.47 of Glue compute in total. ([source](docs/10-scale-and-availability.md))
 - API reads at 50 requests per second: p95 131 ms, 99.92% answered (k6, 10 minutes). ([source](docs/10-scale-and-availability.md))
-- Grounded Enrich wrote 20 of 20 hidden product descriptions right; copying from a matching row got 29.4%. ([source](docs/09-reliability-and-ai.md))
+- Grounded Enrich wrote 195 of 200 hidden product descriptions right (97.5%); copying from a matching row got 28.0%. ([source](docs/09-reliability-and-ai.md))
 - The operations agent named the expected cause of 13 of 16 recorded failures, for $0.0058 in total. ([source](docs/09-reliability-and-ai.md))
 
 ### Who it is for
