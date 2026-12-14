@@ -111,7 +111,7 @@ each from a mined fact:
 |---|---|
 | Why do rows with review score 1 take 21.3 days from purchase to delivery, against 10.7 days for score 5? | days between two order dates, averaged per review score across the reviews link |
 | Why is the delivered date more than a day before the shipping limit date in 15,902 order lines? | date order across the order lines link (14.4% of 110,196) |
-| Why is the review creation date more than a day before delivery in 5,127 reviews? | date order across the reviews link (5.3% of 96,359) |
+| Why is the estimated delivery date more than a day before the review creation date in 9,016 reviews? | date order across the reviews link (9.1% of 99,224) |
 | Why does customer state "SP" hold 42.0% of customers? | concentration in the customers profile (41,746 of 99,441) |
 | Who are the 2,997 customer unique ids that appear in more than one customer row, up to 17 times? | repeats of an id column (2,997 of 96,096) |
 | What makes the top 30 of 3,095 sellers hold 26.4% of order lines? | top 1% skew of an id column |
@@ -125,8 +125,9 @@ test `TestQuestionsAreMinedFromEachDataset` repeats this with
 `CEAP_SMOKE_QUESTIONS` set to the dataset ids.
 
 Against the coordinator's read-only Athena check: 96,096 people, 2,997
-repeat buyers, the maximum of 17 orders and 5,127 reviews written over a
-day before delivery match. The sales ranking (top category
+repeat buyers and the maximum of 17 orders match. The miner also finds
+the 5,127 reviews written over a day before delivery (5.3% of 96,359),
+but ranks it below the top 8, because only 2 facts of one kind come first. The sales ranking (top category
 `cama_mesa_banho`, 11,115 items), the active-people counts, the 2,857
 reviews on undelivered orders, the 547 orders with several reviews, the
 55 reused texts and the 144 products with no review, with the 135 people
