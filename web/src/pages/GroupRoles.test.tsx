@@ -18,7 +18,7 @@ test('the columns tab shows tagged roles with confidence and who tagged them', a
 });
 
 test('a found link is joined with one click', async () => {
-  renderApp('/data/online_retail_full');
+  renderApp('/data/online_retail_full/details/tables');
   const card = (await screen.findByRole('heading', { name: 'Tables linked to this data' })).closest('section') as HTMLElement;
   expect(within(card).getByText('83%')).toBeInTheDocument();
   await userEvent.click(within(card).getByRole('button', { name: 'Use this link' }));

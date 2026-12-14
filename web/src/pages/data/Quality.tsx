@@ -1,0 +1,49 @@
+import { useParams } from 'react-router-dom';
+import { count, percent } from '../../lib/format';
+import { Card, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { DatasetChecks } from '../DatasetChecks';
+import { ActionStart } from './ActionStart';
+import { useActions, useDataHome, type QualityIssue, type SuggestedAction } from './homeQueries';
+import { FIX_BY } from './homeWords';
+
+function IssueRow({ id, issue, action }: { id: string; issue: QualityIssue; action?: SuggestedAction }) {
+  return (
+    <li className="quality-issue">
+      <div className="issue-row"><strong>{issue.label}</strong><span className="muted">{count(issue.count)} {issue.unit}, {percent(issue.share)}</span></div>
+      <div className="meter" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.round(issue.share * 100))}%` }} /></div>
+      <div className="issue-row">
+        <span className="issue-fix">Fix: {FIX_BY[issue.fixBy] ?? issue.fixBy}</span>
+        {action && <ActionStart datasetId={id} action={action} />}
+      </div>
+    </li>
+  );
+}
+
+function Issues({ id }: { id: string }) {
+  const home = useDataHome(id);
+  const actions = useActions(id).data?.actions ?? [];
+  if (home.isPending) return <Skeleton label="Loading issues" />;
+  if (home.isError) return <Card title="Issues"><p className="muted">The issue list is not ready yet. The checks below still work.</p></Card>;
+  const { completeness, issues } = home.data.quality;
+  return (
+    <Card title="Issues" variant="elevated">
+      <p className="muted">{percent(completeness)} of records complete.</p>
+      {issues.length === 0 ? <p>No issues found.</p> : (
+        <ul className="issue-list">
+          {issues.map((i) => <IssueRow key={i.id} id={id} issue={i} action={actions.find((a) => a.id === i.actionId)} />)}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+export function Quality() {
+  const { id = '' } = useParams();
+  return (
+    <div className="data-page">
+      <PageHeader title="Quality" subtitle="What is missing or wrong, and who can fix it." />
+      <Issues id={id} />
+      <DatasetChecks id={id} />
+    </div>
+  );
+}

@@ -1,15 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { useDatasets } from '../api/queries';
 import { readData } from '../api/result';
 import { count } from '../lib/format';
 import { label, readableName } from '../lib/words';
 import { Chip, StatusChip } from '../ui/Chip';
-import { Icon } from '../ui/Icon';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
-import { TabPanel, Tabs, useTab } from '../ui/Tabs';
 import { UsedByPrograms } from './CombinedDatasets';
 import { RelativeTime, ShowMore } from '../ui/Text';
 import { DatasetChecks } from './DatasetChecks';
@@ -20,8 +18,6 @@ import { DatasetQuestions } from './DatasetQuestions';
 import { GroupLinks, TaggedRoles } from './GroupRoles';
 import { DefaultAppNotes, useDisabledDefaults } from './DefaultAppNotes';
 import type { ColumnProfile, Dataset } from './schemaForm';
-
-const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'columns', label: 'Columns' }, { id: 'checks', label: 'Checks' }];
 
 function Explanation({ dataset }: { dataset: Dataset }) {
   const text = dataset.schema.reasons.join(' ');
@@ -129,34 +125,29 @@ function ColumnsTab({ dataset, columns }: { dataset: Dataset; columns: ColumnPro
   );
 }
 
-function TabContent({ tab, dataset, columns }: { tab: string; dataset: Dataset; columns: ColumnProfile[] }) {
-  if (tab === 'columns') return <ColumnsTab dataset={dataset} columns={columns} />;
-  if (tab === 'checks') return <DatasetChecks id={dataset.id} />;
-  return <Overview dataset={dataset} columns={columns} />;
+type DetailSection = 'tables' | 'columns';
+
+function SectionContent({ section, dataset, columns }: { section: DetailSection; dataset: Dataset; columns: ColumnProfile[] }) {
+  if (section === 'columns') return <><ColumnsTab dataset={dataset} columns={columns} /><DatasetChecks id={dataset.id} /></>;
+  return <><Overview dataset={dataset} columns={columns} /><UsedByPrograms datasetId={dataset.id} /></>;
 }
 
-function DatasetView({ dataset }: { dataset: Dataset }) {
-  const [tab, setTab] = useTab(TABS);
+function DatasetView({ dataset, section }: { dataset: Dataset; section: DetailSection }) {
   const profile = useProfile(dataset.id, dataset.status === 'READY');
   const summary = useDatasets().data?.items.find((d) => d.id === dataset.id);
   const columns = profile.data?.columns ?? [];
   return (
-    <div className="page">
-      <Link to="/data" className="back-link"><Icon name="back" size={18} /> Data</Link>
+    <div className="data-page">
       <PageHeader title={readableName(dataset.id)} subtitle={<Subtitle dataset={dataset} updatedAt={summary?.updatedAt} />}>
         <div className="chip-row"><StatusChip status={dataset.status} /><StatusChip status={dataset.schema.status} /></div>
       </PageHeader>
-      <Tabs label="Dataset" tabs={TABS} current={tab} onSelect={setTab} />
-      <TabPanel id={tab}>
-        {profile.isFetching && <Skeleton />}
-        <TabContent tab={tab} dataset={dataset} columns={columns} />
-        {tab === 'overview' && <UsedByPrograms datasetId={dataset.id} />}
-      </TabPanel>
+      {profile.isFetching && <Skeleton />}
+      <SectionContent section={section} dataset={dataset} columns={columns} />
     </div>
   );
 }
 
-export function DatasetPage() {
+export function DatasetPage({ section = 'tables' }: { section?: DetailSection }) {
   const { id = '' } = useParams();
   const api = useApi();
   const dataset = useQuery({
@@ -164,7 +155,7 @@ export function DatasetPage() {
     queryFn: async () => readData(await api.GET('/datasets/{id}', { params: { path: { id } } })),
     refetchInterval: (query) => pickRefresh(query.state.data),
   });
-  if (dataset.isPending) return <div className="page"><Skeleton /></div>;
-  if (dataset.isError) return <div className="page"><ErrorState error={dataset.error} onRetry={() => void dataset.refetch()} /></div>;
-  return <DatasetView dataset={dataset.data} />;
+  if (dataset.isPending) return <Skeleton />;
+  if (dataset.isError) return <ErrorState error={dataset.error} onRetry={() => void dataset.refetch()} />;
+  return <DatasetView dataset={dataset.data} section={section} />;
 }

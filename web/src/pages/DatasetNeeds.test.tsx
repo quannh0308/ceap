@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 
 test('the overview lists what the data is missing, measured first', async () => {
-  const { container } = renderApp('/data/online_retail_full');
+  const { container } = renderApp('/data/online_retail_full/details/tables');
   const card = (await screen.findByRole('heading', { name: 'What your data is missing' })).closest('section') as HTMLElement;
   const rows = within(await within(card).findByRole('list', { name: 'Missing data' })).getAllByRole('listitem');
   expect(rows[0]).toHaveTextContent('customer_id is empty on 243,007 rows (22.8%).');
@@ -26,7 +26,7 @@ test('the overview lists what the data is missing, measured first', async () => 
 });
 
 test('asking the owner records the request and shows the text', async () => {
-  renderApp('/data/online_retail_full', { token: approver });
+  renderApp('/data/online_retail_full/details/tables', { token: approver });
   const card = (await screen.findByRole('heading', { name: 'What your data is missing' })).closest('section') as HTMLElement;
   const row = within(await within(card).findByRole('list', { name: 'Missing data' })).getAllByRole('listitem')[1];
   await userEvent.click(within(row).getByRole('button', { name: 'Ask the owner for this data' }));
@@ -37,7 +37,7 @@ test('asking the owner records the request and shows the text', async () => {
 });
 
 test('a proposed need can be accepted', async () => {
-  renderApp('/data/online_retail_full', { token: approver });
+  renderApp('/data/online_retail_full/details/tables', { token: approver });
   const card = (await screen.findByRole('heading', { name: 'What your data is missing' })).closest('section') as HTMLElement;
   const row = within(await within(card).findByRole('list', { name: 'Missing data' })).getAllByRole('listitem')[2];
   await userEvent.click(within(row).getByRole('button', { name: 'Accept' }));
@@ -54,7 +54,7 @@ test('a delivered need shows what changed', async () => {
   const state = createDemoState();
   state.needs = { online_retail_full: [{ needId: 'template:contact', source: 'template', what: 'customer email or phone number', why: 'A new dataset version has this data.', unlocks: ['review-request', 'ask'], reach: { rows: 1_067_371 }, effect: { measured: true, rows: 1_067_371, text: '1,067,371 rows are now actionable. Now available: review-request, ask.' }, status: 'delivered', request: { channel: 'copy', status: 'delivered', sentAt: '2026-12-01T00:00:00Z' } }] };
   server.use(...buildDemoHandlers(API, state));
-  renderApp('/data/online_retail_full');
+  renderApp('/data/online_retail_full/details/tables');
   const card = (await screen.findByRole('heading', { name: 'What your data is missing' })).closest('section') as HTMLElement;
   const row = within(await within(card).findByRole('list', { name: 'Missing data' })).getAllByRole('listitem')[0];
   expect(row).toHaveTextContent('Delivered: customer email or phone number.');

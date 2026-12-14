@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 test('the dataset overview opens with the story and the data health card', async () => {
-  const { container } = renderApp('/data/online_retail_full');
+  const { container } = renderApp('/data/online_retail_full/details/tables');
   const about = (await screen.findByRole('heading', { name: 'About this data' })).closest('section') as HTMLElement;
   expect(about).toHaveTextContent('1,067,371 lines from Dec 2009 to Dec 2011');
   const uses = within(within(about).getByRole('list', { name: 'Good for' })).getAllByRole('listitem');
@@ -41,7 +41,7 @@ test('the dataset overview opens with the story and the data health card', async
 });
 
 test('fix it with a program opens the new program flow with the template', async () => {
-  renderApp('/data/online_retail_full');
+  renderApp('/data/online_retail_full/details/tables');
   const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
   const buttons = within(health).getAllByRole('button', { name: 'Fix it with a program' });
   await userEvent.click(buttons[0]);
@@ -49,7 +49,7 @@ test('fix it with a program opens the new program flow with the template', async
 });
 
 test('a dataset with no checks run shows no story', async () => {
-  renderApp('/data/online_retail');
+  renderApp('/data/online_retail/details/tables');
   await screen.findByRole('heading', { name: 'What this data is' });
   expect(screen.queryByRole('heading', { name: 'About this data' })).not.toBeInTheDocument();
 });

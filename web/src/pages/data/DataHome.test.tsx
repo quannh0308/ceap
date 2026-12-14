@@ -1,0 +1,221 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
+import { expectNoSeriousIssues } from '../../test/a11y';
+import { API, renderApp, server, useMockServer } from '../../test/render';
+import { rankActions } from './Actions';
+import { groupFamilies } from './families';
+import { describeState } from './NotReady';
+import { pickCampaign, shortProduct } from './Products';
+import { formatHeadline } from './Summary';
+import { buildStartBody } from './ActionStart';
+import { listCustomerNumbers } from './Customers';
+
+useMockServer();
+beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
+
+function menu(): HTMLElement {
+  return screen.getByRole('navigation', { name: 'Data sections' });
+}
+
+test('the summary answers what the data holds, how good it is and what to do', async () => {
+  const { container } = renderApp('/data/olist_orders');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Olist store' })).toBeInTheDocument();
+  expect(screen.getByText('An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables.')).toBeInTheDocument();
+  const headlines = within(screen.getByRole('list', { name: 'Headline numbers' })).getAllByRole('listitem');
+  expect(headlines.map((h) => h.textContent)).toEqual(['99,441orders', '32,951products, 162 with no review', '96,096customers, 2,997 came back', '97%complete']);
+  const contains = screen.getByRole('region', { name: 'What it contains' });
+  expect(within(contains).getByText('Order lines (product, price)').parentElement).toHaveTextContent('112,650');
+  expect(within(contains).getByText(/Top category: bed, bath and table/)).toBeInTheDocument();
+  const quality = screen.getByRole('region', { name: 'Data quality' });
+  expect(quality).toHaveTextContent('4 issues');
+  expect(within(quality).getByText('No delivery date').closest('li')).toHaveTextContent('No delivery dateFix: Data owner2,965 orders');
+  const suggested = screen.getByRole('region', { name: 'Suggested actions' });
+  expect(within(suggested).getAllByRole('listitem')).toHaveLength(3);
+  expect(within(suggested).getByRole('button', { name: 'Start daily campaign' })).toBeInTheDocument();
+  expect(within(suggested).getAllByRole('button', { name: 'Send data request' })).toHaveLength(2);
+  await expectNoSeriousIssues(container);
+});
+
+test('starting an action from the summary shows it running and counts it in the menu', async () => {
+  renderApp('/data/olist_orders');
+  const suggested = await screen.findByRole('region', { name: 'Suggested actions' });
+  expect(await within(menu()).findByRole('link', { name: 'Actions 6' })).toBeInTheDocument();
+  await userEvent.click(within(suggested).getByRole('button', { name: 'Start daily campaign' }));
+  expect(await screen.findByText('Daily review campaign: running')).toBeInTheDocument();
+  expect(await within(suggested).findByText('Running')).toBeInTheDocument();
+  expect(within(suggested).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/data/olist_orders/actions');
+  expect(await within(menu()).findByRole('link', { name: 'Actions 1 running' })).toBeInTheDocument();
+});
+
+test('the menu gives each page its own address with counts, and a picker on small screens', async () => {
+  renderApp('/data/olist_orders');
+  const nav = await screen.findByRole('navigation', { name: 'Data sections' });
+  expect(await within(nav).findByRole('link', { name: 'Products 32,951' })).toHaveAttribute('href', '/data/olist_orders/products');
+  expect(await within(nav).findByRole('link', { name: 'Customers 96,096' })).toHaveAttribute('href', '/data/olist_orders/customers');
+  expect(within(nav).getByRole('link', { name: 'Quality 4 issues' })).toHaveAttribute('href', '/data/olist_orders/quality');
+  expect(within(nav).getByRole('link', { name: 'Columns CEAP adds' })).toHaveAttribute('href', '/data/olist_orders/details/adds');
+  expect(within(nav).getByText('Olist store (5 tables)')).toBeInTheDocument();
+  expect(within(nav).getByText('Other data')).toBeInTheDocument();
+  expect(within(nav).getByRole('link', { name: 'PaySim' })).toHaveAttribute('href', '/data/paysim');
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Section' }), 'Details: Tables and links');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Olist orders' })).toBeInTheDocument();
+});
+
+test('old tab links open the matching page', async () => {
+  renderApp('/data/online_retail?tab=checks');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Quality' })).toBeInTheDocument();
+  renderApp('/data/online_retail?tab=overview');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Online retail' })).toBeInTheDocument();
+  renderApp('/data/online_retail/elsewhere');
+  expect(await screen.findAllByRole('heading', { level: 1, name: 'Online retail' })).not.toHaveLength(0);
+});
+
+test('products filter, search, sort and page, and the selection starts one campaign', async () => {
+  const bodies: unknown[] = [];
+  server.events.on('request:start', ({ request }) => {
+    if (request.url.includes('/start')) void request.clone().json().then((b) => bodies.push(b));
+  });
+  const { container } = renderApp('/data/olist_orders/products');
+  expect(await screen.findByText('32,951 products, one row each.')).toBeInTheDocument();
+  expect(screen.getByText('1\u201325 of 32,951')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'No review (162)' }));
+  expect(await screen.findByText('1\u201325 of 162')).toBeInTheDocument();
+  const rows = within(screen.getByRole('table', { name: 'Products' })).getAllByRole('row').slice(1);
+  expect(rows[0]).toHaveTextContent('No review');
+  expect(rows[0]).toHaveTextContent(/Ask \d+ buyers/);
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(await screen.findByText('26\u201350 of 162')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Previous' }));
+  await screen.findByText('1\u201325 of 162');
+  const boxes = screen.getAllByRole('checkbox');
+  await userEvent.click(boxes[0]);
+  await userEvent.click(boxes[1]);
+  expect(screen.getByText('2 selected')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Start campaign for selected' }));
+  expect(await screen.findByText('Daily review campaign: running for 2 products')).toBeInTheDocument();
+  expect(bodies).toEqual([{ cadence: 'daily', products: [expect.any(String), expect.any(String)] }]);
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'Revenue');
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'zzzz{Enter}');
+  expect(await screen.findByText('No product matches.')).toBeInTheDocument();
+  await expectNoSeriousIssues(container);
+  server.events.removeAllListeners();
+});
+
+test('products and customers say why they are not there', async () => {
+  renderApp('/data/paysim/products');
+  expect(await screen.findByText('This data has no product column, so there is no product list.')).toBeInTheDocument();
+  renderApp('/data/online_retail/products');
+  expect(await screen.findByText('CEAP is building the product list. This takes a few minutes.')).toBeInTheDocument();
+  renderApp('/data/paysim/customers');
+  expect(await screen.findByText('This data has payments between accounts, not customers who buy.')).toBeInTheDocument();
+});
+
+test('customers show counts and segments with a start action', async () => {
+  const { container } = renderApp('/data/olist_orders/customers');
+  const numbers = await screen.findByRole('list', { name: 'Customer numbers' });
+  expect(numbers).toHaveTextContent('96,096People');
+  expect(numbers).toHaveTextContent('SP (42%)Top region');
+  expect(numbers).toHaveTextContent('0Can be contacted');
+  const champions = screen.getByText('Champions').closest('li') as HTMLElement;
+  expect(champions).toHaveTextContent('2,997 people, 3.1%');
+  expect(await within(champions).findByRole('button', { name: 'Start daily campaign' })).toBeInTheDocument();
+  await expectNoSeriousIssues(container);
+});
+
+test('quality lists issues with who fixes each, then the checks', async () => {
+  renderApp('/data/olist_orders/quality');
+  const issues = await screen.findByRole('region', { name: 'Issues' });
+  const email = within(issues).getByText('No customer email').closest('li') as HTMLElement;
+  expect(email).toHaveTextContent('99,441 customers, 100%');
+  expect(email).toHaveTextContent('Fix: Data owner');
+  expect(await within(email).findByRole('button', { name: 'Send data request' })).toBeInTheDocument();
+  expect(within(issues).getByText('Review before delivery').closest('li')).toHaveTextContent('Fix: CEAP');
+  expect(await screen.findByRole('list', { name: 'Built-in checks' })).toBeInTheDocument();
+});
+
+test('actions are ranked, explain why and start with the chosen cadence', async () => {
+  const bodies: unknown[] = [];
+  server.events.on('request:start', ({ request }) => {
+    if (request.url.includes('/start')) void request.clone().json().then((b) => bodies.push(b));
+  });
+  const { container } = renderApp('/data/olist_orders/actions');
+  const cards = within(await screen.findByRole('list', { name: 'Suggested actions' })).getAllByRole('listitem');
+  expect(cards).toHaveLength(6);
+  expect(cards[0]).toHaveTextContent('1 of 6 \u00b7 Ask customers');
+  expect(cards[0]).toHaveTextContent('Reaches 135 people.');
+  await userEvent.click(within(cards[3]).getByRole('button', { name: 'Why' }));
+  const why = screen.getByRole('region', { name: 'Why this action' });
+  expect(why).toHaveTextContent('Why: Ask buyers for photos');
+  expect(why).toHaveTextContent('Held out to prove it works1,649');
+  await userEvent.click(within(why).getByText('Evidence'));
+  expect(within(why).getByText(/photos <= 1/)).toBeInTheDocument();
+  await userEvent.click(within(why).getByRole('radio', { name: 'Daily' }));
+  await userEvent.click(within(why).getByRole('button', { name: 'Start daily campaign' }));
+  expect(await within(why).findByText('Running')).toBeInTheDocument();
+  expect(bodies).toEqual([{ cadence: 'daily' }]);
+  await expectNoSeriousIssues(container);
+  server.events.removeAllListeners();
+});
+
+test('a blocked action says why and cannot start', async () => {
+  renderApp('/data/online_retail/actions');
+  const cards = within(await screen.findByRole('list', { name: 'Suggested actions' })).getAllByRole('listitem');
+  const blocked = cards.find((c) => c.textContent?.includes('Daily review campaign')) as HTMLElement;
+  expect(within(blocked).getByRole('button', { name: 'Start daily campaign' })).toBeDisabled();
+  expect(blocked).toHaveTextContent('Blocked: no contact column');
+});
+
+test('status columns turn on and show counts and a sample', async () => {
+  const { container } = renderApp('/data/olist_orders/details/adds');
+  const toggle = await screen.findByRole('switch', { name: 'Write status columns' });
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect(screen.getByText('next_action').closest('li')).toHaveTextContent('What CEAP would do next for this order.');
+  await userEvent.click(toggle);
+  expect(await screen.findByText('Status columns turned on')).toBeInTheDocument();
+  expect(await screen.findByText(/CEAP writes them to ceap.status_olist_orders/)).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Records per next action' })).toHaveTextContent('Ask review141');
+  expect(within(screen.getByRole('table', { name: 'Sample rows' })).getAllByRole('row')).toHaveLength(21);
+  await expectNoSeriousIssues(container);
+});
+
+test('pages say not ready yet when the server cannot answer', async () => {
+  const fail = () => HttpResponse.json({ code: 'internal', message: 'not built', details: [] }, { status: 500 });
+  server.use(http.get(`${API}/datasets/:id/home`, fail), http.get(`${API}/datasets/:id/products`, fail), http.get(`${API}/datasets/:id/actions`, fail), http.get(`${API}/datasets/:id/customers`, fail), http.get(`${API}/datasets/:id/status`, fail));
+  renderApp('/data/olist_orders');
+  expect(await screen.findByText('The summary is not ready yet')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'See the tables' })).toHaveAttribute('href', '/data/olist_orders/details/tables');
+  expect(within(menu()).getByRole('link', { name: 'Products' })).toBeInTheDocument();
+  for (const [path, text] of [['products', 'The product list'], ['customers', 'The customer view'], ['actions', 'The action list'], ['details/adds', 'Status columns']]) {
+    renderApp(`/data/olist_orders/${path}`);
+    expect((await screen.findAllByText(`${text} is not ready yet`)).length).toBeGreaterThan(0);
+  }
+  renderApp('/data/olist_orders/quality');
+  expect(await screen.findByText(/The issue list is not ready yet/)).toBeInTheDocument();
+});
+
+test('the data list groups datasets by family', async () => {
+  renderApp('/data');
+  expect(await screen.findByRole('heading', { name: 'Olist orders (1 table)' })).toBeInTheDocument();
+  const other = screen.getByRole('region', { name: 'Other data' });
+  expect(within(other).getByRole('link', { name: 'Online retail full' })).toBeInTheDocument();
+});
+
+test('helpers group families, pick a campaign and format numbers', () => {
+  const groups = groupFamilies([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], [{ dataset: 'a', joins: { x: 'b' } }, { dataset: 'b' }, { dataset: 'z' }]);
+  expect(groups).toEqual([{ main: 'a', members: [{ id: 'a' }, { id: 'b' }] }, { main: null, members: [{ id: 'c' }, { id: 'd' }] }]);
+  expect(pickCampaign([{ next: { label: 'x', actionId: 'campaign-photos' } }, { next: { label: 'y', actionId: 'request-x' } }] as never)).toBe('campaign-photos');
+  expect(pickCampaign([])).toBe('campaign-reviews');
+  expect(shortProduct('abc')).toBe('abc');
+  expect(shortProduct('0123456789abcdef')).toBe('\u2026abcdef');
+  expect(formatHeadline({ label: 'x', value: 0.5, unit: 'share' })).toBe('50%');
+  const a = { id: 'a', kind: 'check', by: 'ceap', title: 't', why: 'w', count: 1, unit: 'u', rank: 2, state: 'suggested' };
+  expect(rankActions([a, { ...a, id: 'b', rank: 1 }, { ...a, id: 'c', count: 5 }]).map((x) => x.id)).toEqual(['b', 'c', 'a']);
+  expect(buildStartBody(a)).toEqual({});
+  expect(buildStartBody({ ...a, kind: 'campaign' }, { products: ['p'] })).toEqual({ products: ['p'], cadence: 'daily' });
+  expect(describeState('building')).toMatch(/building/);
+  expect(describeState('unavailable')).toMatch(/does not have/);
+  expect(describeState('ready')).toBeUndefined();
+  expect(listCustomerNumbers({ id: 'x', state: 'ready', people: 3, repeat: 1, segments: [] })).toEqual([{ label: 'People', value: '3' }, { label: 'Came back', value: '1' }]);
+});

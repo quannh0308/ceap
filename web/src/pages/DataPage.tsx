@@ -9,6 +9,7 @@ import { Chip, StatusChip } from '../ui/Chip';
 import { DataTable, type Column } from '../ui/DataTable';
 import { EmptyState, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { RelativeTime } from '../ui/Text';
+import { groupFamilies } from './data/families';
 
 export function groupUsers(programs: { id: string; dataset: string }[]): Map<string, string[]> {
   const users = new Map<string, string[]>();
@@ -30,7 +31,21 @@ function DataBody({ items, loaded }: { items: DatasetSummary[]; loaded: boolean 
   const programs = useProgramList();
   if (loaded && items.length === 0) return <EmptyState icon="data" title="No data yet" text="Upload a CSV or Parquet file to start." action={<LinkButton to="/data/new">Upload a file</LinkButton>} />;
   if (items.length === 0) return null;
-  return <DataTable caption="Datasets" columns={buildColumns(groupUsers(programs.data?.items ?? []))} rows={items} rowKey={(d) => d.id} />;
+  const list = programs.data?.items ?? [];
+  const columns = buildColumns(groupUsers(list));
+  return (
+    <>
+      {groupFamilies(items, list).map((g) => {
+        const title = g.main ? `${readableName(g.main)} (${g.members.length} ${g.members.length === 1 ? 'table' : 'tables'})` : 'Other data';
+        return (
+          <section key={g.main ?? 'other'} className="data-family" aria-label={title}>
+            <h2 className="data-family-title">{title}</h2>
+            <DataTable caption={title} columns={columns} rows={g.members} rowKey={(d) => d.id} />
+          </section>
+        );
+      })}
+    </>
+  );
 }
 
 export function DataPage() {

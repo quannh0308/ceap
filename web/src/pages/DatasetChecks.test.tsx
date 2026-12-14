@@ -18,8 +18,7 @@ function token(groups: string[]): string {
 }
 
 async function openChecks(groups = ['approvers']) {
-  const view = renderApp('/data/online_retail_full', { token: token(groups) });
-  await userEvent.click(await screen.findByRole('tab', { name: 'Checks' }));
+  const view = renderApp('/data/online_retail_full/quality', { token: token(groups) });
   const card = (await screen.findByRole('heading', { name: 'Proposed, to review' })).closest('section') as HTMLElement;
   return { ...view, card };
 }
@@ -42,7 +41,7 @@ test('accepting the cancellation check moves it to accepted and marks the findin
   expect(await screen.findByText('Check accepted. It runs with the next checks.')).toBeInTheDocument();
   const accepted = await screen.findByRole('list', { name: 'Accepted checks' });
   expect(accepted).toHaveTextContent('Invoices starting with C are cancellations');
-  await userEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+  await userEvent.click(screen.getByRole('link', { name: 'Tables and links' }));
   const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
   const quantity = within(health).getAllByRole('listitem').find((li) => li.textContent?.includes('negative quantity')) as HTMLElement;
   expect(quantity).toHaveTextContent('Proposed');
@@ -77,7 +76,7 @@ test('a person outside the approvers sees the review actions disabled', async ()
 });
 
 test('mark as expected on an explain-only finding shows a snackbar and turns it expected', async () => {
-  renderApp('/data/online_retail_full', { token: token(['approvers']) });
+  renderApp('/data/online_retail_full/details/tables', { token: token(['approvers']) });
   const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
   const buttons = within(health).getAllByRole('button', { name: 'Mark as expected' });
   expect(buttons).toHaveLength(3);

@@ -1,0 +1,128 @@
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useDataset, useDatasets, useProgramList } from '../../api/queries';
+import { count } from '../../lib/format';
+import { readableName } from '../../lib/words';
+import { Icon } from '../../ui/Icon';
+import { ErrorState, Skeleton } from '../../ui/Surfaces';
+import { groupFamilies } from './families';
+import { useActions, useCustomers, useDataHome, useProducts, type DataHome, type DatasetProducts, type SuggestedAction } from './homeQueries';
+
+interface Section {
+  path: string;
+  label: string;
+  count?: string;
+  sub?: boolean;
+}
+
+const OLD_TABS: Record<string, string> = { columns: 'details/columns', checks: 'quality', overview: '' };
+
+function plural(n: number, word: string): string {
+  return `${count(n)} ${n === 1 ? word : `${word}s`}`;
+}
+
+function countActions(actions: SuggestedAction[]): string | undefined {
+  const running = actions.filter((a) => a.state === 'running').length;
+  if (running > 0) return `${count(running)} running`;
+  return actions.length > 0 ? count(actions.length) : undefined;
+}
+
+function readyCount(data: { state: string } | undefined, n: number | undefined): string | undefined {
+  return data?.state === 'ready' && n !== undefined ? count(n) : undefined;
+}
+
+function countProducts(products?: DatasetProducts): string | undefined {
+  return readyCount(products, products?.filters.find((f) => f.filter === 'all')?.count ?? products?.total);
+}
+
+function countIssues(home?: DataHome): string | undefined {
+  const issues = home?.quality.issues.length ?? 0;
+  return issues > 0 ? plural(issues, 'issue') : undefined;
+}
+
+function useSections(id: string): Section[] {
+  const people = useCustomers(id).data;
+  return [
+    { path: '', label: 'Summary' },
+    { path: 'products', label: 'Products', count: countProducts(useProducts(id).data) },
+    { path: 'customers', label: 'Customers', count: readyCount(people, people?.people) },
+    { path: 'quality', label: 'Quality', count: countIssues(useDataHome(id).data) },
+    { path: 'actions', label: 'Actions', count: countActions(useActions(id).data?.actions ?? []) },
+    { path: 'details/tables', label: 'Tables and links', sub: true },
+    { path: 'details/columns', label: 'Columns and checks', sub: true },
+    { path: 'details/adds', label: 'Columns CEAP adds', sub: true },
+  ];
+}
+
+function useOtherData(id: string): { id: string; label: string }[] {
+  const items = useDatasets().data?.items ?? [];
+  const programs = useProgramList().data?.items ?? [];
+  return groupFamilies(items, programs).flatMap((g) => (g.main ? [g.members[0]] : g.members)).filter((d) => d.id !== id).map((d) => ({ id: d.id, label: readableName(d.id) }));
+}
+
+function MenuLink({ id, section }: { id: string; section: Section }) {
+  return (
+    <NavLink to={section.path ? `/data/${id}/${section.path}` : `/data/${id}`} end className={section.sub ? 'data-menu-link sub' : 'data-menu-link'}>
+      <span>{section.label}</span>
+      {section.count && <>{' '}<span className="data-menu-count">{section.count}</span></>}
+    </NavLink>
+  );
+}
+
+function DataMenu({ id, name, tables, sections }: { id: string; name: string; tables?: number; sections: Section[] }) {
+  const others = useOtherData(id);
+  return (
+    <nav className="data-menu" aria-label="Data sections">
+      <div className="data-menu-group">{name}{tables && tables > 1 ? ` (${tables} tables)` : ''}</div>
+      {sections.filter((s) => !s.sub).map((s) => <MenuLink key={s.path} id={id} section={s} />)}
+      <div className="data-menu-group">Details</div>
+      {sections.filter((s) => s.sub).map((s) => <MenuLink key={s.path} id={id} section={s} />)}
+      {others.length > 0 && <div className="data-menu-group">Other data</div>}
+      {others.map((o) => <Link key={o.id} to={`/data/${o.id}`} className="data-menu-link">{o.label}</Link>)}
+    </nav>
+  );
+}
+
+function currentSection(id: string, pathname: string): string {
+  const prefix = `/data/${id}`;
+  return pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length + 1) : '';
+}
+
+function SectionPicker({ id, sections }: { id: string; sections: Section[] }) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  return (
+    <label className="data-picker">
+      <span className="visually-hidden">Section</span>
+      <select value={currentSection(id, pathname)} onChange={(e) => navigate(e.target.value ? `/data/${id}/${e.target.value}` : `/data/${id}`)}>
+        {sections.map((s) => <option key={s.path} value={s.path}>{s.sub ? `Details: ${s.label}` : s.label}{s.count ? ` (${s.count})` : ''}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function DataHomeFrame({ id }: { id: string }) {
+  const home = useDataHome(id).data;
+  const sections = useSections(id);
+  const name = home?.family.name ?? readableName(id);
+  return (
+    <div className="data-home">
+      <DataMenu id={id} name={name} tables={home?.family.tables.length} sections={sections} />
+      <div className="data-home-main">
+        <Link to="/data" className="back-link data-back"><Icon name="back" size={18} /> Data</Link>
+        <SectionPicker id={id} sections={sections} />
+        <Outlet />
+      </div>
+    </div>
+  );
+}
+
+export function DataHomeLayout() {
+  const { id = '' } = useParams();
+  const { search } = useLocation();
+  const dataset = useDataset(id);
+  const tab = new URLSearchParams(search).get('tab');
+  if (tab !== null && tab in OLD_TABS) return <Navigate to={OLD_TABS[tab] ? `/data/${id}/${OLD_TABS[tab]}` : `/data/${id}`} replace />;
+  if (dataset.isPending) return <div className="page"><Skeleton /></div>;
+  if (dataset.isError) return <div className="page"><ErrorState error={dataset.error} onRetry={() => void dataset.refetch()} /></div>;
+  return <DataHomeFrame id={id} />;
+}

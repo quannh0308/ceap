@@ -20,7 +20,7 @@ test('the program page lists the datasets it combines', async () => {
 });
 
 test('the dataset page lists the programs that read it', async () => {
-  renderApp('/data/olist_orders');
+  renderApp('/data/olist_orders/details/tables');
   const list = await screen.findByRole('list', { name: 'Programs that read this dataset' });
   expect(within(list).getByText('Catalog fill').closest('li')?.textContent).toBe('Catalog fill (joined as buyers)');
 });

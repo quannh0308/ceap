@@ -82,7 +82,7 @@ test('no personal value is shown, even after a column is marked personal', async
 test('the overview shows sample values, the full explanation and connector state', async () => {
   state.datasets.online_retail.schema.reasons = ['word '.repeat(60).trim()];
   state.datasets.online_retail.connectors = [{ appId: 'csv-url-connector', datasetId: 'online_retail', name: 'daily', schedule: 'rate(1 day)', scheduleName: 's', config: {}, enabledBy: 'a', enabledAt: 'b', lastRun: { runId: 'r', appId: 'csv-url-connector', datasetId: 'online_retail', version: 2, status: 'failed', reason: 'x', at: 'c' } }];
-  renderApp('/data/online_retail');
+  renderApp('/data/online_retail/details/tables');
   expect(await screen.findByRole('heading', { name: 'Online retail' })).toBeInTheDocument();
   expect((await screen.findAllByText(/120 different values/)).length).toBe(6);
   await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
@@ -95,7 +95,7 @@ test('a queued or running connector update shows and the page keeps refreshing',
   const run = { runId: 'r', appId: 'csv-url-connector', datasetId: 'online_retail', version: 0, reason: '', at: 'c' };
   const connector = { appId: 'csv-url-connector', datasetId: 'online_retail', name: 'daily', schedule: 'rate(1 day)', scheduleName: 's', config: {}, enabledBy: 'a', enabledAt: 'b', lastRun: { ...run, status: 'running' as const } };
   state.datasets.online_retail.connectors = [connector];
-  renderApp('/data/online_retail');
+  renderApp('/data/online_retail/details/tables');
   expect(await screen.findByText(/An update is running now. This page refreshes until it ends./)).toBeInTheDocument();
   expect(pickRefresh(state.datasets.online_retail)).toBe(5000);
   connector.lastRun = { ...run, status: 'queued' } as never;
@@ -106,7 +106,7 @@ test('a queued or running connector update shows and the page keeps refreshing',
 });
 
 test('the overview says what the data is and charts every column', async () => {
-  const { container } = renderApp('/data/online_retail');
+  const { container } = renderApp('/data/online_retail/details/tables');
   expect(await screen.findByText(/3,000 sales lines of an online shop/)).toBeInTheDocument();
   const roles = screen.getByLabelText('Column roles');
   expect(within(roles).getByText('Key: StockCode')).toBeInTheDocument();
@@ -128,16 +128,16 @@ test('the overview says what the data is and charts every column', async () => {
 
 test('without a summary the card builds one from the roles', async () => {
   state.datasets.online_retail.schema.summary = null;
-  renderApp('/data/online_retail');
+  renderApp('/data/online_retail/details/tables');
   expect(await screen.findByText('3,000 rows, one subject per StockCode, dated by InvoiceDate.')).toBeInTheDocument();
 });
 
 test('a dataset still loading, failed or missing says so', async () => {
   server.use(http.get(`${API}/datasets/x`, () => HttpResponse.json({ ...state.datasets.online_retail, id: 'x', status: 'PROFILING' })));
-  renderApp('/data/x');
+  renderApp('/data/x/details/tables');
   expect(await screen.findByText(/CEAP is still reading this file: reading the columns/)).toBeInTheDocument();
   server.use(http.get(`${API}/datasets/y`, () => HttpResponse.json({ ...state.datasets.online_retail, id: 'y', status: 'FAILED', reason: 'bad header' })));
-  renderApp('/data/y');
+  renderApp('/data/y/details/tables');
   expect(await screen.findByText('Loading failed: bad header')).toBeInTheDocument();
   renderApp('/datasets/nope');
   expect(await screen.findByText(/dataset not found/)).toBeInTheDocument();
@@ -180,7 +180,7 @@ test('helpers', () => {
 });
 
 test('the full retail data shows its real gaps, with no chart of personal data', async () => {
-  const { container } = renderApp('/data/online_retail_full');
+  const { container } = renderApp('/data/online_retail_full/details/tables');
   const table = await screen.findByRole('table', { name: 'Filled and empty values per column' });
   expect(within(table).getByRole('row', { name: 'description 99.6% 4,382' })).toBeInTheDocument();
   expect(within(table).getByRole('row', { name: 'customer_id 77.2% 243,007' })).toBeInTheDocument();
@@ -199,7 +199,7 @@ test('a disabled default app says which cards are gone and links to the App Stor
     { id: 'anomaly-watch', version: '1.0.0', publisher: 'ceap', summary: 's', runtime: 'declarative', provides: {}, installedByDefault: true, disabled: true },
     { id: 'catalog-fill', version: '1.0.0', publisher: 'ceap', summary: 's', runtime: 'declarative', provides: {}, disabled: true },
   ] })));
-  const { container } = renderApp('/data/online_retail_full');
+  const { container } = renderApp('/data/online_retail_full/details/tables');
   expect(await screen.findByText(/Data insights is turned off, so this page no longer shows the column charts/)).toBeInTheDocument();
   expect(screen.getByText(/Anomaly watch is turned off/)).toBeInTheDocument();
   const links = screen.getAllByRole('link', { name: 'Open the app' });
