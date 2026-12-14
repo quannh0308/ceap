@@ -137,12 +137,25 @@ func factText(f *Fact) string {
 
 func IsWordingGrounded(text string, f *Fact) bool {
 	facts := factText(f)
-	return text != "" && dataset.IsGrounded(text, dataset.CollectNumbers(facts)) && dataset.IsQuoteGrounded(text, dataset.CollectValues(facts))
+	return text != "" && dataset.IsGrounded(text, dataset.CollectNumbers(facts)) && dataset.IsQuoteGrounded(text, dataset.CollectValues(facts)) && keepsANumber(text, f.Question)
+}
+
+func keepsANumber(text, question string) bool {
+	asked := dataset.CollectNumbers(question)
+	if len(asked) == 0 {
+		return true
+	}
+	for n := range dataset.CollectNumbers(text) {
+		if asked[n] {
+			return true
+		}
+	}
+	return false
 }
 
 func buildWordingPrompt(f *Fact, grounding []string) string {
 	return "Rewrite this question about a business dataset as one plain, short question a business owner would ask. " +
-		"Use only numbers and quoted values that appear in the fact. Then propose one drill-down: a SQL condition on the columns " +
+		"Keep the most telling number of the question, and use only numbers and quoted values that appear in the fact. Then propose one drill-down: a SQL condition on the columns " +
 		"of the context (filter) and one column to group the matching rows by (group_by). " +
 		`Answer with JSON only: {"question": "...", "filter": "...", "group_by": "..."}` + "\n\nContext:\n- " +
 		strings.Join(grounding, "\n- ") + "\n\nFact: " + factText(f)

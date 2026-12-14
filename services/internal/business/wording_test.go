@@ -47,11 +47,12 @@ func wordFact() Fact {
 
 func TestWordQuestionsKeepsOnlyGroundedText(t *testing.T) {
 	cases := map[string]struct{ reply, want string }{
-		"grounded":       {`Why do "late" orders score 2.5x higher?`, `Why do "late" orders score 2.5x higher?`},
-		"new number":     {"Why do 40% of late orders score higher?", ""},
-		"new value":      {`Why do "early" orders score higher?`, ""},
-		"empty":          {"", ""},
-		"quotes trimmed": {`"Why is the late score higher?"`, "Why is the late score higher?"},
+		"grounded":        {`Why do "late" orders score 2.5x higher?`, `Why do "late" orders score 2.5x higher?`},
+		"new number":      {"Why do 40% of late orders score higher?", ""},
+		"new value":       {`Why do "early" orders score higher?`, ""},
+		"empty":           {"", ""},
+		"lost its number": {"Why is the late score higher?", ""},
+		"quotes trimmed":  {`"Why is the late score 2.5x higher?"`, "Why is the late score 2.5x higher?"},
 	}
 	for name, c := range cases {
 		conv := &fakeConverse{reply: c.reply}

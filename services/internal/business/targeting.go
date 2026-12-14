@@ -78,7 +78,7 @@ func (r *ReviewRoles) fill(g Group) bool {
 			r.Reviews = t
 			continue
 		}
-		if item := pickColumn(t, func(c dataset.ColumnProfile) bool { return itemName.MatchString(plain(c.Name)) && c.Name != r.Key }); r.Item == "" && item != "" {
+		if item := pickColumn(t, func(c dataset.ColumnProfile) bool { return isItem(t, c) }); r.Item == "" && item != "" {
 			r.Lines, r.Item = t, item
 		}
 	}
@@ -96,6 +96,10 @@ func (r *ReviewRoles) resolvePeople(g Group) {
 			return
 		}
 	}
+}
+
+func isItem(t Table, c dataset.ColumnProfile) bool {
+	return itemName.MatchString(plain(c.Name)) && !isKey(t, c.Name) && c.DistinctCount >= MinSupport
 }
 
 func FindReviewRoles(g Group) (ReviewRoles, bool) {

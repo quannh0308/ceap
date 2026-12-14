@@ -13,8 +13,8 @@ import (
 func reviewGroup() Group {
 	g := shopGroup()
 	g.Tables[0].Columns[4].TopValues = []dataset.TopValue{{Value: "shipped", Count: 10}, {Value: "delivered", Count: 900}}
-	lines := Table{Dataset: "lines", Version: 4, Key: []string{"order_id", "line"}, Columns: []dataset.ColumnProfile{
-		col("order_id", "string", 1000, 1200), col("line", "bigint", 3, 1200), col("product_id", "string", 300, 1200),
+	lines := Table{Dataset: "lines", Version: 4, Key: []string{"order_id", "order_item_id"}, Columns: []dataset.ColumnProfile{
+		col("order_id", "string", 1000, 1200), col("order_item_id", "bigint", 3, 1200), col("product_id", "string", 300, 1200),
 	}}
 	g.Tables = append(g.Tables, lines)
 	return g
