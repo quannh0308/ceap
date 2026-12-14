@@ -101,3 +101,20 @@ flowchart LR
 - **Base reads.** Every run, combined or not, records the main dataset in
   `datasetsRead` under the name `dataset`.
 - **The outcome SQL** still reads only `{{dataset}}`.
+
+## Dev check
+
+On 2026-12-14 the smoke test `TestCombinedProgramFindsGapsThatNeedTheJoin`
+uploaded `fixtures/m31` as `smoke_m31_orders` (200 rows),
+`smoke_m31_customers` (60) and `smoke_m31_reviews` (66), confirmed them
+and ran a dry run of the combined program (run 01M9SZZ5V736QGJ154YDQ1MWVE):
+
+- 67 gaps, the count in `fixtures/m31/known.json`. Without the joins the
+  main table alone has 160 delivered orders.
+- `datasetsRead`: orders, customers and reviews, each version 1.
+- Relation findings on the orders: "20 rows have no matching row in
+  smoke_m31_customers (matched on customer id)" and "134 rows have no
+  matching row in smoke_m31_reviews (matched on order id)".
+
+The test deletes its program afterwards; the three datasets stay (test
+data is hidden in the GUI by default).

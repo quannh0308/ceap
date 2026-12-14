@@ -24,11 +24,11 @@
   - [x] 4.3 Relation finding in plain words
   - _Requirements: 3.1, 3.2, 4.2_
 
-- [ ] 5. Proof on dev
-  - [ ] 5.1 Fixture `fixtures/m31/` with orders, customers and reviews
-  - [ ] 5.2 Deploy; a combined dry run finds the known gap count
+- [x] 5. Proof on dev
+  - [x] 5.1 Fixture `fixtures/m31/` with orders, customers and reviews
+  - [x] 5.2 Deploy; a combined dry run finds the known gap count (run 01M9SZZ5V736QGJ154YDQ1MWVE on dev: 67 gaps, relation findings 20 and 134, see design.md)
   - _Requirements: 5.1, 5.2_
 
-- [ ] 6. Final checkpoint
-  - [ ] 6.1 `make check` green
-  - [ ] 6.2 Docs 02, 04, 05, 06 and the README status
+- [x] 6. Final checkpoint
+  - [x] 6.1 `make check` green (Go internal coverage 94.9%, Python 95.5%, web 218, infra 273, e2e 20 passed)
+  - [x] 6.2 Docs 02, 04, 05, 06 and the README status
