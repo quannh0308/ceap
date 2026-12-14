@@ -7,15 +7,15 @@
   - [x] 1.2 Joined datasets must exist, be READY and confirmed at create
   - _Requirements: 1.1-1.4_
 
-- [ ] 2. Runs record every dataset they read
+- [x] 2. Runs record every dataset they read
   - [x] 2.1 Pick a version per join; store it on the run; return it from `GET /runs/{id}`
-  - [ ] 2.2 The run workflow passes `--joins` to the gaps job
+  - [x] 2.2 The run workflow passes `--joins` to the gaps job
   - _Requirements: 2.1, 2.2_
 
-- [ ] 3. Glue jobs resolve the joined tables
-  - [ ] 3.1 Gaps job: snapshot each join at its version and run day
-  - [ ] 3.2 Features job: the same placeholders
-  - [ ] 3.3 Relation check written as a `relation` finding
+- [x] 3. Glue jobs resolve the joined tables
+  - [x] 3.1 Gaps job: snapshot each join at its version and run day
+  - [x] 3.2 Features job: the same placeholders (the job takes `--joins`; the train workflow does not pass it yet, see design.md)
+  - [x] 3.3 Relation check written as a `relation` finding
   - _Requirements: 2.3, 4.1, 4.3_
 
 - [ ] 4. API and GUI

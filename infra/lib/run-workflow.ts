@@ -131,6 +131,7 @@ export class RunWorkflow extends Construct {
         datasetRows: `{% $exists(${input}.datasetRows) ? ${input}.datasetRows : 0 %}`,
         runDay: `{% ${input}.runDay %}`,
         mode: `{% ${input}.mode %}`,
+        joins: `{% $exists(${input}.joins) ? ${input}.joins : [] %}`,
       },
     });
   }
@@ -148,6 +149,7 @@ export class RunWorkflow extends Construct {
         '--dataset_version': '{% $string($datasetVersion) %}',
         '--run_day': '{% $runDay %}',
         '--mode': '{% $mode %}',
+        '--joins': '{% $string($joins) %}',
       }),
       assign: {
         glue: '{% {"executionTime": $states.result.ExecutionTime, "workers": $states.result.NumberOfWorkers, "dpuSeconds": $states.result.DPUSeconds} %}',

@@ -20,6 +20,7 @@ interface State {
   Choices?: { Next: string }[];
   Catch?: { ErrorEquals: string[]; Next: string }[];
   Arguments?: Record<string, unknown>;
+  Assign?: Record<string, unknown>;
   TimeoutSeconds?: number;
 }
 
@@ -98,6 +99,13 @@ test.each([
   expect(await expr.evaluate({}, { datasetRows: rows })).toBe(workers);
   expect(states.GapJob.Arguments?.NumberOfWorkers).toBe(glueWorkersExpression(testConfig));
   expect(states.GapJob.Arguments?.WorkerType).toBe('G.1X');
+});
+
+test('the gap job gets the joined dataset versions as JSON', async () => {
+  const args = states.GapJob.Arguments?.Arguments as Record<string, string>;
+  expect(args['--joins']).toBe('{% $string($joins) %}');
+  const read = jsonata(String(states.ReadRun.Assign?.joins).replace(/^\{%/, '').replace(/%\}$/, ''));
+  expect(await read.evaluate({}, { states: { input: {} } })).toEqual([]);
 });
 
 test.each(['GapJob', 'Choose', 'Arbitrate', 'Execute', 'Complete', 'EmitCompleted', 'Partial', 'EmitPartial'])('%s catches every error into RecordFailure', (name) => {

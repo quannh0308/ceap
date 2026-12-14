@@ -9,6 +9,8 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
 from ceap_jobs.gaps.job import check_program_id
+from ceap_jobs.gaps.joins import UnknownJoinError, render_joins
+from ceap_jobs.names import check_dataset_id
 from ceap_jobs.session import Catalog, build_session
 from ceap_jobs.train.job import format_xgboost_csv, split_by_time
 
@@ -36,6 +38,7 @@ class FeatureProgram:
     dataset_label: str = ""
     pii: frozenset[str] = field(default_factory=frozenset)
     dataset_version: int = 0
+    joins: dict[str, str] = field(default_factory=dict)
     catalog: str = "s3tablescatalog"
     namespace: str = "ceap"
 
@@ -102,10 +105,21 @@ def render_features(spark: SparkSession, p: FeatureProgram, run_day: date) -> Da
     view = "features_source"
     spark.table(p.table(f"ds_{p.dataset}")).createOrReplaceTempView(view)
     sql = p.features_sql.replace("{{dataset}}", view).replace("{{run_day}}", run_day.isoformat())
-    events = spark.sql(sql)
+    events = spark.sql(render_feature_joins(spark, p, sql))
     if EVENT_KEY not in events.columns or EVENT_TIME not in events.columns:
         raise FeatureError("bad_features_sql", "the features SQL needs subject and event_time")
     return events
+
+
+def render_feature_joins(spark: SparkSession, p: FeatureProgram, sql: str) -> str:
+    views = {}
+    for name, dataset in p.joins.items():
+        views[name] = f"features_join_{name}"
+        spark.table(p.table(f"ds_{check_dataset_id(dataset)}")).createOrReplaceTempView(views[name])
+    try:
+        return render_joins(sql, views)
+    except UnknownJoinError as err:
+        raise FeatureError("unknown_join", str(err)) from err
 
 
 def build_features(spark: SparkSession, p: FeatureProgram, run_day: date) -> DataFrame:
@@ -173,6 +187,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--dataset_version", type=int, default=0)
     parser.add_argument("--features_sql", required=True)
     parser.add_argument("--pii", default="")
+    parser.add_argument("--joins", type=json.loads, default={})
     parser.add_argument("--label", default="")
     parser.add_argument("--run_day", type=date.fromisoformat, default=datetime.now(UTC).date())
     parser.add_argument("--artifacts_bucket", required=True)
@@ -193,6 +208,7 @@ def run(argv: list[str], s3: ObjectWriter) -> FeatureManifest:
         pii=frozenset(c for c in args.pii.split(",") if c),
         dataset_label=args.label,
         dataset_version=args.dataset_version,
+        joins={str(k): str(v) for k, v in args.joins.items()},
         catalog=args.catalog,
     )
     return write_features(spark, s3, args.artifacts_bucket, p, args.run_day)

@@ -13,6 +13,16 @@ from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as sf
 from pyspark.sql.window import Window
 
+from ceap_jobs.gaps.joins import (
+    JoinRead,
+    StateTable,
+    UnknownJoinError,
+    find_relations,
+    parse_joins,
+    render_joins,
+    snapshot_view,
+    write_relations,
+)
 from ceap_jobs.logs import configure_logging
 from ceap_jobs.names import check_dataset_id
 from ceap_jobs.session import Catalog, build_session
@@ -137,10 +147,6 @@ class StoredProgram:
     sql: str
 
 
-class ItemReader(Protocol):
-    def get_item(self, **kwargs: Any) -> Any: ...
-
-
 class EventSender(Protocol):
     def put_events(self, **kwargs: Any) -> Any: ...
 
@@ -232,7 +238,7 @@ def emit_gaps_found(events: EventSender, bus: str, meta: RunMeta, summary: GapSu
         raise GapError("event_failed", f"GapsFound was not sent: {out.get('Entries')}")
 
 
-def read_program(db: ItemReader, table: str, program: str, version: int) -> StoredProgram:
+def read_program(db: StateTable, table: str, program: str, version: int) -> StoredProgram:
     key = {"pk": {"S": f"PROGRAM#{program}"}, "sk": {"S": f"VERSION#{version:06d}"}}
     item = db.get_item(TableName=table, Key=key, ConsistentRead=True).get("Item")
     if not item:
@@ -261,6 +267,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--dataset_version", type=int, required=True)
     parser.add_argument("--run_day", type=date.fromisoformat, required=True)
     parser.add_argument("--mode", default="dry_run")
+    parser.add_argument("--joins", type=parse_joins, default=[])
     parser.add_argument("--state_table", required=True)
     parser.add_argument("--bus_name", required=True)
     parser.add_argument("--catalog", default="s3tablescatalog")
@@ -309,7 +316,8 @@ def find_eligible_gaps(
     view = snapshot_dataset(spark, source, args.dataset_version, args.run_day)
     actions_table = f"{args.catalog}.{NAMESPACE}.actions"
     decisions = publish_online_decisions(spark, actions_table, args.program)
-    sql = render_gap_sql(stored.sql, view, args.run_day, decisions)
+    views = snapshot_joins(spark, args.catalog, args.joins, args.run_day)
+    sql = render_with_joins(render_gap_sql(stored.sql, view, args.run_day, decisions), views)
     gaps = find_gaps(spark, sql, args.program, stored.exclude)
     actions = None
     if stored.cooldown_days > 0:
@@ -318,7 +326,34 @@ def find_eligible_gaps(
     return attach_scores(eligible, read_scores(spark, args.catalog, args.program))
 
 
-def run(argv: list[str], db: ItemReader, events: EventSender) -> GapSummary:
+def snapshot_joins(
+    spark: SparkSession, catalog: str, joins: list[JoinRead], run_day: date
+) -> dict[str, str]:
+    views = {}
+    for j in joins:
+        source = f"{catalog}.{NAMESPACE}.ds_{j.dataset}"
+        views[j.name] = snapshot_view(spark, source, j, run_day)
+    return views
+
+
+def render_with_joins(sql: str, views: dict[str, str]) -> str:
+    try:
+        return render_joins(sql, views)
+    except UnknownJoinError as err:
+        raise GapError("unknown_join", str(err)) from err
+
+
+def check_relations(
+    spark: SparkSession, db: StateTable, args: argparse.Namespace, stored: StoredProgram
+) -> None:
+    if not args.joins:
+        return
+    base = JoinRead("dataset", stored.dataset, args.dataset_version)
+    relations = find_relations(spark, db, args.state_table, base, args.joins)
+    write_relations(db, args.state_table, base, relations)
+
+
+def run(argv: list[str], db: StateTable, events: EventSender) -> GapSummary:
     args = parse_args(argv)
     configure_logging(args.run_id).info(
         "gap run started", extra={"fields": {"program": args.program}}
@@ -329,6 +364,7 @@ def run(argv: list[str], db: ItemReader, events: EventSender) -> GapSummary:
     try:
         gaps = find_eligible_gaps(spark, args, stored)
         summary = write_gaps(gaps, f"{args.catalog}.{NAMESPACE}.gaps", meta)
+        check_relations(spark, db, args, stored)
     except (Py4JJavaError, PySparkException) as err:
         raise GapError("gap_sql_error", read_first_line(err)) from err
     emit_gaps_found(events, args.bus_name, meta, summary)
