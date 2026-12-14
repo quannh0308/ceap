@@ -73,6 +73,7 @@ days, tests included.
 | 30 | Ask for the data you need (built; send by Route or Ask, model effects and the 30-day reminder open) | see which data your tables lack, why it matters and what it would unlock, and ask the owner for it | 3-4 | 27 |
 | 31 | Combine datasets (built; the train workflow does not pass joins to the features job yet) | let one program read up to 4 more datasets in its gap SQL, record every version a run read, and count rows with no match in each joined dataset | 2-3 | 27 |
 | 32 | Real data with several tables (imported and measured; the combined program run open) | see CEAP work on a real public dataset made of related tables (Olist orders, customers, reviews, order lines and products), each READY with its meaning, with the key overlaps measured (`docs/12-real-data.md`) | 1-2 | 31 |
+| 33 | Answer business questions across combined data (in progress) | see the questions CEAP asks itself from the roles of a dataset group (top items, active people, trust signals, who to ask for a review), each answered with version-pinned SQL, a chart and a suggested action | 3-4 | 31, 32 |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.
 
