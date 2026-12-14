@@ -191,8 +191,13 @@ short glossary. On dev on 2026-12-14 the guard kept, for example:
   customer is more than a day before the shipping limit date?"
 - `online_retail_full`: "Why does quantity '1' account for 27.6% of
   sales in the online_retail_full dataset?"
-- PaySim sample: "Why do 40.5% of transactions have an original account
-  balance of 0.0 before the transaction?"
+- Olist: "Why do orders with a review score of 1 take longer to deliver
+  than those with a score of 5?"
+
+The wording changes between runs (on the PaySim sample one run kept "Why
+do 40.5% of transactions have an original account balance of 0.0 before
+the transaction?", the next a vaguer question with the same numbers), so
+the GUI always shows the mined sentence under it.
 
 The guard dropped wordings that lost the question's numbers, for example
 "What is the distribution of sales data across different countries?" for
@@ -204,6 +209,9 @@ not meaning.
 A person accepted the proposed drill-down of the quantity question on
 `online_retail_full` (rows where `quantity = 1`, by `country`). It ran on
 version 1 only: United Kingdom 290,766, France 629, EIRE 501, Germany
-454, Netherlands 357, Spain 351, Portugal 197, Cyprus 184. Four mining
+454, Netherlands 357, Spain 351, Portugal 197, Cyprus 184. On the
+PaySim sample the accepted drill-down of the `CASH_OUT` fraud question
+counted 30 rows where `type = 'CASH_OUT' AND is_fraud = 1`, which matches
+0.0283 of the 1,060 `CASH_OUT` rows. Four mining
 rounds of the three groups cost about $0.01 of Bedrock (estimate from
 token counts: about 80 Nova Lite calls and 400 Titan embeddings).
