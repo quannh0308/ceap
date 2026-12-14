@@ -65,19 +65,81 @@ program".
 ## Data
 
 You do: open Data and pick a dataset, or press "Upload a file". You see:
-each dataset with its rows, columns, status and when it changed. When a
-finding grows by more than half since the previous version, Home lists it
-under "Needs you".
+the datasets grouped by family. A family is a main table and the tables
+linked to it, for example "Olist orders full (5 tables)". Datasets with no
+link sit under "Other data". Each row shows its rows, columns, status and
+when it changed. When a finding grows by more than half since the
+previous version, Home lists it under "Needs you".
 
 ![Data](images/gui/data.png)
 
-The dataset page has three tabs. On a confirmed dataset the **Overview**
-also shows **Questions CEAP asked about this data**: up to 8 facts CEAP
+### A data home
+
+A dataset opens as the home of its family. A menu on the left leads to
+**Summary**, **Products**, **Customers**, **Quality** and **Actions**, then
+a **Details** group with **Tables and links**, **Columns and checks** and
+**Columns CEAP adds**. Products, Customers, Quality and Actions show a
+count. Under 900 px wide, the menu becomes a picker at the top of the
+page. Each page has its own address, so you can share a link to it.
+
+- **Summary** answers three questions on one screen. The title and one
+  sentence say what the data is. Up to 4 numbers follow, such as orders,
+  products, people and the share of complete records. Then three cards:
+  **What it contains** lists each table in plain words with its rows and
+  up to 2 facts CEAP found. **Data quality** shows the share of complete
+  records and up to 5 issues, each with its count and who can fix it:
+  the data owner, customers or CEAP. **Suggested actions** shows the top 3
+  actions, each with a start button.
+- **Products** lists every product: units sold, orders, buyers, revenue,
+  reviews, score, buyers with no review and photos. Chips filter by No
+  review, Low score, Few photos or Incomplete, with a count on each. You
+  can sort, search by product or category, and page through the list.
+  Tick products and press **Start campaign for selected** to ask their
+  buyers. When no table lists products on order lines, the page says so
+  and shows no list.
+- **Customers** shows counts and shares only, never a personal value:
+  people, repeat buyers, people active in the last 90 and 180 days, the
+  most orders by one person, the top region and how many people can be
+  contacted. **Value segments** splits people into champions, loyal,
+  new, at risk and dormant, each with a start button.
+- **Quality** lists the issues with who can fix them, then the checks.
+- **Actions** lists every action CEAP suggests, the one that reaches the
+  most records first. Each card shows who acts (customers, the data owner
+  or CEAP), how many records it reaches and its state: Suggested,
+  Running, Done or Blocked. **Why** opens a panel with the fact behind
+  it, the evidence query and the start button.
+
+How to start an action:
+
+1. **A campaign** asks customers for reviews, questions or photos. Open
+   Actions, press Why, pick **How often** (daily or weekly) and press
+   **Start daily campaign**. CEAP sets up a scheduled program that holds
+   back at least 10% of people to prove it works and asks no one twice
+   in 30 days. Your delivery app sends the asks; CEAP picks who. When no
+   table has an email or phone column, the campaign shows **Blocked: no
+   contact column**. A replay run can still test it.
+2. **A data request** asks the data owner to fill a column. Press **Send
+   data request**. CEAP sends one request per table with the affected
+   columns and the count of records, through the owner channel described
+   below.
+3. **Status columns** let CEAP write a row for every record. Press **Turn
+   on** on the action, or use the switch on **Columns CEAP adds**. That
+   page shows the table name, each column with its meaning, the count of
+   records per next action and 20 sample rows. CEAP writes the table again
+   after each new version and each program run.
+
+Starting an action a second time opens the running one. It does not
+create a second program.
+
+### Details
+
+On a confirmed dataset, **Tables and links** also shows **Questions CEAP
+asked about this data**: up to 8 facts CEAP
 mined from the dataset and the tables linked to it, each as a question
 with its finding, a bar chart when it has one, the SQL behind it and a
 button for the next step: "Start a program" opens the new program wizard
 with the template or goal filled in, "Propose a check" shows the rule and
-opens the Checks tab, and "Ask the owner" scrolls to the data request
+opens Columns and checks, and "Ask the owner" scrolls to the data request
 card. The card names every table and version it read and when CEAP mined
 them. CEAP mines once per new version; while it mines again, the card
 says so and updates by itself. When the language model worded a question,
@@ -91,15 +153,15 @@ with the spec and gap SQL already filled in.
 Under the questions, **Tables linked to this data** lists each table in
 the group: joined by a program, confirmed by a person, or found by CEAP
 with the share of key values that match and how alike the names are.
-**Use this link** joins a found table for good and mines again. The
-**Columns** tab shows **Roles CEAP tagged** under the meanings form: the
+**Use this link** joins a found table for good and mines again.
+**Columns and checks** shows **Roles CEAP tagged** under the meanings form: the
 role of each column, how sure CEAP is and whether rules, a Titan
 embedding or the language model tagged it. Fix a wrong role in the
 meanings form.
 
 ![Questions CEAP asked about this data](images/gui/dataset-questions.png)
 
-**Overview** opens with **About this data**:
+**Tables and links** opens with **About this data**:
 what one row is, the time span and size, what the data is good for, and
 what it needs, the top three gaps with their exact counts (for example
 "4,382 product lines have no description"). The counts come from the
@@ -128,12 +190,12 @@ default app is turned off, a note at the top says which cards are gone
 (the charts and built-in checks for Data insights, the learned scan for
 Anomaly watch) and links to the app on the Apps page. Then come
 the roles, one chart per column and a sample value for each column, with
-personal data hidden. **Columns** shows what each column means
+personal data hidden. **Columns and checks** shows what each column means
 (the record id, the time column, personal data), who proposed it (the
 language model, from the column profile and 20 masked sample rows, or
 simple rules) and why. While the meaning is not confirmed, the page shows
 "Needs your check" and a Confirm button; after that it shows the confirmed
-roles and no button. **Checks** lists the checks in three cards.
+roles and no button. The checks follow in three cards.
 **Proposed, to review** holds the checks the language model wrote from
 the findings, each in plain words, the rule behind "Show the rule", and how
 many rows it matched when CEAP ran it once on the data (a rule that matched
@@ -147,7 +209,7 @@ accepted or marked as expected, and **Built-in** the checks that run on
 every version. People outside the approvers group see the buttons greyed
 out and "Only approvers can review checks."
 
-Once the meaning is confirmed, the Overview also shows **What your data is
+Once the meaning is confirmed, Tables and links also shows **What your data is
 missing**: data the dataset does not have yet, most rows reached first.
 Each card says what is missing and why it matters in plain words, where it
 comes from (Measured, Required by a template, or Proposed by the language

@@ -310,6 +310,55 @@ rows now actionable and templates now available. Home shows one attention
 item for open requests older than 30 days. The story names the top need in
 one sentence. Asking by email or Slack (the Ask channel) is not built.
 
+### Data home (milestone 35)
+
+A dataset opens as the home of its family: the main table and the tables
+its programs join or its confirmed links name. The package
+`services/internal/home` gives each table a role from its column roles
+(order lines, products, reviews, customers, orders or other) and builds
+the pages from stored facts only.
+
+- **Summary:** one sentence, up to 4 headline numbers, the family tables,
+  up to 2 mined facts, up to 5 quality issues with who can fix each one
+  (the data owner, customers or CEAP), and the top 3 actions.
+- **Product rollup:** the Glue job `ceap-<stage>-rollup` writes one row per
+  product to `rollup_<dataset>_product`: units, orders, buyers, revenue,
+  reviews, score, buyers with no review, photos, completeness and flags.
+  It needs an item key in an order lines table; without one, Products is
+  `unavailable` with the reason.
+- **Customers:** one Athena query over the family counts people, repeat
+  buyers, people active in 90 and 180 days, the top region, people with
+  a contact value and the value segments. It stores counts, never values.
+- **Actions:** rules turn the facts into campaigns, data requests, segment
+  programs and status columns, ranked by records reached. A campaign
+  creates a scheduled program with a holdout of at least 10% and a 30-day
+  cooldown. With no contact column it is `blocked`; replay can still run
+  it. Starting an action twice returns the same program.
+- **Status columns:** when turned on, the Glue job `ceap-<stage>-status`
+  writes `status_<dataset>`, one row per record with its quality flags,
+  segment, next action (`wait`, `fix_data`, `ask_review` or `none`), last
+  ask and campaign.
+
+Every result keeps the table versions it read. The rollup and the status
+columns refresh at these points:
+
+1. A page read starts the rollup when a version it read changed.
+2. The ingest workflow calls the API function after mining, which
+   rebuilds a stale rollup and, when turned on, the status columns.
+3. The run workflow does the same after each program run.
+4. Turning status columns on writes them at once.
+
+Both tables are Iceberg tables in the S3 table bucket, replaced per run
+and partitioned by `bucket(1, key)`. Without a partition, Spark tasks
+that write no rows tried to delete files, which S3 Tables refuses
+(HTTP 403).
+
+The API has 7 operations: `GET /datasets/{id}/home`, `/products`,
+`/customers`, `/actions` and `/status`, `POST
+/datasets/{id}/actions/{actionId}/start` and `PUT /datasets/{id}/status`.
+The 5 reads are also MCP tools: `data_home`, `list_products`,
+`dataset_customers`, `list_actions` and `status_columns`.
+
 ## 5. Model training
 
 ![Model training](figures/fig4_training.png)
@@ -377,7 +426,9 @@ exists yet, so no endpoint is deployed.
   server code is generated with `oapi-codegen`.
 - **The MCP server is a thin adapter.** Its tools come from tagged API
   operations: `explain_dataset`, `list_gaps`, `draft_program`, `preview_actions`,
-  `explain_action`, `get_readout`, `list_findings` and `list_data_needs`. Read tools are open. Tools that execute
+  `explain_action`, `get_readout`, `list_findings`, `list_data_needs` and the data home reads
+  (`data_home`, `list_products`, `dataset_customers`, `list_actions`,
+  `status_columns`). Read tools are open. Tools that execute
   actions need an approval token.
 - **An operations agent only proposes (milestone 24).** When a run fails,
   the Lambda `ceap-<stage>-agent` reads the run, program, dataset and apps
