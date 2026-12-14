@@ -1,0 +1,91 @@
+package business
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"slices"
+	"sync"
+
+	"github.com/quannh0308/ceap/services/internal/readout"
+)
+
+const MaxQuestions = 8
+
+type Result struct {
+	Questions []Fact
+	Reads     []Read
+	Probes    int
+}
+
+type Read struct {
+	Dataset string
+	Version int
+}
+
+func Probes(g Group) []Probe {
+	return slices.Concat(OrderProbes(g), RepeatProbes(g), LagProbes(g), RateProbes(g))
+}
+
+func Mine(ctx context.Context, q readout.QueryRunner, g Group) (Result, error) {
+	var facts []Fact
+	for _, t := range g.Tables {
+		facts = append(facts, MineProfiles(t)...)
+	}
+	probes := Probes(g)
+	rows := make([][]readout.Row, len(probes))
+	errs := make([]error, len(probes))
+	var wg sync.WaitGroup
+	for n, p := range probes {
+		wg.Go(func() { rows[n], errs[n] = q.RunQuery(ctx, p.SQL, nil) })
+	}
+	wg.Wait()
+	for n, p := range probes {
+		if errs[n] != nil {
+			return Result{}, fmt.Errorf("mine facts: %w", errs[n])
+		}
+		facts = append(facts, p.Facts(toCells(rows[n]))...)
+	}
+	return Result{Questions: PickQuestions(facts), Reads: g.reads(), Probes: len(probes)}, nil
+}
+
+func toCells(rows []readout.Row) [][]string {
+	out := make([][]string, len(rows))
+	for i, r := range rows {
+		out[i] = r
+	}
+	return out
+}
+
+func sortFacts(f []Fact) {
+	slices.SortStableFunc(f, func(a, b Fact) int {
+		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(b.Support, a.Support))
+	})
+}
+
+func (g Group) reads() []Read {
+	out := make([]Read, len(g.Tables))
+	for i, t := range g.Tables {
+		out[i] = Read{Dataset: t.Dataset, Version: t.Version}
+	}
+	return out
+}
+
+const MaxPerKind = 2
+
+func PickQuestions(facts []Fact) []Fact {
+	sortFacts(facts)
+	kinds := map[string]int{}
+	var out, rest []Fact
+	for i := range facts {
+		f := facts[i]
+		if kinds[f.Kind] < MaxPerKind {
+			kinds[f.Kind]++
+			out = append(out, f)
+		} else {
+			rest = append(rest, f)
+		}
+	}
+	out = append(out, rest...)
+	return out[:min(MaxQuestions, len(out))]
+}

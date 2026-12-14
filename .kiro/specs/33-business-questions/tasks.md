@@ -2,11 +2,11 @@
 
 ## Tasks
 
-- [ ] 1. Roles and dataset group
+- [x] 1. Roles and dataset group
   - [ ] 1.1 `AssignRoles` from meaning words then column names, no dataset ids
-  - [ ] 1.2 `LoadGroup`: current READY confirmed version per table, joins from programs
-  - [ ] 1.3 Version-pin test: no compiled query reads a `ds_` table outside a pinned CTE
-  - [ ] 1.4 Features job pins each join to its recorded version
+  - [x] 1.2 `LoadGroup`: current READY confirmed version per table, joins from programs
+  - [x] 1.3 Version-pin test: no compiled query reads a `ds_` table outside a pinned CTE
+  - [x] 1.4 Features job pins each join to its recorded version
   - _Requirements: 1.1-1.4_
 
 - [ ] 2. Pattern library and applicability

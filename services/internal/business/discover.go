@@ -1,0 +1,117 @@
+package business
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/readout"
+)
+
+const (
+	MaxTables  = 6
+	MinOverlap = 0.5
+)
+
+type Candidate struct {
+	Table  Table
+	Column string
+	Child  string
+}
+
+func isTestData(id string) bool {
+	return strings.HasPrefix(id, "smoke_") || strings.HasPrefix(id, "smoke-")
+}
+
+func columnsOf(d dataset.Dataset) []string {
+	cols := make([]string, 0, len(d.Schema.Meanings))
+	for c := range d.Schema.Meanings {
+		cols = append(cols, c)
+	}
+	slices.Sort(cols)
+	return cols
+}
+
+func (g Group) has(id string) bool { return g.Table(id).Dataset != "" }
+
+func FindCandidates(g Group, all []dataset.Dataset) []Candidate {
+	var out []Candidate
+	for id := range all {
+		d := &all[id]
+		if g.has(d.ID) || isTestData(d.ID) || d.Status != dataset.StatusReady || d.Schema.Status != dataset.SchemaConfirmed {
+			continue
+		}
+		if c, ok := matchKey(g, *d); ok {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func matchKey(g Group, d dataset.Dataset) (Candidate, bool) {
+	t := Table{Dataset: d.ID, Version: d.Version, Key: d.Schema.EntityKey}
+	cols := columnsOf(d)
+	for _, gt := range g.Tables {
+		if len(t.Key) == 1 {
+			if _, ok := gt.Column(t.Key[0]); ok {
+				return Candidate{Table: t, Column: t.Key[0], Child: gt.Dataset}, true
+			}
+		}
+		if len(gt.Key) == 1 && slices.Contains(cols, gt.Key[0]) {
+			return Candidate{Table: t, Column: gt.Key[0], Child: d.ID}, true
+		}
+	}
+	return Candidate{}, false
+}
+
+func OverlapSQL(g Group, c Candidate) string {
+	child, parent := g.Table(c.Child), c.Table
+	if c.Child == c.Table.Dataset {
+		child, parent = c.Table, g.Table(otherHolder(g, c.Column))
+	}
+	k := quote(c.Column)
+	return fmt.Sprintf(`SELECT count(*), count_if(p.k IS NOT NULL) FROM (SELECT DISTINCT CAST(%s AS varchar) k FROM %s a) c LEFT JOIN (SELECT DISTINCT CAST(%s AS varchar) k FROM %s b) p ON p.k = c.k`,
+		k, Pin(child), k, Pin(parent))
+}
+
+func otherHolder(g Group, col string) string {
+	for _, t := range g.Tables {
+		if len(t.Key) == 1 && t.Key[0] == col {
+			return t.Dataset
+		}
+	}
+	return g.Main
+}
+
+func Discover(ctx context.Context, q readout.QueryRunner, s Sources, g Group, all []dataset.Dataset) (Group, error) {
+	for len(g.Tables) < MaxTables {
+		found := false
+		for ic := range FindCandidates(g, all) {
+			c := &FindCandidates(g, all)[ic]
+			rows, err := q.RunQuery(ctx, OverlapSQL(g, *c), nil)
+			if err != nil || !overlaps(rows) || len(g.Tables) >= MaxTables {
+				continue
+			}
+			t, err := LoadTable(ctx, s, c.Table.Dataset)
+			if err != nil {
+				return Group{}, err
+			}
+			g.Tables, found = append(g.Tables, t), true
+		}
+		if !found {
+			break
+		}
+	}
+	g.Links = FindLinks(g.Tables)
+	return g, nil
+}
+
+func overlaps(rows []readout.Row) bool {
+	if len(rows) != 1 {
+		return false
+	}
+	v, err := parseInts(rows[0], 2)
+	return err == nil && v[0] > 0 && float64(v[1]) >= MinOverlap*float64(v[0])
+}

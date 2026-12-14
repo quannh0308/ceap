@@ -39,6 +39,7 @@ class FeatureProgram:
     pii: frozenset[str] = field(default_factory=frozenset)
     dataset_version: int = 0
     joins: dict[str, str] = field(default_factory=dict)
+    join_versions: dict[str, int] = field(default_factory=dict)
     catalog: str = "s3tablescatalog"
     namespace: str = "ceap"
 
@@ -103,7 +104,7 @@ def read_actions(spark: SparkSession, p: FeatureProgram) -> DataFrame:
 
 def render_features(spark: SparkSession, p: FeatureProgram, run_day: date) -> DataFrame:
     view = "features_source"
-    spark.table(p.table(f"ds_{p.dataset}")).createOrReplaceTempView(view)
+    read_version(spark, p.table(f"ds_{p.dataset}"), p.dataset_version).createOrReplaceTempView(view)
     sql = p.features_sql.replace("{{dataset}}", view).replace("{{run_day}}", run_day.isoformat())
     events = spark.sql(render_feature_joins(spark, p, sql))
     if EVENT_KEY not in events.columns or EVENT_TIME not in events.columns:
@@ -111,11 +112,32 @@ def render_features(spark: SparkSession, p: FeatureProgram, run_day: date) -> Da
     return events
 
 
+def read_version(spark: SparkSession, table: str, version: int) -> DataFrame:
+    rows = spark.table(table)
+    if version > 0 and "_dataset_version" in rows.columns:
+        return rows.where(sf.col("_dataset_version") == sf.lit(version))
+    return rows
+
+
+def parse_feature_joins(raw: dict[str, Any]) -> tuple[dict[str, str], dict[str, int]]:
+    joins: dict[str, str] = {}
+    versions: dict[str, int] = {}
+    for name, value in raw.items():
+        if isinstance(value, dict):
+            joins[str(name)] = str(value["dataset"])
+            versions[str(name)] = int(value.get("version", 0))
+        else:
+            joins[str(name)] = str(value)
+    return joins, versions
+
+
 def render_feature_joins(spark: SparkSession, p: FeatureProgram, sql: str) -> str:
     views = {}
     for name, dataset in p.joins.items():
         views[name] = f"features_join_{name}"
-        spark.table(p.table(f"ds_{check_dataset_id(dataset)}")).createOrReplaceTempView(views[name])
+        source = p.table(f"ds_{check_dataset_id(dataset)}")
+        rows = read_version(spark, source, p.join_versions.get(name, 0))
+        rows.createOrReplaceTempView(views[name])
     try:
         return render_joins(sql, views)
     except UnknownJoinError as err:
@@ -201,6 +223,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def run(argv: list[str], s3: ObjectWriter) -> FeatureManifest:
     args = parse_args(argv)
     spark = build_session("ceap-features", Catalog(args.catalog, args.catalog_id, args.warehouse))
+    joins, versions = parse_feature_joins(args.joins)
     p = FeatureProgram(
         program=args.program,
         dataset=args.dataset,
@@ -208,7 +231,8 @@ def run(argv: list[str], s3: ObjectWriter) -> FeatureManifest:
         pii=frozenset(c for c in args.pii.split(",") if c),
         dataset_label=args.label,
         dataset_version=args.dataset_version,
-        joins={str(k): str(v) for k, v in args.joins.items()},
+        joins=joins,
+        join_versions=versions,
         catalog=args.catalog,
     )
     return write_features(spark, s3, args.artifacts_bucket, p, args.run_day)

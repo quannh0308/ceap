@@ -14,6 +14,8 @@ from ceap_jobs.features.job import (
     drop_pii,
     join_as_of,
     parse_args,
+    parse_feature_joins,
+    render_feature_joins,
     render_features,
     write_features,
 )
@@ -155,3 +157,20 @@ def test_no_feature_row_uses_an_event_at_or_after_its_action(
         earlier = [d for d in event_days if T0 + timedelta(days=d) < row["action_time"]]
         assert row["n_events"] == len(earlier)
         assert row["last_event_time"] is None or row["last_event_time"] < row["action_time"]
+
+
+def test_feature_joins_read_only_the_recorded_version(spark: SparkSession) -> None:
+    p = PROGRAM.__class__(
+        **{**PROGRAM.__dict__, "joins": {"items": "m33_items"}, "join_versions": {"items": 2}}
+    )
+    rows = [("o1", 1), ("o1", 2), ("o2", 2), ("o2", 1)]
+    df = spark.createDataFrame(rows, "order_id string, _dataset_version int")
+    df.writeTo(p.table("ds_m33_items")).using("iceberg").createOrReplace()
+    sql = render_feature_joins(spark, p, "SELECT count(*) n FROM {{dataset:items}}")
+    assert spark.sql(sql).collect()[0]["n"] == 2
+
+
+def test_parse_feature_joins_accepts_both_forms() -> None:
+    joins, versions = parse_feature_joins({"a": "x", "b": {"dataset": "y", "version": 3}})
+    assert joins == {"a": "x", "b": "y"}
+    assert versions == {"b": 3}
