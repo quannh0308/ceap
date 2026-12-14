@@ -35,7 +35,7 @@
   - _Requirements: 5.2_
 
 - [ ] 6. Proof on dev
-  - [ ] 6.1 Olist, online_retail_full and PaySim get different top questions on dev
-  - [ ] 6.2 Olist numbers match the coordinator's Athena check or are explained
+  - [x] 6.1 Olist, online_retail_full and PaySim get different top questions on dev (smoke `TestQuestionsAreMinedFromEachDataset`, 2026-12-14)
+  - [x] 6.2 Olist numbers match the coordinator's Athena check or are explained (docs/12-real-data.md)
   - [ ] 6.3 Docs 02, 06, 12, README; `make check` green
   - _Requirements: 6.1, 6.2_

@@ -98,3 +98,38 @@ on dev on 2026-12-14 (run `01M9T17M1QB7ACGFACGP9QE5WD`, run day
 The smoke test `TestCombinedProgramOnOlistFindsDeliveredOrdersWithoutAReview`
 repeats this run when `CEAP_SMOKE_OLIST=1` and deletes its program
 afterwards.
+
+## Questions CEAP asked
+
+On 2026-12-14 `GET /datasets/olist_orders_full/questions` on dev found
+the group by itself: no program joins it, so every link comes from key
+values that overlap (orders v1, customers v2, reviews v1, order lines
+v2, products v2, each read at that version only). The top questions,
+each from a mined fact:
+
+| Question CEAP asked | Fact behind it |
+|---|---|
+| Why do rows with review score 1 take 21.3 days from purchase to delivery, against 10.7 days for score 5? | days between two order dates, averaged per review score across the reviews link |
+| Why is the delivered date more than a day before the shipping limit date in 15,902 order lines? | date order across the order lines link (14.4% of 110,196) |
+| Why is the review creation date more than a day before delivery in 5,127 reviews? | date order across the reviews link (5.3% of 96,359) |
+| Why does customer state "SP" hold 42.0% of customers? | concentration in the customers profile (41,746 of 99,441) |
+| Who are the 2,997 customer unique ids that appear in more than one customer row, up to 17 times? | repeats of an id column (2,997 of 96,096) |
+| What makes the top 30 of 3,095 sellers hold 26.4% of order lines? | top 1% skew of an id column |
+
+The same code, with no dataset names in it, asked different questions
+elsewhere: on `online_retail_full` why "United Kingdom" holds 91.9% of
+rows and which rows have a quantity of 80,995, 8,149x the average; on a
+PaySim sample of 5,000 rows why fraud is 2.5x higher for `CASH_OUT`
+(1,060 rows) and why 41.6% of rows end with a balance of 0.0. The smoke
+test `TestQuestionsAreMinedFromEachDataset` repeats this with
+`CEAP_SMOKE_QUESTIONS` set to the dataset ids.
+
+Against the coordinator's read-only Athena check: 96,096 people, 2,997
+repeat buyers, the maximum of 17 orders and 5,127 reviews written over a
+day before delivery match. The sales ranking (top category
+`cama_mesa_banho`, 11,115 items), the active-people counts, the 2,857
+reviews on undelivered orders, the 547 orders with several reviews, the
+55 reused texts and the 144 products with no review, with the 135 people
+to ask, are not among the mined questions yet: they belong to the
+role-based floor and the review-targeting action, which are still open
+in the spec.
