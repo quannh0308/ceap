@@ -109,6 +109,15 @@ test('the train workflow may put the promoted event on the stage bus', () => {
   expect(actions).not.toContain('eventbridge:putEvents');
 });
 
+test('the train workflow may put and update the items its decision transaction writes', () => {
+  const policies = Object.values(template.findResources('AWS::IAM::Policy')) as { Properties: { PolicyDocument: { Statement: Record<string, unknown>[] } } }[];
+  const statements = policies.flatMap((p) => p.Properties.PolicyDocument.Statement);
+  const writes = statements.filter((st) => [st.Action].flat().includes('dynamodb:PutItem'));
+  expect(writes.length).toBeGreaterThan(0);
+  expect(writes.every((st) => /table\/ceap-[a-z0-9]+-state"/.test(JSON.stringify(st.Resource)))).toBe(true);
+  expect(statements.flatMap((st) => [st.Action].flat())).toContain('dynamodb:UpdateItem');
+});
+
 test('every version row carries the evaluation metrics the registry reads', () => {
   const definition = readDefinition();
   for (const name of ['valueAtBudget', 'championValue', 'precisionAtK', 'auc', 'lift']) expect(definition).toContain(`'${name}'`);

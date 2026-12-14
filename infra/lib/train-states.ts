@@ -228,7 +228,12 @@ function promote(scope: Construct, props: TrainStateProps): tasks.CallAwsService
     action: 'transactWriteItems',
     parameters: { TransactItems: `{% ${items} %}` },
     iamResources: [tableArn(props)],
+    additionalIamStatements: [transactItemGrant(props)],
   }).addRetry({ errors: ['DynamoDb.TransactionCanceledException'], maxAttempts: 2 }) as tasks.CallAwsService;
+}
+
+function transactItemGrant(props: TrainStateProps): iam.PolicyStatement {
+  return new iam.PolicyStatement({ actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:ConditionCheckItem'], resources: [tableArn(props)] });
 }
 
 function reject(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
@@ -239,6 +244,7 @@ function reject(scope: Construct, props: TrainStateProps): tasks.CallAwsService 
     action: 'transactWriteItems',
     parameters: { TransactItems: `{% ${items} %}` },
     iamResources: [tableArn(props)],
+    additionalIamStatements: [transactItemGrant(props)],
   });
 }
 
