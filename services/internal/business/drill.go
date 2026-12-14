@@ -65,5 +65,5 @@ func BuildDrillSQL(t Table, filter, groupBy string) (string, error) {
 		return "", fmt.Errorf("drill group %q: %w", groupBy, check.ErrBadRule)
 	}
 	return fmt.Sprintf(`SELECT CAST(%s AS varchar), count(*) FROM %s a WHERE %s GROUP BY 1 ORDER BY 2 DESC LIMIT %d`,
-		quote(groupBy), Pin(t), filter, DrillRows), nil
+		Quote(groupBy), Pin(t), filter, DrillRows), nil
 }

@@ -12,9 +12,9 @@ var (
 	amountName = regexp.MustCompile(`amount|value|price|total|payment|spend|revenue`)
 )
 
-var rfmSegments = []string{"champions", "loyal", "new", "at risk", "dormant"}
+var RFMSegments = []string{"champions", "loyal", "new", "at risk", "dormant"}
 
-const rfmCase = `CASE WHEN r >= 4 AND f >= 4 AND m >= 4 THEN 'champions' WHEN r >= 4 AND f <= 2 THEN 'new' ` +
+const RFMCase = `CASE WHEN r >= 4 AND f >= 4 AND m >= 4 THEN 'champions' WHEN r >= 4 AND f <= 2 THEN 'new' ` +
 	`WHEN r >= 3 AND f >= 3 THEN 'loyal' WHEN r <= 2 AND f >= 3 THEN 'at risk' WHEN r <= 2 THEN 'dormant' ELSE 'others' END`
 
 func plain(name string) string {
@@ -29,7 +29,7 @@ func pickRFM(t Table) (person, at, amount string, ok bool) {
 			person = c.Name
 		case amount == "" && c.Mean != nil && c.DistinctCount > 10 && amountName.MatchString(plain(c.Name)) && !strings.HasSuffix(c.Name, "_id"):
 			amount = c.Name
-		case at == "" && (c.Name == t.Time || isTime(*c)):
+		case at == "" && (c.Name == t.Time || IsTime(*c)):
 			at = c.Name
 		}
 	}
@@ -37,13 +37,13 @@ func pickRFM(t Table) (person, at, amount string, ok bool) {
 }
 
 func timeValue(t Table, col string) string {
-	if c, ok := t.Column(col); ok && c.Mean != nil && !isTime(c) {
-		return "CAST(" + quote(col) + " AS double)"
+	if c, ok := t.Column(col); ok && c.Mean != nil && !IsTime(c) {
+		return "CAST(" + Quote(col) + " AS double)"
 	}
-	if c, ok := t.Column(col); ok && isTime(c) && c.Type == "string" {
-		return "to_unixtime(" + ts(quote(col)) + ")"
+	if c, ok := t.Column(col); ok && IsTime(c) && c.Type == "string" {
+		return "to_unixtime(" + ts(Quote(col)) + ")"
 	}
-	return "to_unixtime(CAST(" + quote(col) + " AS timestamp))"
+	return "to_unixtime(CAST(" + Quote(col) + " AS timestamp))"
 }
 
 func RFMProbes(g Group) []Probe {
@@ -62,7 +62,7 @@ func rfmProbe(t Table, person, at, amount string) Probe {
 	sql := fmt.Sprintf(`SELECT segment, count(*), max(repeaters) FROM (SELECT %s segment, repeaters FROM (SELECT ntile(5) OVER (ORDER BY last) r, `+
 		`ntile(5) OVER (ORDER BY n) f, ntile(5) OVER (ORDER BY spend) m, count_if(n >= 2) OVER () repeaters FROM (SELECT %s p, max(%s) last, `+
 		`count(*) n, sum(try_cast(%s AS double)) spend FROM %s WHERE %s IS NOT NULL GROUP BY 1))) GROUP BY 1 ORDER BY 2 DESC`,
-		rfmCase, quote(person), timeValue(t, at), quote(amount), Pin(t), quote(person))
+		RFMCase, Quote(person), timeValue(t, at), Quote(amount), Pin(t), Quote(person))
 	return Probe{SQL: sql, Facts: func(rows [][]string) []Fact { return rfmFacts(t, person, sql, rows) }}
 }
 
@@ -80,7 +80,7 @@ func rfmFacts(t Table, person, sql string, rows [][]string) []Fact {
 	}
 	var bars []Bar
 	var parts []string
-	for _, s := range rfmSegments {
+	for _, s := range RFMSegments {
 		bars = append(bars, Bar{Label: s, Value: float64(counts[s])})
 		parts = append(parts, fmt.Sprintf("%s %s", count(counts[s]), s))
 	}

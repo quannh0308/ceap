@@ -61,7 +61,7 @@ func orderRoles(t Table) (ReviewRoles, bool) {
 	})
 	r.Person = pickColumn(t, func(c dataset.ColumnProfile) bool { return personName.MatchString(plain(c.Name)) && !isKey(t, c.Name) })
 	r.At = pickColumn(t, func(c dataset.ColumnProfile) bool {
-		return isTime(c) && deliverAt.MatchString(plain(c.Name)) && !notArrival.MatchString(plain(c.Name))
+		return IsTime(c) && deliverAt.MatchString(plain(c.Name)) && !notArrival.MatchString(plain(c.Name))
 	})
 	if r.At == "" {
 		r.At = t.Time
@@ -78,7 +78,7 @@ func (r *ReviewRoles) fill(g Group) bool {
 		if t.Dataset == r.Orders.Dataset || !hasKey {
 			continue
 		}
-		if r.Reviews.Dataset == "" && pickColumn(t, isScore) != "" {
+		if r.Reviews.Dataset == "" && pickColumn(t, IsScore) != "" {
 			r.Reviews = t
 			continue
 		}
@@ -90,13 +90,13 @@ func (r *ReviewRoles) fill(g Group) bool {
 }
 
 func (r *ReviewRoles) resolvePeople(g Group) {
-	r.Owner = "o." + quote(r.Person)
+	r.Owner = "o." + Quote(r.Person)
 	for i, t := range g.Tables {
 		if len(t.Key) != 1 || t.Key[0] != r.Person {
 			continue
 		}
 		if other := pickColumn(t, func(c dataset.ColumnProfile) bool { return personName.MatchString(plain(c.Name)) && c.Name != r.Person }); other != "" {
-			r.People, r.Owner = &g.Tables[i], "u."+quote(other)
+			r.People, r.Owner = &g.Tables[i], "u."+Quote(other)
 			return
 		}
 	}
@@ -122,7 +122,7 @@ func (r ReviewRoles) peopleJoin() string {
 	if r.People == nil {
 		return ""
 	}
-	return fmt.Sprintf(" JOIN %s u ON u.%s = o.%s", Pin(*r.People), quote(r.Person), quote(r.Person))
+	return fmt.Sprintf(" JOIN %s u ON u.%s = o.%s", Pin(*r.People), Quote(r.Person), Quote(r.Person))
 }
 
 func (r ReviewRoles) scoreParts() (cte, join, order string) {
@@ -130,11 +130,11 @@ func (r ReviewRoles) scoreParts() (cte, join, order string) {
 		return "", "", ""
 	}
 	cte = fmt.Sprintf("sc AS (SELECT subject, max(score) score FROM %s WHERE model_version = %d GROUP BY 1), ", r.Model.scoresTable(), r.Model.Version)
-	return cte, fmt.Sprintf(" LEFT JOIN sc ON sc.subject = CAST(o.%s AS varchar)", quote(r.Key)), "own.score DESC NULLS LAST, "
+	return cte, fmt.Sprintf(" LEFT JOIN sc ON sc.subject = CAST(o.%s AS varchar)", Quote(r.Key)), "own.score DESC NULLS LAST, "
 }
 
 func TargetSQL(r ReviewRoles) string {
-	k, item, pj := quote(r.Key), quote(r.Item), r.peopleJoin()
+	k, item, pj := Quote(r.Key), Quote(r.Item), r.peopleJoin()
 	scCTE, scJoin, scOrder := r.scoreParts()
 	score := "CAST(NULL AS double)"
 	if r.Model != nil {
@@ -154,8 +154,8 @@ func TargetSQL(r ReviewRoles) string {
 		`ORDER BY s.n DESC, %sown.delivered DESC, coalesce(p.reviews, 0) DESC, own.item LIMIT %d`,
 		Pin(r.Orders), Pin(r.Lines), k, Pin(r.Reviews), k, scCTE,
 		item, item, k, k, k,
-		item, r.Owner, ts("o."+quote(r.At)), score, item, k, k, pj, scJoin,
-		k, k, quote(r.Status), strings.ReplaceAll(r.Done, "'", "''"), k,
+		item, r.Owner, ts("o."+Quote(r.At)), score, item, k, k, pj, scJoin,
+		k, k, Quote(r.Status), strings.ReplaceAll(r.Done, "'", "''"), k,
 		r.Owner, pj, k, k, scOrder, TargetRows)
 }
 
@@ -231,15 +231,15 @@ func TargetSpec(r ReviewRoles) string {
 }
 
 func TargetGaps(r ReviewRoles) string {
-	k, item := quote(r.Key), quote(r.Item)
+	k, item := Quote(r.Key), Quote(r.Item)
 	people, owner := "", r.Owner
 	if r.People != nil {
-		people = fmt.Sprintf("JOIN {{dataset:people}} u ON u.%s = o.%s\n", quote(r.Person), quote(r.Person))
+		people = fmt.Sprintf("JOIN {{dataset:people}} u ON u.%s = o.%s\n", Quote(r.Person), Quote(r.Person))
 	}
 	return fmt.Sprintf("WITH open AS (\n  SELECT l.%s item, count(*) sales FROM {{dataset:lines}} l\n  LEFT JOIN {{dataset:reviews}} r ON r.%s = l.%s\n  GROUP BY 1 HAVING count(r.%s) = 0\n)\n"+
 		"SELECT o.%s AS subject, 'review' AS field,\n  'item ' || l.%s || ' has no review; sold ' || CAST(open.sales AS varchar) || ' times' AS detail,\n"+
 		"  rank() OVER (ORDER BY open.sales DESC, %s DESC) AS need_rank, %s AS person\n"+
 		"FROM {{dataset}} o\nJOIN {{dataset:lines}} l ON l.%s = o.%s\nJOIN open ON open.item = l.%s\n%s"+
 		"LEFT JOIN {{dataset:reviews}} r ON r.%s = o.%s\nWHERE o.%s = '%s' AND r.%s IS NULL\n",
-		item, k, k, k, k, item, ts("o."+quote(r.At)), owner, k, k, item, people, k, k, quote(r.Status), strings.ReplaceAll(r.Done, "'", "''"), k)
+		item, k, k, k, k, item, ts("o."+Quote(r.At)), owner, k, k, item, people, k, k, Quote(r.Status), strings.ReplaceAll(r.Done, "'", "''"), k)
 }

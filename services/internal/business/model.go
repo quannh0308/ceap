@@ -23,7 +23,7 @@ type Champions interface {
 }
 
 func (m Model) scoresTable() string {
-	return quote("scores_" + strings.ReplaceAll(m.Program, "-", "_"))
+	return Quote("scores_" + strings.ReplaceAll(m.Program, "-", "_"))
 }
 
 func readResponseModel(specYAML string) string {

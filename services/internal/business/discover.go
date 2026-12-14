@@ -77,7 +77,7 @@ func OverlapSQL(g Group, c Candidate) string {
 	if c.Child == c.Table.Dataset {
 		child, parent = c.Table, g.Table(otherHolder(g, c.Column))
 	}
-	k := quote(c.Column)
+	k := Quote(c.Column)
 	return fmt.Sprintf(`SELECT count(*), count_if(p.k IS NOT NULL) FROM (SELECT DISTINCT CAST(%s AS varchar) k FROM %s a) c LEFT JOIN (SELECT DISTINCT CAST(%s AS varchar) k FROM %s b) p ON p.k = c.k`,
 		k, Pin(child), k, Pin(parent))
 }

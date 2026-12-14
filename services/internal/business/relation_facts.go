@@ -57,7 +57,7 @@ func RepeatProbes(g Group) []Probe {
 }
 
 func repeatProbe(t Table, col string) Probe {
-	sql := fmt.Sprintf(`SELECT count(*), count_if(n >= 2), max(n) FROM (SELECT %s k, count(*) n FROM %s a WHERE %s IS NOT NULL GROUP BY 1)`, quote(col), Pin(t), quote(col))
+	sql := fmt.Sprintf(`SELECT count(*), count_if(n >= 2), max(n) FROM (SELECT %s k, count(*) n FROM %s a WHERE %s IS NOT NULL GROUP BY 1)`, Quote(col), Pin(t), Quote(col))
 	return Probe{SQL: sql, Facts: func(rows [][]string) []Fact {
 		if len(rows) != 1 {
 			return nil
@@ -89,7 +89,7 @@ func LagProbes(g Group) []Probe {
 		}
 		for is := range from.Columns {
 			s := &from.Columns[is]
-			if isScore(*s) {
+			if IsScore(*s) {
 				out = append(out, lagProbe(g, l, s.Name, times))
 			}
 		}
@@ -98,12 +98,12 @@ func LagProbes(g Group) []Probe {
 }
 
 func lagProbe(g Group, l Link, score string, ps [][2]string) Probe {
-	sel := []string{"CAST(a." + quote(score) + " AS varchar)", "count(*)"}
+	sel := []string{"CAST(a." + Quote(score) + " AS varchar)", "count(*)"}
 	for _, p := range ps {
 		sel = append(sel, fmt.Sprintf("round(avg(date_diff('hour', %s, %s) / 24.0), 1)", ts(p[0]), ts(p[1])))
 	}
 	sql := fmt.Sprintf(`SELECT %s FROM %s WHERE a.%s IS NOT NULL GROUP BY 1 HAVING count(*) >= %d ORDER BY 1`,
-		strings.Join(sel, ", "), source(g, l), quote(score), MinSupport)
+		strings.Join(sel, ", "), source(g, l), Quote(score), MinSupport)
 	scope := l.From + " with " + l.To
 	return Probe{SQL: sql, Facts: func(rows [][]string) []Fact { return bestLags(scope, score, ps, sql, rows) }}
 }
@@ -171,7 +171,7 @@ func isHeavy(t Table, c dataset.ColumnProfile) bool {
 
 func paretoProbe(t Table, col string) Probe {
 	sql := fmt.Sprintf(`SELECT count(*), sum(n), sum(CASE WHEN r <= greatest(1, count(*) OVER () / 100) THEN n ELSE 0 END), max_by(k, n) FROM (SELECT k, n, row_number() OVER (ORDER BY n DESC) r FROM (SELECT CAST(%s AS varchar) k, count(*) n FROM %s a WHERE %s IS NOT NULL GROUP BY 1))`,
-		quote(col), Pin(t), quote(col))
+		Quote(col), Pin(t), Quote(col))
 	sql = strings.Replace(sql, "SELECT count(*), sum(n), sum(CASE", "SELECT max(c), sum(n), sum(CASE", 1)
 	sql = strings.Replace(sql, "count(*) OVER () / 100", "c / 100", 1)
 	sql = strings.Replace(sql, "row_number() OVER (ORDER BY n DESC) r", "row_number() OVER (ORDER BY n DESC) r, count(*) OVER () c", 1)
@@ -206,7 +206,7 @@ const (
 )
 
 func isCategory(t Table, c dataset.ColumnProfile) bool {
-	return c.DistinctCount >= 2 && c.DistinctCount <= 30 && !isKey(t, c.Name) && !c.Masked && !isScore(c) && !strings.HasSuffix(c.Name, "_id")
+	return c.DistinctCount >= 2 && c.DistinctCount <= 30 && !isKey(t, c.Name) && !c.Masked && !IsScore(c) && !strings.HasSuffix(c.Name, "_id")
 }
 
 func RateProbes(g Group) []Probe {
@@ -217,7 +217,7 @@ func RateProbes(g Group) []Probe {
 			s := &t.Columns[is]
 			for ic := range t.Columns {
 				c := &t.Columns[ic]
-				if isScore(*s) && isCategory(t, *c) && n < MaxRateProbes {
+				if IsScore(*s) && isCategory(t, *c) && n < MaxRateProbes {
 					out, n = append(out, rateProbe(t, s.Name, c.Name)), n+1
 				}
 			}
@@ -228,8 +228,8 @@ func RateProbes(g Group) []Probe {
 
 func rateProbe(t Table, score, cat string) Probe {
 	sql := fmt.Sprintf(`SELECT CAST(%s AS varchar), count(*), avg(try_cast(%s AS double)), avg(avg(try_cast(%s AS double))) OVER () FROM %s a GROUP BY 1 HAVING count(*) >= %d ORDER BY 3 DESC`,
-		quote(cat), quote(score), quote(score), Pin(t), MinSupport)
-	sql = strings.Replace(sql, "avg(avg(try_cast("+quote(score)+" AS double))) OVER ()", "sum(sum(try_cast("+quote(score)+" AS double))) OVER () / sum(count(*)) OVER ()", 1)
+		Quote(cat), Quote(score), Quote(score), Pin(t), MinSupport)
+	sql = strings.Replace(sql, "avg(avg(try_cast("+Quote(score)+" AS double))) OVER ()", "sum(sum(try_cast("+Quote(score)+" AS double))) OVER () / sum(count(*)) OVER ()", 1)
 	return Probe{SQL: sql, Facts: func(rows [][]string) []Fact { return rateFacts(t, score, cat, sql, rows) }}
 }
 

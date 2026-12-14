@@ -1,0 +1,151 @@
+package home
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+const (
+	MaxHeadline = 4
+	MaxNotes    = 2
+	TopActions  = 3
+)
+
+type Headline struct {
+	Label string
+	Value float64
+	Unit  string
+	Note  string
+}
+
+type Content struct {
+	Label, Dataset string
+	Rows           int64
+}
+
+// Home is the summary of a family on one screen.
+type Home struct {
+	Sentence     string
+	Headline     []Headline
+	Contains     []Content
+	Notes        []string
+	Completeness float64
+	Issues       []Issue
+	Actions      []Action
+}
+
+var roleLabels = map[string]string{
+	RoleOrders: "Orders", RoleLines: "Order lines", RoleProducts: "Products", RoleCustomers: "Customers",
+	RoleReviews: "Reviews", RoleEvents: "Events", RoleOther: "Records",
+}
+
+func BuildHome(x Facts) Home {
+	f := x.Family
+	h := Home{Sentence: describeFamily(f), Completeness: Completeness(f), Issues: x.Issues, Headline: buildHeadline(x)}
+	if len(h.Issues) > MaxIssues {
+		h.Issues = h.Issues[:MaxIssues]
+	}
+	for _, m := range f.Members {
+		h.Contains = append(h.Contains, Content{Label: describeMember(f, m), Dataset: m.Dataset, Rows: m.Rows})
+	}
+	for i := range x.Questions {
+		if len(h.Notes) == MaxNotes {
+			break
+		}
+		h.Notes = append(h.Notes, x.Questions[i].Finding)
+	}
+	h.Actions = SuggestActions(x)
+	if len(h.Actions) > TopActions {
+		h.Actions = h.Actions[:TopActions]
+	}
+	return h
+}
+
+func describeFamily(f Family) string {
+	main := f.Table(f.ID)
+	kind := "A dataset"
+	if f.Shop.HasItems() {
+		kind = "An online store"
+	}
+	tables := fmt.Sprintf("in %d linked tables", len(f.Members))
+	if len(f.Members) == 1 {
+		tables = "in 1 table"
+	}
+	span := ""
+	if from, to, ok := timeSpan(f); ok {
+		span = fmt.Sprintf(" from %s to %s", from, to)
+	}
+	return fmt.Sprintf("%s: %s %s%s, %s.", kind, formatCount(main.Rows), mainUnit(f), span, tables)
+}
+
+func timeSpan(f Family) (from, to string, ok bool) {
+	main := f.Table(f.ID)
+	c, found := main.Column(main.Time)
+	if !found || c.Min == nil || c.Max == nil {
+		return "", "", false
+	}
+	a, errA := time.Parse("2006-01-02", firstDate(*c.Min))
+	b, errB := time.Parse("2006-01-02", firstDate(*c.Max))
+	if errA != nil || errB != nil {
+		return "", "", false
+	}
+	return a.Format("Jan 2006"), b.Format("Jan 2006"), true
+}
+
+func firstDate(s string) string {
+	if len(s) >= 10 {
+		return s[:10]
+	}
+	return s
+}
+
+func describeMember(f Family, m Member) string {
+	s := f.Shop
+	var parts []string
+	switch m.Role {
+	case RoleOrders:
+		parts = []string{s.Status, s.OrderedAt}
+	case RoleLines:
+		parts = []string{s.Item, s.Amount}
+	case RoleProducts:
+		parts = []string{s.Category, s.Photos}
+	case RoleCustomers:
+		parts = []string{s.Region}
+	case RoleReviews:
+		parts = []string{s.Score}
+	}
+	var named []string
+	for _, p := range parts {
+		if p != "" && m.Dataset != "" {
+			if _, ok := m.Column(p); ok {
+				named = append(named, words(p))
+			}
+		}
+	}
+	label := roleLabels[m.Role]
+	if len(named) > 0 {
+		label += " (" + strings.Join(named, ", ") + ")"
+	}
+	return label
+}
+
+func buildHeadline(x Facts) []Headline {
+	f := x.Family
+	out := []Headline{{Label: mainUnit(f), Value: float64(mainRows(f)), Unit: "count"}}
+	if from, to, ok := timeSpan(f); ok {
+		out[0].Note = from + " to " + to
+	}
+	if r := x.Rollup; r != nil && r.Rows > 0 && f.ID != f.Shop.Products {
+		out = append(out, Headline{Label: "products", Value: float64(r.Rows), Unit: "count",
+			Note: formatCount(r.Filters["no_review"]) + " with no review"})
+	}
+	if c := x.Customers; c != nil && c.People > 0 {
+		out = append(out, Headline{Label: "people", Value: float64(c.People), Unit: "count", Note: formatCount(c.Repeat) + " bought more than once"})
+	}
+	out = append(out, Headline{Label: "complete", Value: Completeness(f), Unit: "share"})
+	if len(out) > MaxHeadline {
+		out = out[:MaxHeadline]
+	}
+	return out
+}

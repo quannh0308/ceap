@@ -21,13 +21,13 @@ type Probe struct {
 	Facts func(rows [][]string) []Fact
 }
 
-func quote(col string) string { return `"` + strings.ReplaceAll(col, `"`, `""`) + `"` }
+func Quote(col string) string { return `"` + strings.ReplaceAll(col, `"`, `""`) + `"` }
 
 func Pin(t Table) string {
 	return fmt.Sprintf(`(SELECT * FROM "ds_%s" WHERE _dataset_version = %d)`, t.Dataset, t.Version)
 }
 
-func isTime(c dataset.ColumnProfile) bool {
+func IsTime(c dataset.ColumnProfile) bool {
 	if strings.HasPrefix(c.Type, "timestamp") || c.Type == "date" {
 		return true
 	}
@@ -36,7 +36,7 @@ func isTime(c dataset.ColumnProfile) bool {
 
 var smallNumber = regexp.MustCompile(`^\d{1,2}$`)
 
-func isScore(c dataset.ColumnProfile) bool {
+func IsScore(c dataset.ColumnProfile) bool {
 	if c.DistinctCount < 2 || c.DistinctCount > 10 || strings.HasSuffix(c.Name, "_id") {
 		return false
 	}
@@ -47,8 +47,8 @@ func timeColumns(t Table, alias string) []string {
 	var out []string
 	for ic := range t.Columns {
 		c := &t.Columns[ic]
-		if isTime(*c) && !c.Masked {
-			out = append(out, alias+"."+quote(c.Name))
+		if IsTime(*c) && !c.Masked {
+			out = append(out, alias+"."+Quote(c.Name))
 		}
 	}
 	return out
@@ -57,7 +57,7 @@ func timeColumns(t Table, alias string) []string {
 func ts(col string) string { return "try_cast(" + col + " AS timestamp)" }
 
 func source(g Group, l Link) string {
-	return fmt.Sprintf(`%s a JOIN %s b ON b.%s = a.%s`, Pin(g.Table(l.From)), Pin(g.Table(l.To)), quote(l.Column), quote(l.Column))
+	return fmt.Sprintf(`%s a JOIN %s b ON b.%s = a.%s`, Pin(g.Table(l.From)), Pin(g.Table(l.To)), Quote(l.Column), Quote(l.Column))
 }
 
 func pairs(cols []string) [][2]string {

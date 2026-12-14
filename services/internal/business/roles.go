@@ -62,9 +62,9 @@ func ruleRole(t Table, c dataset.ColumnProfile) (role string, confidence float64
 	switch {
 	case isKey(t, c.Name):
 		return "key", 1
-	case isTime(c):
+	case IsTime(c):
 		return "time", 0.95
-	case isScore(c):
+	case IsScore(c):
 		return "score", 0.9
 	case personName.MatchString(n):
 		return "person", 0.85
