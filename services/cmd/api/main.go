@@ -179,7 +179,7 @@ func main() {
 		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine)},
 		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient), ReceiptFiles: result.S3Files{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
 		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg), Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Miner: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction},
-		Worder:     buildWorder(awsCfg, cfg),
+		Worder: buildWorder(awsCfg, cfg), Roles: buildRoleTagger(awsCfg, cfg, store.NewGroups(db, cfg.TableName)), Groups: store.NewGroups(db, cfg.TableName),
 		CheckStore: store.NewChecks(db, cfg.TableName), Needs: store.NewNeeds(db, cfg.TableName), Sender: buildNeedSender(awsCfg, cfg, db), Agent: store.NewAgentStore(db, cfg.TableName, cfg.Stage, store.DefaultAgentBudgetUSD),
 		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Schedules: buildProgramSchedules(awsCfg, cfg),
 	}
@@ -218,6 +218,11 @@ type titanEmbedder struct{ ragenrich.BedrockEmbedder }
 func (t titanEmbedder) Embed(ctx context.Context, text string) ([]float32, error) {
 	e, err := t.BedrockEmbedder.Embed(ctx, text)
 	return e.Vector, err
+}
+
+func buildRoleTagger(awsCfg aws.Config, cfg config.Config, cache business.VectorCache) business.RoleTagger {
+	w := buildWorder(awsCfg, cfg)
+	return business.RoleTagger{Embed: w.Embed, Converse: w.Converse, Model: w.Model, Cache: cache}
 }
 
 func buildWorder(awsCfg aws.Config, cfg config.Config) business.Worder {

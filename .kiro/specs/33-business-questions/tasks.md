@@ -24,8 +24,8 @@
 - [ ] 4. Language model steps
   - [x] 4.1 RAG-grounded wording of each question under the story guard (`wording.go`: at mining time, Titan embeddings rank profile, role, schema-summary and glossary passages per fact in memory; the stage model words the question; kept only when every number and quoted value is in the fact, a number of the mined question stays (numbers inside identifiers do not count), and every column word it uses belongs to the fact's columns, their roles or a small synonym list (`meaning.go`); otherwise the mined sentence stays)
   - [x] 4.2 Proposed next SQL through the read-only validator, accepted by a person (`drill.go`: the model proposes a condition and a group column; the milestone 27 rule validator checks the condition, personal columns cannot be grouped, code builds the pinned SQL; `POST /datasets/{id}/questions/{n}/drill` runs it and stores the rows)
-  - [ ] 4.3 Role tagging with cached Titan embeddings, LLM for low confidence
-  - [ ] 4.4 Join links shown for one-click confirm into milestone 31 joins
+  - [x] 4.3 Role tagging with cached Titan embeddings, LLM for low confidence (`roles.go`: rules over names, types and value profiles; columns under 0.8 confidence are compared with role descriptions by Titan embeddings cached as `EMBED#<hash>`/`TITAN`; columns still under 0.6 go to the stage model in one call per group; tagged at mining time and shown with confidence on the Columns tab, while the meanings form stays the person's correction)
+  - [x] 4.4 Join links shown for one-click confirm into milestone 31 joins (Discover keeps each found link with its value overlap and name match; the Overview card 'Tables linked to this data' has 'Use this link', which calls `POST /datasets/{id}/links`, stores `GROUP#<id>`/`JOINS` and mines again; `LoadGroup` joins confirmed tables like program joins, so questions and prefilled programs read them)
   - _Requirements: 3.3, 5.1, 5.3_
 
 - [ ] 5. More facts and actions

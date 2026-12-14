@@ -274,6 +274,27 @@ func (e CheckReviewKind) Valid() bool {
 	}
 }
 
+// Defines values for ColumnRoleSource.
+const (
+	Embedding ColumnRoleSource = "embedding"
+	Llm       ColumnRoleSource = "llm"
+	Rules     ColumnRoleSource = "rules"
+)
+
+// Valid indicates whether the value is a known member of the ColumnRoleSource enum.
+func (e ColumnRoleSource) Valid() bool {
+	switch e {
+	case Embedding:
+		return true
+	case Llm:
+		return true
+	case Rules:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectorRunStatus.
 const (
 	ConnectorRunStatusFailed   ConnectorRunStatus = "failed"
@@ -616,6 +637,27 @@ func (e FindingSource) Valid() bool {
 	case FindingSourceProposed:
 		return true
 	case FindingSourceRelation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GroupLinkSource.
+const (
+	GroupLinkSourceConfirmed GroupLinkSource = "confirmed"
+	GroupLinkSourceFound     GroupLinkSource = "found"
+	GroupLinkSourceProgram   GroupLinkSource = "program"
+)
+
+// Valid indicates whether the value is a known member of the GroupLinkSource enum.
+func (e GroupLinkSource) Valid() bool {
+	switch e {
+	case GroupLinkSourceConfirmed:
+		return true
+	case GroupLinkSourceFound:
+		return true
+	case GroupLinkSourceProgram:
 		return true
 	default:
 		return false
@@ -1535,6 +1577,18 @@ type ColumnProfile struct {
 	Type       string      `json:"type"`
 }
 
+// ColumnRole defines model for ColumnRole.
+type ColumnRole struct {
+	Column     string           `json:"column"`
+	Confidence float64          `json:"confidence"`
+	Dataset    string           `json:"dataset"`
+	Role       string           `json:"role"`
+	Source     ColumnRoleSource `json:"source"`
+}
+
+// ColumnRoleSource defines model for ColumnRole.Source.
+type ColumnRoleSource string
+
 // Connector defines model for Connector.
 type Connector struct {
 	AppId        string            `json:"appId"`
@@ -1828,6 +1882,9 @@ type DatasetProfile struct {
 type DatasetQuestions struct {
 	Id string `json:"id"`
 
+	// Links Tables linked to the group by a shared key column; found ones can be confirmed into the group
+	Links *[]GroupLink `json:"links,omitempty"`
+
 	// MinedAt When the stored questions were mined
 	MinedAt *time.Time `json:"minedAt,omitempty"`
 
@@ -1838,6 +1895,9 @@ type DatasetQuestions struct {
 		Dataset string `json:"dataset"`
 		Version int    `json:"version"`
 	} `json:"reads"`
+
+	// Roles The role of each column of the group, from rules, cached Titan embeddings or the language model for low-confidence columns
+	Roles *[]ColumnRole `json:"roles,omitempty"`
 
 	// Status ready when the stored questions read the current version of every table; mining while CEAP mines them again
 	Status DatasetQuestionsStatus `json:"status"`
@@ -2072,6 +2132,22 @@ type GapRow struct {
 	Status   *string `json:"status,omitempty"`
 	Subject  string  `json:"subject"`
 }
+
+// GroupLink defines model for GroupLink.
+type GroupLink struct {
+	Column  string `json:"column"`
+	Dataset string `json:"dataset"`
+
+	// NameMatch Similarity of the two table names, 0 to 1
+	NameMatch float64 `json:"nameMatch"`
+
+	// Overlap Share of distinct key values that match
+	Overlap float64         `json:"overlap"`
+	Source  GroupLinkSource `json:"source"`
+}
+
+// GroupLinkSource defines model for GroupLink.Source.
+type GroupLinkSource string
 
 // Health defines model for Health.
 type Health struct {
@@ -2935,6 +3011,12 @@ type GetDatasetParams struct {
 // GetDatasetParamsInclude defines parameters for GetDataset.
 type GetDatasetParamsInclude string
 
+// ConfirmDatasetLinkJSONBody defines body for ConfirmDatasetLink for application/json ContentType.
+type ConfirmDatasetLinkJSONBody struct {
+	// Dataset The linked dataset to join
+	Dataset string `json:"dataset"`
+}
+
 // GetProgramParams defines parameters for GetProgram.
 type GetProgramParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
@@ -2982,6 +3064,9 @@ type PostDatasetsJSONRequestBody = DatasetRegistration
 
 // ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
 type ReviewDatasetCheckJSONRequestBody = CheckReview
+
+// ConfirmDatasetLinkJSONRequestBody defines body for ConfirmDatasetLink for application/json ContentType.
+type ConfirmDatasetLinkJSONRequestBody ConfirmDatasetLinkJSONBody
 
 // ReviewDataNeedJSONRequestBody defines body for ReviewDataNeed for application/json ContentType.
 type ReviewDataNeedJSONRequestBody = NeedReview
@@ -3254,6 +3339,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /datasets/{id}/insights/run (the `RunDatasetChecks` operationId).
 	RunDatasetChecks(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConfirmDatasetLinkWithBody Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /datasets/{id}/links (the `ConfirmDatasetLink` operationId).
+	ConfirmDatasetLinkWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConfirmDatasetLink Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /datasets/{id}/links (the `ConfirmDatasetLink` operationId).
+	ConfirmDatasetLink(ctx context.Context, id DatasetId, body ConfirmDatasetLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDataNeeds List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
 	//
@@ -3983,6 +4082,40 @@ func (c *Client) GetDatasetInsights(ctx context.Context, id DatasetId, reqEditor
 // Corresponds with POST /datasets/{id}/insights/run (the `RunDatasetChecks` operationId).
 func (c *Client) RunDatasetChecks(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRunDatasetChecksRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConfirmDatasetLinkWithBody Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /datasets/{id}/links (the `ConfirmDatasetLink` operationId).
+func (c *Client) ConfirmDatasetLinkWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConfirmDatasetLinkRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConfirmDatasetLink Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /datasets/{id}/links (the `ConfirmDatasetLink` operationId).
+func (c *Client) ConfirmDatasetLink(ctx context.Context, id DatasetId, body ConfirmDatasetLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConfirmDatasetLinkRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5661,6 +5794,53 @@ func NewRunDatasetChecksRequest(server string, id DatasetId) (*http.Request, err
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewConfirmDatasetLinkRequest calls the generic ConfirmDatasetLink builder with application/json body
+func NewConfirmDatasetLinkRequest(server string, id DatasetId, body ConfirmDatasetLinkJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewConfirmDatasetLinkRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewConfirmDatasetLinkRequestWithBody constructs an http.Request for the ConfirmDatasetLink method, with any body, and a specified content type
+func NewConfirmDatasetLinkRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/links"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -7520,6 +7700,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /datasets/{id}/insights/run (the `RunDatasetChecks` operationId).
 	RunDatasetChecksWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*RunDatasetChecksResponse, error)
 
+	// ConfirmDatasetLinkWithBodyWithResponse Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/links (the `ConfirmDatasetLink` operationId).
+	ConfirmDatasetLinkWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConfirmDatasetLinkResponse, error)
+
+	// ConfirmDatasetLinkWithResponse Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/links (the `ConfirmDatasetLink` operationId).
+	ConfirmDatasetLinkWithResponse(ctx context.Context, id DatasetId, body ConfirmDatasetLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*ConfirmDatasetLinkResponse, error)
+
 	// ListDataNeedsWithResponse List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -9160,6 +9354,68 @@ func (r RunDatasetChecksResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RunDatasetChecksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ConfirmDatasetLinkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatasetQuestions
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ConfirmDatasetLinkResponse) GetJSON200() *DatasetQuestions {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ConfirmDatasetLinkResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ConfirmDatasetLinkResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ConfirmDatasetLinkResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ConfirmDatasetLinkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ConfirmDatasetLinkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ConfirmDatasetLinkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ConfirmDatasetLinkResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -11875,6 +12131,32 @@ func (c *ClientWithResponses) RunDatasetChecksWithResponse(ctx context.Context, 
 	return ParseRunDatasetChecksResponse(rsp)
 }
 
+// ConfirmDatasetLinkWithBodyWithResponse Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/links (the `ConfirmDatasetLink` operationId).
+func (c *ClientWithResponses) ConfirmDatasetLinkWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConfirmDatasetLinkResponse, error) {
+	rsp, err := c.ConfirmDatasetLinkWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConfirmDatasetLinkResponse(rsp)
+}
+
+// ConfirmDatasetLinkWithResponse Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/links (the `ConfirmDatasetLink` operationId).
+func (c *ClientWithResponses) ConfirmDatasetLinkWithResponse(ctx context.Context, id DatasetId, body ConfirmDatasetLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*ConfirmDatasetLinkResponse, error) {
+	rsp, err := c.ConfirmDatasetLink(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConfirmDatasetLinkResponse(rsp)
+}
+
 // ListDataNeedsWithResponse List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
 //
 // Returns a wrapper object for the known response body format(s).
@@ -13526,6 +13808,53 @@ func ParseRunDatasetChecksResponse(rsp *http.Response) (*RunDatasetChecksRespons
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseConfirmDatasetLinkResponse parses an HTTP response from a ConfirmDatasetLinkWithResponse call
+func ParseConfirmDatasetLinkResponse(rsp *http.Response) (*ConfirmDatasetLinkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ConfirmDatasetLinkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatasetQuestions
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

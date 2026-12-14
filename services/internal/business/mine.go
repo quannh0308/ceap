@@ -17,6 +17,8 @@ type Result struct {
 	Reads        []Read
 	Probes       int
 	WordingError string
+	Roles        []RoleTag
+	Links        []FoundLink
 }
 
 type Read struct {

@@ -91,6 +91,9 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | Finding (milestone 27) | `FINDING#<datasetId>#<version, 6 digits>` | `<kind>:<column>` |
 | Proposed data need (milestone 30) | `NEED#<datasetId>` | `proposed:<column>` |
 | Data request (milestone 30) | `NEED#<datasetId>` | `REQUEST#<needId>` |
+| Mined questions (milestone 33) | `QUESTIONS#<datasetId>` | `LATEST` |
+| Confirmed group joins (milestone 33) | `GROUP#<datasetId>` | `JOINS` |
+| Cached column embedding (milestone 33) | `EMBED#<hash>` | `TITAN` |
 | Stored questions (milestone 33) | `QUESTIONS#<datasetId>` | `LATEST` |
 
 Rules: version numbers are zero-padded to 6 digits (`VERSION#000001`), so
@@ -143,7 +146,7 @@ links carry `gsi1pk = APP#<appId>#CONNECTORS`, so uninstall finds them. Budget k
 `GET /datasets/{id}/profile`, `PATCH /datasets/{id}/schema`,
 `GET /datasets/{id}/insights`, `POST /datasets/{id}/insights/run` (milestone 27),
 `GET /datasets/{id}/needs`, `PUT /datasets/{id}/needs/{needId}`,
-`POST /datasets/{id}/needs/{needId}/request` (milestone 30);
+`POST /datasets/{id}/needs/{needId}/request` (milestone 30), `GET /datasets/{id}/questions`, `POST /datasets/{id}/links` (milestone 33);
 `POST /programs`, `POST /programs/draft`, `GET /programs/{id}`,
 `POST /programs/{id}/preview`, `PUT /programs/{id}/actions`,
 `POST /programs/{id}/runs`, `GET /programs/{id}/readout`;

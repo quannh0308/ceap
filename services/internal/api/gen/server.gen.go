@@ -277,6 +277,27 @@ func (e CheckReviewKind) Valid() bool {
 	}
 }
 
+// Defines values for ColumnRoleSource.
+const (
+	Embedding ColumnRoleSource = "embedding"
+	Llm       ColumnRoleSource = "llm"
+	Rules     ColumnRoleSource = "rules"
+)
+
+// Valid indicates whether the value is a known member of the ColumnRoleSource enum.
+func (e ColumnRoleSource) Valid() bool {
+	switch e {
+	case Embedding:
+		return true
+	case Llm:
+		return true
+	case Rules:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectorRunStatus.
 const (
 	ConnectorRunStatusFailed   ConnectorRunStatus = "failed"
@@ -619,6 +640,27 @@ func (e FindingSource) Valid() bool {
 	case FindingSourceProposed:
 		return true
 	case FindingSourceRelation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GroupLinkSource.
+const (
+	GroupLinkSourceConfirmed GroupLinkSource = "confirmed"
+	GroupLinkSourceFound     GroupLinkSource = "found"
+	GroupLinkSourceProgram   GroupLinkSource = "program"
+)
+
+// Valid indicates whether the value is a known member of the GroupLinkSource enum.
+func (e GroupLinkSource) Valid() bool {
+	switch e {
+	case GroupLinkSourceConfirmed:
+		return true
+	case GroupLinkSourceFound:
+		return true
+	case GroupLinkSourceProgram:
 		return true
 	default:
 		return false
@@ -1538,6 +1580,18 @@ type ColumnProfile struct {
 	Type       string      `json:"type"`
 }
 
+// ColumnRole defines model for ColumnRole.
+type ColumnRole struct {
+	Column     string           `json:"column"`
+	Confidence float64          `json:"confidence"`
+	Dataset    string           `json:"dataset"`
+	Role       string           `json:"role"`
+	Source     ColumnRoleSource `json:"source"`
+}
+
+// ColumnRoleSource defines model for ColumnRole.Source.
+type ColumnRoleSource string
+
 // Connector defines model for Connector.
 type Connector struct {
 	AppId        string            `json:"appId"`
@@ -1831,6 +1885,9 @@ type DatasetProfile struct {
 type DatasetQuestions struct {
 	Id string `json:"id"`
 
+	// Links Tables linked to the group by a shared key column; found ones can be confirmed into the group
+	Links *[]GroupLink `json:"links,omitempty"`
+
 	// MinedAt When the stored questions were mined
 	MinedAt *time.Time `json:"minedAt,omitempty"`
 
@@ -1841,6 +1898,9 @@ type DatasetQuestions struct {
 		Dataset string `json:"dataset"`
 		Version int    `json:"version"`
 	} `json:"reads"`
+
+	// Roles The role of each column of the group, from rules, cached Titan embeddings or the language model for low-confidence columns
+	Roles *[]ColumnRole `json:"roles,omitempty"`
 
 	// Status ready when the stored questions read the current version of every table; mining while CEAP mines them again
 	Status DatasetQuestionsStatus `json:"status"`
@@ -2075,6 +2135,22 @@ type GapRow struct {
 	Status   *string `json:"status,omitempty"`
 	Subject  string  `json:"subject"`
 }
+
+// GroupLink defines model for GroupLink.
+type GroupLink struct {
+	Column  string `json:"column"`
+	Dataset string `json:"dataset"`
+
+	// NameMatch Similarity of the two table names, 0 to 1
+	NameMatch float64 `json:"nameMatch"`
+
+	// Overlap Share of distinct key values that match
+	Overlap float64         `json:"overlap"`
+	Source  GroupLinkSource `json:"source"`
+}
+
+// GroupLinkSource defines model for GroupLink.Source.
+type GroupLinkSource string
 
 // Health defines model for Health.
 type Health struct {
@@ -2938,6 +3014,12 @@ type GetDatasetParams struct {
 // GetDatasetParamsInclude defines parameters for GetDataset.
 type GetDatasetParamsInclude string
 
+// ConfirmDatasetLinkJSONBody defines body for ConfirmDatasetLink for application/json ContentType.
+type ConfirmDatasetLinkJSONBody struct {
+	// Dataset The linked dataset to join
+	Dataset string `json:"dataset"`
+}
+
 // GetProgramParams defines parameters for GetProgram.
 type GetProgramParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
@@ -2985,6 +3067,9 @@ type PostDatasetsJSONRequestBody = DatasetRegistration
 
 // ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
 type ReviewDatasetCheckJSONRequestBody = CheckReview
+
+// ConfirmDatasetLinkJSONRequestBody defines body for ConfirmDatasetLink for application/json ContentType.
+type ConfirmDatasetLinkJSONRequestBody ConfirmDatasetLinkJSONBody
 
 // ReviewDataNeedJSONRequestBody defines body for ReviewDataNeed for application/json ContentType.
 type ReviewDataNeedJSONRequestBody = NeedReview
@@ -3099,6 +3184,9 @@ type ServerInterface interface {
 	// RunDatasetChecks Run the checks again on the latest ready version
 	// (POST /datasets/{id}/insights/run)
 	RunDatasetChecks(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// ConfirmDatasetLink Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs
+	// (POST /datasets/{id}/links)
+	ConfirmDatasetLink(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// ListDataNeeds List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
 	// (GET /datasets/{id}/needs)
 	ListDataNeeds(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -3754,6 +3842,32 @@ func (siw *ServerInterfaceWrapper) RunDatasetChecks(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RunDatasetChecks(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmDatasetLink operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmDatasetLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmDatasetLink(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4959,6 +5073,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/profile", wrapper.GetDatasetProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/insights", wrapper.GetDatasetInsights)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/questions", wrapper.ListDatasetQuestions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/links", wrapper.ConfirmDatasetLink)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/questions/{n}/drill", wrapper.AcceptQuestionDrill)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/insights/run", wrapper.RunDatasetChecks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/checks", wrapper.ListDatasetChecks)
@@ -6350,6 +6465,71 @@ func (response RunDatasetChecks502JSONResponse) VisitRunDatasetChecksResponse(w 
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmDatasetLinkRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *ConfirmDatasetLinkJSONRequestBody
+}
+
+type ConfirmDatasetLinkResponseObject interface {
+	VisitConfirmDatasetLinkResponse(w http.ResponseWriter) error
+}
+
+type ConfirmDatasetLink200JSONResponse DatasetQuestions
+
+func (response ConfirmDatasetLink200JSONResponse) VisitConfirmDatasetLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmDatasetLink400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ConfirmDatasetLink400JSONResponse) VisitConfirmDatasetLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmDatasetLink401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ConfirmDatasetLink401JSONResponse) VisitConfirmDatasetLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmDatasetLink404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ConfirmDatasetLink404JSONResponse) VisitConfirmDatasetLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8984,6 +9164,9 @@ type StrictServerInterface interface {
 	// RunDatasetChecks Run the checks again on the latest ready version
 	// (POST /datasets/{id}/insights/run)
 	RunDatasetChecks(ctx context.Context, request RunDatasetChecksRequestObject) (RunDatasetChecksResponseObject, error)
+	// ConfirmDatasetLink Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs
+	// (POST /datasets/{id}/links)
+	ConfirmDatasetLink(ctx context.Context, request ConfirmDatasetLinkRequestObject) (ConfirmDatasetLinkResponseObject, error)
 	// ListDataNeeds List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect
 	// (GET /datasets/{id}/needs)
 	ListDataNeeds(ctx context.Context, request ListDataNeedsRequestObject) (ListDataNeedsResponseObject, error)
@@ -9707,6 +9890,39 @@ func (sh *strictHandler) RunDatasetChecks(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RunDatasetChecksResponseObject); ok {
 		if err := validResponse.VisitRunDatasetChecksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmDatasetLink operation middleware
+func (sh *strictHandler) ConfirmDatasetLink(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request ConfirmDatasetLinkRequestObject
+
+	request.Id = id
+
+	var body ConfirmDatasetLinkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmDatasetLink(ctx, request.(ConfirmDatasetLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmDatasetLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmDatasetLinkResponseObject); ok {
+		if err := validResponse.VisitConfirmDatasetLinkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

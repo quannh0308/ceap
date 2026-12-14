@@ -238,6 +238,9 @@ func TestLoadGroupPicksReadyVersionsAndDiscovers(t *testing.T) {
 	if err != nil || len(got.Tables) != 3 || len(got.Links) != 2 {
 		t.Fatalf("discovered %+v, err %v", got, err)
 	}
+	if len(got.Found) != 2 || got.Found[0].Source != LinkProgram || got.Found[0].Column != "order_id" || got.Found[1].Dataset != "people" || got.Found[1].Overlap != 0.9 {
+		t.Fatalf("found %+v", got.Found)
+	}
 	if _, err := LoadTable(context.Background(), s, "missing"); !errors.Is(err, ErrNoReadyVersion) {
 		t.Fatalf("err = %v", err)
 	}

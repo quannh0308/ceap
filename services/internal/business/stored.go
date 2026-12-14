@@ -62,6 +62,10 @@ func MineAndStore(ctx context.Context, src Sources, q readout.QueryRunner, all [
 	if err != nil {
 		return Stored{}, err
 	}
+	r.Links = g.Found
+	if r.Roles, err = tagRoles(ctx, src.Roles, g); err != nil && r.WordingError == "" {
+		r.WordingError = err.Error()
+	}
 	if src.Worder != nil {
 		if err := src.Worder.WordQuestions(ctx, g, r.Questions); err != nil {
 			r.WordingError = err.Error()
@@ -99,4 +103,11 @@ func (j JSONStore) ReadQuestions(ctx context.Context, id string) (Stored, bool, 
 		return Stored{}, false, fmt.Errorf("decode questions of %s: %w", id, err)
 	}
 	return s, true, nil
+}
+
+func tagRoles(ctx context.Context, rr RoleReader, g Group) ([]RoleTag, error) {
+	if rr == nil {
+		rr = RoleTagger{}
+	}
+	return rr.TagRoles(ctx, g)
 }

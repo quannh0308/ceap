@@ -39,6 +39,7 @@ type Group struct {
 	Tables []Table
 	Links  []Link
 	Model  *Model
+	Found  []FoundLink
 }
 
 type Versions interface {
@@ -46,11 +47,17 @@ type Versions interface {
 }
 
 type Sources struct {
-	Versions Versions
-	Profiles dataset.ProfileReader
-	Programs []program.Version
-	Worder   QuestionWorder
-	Models   Champions
+	Versions  Versions
+	Profiles  dataset.ProfileReader
+	Programs  []program.Version
+	Worder    QuestionWorder
+	Models    Champions
+	Roles     RoleReader
+	Confirmed []string
+}
+
+type RoleReader interface {
+	TagRoles(ctx context.Context, g Group) ([]RoleTag, error)
 }
 
 func GroupJoins(id string, programs []program.Version) []string {
@@ -102,13 +109,41 @@ func LoadGroup(ctx context.Context, s Sources, id string) (Group, error) {
 	if err != nil {
 		return Group{}, err
 	}
-	joined, err := loadTables(ctx, s, GroupJoins(id, s.Programs))
+	ids, found := joinedIDs(id, s)
+	joined, err := loadTables(ctx, s, ids)
 	if err != nil {
 		return Group{}, err
 	}
-	g := Group{Main: id, Tables: append([]Table{main}, joined...)}
+	g := Group{Main: id, Tables: append([]Table{main}, joined...), Found: found}
 	g.Links = FindLinks(g.Tables)
+	for i := range g.Found {
+		g.Found[i].Column = linkColumn(g, g.Found[i].Dataset)
+	}
 	return g, nil
+}
+
+func joinedIDs(id string, s Sources) ([]string, []FoundLink) {
+	ids := GroupJoins(id, s.Programs)
+	var found []FoundLink
+	for _, j := range ids {
+		found = append(found, FoundLink{Dataset: j, NameMatch: NameMatch(j, id), Source: LinkProgram})
+	}
+	for _, c := range s.Confirmed {
+		if c != id && !slices.Contains(ids, c) {
+			ids = append(ids, c)
+			found = append(found, FoundLink{Dataset: c, NameMatch: NameMatch(c, id), Source: LinkConfirmed})
+		}
+	}
+	return ids, found
+}
+
+func linkColumn(g Group, id string) string {
+	for _, l := range g.Links {
+		if l.From == id || l.To == id {
+			return l.Column
+		}
+	}
+	return ""
 }
 
 func (t Table) Column(name string) (dataset.ColumnProfile, bool) {

@@ -14,6 +14,49 @@ type QuestionMiner interface {
 	MineLater(ctx context.Context, datasetID string) error
 }
 
+type GroupStore interface {
+	ReadConfirmed(ctx context.Context, datasetID string) ([]string, error)
+	ConfirmJoin(ctx context.Context, datasetID, joined string) error
+}
+
+func (s *Server) ConfirmDatasetLink(ctx context.Context, req gen.ConfirmDatasetLinkRequestObject) (gen.ConfirmDatasetLinkResponseObject, error) {
+	if err := dataset.ValidateDatasetID(req.Id); err != nil {
+		return nil, err
+	}
+	if req.Body == nil || dataset.ValidateDatasetID(req.Body.Dataset) != nil || req.Body.Dataset == req.Id {
+		return nil, fmt.Errorf("link of %s: %w", req.Id, dataset.ErrInvalid)
+	}
+	all, err := s.deps.DatasetVersions.ListDatasetVersions(ctx, req.Body.Dataset)
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := business.PickReady(all); !ok || s.deps.Groups == nil {
+		return nil, dataset.ErrNotFound
+	}
+	if err := s.deps.Groups.ConfirmJoin(ctx, req.Id, req.Body.Dataset); err != nil {
+		return nil, err
+	}
+	if err := s.startMining(ctx, req.Id); err != nil {
+		return nil, err
+	}
+	st, _, err := s.readStored(ctx, req.Id)
+	return gen.ConfirmDatasetLink200JSONResponse(convertStored(req.Id, st, business.StatusMining)), err
+}
+
+func (s *Server) readStored(ctx context.Context, id string) (business.Stored, bool, error) {
+	if s.deps.Questions == nil {
+		return business.Stored{}, false, nil
+	}
+	return s.deps.Questions.ReadQuestions(ctx, id)
+}
+
+func (s *Server) readConfirmed(ctx context.Context, id string) ([]string, error) {
+	if s.deps.Groups == nil {
+		return nil, nil
+	}
+	return s.deps.Groups.ReadConfirmed(ctx, id)
+}
+
 func (s *Server) ListDatasetQuestions(ctx context.Context, req gen.ListDatasetQuestionsRequestObject) (gen.ListDatasetQuestionsResponseObject, error) {
 	if err := dataset.ValidateDatasetID(req.Id); err != nil {
 		return nil, err
@@ -55,7 +98,12 @@ func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored,
 	if err != nil {
 		return business.Stored{}, err
 	}
-	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Worder: s.deps.Worder, Models: s.deps.Models.Registry}
+	confirmed, err := s.readConfirmed(ctx, id)
+	if err != nil {
+		return business.Stored{}, err
+	}
+	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Worder: s.deps.Worder,
+		Models: s.deps.Models.Registry, Roles: s.deps.Roles, Confirmed: confirmed}
 	st := s.deps.Questions
 	if st == nil {
 		st = discardQuestions{}
@@ -97,6 +145,7 @@ func convertQuestions(id string, r business.Result) gen.DatasetQuestions {
 		Dataset string `json:"dataset"`
 		Version int    `json:"version"`
 	}{}}
+	out.Roles, out.Links = convertRoleTags(r.Roles), convertLinks(r.Links)
 	for _, read := range r.Reads {
 		out.Reads = append(out.Reads, struct {
 			Dataset string `json:"dataset"`
@@ -144,4 +193,20 @@ func convertDrill(d *business.Drill) *gen.DrillDown {
 		rows = [][]string{}
 	}
 	return &gen.DrillDown{AcceptedAt: d.AcceptedAt, Dataset: d.Dataset, Filter: d.Filter, GroupBy: d.GroupBy, Rows: rows, Sql: d.SQL}
+}
+
+func convertRoleTags(tags []business.RoleTag) *[]gen.ColumnRole {
+	out := make([]gen.ColumnRole, 0, len(tags))
+	for _, t := range tags {
+		out = append(out, gen.ColumnRole{Dataset: t.Dataset, Column: t.Column, Role: t.Role, Confidence: t.Confidence, Source: gen.ColumnRoleSource(t.Source)})
+	}
+	return &out
+}
+
+func convertLinks(links []business.FoundLink) *[]gen.GroupLink {
+	out := make([]gen.GroupLink, 0, len(links))
+	for _, l := range links {
+		out = append(out, gen.GroupLink{Dataset: l.Dataset, Column: l.Column, Overlap: l.Overlap, NameMatch: l.NameMatch, Source: gen.GroupLinkSource(l.Source)})
+	}
+	return &out
 }

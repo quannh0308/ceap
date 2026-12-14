@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -13,8 +14,11 @@ import (
 )
 
 const (
-	MaxTables  = 6
-	MinOverlap = 0.5
+	MaxTables     = 6
+	MinOverlap    = 0.5
+	LinkProgram   = "program"
+	LinkConfirmed = "confirmed"
+	LinkFound     = "found"
 )
 
 type Candidate struct {
@@ -87,9 +91,30 @@ func otherHolder(g Group, col string) string {
 	return g.Main
 }
 
+// FoundLink is a table linked to the group by a shared key column.
+type FoundLink struct {
+	Dataset   string
+	Column    string
+	Overlap   float64
+	NameMatch float64
+	Source    string
+}
+
+func NameMatch(a, b string) float64 {
+	ta, tb := strings.Split(a, "_"), strings.Split(b, "_")
+	shared := 0
+	for _, w := range ta {
+		if slices.Contains(tb, w) {
+			shared++
+		}
+	}
+	return math.Round(100*float64(shared)/float64(max(len(ta)+len(tb)-shared, 1))) / 100
+}
+
 func Discover(ctx context.Context, q readout.QueryRunner, s Sources, g Group, all []dataset.Dataset) (Group, error) {
 	for len(g.Tables) < MaxTables {
-		ids := linkedCandidates(ctx, q, g, FindCandidates(g, all))
+		ids, found := linkedCandidates(ctx, q, g, FindCandidates(g, all))
+		g.Found = append(g.Found, found...)
 		if len(ids) == 0 {
 			break
 		}
@@ -103,23 +128,30 @@ func Discover(ctx context.Context, q readout.QueryRunner, s Sources, g Group, al
 	return g, nil
 }
 
-func linkedCandidates(ctx context.Context, q readout.QueryRunner, g Group, cands []Candidate) []string {
-	ok := make([]bool, len(cands))
+func linkedCandidates(ctx context.Context, q readout.QueryRunner, g Group, cands []Candidate) ([]string, []FoundLink) {
+	share := make([]float64, len(cands))
 	var wg sync.WaitGroup
 	for n := range cands {
 		wg.Go(func() {
 			rows, err := q.RunQuery(ctx, OverlapSQL(g, cands[n]), nil)
-			ok[n] = err == nil && overlaps(rows)
+			if err == nil {
+				share[n] = overlapShare(rows)
+			}
 		})
 	}
 	wg.Wait()
 	var ids []string
+	var found []FoundLink
 	for n := range cands {
-		if ok[n] {
-			ids = append(ids, cands[n].Table.Dataset)
+		c := &cands[n]
+		if share[n] < MinOverlap {
+			continue
 		}
+		ids = append(ids, c.Table.Dataset)
+		found = append(found, FoundLink{Dataset: c.Table.Dataset, Column: c.Column, Overlap: math.Round(share[n]*1000) / 1000,
+			NameMatch: NameMatch(c.Table.Dataset, g.Main), Source: LinkFound})
 	}
-	return ids
+	return ids, found
 }
 
 func loadTables(ctx context.Context, s Sources, ids []string) ([]Table, error) {
@@ -133,10 +165,13 @@ func loadTables(ctx context.Context, s Sources, ids []string) ([]Table, error) {
 	return out, errors.Join(errs...)
 }
 
-func overlaps(rows []readout.Row) bool {
+func overlapShare(rows []readout.Row) float64 {
 	if len(rows) != 1 {
-		return false
+		return 0
 	}
 	v, err := parseInts(rows[0], 2)
-	return err == nil && v[0] > 0 && float64(v[1]) >= MinOverlap*float64(v[0])
+	if err != nil || v[0] == 0 {
+		return 0
+	}
+	return float64(v[1]) / float64(v[0])
 }

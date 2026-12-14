@@ -143,8 +143,22 @@ const QUESTIONS: Omit<Question, 'next'>[] = [
   }
 ];
 
-export function buildDemoQuestions(id: string, version: number): Questions {
-  return { id, status: 'ready', minedAt: '2026-12-14T12:00:00Z', probes: 1, reads: [{ dataset: id, version }], questions: QUESTIONS.map((q) => ({ ...q, dataset: id, next: planDemoNext(q) })) };
+const DEMO_ROLES: Omit<NonNullable<Questions['roles']>[number], 'dataset'>[] = [
+  { column: 'invoice', role: 'key', confidence: 1, source: 'rules' },
+  { column: 'invoice_date', role: 'time', confidence: 0.95, source: 'rules' },
+  { column: 'customer_id', role: 'person', confidence: 0.85, source: 'rules' },
+  { column: 'stock_code', role: 'item', confidence: 0.85, source: 'rules' },
+  { column: 'price', role: 'amount', confidence: 0.9, source: 'rules' },
+  { column: 'description', role: 'text', confidence: 0.71, source: 'embedding' },
+];
+
+export function buildDemoQuestions(id: string, version: number, joined: string[] = []): Questions {
+  const links: NonNullable<Questions['links']> = [{ dataset: 'retail_catalog', column: 'stock_code', overlap: 0.83, nameMatch: 0, source: joined.includes('retail_catalog') ? 'confirmed' : 'found' }];
+  return {
+    id, status: 'ready', minedAt: '2026-12-14T12:00:00Z', probes: 1, reads: [{ dataset: id, version }],
+    questions: QUESTIONS.map((q) => ({ ...q, dataset: id, next: planDemoNext(q) })),
+    roles: DEMO_ROLES.map((r) => ({ ...r, dataset: id })), links,
+  };
 }
 
 function planDemoNext(q: Omit<Question, 'next'>): Question['next'] {

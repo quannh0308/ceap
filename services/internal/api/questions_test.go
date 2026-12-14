@@ -128,3 +128,44 @@ func TestLambdaMinerInvokesTheAPIAsynchronously(t *testing.T) {
 		t.Fatalf("in %+v", inv.in)
 	}
 }
+
+type memGroups map[string][]string
+
+func (m memGroups) ReadConfirmed(_ context.Context, id string) ([]string, error) { return m[id], nil }
+
+func (m memGroups) ConfirmJoin(_ context.Context, id, joined string) error {
+	m[id] = append(m[id], joined)
+	return nil
+}
+
+func TestConfirmDatasetLinkWritesTheJoinAndMinesAgain(t *testing.T) {
+	groups, miner := memGroups{}, &recordingMiner{}
+	s := NewServer(config.Config{}, Deps{DatasetVersions: readyOrders(2), Questions: &memQuestions{items: map[string]business.Stored{}}, Miner: miner, Groups: groups})
+	out, err := s.ConfirmDatasetLink(context.Background(), gen.ConfirmDatasetLinkRequestObject{Id: "orders", Body: &gen.ConfirmDatasetLinkJSONRequestBody{Dataset: "customers"}})
+	body, _ := out.(gen.ConfirmDatasetLink200JSONResponse)
+	if err != nil || body.Status != gen.Mining || len(miner.ids) != 1 || groups["orders"][0] != "customers" {
+		t.Fatalf("out %+v groups %v err %v", out, groups, err)
+	}
+	for _, body := range []*gen.ConfirmDatasetLinkJSONRequestBody{nil, {Dataset: "orders"}, {Dataset: "bad id!"}} {
+		if _, err := s.ConfirmDatasetLink(context.Background(), gen.ConfirmDatasetLinkRequestObject{Id: "orders", Body: body}); !errors.Is(err, dataset.ErrInvalid) {
+			t.Errorf("body %+v: err = %v", body, err)
+		}
+	}
+	none := NewServer(config.Config{}, Deps{DatasetVersions: listedVersions{}, Groups: groups})
+	if _, err := none.ConfirmDatasetLink(context.Background(), gen.ConfirmDatasetLinkRequestObject{Id: "orders", Body: &gen.ConfirmDatasetLinkJSONRequestBody{Dataset: "customers"}}); !errors.Is(err, dataset.ErrNotFound) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMineQuestionsReadsConfirmedJoinsAndTagsRoles(t *testing.T) {
+	qs := &memQuestions{items: map[string]business.Stored{}}
+	deps := Deps{DatasetVersions: readyOrders(4), Profiles: emptyProfiles{}, Readouts: ReadoutDeps{Queries: noRows{}}, Questions: qs, Groups: memGroups{"orders": {"orders"}}}
+	st, err := NewServer(config.Config{}, deps).MineQuestions(context.Background(), "orders")
+	if err != nil || st.Result.Roles != nil && len(st.Result.Links) != 0 {
+		t.Fatalf("stored %+v err %v", st, err)
+	}
+	out := convertQuestions("orders", business.Result{Roles: []business.RoleTag{{Column: "a", Role: "time", Source: "rules"}}, Links: []business.FoundLink{{Dataset: "c", Source: "found"}}})
+	if len(*out.Roles) != 1 || (*out.Links)[0].Source != gen.GroupLinkSourceFound {
+		t.Fatalf("out = %+v", out)
+	}
+}

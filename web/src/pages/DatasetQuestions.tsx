@@ -49,7 +49,7 @@ function MiningNote({ mining, minedAt }: { mining: boolean; minedAt?: string }) 
   );
 }
 
-function useQuestions(id: string) {
+export function useQuestions(id: string) {
   const api = useApi();
   return useQuery({
     queryKey: ['questions', id],

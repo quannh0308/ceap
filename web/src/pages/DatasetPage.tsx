@@ -17,6 +17,7 @@ import { DatasetColumns, exampleValue } from './DatasetColumns';
 import { DatasetNeeds } from './DatasetNeeds';
 import { DatasetStory } from './DatasetStory';
 import { DatasetQuestions } from './DatasetQuestions';
+import { GroupLinks, TaggedRoles } from './GroupRoles';
 import { DefaultAppNotes, useDisabledDefaults } from './DefaultAppNotes';
 import type { ColumnProfile, Dataset } from './schemaForm';
 
@@ -60,6 +61,7 @@ function ReadyCards({ dataset }: { dataset: Dataset }) {
     <>
       <DatasetStory id={dataset.id} enabled />
       {dataset.schema.status === 'CONFIRMED' && <DatasetQuestions id={dataset.id} />}
+      {dataset.schema.status === 'CONFIRMED' && <GroupLinks id={dataset.id} />}
       {dataset.schema.status === 'CONFIRMED' && <DatasetNeeds id={dataset.id} />}
     </>
   );
@@ -118,8 +120,17 @@ function Subtitle({ dataset, updatedAt }: { dataset: Dataset; updatedAt?: string
   return <>{count(dataset.rowCount)} rows, {count(dataset.columnCount)} columns{updatedAt && <>, updated <RelativeTime iso={updatedAt} /></>}</>;
 }
 
+function ColumnsTab({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
+  return (
+    <>
+      <DatasetColumns key={dataset.schema.status} dataset={dataset} columns={columns} />
+      {dataset.schema.status === 'CONFIRMED' && <TaggedRoles id={dataset.id} />}
+    </>
+  );
+}
+
 function TabContent({ tab, dataset, columns }: { tab: string; dataset: Dataset; columns: ColumnProfile[] }) {
-  if (tab === 'columns') return <DatasetColumns key={dataset.schema.status} dataset={dataset} columns={columns} />;
+  if (tab === 'columns') return <ColumnsTab dataset={dataset} columns={columns} />;
   if (tab === 'checks') return <DatasetChecks id={dataset.id} />;
   return <Overview dataset={dataset} columns={columns} />;
 }

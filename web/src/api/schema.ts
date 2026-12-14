@@ -358,6 +358,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs */
+        post: operations["confirmDatasetLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/questions/{n}/drill": {
         parameters: {
             query?: never;
@@ -1350,6 +1369,35 @@ export interface components {
                 version: number;
             }[];
             questions: components["schemas"]["DataQuestion"][];
+            /** @description The role of each column of the group, from rules, cached Titan embeddings or the language model for low-confidence columns */
+            roles?: components["schemas"]["ColumnRole"][];
+            /** @description Tables linked to the group by a shared key column; found ones can be confirmed into the group */
+            links?: components["schemas"]["GroupLink"][];
+        };
+        ColumnRole: {
+            dataset: string;
+            column: string;
+            role: string;
+            /** Format: double */
+            confidence: number;
+            /** @enum {string} */
+            source: "rules" | "embedding" | "llm";
+        };
+        GroupLink: {
+            dataset: string;
+            column: string;
+            /**
+             * Format: double
+             * @description Share of distinct key values that match
+             */
+            overlap: number;
+            /**
+             * Format: double
+             * @description Similarity of the two table names, 0 to 1
+             */
+            nameMatch: number;
+            /** @enum {string} */
+            source: "program" | "confirmed" | "found";
         };
         DataQuestion: {
             /** @description The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text, segment, target, pattern */
@@ -3060,6 +3108,38 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    confirmDatasetLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The linked dataset to join */
+                    dataset: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The stored questions; mining starts again with the confirmed join */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetQuestions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     acceptQuestionDrill: {

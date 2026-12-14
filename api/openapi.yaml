@@ -507,6 +507,36 @@ paths:
           $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/links:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      operationId: confirmDatasetLink
+      summary: Confirm a link found by value overlap, so the dataset's group joins that table in mining and in prefilled programs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dataset]
+              properties:
+                dataset:
+                  type: string
+                  description: The linked dataset to join
+      responses:
+        "200":
+          description: The stored questions; mining starts again with the confirmed join
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetQuestions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /datasets/{id}/questions/{n}/drill:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -2227,6 +2257,44 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DataQuestion"
+        roles:
+          type: array
+          description: The role of each column of the group, from rules, cached Titan embeddings or the language model for low-confidence columns
+          items:
+            $ref: "#/components/schemas/ColumnRole"
+        links:
+          type: array
+          description: Tables linked to the group by a shared key column; found ones can be confirmed into the group
+          items:
+            $ref: "#/components/schemas/GroupLink"
+    ColumnRole:
+      type: object
+      required: [dataset, column, role, confidence, source]
+      properties:
+        dataset: { type: string }
+        column: { type: string }
+        role: { type: string }
+        confidence: { type: number, format: double }
+        source:
+          type: string
+          enum: [rules, embedding, llm]
+    GroupLink:
+      type: object
+      required: [dataset, column, overlap, nameMatch, source]
+      properties:
+        dataset: { type: string }
+        column: { type: string }
+        overlap:
+          type: number
+          format: double
+          description: Share of distinct key values that match
+        nameMatch:
+          type: number
+          format: double
+          description: Similarity of the two table names, 0 to 1
+        source:
+          type: string
+          enum: [program, confirmed, found]
     DataQuestion:
       type: object
       required: [kind, dataset, columns, question, finding, score, support, sql, action, chart, next]

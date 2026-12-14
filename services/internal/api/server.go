@@ -77,6 +77,8 @@ type Deps struct {
 	Questions       business.Store
 	Miner           QuestionMiner
 	Worder          business.QuestionWorder
+	Roles           business.RoleReader
+	Groups          GroupStore
 	Needs           NeedStore
 	Sender          NeedSender
 

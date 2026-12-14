@@ -28,6 +28,7 @@ export interface DemoState {
   checks: CheckState;
   needs?: NeedState;
   agent?: AgentState;
+  joins: Record<string, string[]>;
 }
 
 function buildProgram(id: string, version: number, specYaml: string, gapsSql: string): ProgramVersion {
@@ -37,7 +38,7 @@ function buildProgram(id: string, version: number, specYaml: string, gapsSql: st
 
 export function createDemoState(): DemoState {
   const programs = Object.fromEntries(Object.entries(demoTemplates).map(([id, t]) => [id, buildProgram(id, 1, t.specYaml, t.gapsSql)]));
-  return { datasets: buildDemoDatasets(), programs, runs: {}, nextRun: 0, tokens: [], actions: {}, apps: createAppState(), checks: createCheckState() };
+  return { datasets: buildDemoDatasets(), programs, runs: {}, nextRun: 0, tokens: [], actions: {}, apps: createAppState(), checks: createCheckState(), joins: {} };
 }
 
 function notFound(what: string) {
@@ -48,7 +49,14 @@ function buildQuestionHandlers(base: string, state: DemoState): HttpHandler[] {
   return [
     http.get(`${base}/datasets/:id/questions`, ({ params }) => {
       const d = state.datasets[String(params.id)];
-      return d ? HttpResponse.json(buildDemoQuestions(d.id, d.version)) : notFound('dataset');
+      return d ? HttpResponse.json(buildDemoQuestions(d.id, d.version, state.joins[d.id])) : notFound('dataset');
+    }),
+    http.post(`${base}/datasets/:id/links`, async ({ params, request }) => {
+      const d = state.datasets[String(params.id)];
+      const body = (await request.json()) as { dataset: string };
+      if (!d) return notFound('dataset');
+      state.joins[d.id] = [...(state.joins[d.id] ?? []), body.dataset];
+      return HttpResponse.json(buildDemoQuestions(d.id, d.version, state.joins[d.id]));
     }),
   ];
 }
