@@ -240,9 +240,13 @@ in `services/internal/business`.
   person, a table with a score on that key and a line table with an item
   gets a review-targeting fact: the items with no review, and the people
   who own them in done orders with no review, ranked by item sales, then
-  the latest delivery, then the person's past reviews. Its next step
-  opens a prefilled review program (joins, gap SQL, 30-day cooldown); the
-  program's own response-propensity rank applies when a champion exists.
+  the latest delivery, then the person's past reviews. When a program
+  with `success: answered` has a champion rank model, its batch scores
+  (`scores_<program>` at the champion version) rank people after item
+  sales, and the prefilled spec gets a `rank:` block with that model; the
+  fact says how many of the people the champion scored, or that the order
+  is by rule. Its next step opens a prefilled review program (joins, gap
+  SQL, 30-day cooldown).
 - **Pattern floor:** when mining finds fewer than 3 facts, the most
   common item and person values are added as questions.
 - **Wording and drill-down:** at mining time, not per request, Titan
@@ -251,12 +255,28 @@ in `services/internal/business`.
   grounded Enrich); the stage model words the question and proposes one
   drill-down (a condition and a group column). The worded question is
   kept only when every number and quoted value is in the fact and it
-  keeps a number of the mined question; otherwise the GUI shows the mined
-  sentence. The drill-down condition must pass the milestone 27 rule
+  keeps a number of the mined question (a number inside a name such as
+  `sales_2010` does not count). It must also keep the fact's meaning:
+  every column word it uses must belong to the fact's columns, their
+  roles or a short synonym list (price, amount, cost; customer, buyer;
+  product, item), else the GUI shows the mined sentence. The drill-down condition must pass the milestone 27 rule
   validator, and code builds the pinned SQL; it runs only when a person
   clicks it (`POST /datasets/{id}/questions/{n}/drill`), and the rows are
   stored under the question.
-- Embeddings for roles and link confirm are not built yet.
+- **Column roles:** rules tag each column from its name, type and value
+  profile (key, time, score, person, item, status, amount, flag,
+  category). Columns under 0.8 confidence are compared with short role
+  descriptions by Titan embeddings, cached as `EMBED#<hash>` / `TITAN`;
+  an embedding wins only by a margin of 0.1 over the next role, because
+  Titan similarities stay low (0.34 against 0.13 for a comment column).
+  Columns still under 0.6 go to the stage model in one call per group,
+  and an answer outside the role list is dropped. The roles are stored
+  with the questions; the person's meanings form still decides.
+- **Link confirm:** Discover keeps each link it found with its value
+  overlap and name match. `POST /datasets/{id}/links` stores the join as
+  `GROUP#<id>` / `JOINS` and mines again; `LoadGroup` loads confirmed
+  joins like program joins, so questions and prefilled programs read
+  them.
 
 ### Ask for the data you need
 

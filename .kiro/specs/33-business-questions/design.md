@@ -57,12 +57,12 @@ Learned ranking is milestone 34.
 |---|---|---|
 | Group | program joins plus key value overlap | built |
 | Facts | deterministic profile and pinned SQL miners | built |
-| Role tagging | rules over names, types, profiles; Titan embeddings cached per column; LLM for low confidence | type and value rules built; embeddings open |
-| Join confirm | overlap plus name similarity, one-click confirm into milestone 31 joins | overlap built; confirm open |
-| Question wording | RAG-grounded LLM over profile, roles, glossary and facts (milestone 22 S3 Vectors path), under the story guard | open; deterministic wording now |
-| Next SQL | LLM proposes, the milestone 27 read-only validator checks, a person accepts | open |
+| Role tagging | rules over names, types, profiles; Titan embeddings cached per column; LLM for low confidence | built (`roles.go`) |
+| Join confirm | overlap plus name similarity, one-click confirm into milestone 31 joins | built (`POST /datasets/{id}/links`) |
+| Question wording | RAG-grounded LLM over profile, roles, glossary and facts (milestone 22 S3 Vectors path), under the story guard | built (`wording.go`, meaning guard in `meaning.go`) |
+| Next SQL | LLM proposes, the milestone 27 read-only validator checks, a person accepts | built (`drill.go`) |
 | Segmentation | RFM quantile segments (`rfm.go`, one pinned query per table with a person, a time and an amount column) | built |
-| Pattern floor | role-based questions when mining finds too little | open |
+| Pattern floor | role-based questions when mining finds too little | built (`floor.go`) |
 
 ## API, MCP and GUI
 

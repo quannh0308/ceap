@@ -86,8 +86,10 @@ Not for:
 > dormant customers. CEAP also lists who could review the items that have
 > none, ranked by need, recency and past reviews, words each question
 > with a grounded language model under the story guard, and proposes one
-> drill-down query that runs only when a person clicks it. Role tagging
-> with embeddings and one-click link confirm are left.
+> drill-down query that runs only when a person clicks it. The list uses
+> the champion response model's score when one exists, column roles come
+> from rules, cached Titan embeddings and the model for unclear columns,
+> and a link CEAP found is joined for good with one click.
 
 ## What problem does it solve?
 

@@ -88,6 +88,15 @@ version and shows the counts under the question. "Ask these people for
 reviews, in this order" opens the new program wizard at the review step,
 with the spec and gap SQL already filled in.
 
+Under the questions, **Tables linked to this data** lists each table in
+the group: joined by a program, confirmed by a person, or found by CEAP
+with the share of key values that match and how alike the names are.
+**Use this link** joins a found table for good and mines again. The
+**Columns** tab shows **Roles CEAP tagged** under the meanings form: the
+role of each column, how sure CEAP is and whether rules, a Titan
+embedding or the language model tagged it. Fix a wrong role in the
+meanings form.
+
 ![Questions CEAP asked about this data](images/gui/dataset-questions.png)
 
 **Overview** opens with **About this data**:

@@ -179,6 +179,15 @@ new program wizard at the review step with a spec that joins the order
 lines, reviews and customers, a 30-day cooldown, and gap SQL that ranks
 each order by the product's sales and delivery date.
 
+The `review-request` program on `olist_orders` has a champion,
+`response-propensity` v7, so on 2026-12-14 at 18:35 the prefilled spec
+got a `rank:` block with that model. Its batch scores cover 751 orders
+of `olist_orders`, and none of them is an order of `olist_orders_full`
+(pinned Athena join: 0 matches), so the fact says "the
+response-propensity v7 champion has scored none of these people yet, so
+the order is by rule". Scores of the new program's own gaps would rank
+them once it runs.
+
 ### Worded questions and drill-downs
 
 Mining now also words each question with the stage model (Nova Lite on
@@ -202,9 +211,29 @@ the GUI always shows the mined sentence under it.
 The guard dropped wordings that lost the question's numbers, for example
 "What is the distribution of sales data across different countries?" for
 the 91.9% United Kingdom fact; those questions show the mined sentence.
-Some kept wordings still miss the point (the price outlier became a
-question about quantity), because the guard checks numbers and values,
-not meaning.
+A run before the meaning guard kept a price outlier worded as a
+question about quantity. With the guard (2026-12-14, 18:35 and 18:43)
+the price outlier keeps its mined sentence on `online_retail_full`; the
+quantity outlier became "What is the total quantity of items sold in
+transactions with a quantity up to 80995?", which keeps the column but
+asks a different thing, so the mined sentence stays under it.
+
+### Column roles and linked tables
+
+Mining on 2026-12-14 tagged 36 Olist columns (33 by rules, 1 by a
+Titan embedding, 2 by the model), 8 on `online_retail_full` (6 rules,
+2 model) and 11 on the PaySim sample (5 rules, 6 model). The embedding
+tagged `review_comment_message` as text (0.75); the model tagged
+`review_comment_title` as text and `seller_id` as a person, and on
+PaySim `step` as time and the four balance columns as amounts. It also
+tagged `description` on `online_retail_full` as an item and `quantity`
+as an amount, which a person should correct in the meanings form.
+
+For `olist_orders_full`, Discover found `olist_order_items` (by
+`order_id`) and `olist_products` (by `product_id`) with 100% of key
+values matching. "Use this link" on `olist_order_items` stored the join
+and mined again: the table now shows as confirmed, and the review
+targeting fact reads the same 162 products.
 
 A person accepted the proposed drill-down of the quantity question on
 `online_retail_full` (rows where `quantity = 1`, by `country`). It ran on
