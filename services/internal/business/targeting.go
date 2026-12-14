@@ -15,6 +15,7 @@ var (
 	itemName   = regexp.MustCompile(`product|item|stock|sku|article`)
 	doneValue  = regexp.MustCompile(`(?i)deliver|complet|fulfil`)
 	deliverAt  = regexp.MustCompile(`deliver`)
+	notArrival = regexp.MustCompile(`estimat|carrier|limit|promis`)
 )
 
 const TargetRows = 10
@@ -58,7 +59,9 @@ func orderRoles(t Table) (ReviewRoles, bool) {
 		return statusName.MatchString(plain(c.Name)) && c.DistinctCount >= 2 && c.DistinctCount <= 30
 	})
 	r.Person = pickColumn(t, func(c dataset.ColumnProfile) bool { return personName.MatchString(plain(c.Name)) && !isKey(t, c.Name) })
-	r.At = pickColumn(t, func(c dataset.ColumnProfile) bool { return isTime(c) && deliverAt.MatchString(plain(c.Name)) })
+	r.At = pickColumn(t, func(c dataset.ColumnProfile) bool {
+		return isTime(c) && deliverAt.MatchString(plain(c.Name)) && !notArrival.MatchString(plain(c.Name))
+	})
 	if r.At == "" {
 		r.At = t.Time
 	}

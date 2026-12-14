@@ -13,6 +13,7 @@ import (
 func reviewGroup() Group {
 	g := shopGroup()
 	g.Tables[0].Columns[4].TopValues = []dataset.TopValue{{Value: "shipped", Count: 10}, {Value: "delivered", Count: 900}}
+	g.Tables[0].Columns = append([]dataset.ColumnProfile{timeCol("estimated_delivery"), timeCol("delivered_carrier_at")}, g.Tables[0].Columns...)
 	lines := Table{Dataset: "lines", Version: 4, Key: []string{"order_id", "order_item_id"}, Columns: []dataset.ColumnProfile{
 		col("order_id", "string", 1000, 1200), col("order_item_id", "bigint", 3, 1200), col("product_id", "string", 300, 1200),
 	}}
@@ -38,7 +39,7 @@ func TestFindReviewRolesNeedsItemsAndReviews(t *testing.T) {
 	cases := map[string]func(g *Group){
 		"no lines":   func(g *Group) { g.Tables = g.Tables[:3] },
 		"no reviews": func(g *Group) { g.Tables = append(g.Tables[:1], g.Tables[2:]...) },
-		"no status":  func(g *Group) { g.Tables[0].Columns[4].Name = "region" },
+		"no status":  func(g *Group) { g.Tables[0].Columns[6].Name = "region" },
 	}
 	for name, change := range cases {
 		g := reviewGroup()

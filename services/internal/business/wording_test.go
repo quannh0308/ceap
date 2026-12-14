@@ -70,7 +70,7 @@ func TestWordQuestionsKeepsOnlyGroundedText(t *testing.T) {
 func TestWordingPromptCarriesRetrievedContextWithoutPersonalValues(t *testing.T) {
 	g := reviewGroup()
 	g.Tables[0].Notes = &Notes{PII: []string{"customer_id"}, About: "Orders."}
-	g.Tables[0].Columns[1].TopValues = []dataset.TopValue{{Value: "secret-person", Count: 3}}
+	g.Tables[0].Columns[3].TopValues = []dataset.TopValue{{Value: "secret-person", Count: 3}}
 	for _, p := range BuildPassages(g) {
 		if strings.Contains(p, "secret-person") {
 			t.Fatalf("personal value in passage %s", p)
