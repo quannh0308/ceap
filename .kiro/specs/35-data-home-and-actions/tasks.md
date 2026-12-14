@@ -6,31 +6,31 @@
   - [x] 0.1 OpenAPI operations and schemas, generated code, MCP read tools, pending handlers
   - _Requirements: all_
 
-- [ ] 1. Backend: family, home and customers
-  - [ ] 1.1 `home/family.go`: table roles and family name
-  - [ ] 1.2 `home/home.go` and `GET /datasets/{id}/home`
-  - [ ] 1.3 `home/customers.go` and `GET /datasets/{id}/customers`
+- [x] 1. Backend: family, home and customers
+  - [x] 1.1 `home/family.go`: table roles and family name
+  - [x] 1.2 `home/home.go` and `GET /datasets/{id}/home`
+  - [x] 1.3 `home/customers.go` and `GET /datasets/{id}/customers`
   - _Requirements: 2.1-2.5, 4.1-4.3_
 
-- [ ] 2. Backend: product rollup
-  - [ ] 2.1 `jobs/glue/rollup.py` with pinned versions and flags
-  - [ ] 2.2 Rollup state item, run after mining, `GET /datasets/{id}/products`
+- [x] 2. Backend: product rollup
+  - [x] 2.1 `jobs/glue/rollup.py` with pinned versions and flags
+  - [x] 2.2 Rollup state item, run after mining, `GET /datasets/{id}/products`
   - _Requirements: 3.1-3.4_
 
-- [ ] 3. Backend: actions
-  - [ ] 3.1 `home/actions.go` rules, ranking, state and blocked reason
-  - [ ] 3.2 `POST /datasets/{id}/actions/{actionId}/start`: campaign program with schedule, holdout and cooldown; data request; idempotent
-  - [ ] 3.3 `GET /datasets/{id}/actions`
+- [x] 3. Backend: actions
+  - [x] 3.1 `home/actions.go` rules, ranking, state and blocked reason
+  - [x] 3.2 `POST /datasets/{id}/actions/{actionId}/start`: campaign program with schedule, holdout and cooldown; data request; idempotent
+  - [x] 3.3 `GET /datasets/{id}/actions`
   - _Requirements: 5.1-5.5_
 
-- [ ] 4. Backend: status columns
-  - [ ] 4.1 `jobs/glue/status.py` and the setting item
-  - [ ] 4.2 Runs on turn-on, after ingest and after each program run
-  - [ ] 4.3 `GET` and `PUT /datasets/{id}/status`
+- [x] 4. Backend: status columns
+  - [x] 4.1 `jobs/glue/status.py` and the setting item
+  - [x] 4.2 Runs on turn-on, after ingest and after each program run
+  - [x] 4.3 `GET` and `PUT /datasets/{id}/status`
   - _Requirements: 6.1-6.3_
 
-- [ ] 5. Infra
-  - [ ] 5.1 API routes, Glue jobs, state machine steps, IAM
+- [x] 5. Infra
+  - [x] 5.1 API routes, Glue jobs, state machine steps, IAM
   - _Requirements: 3.1, 6.2_
 
 - [ ] 6. Web
