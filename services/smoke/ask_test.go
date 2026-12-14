@@ -78,16 +78,24 @@ func readTemplate(t *testing.T, name string) *string {
 
 func connectEmail(ctx context.Context, t *testing.T, api *client.API, programID, contactsID string) {
 	t.Helper()
-	from := requireEnv(t, "CEAP_SMOKE_SENDER")
+	cfg := storeEmail(ctx, t, api, programID, contactsID, requireEnv(t, "CEAP_SMOKE_SENDER"))
+	if !cfg.Ask.Channels["email"].Enabled {
+		t.Fatalf("email channel = %+v, want enabled", cfg.Ask.Channels["email"])
+	}
+}
+
+func storeEmail(ctx context.Context, t *testing.T, api *client.API, programID, contactsID, from string) gen.ExecutorConfig {
+	t.Helper()
 	email := gen.AskChannelRequest{
 		From:     &from,
 		Contacts: &gen.ContactSource{Dataset: contactsID, Key: "order_id", Address: "email"},
 		Subject:  readTemplate(t, "email-subject.txt"), Body: readTemplate(t, "email-body.txt"),
 	}
 	cfg, err := api.ConnectAsk(ctx, programID, gen.ExecutorConfigRequest{Ask: &gen.AskConfigRequest{Channels: gen.AskChannelsRequest{Email: &email}}})
-	if err != nil || !cfg.Ask.Channels["email"].Enabled {
+	if err != nil || cfg.Ask == nil {
 		t.Fatalf("config = %+v, err %v", cfg, err)
 	}
+	return cfg
 }
 
 func queryFirst(ctx context.Context, t *testing.T, sql, param string) string {

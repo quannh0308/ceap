@@ -82,7 +82,7 @@ task ships with its tests.
 - [x] 11. Final checkpoint
   - [x] 11.1 `make check` green with coverage at 80% or more and the
     `depguard` rule in place
-  - [ ] 11.2 `make smoke STAGE=dev SCENARIO=mcp` green (not run: no AWS account in this environment)
+  - [ ] 11.2 `make smoke STAGE=dev SCENARIO=mcp` green (not run: needs a verified SES sender in CEAP_SMOKE_SENDER; the dev account has none yet)
   - [x] 11.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 8.1, 8.2, 8.4_
 

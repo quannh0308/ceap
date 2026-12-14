@@ -93,7 +93,7 @@ fixture against the SES mailbox simulator.
 
 - [x] 12. Final checkpoint
   - [x] 12.1 `make check` green with coverage at 80% or more
-  - [ ] 12.2 `make smoke STAGE=dev SCENARIO=ask` green (not run: no AWS account in this environment)
+  - [ ] 12.2 `make smoke STAGE=dev SCENARIO=ask` green (not run: needs a verified SES sender in CEAP_SMOKE_SENDER; the dev account has none yet)
   - [x] 12.3 Self-review against `.kiro/steering/code-standards.md`
   - _Requirements: 7.4, 7.5_
 

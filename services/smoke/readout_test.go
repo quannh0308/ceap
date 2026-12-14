@@ -20,7 +20,10 @@ import (
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
-const outcomeDays = 15
+const (
+	outcomeDays  = 15
+	replaySender = "replay@example.com"
+)
 
 func turnOnReplay(ctx context.Context, t *testing.T, db *dynamodb.Client, stage, programID string) {
 	t.Helper()
@@ -93,7 +96,7 @@ func TestReadoutOfCatalogFillAndReviewRequest(t *testing.T) {
 		t.Fatalf("contacts = %+v, want READY", d)
 	}
 	createReviewRequest(ctx, t, api, ordersID, reviewID)
-	connectEmail(ctx, t, api, reviewID, contactsID)
+	storeEmail(ctx, t, api, reviewID, contactsID, replaySender)
 	turnOnReplay(ctx, t, dynamodb.NewFromConfig(awsCfg), stage, reviewID)
 	fillID := createCatalogFill(ctx, t, api, stamp)
 	jobs := glue.NewFromConfig(awsCfg)
