@@ -19,6 +19,8 @@ const (
 	ConfidentRole = 0.8
 	EmbeddedRole  = 0.6
 	ModelRole     = 0.6
+	MinSimilarity = 0.25
+	MinMargin     = 0.1
 )
 
 var roleTexts = map[string]string{
@@ -128,13 +130,20 @@ func (rt RoleTagger) prototypes(ctx context.Context) (map[string][]float32, erro
 	return out, nil
 }
 
-func nearestRole(v []float32, protos map[string][]float32) (role string, score float64) {
+func nearestRole(v []float32, protos map[string][]float32) (role string, confidence float64) {
+	best, second := 0.0, 0.0
 	for _, r := range slices.Sorted(maps.Keys(protos)) {
-		if s := cosine(v, protos[r]); s > score && !math.IsNaN(s) {
-			role, score = r, s
+		s := cosine(v, protos[r])
+		if s > best {
+			role, best, second = r, s, best
+		} else if s > second {
+			second = s
 		}
 	}
-	return role, score
+	if best < MinSimilarity || best-second < MinMargin {
+		return "", 0
+	}
+	return role, math.Min(EmbeddedRole+best-second, ConfidentRole-0.01)
 }
 
 func (rt RoleTagger) embedRoles(ctx context.Context, g Group, tags []RoleTag) error {
@@ -151,8 +160,8 @@ func (rt RoleTagger) embedRoles(ctx context.Context, g Group, tags []RoleTag) er
 		if err != nil {
 			return err
 		}
-		if role, score := nearestRole(v, protos); score >= EmbeddedRole && score > tags[i].Confidence {
-			tags[i].Role, tags[i].Confidence, tags[i].Source = role, math.Round(score*100)/100, "embedding"
+		if role, conf := nearestRole(v, protos); role != "" && conf > tags[i].Confidence {
+			tags[i].Role, tags[i].Confidence, tags[i].Source = role, math.Round(conf*100)/100, "embedding"
 		}
 	}
 	return nil

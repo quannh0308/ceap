@@ -99,3 +99,16 @@ func TestJoinedIDsAddConfirmedJoinsOnce(t *testing.T) {
 		t.Fatalf("name match = %v", NameMatch("olist_customers", "olist_orders"))
 	}
 }
+
+func TestNearestRoleNeedsSimilarityAndAMargin(t *testing.T) {
+	protos := map[string][]float32{"text": {1, 0, 0}, "amount": {0, 1, 0}}
+	if role, conf := nearestRole([]float32{1, 0.1, 0}, protos); role != "text" || conf < EmbeddedRole || conf >= ConfidentRole {
+		t.Fatalf("role %s conf %v", role, conf)
+	}
+	if role, _ := nearestRole([]float32{1, 1, 0}, protos); role != "" {
+		t.Fatalf("a tie gave %s", role)
+	}
+	if role, _ := nearestRole([]float32{0, 0, 1}, protos); role != "" {
+		t.Fatalf("no similarity gave %s", role)
+	}
+}
