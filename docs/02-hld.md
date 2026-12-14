@@ -236,8 +236,27 @@ in `services/internal/business`.
   contradiction proposes a check rule, repeats and segments start the
   `customer-value` template, days by score start `review-request`, and
   repeated placeholder text opens the data request card.
-- Language model wording, proposed next SQL, embeddings for roles, link
-  confirm and the role-based pattern floor are not built yet.
+- **Who to ask for reviews:** a group with an order key, a status, a
+  person, a table with a score on that key and a line table with an item
+  gets a review-targeting fact: the items with no review, and the people
+  who own them in done orders with no review, ranked by item sales, then
+  the latest delivery, then the person's past reviews. Its next step
+  opens a prefilled review program (joins, gap SQL, 30-day cooldown); the
+  program's own response-propensity rank applies when a champion exists.
+- **Pattern floor:** when mining finds fewer than 3 facts, the most
+  common item and person values are added as questions.
+- **Wording and drill-down:** at mining time, not per request, Titan
+  embeddings rank passages from the profile, roles, schema summary and a
+  short glossary against each fact (in memory, the same embedder as
+  grounded Enrich); the stage model words the question and proposes one
+  drill-down (a condition and a group column). The worded question is
+  kept only when every number and quoted value is in the fact and it
+  keeps a number of the mined question; otherwise the GUI shows the mined
+  sentence. The drill-down condition must pass the milestone 27 rule
+  validator, and code builds the pinned SQL; it runs only when a person
+  clicks it (`POST /datasets/{id}/questions/{n}/drill`), and the rows are
+  stored under the question.
+- Embeddings for roles and link confirm are not built yet.
 
 ### Ask for the data you need
 

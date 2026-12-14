@@ -83,8 +83,11 @@ Not for:
 > the current version of each table. CEAP mines once per new version and
 > stores the result; each question opens a prefilled program, check or
 > data request, and RFM segments show champions, loyal, new, at risk and
-> dormant customers. Wording by the language model, proposed next queries
-> and the role-based floor are left.
+> dormant customers. CEAP also lists who could review the items that have
+> none, ranked by need, recency and past reviews, words each question
+> with a grounded language model under the story guard, and proposes one
+> drill-down query that runs only when a person clicks it. Role tagging
+> with embeddings and one-click link confirm are left.
 
 ## What problem does it solve?
 

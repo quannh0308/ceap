@@ -80,7 +80,13 @@ with the template or goal filled in, "Propose a check" shows the rule and
 opens the Checks tab, and "Ask the owner" scrolls to the data request
 card. The card names every table and version it read and when CEAP mined
 them. CEAP mines once per new version; while it mines again, the card
-says so and updates by itself.
+says so and updates by itself. When the language model worded a question,
+the plain wording leads and "Mined as" shows the sentence CEAP built
+from the query. A question can also carry a proposed next query ("count
+the rows where ..., by ..."); **Run this query** runs it on the pinned
+version and shows the counts under the question. "Ask these people for
+reviews, in this order" opens the new program wizard at the review step,
+with the spec and gap SQL already filled in.
 
 ![Questions CEAP asked about this data](images/gui/dataset-questions.png)
 
