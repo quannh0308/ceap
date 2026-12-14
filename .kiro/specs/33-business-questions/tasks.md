@@ -22,8 +22,8 @@
   - _Requirements: 4.1, 4.2_
 
 - [ ] 4. Language model steps
-  - [ ] 4.1 RAG-grounded wording of each question under the story guard
-  - [ ] 4.2 Proposed next SQL through the read-only validator, accepted by a person
+  - [x] 4.1 RAG-grounded wording of each question under the story guard (`wording.go`: at mining time, Titan embeddings rank profile, role, schema-summary and glossary passages per fact in memory; the stage model words the question; kept only when every number and quoted value is in the fact and a number of the mined question stays)
+  - [x] 4.2 Proposed next SQL through the read-only validator, accepted by a person (`drill.go`: the model proposes a condition and a group column; the milestone 27 rule validator checks the condition, personal columns cannot be grouped, code builds the pinned SQL; `POST /datasets/{id}/questions/{n}/drill` runs it and stores the rows)
   - [ ] 4.3 Role tagging with cached Titan embeddings, LLM for low confidence
   - [ ] 4.4 Join links shown for one-click confirm into milestone 31 joins
   - _Requirements: 3.3, 5.1, 5.3_

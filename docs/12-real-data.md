@@ -151,8 +151,59 @@ repeat buyers and the maximum of 17 orders match. The miner also finds
 the 5,127 reviews written over a day before delivery (5.3% of 96,359),
 but ranks it below the top 8, because only 2 facts of one kind come first. The sales ranking (top category
 `cama_mesa_banho`, 11,115 items), the active-people counts, the 2,857
-reviews on undelivered orders, the 547 orders with several reviews, the
-55 reused texts and the 144 products with no review, with the 135 people
-to ask, are not among the mined questions yet: they belong to the
-role-based floor and the review-targeting action, which are still open
-in the spec.
+reviews on undelivered orders, the 547 orders with several reviews and
+the 55 reused texts are not among the mined questions.
+
+### Who could review the items that have none
+
+On 2026-12-14 the review-targeting fact found the roles by itself
+(`olist_orders_full` key, `order_status` "delivered", order lines with
+`product_id`, reviews with `review_score`, and `customer_unique_id`
+through `olist_customers`) and asked: "Who could review the 162 product
+id values that have no review yet?" 135 people own 141 of them in
+delivered orders with no review, and 9 of these people reviewed another
+order before. The list is ranked by how often the product sold, then the
+latest `order_delivered_customer_date`, then past reviews.
+
+Against the coordinator's check (144 products, 135 people, 141 products,
+12 past reviewers): 135 and 141 match. A pinned Athena query of the 162
+products by the statuses of their orders gives 141 delivered, 13 shipped,
+6 canceled and 2 processing, so 144 is not one of these cuts; the same
+query without the version pin also gives 162, so loaded versions do not
+explain it. For past reviewers CEAP counts people with a review on any
+order, by `customer_unique_id`: 9. The difference to 144 and 12 is not
+explained yet.
+
+The next step, "Ask these people for reviews, in this order", opens the
+new program wizard at the review step with a spec that joins the order
+lines, reviews and customers, a 30-day cooldown, and gap SQL that ranks
+each order by the product's sales and delivery date.
+
+### Worded questions and drill-downs
+
+Mining now also words each question with the stage model (Nova Lite on
+dev), grounded by Titan-ranked passages from the profile, roles and a
+short glossary. On dev on 2026-12-14 the guard kept, for example:
+
+- Olist: "Why do 51.0% of products have exactly 1 photo?" (mined as: why
+  does product photos qty "1" hold 51.0% of `olist_products` rows).
+- Olist: "Why are there 15,902 orders where the delivery date to the
+  customer is more than a day before the shipping limit date?"
+- `online_retail_full`: "Why does quantity '1' account for 27.6% of
+  sales in the online_retail_full dataset?"
+- PaySim sample: "Why do 40.5% of transactions have an original account
+  balance of 0.0 before the transaction?"
+
+The guard dropped wordings that lost the question's numbers, for example
+"What is the distribution of sales data across different countries?" for
+the 91.9% United Kingdom fact; those questions show the mined sentence.
+Some kept wordings still miss the point (the price outlier became a
+question about quantity), because the guard checks numbers and values,
+not meaning.
+
+A person accepted the proposed drill-down of the quantity question on
+`online_retail_full` (rows where `quantity = 1`, by `country`). It ran on
+version 1 only: United Kingdom 290,766, France 629, EIRE 501, Germany
+454, Netherlands 357, Spain 351, Portugal 197, Cyprus 184. Four mining
+rounds of the three groups cost about $0.01 of Bedrock (estimate from
+token counts: about 80 Nova Lite calls and 400 Titan embeddings).
