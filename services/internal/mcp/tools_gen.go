@@ -11,6 +11,44 @@ import (
 
 var Tools = []Tool{
 	{
+		Name:        "data_home",
+		Operation:   "GetDataHome",
+		Description: "Read what a dataset family contains, how good its data is and the top suggested actions",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetDataHome(ctx, gen.GetDataHomeRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetDataHomeResponse)
+		},
+	},
+	{
+		Name:        "dataset_customers",
+		Operation:   "GetDatasetCustomers",
+		Description: "Read people counts, repeat and active buyers and value segments for a dataset family",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetDatasetCustomers(ctx, gen.GetDatasetCustomersRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetDatasetCustomersResponse)
+		},
+	},
+	{
 		Name:        "draft_program",
 		Operation:   "PostProgramDraft",
 		Description: "Draft a program for a dataset from a template or a goal sentence; nothing is stored",
@@ -129,6 +167,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "list_actions",
+		Operation:   "ListDatasetActions",
+		Description: "Read every suggested action for a dataset family, ranked, with why and its current state",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListDatasetActions(ctx, gen.ListDatasetActionsRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListDatasetActionsResponse)
+		},
+	},
+	{
 		Name:        "list_apps",
 		Operation:   "ListApps",
 		Description: "List the apps in the catalog with their install state in this stage",
@@ -224,6 +281,26 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "list_products",
+		Operation:   "ListDatasetProducts",
+		Description: "Read one page of the per-product summary that CEAP builds across the dataset family",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"},"query":{"additionalProperties":false,"properties":{"filter":{"default":"all","pattern":"^(all|no_review|low_score|few_photos|incomplete)$","type":"string"},"limit":{"default":50,"maximum":200,"minimum":1,"type":"integer"},"offset":{"default":0,"minimum":0,"type":"integer"},"q":{"maxLength":100,"type":"string"},"sort":{"default":"units","pattern":"^(units|revenue|reviews|score|no_review|completeness)$","type":"string"}},"type":"object"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id    gen.DatasetId                 `json:"id"`
+				Query gen.ListDatasetProductsParams `json:"query"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListDatasetProducts(ctx, gen.ListDatasetProductsRequestObject{Id: in.Id, Params: in.Query})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListDatasetProductsResponse)
+		},
+	},
+	{
 		Name:        "list_questions",
 		Operation:   "ListDatasetQuestions",
 		Description: "Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table",
@@ -260,6 +337,25 @@ var Tools = []Tool{
 				return describeError(err), nil
 			}
 			return recordResponse(resp.VisitPostProgramPreviewResponse)
+		},
+	},
+	{
+		Name:        "status_columns",
+		Operation:   "GetDatasetStatusColumns",
+		Description: "Read the per-record status columns CEAP writes for a dataset - setting, table, counts and a sample",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetDatasetStatusColumns(ctx, gen.GetDatasetStatusColumnsRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetDatasetStatusColumnsResponse)
 		},
 	},
 }

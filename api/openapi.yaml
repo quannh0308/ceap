@@ -562,6 +562,192 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/home:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getDataHome
+      x-mcp-tool: data_home
+      x-mcp-access: read
+      summary: Read what a dataset family contains, how good its data is and the top suggested actions
+      responses:
+        "200":
+          description: The family, headline numbers, contents, quality issues and the top 3 actions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataHome"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/products:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: listDatasetProducts
+      x-mcp-tool: list_products
+      x-mcp-access: read
+      summary: Read one page of the per-product summary that CEAP builds across the dataset family
+      parameters:
+        - name: sort
+          in: query
+          schema: { type: string, pattern: "^(units|revenue|reviews|score|no_review|completeness)$", default: units }
+        - name: filter
+          in: query
+          schema: { type: string, pattern: "^(all|no_review|low_score|few_photos|incomplete)$", default: all }
+        - name: q
+          in: query
+          description: Part of a product id or category
+          schema: { type: string, maxLength: 100 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: The page of products, the count per filter and the build state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetProducts"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/customers:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getDatasetCustomers
+      x-mcp-tool: dataset_customers
+      x-mcp-access: read
+      summary: Read people counts, repeat and active buyers and value segments for a dataset family
+      responses:
+        "200":
+          description: The customer summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetCustomers"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/actions:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: listDatasetActions
+      x-mcp-tool: list_actions
+      x-mcp-access: read
+      summary: Read every suggested action for a dataset family, ranked, with why and its current state
+      responses:
+        "200":
+          description: The ranked actions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetActions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /datasets/{id}/actions/{actionId}/start:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - name: actionId
+        in: path
+        required: true
+        schema: { type: string, maxLength: 80 }
+    post:
+      operationId: startDatasetAction
+      summary: Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartAction"
+      responses:
+        "200":
+          description: The action with its new state and the program, request or table it started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuggestedAction"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /datasets/{id}/status:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getDatasetStatusColumns
+      x-mcp-tool: status_columns
+      x-mcp-access: read
+      summary: Read the per-record status columns CEAP writes for a dataset - setting, table, counts and a sample
+      responses:
+        "200":
+          description: The status columns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusColumns"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+    put:
+      operationId: setDatasetStatusColumns
+      summary: Turn the per-record status columns on or off; on writes them now and after every ingest and program run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: The status columns with the new setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusColumns"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /datasets/{id}/insights/run:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -3968,6 +4154,288 @@ components:
         reason:
           type: string
           enum: [score_above_threshold, score_below_threshold, holdout, program_not_approved, hold_budget_exhausted, scoring_error]
+    DataHome:
+      type: object
+      required: [id, family, sentence, headline, contains, quality, actions]
+      properties:
+        id: { type: string }
+        sentence:
+          type: string
+          example: "An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables."
+        family:
+          $ref: "#/components/schemas/DataFamily"
+        headline:
+          type: array
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/Headline"
+        contains:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContentRow"
+        notes:
+          type: array
+          description: At most 2 short facts from the mined questions, every number from a query
+          items: { type: string }
+        quality:
+          $ref: "#/components/schemas/QualitySummary"
+        actions:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/SuggestedAction"
+    DataFamily:
+      type: object
+      description: The main dataset and the tables linked to it by program joins or confirmed links
+      required: [id, name, tables]
+      properties:
+        id: { type: string }
+        name: { type: string, example: "Olist store" }
+        tables:
+          type: array
+          items:
+            type: object
+            required: [dataset, name, rows, version, role]
+            properties:
+              dataset: { type: string }
+              name: { type: string }
+              rows: { type: integer, format: int64 }
+              version: { type: integer }
+              role:
+                type: string
+                pattern: "^(orders|lines|products|customers|reviews|events|other)$"
+    Headline:
+      type: object
+      required: [label, value]
+      properties:
+        label: { type: string, example: orders }
+        value: { type: number, format: double }
+        unit:
+          type: string
+          pattern: "^(count|share|money)$"
+        note: { type: string, example: "162 with no review" }
+    ContentRow:
+      type: object
+      required: [label, dataset, rows]
+      properties:
+        label: { type: string, example: "Order lines (product, price)" }
+        dataset: { type: string }
+        rows: { type: integer, format: int64 }
+    QualitySummary:
+      type: object
+      required: [completeness, issues]
+      properties:
+        completeness:
+          type: number
+          format: double
+          description: Share of filled cells over the columns that have a role, 0 to 1
+        issues:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/QualityIssue"
+    QualityIssue:
+      type: object
+      required: [id, label, dataset, count, unit, share, fixBy]
+      properties:
+        id: { type: string }
+        label: { type: string, example: "No delivery date" }
+        dataset: { type: string }
+        column: { type: string }
+        count: { type: integer, format: int64 }
+        unit: { type: string, example: orders }
+        share: { type: number, format: double }
+        fixBy:
+          type: string
+          pattern: "^(source|customers|ceap)$"
+          description: Who can fix it - the source system owner, the customers, or CEAP itself
+        actionId: { type: string }
+    SuggestedAction:
+      type: object
+      required: [id, kind, by, title, why, count, unit, rank, state]
+      properties:
+        id: { type: string, example: "campaign-reviews" }
+        kind:
+          type: string
+          pattern: "^(campaign|data_request|status_columns|check|program)$"
+        by:
+          type: string
+          pattern: "^(customers|source|ceap)$"
+          description: Who the action asks - customers, the source system owner, or CEAP itself
+        title: { type: string, example: "Daily review campaign" }
+        why: { type: string, example: "135 people own 141 products with no review." }
+        evidence:
+          type: string
+          description: The version-pinned SQL or the profile fact behind the count
+        count: { type: integer, format: int64 }
+        unit: { type: string, example: people }
+        rank: { type: integer }
+        state:
+          type: string
+          pattern: "^(suggested|running|done|blocked)$"
+        blocked:
+          type: string
+          description: Why the action cannot run yet, for example no contact column
+        cadence:
+          type: string
+          pattern: "^(daily|weekly)$"
+        ask:
+          type: string
+          pattern: "^(review|question|photo)$"
+          description: What a campaign asks customers to contribute
+        holdout: { type: number, format: double }
+        programId: { type: string }
+        needId: { type: string }
+        link: { type: string, description: "The page the started action lives on" }
+    StartAction:
+      type: object
+      properties:
+        cadence:
+          type: string
+          pattern: "^(daily|weekly)$"
+        products:
+          type: array
+          maxItems: 500
+          description: Limit a campaign to these products, from the products page
+          items: { type: string }
+    DatasetProducts:
+      type: object
+      required: [id, state, total, filters, rows, limit, offset]
+      properties:
+        id: { type: string }
+        state:
+          type: string
+          pattern: "^(ready|building|unavailable)$"
+        reason:
+          type: string
+          description: Why there is no product summary, for example no item column in the family
+        builtAt: { type: string, format: date-time }
+        versions:
+          type: object
+          additionalProperties: { type: integer }
+        total: { type: integer, format: int64 }
+        filters:
+          type: array
+          items:
+            type: object
+            required: [filter, count]
+            properties:
+              filter: { type: string, pattern: "^(all|no_review|low_score|few_photos|incomplete)$" }
+              count: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductRow"
+    ProductRow:
+      type: object
+      required: [product, units, orders, buyers, reviews, noReviewBuyers, completeness, flags]
+      properties:
+        product: { type: string }
+        category: { type: string }
+        units: { type: integer, format: int64 }
+        orders: { type: integer, format: int64 }
+        buyers: { type: integer, format: int64 }
+        revenue: { type: number, format: double }
+        reviews: { type: integer, format: int64 }
+        score: { type: number, format: double }
+        noReviewBuyers:
+          type: integer
+          format: int64
+          description: Buyers with a done order of this product and no review of that order
+        photos: { type: integer }
+        completeness: { type: number, format: double }
+        flags:
+          type: array
+          items: { type: string, pattern: "^(no_review|low_score|few_photos|incomplete)$" }
+        next:
+          type: object
+          required: [label, actionId]
+          properties:
+            label: { type: string }
+            actionId: { type: string }
+    DatasetCustomers:
+      type: object
+      required: [id, state, people, repeat, segments]
+      properties:
+        id: { type: string }
+        state:
+          type: string
+          pattern: "^(ready|building|unavailable)$"
+        reason: { type: string }
+        people: { type: integer, format: int64 }
+        repeat: { type: integer, format: int64 }
+        active90: { type: integer, format: int64 }
+        active180: { type: integer, format: int64 }
+        maxOrders: { type: integer, format: int64 }
+        contactable:
+          type: integer
+          format: int64
+          description: People with a contact value a campaign can use
+        topRegion:
+          type: object
+          required: [label, share]
+          properties:
+            label: { type: string }
+            share: { type: number, format: double }
+        segments:
+          type: array
+          items:
+            type: object
+            required: [segment, label, people, share]
+            properties:
+              segment: { type: string, pattern: "^(champions|loyal|new|at_risk|dormant)$" }
+              label: { type: string }
+              people: { type: integer, format: int64 }
+              share: { type: number, format: double }
+              actionId: { type: string }
+    DatasetActions:
+      type: object
+      required: [id, actions]
+      properties:
+        id: { type: string }
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SuggestedAction"
+    StatusColumns:
+      type: object
+      required: [id, enabled, entity, columns, rows, counts, sample]
+      properties:
+        id: { type: string }
+        enabled: { type: boolean }
+        entity:
+          type: string
+          description: The record the columns describe, the key column of the main dataset
+        table:
+          type: string
+          description: The table CEAP writes, readable with SQL next to the source table
+        lastWritten: { type: string, format: date-time }
+        columns:
+          type: array
+          items:
+            type: object
+            required: [name, description]
+            properties:
+              name: { type: string }
+              description: { type: string }
+        rows: { type: integer, format: int64 }
+        counts:
+          type: array
+          description: Records per next action
+          items:
+            type: object
+            required: [nextAction, rows]
+            properties:
+              nextAction: { type: string }
+              rows: { type: integer, format: int64 }
+        sample:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: { type: string }
     Error:
       type: object
       required: [code, message, details]

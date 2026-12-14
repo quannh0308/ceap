@@ -1646,6 +1646,48 @@ type ContactSource struct {
 	Key string `json:"key"`
 }
 
+// ContentRow defines model for ContentRow.
+type ContentRow struct {
+	Dataset string `json:"dataset"`
+
+	// Label Example: Order lines (product, price)
+	Label string `json:"label"`
+	Rows  int64  `json:"rows"`
+}
+
+// DataFamily The main dataset and the tables linked to it by program joins or confirmed links
+type DataFamily struct {
+	Id string `json:"id"`
+
+	// Name Example: Olist store
+	Name   string `json:"name"`
+	Tables []struct {
+		Dataset string `json:"dataset"`
+		Name    string `json:"name"`
+		Role    string `json:"role"`
+		Rows    int64  `json:"rows"`
+		Version int    `json:"version"`
+	} `json:"tables"`
+}
+
+// DataHome defines model for DataHome.
+type DataHome struct {
+	Actions  []SuggestedAction `json:"actions"`
+	Contains []ContentRow      `json:"contains"`
+
+	// Family The main dataset and the tables linked to it by program joins or confirmed links
+	Family   DataFamily `json:"family"`
+	Headline []Headline `json:"headline"`
+	Id       string     `json:"id"`
+
+	// Notes At most 2 short facts from the mined questions, every number from a query
+	Notes   *[]string      `json:"notes,omitempty"`
+	Quality QualitySummary `json:"quality"`
+
+	// Sentence Example: An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables.
+	Sentence string `json:"sentence"`
+}
+
 // DataNeed defines model for DataNeed.
 type DataNeed struct {
 	Effect NeedEffect `json:"effect"`
@@ -1803,6 +1845,12 @@ type Dataset struct {
 	Version  int           `json:"version"`
 }
 
+// DatasetActions defines model for DatasetActions.
+type DatasetActions struct {
+	Actions []SuggestedAction `json:"actions"`
+	Id      string            `json:"id"`
+}
+
 // DatasetCheck defines model for DatasetCheck.
 type DatasetCheck struct {
 	CheckId string `json:"checkId"`
@@ -1842,6 +1890,32 @@ type DatasetChecks struct {
 	Proposed []DatasetCheck `json:"proposed"`
 }
 
+// DatasetCustomers defines model for DatasetCustomers.
+type DatasetCustomers struct {
+	Active180 *int64 `json:"active180,omitempty"`
+	Active90  *int64 `json:"active90,omitempty"`
+
+	// Contactable People with a contact value a campaign can use
+	Contactable *int64  `json:"contactable,omitempty"`
+	Id          string  `json:"id"`
+	MaxOrders   *int64  `json:"maxOrders,omitempty"`
+	People      int64   `json:"people"`
+	Reason      *string `json:"reason,omitempty"`
+	Repeat      int64   `json:"repeat"`
+	Segments    []struct {
+		ActionId *string `json:"actionId,omitempty"`
+		Label    string  `json:"label"`
+		People   int64   `json:"people"`
+		Segment  string  `json:"segment"`
+		Share    float64 `json:"share"`
+	} `json:"segments"`
+	State     string `json:"state"`
+	TopRegion *struct {
+		Label string  `json:"label"`
+		Share float64 `json:"share"`
+	} `json:"topRegion,omitempty"`
+}
+
 // DatasetFormat defines model for DatasetFormat.
 type DatasetFormat string
 
@@ -1869,6 +1943,25 @@ type DatasetInsights struct {
 // DatasetList defines model for DatasetList.
 type DatasetList struct {
 	Items []DatasetSummary `json:"items"`
+}
+
+// DatasetProducts defines model for DatasetProducts.
+type DatasetProducts struct {
+	BuiltAt *time.Time `json:"builtAt,omitempty"`
+	Filters []struct {
+		Count  int64  `json:"count"`
+		Filter string `json:"filter"`
+	} `json:"filters"`
+	Id     string `json:"id"`
+	Limit  int    `json:"limit"`
+	Offset int    `json:"offset"`
+
+	// Reason Why there is no product summary, for example no item column in the family
+	Reason   *string         `json:"reason,omitempty"`
+	Rows     []ProductRow    `json:"rows"`
+	State    string          `json:"state"`
+	Total    int64           `json:"total"`
+	Versions *map[string]int `json:"versions,omitempty"`
 }
 
 // DatasetProfile defines model for DatasetProfile.
@@ -2149,6 +2242,17 @@ type GroupLink struct {
 // GroupLinkSource defines model for GroupLink.Source.
 type GroupLinkSource string
 
+// Headline defines model for Headline.
+type Headline struct {
+	// Label Example: orders
+	Label string `json:"label"`
+
+	// Note Example: 162 with no review
+	Note  *string `json:"note,omitempty"`
+	Unit  *string `json:"unit,omitempty"`
+	Value float64 `json:"value"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Stage   string       `json:"stage"`
@@ -2414,6 +2518,28 @@ type PreviewRequest struct {
 	Version *int `json:"version,omitempty"`
 }
 
+// ProductRow defines model for ProductRow.
+type ProductRow struct {
+	Buyers       int64    `json:"buyers"`
+	Category     *string  `json:"category,omitempty"`
+	Completeness float64  `json:"completeness"`
+	Flags        []string `json:"flags"`
+	Next         *struct {
+		ActionId string `json:"actionId"`
+		Label    string `json:"label"`
+	} `json:"next,omitempty"`
+
+	// NoReviewBuyers Buyers with a done order of this product and no review of that order
+	NoReviewBuyers int64    `json:"noReviewBuyers"`
+	Orders         int64    `json:"orders"`
+	Photos         *int     `json:"photos,omitempty"`
+	Product        string   `json:"product"`
+	Revenue        *float64 `json:"revenue,omitempty"`
+	Reviews        int64    `json:"reviews"`
+	Score          *float64 `json:"score,omitempty"`
+	Units          int64    `json:"units"`
+}
+
 // ProgramCreated defines model for ProgramCreated.
 type ProgramCreated struct {
 	Hash     string         `json:"hash"`
@@ -2528,6 +2654,32 @@ type ProposalDecisionDecision string
 type ProposalList struct {
 	Items  []Proposal `json:"items"`
 	Paused bool       `json:"paused"`
+}
+
+// QualityIssue defines model for QualityIssue.
+type QualityIssue struct {
+	ActionId *string `json:"actionId,omitempty"`
+	Column   *string `json:"column,omitempty"`
+	Count    int64   `json:"count"`
+	Dataset  string  `json:"dataset"`
+
+	// FixBy Who can fix it - the source system owner, the customers, or CEAP itself
+	FixBy string `json:"fixBy"`
+	Id    string `json:"id"`
+
+	// Label Example: No delivery date
+	Label string  `json:"label"`
+	Share float64 `json:"share"`
+
+	// Unit Example: orders
+	Unit string `json:"unit"`
+}
+
+// QualitySummary defines model for QualitySummary.
+type QualitySummary struct {
+	// Completeness Share of filled cells over the columns that have a role, 0 to 1
+	Completeness float64        `json:"completeness"`
+	Issues       []QualityIssue `json:"issues"`
 }
 
 // Readout defines model for Readout.
@@ -2879,6 +3031,77 @@ type Scorecard struct {
 	Value         float64   `json:"value"`
 }
 
+// StartAction defines model for StartAction.
+type StartAction struct {
+	Cadence *string `json:"cadence,omitempty"`
+
+	// Products Limit a campaign to these products, from the products page
+	Products *[]string `json:"products,omitempty"`
+}
+
+// StatusColumns defines model for StatusColumns.
+type StatusColumns struct {
+	Columns []struct {
+		Description string `json:"description"`
+		Name        string `json:"name"`
+	} `json:"columns"`
+
+	// Counts Records per next action
+	Counts []struct {
+		NextAction string `json:"nextAction"`
+		Rows       int64  `json:"rows"`
+	} `json:"counts"`
+	Enabled bool `json:"enabled"`
+
+	// Entity The record the columns describe, the key column of the main dataset
+	Entity      string              `json:"entity"`
+	Id          string              `json:"id"`
+	LastWritten *time.Time          `json:"lastWritten,omitempty"`
+	Rows        int64               `json:"rows"`
+	Sample      []map[string]string `json:"sample"`
+
+	// Table The table CEAP writes, readable with SQL next to the source table
+	Table *string `json:"table,omitempty"`
+}
+
+// SuggestedAction defines model for SuggestedAction.
+type SuggestedAction struct {
+	// Ask What a campaign asks customers to contribute
+	Ask *string `json:"ask,omitempty"`
+
+	// Blocked Why the action cannot run yet, for example no contact column
+	Blocked *string `json:"blocked,omitempty"`
+
+	// By Who the action asks - customers, the source system owner, or CEAP itself
+	By      string  `json:"by"`
+	Cadence *string `json:"cadence,omitempty"`
+	Count   int64   `json:"count"`
+
+	// Evidence The version-pinned SQL or the profile fact behind the count
+	Evidence *string  `json:"evidence,omitempty"`
+	Holdout  *float64 `json:"holdout,omitempty"`
+
+	// Id Example: campaign-reviews
+	Id   string `json:"id"`
+	Kind string `json:"kind"`
+
+	// Link The page the started action lives on
+	Link      *string `json:"link,omitempty"`
+	NeedId    *string `json:"needId,omitempty"`
+	ProgramId *string `json:"programId,omitempty"`
+	Rank      int     `json:"rank"`
+	State     string  `json:"state"`
+
+	// Title Example: Daily review campaign
+	Title string `json:"title"`
+
+	// Unit Example: people
+	Unit string `json:"unit"`
+
+	// Why Example: 135 people own 141 products with no review.
+	Why string `json:"why"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -3017,6 +3240,22 @@ type ConfirmDatasetLinkJSONBody struct {
 	Dataset string `json:"dataset"`
 }
 
+// ListDatasetProductsParams defines parameters for ListDatasetProducts.
+type ListDatasetProductsParams struct {
+	Sort   *string `form:"sort,omitempty" json:"sort,omitempty"`
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+
+	// Q Part of a product id or category
+	Q      *string `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// SetDatasetStatusColumnsJSONBody defines body for SetDatasetStatusColumns for application/json ContentType.
+type SetDatasetStatusColumnsJSONBody struct {
+	Enabled bool `json:"enabled"`
+}
+
 // GetProgramParams defines parameters for GetProgram.
 type GetProgramParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
@@ -3062,6 +3301,9 @@ type EnableConnectorJSONRequestBody = ConnectorEnable
 // PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
 type PostDatasetsJSONRequestBody = DatasetRegistration
 
+// StartDatasetActionJSONRequestBody defines body for StartDatasetAction for application/json ContentType.
+type StartDatasetActionJSONRequestBody = StartAction
+
 // ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
 type ReviewDatasetCheckJSONRequestBody = CheckReview
 
@@ -3079,6 +3321,9 @@ type SetDataOwnerJSONRequestBody = DataOwnerInput
 
 // PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
 type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
+
+// SetDatasetStatusColumnsJSONRequestBody defines body for SetDatasetStatusColumns for application/json ContentType.
+type SetDatasetStatusColumnsJSONRequestBody SetDatasetStatusColumnsJSONBody
 
 // PostProgramsJSONRequestBody defines body for PostPrograms for application/json ContentType.
 type PostProgramsJSONRequestBody = ProgramSubmission
@@ -3306,6 +3551,25 @@ type ClientInterface interface {
 	// Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
 	GetDataset(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListDatasetActions Read every suggested action for a dataset family, ranked, with why and its current state
+	//
+	// Corresponds with GET /datasets/{id}/actions (the `ListDatasetActions` operationId).
+	ListDatasetActions(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartDatasetActionWithBody Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /datasets/{id}/actions/{actionId}/start (the `StartDatasetAction` operationId).
+	StartDatasetActionWithBody(ctx context.Context, id DatasetId, actionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartDatasetAction Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /datasets/{id}/actions/{actionId}/start (the `StartDatasetAction` operationId).
+	StartDatasetAction(ctx context.Context, id DatasetId, actionId string, body StartDatasetActionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
 	//
 	// Corresponds with GET /datasets/{id}/checks (the `ListDatasetChecks` operationId).
@@ -3325,10 +3589,20 @@ type ClientInterface interface {
 	// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
 	ReviewDatasetCheck(ctx context.Context, id DatasetId, checkId string, body ReviewDatasetCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDatasetCustomers Read people counts, repeat and active buyers and value segments for a dataset family
+	//
+	// Corresponds with GET /datasets/{id}/customers (the `GetDatasetCustomers` operationId).
+	GetDatasetCustomers(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 	//
 	// Corresponds with POST /datasets/{id}/findings/{checkId}/expected (the `MarkFindingExpected` operationId).
 	MarkFindingExpected(ctx context.Context, id DatasetId, checkId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDataHome Read what a dataset family contains, how good its data is and the top suggested actions
+	//
+	// Corresponds with GET /datasets/{id}/home (the `GetDataHome` operationId).
+	GetDataHome(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDatasetInsights Read what the checks found in the latest version of a dataset, with its summary and roles
 	//
@@ -3401,6 +3675,11 @@ type ClientInterface interface {
 	// Corresponds with PUT /datasets/{id}/owner (the `SetDataOwner` operationId).
 	SetDataOwner(ctx context.Context, id DatasetId, body SetDataOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListDatasetProducts Read one page of the per-product summary that CEAP builds across the dataset family
+	//
+	// Corresponds with GET /datasets/{id}/products (the `ListDatasetProducts` operationId).
+	ListDatasetProducts(ctx context.Context, id DatasetId, params *ListDatasetProductsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDatasetProfile Read the column profile of the latest ready version
 	//
 	// Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
@@ -3429,6 +3708,25 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /datasets/{id}/schema (the `PatchDatasetSchema` operationId).
 	PatchDatasetSchema(ctx context.Context, id DatasetId, body PatchDatasetSchemaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDatasetStatusColumns Read the per-record status columns CEAP writes for a dataset - setting, table, counts and a sample
+	//
+	// Corresponds with GET /datasets/{id}/status (the `GetDatasetStatusColumns` operationId).
+	GetDatasetStatusColumns(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetDatasetStatusColumnsWithBody Turn the per-record status columns on or off; on writes them now and after every ingest and program run
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
+	SetDatasetStatusColumnsWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetDatasetStatusColumns Turn the per-record status columns on or off; on writes them now and after every ingest and program run
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
+	SetDatasetStatusColumns(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHealth Check that the stage is up and the token works
 	//
@@ -3998,6 +4296,55 @@ func (c *Client) GetDataset(ctx context.Context, id DatasetId, params *GetDatase
 	return c.Client.Do(req)
 }
 
+// ListDatasetActions Read every suggested action for a dataset family, ranked, with why and its current state
+//
+// Corresponds with GET /datasets/{id}/actions (the `ListDatasetActions` operationId).
+func (c *Client) ListDatasetActions(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatasetActionsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartDatasetActionWithBody Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /datasets/{id}/actions/{actionId}/start (the `StartDatasetAction` operationId).
+func (c *Client) StartDatasetActionWithBody(ctx context.Context, id DatasetId, actionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartDatasetActionRequestWithBody(c.Server, id, actionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartDatasetAction Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /datasets/{id}/actions/{actionId}/start (the `StartDatasetAction` operationId).
+func (c *Client) StartDatasetAction(ctx context.Context, id DatasetId, actionId string, body StartDatasetActionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartDatasetActionRequest(c.Server, id, actionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
 //
 // Corresponds with GET /datasets/{id}/checks (the `ListDatasetChecks` operationId).
@@ -4047,11 +4394,41 @@ func (c *Client) ReviewDatasetCheck(ctx context.Context, id DatasetId, checkId s
 	return c.Client.Do(req)
 }
 
+// GetDatasetCustomers Read people counts, repeat and active buyers and value segments for a dataset family
+//
+// Corresponds with GET /datasets/{id}/customers (the `GetDatasetCustomers` operationId).
+func (c *Client) GetDatasetCustomers(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDatasetCustomersRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 //
 // Corresponds with POST /datasets/{id}/findings/{checkId}/expected (the `MarkFindingExpected` operationId).
 func (c *Client) MarkFindingExpected(ctx context.Context, id DatasetId, checkId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMarkFindingExpectedRequest(c.Server, id, checkId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDataHome Read what a dataset family contains, how good its data is and the top suggested actions
+//
+// Corresponds with GET /datasets/{id}/home (the `GetDataHome` operationId).
+func (c *Client) GetDataHome(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDataHomeRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -4243,6 +4620,21 @@ func (c *Client) SetDataOwner(ctx context.Context, id DatasetId, body SetDataOwn
 	return c.Client.Do(req)
 }
 
+// ListDatasetProducts Read one page of the per-product summary that CEAP builds across the dataset family
+//
+// Corresponds with GET /datasets/{id}/products (the `ListDatasetProducts` operationId).
+func (c *Client) ListDatasetProducts(ctx context.Context, id DatasetId, params *ListDatasetProductsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatasetProductsRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDatasetProfile Read the column profile of the latest ready version
 //
 // Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
@@ -4312,6 +4704,55 @@ func (c *Client) PatchDatasetSchemaWithBody(ctx context.Context, id DatasetId, c
 // Corresponds with PATCH /datasets/{id}/schema (the `PatchDatasetSchema` operationId).
 func (c *Client) PatchDatasetSchema(ctx context.Context, id DatasetId, body PatchDatasetSchemaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPatchDatasetSchemaRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDatasetStatusColumns Read the per-record status columns CEAP writes for a dataset - setting, table, counts and a sample
+//
+// Corresponds with GET /datasets/{id}/status (the `GetDatasetStatusColumns` operationId).
+func (c *Client) GetDatasetStatusColumns(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDatasetStatusColumnsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetDatasetStatusColumnsWithBody Turn the per-record status columns on or off; on writes them now and after every ingest and program run
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
+func (c *Client) SetDatasetStatusColumnsWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetDatasetStatusColumnsRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetDatasetStatusColumns Turn the per-record status columns on or off; on writes them now and after every ingest and program run
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
+func (c *Client) SetDatasetStatusColumns(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetDatasetStatusColumnsRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5601,6 +6042,94 @@ func NewGetDatasetRequest(server string, id DatasetId, params *GetDatasetParams)
 	return req, nil
 }
 
+// NewListDatasetActionsRequest constructs an http.Request for the ListDatasetActions method
+func NewListDatasetActionsRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/actions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartDatasetActionRequest calls the generic StartDatasetAction builder with application/json body
+func NewStartDatasetActionRequest(server string, id DatasetId, actionId string, body StartDatasetActionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartDatasetActionRequestWithBody(server, id, actionId, "application/json", bodyReader)
+}
+
+// NewStartDatasetActionRequestWithBody constructs an http.Request for the StartDatasetAction method, with any body, and a specified content type
+func NewStartDatasetActionRequestWithBody(server string, id DatasetId, actionId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "actionId", actionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/actions/" + pathParam1 + "/start"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListDatasetChecksRequest constructs an http.Request for the ListDatasetChecks method
 func NewListDatasetChecksRequest(server string, id DatasetId) (*http.Request, error) {
 	var err error
@@ -5689,6 +6218,40 @@ func NewReviewDatasetCheckRequestWithBody(server string, id DatasetId, checkId s
 	return req, nil
 }
 
+// NewGetDatasetCustomersRequest constructs an http.Request for the GetDatasetCustomers method
+func NewGetDatasetCustomersRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/customers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewMarkFindingExpectedRequest constructs an http.Request for the MarkFindingExpected method
 func NewMarkFindingExpectedRequest(server string, id DatasetId, checkId string) (*http.Request, error) {
 	var err error
@@ -5723,6 +6286,40 @@ func NewMarkFindingExpectedRequest(server string, id DatasetId, checkId string) 
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDataHomeRequest constructs an http.Request for the GetDataHome method
+func NewGetDataHomeRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/home"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -6034,6 +6631,115 @@ func NewSetDataOwnerRequestWithBody(server string, id DatasetId, contentType str
 	return req, nil
 }
 
+// NewListDatasetProductsRequest constructs an http.Request for the ListDatasetProducts method
+func NewListDatasetProductsRequest(server string, id DatasetId, params *ListDatasetProductsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/products"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Filter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "filter", *params.Filter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDatasetProfileRequest constructs an http.Request for the GetDatasetProfile method
 func NewGetDatasetProfileRequest(server string, id DatasetId) (*http.Request, error) {
 	var err error
@@ -6181,6 +6887,87 @@ func NewPatchDatasetSchemaRequestWithBody(server string, id DatasetId, contentTy
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetDatasetStatusColumnsRequest constructs an http.Request for the GetDatasetStatusColumns method
+func NewGetDatasetStatusColumnsRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/status"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetDatasetStatusColumnsRequest calls the generic SetDatasetStatusColumns builder with application/json body
+func NewSetDatasetStatusColumnsRequest(server string, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetDatasetStatusColumnsRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetDatasetStatusColumnsRequestWithBody constructs an http.Request for the SetDatasetStatusColumns method, with any body, and a specified content type
+func NewSetDatasetStatusColumnsRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/status"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -7658,6 +8445,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /datasets/{id} (the `GetDataset` operationId).
 	GetDatasetWithResponse(ctx context.Context, id DatasetId, params *GetDatasetParams, reqEditors ...RequestEditorFn) (*GetDatasetResponse, error)
 
+	// ListDatasetActionsWithResponse Read every suggested action for a dataset family, ranked, with why and its current state
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/actions (the `ListDatasetActions` operationId).
+	ListDatasetActionsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDatasetActionsResponse, error)
+
+	// StartDatasetActionWithBodyWithResponse Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/actions/{actionId}/start (the `StartDatasetAction` operationId).
+	StartDatasetActionWithBodyWithResponse(ctx context.Context, id DatasetId, actionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartDatasetActionResponse, error)
+
+	// StartDatasetActionWithResponse Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/actions/{actionId}/start (the `StartDatasetAction` operationId).
+	StartDatasetActionWithResponse(ctx context.Context, id DatasetId, actionId string, body StartDatasetActionJSONRequestBody, reqEditors ...RequestEditorFn) (*StartDatasetActionResponse, error)
+
 	// ListDatasetChecksWithResponse List the built-in, proposed and accepted checks of a dataset
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -7679,12 +8487,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
 	ReviewDatasetCheckWithResponse(ctx context.Context, id DatasetId, checkId string, body ReviewDatasetCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewDatasetCheckResponse, error)
 
+	// GetDatasetCustomersWithResponse Read people counts, repeat and active buyers and value segments for a dataset family
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/customers (the `GetDatasetCustomers` operationId).
+	GetDatasetCustomersWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetCustomersResponse, error)
+
 	// MarkFindingExpectedWithResponse Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /datasets/{id}/findings/{checkId}/expected (the `MarkFindingExpected` operationId).
 	MarkFindingExpectedWithResponse(ctx context.Context, id DatasetId, checkId string, reqEditors ...RequestEditorFn) (*MarkFindingExpectedResponse, error)
+
+	// GetDataHomeWithResponse Read what a dataset family contains, how good its data is and the top suggested actions
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/home (the `GetDataHome` operationId).
+	GetDataHomeWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDataHomeResponse, error)
 
 	// GetDatasetInsightsWithResponse Read what the checks found in the latest version of a dataset, with its summary and roles
 	//
@@ -7763,6 +8585,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /datasets/{id}/owner (the `SetDataOwner` operationId).
 	SetDataOwnerWithResponse(ctx context.Context, id DatasetId, body SetDataOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDataOwnerResponse, error)
 
+	// ListDatasetProductsWithResponse Read one page of the per-product summary that CEAP builds across the dataset family
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/products (the `ListDatasetProducts` operationId).
+	ListDatasetProductsWithResponse(ctx context.Context, id DatasetId, params *ListDatasetProductsParams, reqEditors ...RequestEditorFn) (*ListDatasetProductsResponse, error)
+
 	// GetDatasetProfileWithResponse Read the column profile of the latest ready version
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -7797,6 +8626,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /datasets/{id}/schema (the `PatchDatasetSchema` operationId).
 	PatchDatasetSchemaWithResponse(ctx context.Context, id DatasetId, body PatchDatasetSchemaJSONRequestBody, reqEditors ...RequestEditorFn) (*PatchDatasetSchemaResponse, error)
+
+	// GetDatasetStatusColumnsWithResponse Read the per-record status columns CEAP writes for a dataset - setting, table, counts and a sample
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/status (the `GetDatasetStatusColumns` operationId).
+	GetDatasetStatusColumnsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetStatusColumnsResponse, error)
+
+	// SetDatasetStatusColumnsWithBodyWithResponse Turn the per-record status columns on or off; on writes them now and after every ingest and program run
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
+	SetDatasetStatusColumnsWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetDatasetStatusColumnsResponse, error)
+
+	// SetDatasetStatusColumnsWithResponse Turn the per-record status columns on or off; on writes them now and after every ingest and program run
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
+	SetDatasetStatusColumnsWithResponse(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDatasetStatusColumnsResponse, error)
 
 	// GetHealthWithResponse Check that the stage is up and the token works
 	//
@@ -8994,6 +9844,137 @@ func (r GetDatasetResponse) ContentType() string {
 	return ""
 }
 
+type ListDatasetActionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatasetActions
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatasetActionsResponse) GetJSON200() *DatasetActions {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListDatasetActionsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDatasetActionsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDatasetActionsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatasetActionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatasetActionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatasetActionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatasetActionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartDatasetActionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SuggestedAction
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartDatasetActionResponse) GetJSON200() *SuggestedAction {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartDatasetActionResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartDatasetActionResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartDatasetActionResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartDatasetActionResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r StartDatasetActionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartDatasetActionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartDatasetActionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartDatasetActionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListDatasetChecksResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -9139,6 +10120,75 @@ func (r ReviewDatasetCheckResponse) ContentType() string {
 	return ""
 }
 
+type GetDatasetCustomersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatasetCustomers
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDatasetCustomersResponse) GetJSON200() *DatasetCustomers {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetDatasetCustomersResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetDatasetCustomersResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDatasetCustomersResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetDatasetCustomersResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDatasetCustomersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDatasetCustomersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDatasetCustomersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDatasetCustomersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type MarkFindingExpectedResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -9209,6 +10259,75 @@ func (r MarkFindingExpectedResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MarkFindingExpectedResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDataHomeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataHome
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDataHomeResponse) GetJSON200() *DataHome {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetDataHomeResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetDataHomeResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDataHomeResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetDataHomeResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDataHomeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDataHomeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDataHomeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDataHomeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -9712,6 +10831,75 @@ func (r SetDataOwnerResponse) ContentType() string {
 	return ""
 }
 
+type ListDatasetProductsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatasetProducts
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatasetProductsResponse) GetJSON200() *DatasetProducts {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListDatasetProductsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDatasetProductsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDatasetProductsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r ListDatasetProductsResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatasetProductsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatasetProductsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatasetProductsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatasetProductsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDatasetProfileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -10003,6 +11191,137 @@ func (r PatchDatasetSchemaResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PatchDatasetSchemaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDatasetStatusColumnsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *StatusColumns
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDatasetStatusColumnsResponse) GetJSON200() *StatusColumns {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetDatasetStatusColumnsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetDatasetStatusColumnsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDatasetStatusColumnsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetDatasetStatusColumnsResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDatasetStatusColumnsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDatasetStatusColumnsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDatasetStatusColumnsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDatasetStatusColumnsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetDatasetStatusColumnsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *StatusColumns
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetDatasetStatusColumnsResponse) GetJSON200() *StatusColumns {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetDatasetStatusColumnsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetDatasetStatusColumnsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetDatasetStatusColumnsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r SetDatasetStatusColumnsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetDatasetStatusColumnsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetDatasetStatusColumnsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetDatasetStatusColumnsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -12053,6 +13372,45 @@ func (c *ClientWithResponses) GetDatasetWithResponse(ctx context.Context, id Dat
 	return ParseGetDatasetResponse(rsp)
 }
 
+// ListDatasetActionsWithResponse Read every suggested action for a dataset family, ranked, with why and its current state
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/actions (the `ListDatasetActions` operationId).
+func (c *ClientWithResponses) ListDatasetActionsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDatasetActionsResponse, error) {
+	rsp, err := c.ListDatasetActions(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatasetActionsResponse(rsp)
+}
+
+// StartDatasetActionWithBodyWithResponse Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/actions/{actionId}/start (the `StartDatasetAction` operationId).
+func (c *ClientWithResponses) StartDatasetActionWithBodyWithResponse(ctx context.Context, id DatasetId, actionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartDatasetActionResponse, error) {
+	rsp, err := c.StartDatasetActionWithBody(ctx, id, actionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartDatasetActionResponse(rsp)
+}
+
+// StartDatasetActionWithResponse Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/actions/{actionId}/start (the `StartDatasetAction` operationId).
+func (c *ClientWithResponses) StartDatasetActionWithResponse(ctx context.Context, id DatasetId, actionId string, body StartDatasetActionJSONRequestBody, reqEditors ...RequestEditorFn) (*StartDatasetActionResponse, error) {
+	rsp, err := c.StartDatasetAction(ctx, id, actionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartDatasetActionResponse(rsp)
+}
+
 // ListDatasetChecksWithResponse List the built-in, proposed and accepted checks of a dataset
 //
 // Returns a wrapper object for the known response body format(s).
@@ -12092,6 +13450,19 @@ func (c *ClientWithResponses) ReviewDatasetCheckWithResponse(ctx context.Context
 	return ParseReviewDatasetCheckResponse(rsp)
 }
 
+// GetDatasetCustomersWithResponse Read people counts, repeat and active buyers and value segments for a dataset family
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/customers (the `GetDatasetCustomers` operationId).
+func (c *ClientWithResponses) GetDatasetCustomersWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetCustomersResponse, error) {
+	rsp, err := c.GetDatasetCustomers(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDatasetCustomersResponse(rsp)
+}
+
 // MarkFindingExpectedWithResponse Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -12103,6 +13474,19 @@ func (c *ClientWithResponses) MarkFindingExpectedWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseMarkFindingExpectedResponse(rsp)
+}
+
+// GetDataHomeWithResponse Read what a dataset family contains, how good its data is and the top suggested actions
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/home (the `GetDataHome` operationId).
+func (c *ClientWithResponses) GetDataHomeWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDataHomeResponse, error) {
+	rsp, err := c.GetDataHome(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDataHomeResponse(rsp)
 }
 
 // GetDatasetInsightsWithResponse Read what the checks found in the latest version of a dataset, with its summary and roles
@@ -12248,6 +13632,19 @@ func (c *ClientWithResponses) SetDataOwnerWithResponse(ctx context.Context, id D
 	return ParseSetDataOwnerResponse(rsp)
 }
 
+// ListDatasetProductsWithResponse Read one page of the per-product summary that CEAP builds across the dataset family
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/products (the `ListDatasetProducts` operationId).
+func (c *ClientWithResponses) ListDatasetProductsWithResponse(ctx context.Context, id DatasetId, params *ListDatasetProductsParams, reqEditors ...RequestEditorFn) (*ListDatasetProductsResponse, error) {
+	rsp, err := c.ListDatasetProducts(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatasetProductsResponse(rsp)
+}
+
 // GetDatasetProfileWithResponse Read the column profile of the latest ready version
 //
 // Returns a wrapper object for the known response body format(s).
@@ -12311,6 +13708,45 @@ func (c *ClientWithResponses) PatchDatasetSchemaWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParsePatchDatasetSchemaResponse(rsp)
+}
+
+// GetDatasetStatusColumnsWithResponse Read the per-record status columns CEAP writes for a dataset - setting, table, counts and a sample
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/status (the `GetDatasetStatusColumns` operationId).
+func (c *ClientWithResponses) GetDatasetStatusColumnsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetStatusColumnsResponse, error) {
+	rsp, err := c.GetDatasetStatusColumns(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDatasetStatusColumnsResponse(rsp)
+}
+
+// SetDatasetStatusColumnsWithBodyWithResponse Turn the per-record status columns on or off; on writes them now and after every ingest and program run
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
+func (c *ClientWithResponses) SetDatasetStatusColumnsWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetDatasetStatusColumnsResponse, error) {
+	rsp, err := c.SetDatasetStatusColumnsWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetDatasetStatusColumnsResponse(rsp)
+}
+
+// SetDatasetStatusColumnsWithResponse Turn the per-record status columns on or off; on writes them now and after every ingest and program run
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
+func (c *ClientWithResponses) SetDatasetStatusColumnsWithResponse(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDatasetStatusColumnsResponse, error) {
+	rsp, err := c.SetDatasetStatusColumns(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetDatasetStatusColumnsResponse(rsp)
 }
 
 // GetHealthWithResponse Check that the stage is up and the token works
@@ -13523,6 +14959,107 @@ func ParseGetDatasetResponse(rsp *http.Response) (*GetDatasetResponse, error) {
 	return response, nil
 }
 
+// ParseListDatasetActionsResponse parses an HTTP response from a ListDatasetActionsWithResponse call
+func ParseListDatasetActionsResponse(rsp *http.Response) (*ListDatasetActionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatasetActionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatasetActions
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartDatasetActionResponse parses an HTTP response from a StartDatasetActionWithResponse call
+func ParseStartDatasetActionResponse(rsp *http.Response) (*StartDatasetActionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartDatasetActionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SuggestedAction
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListDatasetChecksResponse parses an HTTP response from a ListDatasetChecksWithResponse call
 func ParseListDatasetChecksResponse(rsp *http.Response) (*ListDatasetChecksResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -13638,6 +15175,60 @@ func ParseReviewDatasetCheckResponse(rsp *http.Response) (*ReviewDatasetCheckRes
 	return response, nil
 }
 
+// ParseGetDatasetCustomersResponse parses an HTTP response from a GetDatasetCustomersWithResponse call
+func ParseGetDatasetCustomersResponse(rsp *http.Response) (*GetDatasetCustomersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDatasetCustomersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatasetCustomers
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseMarkFindingExpectedResponse parses an HTTP response from a MarkFindingExpectedWithResponse call
 func ParseMarkFindingExpectedResponse(rsp *http.Response) (*MarkFindingExpectedResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -13679,6 +15270,60 @@ func ParseMarkFindingExpectedResponse(rsp *http.Response) (*MarkFindingExpectedR
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDataHomeResponse parses an HTTP response from a GetDataHomeWithResponse call
+func ParseGetDataHomeResponse(rsp *http.Response) (*GetDataHomeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDataHomeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataHome
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound
@@ -14091,6 +15736,60 @@ func ParseSetDataOwnerResponse(rsp *http.Response) (*SetDataOwnerResponse, error
 	return response, nil
 }
 
+// ParseListDatasetProductsResponse parses an HTTP response from a ListDatasetProductsWithResponse call
+func ParseListDatasetProductsResponse(rsp *http.Response) (*ListDatasetProductsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatasetProductsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatasetProducts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDatasetProfileResponse parses an HTTP response from a GetDatasetProfileWithResponse call
 func ParseGetDatasetProfileResponse(rsp *http.Response) (*GetDatasetProfileResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -14322,6 +16021,107 @@ func ParsePatchDatasetSchemaResponse(rsp *http.Response) (*PatchDatasetSchemaRes
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDatasetStatusColumnsResponse parses an HTTP response from a GetDatasetStatusColumnsWithResponse call
+func ParseGetDatasetStatusColumnsResponse(rsp *http.Response) (*GetDatasetStatusColumnsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDatasetStatusColumnsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest StatusColumns
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetDatasetStatusColumnsResponse parses an HTTP response from a SetDatasetStatusColumnsWithResponse call
+func ParseSetDatasetStatusColumnsResponse(rsp *http.Response) (*SetDatasetStatusColumnsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetDatasetStatusColumnsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest StatusColumns
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

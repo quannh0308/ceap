@@ -397,6 +397,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read what a dataset family contains, how good its data is and the top suggested actions */
+        get: operations["getDataHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read one page of the per-product summary that CEAP builds across the dataset family */
+        get: operations["listDatasetProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read people counts, repeat and active buyers and value segments for a dataset family */
+        get: operations["getDatasetCustomers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read every suggested action for a dataset family, ranked, with why and its current state */
+        get: operations["listDatasetActions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/actions/{actionId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns */
+        post: operations["startDatasetAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read the per-record status columns CEAP writes for a dataset - setting, table, counts and a sample */
+        get: operations["getDatasetStatusColumns"];
+        /** Turn the per-record status columns on or off; on writes them now and after every ingest and program run */
+        put: operations["setDatasetStatusColumns"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/insights/run": {
         parameters: {
             query?: never;
@@ -2386,6 +2502,220 @@ export interface components {
             /** @enum {string} */
             reason: "score_above_threshold" | "score_below_threshold" | "holdout" | "program_not_approved" | "hold_budget_exhausted" | "scoring_error";
         };
+        DataHome: {
+            id: string;
+            /** @example An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables. */
+            sentence: string;
+            family: components["schemas"]["DataFamily"];
+            headline: components["schemas"]["Headline"][];
+            contains: components["schemas"]["ContentRow"][];
+            /** @description At most 2 short facts from the mined questions, every number from a query */
+            notes?: string[];
+            quality: components["schemas"]["QualitySummary"];
+            actions: components["schemas"]["SuggestedAction"][];
+        };
+        /** @description The main dataset and the tables linked to it by program joins or confirmed links */
+        DataFamily: {
+            id: string;
+            /** @example Olist store */
+            name: string;
+            tables: {
+                dataset: string;
+                name: string;
+                /** Format: int64 */
+                rows: number;
+                version: number;
+                role: string;
+            }[];
+        };
+        Headline: {
+            /** @example orders */
+            label: string;
+            /** Format: double */
+            value: number;
+            unit?: string;
+            /** @example 162 with no review */
+            note?: string;
+        };
+        ContentRow: {
+            /** @example Order lines (product, price) */
+            label: string;
+            dataset: string;
+            /** Format: int64 */
+            rows: number;
+        };
+        QualitySummary: {
+            /**
+             * Format: double
+             * @description Share of filled cells over the columns that have a role, 0 to 1
+             */
+            completeness: number;
+            issues: components["schemas"]["QualityIssue"][];
+        };
+        QualityIssue: {
+            id: string;
+            /** @example No delivery date */
+            label: string;
+            dataset: string;
+            column?: string;
+            /** Format: int64 */
+            count: number;
+            /** @example orders */
+            unit: string;
+            /** Format: double */
+            share: number;
+            /** @description Who can fix it - the source system owner, the customers, or CEAP itself */
+            fixBy: string;
+            actionId?: string;
+        };
+        SuggestedAction: {
+            /** @example campaign-reviews */
+            id: string;
+            kind: string;
+            /** @description Who the action asks - customers, the source system owner, or CEAP itself */
+            by: string;
+            /** @example Daily review campaign */
+            title: string;
+            /** @example 135 people own 141 products with no review. */
+            why: string;
+            /** @description The version-pinned SQL or the profile fact behind the count */
+            evidence?: string;
+            /** Format: int64 */
+            count: number;
+            /** @example people */
+            unit: string;
+            rank: number;
+            state: string;
+            /** @description Why the action cannot run yet, for example no contact column */
+            blocked?: string;
+            cadence?: string;
+            /** @description What a campaign asks customers to contribute */
+            ask?: string;
+            /** Format: double */
+            holdout?: number;
+            programId?: string;
+            needId?: string;
+            /** @description The page the started action lives on */
+            link?: string;
+        };
+        StartAction: {
+            cadence?: string;
+            /** @description Limit a campaign to these products, from the products page */
+            products?: string[];
+        };
+        DatasetProducts: {
+            id: string;
+            state: string;
+            /** @description Why there is no product summary, for example no item column in the family */
+            reason?: string;
+            /** Format: date-time */
+            builtAt?: string;
+            versions?: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            total: number;
+            filters: {
+                filter: string;
+                /** Format: int64 */
+                count: number;
+            }[];
+            limit: number;
+            offset: number;
+            rows: components["schemas"]["ProductRow"][];
+        };
+        ProductRow: {
+            product: string;
+            category?: string;
+            /** Format: int64 */
+            units: number;
+            /** Format: int64 */
+            orders: number;
+            /** Format: int64 */
+            buyers: number;
+            /** Format: double */
+            revenue?: number;
+            /** Format: int64 */
+            reviews: number;
+            /** Format: double */
+            score?: number;
+            /**
+             * Format: int64
+             * @description Buyers with a done order of this product and no review of that order
+             */
+            noReviewBuyers: number;
+            photos?: number;
+            /** Format: double */
+            completeness: number;
+            flags: string[];
+            next?: {
+                label: string;
+                actionId: string;
+            };
+        };
+        DatasetCustomers: {
+            id: string;
+            state: string;
+            reason?: string;
+            /** Format: int64 */
+            people: number;
+            /** Format: int64 */
+            repeat: number;
+            /** Format: int64 */
+            active90?: number;
+            /** Format: int64 */
+            active180?: number;
+            /** Format: int64 */
+            maxOrders?: number;
+            /**
+             * Format: int64
+             * @description People with a contact value a campaign can use
+             */
+            contactable?: number;
+            topRegion?: {
+                label: string;
+                /** Format: double */
+                share: number;
+            };
+            segments: {
+                segment: string;
+                label: string;
+                /** Format: int64 */
+                people: number;
+                /** Format: double */
+                share: number;
+                actionId?: string;
+            }[];
+        };
+        DatasetActions: {
+            id: string;
+            actions: components["schemas"]["SuggestedAction"][];
+        };
+        StatusColumns: {
+            id: string;
+            enabled: boolean;
+            /** @description The record the columns describe, the key column of the main dataset */
+            entity: string;
+            /** @description The table CEAP writes, readable with SQL next to the source table */
+            table?: string;
+            /** Format: date-time */
+            lastWritten?: string;
+            columns: {
+                name: string;
+                description: string;
+            }[];
+            /** Format: int64 */
+            rows: number;
+            /** @description Records per next action */
+            counts: {
+                nextAction: string;
+                /** Format: int64 */
+                rows: number;
+            }[];
+            sample: {
+                [key: string]: string;
+            }[];
+        };
         Error: {
             code: string;
             message: string;
@@ -3167,6 +3497,204 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    getDataHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The family, headline numbers, contents, quality issues and the top 3 actions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataHome"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    listDatasetProducts: {
+        parameters: {
+            query?: {
+                sort?: string;
+                filter?: string;
+                /** @description Part of a product id or category */
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page of products, the count per filter and the build state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetProducts"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    getDatasetCustomers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The customer summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetCustomers"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    listDatasetActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ranked actions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetActions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startDatasetAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartAction"];
+            };
+        };
+        responses: {
+            /** @description The action with its new state and the program, request or table it started */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedAction"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getDatasetStatusColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status columns */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusColumns"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    setDatasetStatusColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The status columns with the new setting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusColumns"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     runDatasetChecks: {

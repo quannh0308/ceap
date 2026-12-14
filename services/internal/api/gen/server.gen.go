@@ -1649,6 +1649,48 @@ type ContactSource struct {
 	Key string `json:"key"`
 }
 
+// ContentRow defines model for ContentRow.
+type ContentRow struct {
+	Dataset string `json:"dataset"`
+
+	// Label Example: Order lines (product, price)
+	Label string `json:"label"`
+	Rows  int64  `json:"rows"`
+}
+
+// DataFamily The main dataset and the tables linked to it by program joins or confirmed links
+type DataFamily struct {
+	Id string `json:"id"`
+
+	// Name Example: Olist store
+	Name   string `json:"name"`
+	Tables []struct {
+		Dataset string `json:"dataset"`
+		Name    string `json:"name"`
+		Role    string `json:"role"`
+		Rows    int64  `json:"rows"`
+		Version int    `json:"version"`
+	} `json:"tables"`
+}
+
+// DataHome defines model for DataHome.
+type DataHome struct {
+	Actions  []SuggestedAction `json:"actions"`
+	Contains []ContentRow      `json:"contains"`
+
+	// Family The main dataset and the tables linked to it by program joins or confirmed links
+	Family   DataFamily `json:"family"`
+	Headline []Headline `json:"headline"`
+	Id       string     `json:"id"`
+
+	// Notes At most 2 short facts from the mined questions, every number from a query
+	Notes   *[]string      `json:"notes,omitempty"`
+	Quality QualitySummary `json:"quality"`
+
+	// Sentence Example: An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables.
+	Sentence string `json:"sentence"`
+}
+
 // DataNeed defines model for DataNeed.
 type DataNeed struct {
 	Effect NeedEffect `json:"effect"`
@@ -1806,6 +1848,12 @@ type Dataset struct {
 	Version  int           `json:"version"`
 }
 
+// DatasetActions defines model for DatasetActions.
+type DatasetActions struct {
+	Actions []SuggestedAction `json:"actions"`
+	Id      string            `json:"id"`
+}
+
 // DatasetCheck defines model for DatasetCheck.
 type DatasetCheck struct {
 	CheckId string `json:"checkId"`
@@ -1845,6 +1893,32 @@ type DatasetChecks struct {
 	Proposed []DatasetCheck `json:"proposed"`
 }
 
+// DatasetCustomers defines model for DatasetCustomers.
+type DatasetCustomers struct {
+	Active180 *int64 `json:"active180,omitempty"`
+	Active90  *int64 `json:"active90,omitempty"`
+
+	// Contactable People with a contact value a campaign can use
+	Contactable *int64  `json:"contactable,omitempty"`
+	Id          string  `json:"id"`
+	MaxOrders   *int64  `json:"maxOrders,omitempty"`
+	People      int64   `json:"people"`
+	Reason      *string `json:"reason,omitempty"`
+	Repeat      int64   `json:"repeat"`
+	Segments    []struct {
+		ActionId *string `json:"actionId,omitempty"`
+		Label    string  `json:"label"`
+		People   int64   `json:"people"`
+		Segment  string  `json:"segment"`
+		Share    float64 `json:"share"`
+	} `json:"segments"`
+	State     string `json:"state"`
+	TopRegion *struct {
+		Label string  `json:"label"`
+		Share float64 `json:"share"`
+	} `json:"topRegion,omitempty"`
+}
+
 // DatasetFormat defines model for DatasetFormat.
 type DatasetFormat string
 
@@ -1872,6 +1946,25 @@ type DatasetInsights struct {
 // DatasetList defines model for DatasetList.
 type DatasetList struct {
 	Items []DatasetSummary `json:"items"`
+}
+
+// DatasetProducts defines model for DatasetProducts.
+type DatasetProducts struct {
+	BuiltAt *time.Time `json:"builtAt,omitempty"`
+	Filters []struct {
+		Count  int64  `json:"count"`
+		Filter string `json:"filter"`
+	} `json:"filters"`
+	Id     string `json:"id"`
+	Limit  int    `json:"limit"`
+	Offset int    `json:"offset"`
+
+	// Reason Why there is no product summary, for example no item column in the family
+	Reason   *string         `json:"reason,omitempty"`
+	Rows     []ProductRow    `json:"rows"`
+	State    string          `json:"state"`
+	Total    int64           `json:"total"`
+	Versions *map[string]int `json:"versions,omitempty"`
 }
 
 // DatasetProfile defines model for DatasetProfile.
@@ -2152,6 +2245,17 @@ type GroupLink struct {
 // GroupLinkSource defines model for GroupLink.Source.
 type GroupLinkSource string
 
+// Headline defines model for Headline.
+type Headline struct {
+	// Label Example: orders
+	Label string `json:"label"`
+
+	// Note Example: 162 with no review
+	Note  *string `json:"note,omitempty"`
+	Unit  *string `json:"unit,omitempty"`
+	Value float64 `json:"value"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Stage   string       `json:"stage"`
@@ -2417,6 +2521,28 @@ type PreviewRequest struct {
 	Version *int `json:"version,omitempty"`
 }
 
+// ProductRow defines model for ProductRow.
+type ProductRow struct {
+	Buyers       int64    `json:"buyers"`
+	Category     *string  `json:"category,omitempty"`
+	Completeness float64  `json:"completeness"`
+	Flags        []string `json:"flags"`
+	Next         *struct {
+		ActionId string `json:"actionId"`
+		Label    string `json:"label"`
+	} `json:"next,omitempty"`
+
+	// NoReviewBuyers Buyers with a done order of this product and no review of that order
+	NoReviewBuyers int64    `json:"noReviewBuyers"`
+	Orders         int64    `json:"orders"`
+	Photos         *int     `json:"photos,omitempty"`
+	Product        string   `json:"product"`
+	Revenue        *float64 `json:"revenue,omitempty"`
+	Reviews        int64    `json:"reviews"`
+	Score          *float64 `json:"score,omitempty"`
+	Units          int64    `json:"units"`
+}
+
 // ProgramCreated defines model for ProgramCreated.
 type ProgramCreated struct {
 	Hash     string         `json:"hash"`
@@ -2531,6 +2657,32 @@ type ProposalDecisionDecision string
 type ProposalList struct {
 	Items  []Proposal `json:"items"`
 	Paused bool       `json:"paused"`
+}
+
+// QualityIssue defines model for QualityIssue.
+type QualityIssue struct {
+	ActionId *string `json:"actionId,omitempty"`
+	Column   *string `json:"column,omitempty"`
+	Count    int64   `json:"count"`
+	Dataset  string  `json:"dataset"`
+
+	// FixBy Who can fix it - the source system owner, the customers, or CEAP itself
+	FixBy string `json:"fixBy"`
+	Id    string `json:"id"`
+
+	// Label Example: No delivery date
+	Label string  `json:"label"`
+	Share float64 `json:"share"`
+
+	// Unit Example: orders
+	Unit string `json:"unit"`
+}
+
+// QualitySummary defines model for QualitySummary.
+type QualitySummary struct {
+	// Completeness Share of filled cells over the columns that have a role, 0 to 1
+	Completeness float64        `json:"completeness"`
+	Issues       []QualityIssue `json:"issues"`
 }
 
 // Readout defines model for Readout.
@@ -2882,6 +3034,77 @@ type Scorecard struct {
 	Value         float64   `json:"value"`
 }
 
+// StartAction defines model for StartAction.
+type StartAction struct {
+	Cadence *string `json:"cadence,omitempty"`
+
+	// Products Limit a campaign to these products, from the products page
+	Products *[]string `json:"products,omitempty"`
+}
+
+// StatusColumns defines model for StatusColumns.
+type StatusColumns struct {
+	Columns []struct {
+		Description string `json:"description"`
+		Name        string `json:"name"`
+	} `json:"columns"`
+
+	// Counts Records per next action
+	Counts []struct {
+		NextAction string `json:"nextAction"`
+		Rows       int64  `json:"rows"`
+	} `json:"counts"`
+	Enabled bool `json:"enabled"`
+
+	// Entity The record the columns describe, the key column of the main dataset
+	Entity      string              `json:"entity"`
+	Id          string              `json:"id"`
+	LastWritten *time.Time          `json:"lastWritten,omitempty"`
+	Rows        int64               `json:"rows"`
+	Sample      []map[string]string `json:"sample"`
+
+	// Table The table CEAP writes, readable with SQL next to the source table
+	Table *string `json:"table,omitempty"`
+}
+
+// SuggestedAction defines model for SuggestedAction.
+type SuggestedAction struct {
+	// Ask What a campaign asks customers to contribute
+	Ask *string `json:"ask,omitempty"`
+
+	// Blocked Why the action cannot run yet, for example no contact column
+	Blocked *string `json:"blocked,omitempty"`
+
+	// By Who the action asks - customers, the source system owner, or CEAP itself
+	By      string  `json:"by"`
+	Cadence *string `json:"cadence,omitempty"`
+	Count   int64   `json:"count"`
+
+	// Evidence The version-pinned SQL or the profile fact behind the count
+	Evidence *string  `json:"evidence,omitempty"`
+	Holdout  *float64 `json:"holdout,omitempty"`
+
+	// Id Example: campaign-reviews
+	Id   string `json:"id"`
+	Kind string `json:"kind"`
+
+	// Link The page the started action lives on
+	Link      *string `json:"link,omitempty"`
+	NeedId    *string `json:"needId,omitempty"`
+	ProgramId *string `json:"programId,omitempty"`
+	Rank      int     `json:"rank"`
+	State     string  `json:"state"`
+
+	// Title Example: Daily review campaign
+	Title string `json:"title"`
+
+	// Unit Example: people
+	Unit string `json:"unit"`
+
+	// Why Example: 135 people own 141 products with no review.
+	Why string `json:"why"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -3020,6 +3243,22 @@ type ConfirmDatasetLinkJSONBody struct {
 	Dataset string `json:"dataset"`
 }
 
+// ListDatasetProductsParams defines parameters for ListDatasetProducts.
+type ListDatasetProductsParams struct {
+	Sort   *string `form:"sort,omitempty" json:"sort,omitempty"`
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+
+	// Q Part of a product id or category
+	Q      *string `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// SetDatasetStatusColumnsJSONBody defines body for SetDatasetStatusColumns for application/json ContentType.
+type SetDatasetStatusColumnsJSONBody struct {
+	Enabled bool `json:"enabled"`
+}
+
 // GetProgramParams defines parameters for GetProgram.
 type GetProgramParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
@@ -3065,6 +3304,9 @@ type EnableConnectorJSONRequestBody = ConnectorEnable
 // PostDatasetsJSONRequestBody defines body for PostDatasets for application/json ContentType.
 type PostDatasetsJSONRequestBody = DatasetRegistration
 
+// StartDatasetActionJSONRequestBody defines body for StartDatasetAction for application/json ContentType.
+type StartDatasetActionJSONRequestBody = StartAction
+
 // ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
 type ReviewDatasetCheckJSONRequestBody = CheckReview
 
@@ -3082,6 +3324,9 @@ type SetDataOwnerJSONRequestBody = DataOwnerInput
 
 // PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
 type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
+
+// SetDatasetStatusColumnsJSONRequestBody defines body for SetDatasetStatusColumns for application/json ContentType.
+type SetDatasetStatusColumnsJSONRequestBody SetDatasetStatusColumnsJSONBody
 
 // PostProgramsJSONRequestBody defines body for PostPrograms for application/json ContentType.
 type PostProgramsJSONRequestBody = ProgramSubmission
@@ -3169,15 +3414,27 @@ type ServerInterface interface {
 	// GetDataset Read the latest version of a dataset, with its column profiles when include is profile
 	// (GET /datasets/{id})
 	GetDataset(w http.ResponseWriter, r *http.Request, id DatasetId, params GetDatasetParams)
+	// ListDatasetActions Read every suggested action for a dataset family, ranked, with why and its current state
+	// (GET /datasets/{id}/actions)
+	ListDatasetActions(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// StartDatasetAction Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
+	// (POST /datasets/{id}/actions/{actionId}/start)
+	StartDatasetAction(w http.ResponseWriter, r *http.Request, id DatasetId, actionId string)
 	// ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
 	// (GET /datasets/{id}/checks)
 	ListDatasetChecks(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// ReviewDatasetCheck Accept, edit or reject a proposed check (approvers group only)
 	// (PUT /datasets/{id}/checks/{checkId})
 	ReviewDatasetCheck(w http.ResponseWriter, r *http.Request, id DatasetId, checkId string)
+	// GetDatasetCustomers Read people counts, repeat and active buyers and value segments for a dataset family
+	// (GET /datasets/{id}/customers)
+	GetDatasetCustomers(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 	// (POST /datasets/{id}/findings/{checkId}/expected)
 	MarkFindingExpected(w http.ResponseWriter, r *http.Request, id DatasetId, checkId string)
+	// GetDataHome Read what a dataset family contains, how good its data is and the top suggested actions
+	// (GET /datasets/{id}/home)
+	GetDataHome(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetDatasetInsights Read what the checks found in the latest version of a dataset, with its summary and roles
 	// (GET /datasets/{id}/insights)
 	GetDatasetInsights(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -3199,6 +3456,9 @@ type ServerInterface interface {
 	// SetDataOwner Name how the dataset's owner receives data requests, by copy, a signed webhook or a hand-off file (approvers group only)
 	// (PUT /datasets/{id}/owner)
 	SetDataOwner(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// ListDatasetProducts Read one page of the per-product summary that CEAP builds across the dataset family
+	// (GET /datasets/{id}/products)
+	ListDatasetProducts(w http.ResponseWriter, r *http.Request, id DatasetId, params ListDatasetProductsParams)
 	// GetDatasetProfile Read the column profile of the latest ready version
 	// (GET /datasets/{id}/profile)
 	GetDatasetProfile(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -3211,6 +3471,12 @@ type ServerInterface interface {
 	// PatchDatasetSchema Confirm or correct the schema of the latest ready version
 	// (PATCH /datasets/{id}/schema)
 	PatchDatasetSchema(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetDatasetStatusColumns Read the per-record status columns CEAP writes for a dataset - setting, table, counts and a sample
+	// (GET /datasets/{id}/status)
+	GetDatasetStatusColumns(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// SetDatasetStatusColumns Turn the per-record status columns on or off; on writes them now and after every ingest and program run
+	// (PUT /datasets/{id}/status)
+	SetDatasetStatusColumns(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -3703,6 +3969,67 @@ func (siw *ServerInterfaceWrapper) GetDataset(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ListDatasetActions operation middleware
+func (siw *ServerInterfaceWrapper) ListDatasetActions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDatasetActions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartDatasetAction operation middleware
+func (siw *ServerInterfaceWrapper) StartDatasetAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "actionId" -------------
+	var actionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "actionId", r.PathValue("actionId"), &actionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartDatasetAction(w, r, id, actionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListDatasetChecks operation middleware
 func (siw *ServerInterfaceWrapper) ListDatasetChecks(w http.ResponseWriter, r *http.Request) {
 
@@ -3764,6 +4091,32 @@ func (siw *ServerInterfaceWrapper) ReviewDatasetCheck(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetDatasetCustomers operation middleware
+func (siw *ServerInterfaceWrapper) GetDatasetCustomers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDatasetCustomers(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MarkFindingExpected operation middleware
 func (siw *ServerInterfaceWrapper) MarkFindingExpected(w http.ResponseWriter, r *http.Request) {
 
@@ -3790,6 +4143,32 @@ func (siw *ServerInterfaceWrapper) MarkFindingExpected(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MarkFindingExpected(w, r, id, checkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDataHome operation middleware
+func (siw *ServerInterfaceWrapper) GetDataHome(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDataHome(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3999,6 +4378,100 @@ func (siw *ServerInterfaceWrapper) SetDataOwner(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListDatasetProducts operation middleware
+func (siw *ServerInterfaceWrapper) ListDatasetProducts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDatasetProductsParams
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "filter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter", r.URL.Query(), &params.Filter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDatasetProducts(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDatasetProfile operation middleware
 func (siw *ServerInterfaceWrapper) GetDatasetProfile(w http.ResponseWriter, r *http.Request) {
 
@@ -4103,6 +4576,58 @@ func (siw *ServerInterfaceWrapper) PatchDatasetSchema(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PatchDatasetSchema(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDatasetStatusColumns operation middleware
+func (siw *ServerInterfaceWrapper) GetDatasetStatusColumns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDatasetStatusColumns(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDatasetStatusColumns operation middleware
+func (siw *ServerInterfaceWrapper) SetDatasetStatusColumns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDatasetStatusColumns(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5075,6 +5600,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/questions", wrapper.ListDatasetQuestions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/links", wrapper.ConfirmDatasetLink)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/questions/{n}/drill", wrapper.AcceptQuestionDrill)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/home", wrapper.GetDataHome)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/products", wrapper.ListDatasetProducts)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/customers", wrapper.GetDatasetCustomers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/actions", wrapper.ListDatasetActions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/actions/{actionId}/start", wrapper.StartDatasetAction)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/status", wrapper.GetDatasetStatusColumns)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/status", wrapper.SetDatasetStatusColumns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/insights/run", wrapper.RunDatasetChecks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/checks", wrapper.ListDatasetChecks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/needs", wrapper.ListDataNeeds)
@@ -6034,6 +6566,150 @@ func (response GetDataset404JSONResponse) VisitGetDatasetResponse(w http.Respons
 	return err
 }
 
+type ListDatasetActionsRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type ListDatasetActionsResponseObject interface {
+	VisitListDatasetActionsResponse(w http.ResponseWriter) error
+}
+
+type ListDatasetActions200JSONResponse DatasetActions
+
+func (response ListDatasetActions200JSONResponse) VisitListDatasetActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetActions400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListDatasetActions400JSONResponse) VisitListDatasetActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetActions401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListDatasetActions401JSONResponse) VisitListDatasetActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetActions404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListDatasetActions404JSONResponse) VisitListDatasetActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDatasetActionRequestObject struct {
+	Id       DatasetId `json:"id"`
+	ActionId string    `json:"actionId"`
+	Body     *StartDatasetActionJSONRequestBody
+}
+
+type StartDatasetActionResponseObject interface {
+	VisitStartDatasetActionResponse(w http.ResponseWriter) error
+}
+
+type StartDatasetAction200JSONResponse SuggestedAction
+
+func (response StartDatasetAction200JSONResponse) VisitStartDatasetActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDatasetAction400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartDatasetAction400JSONResponse) VisitStartDatasetActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDatasetAction401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartDatasetAction401JSONResponse) VisitStartDatasetActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDatasetAction404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartDatasetAction404JSONResponse) VisitStartDatasetActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDatasetAction409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartDatasetAction409JSONResponse) VisitStartDatasetActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListDatasetChecksRequestObject struct {
 	Id DatasetId `json:"id"`
 }
@@ -6206,6 +6882,84 @@ func (response ReviewDatasetCheck502JSONResponse) VisitReviewDatasetCheckRespons
 	return err
 }
 
+type GetDatasetCustomersRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetDatasetCustomersResponseObject interface {
+	VisitGetDatasetCustomersResponse(w http.ResponseWriter) error
+}
+
+type GetDatasetCustomers200JSONResponse DatasetCustomers
+
+func (response GetDatasetCustomers200JSONResponse) VisitGetDatasetCustomersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetCustomers400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetDatasetCustomers400JSONResponse) VisitGetDatasetCustomersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetCustomers401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetDatasetCustomers401JSONResponse) VisitGetDatasetCustomersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetCustomers404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetDatasetCustomers404JSONResponse) VisitGetDatasetCustomersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetCustomers502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response GetDatasetCustomers502JSONResponse) VisitGetDatasetCustomersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type MarkFindingExpectedRequestObject struct {
 	Id      DatasetId `json:"id"`
 	CheckId string    `json:"checkId"`
@@ -6288,6 +7042,84 @@ func (response MarkFindingExpected404JSONResponse) VisitMarkFindingExpectedRespo
 type MarkFindingExpected502JSONResponse struct{ BadGatewayJSONResponse }
 
 func (response MarkFindingExpected502JSONResponse) VisitMarkFindingExpectedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataHomeRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetDataHomeResponseObject interface {
+	VisitGetDataHomeResponse(w http.ResponseWriter) error
+}
+
+type GetDataHome200JSONResponse DataHome
+
+func (response GetDataHome200JSONResponse) VisitGetDataHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataHome400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetDataHome400JSONResponse) VisitGetDataHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataHome401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetDataHome401JSONResponse) VisitGetDataHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataHome404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetDataHome404JSONResponse) VisitGetDataHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataHome502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response GetDataHome502JSONResponse) VisitGetDataHomeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
@@ -6879,6 +7711,85 @@ func (response SetDataOwner404JSONResponse) VisitSetDataOwnerResponse(w http.Res
 	return err
 }
 
+type ListDatasetProductsRequestObject struct {
+	Id     DatasetId `json:"id"`
+	Params ListDatasetProductsParams
+}
+
+type ListDatasetProductsResponseObject interface {
+	VisitListDatasetProductsResponse(w http.ResponseWriter) error
+}
+
+type ListDatasetProducts200JSONResponse DatasetProducts
+
+func (response ListDatasetProducts200JSONResponse) VisitListDatasetProductsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetProducts400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListDatasetProducts400JSONResponse) VisitListDatasetProductsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetProducts401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListDatasetProducts401JSONResponse) VisitListDatasetProductsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetProducts404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListDatasetProducts404JSONResponse) VisitListDatasetProductsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasetProducts502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response ListDatasetProducts502JSONResponse) VisitListDatasetProductsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDatasetProfileRequestObject struct {
 	Id DatasetId `json:"id"`
 }
@@ -7231,6 +8142,149 @@ func (response PatchDatasetSchema502JSONResponse) VisitPatchDatasetSchemaRespons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetStatusColumnsRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetDatasetStatusColumnsResponseObject interface {
+	VisitGetDatasetStatusColumnsResponse(w http.ResponseWriter) error
+}
+
+type GetDatasetStatusColumns200JSONResponse StatusColumns
+
+func (response GetDatasetStatusColumns200JSONResponse) VisitGetDatasetStatusColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetStatusColumns400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetDatasetStatusColumns400JSONResponse) VisitGetDatasetStatusColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetStatusColumns401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetDatasetStatusColumns401JSONResponse) VisitGetDatasetStatusColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetStatusColumns404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetDatasetStatusColumns404JSONResponse) VisitGetDatasetStatusColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatasetStatusColumns502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response GetDatasetStatusColumns502JSONResponse) VisitGetDatasetStatusColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetDatasetStatusColumnsRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *SetDatasetStatusColumnsJSONRequestBody
+}
+
+type SetDatasetStatusColumnsResponseObject interface {
+	VisitSetDatasetStatusColumnsResponse(w http.ResponseWriter) error
+}
+
+type SetDatasetStatusColumns200JSONResponse StatusColumns
+
+func (response SetDatasetStatusColumns200JSONResponse) VisitSetDatasetStatusColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetDatasetStatusColumns400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetDatasetStatusColumns400JSONResponse) VisitSetDatasetStatusColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetDatasetStatusColumns401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetDatasetStatusColumns401JSONResponse) VisitSetDatasetStatusColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetDatasetStatusColumns404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SetDatasetStatusColumns404JSONResponse) VisitSetDatasetStatusColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -9149,15 +10203,27 @@ type StrictServerInterface interface {
 	// GetDataset Read the latest version of a dataset, with its column profiles when include is profile
 	// (GET /datasets/{id})
 	GetDataset(ctx context.Context, request GetDatasetRequestObject) (GetDatasetResponseObject, error)
+	// ListDatasetActions Read every suggested action for a dataset family, ranked, with why and its current state
+	// (GET /datasets/{id}/actions)
+	ListDatasetActions(ctx context.Context, request ListDatasetActionsRequestObject) (ListDatasetActionsResponseObject, error)
+	// StartDatasetAction Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
+	// (POST /datasets/{id}/actions/{actionId}/start)
+	StartDatasetAction(ctx context.Context, request StartDatasetActionRequestObject) (StartDatasetActionResponseObject, error)
 	// ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
 	// (GET /datasets/{id}/checks)
 	ListDatasetChecks(ctx context.Context, request ListDatasetChecksRequestObject) (ListDatasetChecksResponseObject, error)
 	// ReviewDatasetCheck Accept, edit or reject a proposed check (approvers group only)
 	// (PUT /datasets/{id}/checks/{checkId})
 	ReviewDatasetCheck(ctx context.Context, request ReviewDatasetCheckRequestObject) (ReviewDatasetCheckResponseObject, error)
+	// GetDatasetCustomers Read people counts, repeat and active buyers and value segments for a dataset family
+	// (GET /datasets/{id}/customers)
+	GetDatasetCustomers(ctx context.Context, request GetDatasetCustomersRequestObject) (GetDatasetCustomersResponseObject, error)
 	// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 	// (POST /datasets/{id}/findings/{checkId}/expected)
 	MarkFindingExpected(ctx context.Context, request MarkFindingExpectedRequestObject) (MarkFindingExpectedResponseObject, error)
+	// GetDataHome Read what a dataset family contains, how good its data is and the top suggested actions
+	// (GET /datasets/{id}/home)
+	GetDataHome(ctx context.Context, request GetDataHomeRequestObject) (GetDataHomeResponseObject, error)
 	// GetDatasetInsights Read what the checks found in the latest version of a dataset, with its summary and roles
 	// (GET /datasets/{id}/insights)
 	GetDatasetInsights(ctx context.Context, request GetDatasetInsightsRequestObject) (GetDatasetInsightsResponseObject, error)
@@ -9179,6 +10245,9 @@ type StrictServerInterface interface {
 	// SetDataOwner Name how the dataset's owner receives data requests, by copy, a signed webhook or a hand-off file (approvers group only)
 	// (PUT /datasets/{id}/owner)
 	SetDataOwner(ctx context.Context, request SetDataOwnerRequestObject) (SetDataOwnerResponseObject, error)
+	// ListDatasetProducts Read one page of the per-product summary that CEAP builds across the dataset family
+	// (GET /datasets/{id}/products)
+	ListDatasetProducts(ctx context.Context, request ListDatasetProductsRequestObject) (ListDatasetProductsResponseObject, error)
 	// GetDatasetProfile Read the column profile of the latest ready version
 	// (GET /datasets/{id}/profile)
 	GetDatasetProfile(ctx context.Context, request GetDatasetProfileRequestObject) (GetDatasetProfileResponseObject, error)
@@ -9191,6 +10260,12 @@ type StrictServerInterface interface {
 	// PatchDatasetSchema Confirm or correct the schema of the latest ready version
 	// (PATCH /datasets/{id}/schema)
 	PatchDatasetSchema(ctx context.Context, request PatchDatasetSchemaRequestObject) (PatchDatasetSchemaResponseObject, error)
+	// GetDatasetStatusColumns Read the per-record status columns CEAP writes for a dataset - setting, table, counts and a sample
+	// (GET /datasets/{id}/status)
+	GetDatasetStatusColumns(ctx context.Context, request GetDatasetStatusColumnsRequestObject) (GetDatasetStatusColumnsResponseObject, error)
+	// SetDatasetStatusColumns Turn the per-record status columns on or off; on writes them now and after every ingest and program run
+	// (PUT /datasets/{id}/status)
+	SetDatasetStatusColumns(ctx context.Context, request SetDatasetStatusColumnsRequestObject) (SetDatasetStatusColumnsResponseObject, error)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -9758,6 +10833,66 @@ func (sh *strictHandler) GetDataset(w http.ResponseWriter, r *http.Request, id D
 	}
 }
 
+// ListDatasetActions operation middleware
+func (sh *strictHandler) ListDatasetActions(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request ListDatasetActionsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDatasetActions(ctx, request.(ListDatasetActionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDatasetActions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDatasetActionsResponseObject); ok {
+		if err := validResponse.VisitListDatasetActionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartDatasetAction operation middleware
+func (sh *strictHandler) StartDatasetAction(w http.ResponseWriter, r *http.Request, id DatasetId, actionId string) {
+	var request StartDatasetActionRequestObject
+
+	request.Id = id
+	request.ActionId = actionId
+
+	var body StartDatasetActionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartDatasetAction(ctx, request.(StartDatasetActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartDatasetAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartDatasetActionResponseObject); ok {
+		if err := validResponse.VisitStartDatasetActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListDatasetChecks operation middleware
 func (sh *strictHandler) ListDatasetChecks(w http.ResponseWriter, r *http.Request, id DatasetId) {
 	var request ListDatasetChecksRequestObject
@@ -9818,6 +10953,32 @@ func (sh *strictHandler) ReviewDatasetCheck(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetDatasetCustomers operation middleware
+func (sh *strictHandler) GetDatasetCustomers(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetDatasetCustomersRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDatasetCustomers(ctx, request.(GetDatasetCustomersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDatasetCustomers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDatasetCustomersResponseObject); ok {
+		if err := validResponse.VisitGetDatasetCustomersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // MarkFindingExpected operation middleware
 func (sh *strictHandler) MarkFindingExpected(w http.ResponseWriter, r *http.Request, id DatasetId, checkId string) {
 	var request MarkFindingExpectedRequestObject
@@ -9838,6 +10999,32 @@ func (sh *strictHandler) MarkFindingExpected(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MarkFindingExpectedResponseObject); ok {
 		if err := validResponse.VisitMarkFindingExpectedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDataHome operation middleware
+func (sh *strictHandler) GetDataHome(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetDataHomeRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDataHome(ctx, request.(GetDataHomeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDataHome")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDataHomeResponseObject); ok {
+		if err := validResponse.VisitGetDataHomeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -10057,6 +11244,33 @@ func (sh *strictHandler) SetDataOwner(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
+// ListDatasetProducts operation middleware
+func (sh *strictHandler) ListDatasetProducts(w http.ResponseWriter, r *http.Request, id DatasetId, params ListDatasetProductsParams) {
+	var request ListDatasetProductsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDatasetProducts(ctx, request.(ListDatasetProductsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDatasetProducts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDatasetProductsResponseObject); ok {
+		if err := validResponse.VisitListDatasetProductsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDatasetProfile operation middleware
 func (sh *strictHandler) GetDatasetProfile(w http.ResponseWriter, r *http.Request, id DatasetId) {
 	var request GetDatasetProfileRequestObject
@@ -10162,6 +11376,65 @@ func (sh *strictHandler) PatchDatasetSchema(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PatchDatasetSchemaResponseObject); ok {
 		if err := validResponse.VisitPatchDatasetSchemaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDatasetStatusColumns operation middleware
+func (sh *strictHandler) GetDatasetStatusColumns(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetDatasetStatusColumnsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDatasetStatusColumns(ctx, request.(GetDatasetStatusColumnsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDatasetStatusColumns")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDatasetStatusColumnsResponseObject); ok {
+		if err := validResponse.VisitGetDatasetStatusColumnsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetDatasetStatusColumns operation middleware
+func (sh *strictHandler) SetDatasetStatusColumns(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request SetDatasetStatusColumnsRequestObject
+
+	request.Id = id
+
+	var body SetDatasetStatusColumnsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetDatasetStatusColumns(ctx, request.(SetDatasetStatusColumnsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetDatasetStatusColumns")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetDatasetStatusColumnsResponseObject); ok {
+		if err := validResponse.VisitSetDatasetStatusColumnsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CEAP data home: three layout options</title>
+<style>
+  :root {
+    --primary: #b1c5ff; --on-primary: #002c71; --primary-c: #15449e; --on-primary-c: #dae2ff;
+    --surface: #121318; --on-surface: #e3e2e9; --on-variant: #c5c6d0;
+    --c-low: #1a1b21; --c: #1e1f25; --c-high: #292a2f; --outline: #8f9099; --outline-v: #44464f;
+    --ok: #9bd7a5; --ok-c: #00522a; --warn: #f5c45c; --warn-c: #5c4200; --bad: #ffb4ab; --bad-c: #93000a;
+    --radius: 16px; --font: "Roboto", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --primary: #2e5bba; --on-primary: #fff; --primary-c: #dae2ff; --on-primary-c: #001946;
+      --surface: #faf8ff; --on-surface: #1a1b21; --on-variant: #44464f;
+      --c-low: #f4f3fa; --c: #eeedf4; --c-high: #e8e7ef; --outline: #757780; --outline-v: #c5c6d0;
+      --ok: #1e6b38; --ok-c: #b6f2c0; --warn: #7a5900; --warn-c: #ffdf9e; --bad: #ba1a1a; --bad-c: #ffdad6;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 var(--font); background: var(--surface); color: var(--on-surface); }
+  header.picker { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; align-items: center;
+    padding: 12px 20px; background: var(--c-low); border-bottom: 1px solid var(--outline-v); flex-wrap: wrap; }
+  header.picker b { margin-right: 12px; }
+  .pick { border: 1px solid var(--outline); background: transparent; color: var(--on-surface);
+    border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
+  .pick[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .option { display: none; }
+  .option.on { display: block; }
+  .note { margin: 16px 20px 0; padding: 10px 14px; border-radius: 12px; background: var(--c-high);
+    color: var(--on-variant); max-width: 1100px; }
+  .app { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 110px); }
+  nav.rail { padding: 16px 10px; border-right: 1px solid var(--outline-v); background: var(--c-low); }
+  nav.rail .group { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--on-variant);
+    margin: 14px 10px 6px; }
+  nav.rail a { display: flex; justify-content: space-between; padding: 8px 12px; border-radius: 999px;
+    color: var(--on-surface); text-decoration: none; }
+  nav.rail a.on { background: var(--primary-c); color: var(--on-primary-c); font-weight: 600; }
+  nav.rail a .n { font-size: 12px; color: var(--on-variant); }
+  nav.rail a.sub { padding-left: 26px; font-size: 14px; }
+  main { padding: 20px 24px 40px; max-width: 1180px; }
+  h1 { font-size: 26px; font-weight: 500; margin: 0 0 4px; }
+  .sub { color: var(--on-variant); margin: 0 0 18px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .card { background: var(--c); border: 1px solid var(--outline-v); border-radius: var(--radius); padding: 16px; }
+  .card h2 { font-size: 16px; font-weight: 600; margin: 0 0 10px; display: flex; justify-content: space-between; }
+  .kpi .v { font-size: 26px; font-weight: 500; }
+  .kpi .l { color: var(--on-variant); font-size: 13px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid var(--outline-v); }
+  .row:first-of-type { border-top: 0; }
+  .muted { color: var(--on-variant); font-size: 13px; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .ok { background: var(--ok-c); color: var(--ok); }
+  .warn { background: var(--warn-c); color: var(--warn); }
+  .bad { background: var(--bad-c); color: var(--bad); }
+  .btn { display: inline-flex; gap: 6px; align-items: center; border-radius: 999px; padding: 7px 14px;
+    font: 600 13px var(--font); border: 1px solid var(--outline); background: transparent; color: var(--primary); cursor: pointer; }
+  .btn.fill { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .bar { height: 8px; border-radius: 4px; background: var(--c-high); overflow: hidden; margin-top: 4px; }
+  .bar i { display: block; height: 100%; background: var(--primary); }
+  .action { padding: 12px 0; border-top: 1px solid var(--outline-v); }
+  .action:first-of-type { border-top: 0; padding-top: 0; }
+  .action .t { font-weight: 600; }
+  .who { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--on-variant); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--outline-v); }
+  th { color: var(--on-variant); font-weight: 500; font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .layout-b { display: grid; grid-template-columns: 1fr 340px; gap: 16px; }
+  .strip { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .strip .chip { padding: 8px 12px; border-radius: 12px; background: var(--c); border: 1px solid var(--outline-v); }
+  .inbox .card { margin-bottom: 12px; display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; }
+  .rank { font-size: 12px; color: var(--on-variant); }
+  .drawer { position: sticky; top: 70px; }
+  .filters { display: flex; gap: 8px; margin: 0 0 12px; flex-wrap: wrap; }
+  .filters .f { border: 1px solid var(--outline); border-radius: 8px; padding: 5px 10px; font-size: 13px; }
+  .filters .f.on { background: var(--primary-c); color: var(--on-primary-c); border-color: transparent; }
+  .sel { background: var(--c-high); }
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; } nav.rail { display: none; }
+    .grid3, .grid4, .layout-b { grid-template-columns: 1fr; }
+    main, .app > *, .grid3 > *, .grid4 > *, .layout-b > * { min-width: 0; }
+    .tablewrap, table { display: block; overflow-x: auto; }
+    header, .tabs { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<header class="picker" aria-label="Choose a layout option">
+  <b>CEAP data home: pick one</b>
+  <button class="pick" aria-pressed="true" data-o="a">A. Three questions</button>
+  <button class="pick" aria-pressed="false" data-o="b">B. Action inbox</button>
+  <button class="pick" aria-pressed="false" data-o="c">C. Product workbench</button>
+</header>
+<p class="note">Mockup only. The numbers are the real Olist numbers measured on dev. Every option uses the same nested menu: one group per dataset family, with Summary, Products, Customers, Quality and Actions inside, and the old Columns and Checks moved under "Details".</p>
+
+<!-- Shared nested menu -->
+<template id="rail">
+  <nav class="rail" aria-label="Data">
+    <div class="group">Olist store (5 tables)</div>
+    <a href="#" data-k="summary">Summary</a>
+    <a href="#" data-k="products">Products <span class="n">32,951</span></a>
+    <a href="#" data-k="customers">Customers <span class="n">96,096</span></a>
+    <a href="#" data-k="quality">Quality <span class="n">3 issues</span></a>
+    <a href="#" data-k="actions">Actions <span class="n">2 running</span></a>
+    <div class="group">Details</div>
+    <a href="#" class="sub">Tables and links</a>
+    <a href="#" class="sub">Columns and checks</a>
+    <a href="#" class="sub">Columns CEAP adds</a>
+    <div class="group">Other data</div>
+    <a href="#">Online retail</a>
+    <a href="#">PaySim payments</a>
+  </nav>
+</template>
+
+<!-- Option A -->
+<section class="option on" id="opt-a">
+  <div class="app"><div data-rail="summary"></div>
+  <main>
+    <h1>Olist store</h1>
+    <p class="sub">An online marketplace: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables.</p>
+    <div class="grid4">
+      <div class="card kpi"><div class="v">99,441</div><div class="l">orders</div></div>
+      <div class="card kpi"><div class="v">32,951</div><div class="l">products, 162 with no review</div></div>
+      <div class="card kpi"><div class="v">96,096</div><div class="l">customers, 2,997 came back</div></div>
+      <div class="card kpi"><div class="v">97%</div><div class="l">of records complete</div></div>
+    </div>
+    <div class="grid3">
+      <div class="card">
+        <h2>What it contains</h2>
+        <div class="row"><span>Orders and their status</span><span class="muted">99,441</span></div>
+        <div class="row"><span>Order lines (product, price)</span><span class="muted">112,650</span></div>
+        <div class="row"><span>Products and categories</span><span class="muted">32,951</span></div>
+        <div class="row"><span>Customers and city</span><span class="muted">99,441</span></div>
+        <div class="row"><span>Reviews and score</span><span class="muted">99,224</span></div>
+        <p class="muted">Top category: bed, bath and table (11,115 items). Most customers live in SP (42%).</p>
+        <a class="btn" href="#">See products</a>
+      </div>
+      <div class="card">
+        <h2>Data quality <span class="pill warn">3 issues</span></h2>
+        <div class="row"><span>No delivery date</span><span class="muted">2,965 orders</span></div>
+        <div class="bar"><i style="width:3%"></i></div>
+        <div class="row"><span>Review before delivery</span><span class="muted">5,127 reviews</span></div>
+        <div class="bar"><i style="width:5%"></i></div>
+        <div class="row"><span>No customer email</span><span class="muted">all customers</span></div>
+        <div class="bar"><i style="width:100%"></i></div>
+        <p class="muted">The source system leaves these empty. Ask its owner to send them.</p>
+        <a class="btn" href="#">Ask the data owner</a>
+      </div>
+      <div class="card">
+        <h2>Suggested actions</h2>
+        <div class="action"><div class="who">Ask customers</div>
+          <div class="t">Daily review campaign</div>
+          <div class="muted">135 people own 141 products with no review. Ask the 9 who reviewed before first.</div>
+          <button class="btn fill">Start daily campaign</button></div>
+        <div class="action"><div class="who">Ask the source system</div>
+          <div class="t">Send delivery dates and emails</div>
+          <div class="muted">Unlocks 2,965 orders and every campaign.</div>
+          <button class="btn">Send data request</button></div>
+        <div class="action"><div class="who">CEAP does it</div>
+          <div class="t">Write status columns on every order</div>
+          <div class="muted">Quality, segment, next action and last ask.</div>
+          <button class="btn">Turn on</button></div>
+      </div>
+    </div>
+  </main></div>
+</section>
+
+<!-- Option B -->
+<section class="option" id="opt-b">
+  <div class="app"><div data-rail="actions"></div>
+  <main>
+    <h1>Olist store: what to do next</h1>
+    <div class="strip">
+      <span class="chip">99,441 orders, Sep 2016 to Oct 2018</span>
+      <span class="chip">32,951 products</span>
+      <span class="chip">96,096 customers</span>
+      <span class="chip"><span class="pill warn">3 quality issues</span></span>
+    </div>
+    <div class="layout-b">
+      <div class="inbox">
+        <div class="card"><div><div class="rank">1 of 5, by rows it helps</div>
+          <div class="t"><b>Ask 135 customers to review 141 products that have no review</b></div>
+          <div class="muted">Daily, 30-day cooldown, 10% held out to prove it works.</div></div>
+          <button class="btn fill">Start daily campaign</button></div>
+        <div class="card"><div><div class="rank">2 of 5</div>
+          <div class="t"><b>Ask the source system for customer emails</b></div>
+          <div class="muted">No customer can be reached today. Blocks action 1.</div></div>
+          <button class="btn">Send data request</button></div>
+        <div class="card"><div><div class="rank">3 of 5</div>
+          <div class="t"><b>Ask the source system for 2,965 missing delivery dates</b></div>
+          <div class="muted">3% of orders. Reviews cannot be timed without them.</div></div>
+          <button class="btn">Send data request</button></div>
+        <div class="card"><div><div class="rank">4 of 5</div>
+          <div class="t"><b>Check 5,127 reviews written before delivery</b></div>
+          <div class="muted">Possible fake or early reviews.</div></div>
+          <button class="btn">Add a check</button></div>
+        <div class="card"><div><div class="rank">5 of 5</div>
+          <div class="t"><b>Ask sellers for more photos on 16,489 products</b></div>
+          <div class="muted">51% of products have only 1 photo.</div></div>
+          <button class="btn">Start campaign</button></div>
+      </div>
+      <aside class="card drawer"><h2>Why number 1</h2>
+        <p class="muted">Products with no review sell less. These 141 are already delivered to people who could review them today.</p>
+        <div class="row"><span>People to ask</span><span>135</span></div>
+        <div class="row"><span>Reviewed before</span><span>12</span></div>
+        <div class="row"><span>Held out</span><span>about 14</span></div>
+        <div class="row"><span>Cost per day</span><span>under $0.01</span></div>
+      </aside>
+    </div>
+  </main></div>
+</section>
+
+<!-- Option C -->
+<section class="option" id="opt-c">
+  <div class="app"><div data-rail="products"></div>
+  <main>
+    <h1>Products</h1>
+    <p class="sub">32,951 products. One row per product, built from orders, order lines and reviews.</p>
+    <div class="filters">
+      <span class="f on">No reviews (162)</span><span class="f">1 photo (16,489)</span>
+      <span class="f">No description</span><span class="f">Low score</span><span class="f">Top sellers</span>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th></th><th>Product</th><th>Category</th><th class="num">Sold</th><th class="num">Reviews</th><th class="num">Score</th><th>Data</th><th>Next action</th></tr></thead>
+        <tbody>
+          <tr class="sel"><td>☑</td><td>…e3f0 </td><td>health and beauty</td><td class="num">4</td><td class="num">0</td><td class="num">–</td><td><span class="pill warn">1 photo</span></td><td>Ask 4 buyers</td></tr>
+          <tr class="sel"><td>☑</td><td>…71bc</td><td>sports and leisure</td><td class="num">3</td><td class="num">0</td><td class="num">–</td><td><span class="pill ok">complete</span></td><td>Ask 3 buyers</td></tr>
+          <tr><td>☐</td><td>…aca2</td><td>furniture and decor</td><td class="num">527</td><td class="num">431</td><td class="num">4.1</td><td><span class="pill ok">complete</span></td><td>None</td></tr>
+          <tr><td>☐</td><td>…99a4</td><td>bed, bath and table</td><td class="num">488</td><td class="num">466</td><td class="num">3.9</td><td><span class="pill warn">no dims</span></td><td>Ask seller</td></tr>
+        </tbody>
+      </table>
+      <p class="muted">2 selected. <button class="btn fill">Ask their buyers daily</button> <button class="btn">Ask sellers for photos</button></p>
+    </div>
+  </main></div>
+</section>
+
+<script>
+  const rail = document.getElementById('rail').content;
+  document.querySelectorAll('[data-rail]').forEach(slot => {
+    const nav = rail.cloneNode(true);
+    const key = slot.dataset.rail;
+    nav.querySelectorAll('a[data-k]').forEach(a => a.classList.toggle('on', a.dataset.k === key));
+    slot.replaceWith(nav);
+  });
+  document.querySelectorAll('.pick').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.pick').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll('.option').forEach(o => o.classList.toggle('on', o.id === 'opt-' + b.dataset.o));
+  }));
+</script>
+</body>
+</html>
