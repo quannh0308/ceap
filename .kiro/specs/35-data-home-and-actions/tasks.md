@@ -46,5 +46,5 @@
   - [ ] 7.1 Deploy to both dev accounts; Olist numbers match Athena
   - [ ] 7.2 Online retail and PaySim pages
   - [ ] 7.3 No-context usability review on the Summary
-  - [ ] 7.4 Docs 02, 04, 06, README; `make check` green
+  - [x] 7.4 Docs 02, 04, 06, 12, README; `make check` green
   - _Requirements: 7.1-7.3_

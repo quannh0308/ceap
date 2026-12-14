@@ -156,6 +156,28 @@ holdout: 0.10
 success: description_present_and_correct
 ```
 
+## Data home
+
+Open a dataset and CEAP shows its family (the main table and the tables
+linked to it) on one Summary page:
+
+- **What it contains:** each table in plain words, its rows and up to 2
+  facts CEAP found. Products and Customers pages give one row per
+  product and counts per customer group.
+- **How good it is:** the share of complete records and the top issues,
+  each with who can fix it: the data owner, customers or CEAP.
+- **What to do:** the main point. Actions are ranked by how many records
+  they reach. One click starts a daily or weekly campaign that asks
+  customers for reviews, questions or photos, sends a data request to
+  the data owner, or turns on status columns, a row per record with its
+  next action.
+
+On the real Olist data, the Summary shows 99,441 orders, 32,951 products
+(162 with no review) and 96,096 people, 95.0% complete. The top action, a
+questions campaign for 93,358 people, waits for a contact column. See
+[real data](docs/12-real-data.md) for the numbers and the
+[GUI guide](docs/06-gui-guide.md#a-data-home) for how to start an action.
+
 ## First programs, on free public data
 
 | Program | Dataset | Actions | Success metric |

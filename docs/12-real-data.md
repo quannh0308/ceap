@@ -244,3 +244,52 @@ counted 30 rows where `type = 'CASH_OUT' AND is_fraud = 1`, which matches
 0.0283 of the 1,060 `CASH_OUT` rows. Four mining
 rounds of the three groups cost about $0.01 of Bedrock (estimate from
 token counts: about 80 Nova Lite calls and 400 Titan embeddings).
+
+## The data home on the real tables
+
+On 2026-12-14 the deployed API on dev returned these numbers for the
+Olist family (`GET /datasets/olist_orders_full/home`, `/products`,
+`/customers`, `/actions` and `/status`).
+
+**Summary.** 99,441 orders from Sep 2016 to Oct 2018, 32,951 products
+(162 with no review), 96,096 people (2,997 repeat buyers) and 95.0% of
+records complete.
+
+**Products.** 32,951 rows. The filters count 162 with no review, 177
+with a low score, 16,489 with at most 1 photo and 611 incomplete. The
+top product, `aca2eb7d00ea1a7b8ebd4e68314663af`, sold 527 units to 430
+people. Its orders have 431 distinct `customer_id` values and 430
+distinct `customer_unique_id` values, so the page counts people by the
+unique id.
+
+**Customers.** 9,412 people ordered in the last 90 days and 27,744 in
+the last 180 days, counted back from the newest order. One person made
+17 orders. 42.0% of people live in SP. No person can be contacted,
+because no table has an email or phone column. Value segments:
+champions 6,670, loyal 28,119, new 15,226, at risk 22,868, dormant
+15,571.
+
+**Actions**, ranked by records reached:
+
+| Action | Reach | State |
+|---|---|---|
+| `campaign-questions` | 93,358 people | blocked: no contact column |
+| `campaign-photos` | 46,209 people, 16,489 products | blocked |
+| `segment-at_risk` | 22,868 people | suggested |
+| `segment-dormant` | 15,571 people | suggested |
+| `request-olist_orders_full` | 2,980 orders, 3 columns | suggested |
+| `status-columns` | 99,441 orders | running |
+| `request-olist_products` | 610 products | suggested |
+| `campaign-reviews` | 135 people, 141 products | blocked |
+
+The campaigns are blocked because Olist has no contact column. A replay
+run can still test them.
+
+**Status columns.** `status_olist_orders_full` holds 99,441 rows. Next
+action: none 95,815, fix the data 2,980, ask for a review 646. The 646
+match the combined program above.
+
+The first status and rollup runs failed with HTTP 403. The tables had no
+partition, so Spark tasks that wrote no rows tried to delete files, and
+S3 Tables refuses that. Both tables are now partitioned by
+`bucket(1, key)`.
