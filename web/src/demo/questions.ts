@@ -5,12 +5,12 @@ type Questions = components['schemas']['DatasetQuestions'];
 const QUESTIONS: Questions['questions'] = [
   {
     "kind": "concentration",
-    "dataset": "online_retail",
+    "dataset": "online_retail_full",
     "columns": [
       "quantity"
     ],
-    "question": "Why does quantity \"1\" hold 27.6% of online_retail rows, when quantity has 1057 values?",
-    "finding": "27.6% of online_retail rows have quantity \"1\" (294,346 of 1,067,371 rows); an even spread would give 0.1%.",
+    "question": "Why does quantity \"1\" hold 27.6% of online_retail_full rows, when quantity has 1057 values?",
+    "finding": "27.6% of online_retail_full rows have quantity \"1\" (294,346 of 1,067,371 rows); an even spread would give 0.1%.",
     "score": 80.38230691221102,
     "support": 294346,
     "sql": "",
@@ -52,12 +52,12 @@ const QUESTIONS: Questions['questions'] = [
   },
   {
     "kind": "concentration",
-    "dataset": "online_retail",
+    "dataset": "online_retail_full",
     "columns": [
       "country"
     ],
-    "question": "Why does country \"United Kingdom\" hold 91.9% of online_retail rows, when country has 42 values?",
-    "finding": "91.9% of online_retail rows have country \"United Kingdom\" (981,330 of 1,067,371 rows); an even spread would give 2.4%.",
+    "question": "Why does country \"United Kingdom\" hold 91.9% of online_retail_full rows, when country has 42 values?",
+    "finding": "91.9% of online_retail_full rows have country \"United Kingdom\" (981,330 of 1,067,371 rows); an even spread would give 2.4%.",
     "score": 35.50165864329395,
     "support": 981330,
     "sql": "",
@@ -99,12 +99,12 @@ const QUESTIONS: Questions['questions'] = [
   },
   {
     "kind": "outlier",
-    "dataset": "online_retail",
+    "dataset": "online_retail_full",
     "columns": [
       "price"
     ],
-    "question": "Which online_retail rows have price up to 38970.0, 8382x the average of 4.65?",
-    "finding": "The largest price in online_retail is 38970.0; the average is 4.65.",
+    "question": "Which online_retail_full rows have price up to 38970.0, 8382x the average of 4.65?",
+    "finding": "The largest price in online_retail_full is 38970.0; the average is 4.65.",
     "score": 9.381748798899713,
     "support": 1067371,
     "sql": "",
@@ -113,12 +113,12 @@ const QUESTIONS: Questions['questions'] = [
   },
   {
     "kind": "outlier",
-    "dataset": "online_retail",
+    "dataset": "online_retail_full",
     "columns": [
       "quantity"
     ],
-    "question": "Which online_retail rows have quantity up to 80995, 8149x the average of 9.94?",
-    "finding": "The largest quantity in online_retail is 80995; the average is 9.94.",
+    "question": "Which online_retail_full rows have quantity up to 80995, 8149x the average of 9.94?",
+    "finding": "The largest quantity in online_retail_full is 80995; the average is 9.94.",
     "score": 9.149293428792706,
     "support": 1067371,
     "sql": "",
@@ -127,15 +127,15 @@ const QUESTIONS: Questions['questions'] = [
   },
   {
     "kind": "skew",
-    "dataset": "online_retail",
+    "dataset": "online_retail_full",
     "columns": [
       "customer_id"
     ],
-    "question": "What makes the top 59 of 5,942 customer id values hold 17.1% of online_retail rows?",
-    "finding": "The top 1% of customer id values (59 of 5,942) hold 17.1% of 824,364 rows in online_retail; the largest is 17841.",
+    "question": "What makes the top 59 of 5,942 customer id values hold 17.1% of online_retail_full rows?",
+    "finding": "The top 1% of customer id values (59 of 5,942) hold 17.1% of 824,364 rows in online_retail_full; the largest is 17841.",
     "score": 1.7118287552585993,
     "support": 141117,
-    "sql": "SELECT max(c), sum(n), sum(CASE WHEN r <= greatest(1, c / 100) THEN n ELSE 0 END), max_by(k, n) FROM (SELECT k, n, row_number() OVER (ORDER BY n DESC) r, count(*) OVER () c FROM (SELECT CAST(\"customer_id\" AS varchar) k, count(*) n FROM (SELECT * FROM \"ds_online_retail\" WHERE _dataset_version = 1) a WHERE \"customer_id\" IS NOT NULL GROUP BY 1))",
+    "sql": "SELECT max(c), sum(n), sum(CASE WHEN r <= greatest(1, c / 100) THEN n ELSE 0 END), max_by(k, n) FROM (SELECT k, n, row_number() OVER (ORDER BY n DESC) r, count(*) OVER () c FROM (SELECT CAST(\"customer_id\" AS varchar) k, count(*) n FROM (SELECT * FROM \"ds_online_retail_full\" WHERE _dataset_version = 1) a WHERE \"customer_id\" IS NOT NULL GROUP BY 1))",
     "action": "segment",
     "chart": []
   }

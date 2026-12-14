@@ -78,6 +78,8 @@ with its finding, a bar chart when it has one, the SQL behind it and what
 it leads to (an explanation, a check, a segment or a program). The card
 names every table and version it read.
 
+![Questions CEAP asked about this data](images/gui/dataset-questions.png)
+
 **Overview** opens with **About this data**:
 what one row is, the time span and size, what the data is good for, and
 what it needs, the top three gaps with their exact counts (for example

@@ -37,5 +37,5 @@
 - [ ] 6. Proof on dev
   - [x] 6.1 Olist, online_retail_full and PaySim get different top questions on dev (smoke `TestQuestionsAreMinedFromEachDataset`, 2026-12-14)
   - [x] 6.2 Olist numbers match the coordinator's Athena check or are explained (docs/12-real-data.md)
-  - [ ] 6.3 Docs 02, 06, 12, README; `make check` green
+  - [x] 6.3 Docs 02, 06, 12, README; `make check` green (Go internal 94.6%, Python 95.5%, infra 273, web 220, e2e 20 passed)
   - _Requirements: 6.1, 6.2_
