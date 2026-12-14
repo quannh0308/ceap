@@ -68,6 +68,7 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/datasets/{id}/insights/run', apigw.HttpMethod.POST],
   ['/datasets/{id}/questions', apigw.HttpMethod.GET],
   ['/datasets/{id}/questions/{n}/drill', apigw.HttpMethod.POST],
+  ['/datasets/{id}/links', apigw.HttpMethod.POST],
   ['/datasets/{id}/needs', apigw.HttpMethod.GET],
   ['/datasets/{id}/needs/{needId}', apigw.HttpMethod.PUT],
   ['/datasets/{id}/needs/{needId}/request', apigw.HttpMethod.POST],
