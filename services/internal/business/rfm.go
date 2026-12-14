@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"regexp"
-	"strconv"
 	"strings"
 )
 
@@ -26,7 +25,7 @@ func pickRFM(t Table) (person, at, amount string, ok bool) {
 	for ic := range t.Columns {
 		c := &t.Columns[ic]
 		switch {
-		case person == "" && personName.MatchString(plain(c.Name)) && c.Mean == nil:
+		case person == "" && personName.MatchString(plain(c.Name)) && c.DistinctCount >= MinSupport:
 			person = c.Name
 		case amount == "" && c.Mean != nil && c.DistinctCount > 10 && amountName.MatchString(plain(c.Name)) && !strings.HasSuffix(c.Name, "_id"):
 			amount = c.Name
@@ -60,26 +59,23 @@ func RFMProbes(g Group) []Probe {
 }
 
 func rfmProbe(t Table, person, at, amount string) Probe {
-	sql := fmt.Sprintf(`SELECT segment, count(*) FROM (SELECT %s segment FROM (SELECT ntile(5) OVER (ORDER BY last) r, `+
-		`ntile(5) OVER (ORDER BY n) f, ntile(5) OVER (ORDER BY spend) m FROM (SELECT %s p, max(%s) last, count(*) n, `+
-		`sum(try_cast(%s AS double)) spend FROM %s WHERE %s IS NOT NULL GROUP BY 1))) GROUP BY 1 ORDER BY 2 DESC`,
+	sql := fmt.Sprintf(`SELECT segment, count(*), max(repeaters) FROM (SELECT %s segment, repeaters FROM (SELECT ntile(5) OVER (ORDER BY last) r, `+
+		`ntile(5) OVER (ORDER BY n) f, ntile(5) OVER (ORDER BY spend) m, count_if(n >= 2) OVER () repeaters FROM (SELECT %s p, max(%s) last, `+
+		`count(*) n, sum(try_cast(%s AS double)) spend FROM %s WHERE %s IS NOT NULL GROUP BY 1))) GROUP BY 1 ORDER BY 2 DESC`,
 		rfmCase, quote(person), timeValue(t, at), quote(amount), Pin(t), quote(person))
 	return Probe{SQL: sql, Facts: func(rows [][]string) []Fact { return rfmFacts(t, person, sql, rows) }}
 }
 
 func rfmFacts(t Table, person, sql string, rows [][]string) []Fact {
 	counts := map[string]int64{}
-	var total int64
+	var total, repeaters int64
 	for _, r := range rows {
-		if len(r) < 2 {
-			continue
-		}
-		n, err := strconv.ParseInt(r[1], 10, 64)
+		v, err := parseInts(r[1:min(len(r), 3)], 2)
 		if err == nil {
-			counts[r[0]], total = n, total+n
+			counts[r[0]], total, repeaters = v[0], total+v[0], v[1]
 		}
 	}
-	if total < MinSupport {
+	if total < MinSupport || repeaters < MinSupport/10 {
 		return nil
 	}
 	var bars []Bar
