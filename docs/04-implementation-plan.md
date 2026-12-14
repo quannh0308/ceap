@@ -71,6 +71,7 @@ days, tests included.
 | 28 | A story people buy | understand in 30 seconds what CEAP does for a bank, a shop or a marketplace: one story in the README and GUI, a welcome page with a demo, use case packs, a bank walkthrough | 3-4 | 27 |
 | 29 | Lists for your campaigns (partly built: hand-off, receipts, outcome query, schedules, the Schedule card and receipt counts; the Hand off card, the result sentence and the tier pack left) | have CEAP pick, every week, the customers to reward or win back, hand the list to your campaign tool, read what was sent, and prove the extra spend against a control group | 5-6 | 28 |
 | 30 | Ask for the data you need (built; send by Route or Ask, model effects and the 30-day reminder open) | see which data your tables lack, why it matters and what it would unlock, and ask the owner for it | 3-4 | 27 |
+| 32 | Real data with several tables (imported and measured; the combined program run open) | see CEAP work on a real public dataset made of related tables (Olist orders, customers, reviews, order lines and products), each READY with its meaning, with the key overlaps measured (`docs/12-real-data.md`) | 1-2 | 31 |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.
 
@@ -131,6 +132,7 @@ Gate A.
 | 25 | scorer, reload, split features, drift | online and batch features are equal | one day of shadow scores |
 | 26 | batches, fair share, alarms | each action has at most one result across batch retries | 10 million row run, k6 API test, four game days |
 | 27 | histograms, checks SQL, rule validation, anomaly scan, fit | bucket counts add up; a proposed rule never touches another table | findings on `online_retail_full` |
+| 32 | quoted line breaks in CSV, confirm with no time column | | five Olist tables READY on dev; key overlaps from Athena |
 
 ## 5. Risks
 

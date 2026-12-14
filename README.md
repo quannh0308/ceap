@@ -215,6 +215,9 @@ See the [implementation plan](docs/04-implementation-plan.md).
   1 at a bank, what CEAP needs, what stays in your account, and the limits.
 - [Measured results](docs/proof/2026-12-13.md): the readouts behind the
   proof lines.
+- [Real data with several tables](docs/12-real-data.md): the Olist
+  e-commerce tables on dev, their source and license, and how well they
+  join.
 - [Vision](docs/01-vision.md): the problem, the solution, the alternatives
   and the trade-offs.
 - [High-level design](docs/02-hld.md): architecture, program spec, data
