@@ -84,7 +84,7 @@ holdout share is applied first and is not touched.
 ## As built (differences from the design above)
 
 - **Sets come from the masked check.** A practice run already hides
-  values and fills them (up to 1,000 rows for exact match, 20 for
+  values and fills them (up to 1,000 rows for exact match, 200 for
   grounded Enrich). The arbiter now turns each of those checks into a
   candidate scorecard when it stores the preview. The set id is
   `<program>/<runDay>/<field>`; its selection is seeded by program, field
@@ -148,8 +148,22 @@ holdout share is applied first and is not touched.
   (SmallSample: the bootstrap interval of an all-correct sample is
   100% to 100%, the Wilson 95% lower bound is 83.9%), at $0.0002 per
   fill and $0.00044 spent on Bedrock, and was stored as
-  `offline_passed`. Gate C is met on accuracy and not on cost (exact
-  match costs $0); doc 04 records it.
+  `offline_passed` under the old rule. That rule also asked for the same
+  or lower cost per fill, which a $0 champion makes impossible, so the
+  owner changed it to the interval and daily spend rule above.
+- **Gate C on dev (2026-12-14), new rule.** The grounded masked check now
+  hides 200 values (`enrich.MaskedSample`). The grounded smoke ran a
+  practice run of `smoke-grounded-202612141023` (run
+  `01M9T1B1T11T89ES2P3GCG8S77`) on `online_retail`. Grounded Enrich
+  filled 195 of 200 right: 97.5%, 95% interval 95.0% to 99.5%, coverage
+  100%. Exact match scored 28.0% (interval 25.1% to 30.9%) on 1,000
+  hidden values. Cost per fill is $0.0002 and cost per correct fill
+  $0.00021; at the run's 57 eligible gaps that is $0.0117 a day against
+  the $2.00 cap. The run spent $0.00444 on Bedrock and $0.0002 on
+  embeddings. The stored reason: "exact_match lower bound 0.950 is above
+  the champion's upper bound 0.309, and $0.00021 per correct fill x 57
+  fills a day = $0.0117 a day against a cap of $2.00". Gate C is met;
+  doc 04 records it.
 - **Challenger arm on dev (2026-12-13).** The smoke
   `TestChallengerArmInALiveRun` seeds a catalog-fill program's board with
   `ask:` as an offline-passed challenger and runs it live on

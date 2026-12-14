@@ -93,7 +93,8 @@ actions:
   enrich executor then writes the chosen fills from the proposal batches,
   the same way Auto-fill does. A practice run calls the app only for the
   masked check and estimates what a real run would cost.
-- **Masked check.** Each run hides the known value of 20 subjects, asks
+- **Masked check.** Each run hides the known value of 200 subjects (20 until
+  2026-12-14), asks
   the app with the subject's own passages filtered out (dataset and source
   id), and scores the answers. Its correct share is the success chance a
   practice run uses. The run, the readout (`enrich`) and the run page show

@@ -95,7 +95,9 @@ how much new infrastructure a reader must learn.
   holdout are the guard; every fill keeps its citation for audit. On dev
   the masked check went from 0 of 20 (unscoped retrieval) to 13 of 20
   (scoped, but the model copied the whole entry) to 20 of 20 once the
-  prompt asked for the value only, for $0.00044 of model calls.
+  prompt asked for the value only, for $0.00044 of model calls. With 200
+  hidden values (2026-12-14) it scored 195 of 200, 97.5%, interval
+  95.0-99.5%, for $0.00444.
 - **An agent can be wrong and costly.** It has a daily call and cost
   budget, read tools plus propose tools only, and an evaluation set of
   past incidents with expected findings.
