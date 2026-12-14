@@ -77,7 +77,6 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
       ))}
       {dataset.status === 'READY' && <ReadyCards dataset={dataset} />}
       <WhatItIs dataset={dataset} />
-      <UsedByPrograms datasetId={dataset.id} />
       <ColumnCharts columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} />
       <Card title="Sample values">
         <ul className="plain-list" aria-label="Sample values">
@@ -138,6 +137,7 @@ function DatasetView({ dataset }: { dataset: Dataset }) {
       <TabPanel id={tab}>
         {profile.isFetching && <Skeleton />}
         <TabContent tab={tab} dataset={dataset} columns={columns} />
+        {tab === 'overview' && <UsedByPrograms datasetId={dataset.id} />}
       </TabPanel>
     </div>
   );

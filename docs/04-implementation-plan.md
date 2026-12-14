@@ -71,6 +71,7 @@ days, tests included.
 | 28 | A story people buy | understand in 30 seconds what CEAP does for a bank, a shop or a marketplace: one story in the README and GUI, a welcome page with a demo, use case packs, a bank walkthrough | 3-4 | 27 |
 | 29 | Lists for your campaigns (partly built: hand-off, receipts, outcome query, schedules, the Schedule card and receipt counts; the Hand off card, the result sentence and the tier pack left) | have CEAP pick, every week, the customers to reward or win back, hand the list to your campaign tool, read what was sent, and prove the extra spend against a control group | 5-6 | 28 |
 | 30 | Ask for the data you need (built; send by Route or Ask, model effects and the 30-day reminder open) | see which data your tables lack, why it matters and what it would unlock, and ask the owner for it | 3-4 | 27 |
+| 31 | Combine datasets (built; the train workflow does not pass joins to the features job yet) | let one program read up to 4 more datasets in its gap SQL, record every version a run read, and count rows with no match in each joined dataset | 2-3 | 27 |
 | 32 | Real data with several tables (imported and measured; the combined program run open) | see CEAP work on a real public dataset made of related tables (Olist orders, customers, reviews, order lines and products), each READY with its meaning, with the key overlaps measured (`docs/12-real-data.md`) | 1-2 | 31 |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.
@@ -100,6 +101,9 @@ Gate A.
   and an agent helps operators without acting on its own.
 - **26:** the scale and availability targets in doc 10 are measured.
   Done on dev 2026-12-13: results and gaps are in doc 10, section 7.
+- **31:** a gap that only shows when tables are read together (a delivered
+  order with no review, from a customer we can reach) is found by one
+  program, and the run can be replayed on the same dataset versions.
 
 ## 4. Test plan per milestone
 

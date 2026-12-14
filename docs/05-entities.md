@@ -23,7 +23,7 @@ lifecycle, whether or not it has its own row.
 | **Dataset** | one source of customer data, versioned on each load | id, version, source, row count | `orders` v3, 1,067,371 rows |
 | **Column profile** | stats for one column, plus the role the customer confirmed | name, type, null rate, distinct count, role (`key`, `time`, `pii`, `value`), LLM note | `description`: string, 0.4% null, role `value` |
 | **Subject** | the thing a gap is about, named by a key column | dataset, key column, key value | `stock_code` = 85123A |
-| **Program** | one YAML spec: how to find gaps, which actions may close them, budgets, holdout, success | id, version, spec, status (`draft`, `active`, `paused`) | `catalog-fill` v2, active |
+| **Program** | one YAML spec: how to find gaps, which actions may close them, budgets, holdout, success | id, version, spec, main dataset, joins (name to dataset, up to 4), status (`draft`, `active`, `paused`) | `catalog-fill` v2, active |
 | **Action option** | one action kind a program allows, with its settings | kind, method, threshold, channel, who | `auto_fill`, `lookup_same_key`, min confidence 0.9 |
 | **Budget** | a daily cap that the arbiter enforces | scope (program or shared), key, cap, used | asks per owner per day: 20, used 7 |
 | **Executor config** | how one action kind reaches the outside world for one program | kind, target, secret reference, status (`ok`, `failing`) | `ask` by webhook, status `ok` |
@@ -34,7 +34,7 @@ lifecycle, whether or not it has its own row.
 |---|---|---|---|
 | **Story** | what one row is, what the data is good for, and what it needs; the language model words it, the counts come from the findings | about, good for, needs, source (`llm`, `rules`) | "Each row is one product line of an invoice" |
 | **Check** | a named rule over one dataset; built in, proposed by the language model, or learned | id (`<kind>:<column>`), kind, column, rule, source (`built_in`, `proposed`, `learned`), status | `not_empty:description`, built in |
-| **Finding** | the result of one check on one dataset version | check, failing rows, share, up to 5 masked examples, previous count, fillable share, fit | 4,382 rows have no description, 92% fillable |
+| **Finding** | the result of one check on one dataset version; a `relation` finding comes from a combined program's run and counts rows with no match in a joined dataset | check, failing rows, share, up to 5 masked examples, previous count, fillable share, fit, joined dataset | 4,382 rows have no description, 92% fillable |
 | **Data need** | data the dataset does not have, or a role column empty on more than 5% of rows; required by a template, measured, or proposed by the language model | id (`template:`, `measured:` or `proposed:<column>`), what, why, unlocks, reach rows, effect, suggested column, status | "customer_id is empty on 243,007 rows (22.8%)", measured |
 | **Data request** | a data need sent to the dataset's owner, with the owner's answer | need, channel (`copy`), status (`open`, `accepted`, `declined`, `delivered`), sent at, rows and unlocks at the time of asking | open since 2026-12-13 |
 | **Fit** | the cheapest action kind that can close a finding, with a reason; computed when read | kind, label, reason, template, goal | Auto-fill with `catalog-fill` |
@@ -43,7 +43,7 @@ lifecycle, whether or not it has its own row.
 
 | Entity | What it is | Key fields | Example (invented) |
 |---|---|---|---|
-| **Run** | a flow: one execution of a program through the 7 stages | id, program version, mode (`preview`, `live`), stage, status | run r-0412, live, stage `execute` |
+| **Run** | a flow: one execution of a program through the 7 stages | id, program version, mode (`preview`, `live`), stage, status, datasets read (name, dataset, version) | run r-0412, live, stage `execute` |
 | **Approval** | a person's yes for a run before anything executes | run, approver, time, scope (`run` or `policy`) | approved by the admin user |
 | **Gap** | one thing missing or wrong on one subject, found in one run | run, subject, gap type, evidence | 85123A has no description in 38 rows |
 | **Proposal** | one action option scored for one gap: value, cost, confidence | gap, kind, value, cost, confidence | auto_fill: confidence 0.97, cost 0 |
@@ -152,7 +152,8 @@ erDiagram
 - A Budget's `used` never exceeds its `cap`. The arbiter writes it with a
   conditional update.
 - A Run always points to one Program version, so a readout can be traced to
-  the exact spec that produced it.
+  the exact spec that produced it. It also records the version of every
+  dataset it read, so a replay of a combined program reads the same rows.
 - A Model version becomes champion only by beating the current champion, or
   the rule, at the same budget.
 - A Finding's examples never show a personal-data value.

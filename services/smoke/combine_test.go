@@ -126,7 +126,8 @@ func checkRelationFindings(ctx context.Context, t *testing.T, c *gen.ClientWithR
 	}
 	known := readCombineKnown(t)
 	want := map[string]int64{"relation:customers": int64(known.OrdersWithoutCustomer), "relation:reviews": int64(known.OrdersWithoutReview)}
-	for _, f := range in.JSON200.Findings {
+	for i := range in.JSON200.Findings {
+		f := &in.JSON200.Findings[i]
 		if n, ok := want[f.CheckId]; ok {
 			if f.Failing != n {
 				t.Fatalf("%s failing = %d, want %d", f.CheckId, f.Failing, n)

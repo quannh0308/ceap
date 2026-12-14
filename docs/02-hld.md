@@ -53,6 +53,41 @@ filled value below `min_confidence` falls through to the next action. The
 arbiter reads `priority` and the budgets of all programs at once. A new
 program needs a spec, a SQL file and maybe a template, and no new code.
 
+### Combine datasets (milestone 31)
+
+A program reads one main dataset and may name up to 4 more under `joins`.
+The gap SQL reads the main one as `{{dataset}}` and each joined one as
+`{{dataset:<name>}}`:
+
+```yaml
+program: m31-review-reach
+dataset: m31_orders
+joins:
+  customers: m31_customers
+  reviews: m31_reviews
+subject: order_id
+```
+
+```sql
+SELECT o.order_id AS subject, 'review' AS field
+FROM {{dataset}} o
+JOIN {{dataset:customers}} c ON c.customer_id = o.customer_id
+LEFT JOIN {{dataset:reviews}} r ON r.order_id = o.order_id
+WHERE o.status = 'delivered' AND r.order_id IS NULL AND coalesce(c.email, '') <> ''
+```
+
+- **Checked when saved.** A join name matches `^[a-z][a-z0-9_]{0,30}$`,
+  the SQL must read every join and no other, and every joined dataset
+  must exist with a READY version and a confirmed schema.
+- **Reproducible.** Each run picks one version of every dataset (the
+  newest READY and confirmed one loaded on or before the run day), records
+  them as `datasetsRead`, and the gaps job reads each at that version.
+- **Relation checks.** A combined run also counts, per join, the main
+  rows with no matching row in the joined dataset, matched on the joined
+  dataset's key (or the main key when the joined dataset holds it). It is
+  a `relation` finding on the main dataset: "20 orders have no matching
+  row in m31_customers (matched on customer id)".
+
 ### Hand-off programs (milestone 29)
 
 A program can hand its list to the customer's own tool instead of acting

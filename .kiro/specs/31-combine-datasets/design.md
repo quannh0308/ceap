@@ -80,3 +80,24 @@ flowchart LR
   write findings.
 - Web: program and dataset page tests; finding text.
 - Dev: the `m31` fixture, a combined dry run with a known gap count.
+
+## Built versus spec
+
+- **Features job.** The features job takes `--joins` (a JSON map of join
+  name to dataset) and renders `{{dataset:<name>}}` against each joined
+  table. The train workflow builds its arguments from the template
+  manifests at synth time and does not pass `--joins` yet, so a model
+  whose features SQL reads a join cannot be trained until it does. No
+  shipped template needs it.
+- **Unused joins are an error.** A join the gap SQL does not read is
+  rejected, so `joins` never names a table a run would snapshot for
+  nothing.
+- **Relation key.** There is no `on:` field. The key is the joined
+  dataset's entity key when the main dataset has those columns, else the
+  main key when the joined dataset has them; with neither, no relation
+  finding is written. Rows whose key is empty are not counted as missing.
+- **Relation findings have no examples.** The key may be personal data
+  (a customer id), so the finding shows counts only.
+- **Base reads.** Every run, combined or not, records the main dataset in
+  `datasetsRead` under the name `dataset`.
+- **The outcome SQL** still reads only `{{dataset}}`.

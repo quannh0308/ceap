@@ -170,6 +170,15 @@ unknown, never as sent.
 
 ![Program overview](images/gui/program-overview.png)
 
+A program that combines datasets says so under its title ("uses Orders
+combined with Customers and Reviews") and lists them on the Overview: the
+main dataset and each joined one with its join name, each linking to its
+dataset page. The dataset page shows the other side, "Used by programs",
+with each program and whether it reads the dataset as its main dataset or
+as a join. A combined program's run also adds a relation finding to the
+main dataset's data health, for example "20 orders have no matching row in
+m31_customers (matched on customer id)".
+
 **Runs** lists every run with its status and records, and holds the two
 buttons: "Practice run" shows what CEAP would do and changes nothing;
 "Start a real run" acts on your records after a person approves it. For a

@@ -57,7 +57,7 @@ Not for:
 - Install it in your own AWS account: [install guide](docs/07-install-on-aws.md).
 - Read [why CEAP](docs/11-why-ceap.md) for what it does for a bank, a shop or a marketplace.
 
-> **Status:** milestones 1-27 and 30 are built, tested and running on a
+> **Status:** milestones 1-27, 30 and 31 are built, tested and running on a
 > dev stage in AWS; milestone 26's landing-file cleanup and milestone 25's
 > drift view and cost estimate are left. Milestone 30 lists the data a
 > table lacks, why it matters and what it unlocks, and sends a request to
@@ -68,6 +68,10 @@ Not for:
 > measures the result against a control group that is never exported. See
 > [reliability, AI actions and model serving](docs/09-reliability-and-ai.md)
 > and [scale and availability](docs/10-scale-and-availability.md).
+> Milestone 31 lets one program combine datasets: `joins:` names up to 4
+> more tables, the gap SQL reads them as `{{dataset:<name>}}`, each run
+> records the version of every table it read, and data health counts rows
+> with no match in each joined table.
 
 ## What problem does it solve?
 
