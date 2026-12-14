@@ -33,13 +33,13 @@
   - [x] 5.1 API routes, Glue jobs, state machine steps, IAM
   - _Requirements: 3.1, 6.2_
 
-- [ ] 6. Web
-  - [ ] 6.1 Nested menu, routes, old tab redirects, family-grouped data list
-  - [ ] 6.2 Summary (option A)
-  - [ ] 6.3 Products workbench (option C) with bulk start
-  - [ ] 6.4 Customers, Quality
-  - [ ] 6.5 Actions inbox (option B) with Why panel
-  - [ ] 6.6 Details: tables and links, columns and checks, status columns
+- [x] 6. Web
+  - [x] 6.1 Nested menu, routes, old tab redirects, family-grouped data list
+  - [x] 6.2 Summary (option A)
+  - [x] 6.3 Products workbench (option C) with bulk start
+  - [x] 6.4 Customers, Quality
+  - [x] 6.5 Actions inbox (option B) with Why panel
+  - [x] 6.6 Details: tables and links, columns and checks, status columns
   - _Requirements: 1.1-1.4, 2.1-2.5, 3.2-3.4, 4.1-4.3, 5.5, 6.3_
 
 - [ ] 7. Proof

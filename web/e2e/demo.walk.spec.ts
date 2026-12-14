@@ -11,7 +11,13 @@ const STOPS: Stop[] = [
   { name: 'home', path: '/', heading: /Good (morning|afternoon|evening)/ },
   { name: 'data', path: '/data', heading: 'Data' },
   { name: 'dataset', path: '/data/online_retail_full', heading: 'Online retail full' },
-  { name: 'dataset-checks', path: '/data/online_retail_full?tab=checks', heading: 'Online retail full' },
+  { name: 'dataset-checks', path: '/data/online_retail_full?tab=checks', heading: 'Quality' },
+  { name: 'data-summary', path: '/data/olist_orders', heading: 'Olist store' },
+  { name: 'data-products', path: '/data/olist_orders/products', heading: 'Products' },
+  { name: 'data-customers', path: '/data/olist_orders/customers', heading: 'Customers' },
+  { name: 'data-actions', path: '/data/olist_orders/actions', heading: 'Actions' },
+  { name: 'data-tables', path: '/data/olist_orders/details/tables', heading: 'Olist orders' },
+  { name: 'data-adds', path: '/data/olist_orders/details/adds', heading: 'Columns CEAP adds' },
   { name: 'upload', path: '/data/new', heading: 'Upload a file' },
   { name: 'programs', path: '/programs', heading: 'Programs' },
   { name: 'program-overview', path: '/programs/catalog-fill', heading: 'Every stock code should have a correct description' },
@@ -69,6 +75,7 @@ test('the rail background reaches the bottom of a long page', async ({ page }) =
 });
 
 test('every demo page passes axe with no serious or critical issue', async ({ page }) => {
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 844 });
   for (const stop of STOPS) {
     await openStop(page, stop);
@@ -96,8 +103,7 @@ test('screenshots of every page for the GUI guide', async ({ page }) => {
 
 test('the checks tab accepts the cancellation check and the finding turns proposed', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
-  await openStop(page, STOPS[2]);
-  await page.getByRole('tab', { name: 'Checks' }).click();
+  await openStop(page, STOPS[3]);
   const proposed = page.getByRole('list', { name: 'Proposed checks' }).getByRole('listitem').first();
   await expect(proposed).toContainText('Matches 19,494 of 1,067,371 rows');
   await proposed.getByText('Show the rule').click();
