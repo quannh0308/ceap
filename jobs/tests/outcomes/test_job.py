@@ -205,3 +205,10 @@ def test_select_programs_keeps_live_runs_of_the_last_30_days(spark: SparkSession
     dry = (*build_action("b")[:1], "dry-one", *build_action("b")[2:6], True, *build_action("b")[7:])
     frame = spark.createDataFrame([build_action("c"), old, dry], ACTION_SCHEMA)
     assert select_programs(frame, AS_OF) == ["review-request"]
+
+
+def test_read_program_lists_the_joined_datasets() -> None:
+    spec = "success: answered\ndataset: o\nsubject: order_id\n"
+    spec += "joins:\n  customers: c\n  reviews: r\n"
+    got = read_program(FakeQuerier([{"specYaml": {"S": spec}}]), "state", "reach", "local")
+    assert got.joins == ("c", "r")

@@ -5,7 +5,7 @@ import pytest
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
-from ceap_jobs.outcomes.job import measure_answered
+from ceap_jobs.outcomes.job import OutcomeError, measure_answered
 from ceap_jobs.outcomes.replay import (
     RESULT_SCHEMA,
     ReplayProgram,
@@ -23,6 +23,9 @@ PROGRAM = ReplayProgram(
 RUN_DAY = date(2019, 1, 1)
 EXECUTED = datetime(2019, 1, 1, 9)
 SHARE = 0.1
+SPLIT_ORDERS = (
+    "order_id string, order_purchase_timestamp timestamp, order_delivered_customer_date timestamp"
+)
 
 
 def load_dataset(spark: SparkSession) -> None:
@@ -138,3 +141,45 @@ def test_replay_reruns_write_no_duplicate_answers(readout: dict[str, Any]) -> No
     assert results.where(sf.col("source") != "replay").count() == 0
     held = results.where(sf.col("action_id").isNull()).count()
     assert held < results.count()
+
+
+def test_read_orders_takes_the_label_from_a_joined_table(spark: SparkSession) -> None:
+    program = ReplayProgram(
+        "review-reach",
+        "split_orders",
+        "order_id",
+        catalog="local",
+        namespace="replay_split",
+        label_datasets=("split_customers", "split_reviews"),
+    )
+    bought = datetime(2018, 1, 1)
+    orders = [
+        ("o1", bought, bought + timedelta(days=3)),
+        ("o2", bought, bought + timedelta(days=9)),
+    ]
+    spark.createDataFrame(
+        orders,
+        SPLIT_ORDERS,
+    ).writeTo(program.table("ds_split_orders")).using("iceberg").createOrReplace()
+    spark.createDataFrame([("c1", "o1")], "customer_id string, order_id string").writeTo(
+        program.table("ds_split_customers")
+    ).using("iceberg").createOrReplace()
+    reviews = [("r1", "o1", 5), ("r2", "o1", 4)]
+    review_schema = "review_id string, order_id string, review_score bigint"
+    spark.createDataFrame(reviews, review_schema).writeTo(program.table("ds_split_reviews")).using(
+        "iceberg"
+    ).createOrReplace()
+    got = {r["order_id"]: r["review_score"] for r in read_orders(spark, program)}
+    assert got == {"o1": 5, "o2": None}
+
+
+def test_read_orders_without_any_label_column_fails(spark: SparkSession) -> None:
+    program = ReplayProgram(
+        "review-reach", "split_orders", "order_id", catalog="local", namespace="replay_split"
+    )
+    spark.createDataFrame(
+        [("o1", datetime(2018, 1, 1), datetime(2018, 1, 3))],
+        SPLIT_ORDERS,
+    ).writeTo(program.table("ds_split_orders")).using("iceberg").createOrReplace()
+    with pytest.raises(OutcomeError, match="replay_label_missing"):
+        read_orders(spark, program)

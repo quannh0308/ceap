@@ -79,6 +79,7 @@ class OutcomeProgram:
     catalog: str = "s3tablescatalog"
     outcome_sql: str = ""
     window_days: int = OUTCOME_DAYS
+    joins: tuple[str, ...] = ()
 
     def table(self, name: str) -> str:
         return f"{self.catalog}.{NAMESPACE}.{name}"
@@ -379,6 +380,7 @@ def read_program(db: ItemQuerier, table: str, program: str, catalog: str) -> Out
         dataset=str(spec.get("dataset", "")),
         subject=str(spec.get("subject", "")),
         catalog=catalog,
+        joins=tuple(str(d) for d in (spec.get("joins") or {}).values()),
     )
 
 

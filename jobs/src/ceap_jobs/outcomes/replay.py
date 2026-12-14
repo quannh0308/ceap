@@ -70,6 +70,7 @@ class ReplayProgram:
     catalog: str = "s3tablescatalog"
     organic_factor: float = ORGANIC_FACTOR
     namespace: str = "ceap"
+    label_datasets: tuple[str, ...] = ()
 
     def table(self, name: str) -> str:
         return f"{self.catalog}.{self.namespace}.{name}"
@@ -153,9 +154,19 @@ def draw_answer(
     return Answer(gap_id, start + timedelta(seconds=rng.randrange(ANSWER_DAYS * 86400)))
 
 
+def read_labels(spark: SparkSession, p: ReplayProgram) -> DataFrame:
+    for dataset in p.label_datasets:
+        table = spark.table(p.table(f"ds_{check_dataset_id(dataset)}"))
+        if {p.subject, LABEL} <= set(table.columns):
+            return table.groupBy(p.subject).agg(sf.max(LABEL).alias(LABEL))
+    raise OutcomeError("replay_label_missing", f"no {LABEL} in {p.dataset} or the tables it joins")
+
+
 def read_orders(spark: SparkSession, p: ReplayProgram) -> list[dict[str, Any]]:
-    cols = [p.subject, PURCHASED, DELIVERED, LABEL]
-    rows = spark.table(p.table(f"ds_{check_dataset_id(p.dataset)}")).select(*cols).collect()
+    orders = spark.table(p.table(f"ds_{check_dataset_id(p.dataset)}"))
+    if LABEL not in orders.columns:
+        orders = orders.join(read_labels(spark, p), p.subject, "left")
+    rows = orders.select(p.subject, PURCHASED, DELIVERED, LABEL).collect()
     return [row.asDict() for row in rows]
 
 
@@ -273,7 +284,12 @@ def replay_program(
         return 0
     stored = read_program(db, args.state_table, pid, args.catalog)
     program = ReplayProgram(
-        stored.program, stored.dataset, stored.subject, catalog=args.catalog, organic_factor=factor
+        stored.program,
+        stored.dataset,
+        stored.subject,
+        catalog=args.catalog,
+        organic_factor=factor,
+        label_datasets=stored.joins,
     )
     model = fit_checked_model(spark, program)
     store_model(s3, args.artifacts_bucket, program.program, model)
