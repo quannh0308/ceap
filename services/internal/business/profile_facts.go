@@ -29,6 +29,7 @@ type Fact struct {
 	SQL      string
 	Action   string
 	Chart    []Bar
+	Next     Next
 }
 
 type Bar struct {

@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useApi } from '../api/context';
+import { saveDraft } from '../lib/draft';
+import { Button } from '../ui/Button';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
 import Chart from '../ui/Chart';
@@ -62,7 +64,34 @@ function QuestionChart({ q }: { q: DataQuestion }) {
   return <Chart option={buildTopValuesOption(values, colors)} label={q.finding} height={q.chart.length * 26 + 30} />;
 }
 
-function QuestionItem({ q }: { q: DataQuestion }) {
+export function openNext(datasetId: string, next: DataQuestion['next'], navigate: (to: string) => void): void {
+  if (next.kind === 'program') {
+    saveDraft(next.template ? { step: 1, datasetId, template: next.template } : { step: 1, datasetId, goal: next.goal ?? '' });
+    navigate('/programs/new');
+    return;
+  }
+  if (next.kind === 'check') {
+    navigate(`/data/${datasetId}?tab=checks`);
+    return;
+  }
+  document.querySelector('[aria-label="What your data is missing"]')?.scrollIntoView({ behavior: 'smooth' });
+}
+
+const NEXT_ICONS: Record<string, 'add' | 'check' | 'person'> = { program: 'add', check: 'check', request: 'person' };
+
+function NextAction({ datasetId, q }: { datasetId: string; q: DataQuestion }) {
+  const navigate = useNavigate();
+  const next = q.next;
+  if (!next?.label) return null;
+  return (
+    <div>
+      {next.rule && <p>Proposed check: <code>{next.rule}</code> must hold for every row.</p>}
+      <Button variant="outlined" icon={NEXT_ICONS[next.kind]} onClick={() => openNext(datasetId, next, navigate)}>{next.label}</Button>
+    </div>
+  );
+}
+
+function QuestionItem({ q, datasetId }: { q: DataQuestion; datasetId: string }) {
   return (
     <li className="question">
       <h3>{q.question}</h3>
@@ -77,7 +106,7 @@ function QuestionItem({ q }: { q: DataQuestion }) {
           <pre>{q.sql}</pre>
         </details>
       )}
-      {q.action === 'program' && <Link to="/programs/new">Start a program from this</Link>}
+      <NextAction datasetId={datasetId} q={q} />
     </li>
   );
 }
@@ -97,7 +126,7 @@ export function DatasetQuestions({ id }: { id: string }) {
       </p>
       <MiningNote mining={data.status === 'mining'} minedAt={data.minedAt} />
       {data.questions.length === 0 && data.status === 'mining' ? null : data.questions.length === 0 ? <p>No fact stood out strongly enough to ask about.</p> : (
-        <ol className="questions">{data.questions.map((q) => <QuestionItem key={q.question} q={q} />)}</ol>
+        <ol className="questions">{data.questions.map((q) => <QuestionItem key={q.question} q={q} datasetId={id} />)}</ol>
       )}
     </Card>
   );

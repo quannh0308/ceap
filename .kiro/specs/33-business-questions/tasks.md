@@ -31,7 +31,7 @@
 - [ ] 5. More facts and actions
   - [ ] 5.1 RFM segments for person, time and amount
   - [ ] 5.2 Pattern floor when mining finds too little
-  - [ ] 5.3 Actions open a prefilled program, check or data request
+  - [x] 5.3 Actions open a prefilled program, check or data request (`next` on each question: contradictions propose a check rule, repeats and segments start `customer-value`, days by score starts `review-request`, repeated placeholder text opens the data request card)
   - _Requirements: 5.2_
 
 - [ ] 6. Proof on dev

@@ -2189,7 +2189,7 @@ components:
             $ref: "#/components/schemas/DataQuestion"
     DataQuestion:
       type: object
-      required: [kind, dataset, columns, question, finding, score, support, sql, action, chart]
+      required: [kind, dataset, columns, question, finding, score, support, sql, action, chart, next]
       properties:
         kind:
           type: string
@@ -2210,6 +2210,24 @@ components:
         action:
           type: string
           description: What the question leads to, explain, check, segment or program
+        next:
+          type: object
+          description: The step the question opens, prefilled
+          required: [kind, label]
+          properties:
+            kind:
+              type: string
+              enum: [program, check, request]
+            label: { type: string }
+            template:
+              type: string
+              description: The template a new program starts from
+            goal:
+              type: string
+              description: The goal a new program is drafted from when no template fits
+            rule:
+              type: string
+              description: The condition a proposed check keeps
         chart:
           type: array
           items:

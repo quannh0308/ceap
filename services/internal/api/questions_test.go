@@ -17,9 +17,11 @@ import (
 
 func TestConvertQuestionsKeepsChartsAndReads(t *testing.T) {
 	r := business.Result{Probes: 3, Reads: []business.Read{{Dataset: "orders", Version: 2}},
-		Questions: []business.Fact{{Kind: "skew", Question: "Q", Chart: []business.Bar{{Label: "a", Value: 2}}}, {Kind: "outlier"}}}
+		Questions: []business.Fact{{Kind: "skew", Question: "Q", Chart: []business.Bar{{Label: "a", Value: 2}},
+			Next: business.Next{Kind: business.NextProgram, Label: "L", Template: "customer-value"}}, {Kind: "outlier"}}}
 	out := convertQuestions("orders", r)
-	if out.Probes != 3 || len(out.Reads) != 1 || out.Reads[0].Version != 2 || len(out.Questions) != 2 || out.Questions[0].Chart[0].Value != 2 || out.Questions[1].Chart == nil {
+	if out.Probes != 3 || len(out.Reads) != 1 || out.Reads[0].Version != 2 || len(out.Questions) != 2 || out.Questions[0].Chart[0].Value != 2 || out.Questions[1].Chart == nil ||
+		*out.Questions[0].Next.Template != "customer-value" || out.Questions[0].Next.Goal != nil {
 		t.Fatalf("out = %+v", out)
 	}
 }

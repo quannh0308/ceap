@@ -2,7 +2,9 @@ import type { components } from '../api/schema';
 
 type Questions = components['schemas']['DatasetQuestions'];
 
-const QUESTIONS: Questions['questions'] = [
+type Question = Questions['questions'][number];
+
+const QUESTIONS: Omit<Question, 'next'>[] = [
   {
     "kind": "concentration",
     "dataset": "online_retail_full",
@@ -142,5 +144,12 @@ const QUESTIONS: Questions['questions'] = [
 ];
 
 export function buildDemoQuestions(id: string, version: number): Questions {
-  return { id, status: 'ready', minedAt: '2026-12-14T12:00:00Z', probes: 1, reads: [{ dataset: id, version }], questions: QUESTIONS.map((q) => ({ ...q, dataset: id })) };
+  return { id, status: 'ready', minedAt: '2026-12-14T12:00:00Z', probes: 1, reads: [{ dataset: id, version }], questions: QUESTIONS.map((q) => ({ ...q, dataset: id, next: planDemoNext(q) })) };
+}
+
+function planDemoNext(q: Omit<Question, 'next'>): Question['next'] {
+  if (q.kind === 'repeated_text') return { kind: 'request', label: `Ask the owner for the real ${q.columns.join(', ')}` };
+  if (q.kind === 'outlier' || q.kind === 'spike') return { kind: 'check', label: `Review the checks of ${q.dataset}` };
+  if (q.kind === 'repeat') return { kind: 'program', label: 'Start a program for the repeat customers', template: 'customer-value' };
+  return { kind: 'program', label: 'Start a program from this', goal: `Look after the ${q.columns.join(', ')} values: ${q.finding}` };
 }

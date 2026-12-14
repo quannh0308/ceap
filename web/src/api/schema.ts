@@ -1337,6 +1337,18 @@ export interface components {
             sql: string;
             /** @description What the question leads to, explain, check, segment or program */
             action: string;
+            /** @description The step the question opens, prefilled */
+            next: {
+                /** @enum {string} */
+                kind: "program" | "check" | "request";
+                label: string;
+                /** @description The template a new program starts from */
+                template?: string;
+                /** @description The goal a new program is drafted from when no template fits */
+                goal?: string;
+                /** @description The condition a proposed check keeps */
+                rule?: string;
+            };
             chart: {
                 label: string;
                 /** Format: double */

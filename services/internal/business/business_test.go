@@ -250,3 +250,26 @@ func TestCount(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanNextGivesEveryKindAnAction(t *testing.T) {
+	cases := []struct {
+		f    Fact
+		kind string
+		want string
+	}{
+		{Fact{Kind: "contradiction", Dataset: "orders + reviews", Columns: []string{"written_at", "delivered_at"}}, NextCheck, "written_at >= delivered_at - INTERVAL '1' DAY"},
+		{Fact{Kind: "repeat", Columns: []string{"customer_id"}}, NextProgram, "customer-value"},
+		{Fact{Kind: "skew", Dataset: "items", Columns: []string{"seller_id"}, Finding: "f"}, NextProgram, "Look after the seller id values in items: f"},
+		{Fact{Kind: "relation", Action: "explain"}, NextProgram, "review-request"},
+		{Fact{Kind: "relation", Action: "program", Question: "q"}, NextProgram, "Act on the rows where q"},
+		{Fact{Kind: "repeated_text", Columns: []string{"description"}}, NextRequest, "Ask the owner for the real description"},
+		{Fact{Kind: "outlier", Dataset: "pay"}, NextCheck, "Review the checks of pay"},
+	}
+	for _, c := range cases {
+		n := PlanNext(&c.f)
+		got := n.Rule + n.Template + n.Goal
+		if n.Kind != c.kind || (got != c.want && n.Label != c.want) {
+			t.Errorf("%s: got %+v", c.f.Kind, n)
+		}
+	}
+}

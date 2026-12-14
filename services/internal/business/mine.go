@@ -24,7 +24,7 @@ type Read struct {
 }
 
 func Probes(g Group) []Probe {
-	return slices.Concat(OrderProbes(g), RepeatProbes(g), LagProbes(g), RateProbes(g))
+	return slices.Concat(OrderProbes(g), RepeatProbes(g), LagProbes(g), RateProbes(g), RFMProbes(g))
 }
 
 func Mine(ctx context.Context, q readout.QueryRunner, g Group) (Result, error) {
@@ -87,5 +87,9 @@ func PickQuestions(facts []Fact) []Fact {
 		}
 	}
 	out = append(out, rest...)
-	return out[:min(MaxQuestions, len(out))]
+	out = out[:min(MaxQuestions, len(out))]
+	for i := range out {
+		out[i].Next = PlanNext(&out[i])
+	}
+	return out
 }

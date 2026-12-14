@@ -1,9 +1,10 @@
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
 import { buildDemoHandlers, createDemoState } from '../demo/handlers';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
-import { nameKind } from './DatasetQuestions';
+import { nameKind, openNext } from './DatasetQuestions';
 
 useMockServer();
 beforeEach(() => {
@@ -26,6 +27,24 @@ test('while CEAP mines again the card says so', async () => {
   renderApp('/data/online_retail_full');
   expect(await screen.findByText(/CEAP is mining this data again/)).toBeInTheDocument();
   expect(screen.queryByText(/No fact stood out/)).not.toBeInTheDocument();
+});
+
+test('a question opens a prefilled program, check or data request', async () => {
+  renderApp('/data/online_retail_full');
+  const card = (await screen.findByRole('heading', { name: 'Questions CEAP asked about this data' })).closest('section') as HTMLElement;
+  const buttons = await within(card).findAllByRole('button', { name: /Start a program|Review the checks|Ask the owner/ });
+  expect(buttons.length).toBeGreaterThan(0);
+  const start = within(card).getAllByRole('button', { name: /Start a program/ })[0];
+  await userEvent.click(start);
+  expect(JSON.parse(localStorage.getItem('ceap.draft') ?? '{}')).toMatchObject({ step: 1, datasetId: 'online_retail_full' });
+});
+
+test('openNext sends a check to the checks tab', () => {
+  const to: string[] = [];
+  openNext('olist', { kind: 'check', label: 'x', rule: 'a >= b' }, (t) => to.push(t));
+  expect(to).toEqual(['/data/olist?tab=checks']);
+  openNext('olist', { kind: 'request', label: 'y' }, (t) => to.push(t));
+  expect(to).toHaveLength(1);
 });
 
 test('fact kinds have plain names', () => {

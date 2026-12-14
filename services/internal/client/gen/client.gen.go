@@ -388,6 +388,27 @@ func (e DataOwnerInputChannel) Valid() bool {
 	}
 }
 
+// Defines values for DataQuestionNextKind.
+const (
+	DataQuestionNextKindCheck   DataQuestionNextKind = "check"
+	DataQuestionNextKindProgram DataQuestionNextKind = "program"
+	DataQuestionNextKindRequest DataQuestionNextKind = "request"
+)
+
+// Valid indicates whether the value is a known member of the DataQuestionNextKind enum.
+func (e DataQuestionNextKind) Valid() bool {
+	switch e {
+	case DataQuestionNextKindCheck:
+		return true
+	case DataQuestionNextKindProgram:
+		return true
+	case DataQuestionNextKindRequest:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatasetCheckKind.
 const (
 	DatasetCheckKindAnomaly     DatasetCheckKind = "anomaly"
@@ -909,16 +930,16 @@ func (e ResultSubmissionKind) Valid() bool {
 
 // Defines values for ResultSubmissionScope.
 const (
-	All     ResultSubmissionScope = "all"
-	Program ResultSubmissionScope = "program"
+	ResultSubmissionScopeAll     ResultSubmissionScope = "all"
+	ResultSubmissionScopeProgram ResultSubmissionScope = "program"
 )
 
 // Valid indicates whether the value is a known member of the ResultSubmissionScope enum.
 func (e ResultSubmissionScope) Valid() bool {
 	switch e {
-	case All:
+	case ResultSubmissionScopeAll:
 		return true
-	case Program:
+	case ResultSubmissionScopeProgram:
 		return true
 	default:
 		return false
@@ -1652,7 +1673,21 @@ type DataQuestion struct {
 	Finding string `json:"finding"`
 
 	// Kind The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text
-	Kind     string  `json:"kind"`
+	Kind string `json:"kind"`
+
+	// Next The step the question opens, prefilled
+	Next struct {
+		// Goal The goal a new program is drafted from when no template fits
+		Goal  *string              `json:"goal,omitempty"`
+		Kind  DataQuestionNextKind `json:"kind"`
+		Label string               `json:"label"`
+
+		// Rule The condition a proposed check keeps
+		Rule *string `json:"rule,omitempty"`
+
+		// Template The template a new program starts from
+		Template *string `json:"template,omitempty"`
+	} `json:"next"`
 	Question string  `json:"question"`
 	Score    float64 `json:"score"`
 
@@ -1660,6 +1695,9 @@ type DataQuestion struct {
 	Sql     string `json:"sql"`
 	Support int64  `json:"support"`
 }
+
+// DataQuestionNextKind defines model for DataQuestion.Next.Kind.
+type DataQuestionNextKind string
 
 // DataStory The "About this data" story; numbers in needs come from the findings, never from the language model
 type DataStory struct {
