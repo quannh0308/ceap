@@ -212,9 +212,15 @@ def summarize(rows: DataFrame, pairs: DataFrame) -> dict[str, int]:
     return out
 
 
-def write_rollup(spark: SparkSession, rows: DataFrame, table: str) -> None:
+def check_partitioned(spark: SparkSession, table: str) -> bool:
+    return any(r["col_name"] == "Part 0" for r in spark.sql(f"DESCRIBE TABLE {table}").collect())
+
+
+def write_rollup(spark: SparkSession, rows: DataFrame, table: str, key: str) -> None:
     if not spark.catalog.tableExists(table):
-        rows.limit(0).writeTo(table).using("iceberg").create()
+        rows.limit(0).writeTo(table).using("iceberg").partitionedBy(sf.bucket(1, key)).create()
+    elif not check_partitioned(spark, table):
+        spark.sql(f"ALTER TABLE {table} ADD PARTITION FIELD bucket(1, `{key}`)")
     spark.sql(f"DELETE FROM {table}")
     rows.writeTo(table).append()
 
@@ -263,7 +269,7 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> d
     rows, pairs = build_rollup(spark, args.catalog, plan)
     rows = rows.cache()
     table = f"{args.catalog}.{NAMESPACE}.{plan['table']}"
-    write_rollup(spark, rows, table)
+    write_rollup(spark, rows, table, "product")
     item = build_state(plan, summarize(rows, pairs), datetime.now(UTC))
     db.put_item(TableName=args.state_table, Item=item)
     rows.unpersist()

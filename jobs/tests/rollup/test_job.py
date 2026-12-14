@@ -6,7 +6,14 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as hs
 from pyspark.sql import SparkSession
 
-from ceap_jobs.rollup.job import add_flags, build_state, check_plan, run
+from ceap_jobs.rollup.job import (
+    add_flags,
+    build_state,
+    check_partitioned,
+    check_plan,
+    run,
+    write_rollup,
+)
 from tests.checks.test_job import FakeDb
 
 ORDERS = [
@@ -128,6 +135,29 @@ def test_run_without_orders_products_or_reviews(spark: SparkSession, shop: dict[
     assert state["rows"] == 3
     assert state["filters"] == {"no_review": 0, "low_score": 0, "few_photos": 0, "incomplete": 0}
     assert state["buyers"] == 4
+
+
+def test_write_rollup_partitions_by_key_so_empty_tasks_open_no_file(spark: SparkSession) -> None:
+    table = "local.ceap.rollup_t_write_product"
+    spark.sql(f"DROP TABLE IF EXISTS {table}")
+    empty = spark.createDataFrame([], "product string, units long")
+    write_rollup(spark, empty, table, "product")
+    assert check_partitioned(spark, table)
+    rows = spark.createDataFrame([("p1", 2), ("p2", 1)], "product string, units long")
+    write_rollup(spark, rows.repartition(4), table, "product")
+    write_rollup(spark, rows, table, "product")
+    assert sorted(r["product"] for r in spark.table(table).collect()) == ["p1", "p2"]
+
+
+def test_write_rollup_adds_the_key_partition_to_an_old_table(spark: SparkSession) -> None:
+    table = "local.ceap.rollup_t_old_product"
+    spark.sql(f"DROP TABLE IF EXISTS {table}")
+    spark.sql(f"CREATE TABLE {table} (product string, units long) USING iceberg")
+    assert not check_partitioned(spark, table)
+    rows = spark.createDataFrame([("p1", 2)], "product string, units long")
+    write_rollup(spark, rows, table, "product")
+    assert check_partitioned(spark, table)
+    assert [r["units"] for r in spark.table(table).collect()] == [2]
 
 
 def test_check_plan_rejects_unsafe_names(shop: dict[str, Any]) -> None:

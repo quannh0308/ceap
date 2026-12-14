@@ -231,7 +231,7 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> d
         "ceap-status", Catalog(args.catalog, args.catalog_id, args.warehouse)
     )
     rows = build_records(spark, args.catalog, plan).cache()
-    write_rollup(spark, rows, f"{args.catalog}.{NAMESPACE}.{plan['table']}")
+    write_rollup(spark, rows, f"{args.catalog}.{NAMESPACE}.{plan['table']}", "record_key")
     item = build_result(plan, rows, datetime.now(UTC))
     db.put_item(TableName=args.state_table, Item=item)
     rows.unpersist()
