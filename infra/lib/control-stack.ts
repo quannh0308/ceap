@@ -19,7 +19,7 @@ import { buildApiStatements, buildQueryStatements, buildTrainArn, buildModelArn,
 import { NAMESPACE } from './data-stack';
 import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
-import { busName, checksJobName, stateTableName } from './ingest-jobs';
+import { busName, checksJobName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
@@ -69,6 +69,13 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/datasets/{id}/questions', apigw.HttpMethod.GET],
   ['/datasets/{id}/questions/{n}/drill', apigw.HttpMethod.POST],
   ['/datasets/{id}/links', apigw.HttpMethod.POST],
+  ['/datasets/{id}/home', apigw.HttpMethod.GET],
+  ['/datasets/{id}/products', apigw.HttpMethod.GET],
+  ['/datasets/{id}/customers', apigw.HttpMethod.GET],
+  ['/datasets/{id}/actions', apigw.HttpMethod.GET],
+  ['/datasets/{id}/actions/{actionId}/start', apigw.HttpMethod.POST],
+  ['/datasets/{id}/status', apigw.HttpMethod.GET],
+  ['/datasets/{id}/status', apigw.HttpMethod.PUT],
   ['/datasets/{id}/needs', apigw.HttpMethod.GET],
   ['/datasets/{id}/needs/{needId}', apigw.HttpMethod.PUT],
   ['/datasets/{id}/needs/{needId}/request', apigw.HttpMethod.POST],
@@ -175,7 +182,7 @@ export class ControlStack extends Stack {
     [buildQueueSendStatement(this.work.queue), new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.key.keyArn] })].forEach((st) => this.apps.connectorScheduler.addToPolicy(st));
     [this.executor, this.arbiter].forEach((fn) => buildAppExecutorStatements(config).forEach((st) => fn.addToRolePolicy(st)));
     this.grantWorkerQueries(props);
-    const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, removalPolicy };
+    const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, apiFunctionArn: apiFunctionArn(config), removalPolicy };
     this.run = new RunWorkflow(this, 'Run', runProps);
     const handler = this.createApiFunction(props);
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
@@ -307,6 +314,8 @@ export class ControlStack extends Stack {
       CEAP_API_FUNCTION_ARN: apiFunctionArn(config),
       CEAP_CHECKS_JOB: checksJobName(config),
       CEAP_ANOMALY_JOB: anomalyJobName(config),
+      CEAP_ROLLUP_JOB: rollupJobName(config),
+      CEAP_STATUS_JOB: statusJobName(config),
     };
   }
 

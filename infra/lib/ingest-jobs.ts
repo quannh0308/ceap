@@ -52,10 +52,7 @@ export class IngestJobs extends Construct {
     this.role = this.createRole(props);
     const security = this.createSecurityConfiguration(props);
     this.securityConfiguration = security;
-    const library = new assets.Asset(this, 'Library', {
-      path: path.join(JOBS_DIR, 'src'),
-      exclude: ['**/__pycache__', '**/*.pyc'],
-    });
+    const library = new assets.Asset(this, 'Library', { path: path.join(JOBS_DIR, 'src'), exclude: ['**/__pycache__', '**/*.pyc'] });
     library.grantRead(this.role);
     const args = {
       '--datalake-formats': 'iceberg',
@@ -76,7 +73,8 @@ export class IngestJobs extends Construct {
     };
     this.gapsJobName = this.createJob(config, 'gaps', gapsArgs, security, GAPS_TIMEOUT_MINUTES).ref;
     this.outcomesJobName = this.createJob(config, 'outcomes', gapsArgs, security).ref;
-    this.checksJobName = this.createJob(config, 'checks', { ...args, '--state_table': stateTableName(config) }, security).ref;
+    const stateArgs = { ...args, '--state_table': stateTableName(config) };
+    [this.checksJobName] = ['checks', 'rollup', 'status'].map((name) => this.createJob(config, name, stateArgs, security).ref);
     const replayArgs = { ...gapsArgs, '--artifacts_bucket': props.artifacts.bucketName };
     this.replayJobName = this.createJob(config, 'replay', replayArgs, security).ref;
     this.featuresJobName = this.createJob(config, 'features', replayArgs, security).ref;
@@ -202,6 +200,16 @@ export function stateTableName(config: StageConfig): string {
   return `ceap-${config.stage}-state`;
 }
 
+export function rollupJobName(config: StageConfig): string {
+  return `ceap-${config.stage}-rollup`;
+}
+
+export function statusJobName(config: StageConfig): string {
+  return `ceap-${config.stage}-status`;
+}
+
+export const HOME_PREFIXES = ['ROLLUP#*', 'STATUS#*'];
+
 export function checksJobName(config: StageConfig): string {
   return `ceap-${config.stage}-checks`;
 }
@@ -220,7 +228,7 @@ export function buildRunStatements(config: StageConfig): iam.PolicyStatement[] {
     new iam.PolicyStatement({
       actions: ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
       resources: [arn('dynamodb', `table/${stateTableName(config)}`)],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${FINDING_PREFIX}*`, TAXI_DATASET_KEY, ...ONLINE_PREFIXES] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${FINDING_PREFIX}*`, TAXI_DATASET_KEY, ...ONLINE_PREFIXES, ...HOME_PREFIXES] } },
     }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [arn('events', `event-bus/${busName(config)}`)] }),
   ];

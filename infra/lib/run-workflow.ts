@@ -52,6 +52,7 @@ export interface RunWorkflowProps {
   arbiter: lambda.IFunction;
   executor: lambda.IFunction;
   artifacts: s3.IBucket;
+  apiFunctionArn: string;
   removalPolicy: RemovalPolicy;
 }
 
@@ -95,9 +96,10 @@ export class RunWorkflow extends Construct {
       task.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     const complete = catchInto(this.updateRun(props, 'Complete', 'succeeded'));
     const done = new sfn.Succeed(this, 'Done');
-    complete.next(catchInto(this.emitCompleted(props, 'EmitCompleted', "'succeeded'", 'null'))).next(done);
+    const refresh = this.refreshHome(props, done);
+    complete.next(catchInto(this.emitCompleted(props, 'EmitCompleted', "'succeeded'", 'null'))).next(refresh);
     const partial = catchInto(this.updateRun(props, 'Partial', 'partially_succeeded', { errorCode: "{% 'failed_batches' %}", errorMessage: FAILED_BATCHES }));
-    partial.next(catchInto(this.emitCompleted(props, 'EmitPartial', "'partially_succeeded'", "'failed_batches'"))).next(done);
+    partial.next(catchInto(this.emitCompleted(props, 'EmitPartial', "'partially_succeeded'", "'failed_batches'"))).next(refresh);
     const tally = sfn.Choice.jsonata(this, 'AnyBatchFailed')
       .when(sfn.Condition.jsonata('{% $states.input.failedBatches > 0 %}'), partial)
       .otherwise(complete);
@@ -243,6 +245,19 @@ export class RunWorkflow extends Construct {
         },
       ],
     });
+  }
+
+  private refreshHome(props: RunWorkflowProps, next: sfn.IChainable): sfn.TaskStateBase {
+    const refresh = tasks.CallAwsService.jsonata(this, 'RefreshHome', {
+      service: 'lambda',
+      action: 'invoke',
+      iamResources: [props.apiFunctionArn],
+      iamAction: 'lambda:InvokeFunction',
+      parameters: { FunctionName: props.apiFunctionArn, InvocationType: 'Event', Payload: "{% $string({'refreshProgram': $programId}) %}" },
+    });
+    refresh.addCatch(next, { errors: [sfn.Errors.ALL], outputs: '{% $states.input %}' });
+    refresh.next(next);
+    return refresh;
   }
 
   private recordFailure(props: RunWorkflowProps): sfn.TaskStateBase {

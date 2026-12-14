@@ -81,7 +81,7 @@ export class IngestWorkflow extends Construct {
 
   private buildDefinition(props: IngestWorkflowProps): sfn.IChainable {
     const ready = new sfn.Succeed(this, 'Ready');
-    const anomaly = this.runGlueStep(anomalyJobName(props.config), 'RunAnomaly', 'AnomalyFailed', this.mineQuestions(props, ready));
+    const anomaly = this.runGlueStep(anomalyJobName(props.config), 'RunAnomaly', 'AnomalyFailed', this.mineQuestions(props, this.refreshHome(props, ready)));
     const checks = this.runGlueStep(checksJobName(props.config), 'RunChecks', 'ChecksFailed', anomaly);
     const failed = this.markStatus(props, 'RecordFailure', 'FAILED', { reason: FAILURE_REASON });
     failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: '{% $states.input.Error %}' }));
@@ -127,6 +127,19 @@ export class IngestWorkflow extends Construct {
     mine.addCatch(next, { errors: [sfn.Errors.ALL], outputs: '{% $states.input %}' });
     mine.next(next);
     return mine;
+  }
+
+  private refreshHome(props: IngestWorkflowProps, next: sfn.IChainable): sfn.TaskStateBase {
+    const refresh = tasks.CallAwsService.jsonata(this, 'RefreshHome', {
+      service: 'lambda',
+      action: 'invoke',
+      iamResources: [props.apiFunctionArn],
+      iamAction: 'lambda:InvokeFunction',
+      parameters: { FunctionName: props.apiFunctionArn, InvocationType: 'Event', Payload: "{% $string({'refreshHome': $id}) %}" },
+    });
+    refresh.addCatch(next, { errors: [sfn.Errors.ALL], outputs: '{% $states.input %}' });
+    refresh.next(next);
+    return refresh;
   }
 
   private proposeSchema(props: IngestWorkflowProps, ready: sfn.IChainable): sfn.TaskStateBase {

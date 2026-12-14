@@ -134,6 +134,7 @@ test('the workflow walks INGESTING, PROFILING and READY in order', () => {
     'RunChecks',
     'RunAnomaly',
     'MineQuestions',
+    'RefreshHome',
     'Ready',
   ]);
 });
@@ -143,8 +144,34 @@ test('MineQuestions starts the api asynchronously and never fails the ingest', (
   expect(JSON.stringify(mine)).toContain('aws-sdk:lambda:invoke');
   expect(mine.Arguments?.InvocationType).toBe('Event');
   expect(mine.Arguments?.FunctionName).toContain('function:ceap-test-api');
-  expect(mine.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'Ready' })]);
-  expect(mine.Next).toBe('Ready');
+  expect(mine.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'RefreshHome' })]);
+  expect(mine.Next).toBe('RefreshHome');
+});
+
+test('RefreshHome asks the api to rebuild the rollup and status columns and never fails the ingest', () => {
+  const refresh = definition.States.RefreshHome;
+  expect(refresh.Arguments?.InvocationType).toBe('Event');
+  expect(refresh.Arguments?.Payload).toBe("{% $string({'refreshHome': $id}) %}");
+  expect(refresh.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'Ready' })]);
+  expect(refresh.Next).toBe('Ready');
+});
+
+test('the rollup and status jobs write only their state items and the API may start them', () => {
+  for (const name of ['rollup', 'status']) {
+    data.hasResourceProperties('AWS::Glue::Job', {
+      Name: `ceap-test-${name}`,
+      DefaultArguments: Match.objectLike({ '--state_table': 'ceap-test-state', '--datalake-formats': 'iceberg' }),
+    });
+  }
+  const statements = collectStatements(data, 'ceap-test-glue-eu-west-1');
+  expect(JSON.stringify(statements)).toContain('"ROLLUP#*","STATUS#*"');
+  const api = JSON.stringify(control.findResources('AWS::IAM::Policy'));
+  expect(api).toContain('job/ceap-test-rollup');
+  expect(api).toContain('job/ceap-test-status');
+  control.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'ceap-test-api',
+    Environment: { Variables: Match.objectLike({ CEAP_ROLLUP_JOB: 'ceap-test-rollup', CEAP_STATUS_JOB: 'ceap-test-status' }) },
+  });
 });
 
 test('a failed schema proposal and a failed check still end in Ready', () => {
@@ -170,7 +197,7 @@ test('the checks job writes only finding items and the API may start only the ch
     expect.objectContaining({
       Action: ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
       Resource: 'arn:aws:dynamodb:eu-west-1:123456789012:table/ceap-test-state',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'DATASET#taxi_trips', 'FEATURES#*', 'AGREEMENT#*', 'DRIFT#*'] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'DATASET#taxi_trips', 'FEATURES#*', 'AGREEMENT#*', 'DRIFT#*', 'ROLLUP#*', 'STATUS#*'] } },
     }),
   ]);
   const api = JSON.stringify(control.findResources('AWS::IAM::Policy'));

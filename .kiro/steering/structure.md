@@ -25,6 +25,7 @@ services/                   Go module github.com/quannh0308/ceap/services
   internal/model            model registry
   internal/llm              Bedrock client, masking, prompts
   internal/need             data needs, ranking, data requests (milestone 30)
+  internal/home             data home: family roles, rollup and status plans, actions (milestone 35)
   internal/store            DynamoDB access
   internal/bus              EventBridge publisher for the ceap events
   internal/api              handlers for generated OpenAPI server
@@ -37,6 +38,8 @@ jobs/                       Python uv project, package ceap_jobs
   src/ceap_jobs/ingest      file to Iceberg
   src/ceap_jobs/profile     column profiles
   src/ceap_jobs/checks      built-in data checks, findings (milestone 27)
+  src/ceap_jobs/rollup      per-product rollup of a family (milestone 35)
+  src/ceap_jobs/status      per-record status columns (milestone 35)
   src/ceap_jobs/gaps        run a program's gap SQL, eligibility
   src/ceap_jobs/features    point-in-time features
   src/ceap_jobs/train       SageMaker training entry point
@@ -95,6 +98,9 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | Confirmed group joins (milestone 33) | `GROUP#<datasetId>` | `JOINS` |
 | Cached column embedding (milestone 33) | `EMBED#<hash>` | `TITAN` |
 | Stored questions (milestone 33) | `QUESTIONS#<datasetId>` | `LATEST` |
+| Product rollup state (milestone 35) | `ROLLUP#<datasetId>` | `PRODUCT` |
+| Customer summary (milestone 35) | `CUSTOMERS#<datasetId>` | `LATEST` |
+| Status columns setting and result (milestone 35) | `STATUS#<datasetId>` | `SETTING` or `RESULT` |
 
 Rules: version numbers are zero-padded to 6 digits (`VERSION#000001`), so
 they sort. Index `gsi1` (`gsi1pk = RUN#<runId>`, `gsi1sk = RUN`) finds a run
@@ -108,7 +114,7 @@ links carry `gsi1pk = APP#<appId>#CONNECTORS`, so uninstall finds them. Budget k
 | Kind | Names |
 |---|---|
 | Step Functions | `ceap-<stage>-ingest`, `ceap-<stage>-run`, `ceap-<stage>-train` |
-| Glue jobs | `ceap-<stage>-ingest`, `-profile`, `-gaps`, `-outcomes`, `-replay`, `-taxi-load`, `-checks` |
+| Glue jobs | `ceap-<stage>-ingest`, `-profile`, `-gaps`, `-outcomes`, `-replay`, `-taxi-load`, `-checks`, `-rollup`, `-status` |
 | Firehose | `ceap-<stage>-actions`, `ceap-<stage>-results` |
 | Lambdas | `ceap-<stage>-api`, `-mcp`, `-arbiter`, `-executor`, `-scorer`, `-proposer` |
 | Schedules | `ceap-<stage>-outcomes-daily` |
@@ -138,7 +144,8 @@ links carry `gsi1pk = APP#<appId>#CONNECTORS`, so uninstall finds them. Budget k
 ## Iceberg tables, namespace `ceap`
 
 `ds_<dataset>` (raw, partitioned by ingest day), `profiles`, `gaps`,
-`actions`, `results`, `outcomes`, `features_<program>`, `scores_<program>`.
+`actions`, `results`, `outcomes`, `features_<program>`, `scores_<program>`,
+`rollup_<dataset>_product` and `status_<dataset>` (milestone 35, replaced per run).
 
 ## REST routes
 

@@ -4,7 +4,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { anomalyJobName } from './anomaly-job';
-import { REPLAY_PREFIX, UPLOADS_PREFIX, checksJobName } from './ingest-jobs';
+import { REPLAY_PREFIX, UPLOADS_PREFIX, checksJobName, rollupJobName, statusJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
 export interface ApiAccessProps {
@@ -92,7 +92,10 @@ export function buildConnectStatements(props: RunAccessProps): iam.PolicyStateme
     new iam.PolicyStatement({ actions: ['secretsmanager:GetSecretValue'], resources: [props.answerKeyArn] }),
     new iam.PolicyStatement({ actions: ['firehose:PutRecordBatch'], resources: [props.resultsStreamArn] }),
     new iam.PolicyStatement({ actions: ['glue:GetJob'], resources: [arn('glue', `job/ceap-${props.config.stage}-*`)] }),
-    new iam.PolicyStatement({ actions: ['glue:StartJobRun'], resources: [arn('glue', `job/${checksJobName(props.config)}`), arn('glue', `job/${anomalyJobName(props.config)}`)] }),
+    new iam.PolicyStatement({
+      actions: ['glue:StartJobRun'],
+      resources: [checksJobName, anomalyJobName, rollupJobName, statusJobName].map((name) => arn('glue', `job/${name(props.config)}`)),
+    }),
     ...buildSmokeStatements(props),
   ];
 }
