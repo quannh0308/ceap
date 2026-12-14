@@ -20,6 +20,13 @@ type Table struct {
 	Key     []string
 	Time    string
 	Columns []dataset.ColumnProfile
+	Notes   *Notes
+}
+
+type Notes struct {
+	About   string
+	Meaning map[string]string
+	PII     []string
 }
 
 type Link struct {
@@ -41,6 +48,7 @@ type Sources struct {
 	Versions Versions
 	Profiles dataset.ProfileReader
 	Programs []program.Version
+	Worder   QuestionWorder
 }
 
 func GroupJoins(id string, programs []program.Version) []string {
@@ -83,7 +91,8 @@ func LoadTable(ctx context.Context, s Sources, id string) (Table, error) {
 	if err != nil {
 		return Table{}, fmt.Errorf("load table %s: %w", id, err)
 	}
-	return Table{Dataset: id, Version: d.Version, Rows: d.RowCount, Key: d.Schema.EntityKey, Time: d.Schema.TimeColumn, Columns: cols}, nil
+	return Table{Dataset: id, Version: d.Version, Rows: d.RowCount, Key: d.Schema.EntityKey, Time: d.Schema.TimeColumn,
+		Columns: cols, Notes: &Notes{About: d.Schema.Summary, Meaning: d.Schema.Meanings, PII: d.Schema.PIIColumns}}, nil
 }
 
 func LoadGroup(ctx context.Context, s Sources, id string) (Group, error) {

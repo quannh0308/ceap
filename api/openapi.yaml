@@ -2210,6 +2210,9 @@ components:
         action:
           type: string
           description: What the question leads to, explain, check, segment or program
+        worded:
+          type: string
+          description: The question in plain words by the language model, grounded by retrieval over the profile, roles, glossary and the fact, and kept only when every number and quoted value is in the fact
         next:
           type: object
           description: The step the question opens, prefilled

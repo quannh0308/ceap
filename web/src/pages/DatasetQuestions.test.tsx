@@ -54,6 +54,15 @@ test('openNext starts a prefilled program at the review step', () => {
   expect(JSON.parse(localStorage.getItem('ceap.draft') ?? '{}')).toMatchObject({ step: 2, specYaml: 'program: x', gapsSql: 'SELECT 1' });
 });
 
+test('a worded question leads and keeps the mined sentence under it', async () => {
+  server.use(http.get(`${API}/datasets/online_retail_full/questions`, () => HttpResponse.json({ datasetId: 'olist', status: 'ready', probes: 1, reads: [], questions: [
+    { kind: 'relation', dataset: 'olist', columns: ['a'], question: 'Mined question?', worded: 'Plain question?', finding: 'f', score: 1, support: 1, sql: 'SELECT 1', action: 'explain', chart: [], next: { kind: 'check', label: 'Check' } },
+  ] })));
+  renderApp('/data/online_retail_full');
+  expect(await screen.findByRole('heading', { name: 'Plain question?' })).toBeInTheDocument();
+  expect(screen.getByText('Mined as: Mined question?')).toBeInTheDocument();
+});
+
 test('fact kinds have plain names', () => {
   expect(nameKind('skew')).toBe('Few hold most');
   expect(nameKind('new_kind')).toBe('new_kind');

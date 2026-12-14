@@ -43,6 +43,10 @@ func IsCurrent(ctx context.Context, v Versions, s Stored) (bool, error) {
 	return true, nil
 }
 
+type QuestionWorder interface {
+	WordQuestions(ctx context.Context, g Group, facts []Fact) error
+}
+
 func MineAndStore(ctx context.Context, src Sources, q readout.QueryRunner, all []dataset.Dataset, st Store, id string, now time.Time) (Stored, error) {
 	g, err := LoadGroup(ctx, src, id)
 	if err != nil {
@@ -54,6 +58,11 @@ func MineAndStore(ctx context.Context, src Sources, q readout.QueryRunner, all [
 	r, err := Mine(ctx, q, g)
 	if err != nil {
 		return Stored{}, err
+	}
+	if src.Worder != nil {
+		if err := src.Worder.WordQuestions(ctx, g, r.Questions); err != nil {
+			r.WordingError = err.Error()
+		}
 	}
 	s := Stored{Dataset: id, Result: r, MinedAt: now}
 	if err := st.WriteQuestions(ctx, s); err != nil {

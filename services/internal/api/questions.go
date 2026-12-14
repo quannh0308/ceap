@@ -55,7 +55,7 @@ func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored,
 	if err != nil {
 		return business.Stored{}, err
 	}
-	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs}
+	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Worder: s.deps.Worder}
 	st := s.deps.Questions
 	if st == nil {
 		st = discardQuestions{}
@@ -110,6 +110,7 @@ func convertQuestions(id string, r business.Result) gen.DatasetQuestions {
 		q.Next.Kind, q.Next.Label = gen.DataQuestionNextKind(f.Next.Kind), f.Next.Label
 		q.Next.Template, q.Next.Goal, q.Next.Rule = optional(f.Next.Template), optional(f.Next.Goal), optional(f.Next.Rule)
 		q.Next.Spec, q.Next.Gaps = optional(f.Next.Spec), optional(f.Next.Gaps)
+		q.Worded = optional(f.Worded)
 		for _, b := range f.Chart {
 			q.Chart = append(q.Chart, struct {
 				Label string  `json:"label"`

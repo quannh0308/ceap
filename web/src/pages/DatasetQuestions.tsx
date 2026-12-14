@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useApi } from '../api/context';
-import { saveDraft } from '../lib/draft';
+import { type Draft, saveDraft } from '../lib/draft';
 import { Button } from '../ui/Button';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
@@ -66,14 +66,14 @@ function QuestionChart({ q }: { q: DataQuestion }) {
   return <Chart option={buildTopValuesOption(values, colors)} label={q.finding} height={q.chart.length * 26 + 30} />;
 }
 
+function draftFor(datasetId: string, next: DataQuestion['next']): Draft {
+  if (next.spec && next.gaps) return { step: 2, datasetId, template: next.template, specYaml: next.spec, gapsSql: next.gaps };
+  return next.template ? { step: 1, datasetId, template: next.template } : { step: 1, datasetId, goal: next.goal ?? '' };
+}
+
 export function openNext(datasetId: string, next: DataQuestion['next'], navigate: (to: string) => void): void {
-  if (next.kind === 'program' && next.spec && next.gaps) {
-    saveDraft({ step: 2, datasetId, template: next.template, specYaml: next.spec, gapsSql: next.gaps });
-    navigate('/programs/new');
-    return;
-  }
   if (next.kind === 'program') {
-    saveDraft(next.template ? { step: 1, datasetId, template: next.template } : { step: 1, datasetId, goal: next.goal ?? '' });
+    saveDraft(draftFor(datasetId, next));
     navigate('/programs/new');
     return;
   }
@@ -101,7 +101,8 @@ function NextAction({ datasetId, q }: { datasetId: string; q: DataQuestion }) {
 function QuestionItem({ q, datasetId }: { q: DataQuestion; datasetId: string }) {
   return (
     <li className="question">
-      <h3>{q.question}</h3>
+      <h3>{q.worded ?? q.question}</h3>
+      {q.worded && <p className="question-mined">Mined as: {q.question}</p>}
       <p>{q.finding}</p>
       <p>
         <Chip>{nameKind(q.kind)}</Chip> <Chip>{ACTION_NAMES[q.action] ?? q.action}</Chip>

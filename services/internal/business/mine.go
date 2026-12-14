@@ -13,9 +13,10 @@ import (
 const MaxQuestions = 8
 
 type Result struct {
-	Questions []Fact
-	Reads     []Read
-	Probes    int
+	Questions    []Fact
+	Reads        []Read
+	Probes       int
+	WordingError string
 }
 
 type Read struct {

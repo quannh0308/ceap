@@ -1700,6 +1700,9 @@ type DataQuestion struct {
 	// Sql The version-pinned query behind the fact; empty when the fact comes from the column profile
 	Sql     string `json:"sql"`
 	Support int64  `json:"support"`
+
+	// Worded The question in plain words by the language model, grounded by retrieval over the profile, roles, glossary and the fact, and kept only when every number and quoted value is in the fact
+	Worded *string `json:"worded,omitempty"`
 }
 
 // DataQuestionNextKind defines model for DataQuestion.Next.Kind.

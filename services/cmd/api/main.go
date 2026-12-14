@@ -33,6 +33,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api"
 	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/app/install"
+	"github.com/quannh0308/ceap/services/internal/appkit/ragenrich"
 	"github.com/quannh0308/ceap/services/internal/bus"
 	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/chooser"
@@ -170,15 +171,15 @@ func main() {
 		Tokens: &api.DynamoTokens{Client: db, Table: cfg.TableName}, Approvers: api.ExecutorApprovers{Configs: store.NewExecutors(db, cfg.TableName)},
 		Starter: gap.NewStepFunctionsStarter(sfn.NewFromConfig(awsCfg), cfg.RunMachine),
 		Events:  bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
-		Ask:     buildAskDeps(awsCfg, cfg, db),
-		Fix:     buildFixDeps(awsCfg, cfg, db),
-		Route:   buildRouteDeps(awsCfg, cfg, db), Hold: buildHoldConnectDeps(awsCfg, cfg, db),
+		Ask:     buildAskDeps(awsCfg, cfg, db), Fix: buildFixDeps(awsCfg, cfg, db),
+		Route: buildRouteDeps(awsCfg, cfg, db), Hold: buildHoldConnectDeps(awsCfg, cfg, db),
 		Results: buildResultDeps(ctx, awsCfg, cfg, db),
 		Counts:  store.NewActions(db, cfg.TableName), Candidates: candidate.NewRegistry(db, cfg.TableName),
 		ActionDetails: actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
 		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine)},
 		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient), ReceiptFiles: result.S3Files{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
 		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg), Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Miner: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction},
+		Worder:     buildWorder(awsCfg, cfg),
 		CheckStore: store.NewChecks(db, cfg.TableName), Needs: store.NewNeeds(db, cfg.TableName), Sender: buildNeedSender(awsCfg, cfg, db), Agent: store.NewAgentStore(db, cfg.TableName, cfg.Stage, store.DefaultAgentBudgetUSD),
 		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Schedules: buildProgramSchedules(awsCfg, cfg),
 	}
@@ -210,4 +211,19 @@ func startLambda(awsCfg aws.Config, cfg config.Config, deps api.Deps) {
 type actionDetails struct {
 	*store.Actions
 	*store.Results
+}
+
+type titanEmbedder struct{ ragenrich.BedrockEmbedder }
+
+func (t titanEmbedder) Embed(ctx context.Context, text string) ([]float32, error) {
+	e, err := t.BedrockEmbedder.Embed(ctx, text)
+	return e.Vector, err
+}
+
+func buildWorder(awsCfg aws.Config, cfg config.Config) business.Worder {
+	client := bedrockruntime.NewFromConfig(awsCfg)
+	return business.Worder{
+		Embed:    titanEmbedder{ragenrich.BedrockEmbedder{Client: client, Model: business.EmbeddingModel}},
+		Converse: client, Model: cfg.BedrockModelID,
+	}
 }

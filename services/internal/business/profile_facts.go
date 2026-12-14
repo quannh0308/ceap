@@ -30,6 +30,7 @@ type Fact struct {
 	Action   string
 	Chart    []Bar
 	Next     Next
+	Worded   string
 }
 
 type Bar struct {

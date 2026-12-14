@@ -126,7 +126,7 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
       actions: ['s3:PutObject'],
       resources: [props.landing.arnForObjects(`${UPLOADS_PREFIX}*`)],
     }),
-    new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config)] }),
+    new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config), buildModelArn(props.config, EMBEDDING_MODEL)] }),
     ...buildQueryStatements(props),
     ...buildConnectStatements(props),
   ];
@@ -152,6 +152,8 @@ export function buildMcpStatements(props: McpAccessProps): iam.PolicyStatement[]
 export function buildTrainArn(config: StageConfig): string {
   return `arn:aws:states:${config.region}:${config.account}:stateMachine:ceap-${config.stage}-train`;
 }
+
+export const EMBEDDING_MODEL = 'amazon.titan-embed-text-v2:0';
 
 export function buildModelArn(config: StageConfig, modelId = config.bedrockModelId): string {
   return `arn:aws:bedrock:${config.region}::foundation-model/${modelId}`;

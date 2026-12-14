@@ -1,0 +1,202 @@
+package business
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime/types"
+
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/llm"
+)
+
+const (
+	EmbeddingModel = "amazon.titan-embed-text-v2:0"
+	GroundPassages = 6
+	MaxWorded      = 240
+)
+
+var glossary = []string{
+	"A gap is one thing that is missing or wrong on one subject; CEAP closes gaps with the cheapest action that works.",
+	"A program finds gaps with SQL and acts on them: ask, auto-fill, enrich, fix, hold or route, with a holdout that CEAP leaves alone.",
+	"A contradiction is two dates in the unusual order; a repeat is a value in more than one row; skew means few values hold most rows.",
+	"A relation is a score or a number of days that moves with another column; a segment groups people by recency, frequency and spend.",
+	"Review targeting lists items with no review and the people who own them, ranked by need, recency and past reviews.",
+}
+
+type Embedder interface {
+	Embed(ctx context.Context, text string) ([]float32, error)
+}
+
+// Worder words mined questions in plain language, grounded by retrieval.
+type Worder struct {
+	Embed    Embedder
+	Converse llm.Converser
+	Model    string
+}
+
+func (t Table) notes() Notes {
+	if t.Notes == nil {
+		return Notes{}
+	}
+	return *t.Notes
+}
+
+func describeColumn(t Table, c dataset.ColumnProfile) string {
+	n := t.notes()
+	parts := []string{fmt.Sprintf("Column %s of %s: type %s, %d distinct values", c.Name, t.Dataset, c.Type, c.DistinctCount)}
+	if m := n.Meaning[c.Name]; m != "" {
+		parts = append(parts, "role "+m)
+	}
+	if isKey(t, c.Name) {
+		parts = append(parts, "part of the key")
+	}
+	if !slices.Contains(n.PII, c.Name) && !c.Masked && len(c.TopValues) > 0 {
+		parts = append(parts, "most common "+clip(c.TopValues[0].Value))
+	}
+	return strings.Join(parts, ", ") + "."
+}
+
+func BuildPassages(g Group) []string {
+	out := slices.Clone(glossary)
+	for _, t := range g.Tables {
+		if about := t.notes().About; about != "" {
+			out = append(out, fmt.Sprintf("Dataset %s: %s", t.Dataset, about))
+		}
+		for ic := range t.Columns {
+			out = append(out, describeColumn(t, t.Columns[ic]))
+		}
+	}
+	return out
+}
+
+func cosine(a, b []float32) float64 {
+	var dot, na, nb float64
+	for i := range min(len(a), len(b)) {
+		dot, na, nb = dot+float64(a[i]*b[i]), na+float64(a[i]*a[i]), nb+float64(b[i]*b[i])
+	}
+	return dot / math.Max(math.Sqrt(na*nb), 1e-9)
+}
+
+func embedAll(ctx context.Context, e Embedder, texts []string) ([][]float32, error) {
+	out, errs := make([][]float32, len(texts)), make([]error, len(texts))
+	var wg sync.WaitGroup
+	limit := make(chan struct{}, 8)
+	for i, t := range texts {
+		wg.Go(func() {
+			limit <- struct{}{}
+			out[i], errs[i] = e.Embed(ctx, t)
+			<-limit
+		})
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return nil, fmt.Errorf("embed passages: %w", err)
+		}
+	}
+	return out, nil
+}
+
+func Retrieve(passages []string, vectors [][]float32, query []float32, k int) []string {
+	idx := make([]int, len(passages))
+	for i := range idx {
+		idx[i] = i
+	}
+	slices.SortStableFunc(idx, func(a, b int) int {
+		return -cmpFloat(cosine(vectors[a], query), cosine(vectors[b], query))
+	})
+	out := make([]string, 0, k)
+	for _, i := range idx[:min(k, len(idx))] {
+		out = append(out, passages[i])
+	}
+	return out
+}
+
+func cmpFloat(a, b float64) int {
+	switch {
+	case a < b:
+		return -1
+	case a > b:
+		return 1
+	}
+	return 0
+}
+
+func factText(f *Fact) string {
+	b, _ := json.Marshal(map[string]any{"question": f.Question, "finding": f.Finding, "chart": f.Chart, "columns": f.Columns})
+	return string(b)
+}
+
+func IsWordingGrounded(text string, f *Fact) bool {
+	facts := factText(f)
+	return text != "" && dataset.IsGrounded(text, dataset.CollectNumbers(facts)) && dataset.IsQuoteGrounded(text, dataset.CollectValues(facts))
+}
+
+func buildWordingPrompt(f *Fact, grounding []string) string {
+	return "Rewrite this question about a business dataset as one plain, short question a business owner would ask. " +
+		"Use only numbers and quoted values that appear in the fact. Answer with the question only.\n\nContext:\n- " +
+		strings.Join(grounding, "\n- ") + "\n\nFact: " + factText(f)
+}
+
+func (w Worder) askModel(ctx context.Context, prompt string) (string, error) {
+	out, err := w.Converse.Converse(ctx, &bedrockruntime.ConverseInput{
+		ModelId:         aws.String(w.Model),
+		Messages:        []types.Message{{Role: types.ConversationRoleUser, Content: []types.ContentBlock{&types.ContentBlockMemberText{Value: prompt}}}},
+		InferenceConfig: &types.InferenceConfiguration{MaxTokens: aws.Int32(120), Temperature: aws.Float32(0)},
+	})
+	if err != nil {
+		return "", fmt.Errorf("word question with %s: %w", w.Model, err)
+	}
+	msg, ok := out.Output.(*types.ConverseOutputMemberMessage)
+	if !ok || len(msg.Value.Content) == 0 {
+		return "", nil
+	}
+	text, _ := msg.Value.Content[0].(*types.ContentBlockMemberText)
+	if text == nil {
+		return "", nil
+	}
+	return llm.CleanText(strings.Trim(strings.TrimSpace(text.Value), `"`), MaxWorded), nil
+}
+
+func (w Worder) wordOne(ctx context.Context, f *Fact, passages []string, vectors [][]float32) error {
+	query, err := w.Embed.Embed(ctx, f.Question+" "+f.Finding)
+	if err != nil {
+		return fmt.Errorf("embed question: %w", err)
+	}
+	text, err := w.askModel(ctx, buildWordingPrompt(f, Retrieve(passages, vectors, query, GroundPassages)))
+	if err != nil {
+		return err
+	}
+	if IsWordingGrounded(text, f) {
+		f.Worded = text
+	}
+	return nil
+}
+
+func (w Worder) WordQuestions(ctx context.Context, g Group, facts []Fact) error {
+	passages := BuildPassages(g)
+	vectors, err := embedAll(ctx, w.Embed, passages)
+	if err != nil {
+		return err
+	}
+	errs := make([]error, len(facts))
+	var wg sync.WaitGroup
+	for i := range facts {
+		wg.Go(func() { errs[i] = w.wordOne(ctx, &facts[i], passages, vectors) })
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return fmt.Errorf("word questions of %s: %w", g.Main, err)
+		}
+	}
+	return nil
+}

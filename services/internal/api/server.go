@@ -76,6 +76,7 @@ type Deps struct {
 	Agent           AgentStore
 	Questions       business.Store
 	Miner           QuestionMiner
+	Worder          business.QuestionWorder
 	Needs           NeedStore
 	Sender          NeedSender
 

@@ -1337,6 +1337,8 @@ export interface components {
             sql: string;
             /** @description What the question leads to, explain, check, segment or program */
             action: string;
+            /** @description The question in plain words by the language model, grounded by retrieval over the profile, roles, glossary and the fact, and kept only when every number and quoted value is in the fact */
+            worded?: string;
             /** @description The step the question opens, prefilled */
             next: {
                 /** @enum {string} */
