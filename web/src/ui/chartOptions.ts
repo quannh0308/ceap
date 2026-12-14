@@ -151,6 +151,7 @@ const FINDING_NAMES: Record<string, (column: string) => string> = {
   unique_key: (c) => `repeated ${c}`,
   volume: () => 'unusual days',
   fresh: (c) => `stale ${c}`,
+  relation: (c) => `no matching ${c}`,
 };
 
 export function nameFinding(f: HealthFinding): string {

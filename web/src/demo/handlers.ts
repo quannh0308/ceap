@@ -95,7 +95,7 @@ function saveProgram(state: DemoState, body: { specYaml: string; gapsSql: string
 export function buildProgramHandlers(base: string, state: DemoState): HttpHandler[] {
   return [
     http.get(`${base}/programs`, () =>
-      HttpResponse.json({ items: Object.values(state.programs).map((p) => ({ id: p.id, version: p.version, dataset: p.datasetId, lastRunStatus: state.lastRunStatus?.[p.id] })) }),
+      HttpResponse.json({ items: Object.values(state.programs).map((p) => ({ id: p.id, version: p.version, dataset: p.datasetId, joins: p.joins, lastRunStatus: state.lastRunStatus?.[p.id] })) }),
     ),
     http.post(`${base}/programs/draft`, async ({ request }) => {
       const body = (await request.json()) as { template?: string; goal?: string };

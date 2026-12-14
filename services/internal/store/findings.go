@@ -35,6 +35,7 @@ type findingItem struct {
 	Note     string           `dynamodbav:"note,omitempty"`
 	Fillable *float64         `dynamodbav:"fillable,omitempty"`
 	Tiers    map[string]int64 `dynamodbav:"tiers,omitempty"`
+	Joined   string           `dynamodbav:"joined,omitempty"`
 }
 
 func NewFindings(client FindingAPI, table string) *Findings {
@@ -85,6 +86,6 @@ func decodeFinding(raw map[string]types.AttributeValue) (check.Finding, error) {
 	return check.Finding{
 		CheckID: item.CheckID, Kind: item.Kind, Column: item.Column, Source: item.Source, Failing: item.Failing,
 		Rows: item.Rows, Share: item.Share, Examples: examples, Previous: item.Previous, Note: item.Note,
-		Fillable: item.Fillable, Tiers: item.Tiers,
+		Fillable: item.Fillable, Tiers: item.Tiers, Joined: item.Joined,
 	}, nil
 }

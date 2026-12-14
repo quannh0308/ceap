@@ -117,14 +117,15 @@ func TestDescribeFillableRoundsToAPercent(t *testing.T) {
 func TestDescribeFinding(t *testing.T) {
 	c := Context{}
 	tests := map[string]Finding{
-		"3 rows have no name.":                                            {Kind: "not_empty", Column: "name", Failing: 3},
-		"3 rows have a negative price.":                                   {Kind: "non_negative", Column: "price", Failing: 3},
-		"3 rows have a code shaped unlike the others, such as these.":     {Kind: "pattern", Column: "code", Failing: 3},
-		"3 rows have an invoice shaped unlike the others, such as these.": {Kind: "pattern", Column: "invoice", Failing: 3},
-		"3 rows have no customer.":                                        {Kind: "not_empty", Column: "customer_id", Failing: 3},
-		"3 rows share their id with another row.":                         {Kind: "unique_key", Column: "id", Failing: 3},
-		"3 rows fall on days with an unusual number of rows.":             {Kind: "volume", Column: "day", Failing: 3},
-		"The newest day did not move forward since the previous version.": {Kind: "fresh", Column: "day", Failing: 1},
+		"3 rows have no name.":                                                    {Kind: "not_empty", Column: "name", Failing: 3},
+		"3 rows have a negative price.":                                           {Kind: "non_negative", Column: "price", Failing: 3},
+		"3 rows have a code shaped unlike the others, such as these.":             {Kind: "pattern", Column: "code", Failing: 3},
+		"3 rows have an invoice shaped unlike the others, such as these.":         {Kind: "pattern", Column: "invoice", Failing: 3},
+		"3 rows have no customer.":                                                {Kind: "not_empty", Column: "customer_id", Failing: 3},
+		"3 rows share their id with another row.":                                 {Kind: "unique_key", Column: "id", Failing: 3},
+		"3 rows fall on days with an unusual number of rows.":                     {Kind: "volume", Column: "day", Failing: 3},
+		"The newest day did not move forward since the previous version.":         {Kind: "fresh", Column: "day", Failing: 1},
+		"12 rows have no matching row in m31_customers (matched on customer id).": {Kind: "relation", Column: "customer_id", Failing: 12, Joined: "m31_customers"},
 	}
 	for want, f := range tests {
 		if got := DescribeFinding(f, c); got != want {

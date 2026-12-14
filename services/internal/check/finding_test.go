@@ -18,6 +18,7 @@ func TestExplainFinding(t *testing.T) {
 		{Finding{Kind: "pattern", Column: "stock_code", Failing: 6093}, "In 6,093 rows, the stock code is shaped unlike the other values."},
 		{Finding{Kind: "fresh", Column: "invoice_date", Failing: 1}, "The newest invoice date did not move forward since the previous version."},
 		{Finding{Kind: "volume", Column: "invoice_date", Failing: 1200}, "1,200 rows fall on days with an unusual number of rows."},
+		{Finding{Kind: "relation", Column: "order_id", Failing: 4, Joined: "reviews"}, "4 rows have no matching row in reviews (matched on order id)."},
 		{Finding{Kind: "anomaly", Failing: 1068}, "1,068 rows look unlike the rest of the data: their values together sit far from the usual ones."},
 		{Finding{Kind: "anomaly", Note: "Skipped: too big."}, "Skipped: too big."},
 		{Finding{Kind: "rule", Column: "price", Failing: 3}, "3 rows break the check on price."},

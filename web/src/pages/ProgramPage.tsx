@@ -7,6 +7,7 @@ import { Icon } from '../ui/Icon';
 import { ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { TabPanel, Tabs, useTab, type TabItem } from '../ui/Tabs';
 import { CandidatesCard } from './CandidatesCard';
+import { CombinedDatasets } from './CombinedDatasets';
 import { ModelCard } from './ModelCard';
 import { ProgramOverview } from './ProgramOverview';
 import { ProgramRuns, readHandOffFormat, readReceiptDays } from './ProgramRuns';
@@ -32,7 +33,7 @@ function TabContent({ tab, id, program, runs, title }: ViewProps & { tab: string
     const model = spec.rank?.model;
     return <><CandidatesCard programId={id} hasModel={Boolean(model)} />{model && <ModelCard name={model} programId={id} metric={spec.success ?? ''} />}</>;
   }
-  return <ProgramOverview id={id} datasetId={program.datasetId} runs={runs} />;
+  return <><CombinedDatasets datasetId={program.datasetId} joins={program.joins} /><ProgramOverview id={id} datasetId={program.datasetId} runs={runs} /></>;
 }
 
 function ProgramView({ id, program, runs }: ViewProps) {
@@ -42,10 +43,12 @@ function ProgramView({ id, program, runs }: ViewProps) {
   const status = programStatus(runs);
   const title = goalTitle(spec);
   const ranked = spec.rank?.model ? ', ranked by a model' : '';
+  const joined = Object.values(program.joins ?? {}).map(readableName);
+  const combined = joined.length > 0 ? ` combined with ${joined.join(' and ')}` : '';
   return (
     <div className="page">
       <Link to="/programs" className="back-link"><Icon name="back" size={18} /> Programs</Link>
-      <PageHeader title={title} subtitle={`${readableName(id)}, uses ${readableName(program.datasetId)}${ranked}`}>
+      <PageHeader title={title} subtitle={`${readableName(id)}, uses ${readableName(program.datasetId)}${combined}${ranked}`}>
         <div className="chip-row"><Chip tone={status === 'live' ? 'primary' : 'neutral'}>{STATUS_LABELS[status]}</Chip></div>
       </PageHeader>
       <Tabs label="Program" tabs={tabs} current={tab} onSelect={setTab} />

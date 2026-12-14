@@ -18,10 +18,10 @@
   - [x] 3.3 Relation check written as a `relation` finding
   - _Requirements: 2.3, 4.1, 4.3_
 
-- [ ] 4. API and GUI
-  - [ ] 4.1 Program and run responses carry the joins and the datasets read
-  - [ ] 4.2 Program page "Combines" and dataset page "Used by programs"
-  - [ ] 4.3 Relation finding in plain words
+- [x] 4. API and GUI
+  - [x] 4.1 Program and run responses carry the joins and the datasets read
+  - [x] 4.2 Program page "Combines" and dataset page "Used by programs"
+  - [x] 4.3 Relation finding in plain words
   - _Requirements: 3.1, 3.2, 4.2_
 
 - [ ] 5. Proof on dev

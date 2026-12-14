@@ -190,6 +190,8 @@ func DescribeFinding(f Finding, c Context) string {
 		return fmt.Sprintf("%s %s share their %s with another row.", rows, noun, col)
 	case "volume":
 		return fmt.Sprintf("%s %s fall on days with an unusual number of %s.", rows, noun, noun)
+	case KindRelation:
+		return fmt.Sprintf("%s %s have no matching row in %s (matched on %s).", rows, noun, f.Joined, col)
 	}
 	plain := f
 	plain.Previous = nil

@@ -191,6 +191,7 @@ func convertFindings(list []check.Finding, c check.Context) []gen.Finding {
 			CheckId: f.CheckID, Kind: gen.FindingKind(f.Kind), Column: f.Column, Explain: check.ExplainFinding(*f),
 			Source: gen.FindingSource(source), Failing: f.Failing, Share: float32(f.Share), Examples: examples, Previous: f.Previous,
 			Sentence: &sentence, Fit: convertFit(check.FitFinding(*f, c)), Fillable: convertFillable(f.Fillable),
+			Joined: optionalText(f.Joined),
 		})
 	}
 	return out

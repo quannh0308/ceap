@@ -10,6 +10,7 @@ import { Chip, StatusChip } from '../ui/Chip';
 import { Icon } from '../ui/Icon';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { TabPanel, Tabs, useTab } from '../ui/Tabs';
+import { UsedByPrograms } from './CombinedDatasets';
 import { RelativeTime, ShowMore } from '../ui/Text';
 import { DatasetChecks } from './DatasetChecks';
 import { DatasetColumns, exampleValue } from './DatasetColumns';
@@ -76,6 +77,7 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
       ))}
       {dataset.status === 'READY' && <ReadyCards dataset={dataset} />}
       <WhatItIs dataset={dataset} />
+      <UsedByPrograms datasetId={dataset.id} />
       <ColumnCharts columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} />
       <Card title="Sample values">
         <ul className="plain-list" aria-label="Sample values">

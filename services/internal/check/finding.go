@@ -10,6 +10,7 @@ import (
 const (
 	SourceBuiltIn = "built_in"
 	SourceLearned = "learned"
+	KindRelation  = "relation"
 )
 
 type Finding struct {
@@ -25,6 +26,7 @@ type Finding struct {
 	Note     string
 	Fillable *float64
 	Tiers    map[string]int64
+	Joined   string
 }
 
 type FindingReader interface {
@@ -73,6 +75,8 @@ func ExplainFinding(f Finding) string {
 		text = fmt.Sprintf("%s rows look unlike the rest of the data: their values together sit far from the usual ones.", rows)
 	case "volume":
 		text = fmt.Sprintf("%s rows fall on days with an unusual number of rows.", rows)
+	case KindRelation:
+		text = fmt.Sprintf("%s rows have no matching row in %s (matched on %s).", rows, f.Joined, humanName(col))
 	default:
 		text = fmt.Sprintf("%s rows break the check on %s.", rows, humanName(col))
 	}
