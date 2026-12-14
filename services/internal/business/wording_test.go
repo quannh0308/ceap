@@ -42,7 +42,7 @@ func (f *fakeConverse) Converse(_ context.Context, in *bedrockruntime.ConverseIn
 }
 
 func wordFact() Fact {
-	return Fact{Kind: "relation", Question: `Why is score 2.5x higher when status is "late"?`, Finding: "Average score is 0.2 for status \"late\" (300 rows).", Chart: []Bar{{Label: "late", Value: 0.2}}}
+	return Fact{Kind: "relation", Dataset: "orders", Columns: []string{"score", "status"}, Question: `Why is score 2.5x higher when status is "late"?`, Finding: "Average score is 0.2 for status \"late\" (300 rows).", Chart: []Bar{{Label: "late", Value: 0.2}}}
 }
 
 func TestWordQuestionsKeepsOnlyGroundedText(t *testing.T) {
@@ -126,5 +126,37 @@ func TestWordQuestionsReportsEmbeddingFailure(t *testing.T) {
 	w := Worder{Embed: wordEmbedder{fail: true}, Converse: &fakeConverse{}, Model: "m"}
 	if err := w.WordQuestions(t.Context(), reviewGroup(), []Fact{wordFact()}); err == nil {
 		t.Fatal("want error")
+	}
+}
+
+func priceGroup() Group {
+	return Group{Main: "sales", Tables: []Table{{Dataset: "sales_2010", Version: 1, Key: []string{"invoice"}, Columns: []dataset.ColumnProfile{
+		{Name: "invoice"}, {Name: "unit_price", Type: "double"}, {Name: "quantity", Type: "bigint"}, {Name: "customer_id"},
+	}, Notes: &Notes{Meaning: map[string]string{"unit_price": "amount of money"}}}}}
+}
+
+func TestKeepsMeaningRejectsColumnsTheFactDoesNotHold(t *testing.T) {
+	f := &Fact{Kind: "outlier", Dataset: "sales_2010", Columns: []string{"unit_price"},
+		Question: "Why is the top unit price 900 times the median?", Finding: "The largest unit price is 900 times the median (120 rows)."}
+	cases := map[string]bool{
+		"Why is the highest price 900 times the usual one?":       true,
+		"Why do some items cost 900 times the median amount?":     true,
+		"Why is the largest quantity 900 times the median?":       false,
+		"Why do customer ids repeat 900 times?":                   false,
+		"Why is the top unit price 900 times the median in 2010?": true,
+	}
+	for text, want := range cases {
+		if got := KeepsMeaning(text, priceGroup(), f); got != want {
+			t.Errorf("%q: kept = %v, want %v", text, got, want)
+		}
+	}
+}
+
+func TestNumbersInsideIdentifiersAreNotKeptNumbers(t *testing.T) {
+	if keepsANumber("What stands out in sales_2010?", "Why are 2010 prices high?") {
+		t.Fatal("a number inside a table name must not count")
+	}
+	if !keepsANumber("Why are 2010 prices so high in sales_2010?", "Why are 2010 prices high?") {
+		t.Fatal("a plain number must count")
 	}
 }

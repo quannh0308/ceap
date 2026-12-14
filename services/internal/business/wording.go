@@ -141,11 +141,11 @@ func IsWordingGrounded(text string, f *Fact) bool {
 }
 
 func keepsANumber(text, question string) bool {
-	asked := dataset.CollectNumbers(question)
+	asked := dataset.CollectNumbers(dropIdentifiers(question))
 	if len(asked) == 0 {
 		return true
 	}
-	for n := range dataset.CollectNumbers(text) {
+	for n := range dataset.CollectNumbers(dropIdentifiers(text)) {
 		if asked[n] {
 			return true
 		}
@@ -206,7 +206,7 @@ func (w Worder) wordOne(ctx context.Context, g Group, f *Fact, passages []string
 		return err
 	}
 	out := parseWording(reply)
-	if text := llm.CleanText(strings.Trim(strings.TrimSpace(out.Question), `"`), MaxWorded); IsWordingGrounded(text, f) {
+	if text := llm.CleanText(strings.Trim(strings.TrimSpace(out.Question), `"`), MaxWorded); IsWordingGrounded(text, f) && KeepsMeaning(text, g, f) {
 		f.Worded = text
 	}
 	f.Drill = ProposeDrill(g, f, out.Filter, out.GroupBy)
