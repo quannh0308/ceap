@@ -61,7 +61,7 @@ Learned ranking is milestone 34.
 | Join confirm | overlap plus name similarity, one-click confirm into milestone 31 joins | overlap built; confirm open |
 | Question wording | RAG-grounded LLM over profile, roles, glossary and facts (milestone 22 S3 Vectors path), under the story guard | open; deterministic wording now |
 | Next SQL | LLM proposes, the milestone 27 read-only validator checks, a person accepts | open |
-| Segmentation | RFM quantile segments | open |
+| Segmentation | RFM quantile segments (`rfm.go`, one pinned query per table with a person, a time and an amount column) | built |
 | Pattern floor | role-based questions when mining finds too little | open |
 
 ## API, MCP and GUI
