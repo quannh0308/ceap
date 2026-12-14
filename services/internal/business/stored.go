@@ -55,7 +55,7 @@ func MineAndStore(ctx context.Context, src Sources, q readout.QueryRunner, all [
 	if g, err = Discover(ctx, q, src, g, all); err != nil {
 		return Stored{}, err
 	}
-	if g.Model, err = FindModel(ctx, src.Models, src.Programs, g); err != nil {
+	if g.Model, err = FindModel(ctx, src.Models, src.Programs); err != nil {
 		return Stored{}, err
 	}
 	r, err := Mine(ctx, q, g)

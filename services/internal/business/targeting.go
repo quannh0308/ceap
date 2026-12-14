@@ -148,7 +148,8 @@ func TargetSQL(r ReviewRoles) string {
 		`past AS (SELECT %s person, count(*) reviews FROM o%s JOIN r ON r.%s = o.%s GROUP BY 1) `+
 		`SELECT own.item, CAST(own.person AS varchar), s.n, CAST(own.delivered AS varchar), coalesce(p.reviews, 0), `+
 		`(SELECT count(*) FROM open), (SELECT count(DISTINCT person) FROM own), (SELECT count(DISTINCT item) FROM own), `+
-		`(SELECT count(DISTINCT own.person) FROM own JOIN past ON past.person = own.person) `+
+		`(SELECT count(DISTINCT own.person) FROM own JOIN past ON past.person = own.person), `+
+		`(SELECT count(DISTINCT person) FROM own WHERE score IS NOT NULL) `+
 		`FROM own JOIN sales s ON s.item = own.item LEFT JOIN past p ON p.person = own.person `+
 		`ORDER BY s.n DESC, %sown.delivered DESC, coalesce(p.reviews, 0) DESC, own.item LIMIT %d`,
 		Pin(r.Orders), Pin(r.Lines), k, Pin(r.Reviews), k, scCTE,
@@ -185,17 +186,30 @@ func targetFacts(r ReviewRoles, sql string, rows [][]string) []Fact {
 		Kind: "target", Dataset: r.Orders.Dataset + " with " + r.Lines.Dataset + " and " + r.Reviews.Dataset, Columns: []string{r.Item, r.Person, r.Key},
 		Question: fmt.Sprintf("Who could review the %s %s values that have no review yet?", count(v[0]), item),
 		Finding: fmt.Sprintf("%s %s values have no review; %s people own %s of them in %s orders with no review, and %s of these people reviewed before. %s",
-			count(v[0]), item, count(v[1]), count(v[2]), done, count(v[3]), r.rankWords()),
+			count(v[0]), item, count(v[1]), count(v[2]), done, count(v[3]), r.rankWords(scoredOf(rows[0]))),
 		Score: 2 + math.Log10(float64(v[1])), Support: v[1], SQL: sql, Chart: bars, Action: "program",
 		Next: Next{Kind: NextProgram, Label: "Ask these people for reviews, in this order", Template: "review-request", Spec: TargetSpec(r), Gaps: TargetGaps(r)},
 	}}
 }
 
-func (r ReviewRoles) rankWords() string {
-	if r.Model == nil {
-		return fmt.Sprintf("Ranked by sales, then the most recent %s, then past reviews; there is no trained response model yet, so the order is by rule.", words(r.At))
+func scoredOf(row []string) int64 {
+	if len(row) < 10 {
+		return 0
 	}
-	return fmt.Sprintf("Ranked by sales, then the %s v%d score, then the most recent %s, then past reviews.", r.Model.Name, r.Model.Version, words(r.At))
+	n, _ := strconv.ParseInt(row[9], 10, 64)
+	return n
+}
+
+func (r ReviewRoles) rankWords(scored int64) string {
+	rule := fmt.Sprintf("Ranked by sales, then the most recent %s, then past reviews", words(r.At))
+	switch {
+	case r.Model == nil:
+		return rule + "; there is no trained response model yet, so the order is by rule."
+	case scored == 0:
+		return fmt.Sprintf("%s; the %s v%d champion has scored none of these people yet, so the order is by rule.", rule, r.Model.Name, r.Model.Version)
+	}
+	return fmt.Sprintf("Ranked by sales, then the %s v%d score (%s of these people are scored), then the most recent %s, then past reviews.",
+		r.Model.Name, r.Model.Version, count(scored), words(r.At))
 }
 
 func (r ReviewRoles) rankBlock() string {

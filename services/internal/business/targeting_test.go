@@ -128,9 +128,12 @@ func TestTargetRanksByModelScoreWhenAChampionExists(t *testing.T) {
 			t.Fatalf("%q missing in %s", s, sql)
 		}
 	}
-	f := targetFacts(r, sql, [][]string{{"p1", "u1", "7", "2018-08-01", "1", "5", "4", "3", "1"}})
-	if !strings.Contains(f[0].Finding, "response-propensity v7 score") {
+	f := targetFacts(r, sql, [][]string{{"p1", "u1", "7", "2018-08-01", "1", "5", "4", "3", "1", "2"}})
+	if !strings.Contains(f[0].Finding, "response-propensity v7 score (2 of these people are scored)") {
 		t.Fatalf("finding = %s", f[0].Finding)
+	}
+	if none := targetFacts(r, sql, [][]string{{"p1", "u1", "7", "2018-08-01", "1", "5", "4", "3", "1", "0"}}); !strings.Contains(none[0].Finding, "scored none of these people yet") {
+		t.Fatalf("finding = %s", none[0].Finding)
 	}
 	b, problems := program.ParseBundle([]byte(f[0].Next.Spec), []byte(f[0].Next.Gaps))
 	if len(problems) > 0 || b.Spec.Rank == nil || b.Spec.Rank.Model != "response-propensity" {
@@ -153,21 +156,21 @@ func (f fakeChampions) GetChampion(_ context.Context, name string) (model.Versio
 	return v, ok, nil
 }
 
-func TestFindModelPicksTheChampionOfAGroupProgram(t *testing.T) {
-	g := reviewGroup()
+func TestFindModelPicksTheChampionOfAnAnsweredProgram(t *testing.T) {
 	progs := []program.Version{
-		{ID: "catalog", DatasetID: "orders", SpecYAML: "program: catalog\n"},
-		{ID: "review-request", DatasetID: "orders", SpecYAML: "program: review-request\nrank:\n  model: response-propensity\n"},
+		{ID: "catalog", SpecYAML: "program: catalog\n"},
+		{ID: "fraud", SpecYAML: "program: fraud\nsuccess: loss_vs_holdout\nrank:\n  model: fraud-risk\n"},
+		{ID: "review-request", SpecYAML: "program: review-request\nsuccess: answered\nrank:\n  model: response-propensity\n"},
 	}
-	champs := fakeChampions{"response-propensity": {Version: 7, Program: "review-request"}}
-	m, err := FindModel(t.Context(), champs, progs, g)
+	champs := fakeChampions{"response-propensity": {Version: 7, Program: "review-request"}, "fraud-risk": {Version: 2, Program: "fraud"}}
+	m, err := FindModel(t.Context(), champs, progs)
 	if err != nil || m == nil || m.Version != 7 || m.Name != "response-propensity" {
 		t.Fatalf("model = %+v %v", m, err)
 	}
-	if m, _ := FindModel(t.Context(), fakeChampions{}, progs, g); m != nil {
+	if m, _ := FindModel(t.Context(), fakeChampions{}, progs); m != nil {
 		t.Fatalf("model without champion = %+v", m)
 	}
-	if m, _ := FindModel(t.Context(), nil, progs, g); m != nil {
+	if m, _ := FindModel(t.Context(), nil, progs); m != nil {
 		t.Fatal("nil champions must give no model")
 	}
 }

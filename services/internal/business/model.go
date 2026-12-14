@@ -26,24 +26,27 @@ func (m Model) scoresTable() string {
 	return quote("scores_" + strings.ReplaceAll(m.Program, "-", "_"))
 }
 
-func readRankModel(specYAML string) string {
+func readResponseModel(specYAML string) string {
 	var s struct {
-		Rank *program.Rank `yaml:"rank"`
+		Success string        `yaml:"success"`
+		Rank    *program.Rank `yaml:"rank"`
 	}
-	if yaml.Unmarshal([]byte(specYAML), &s) != nil || s.Rank == nil {
+	if yaml.Unmarshal([]byte(specYAML), &s) != nil || s.Rank == nil || s.Success != "answered" {
 		return ""
 	}
 	return s.Rank.Model
 }
 
-func FindModel(ctx context.Context, c Champions, programs []program.Version, g Group) (*Model, error) {
+// FindModel returns the champion of the first program that ranks people
+// for answers, the family of a review-targeting program.
+func FindModel(ctx context.Context, c Champions, programs []program.Version) (*Model, error) {
 	if c == nil {
 		return nil, nil
 	}
 	for ip := range programs {
 		p := &programs[ip]
-		name := readRankModel(p.SpecYAML)
-		if name == "" || g.Table(p.DatasetID).Dataset == "" {
+		name := readResponseModel(p.SpecYAML)
+		if name == "" {
 			continue
 		}
 		v, found, err := c.GetChampion(ctx, name)
