@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { type Draft, saveDraft } from '../lib/draft';
@@ -98,7 +98,36 @@ function NextAction({ datasetId, q }: { datasetId: string; q: DataQuestion }) {
   );
 }
 
-function QuestionItem({ q, datasetId }: { q: DataQuestion; datasetId: string }) {
+function useAcceptDrill(id: string) {
+  const api = useApi();
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async (n: number) => readData(await api.POST('/datasets/{id}/questions/{n}/drill', { params: { path: { id, n } } })),
+    onSuccess: (d) => queries.setQueryData(['questions', id], d),
+  });
+}
+
+function DrillDown({ q, n, datasetId }: { q: DataQuestion; n: number; datasetId: string }) {
+  const accept = useAcceptDrill(datasetId);
+  const d = q.drill;
+  if (!d) return null;
+  return (
+    <div className="question-drill">
+      <p>Proposed next query: count the {d.dataset} rows where <code>{d.filter}</code>, by {d.groupBy}.</p>
+      {d.acceptedAt ? (
+        <table aria-label={`Drill-down of question ${n + 1}`}>
+          <thead><tr><th>{d.groupBy}</th><th>Rows</th></tr></thead>
+          <tbody>{d.rows.map((r) => <tr key={r[0]}><td>{r[0]}</td><td>{r[1]}</td></tr>)}</tbody>
+        </table>
+      ) : (
+        <Button variant="outlined" icon="check" disabled={accept.isPending} onClick={() => accept.mutate(n)}>Run this query</Button>
+      )}
+      {accept.error && <ErrorState error={accept.error} />}
+    </div>
+  );
+}
+
+function QuestionItem({ q, n, datasetId }: { q: DataQuestion; n: number; datasetId: string }) {
   return (
     <li className="question">
       <h3>{q.worded ?? q.question}</h3>
@@ -114,6 +143,7 @@ function QuestionItem({ q, datasetId }: { q: DataQuestion; datasetId: string }) 
           <pre>{q.sql}</pre>
         </details>
       )}
+      <DrillDown q={q} n={n} datasetId={datasetId} />
       <NextAction datasetId={datasetId} q={q} />
     </li>
   );
@@ -134,7 +164,7 @@ export function DatasetQuestions({ id }: { id: string }) {
       </p>
       <MiningNote mining={data.status === 'mining'} minedAt={data.minedAt} />
       {data.questions.length === 0 && data.status === 'mining' ? null : data.questions.length === 0 ? <p>No fact stood out strongly enough to ask about.</p> : (
-        <ol className="questions">{data.questions.map((q) => <QuestionItem key={q.question} q={q} datasetId={id} />)}</ol>
+        <ol className="questions">{data.questions.map((q, n) => <QuestionItem key={q.question} q={q} n={n} datasetId={id} />)}</ol>
       )}
     </Card>
   );

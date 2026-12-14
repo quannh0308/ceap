@@ -31,6 +31,7 @@ type Fact struct {
 	Chart    []Bar
 	Next     Next
 	Worded   string
+	Drill    *Drill
 }
 
 type Bar struct {

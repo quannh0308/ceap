@@ -358,6 +358,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/questions/{n}/drill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                n: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept the proposed drill-down of one stored question and run it on the pinned version */
+        post: operations["acceptQuestionDrill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/insights/run": {
         parameters: {
             query?: never;
@@ -1301,6 +1321,16 @@ export interface components {
             champion?: components["schemas"]["Candidate"];
             explanation: string;
         };
+        /** @description A drill-down the language model proposed; the code builds and pins its SQL, and it runs only after a person accepts it */
+        DrillDown: {
+            dataset: string;
+            filter: string;
+            groupBy: string;
+            sql: string;
+            rows: string[][];
+            /** Format: date-time */
+            acceptedAt?: string;
+        };
         DatasetQuestions: {
             id: string;
             /**
@@ -1337,6 +1367,7 @@ export interface components {
             sql: string;
             /** @description What the question leads to, explain, check, segment or program */
             action: string;
+            drill?: components["schemas"]["DrillDown"];
             /** @description The question in plain words by the language model, grounded by retrieval over the profile, roles, glossary and the fact, and kept only when every number and quoted value is in the fact */
             worded?: string;
             /** @description The step the question opens, prefilled */
@@ -3028,6 +3059,33 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    acceptQuestionDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored questions, with the drill-down result under the accepted question */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetQuestions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
         };
     };

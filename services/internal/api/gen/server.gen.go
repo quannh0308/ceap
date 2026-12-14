@@ -1672,6 +1672,9 @@ type DataQuestion struct {
 	Columns []string `json:"columns"`
 	Dataset string   `json:"dataset"`
 
+	// Drill A drill-down the language model proposed; the code builds and pins its SQL, and it runs only after a person accepts it
+	Drill *DrillDown `json:"drill,omitempty"`
+
 	// Finding The mined fact in plain words, every number from the query result
 	Finding string `json:"finding"`
 
@@ -1906,6 +1909,16 @@ type Drift struct {
 
 	// Week The day the check ran, YYYY-MM-DD
 	Week string `json:"week"`
+}
+
+// DrillDown A drill-down the language model proposed; the code builds and pins its SQL, and it runs only after a person accepts it
+type DrillDown struct {
+	AcceptedAt *time.Time `json:"acceptedAt,omitempty"`
+	Dataset    string     `json:"dataset"`
+	Filter     string     `json:"filter"`
+	GroupBy    string     `json:"groupBy"`
+	Rows       [][]string `json:"rows"`
+	Sql        string     `json:"sql"`
 }
 
 // EnrichSummary What grounded enrich did in the run; a dry run calls the app only for the masked check
@@ -3104,6 +3117,9 @@ type ServerInterface interface {
 	// ListDatasetQuestions Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
 	// (GET /datasets/{id}/questions)
 	ListDatasetQuestions(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// AcceptQuestionDrill Accept the proposed drill-down of one stored question and run it on the pinned version
+	// (POST /datasets/{id}/questions/{n}/drill)
+	AcceptQuestionDrill(w http.ResponseWriter, r *http.Request, id DatasetId, n int)
 	// PatchDatasetSchema Confirm or correct the schema of the latest ready version
 	// (PATCH /datasets/{id}/schema)
 	PatchDatasetSchema(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -3912,6 +3928,41 @@ func (siw *ServerInterfaceWrapper) ListDatasetQuestions(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListDatasetQuestions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptQuestionDrill operation middleware
+func (siw *ServerInterfaceWrapper) AcceptQuestionDrill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "n" -------------
+	var n int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "n", r.PathValue("n"), &n, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "n", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptQuestionDrill(w, r, id, n)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4908,6 +4959,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/profile", wrapper.GetDatasetProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/insights", wrapper.GetDatasetInsights)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/questions", wrapper.ListDatasetQuestions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/questions/{n}/drill", wrapper.AcceptQuestionDrill)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/insights/run", wrapper.RunDatasetChecks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/checks", wrapper.ListDatasetChecks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/needs", wrapper.ListDataNeeds)
@@ -6820,6 +6872,85 @@ func (response ListDatasetQuestions409JSONResponse) VisitListDatasetQuestionsRes
 type ListDatasetQuestions502JSONResponse struct{ BadGatewayJSONResponse }
 
 func (response ListDatasetQuestions502JSONResponse) VisitListDatasetQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptQuestionDrillRequestObject struct {
+	Id DatasetId `json:"id"`
+	N  int       `json:"n"`
+}
+
+type AcceptQuestionDrillResponseObject interface {
+	VisitAcceptQuestionDrillResponse(w http.ResponseWriter) error
+}
+
+type AcceptQuestionDrill200JSONResponse DatasetQuestions
+
+func (response AcceptQuestionDrill200JSONResponse) VisitAcceptQuestionDrillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptQuestionDrill400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AcceptQuestionDrill400JSONResponse) VisitAcceptQuestionDrillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptQuestionDrill401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AcceptQuestionDrill401JSONResponse) VisitAcceptQuestionDrillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptQuestionDrill404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AcceptQuestionDrill404JSONResponse) VisitAcceptQuestionDrillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptQuestionDrill502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response AcceptQuestionDrill502JSONResponse) VisitAcceptQuestionDrillResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
@@ -8871,6 +9002,9 @@ type StrictServerInterface interface {
 	// ListDatasetQuestions Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
 	// (GET /datasets/{id}/questions)
 	ListDatasetQuestions(ctx context.Context, request ListDatasetQuestionsRequestObject) (ListDatasetQuestionsResponseObject, error)
+	// AcceptQuestionDrill Accept the proposed drill-down of one stored question and run it on the pinned version
+	// (POST /datasets/{id}/questions/{n}/drill)
+	AcceptQuestionDrill(ctx context.Context, request AcceptQuestionDrillRequestObject) (AcceptQuestionDrillResponseObject, error)
 	// PatchDatasetSchema Confirm or correct the schema of the latest ready version
 	// (PATCH /datasets/{id}/schema)
 	PatchDatasetSchema(ctx context.Context, request PatchDatasetSchemaRequestObject) (PatchDatasetSchemaResponseObject, error)
@@ -9752,6 +9886,33 @@ func (sh *strictHandler) ListDatasetQuestions(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListDatasetQuestionsResponseObject); ok {
 		if err := validResponse.VisitListDatasetQuestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AcceptQuestionDrill operation middleware
+func (sh *strictHandler) AcceptQuestionDrill(w http.ResponseWriter, r *http.Request, id DatasetId, n int) {
+	var request AcceptQuestionDrillRequestObject
+
+	request.Id = id
+	request.N = n
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AcceptQuestionDrill(ctx, request.(AcceptQuestionDrillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcceptQuestionDrill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcceptQuestionDrillResponseObject); ok {
+		if err := validResponse.VisitAcceptQuestionDrillResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

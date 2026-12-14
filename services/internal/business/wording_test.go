@@ -90,6 +90,33 @@ func TestRetrieveRanksBySimilarity(t *testing.T) {
 	}
 }
 
+func TestWordingProposesADrillOnlyWhenTheValidatorAccepts(t *testing.T) {
+	cases := map[string]struct {
+		reply string
+		want  bool
+	}{
+		"valid":       {`{"question": "Why?", "filter": "status <> 'delivered'", "group_by": "status"}`, true},
+		"two queries": {`{"question": "Why?", "filter": "1=1; SELECT 2", "group_by": "status"}`, false},
+		"bad group":   {`{"question": "Why?", "filter": "status = 'x'", "group_by": "nope"}`, false},
+		"no json":     {`Why?`, false},
+		"no function": {`{"question": "Why?", "filter": "sleep(5) = 1", "group_by": "status"}`, false},
+	}
+	for name, c := range cases {
+		f := []Fact{wordFact()}
+		f[0].Dataset = "orders"
+		w := Worder{Embed: wordEmbedder{}, Converse: &fakeConverse{reply: c.reply}, Model: "m"}
+		if err := w.WordQuestions(t.Context(), reviewGroup(), f); err != nil {
+			t.Fatal(err)
+		}
+		if got := f[0].Drill != nil; got != c.want {
+			t.Errorf("%s: drill = %+v", name, f[0].Drill)
+		}
+		if c.want && !strings.Contains(f[0].Drill.SQL, `"ds_orders" WHERE _dataset_version = 1) a WHERE status <> 'delivered'`) {
+			t.Errorf("%s: sql = %s", name, f[0].Drill.SQL)
+		}
+	}
+}
+
 func TestWordQuestionsReportsEmbeddingFailure(t *testing.T) {
 	w := Worder{Embed: wordEmbedder{fail: true}, Converse: &fakeConverse{}, Model: "m"}
 	if err := w.WordQuestions(t.Context(), reviewGroup(), []Fact{wordFact()}); err == nil {

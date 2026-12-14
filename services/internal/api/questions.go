@@ -110,7 +110,7 @@ func convertQuestions(id string, r business.Result) gen.DatasetQuestions {
 		q.Next.Kind, q.Next.Label = gen.DataQuestionNextKind(f.Next.Kind), f.Next.Label
 		q.Next.Template, q.Next.Goal, q.Next.Rule = optional(f.Next.Template), optional(f.Next.Goal), optional(f.Next.Rule)
 		q.Next.Spec, q.Next.Gaps = optional(f.Next.Spec), optional(f.Next.Gaps)
-		q.Worded = optional(f.Worded)
+		q.Worded, q.Drill = optional(f.Worded), convertDrill(f.Drill)
 		for _, b := range f.Chart {
 			q.Chart = append(q.Chart, struct {
 				Label string  `json:"label"`
@@ -133,4 +133,15 @@ func optional(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+func convertDrill(d *business.Drill) *gen.DrillDown {
+	if d == nil {
+		return nil
+	}
+	rows := d.Rows
+	if rows == nil {
+		rows = [][]string{}
+	}
+	return &gen.DrillDown{AcceptedAt: d.AcceptedAt, Dataset: d.Dataset, Filter: d.Filter, GroupBy: d.GroupBy, Rows: rows, Sql: d.SQL}
 }

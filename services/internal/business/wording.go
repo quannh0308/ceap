@@ -142,8 +142,25 @@ func IsWordingGrounded(text string, f *Fact) bool {
 
 func buildWordingPrompt(f *Fact, grounding []string) string {
 	return "Rewrite this question about a business dataset as one plain, short question a business owner would ask. " +
-		"Use only numbers and quoted values that appear in the fact. Answer with the question only.\n\nContext:\n- " +
+		"Use only numbers and quoted values that appear in the fact. Then propose one drill-down: a SQL condition on the columns " +
+		"of the context (filter) and one column to group the matching rows by (group_by). " +
+		`Answer with JSON only: {"question": "...", "filter": "...", "group_by": "..."}` + "\n\nContext:\n- " +
 		strings.Join(grounding, "\n- ") + "\n\nFact: " + factText(f)
+}
+
+type wording struct {
+	Question string `json:"question"`
+	Filter   string `json:"filter"`
+	GroupBy  string `json:"group_by"`
+}
+
+func parseWording(text string) wording {
+	var w wording
+	start, end := strings.Index(text, "{"), strings.LastIndex(text, "}")
+	if start < 0 || end <= start || json.Unmarshal([]byte(text[start:end+1]), &w) != nil {
+		return wording{Question: text}
+	}
+	return w
 }
 
 func (w Worder) askModel(ctx context.Context, prompt string) (string, error) {
@@ -163,21 +180,23 @@ func (w Worder) askModel(ctx context.Context, prompt string) (string, error) {
 	if text == nil {
 		return "", nil
 	}
-	return llm.CleanText(strings.Trim(strings.TrimSpace(text.Value), `"`), MaxWorded), nil
+	return text.Value, nil
 }
 
-func (w Worder) wordOne(ctx context.Context, f *Fact, passages []string, vectors [][]float32) error {
+func (w Worder) wordOne(ctx context.Context, g Group, f *Fact, passages []string, vectors [][]float32) error {
 	query, err := w.Embed.Embed(ctx, f.Question+" "+f.Finding)
 	if err != nil {
 		return fmt.Errorf("embed question: %w", err)
 	}
-	text, err := w.askModel(ctx, buildWordingPrompt(f, Retrieve(passages, vectors, query, GroundPassages)))
+	reply, err := w.askModel(ctx, buildWordingPrompt(f, Retrieve(passages, vectors, query, GroundPassages)))
 	if err != nil {
 		return err
 	}
-	if IsWordingGrounded(text, f) {
+	out := parseWording(reply)
+	if text := llm.CleanText(strings.Trim(strings.TrimSpace(out.Question), `"`), MaxWorded); IsWordingGrounded(text, f) {
 		f.Worded = text
 	}
+	f.Drill = ProposeDrill(g, f, out.Filter, out.GroupBy)
 	return nil
 }
 
@@ -190,7 +209,7 @@ func (w Worder) WordQuestions(ctx context.Context, g Group, facts []Fact) error 
 	errs := make([]error, len(facts))
 	var wg sync.WaitGroup
 	for i := range facts {
-		wg.Go(func() { errs[i] = w.wordOne(ctx, &facts[i], passages, vectors) })
+		wg.Go(func() { errs[i] = w.wordOne(ctx, g, &facts[i], passages, vectors) })
 	}
 	wg.Wait()
 	for _, err := range errs {

@@ -507,6 +507,31 @@ paths:
           $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/questions/{n}/drill:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - name: n
+        in: path
+        required: true
+        schema: { type: integer, minimum: 0, maximum: 7 }
+    post:
+      operationId: acceptQuestionDrill
+      summary: Accept the proposed drill-down of one stored question and run it on the pinned version
+      responses:
+        "200":
+          description: The stored questions, with the drill-down result under the accepted question
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetQuestions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
   /datasets/{id}/insights/run:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -2159,6 +2184,21 @@ components:
           $ref: "#/components/schemas/Candidate"
         explanation:
           type: string
+    DrillDown:
+      type: object
+      description: A drill-down the language model proposed; the code builds and pins its SQL, and it runs only after a person accepts it
+      required: [dataset, filter, groupBy, sql, rows]
+      properties:
+        dataset: { type: string }
+        filter: { type: string }
+        groupBy: { type: string }
+        sql: { type: string }
+        rows:
+          type: array
+          items:
+            type: array
+            items: { type: string }
+        acceptedAt: { type: string, format: date-time }
     DatasetQuestions:
       type: object
       required: [id, status, reads, probes, questions]
@@ -2210,6 +2250,8 @@ components:
         action:
           type: string
           description: What the question leads to, explain, check, segment or program
+        drill:
+          $ref: "#/components/schemas/DrillDown"
         worded:
           type: string
           description: The question in plain words by the language model, grounded by retrieval over the profile, roles, glossary and the fact, and kept only when every number and quoted value is in the fact

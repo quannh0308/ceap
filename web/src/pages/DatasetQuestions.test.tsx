@@ -63,6 +63,24 @@ test('a worded question leads and keeps the mined sentence under it', async () =
   expect(screen.getByText('Mined as: Mined question?')).toBeInTheDocument();
 });
 
+test('a proposed drill-down runs only after a person clicks it, and its rows show under the question', async () => {
+  const question = { kind: 'relation', dataset: 'online_retail_full', columns: ['a'], question: 'Q?', finding: 'f', score: 1, support: 1, sql: '', action: 'explain', chart: [], next: { kind: 'check' as const, label: 'Check' } };
+  const drill = { dataset: 'online_retail_full', filter: "Country = 'EIRE'", groupBy: 'Country', sql: 'SELECT', rows: [] as string[][] };
+  const body = (accepted: boolean) => ({ id: 'online_retail_full', status: 'ready', probes: 1, reads: [], questions: [{ ...question, drill: accepted ? { ...drill, rows: [['EIRE', '42']], acceptedAt: '2026-12-14T00:00:00Z' } : drill }] });
+  let posts = 0;
+  server.use(
+    http.get(`${API}/datasets/online_retail_full/questions`, () => HttpResponse.json(body(false))),
+    http.post(`${API}/datasets/online_retail_full/questions/0/drill`, () => { posts++; return HttpResponse.json(body(true)); }),
+  );
+  renderApp('/data/online_retail_full');
+  const run = await screen.findByRole('button', { name: 'Run this query' });
+  expect(posts).toBe(0);
+  await userEvent.click(run);
+  const table = await screen.findByRole('table', { name: 'Drill-down of question 1' });
+  expect(within(table).getByText('42')).toBeInTheDocument();
+  expect(posts).toBe(1);
+});
+
 test('fact kinds have plain names', () => {
   expect(nameKind('skew')).toBe('Few hold most');
   expect(nameKind('new_kind')).toBe('new_kind');
