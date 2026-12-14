@@ -74,6 +74,8 @@ days, tests included.
 | 31 | Combine datasets (built; the train workflow does not pass joins to the features job yet) | let one program read up to 4 more datasets in its gap SQL, record every version a run read, and count rows with no match in each joined dataset | 2-3 | 27 |
 | 32 | Real data with several tables (imported and measured; the combined program run open) | see CEAP work on a real public dataset made of related tables (Olist orders, customers, reviews, order lines and products), each READY with its meaning, with the key overlaps measured (`docs/12-real-data.md`) | 1-2 | 31 |
 | 33 | Answer business questions across combined data (in progress) | see the questions CEAP asks itself from the roles of a dataset group (top items, active people, trust signals, who to ask for a review), each answered with version-pinned SQL, a chart and a suggested action | 3-4 | 31, 32 |
+| 34 | Learn what matters (specified) | see the questions your team acts on first, learned per account with a bandit that still tries new kinds, and ask lists ordered by who is likely to answer, measured against random order and a holdout | 4-5 | 23, 25, 33 |
+| | **Gate D** (not met; the ranking half needs real users) | the learned question order raises the share of questions acted on over the milestone 33 order, lower 95% bound above 0, over at least 800 sessions per arm and 14 days; and the propensity-ordered ask list beats random order on answer rate at the same budget, lower 95% bound above 0, over at least 500 asks per arm. Replayed or simulated data alone does not meet it | | 34 |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.
 
@@ -138,6 +140,7 @@ Gate A.
 | 26 | batches, fair share, alarms | each action has at most one result across batch retries | 10 million row run, k6 API test, four game days |
 | 27 | histograms, checks SQL, rule validation, anomaly scan, fit | bucket counts add up; a proposed rule never touches another table | findings on `online_retail_full` |
 | 32 | quoted line breaks in CSV, confirm with no time column | | five Olist tables READY on dev; key overlaps from Athena |
+| 34 | priors, rewards, decay, exploration guard, replay weights, ask-list arms | every arm with a fact is shown within 20 sessions; a person's arm never depends on the score | replay scorecard on the simulated click model; Olist ask list ranked vs random vs holdout on replay |
 
 ## 5. Risks
 

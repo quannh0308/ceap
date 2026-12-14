@@ -105,7 +105,38 @@ how much new infrastructure a reader must learn.
   before the online score is used. Built in milestone 25: shadow scores,
   a daily agreement record and a weekly PSI check per feature.
 
-## 5. Plan
+## 5. Learn what matters (milestone 34)
+
+Milestone 33 orders questions by a fixed interestingness score. That
+score says what is unusual, not what a team acts on. Milestone 34 adds
+two learned orders. Each is a milestone 23 candidate and must beat the
+order it replaces against a control.
+
+- **Question ranking.** CEAP records when a person opens, expands, acts
+  on or dismisses a question, with no question text or row values. A
+  Thompson-sampling bandit over question kind and dataset role, started
+  from the interestingness score and stored per account, reorders the
+  questions. A guard shows a new kind in 1 of 5 sessions and every kind
+  at least once in 20. A replay test with inverse-propensity weights
+  checks a policy on logged or simulated sessions first.
+- **Ask lists.** When a question says "ask these people" (for example
+  the 135 Olist customers who own products with no review), the
+  propensity champion orders them. The milestone 8 holdout is drawn
+  before ranking, and 20% of the daily budget goes to people in random
+  order, so the lift of the model is measured at the same budget.
+- **Gate D.** The learned order must raise the share of questions acted
+  on, over at least 800 sessions per arm and 14 days; the ranked list
+  must beat random order on answer rate over at least 500 asks per arm.
+  Both need the lower 95% bound of the difference above 0.
+- **What needs real users.** One person on a dev stage cannot reach 800
+  sessions per arm, so dev proves only the plumbing and the replay. The
+  Olist answers are replayed from real reviews, so a ranked-vs-random
+  result there shows that the model orders people, not that a real ask
+  is answered.
+
+Spec: `.kiro/specs/34-learned-ranking`.
+
+## 6. Plan
 
 | # | Effort (days) | Depends on |
 |---|---|---|
@@ -116,15 +147,16 @@ how much new infrastructure a reader must learn.
 | 23 | 3-4 | 22 |
 | 24 | 4-6 | 21, 23 |
 | 25 | 3-4 | 23 |
+| 34 | 4-5 | 23, 25, 33 |
 
-Specs are in `.kiro/specs/19-*` to `.kiro/specs/25-*`.
+Specs are in `.kiro/specs/19-*` to `.kiro/specs/25-*` and `.kiro/specs/34-*`.
 
 **Risks:** S3 Vectors and Bedrock model choices may change; the specs name
 the role (embedding model, small text model) and pin the model id in
 config. The agent milestone is the most open; it ships behind its own
 enable switch and starts with read-only proposals.
 
-## 6. Open decisions
+## 7. Open decisions
 
 1. **Reference text for Enrich:** public product descriptions from the UCI
    data, or an outside public catalog.
