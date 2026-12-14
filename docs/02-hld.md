@@ -223,8 +223,21 @@ in `services/internal/business`.
 - **Questions:** facts sort by score and support; at most 2 per kind come
   first and 8 in total, each with its SQL and the action it leads to.
   `GET /datasets/{id}/questions` and MCP `list_questions` return them.
-  Language model wording, proposed next SQL, embeddings for roles and
-  RFM segments are not built yet.
+- **Segments:** a table with a person, a time and an amount column gets
+  RFM segments: each person's recency, frequency and spend in fifths,
+  counted as champions, loyal, new, at risk and dormant.
+- **Stored once per version:** after the anomaly step, the ingest
+  workflow starts mining asynchronously and stores the result (questions,
+  SQL, chart rows, scores, versions read) as `QUESTIONS#<id>` /
+  `LATEST`. The GET reads that item and answers `ready` when every
+  version it read is still current; otherwise it starts mining again and
+  answers `mining` with the previous questions.
+- **Next step:** every question carries a prefilled next step. A date
+  contradiction proposes a check rule, repeats and segments start the
+  `customer-value` template, days by score start `review-request`, and
+  repeated placeholder text opens the data request card.
+- Language model wording, proposed next SQL, embeddings for roles, link
+  confirm and the role-based pattern floor are not built yet.
 
 ### Ask for the data you need
 

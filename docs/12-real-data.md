@@ -124,6 +124,28 @@ PaySim sample of 5,000 rows why fraud is 2.5x higher for `CASH_OUT`
 test `TestQuestionsAreMinedFromEachDataset` repeats this with
 `CEAP_SMOKE_QUESTIONS` set to the dataset ids.
 
+Since the questions are stored, mining runs once per new version, after
+the ingest's anomaly step, and the GET reads the stored item. On dev on
+2026-12-14 mining took 22.2 s for the Olist group (5 tables, 8 queries),
+9.5 s for `online_retail_full` and 8.3 s for the PaySim sample, run in
+parallel; inside a request the Olist group came close to the 29 s gateway
+limit. The smoke test then read all three from the store in 1.8 s,
+sign-in included. Each question now opens its next step: the two date
+contradictions across the Olist order lines and reviews links propose
+the check rules
+`order_delivered_customer_date >= shipping_limit_date - INTERVAL '1' DAY`
+and `order_estimated_delivery_date >= review_creation_date - INTERVAL '1' DAY`,
+the days-by-score relation starts `review-request`, the 2,997 repeat
+customers start `customer-value`, and the outliers open the Checks tab.
+
+RFM segments need a person, a time and an amount column in one table,
+and at least 10 people who come back. On `online_retail_full` the 5,942
+customer ids split into 1,359 champions, 1,294 loyal, 482 new, 911 at
+risk and 1,467 dormant (429 in no segment); spend is the sum of unit
+prices, since the table has no line total. The PaySim sample has 5,000
+accounts with one transfer each, so it gets no segments, and the loaded
+Olist tables hold no payments.
+
 Against the coordinator's read-only Athena check: 96,096 people, 2,997
 repeat buyers and the maximum of 17 orders match. The miner also finds
 the 5,127 reviews written over a day before delivery (5.3% of 96,359),

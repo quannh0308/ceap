@@ -80,8 +80,11 @@ Not for:
 > to it for notable facts and asks about the strongest ones, for example
 > why 1-star Olist reviews come with deliveries 21.3 days after purchase
 > against 10.7 days for 5-star ones. Every number comes from SQL pinned to
-> the current version of each table. Wording by the language model,
-> proposed next queries and RFM segments are left.
+> the current version of each table. CEAP mines once per new version and
+> stores the result; each question opens a prefilled program, check or
+> data request, and RFM segments show champions, loyal, new, at risk and
+> dormant customers. Wording by the language model, proposed next queries
+> and the role-based floor are left.
 
 ## What problem does it solve?
 

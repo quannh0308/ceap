@@ -74,9 +74,13 @@ under "Needs you".
 The dataset page has three tabs. On a confirmed dataset the **Overview**
 also shows **Questions CEAP asked about this data**: up to 8 facts CEAP
 mined from the dataset and the tables linked to it, each as a question
-with its finding, a bar chart when it has one, the SQL behind it and what
-it leads to (an explanation, a check, a segment or a program). The card
-names every table and version it read.
+with its finding, a bar chart when it has one, the SQL behind it and a
+button for the next step: "Start a program" opens the new program wizard
+with the template or goal filled in, "Propose a check" shows the rule and
+opens the Checks tab, and "Ask the owner" scrolls to the data request
+card. The card names every table and version it read and when CEAP mined
+them. CEAP mines once per new version; while it mines again, the card
+says so and updates by itself.
 
 ![Questions CEAP asked about this data](images/gui/dataset-questions.png)
 
