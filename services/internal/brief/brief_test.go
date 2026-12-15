@@ -629,3 +629,11 @@ func TestAWrongBuiltInOutcomeIsSwappedForTheOneItsWordsFit(t *testing.T) {
 		t.Fatalf("unknown outcome = %q", got.Outcome)
 	}
 }
+
+func TestAGoalWhoseLabelFailsFallsBackToTheBuiltInItsWordsFit(t *testing.T) {
+	f := olist()
+	c := Claim{Kind: KindGoal, Text: "more reviews on products with none", Table: "olist_order_reviews", Condition: "EXISTS (SELECT 1) = 1"}
+	if o := BuildOutcome(context.Background(), &fakeQueries{}, f, brain.PlanOutcomes(f), c); o.Name != brain.ReviewText || o.State != OutcomeBuiltIn {
+		t.Fatalf("outcome = %+v", o)
+	}
+}

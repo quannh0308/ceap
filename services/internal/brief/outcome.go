@@ -155,6 +155,9 @@ func BuildOutcome(ctx context.Context, q readout.QueryRunner, f home.Family, p b
 	}
 	name := "goal-" + Slug(c.Text)
 	l, sql, err := BuildLabel(f, p, c)
+	if fit := fittingOutcome(strings.ToLower(c.Text + " " + c.Sentence)); err != nil && fit != "" {
+		return builtIn(p, fit)
+	}
 	if err != nil {
 		return Outcome{Name: name, Label: c.Text, State: OutcomeFailed, Reason: err.Error(), SQL: sql}
 	}

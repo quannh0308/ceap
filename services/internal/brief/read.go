@@ -92,7 +92,8 @@ func BuildPrompt(text string, f home.Family) string {
 		"- limit: setting = one of " + strings.Join(SettingNames, ", ") + ", value (for cadence: daily or weekly).\n" +
 		"A goal without a fitting outcome must have table and condition, for example " +
 		`{"kind": "goal", "text": "more large orders", "table": "orders", "condition": "\"total\" > 100", "horizon_days": 30}` + ".\n" +
-		"SQL conditions use double-quoted column names, comparisons, and, or, not, in, like, is null, coalesce, length, lower, trim.\n" +
+		"SQL conditions use double-quoted column names of one table, comparisons, and, or, not, in, like, is null, coalesce, length, lower, trim; " +
+		"never a subquery, EXISTS, a join, another table or a date function.\n" +
 		`Answer with JSON only: {"claims": [{"kind": "...", "text": "...", "sentence": "...", "template": "...", "table": "...", "column": "...", "against": "...", ` +
 		`"scope": "...", "condition": "...", "outcome": "...", "horizon_days": 0, "act": "...", "setting": "...", "value": "..."}]}` +
 		"\n\nSchema:\n" + strings.Join(schema, "\n") + "\n\nBrief:\n" + text
