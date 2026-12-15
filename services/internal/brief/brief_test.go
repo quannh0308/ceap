@@ -580,12 +580,11 @@ func TestAGoalKeepsABuiltInOutcomeOnlyWhenItsWordsFit(t *testing.T) {
 		"catch more fraud":                   "",
 		"more reviews on products with none": brain.ReviewText,
 		"more repeat customers":              brain.Repurchase,
-		"fewer bad reviews":                  brain.LowScore,
 	}
 	for text, want := range cases {
 		for _, o := range []string{brain.Repurchase, brain.ReviewText, brain.LowScore} {
 			got := shapeGoal(Claim{Text: text, Outcome: o})
-			if got.Outcome != "" && got.Outcome != o {
+			if got.Outcome != "" && got.Outcome != want {
 				t.Fatalf("%s: %s became %s", text, o, got.Outcome)
 			}
 			if o == want && got.Outcome != want {
@@ -616,5 +615,17 @@ func TestAGoalWithoutATableTakesTheOneItsColumnsBelongTo(t *testing.T) {
 	}
 	if got := inferTable(f, `"shoe" = 1`); got != "" {
 		t.Fatalf("no column: %q", got)
+	}
+}
+
+func TestAWrongBuiltInOutcomeIsSwappedForTheOneItsWordsFit(t *testing.T) {
+	if got := shapeGoal(Claim{Text: "more reviews on products with none", Outcome: brain.LowScore}); got.Outcome != brain.ReviewText {
+		t.Fatalf("outcome = %q", got.Outcome)
+	}
+	if got := shapeGoal(Claim{Text: "fewer bad reviews from repeat buyers", Outcome: brain.ReviewText}); got.Outcome != brain.ReviewText {
+		t.Fatalf("fitting outcome kept: %q", got.Outcome)
+	}
+	if got := shapeGoal(Claim{Text: "catch fraud", Outcome: "nonsense"}); got.Outcome != "" {
+		t.Fatalf("unknown outcome = %q", got.Outcome)
 	}
 }

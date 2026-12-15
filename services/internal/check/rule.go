@@ -74,7 +74,7 @@ func checkToken(t, next string, columns []string) error {
 		return nil
 	case strings.HasPrefix(t, `"`):
 		return requireColumn(strings.Trim(t, `"`), columns)
-	case next == "(" && slices.Contains(functions, lower):
+	case next == "(" && (slices.Contains(functions, lower) || slices.Contains(keywords, lower)):
 		return nil
 	case next == "(":
 		return fmt.Errorf("%w: function %s is not on the allow list", ErrBadRule, t)

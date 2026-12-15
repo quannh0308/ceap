@@ -72,7 +72,7 @@ def split_tokens(condition: str) -> list[str]:
 
 def check_token(token: str, following: str) -> None:
     lower = token.lower()
-    if following == "(" and token[0].isalpha() and lower not in FUNCTIONS:
+    if following == "(" and token[0].isalpha() and lower not in FUNCTIONS | KEYWORDS:
         raise ValueError(f"function {token} is not on the allow list")
     if token.startswith('"') and not COLUMN.match(token.strip('"')):
         raise ValueError(f"{token} is not a column name")

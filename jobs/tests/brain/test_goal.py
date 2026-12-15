@@ -24,6 +24,7 @@ def goal_outcome(condition: str = '"score" = 5', horizon: int = 60) -> dict[str,
 
 
 def test_goal_conditions_pass_the_same_rules_as_the_validator() -> None:
+    assert to_spark('"score" IN (4, 5)') == "`score` IN ( 4 , 5 )"
     assert to_spark('"score" >= 4 AND length(trim("message")) > 0') == (
         "`score` >= 4 AND length ( trim ( `message` ) ) > 0"
     )

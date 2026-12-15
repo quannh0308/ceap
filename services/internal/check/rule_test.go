@@ -21,6 +21,7 @@ func TestValidateRule(t *testing.T) {
 		{"quoted column", `"Customer ID" IS NULL`, true},
 		{"escaped quote", "invoice = 'it''s'", true},
 		{"cast", "CAST(price AS double) >= 0.5", true},
+		{"in list", "quantity IN (4, 5) AND NOT (price < 1)", true},
 		{"subquery", "quantity IN (SELECT quantity FROM other)", false},
 		{"other table", "orders.total > 0", false},
 		{"write", "quantity > 0; DROP TABLE x", false},

@@ -233,7 +233,11 @@ func shapeDefinition(f home.Family, c Claim) (Claim, bool) {
 
 func shapeGoal(c Claim) Claim {
 	c.Template = TemplateOutcome
-	if !slices.Contains(builtInOutcomes(), c.Outcome) || !outcomeWords[c.Outcome].MatchString(strings.ToLower(c.Text+" "+c.Sentence)) {
+	words := strings.ToLower(c.Text + " " + c.Sentence)
+	if slices.Contains(builtInOutcomes(), c.Outcome) && !outcomeWords[c.Outcome].MatchString(words) {
+		c.Outcome = fittingOutcome(words)
+	}
+	if !slices.Contains(builtInOutcomes(), c.Outcome) {
 		c.Outcome = ""
 	}
 	if !slices.Contains(Acts, c.Act) {
@@ -241,6 +245,19 @@ func shapeGoal(c Claim) Claim {
 	}
 	c.HorizonDays = min(max(c.HorizonDays, 0), maxHorizon)
 	return c
+}
+
+func fittingOutcome(words string) string {
+	var fit []string
+	for _, name := range builtInOutcomes() {
+		if outcomeWords[name].MatchString(words) {
+			fit = append(fit, name)
+		}
+	}
+	if len(fit) != 1 {
+		return ""
+	}
+	return fit[0]
 }
 
 func pointAtPerson(f home.Family, c Claim) Claim {
