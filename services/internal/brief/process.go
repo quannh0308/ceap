@@ -103,8 +103,8 @@ func LabelWords(o Outcome) string {
 		noun = "orders"
 	}
 	cond := strings.TrimSpace(o.Spec.Condition)
-	if m := notNull.FindStringSubmatch(cond); len(m) == 2 && (m[1] == o.Spec.Key || o.Spec.Key == "") {
-		return fmt.Sprintf("%s with any row in %s", noun, o.Spec.Table)
+	if m := notNull.FindStringSubmatch(cond); len(m) == 2 {
+		return fmt.Sprintf("%s with any row in %s (%s is set)", noun, o.Spec.Table, m[1])
 	}
 	return fmt.Sprintf("%s with a row in %s where %s", noun, o.Spec.Table, cond)
 }

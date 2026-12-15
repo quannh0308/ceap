@@ -259,7 +259,7 @@ func TestBuildOutcomeCountsTheLabelAndSaysWhetherTheBrainCanLearnIt(t *testing.T
 	if o.State != OutcomeCannotLearn || o.Reason != "too few negatives to learn from: 98,673 positives in 99,441 examples, base rate 99.2%" {
 		t.Fatalf("base rate above 95%% = %+v", o)
 	}
-	if d := goalCheck(o).Detail; goalCheck(o).Result != CannotTest || !strings.HasPrefix(d, "the label counts orders with a row in olist_order_reviews where") {
+	if d := goalCheck(o).Detail; goalCheck(o).Result != CannotTest || !strings.HasPrefix(d, "the label counts orders with any row in olist_order_reviews (review_score is set); too few negatives") {
 		t.Fatalf("check = %+v", goalCheck(o))
 	}
 	q.rows = map[string][]string{"LEFT JOIN": {"99441", "76120"}}

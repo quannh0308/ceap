@@ -3,7 +3,9 @@ package brief
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/brain"
@@ -161,9 +163,32 @@ func flagGoals(f home.Family, facts []business.Fact) []Goal {
 		o := Outcome{Name: id, Label: fmt.Sprintf("The row has %s = 1", col), State: OutcomeCannotLearn,
 			Reason: "CEAP's models learn order outcomes, and this family has no orders table with an order time"}
 		out = append(out, Goal{ID: id, Title: flagTitle(col), Source: SourceData, Act: ActWatch, Outcome: o,
-			Facts: []string{factText(x)}, Columns: []string{col}, Assumptions: []string{fmt.Sprintf("%s = 1 marks a row worth catching.", col)}})
+			Facts: []string{flagFact(x, col)}, Columns: []string{col}, Assumptions: []string{fmt.Sprintf("%s = 1 marks a row worth catching.", col)}})
 	}
 	return out
+}
+
+var averageFinding = regexp.MustCompile(`^Average .+ is ([0-9.]+) for (.+) "(.+)" \(([0-9,]+) rows\) against ([0-9.]+) over all (.+) rows\.$`)
+
+func flagFact(x *business.Fact, col string) string {
+	m := averageFinding.FindStringSubmatch(x.Finding)
+	if m == nil {
+		return factText(x)
+	}
+	in, all := parseRate(m[1]), parseRate(m[5])
+	if all <= 0 {
+		return factText(x)
+	}
+	return fmt.Sprintf("%s is %.1f times as common for %s %q: %.1f%% of %s rows, against %.1f%% over all %s rows.",
+		sentenceCase(readable(col)), in/all, m[2], m[3], in*100, m[4], all*100, m[6])
+}
+
+func parseRate(v string) float64 {
+	f, err := strconv.ParseFloat(v, 64)
+	if err != nil {
+		return 0
+	}
+	return f
 }
 
 func isFlag(f home.Family, table, col string) bool {

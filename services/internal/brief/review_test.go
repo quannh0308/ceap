@@ -83,7 +83,7 @@ func TestALabelWithTooFewNegativesFallsBackToTheBuiltInOutcome(t *testing.T) {
 	if g.Outcome.Name != brain.ReviewText || !strings.Contains(g.Assumptions[0], "too few negatives to learn from") {
 		t.Fatalf("goal = %+v", g)
 	}
-	if w := LabelWords(b.Outcome); w != "orders with any row in olist_order_reviews" {
+	if w := LabelWords(b.Outcome); w != "orders with any row in olist_order_reviews (order_id is set)" {
 		t.Fatal(w)
 	}
 }
@@ -160,5 +160,28 @@ func TestPlainGoalDropsTheDefinitionAfterTheGoal(t *testing.T) {
 		if got := plainGoal(c[0]); got != c[1] {
 			t.Fatalf("%q = %q", c[0], got)
 		}
+	}
+}
+
+func TestAcceptOnARunningCampaignStartsNothingNew(t *testing.T) {
+	p := Proposal{Steps: []Step{{ID: "campaign-reviews", Title: "Review campaign", Kind: home.KindCampaign, Cadence: "weekly", Count: 135, Unit: "people", State: home.StateRunning}}}
+	got := acceptText(p, CampaignSettings{})
+	if !got.Enabled || got.Text != "Accept records your decision and starts nothing new. Already running: Review campaign, weekly, 135 people." {
+		t.Fatalf("accept = %+v", got)
+	}
+}
+
+func TestFlagFactsSayHowManyTimesAsCommon(t *testing.T) {
+	x := business.Fact{Finding: `Average is fraud is 0.0283 for type "CASH_OUT" (1,060 rows) against 0.0114 over all paysim rows.`}
+	if got := flagFact(&x, "is_fraud"); got != `Fraud is 2.5 times as common for type "CASH_OUT": 2.8% of 1,060 rows, against 1.1% over all paysim rows.` {
+		t.Fatal(got)
+	}
+	y := business.Fact{Question: "Why?"}
+	if got := flagFact(&y, "is_fraud"); got != "Why?" {
+		t.Fatal(got)
+	}
+	z := business.Fact{Finding: `Average is fraud is 0.5 for type "A" (3 rows) against 0 over all t rows.`}
+	if got := flagFact(&z, "is_fraud"); got != z.Finding {
+		t.Fatal(got)
 	}
 }

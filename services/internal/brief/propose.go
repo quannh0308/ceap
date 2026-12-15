@@ -190,19 +190,23 @@ func applyLimits(limits []Limit, steps []Step) []Limit {
 const TestRun = "as a test: no one is contacted until a contact column exists"
 
 func acceptText(p Proposal, set CampaignSettings) Accept {
-	var parts []string
-	var skipped []string
+	var parts, running, skipped []string
 	for n := range p.Steps {
 		s := &p.Steps[n]
-		if !Startable(s.Kind) {
+		switch {
+		case !Startable(s.Kind):
 			skipped = append(skipped, s.Title)
-			continue
+		case s.State == home.StateRunning:
+			running = append(running, stepWords(s, set))
+		default:
+			parts = append(parts, stepWords(s, set))
 		}
-		parts = append(parts, stepWords(s, set))
 	}
 	switch {
 	case len(parts) > 0:
 		return Accept{Enabled: true, Text: "Accept starts: " + strings.Join(parts, "; ") + "."}
+	case len(running) > 0:
+		return Accept{Enabled: true, Text: "Accept records your decision and starts nothing new. Already running: " + strings.Join(running, "; ") + "."}
 	case len(skipped) > 0:
 		return Accept{Enabled: true, Text: fmt.Sprintf("Accept records your decision and starts nothing: %s is not something CEAP can start from here.", strings.Join(skipped, ", "))}
 	}
@@ -228,9 +232,6 @@ func stepWords(s *Step, set CampaignSettings) string {
 		if s.Note != "" {
 			words = append(words, s.Note)
 		}
-	}
-	if s.State == home.StateRunning {
-		words = append(words, "already running")
 	}
 	return strings.Join(words, ", ")
 }
