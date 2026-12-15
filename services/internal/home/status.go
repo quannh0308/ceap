@@ -26,6 +26,34 @@ var StatusColumns = []struct{ Name, Description string }{
 	{"written_at", "When CEAP wrote this row"},
 }
 
+// StatusColumn is one column the status job writes, with what it holds.
+type StatusColumn struct{ Name, Description string }
+
+var packStatusColumns = map[string][]StatusColumn{"bank": {
+	{"record_key", "The transaction's key, the same value as in the source table"},
+	{"quality_flags", "Columns of the transaction that are empty and should be filled"},
+	{"risk", "Fraud risk of this transaction from the Fraud check app's model; empty until the app scores it"},
+	{"next_action", "What CEAP would do next: fix the data, wait or nothing. The Fraud check app decides whether a payment is held or released"},
+	{"last_asked_at", "When an action last chose this transaction"},
+	{"campaign", "The action that last chose this transaction"},
+	{"campaign_state", "The state of that action"},
+	{"written_at", "When CEAP wrote this row"},
+}}
+
+// DescribeStatusColumns lists the status columns in the words of the first active pack that has its own, else in the shop words.
+func DescribeStatusColumns(f Family) []StatusColumn {
+	for _, p := range f.Group.Packs {
+		if cols, ok := packStatusColumns[p.Name]; ok {
+			return cols
+		}
+	}
+	out := make([]StatusColumn, len(StatusColumns))
+	for i, c := range StatusColumns {
+		out[i] = StatusColumn{c.Name, c.Description}
+	}
+	return out
+}
+
 type Setting struct {
 	Enabled bool      `json:"enabled"`
 	By      string    `json:"by"`

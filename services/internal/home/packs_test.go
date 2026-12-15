@@ -3,6 +3,7 @@ package home
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -105,5 +106,26 @@ func TestBankLineOneIsWrittenFromThePack(t *testing.T) {
 	g.Packs = nil
 	if got := describeFamily(BuildFamily(g, nil)); got != "A dataset: 5,000 rows, in 1 table." {
 		t.Fatal(got)
+	}
+}
+
+func TestBankStatusColumnsTalkAboutTransactionsNotReviews(t *testing.T) {
+	all, err := cpacks.Load(packs.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, err := cpacks.Resolve(all, []string{"general@1.0.0", "bank@1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := paysimGroup()
+	g.Packs = active
+	for _, c := range DescribeStatusColumns(BuildFamily(g, nil)) {
+		if c.Name == "segment" || strings.Contains(c.Description, "review") {
+			t.Fatalf("bank status column %+v", c)
+		}
+	}
+	if got := DescribeStatusColumns(BuildFamily(olistGroup(), nil)); len(got) != len(StatusColumns) || got[2].Name != "segment" {
+		t.Fatalf("shop status columns %+v", got)
 	}
 }

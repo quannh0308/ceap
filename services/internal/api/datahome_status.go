@@ -102,7 +102,7 @@ type statusCount = struct {
 func (s *Server) readStatusColumns(ctx context.Context, f home.Family) (gen.StatusColumns, error) {
 	main := f.Table(f.ID)
 	out := gen.StatusColumns{Id: f.ID, Entity: strings.Join(main.Key, ", "), Columns: []statusColumn{}, Counts: []statusCount{}, Sample: []map[string]string{}}
-	for _, c := range home.StatusColumns {
+	for _, c := range home.DescribeStatusColumns(f) {
 		out.Columns = append(out.Columns, statusColumn{Name: c.Name, Description: c.Description})
 	}
 	if s.deps.Home.Blobs == nil {
