@@ -1,3 +1,4 @@
+import { SourceButton } from '../work/SourcePanel';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { count, percent } from '../../lib/format';
@@ -46,6 +47,8 @@ function FilterChips({ data, query, onChange }: { data: DatasetProducts; query: 
           {FILTERS[f.filter] ?? f.filter} ({count(f.count)})
         </Chip>
       ))}
+      <SourceButton pin={data.pins?.[query.filter]} label="Source of this count" />
+      <SourceButton pin={data.pins?.rows} label="Source of the rows" />
     </div>
   );
 }

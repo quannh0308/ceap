@@ -56,6 +56,7 @@ export const STATE_WORDS: Record<string, string> = {
   not_run: 'Not run',
   failed: 'Failed',
   blocked: 'Blocked',
+  routed: 'An app learns it',
 };
 
 export function needsPerson(card: StepCard): boolean {

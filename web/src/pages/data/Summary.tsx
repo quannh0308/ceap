@@ -1,3 +1,4 @@
+import { PinnedValue } from '../work/SourcePanel';
 import { Link, useParams } from 'react-router-dom';
 import { count, percent } from '../../lib/format';
 import { LinkButton } from '../../ui/Button';
@@ -24,7 +25,7 @@ function Headlines({ items }: { items: Headline[] }) {
     <ul className="headlines" aria-label="Headline numbers">
       {items.slice(0, 4).map((h) => (
         <li key={h.label} className="headline">
-          <span className="headline-value">{formatHeadline(h)}</span>
+          <span className="headline-value">{h.pin ? <PinnedValue value={h.value} unit={h.unit ?? 'count'} pin={h.pin} label={h.label} /> : formatHeadline(h)}</span>
           <span className="headline-label">{h.label}{h.note ? `, ${h.note}` : ''}</span>
         </li>
       ))}
@@ -51,11 +52,12 @@ export function SeverityChip({ severity }: { severity?: string }) {
 
 function Quality({ home }: { home: DataHome }) {
   const issues = home.quality.issues.slice(0, 5);
+  const total = home.quality.total ?? issues.length;
   const noContact = lacksContact(home.actions);
-  const title = <>Data quality {issues.length > 0 && <Chip tone="warning">{issues.length} {issues.length === 1 ? 'issue' : 'issues'}</Chip>}</>;
+  const title = <>Data quality {total > 0 && <Chip tone="warning">{total} {total === 1 ? 'issue' : 'issues'}</Chip>}</>;
   return (
     <Card title={title} label="Data quality">
-      <p className="muted">{percent(home.quality.completeness)} of records complete.</p>
+      <p className="muted">{percent(home.quality.completeness)} of records complete.{total > issues.length ? ` The ${issues.length} largest of ${total} issues:` : ''}</p>
       <ul className="issue-list">
         {issues.map((i) => (
           <li key={i.id}>

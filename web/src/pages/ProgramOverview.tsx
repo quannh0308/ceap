@@ -1,3 +1,5 @@
+import { PinToReport } from './work/PinToReport';
+import { SourceButton } from './work/SourcePanel';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { latestRealRun, realRunWindow, today, useDataset, useReadout, useRun, type ProgramSpec, type Readout, type RunSummary } from '../api/queries';
@@ -49,6 +51,17 @@ function DeliveryLine({ readout }: { readout: Readout }) {
   return readout.delivery ? <p className="muted">{deliverySentence(readout.delivery)}</p> : null;
 }
 
+function ReadoutSources({ readout }: { readout: Readout }) {
+  const pins = readout.pins;
+  if (!pins) return null;
+  return (
+    <p className="question-source">
+      <SourceButton pin={pins.lift} label="Source of the uplift" /> <SourceButton pin={pins.treated} label="Source of the treated count" /> <SourceButton pin={pins.holdout} label="Source of the control count" />
+      {pins.lift && <PinToReport block={{ kind: 'number', pin: pins.lift, label: 'uplift against the control group' }} />}
+    </p>
+  );
+}
+
 function ResultView({ readout }: { readout: Readout }) {
   const sentence = resultSentence(readout);
   const { treated, holdout, challenger } = readout.arms;
@@ -62,6 +75,7 @@ function ResultView({ readout }: { readout: Readout }) {
       <DeliveryLine readout={readout} />
       <ResultBars treated={{ label: challenger ? 'Current method' : 'Acted on', ...treated }} trial={trial} control={{ label: 'Control group', ...holdout }} ci={readout.lift ? [readout.lift.ci95[0], readout.lift.ci95[1]] : undefined} />
       {readout.live && <p className="muted">{liveSentence(readout.live)}</p>}
+      <ReadoutSources readout={readout} />
       <KindChips readout={readout} />
     </>
   );

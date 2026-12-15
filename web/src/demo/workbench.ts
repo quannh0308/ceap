@@ -7,7 +7,7 @@ type Pin = components['schemas']['Pin'];
 const STEPS: [number, number, string, string, string][] = [
   [1, 0, 'Problem framing', 'decision, target, unit of analysis, cost of error', 'brief'],
   [1, 1, 'Ingest and parse', 'files to tables, schema, versions', 'details/tables'],
-  [1, 2, 'EDA', 'distributions, missing values, distinct counts, time coverage', 'quality'],
+  [1, 2, 'First look at the data (EDA)', 'distributions, missing values, distinct counts, time coverage', 'quality'],
   [1, 3, 'Clean and resolve', 'quality issues, status columns, personal data masked', 'quality'],
   [1, 4, 'Insights', 'mined facts and the questions your data can answer', ''],
   [1, 5, 'Label and features', 'labels, point-in-time features, label checks', 'brain'],
@@ -40,9 +40,9 @@ export function buildDemoPipeline(id: string, rows: number) {
   const counted = (label: string, value: number, unit = 'count') => ({ label, value, unit, pin: pinDemo(id, label, value, unit) });
   const texts: Record<string, [string, string, string?, ReturnType<typeof counted>[]?]> = {
     '1-0': ['done', 'No brief yet: CEAP set its goals from the data alone.'],
-    '1-1': ['done', `1 table READY, ${rows.toLocaleString('en-US')} rows.`, undefined, [counted('rows', rows)]],
-    '1-2': ['done', 'Columns profiled, 2 Data health findings.', undefined, [counted('Data health findings', 2)]],
-    '1-3': ['attention', '1 quality issue open.', 'Open Quality to see each issue and who can fix it.', [counted('quality issues', 1)]],
+    '1-1': ['done', `1 table ready, ${rows.toLocaleString('en-US')} rows.`, undefined, [counted('rows', rows)]],
+    '1-2': ['done', 'Columns profiled, 2 checks failed.', undefined, [counted('checks failed', 2)]],
+    '1-3': ['attention', '1 quality issue open.', 'Open Quality to see each issue and who can fix it.', [counted('quality issue open', 1)]],
     '1-4': ['done', '5 facts mined from the data.', undefined, [counted('facts mined', 5)]],
     '1-5': ['not_run', 'CEAP has not learned from this family yet.', 'Press Learn on What CEAP learned.'],
     '1-6': ['not_run', 'CEAP has not learned from this family yet.', 'Press Learn on What CEAP learned.'],

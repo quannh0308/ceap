@@ -30,6 +30,9 @@ import { UploadPage } from './pages/UploadPage';
 import { ModelsPage } from './pages/work/ModelsPage';
 import { PipelinePage } from './pages/work/Pipeline';
 import { ReportsPage } from './pages/work/ReportsPage';
+import { AuditPage } from './pages/work/AuditPage';
+import { MemoPage } from './pages/work/MemoPage';
+import { ReportPage } from './pages/work/ReportPage';
 
 export interface AppProps {
   config: AppConfig;
@@ -89,6 +92,9 @@ export function AppRoutes() {
         <Route path="/models" element={<ModelsPage />} />
         <Route path="/settings/models" element={<Navigate to="/models" replace />} />
         <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/reports/memos/:id" element={<MemoPage />} />
+        <Route path="/reports/:id" element={<ReportPage />} />
+        <Route path="/audit" element={<AuditPage />} />
         <Route path="/tokens" element={<Navigate to="/settings/agents" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -39,7 +39,7 @@ function countProducts(products?: DatasetProducts): string | undefined {
 }
 
 function countIssues(home?: DataHome): string | undefined {
-  const issues = home?.quality.issues.length ?? 0;
+  const issues = home?.quality.total ?? home?.quality.issues.length ?? 0;
   return issues > 0 ? plural(issues, 'issue') : undefined;
 }
 

@@ -63,7 +63,7 @@ test('about shows the stage and version, and old paths redirect', async () => {
   expect(screen.getByText('demo', { selector: 'dd' })).toBeInTheDocument();
   expect(await screen.findByRole('row', { name: /Loop 2, 2 Shadow inference/ })).toHaveTextContent('Not built yet');
   renderApp('/settings/models');
-  expect((await screen.findAllByRole('heading', { level: 1, name: 'Models' })).length).toBeGreaterThan(0);
+  expect((await screen.findAllByRole('heading', { level: 1, name: 'Model portfolio' })).length).toBeGreaterThan(0);
 });
 
 test('signed out shows the welcome page with both actions', async () => {

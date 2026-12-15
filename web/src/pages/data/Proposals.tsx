@@ -1,5 +1,6 @@
+import { useCreateMemo } from '../work/docQueries';
 import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { count, dateTime } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
@@ -112,6 +113,12 @@ function ConfirmAccept({ busy, onYes, onCancel }: { busy: boolean; onYes: () => 
   );
 }
 
+function MakeMemo({ id, goal }: { id: string; goal: string }) {
+  const create = useCreateMemo();
+  const go = useNavigate();
+  return <Button variant="text" disabled={create.isPending} onClick={() => create.mutate({ kind: 'goal', family: id, id: goal }, { onSuccess: (m) => go(`/reports/memos/${m.id}`) })}>Make a memo</Button>;
+}
+
 function DecideButtons({ id, proposal }: { id: string; proposal: GoalProposal }) {
   const decide = useDecide(id);
   const notify = useSnackbar();
@@ -132,6 +139,7 @@ function DecideButtons({ id, proposal }: { id: string; proposal: GoalProposal })
         <Button icon="check" disabled={busy || !canAccept} onClick={() => setConfirming(true)}>Accept</Button>
         {editable && <Button variant="outlined" icon="edit" disabled={busy} onClick={() => setEditing(!editing)}>Edit</Button>}
         <Button variant="text" icon="close" disabled={busy || proposal.state === 'rejected'} onClick={() => send({ decision: 'reject' })}>Reject</Button>
+        <MakeMemo id={id} goal={proposal.goal} />
         {editing && editable && <EditForm proposal={proposal} busy={busy} onSave={(cadence) => send({ decision: 'edit', cadence })} />}
       </div>
     </>

@@ -1,32 +1,47 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { readSpec, useProgramIds, usePrograms } from '../../api/queries';
+import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { ModelCard } from '../ModelCard';
-import { useSearch } from './queries';
+import { useOpenSource } from './SourcePanel';
+import { HEALTH_WORDS, useCreateMemo, useModels, type ModelRow } from './docQueries';
 
-const STATE_WORDS: Record<string, string> = { champion: 'In use', rejected: 'Did not beat the rule', failed_checks: 'Failed a label check', no_labels: 'Needs more data' };
+function Stake({ row }: { row: ModelRow }) {
+  const open = useOpenSource();
+  if (!row.atStake.pin) return <span>{row.atStake.text}</span>;
+  return <button type="button" className="pin-value" onClick={() => open(row.atStake.pin!)} aria-label={`${row.atStake.text}: show the source`}>{row.atStake.text}</button>;
+}
 
-function LearnedModels() {
-  const found = useSearch('@');
-  if (found.isPending) return <Skeleton label="Listing the learned models" />;
-  if (found.isError) return <ErrorState error={found.error} onRetry={() => void found.refetch()} />;
-  const models = found.data.items.filter((h) => h.kind === 'model');
-  if (models.length === 0) return <EmptyState title="No learned models yet" text="Open a dataset and press Learn on What CEAP learned." />;
+function MakeMemo({ row }: { row: ModelRow }) {
+  const create = useCreateMemo();
+  const go = useNavigate();
+  if (row.path !== 'learned' || !row.family) return null;
+  return <Button variant="text" disabled={create.isPending} onClick={() => create.mutate({ kind: 'model', family: row.family!, id: row.name }, { onSuccess: (m) => go(`/reports/memos/${m.id}`) })}>Make a memo</Button>;
+}
+
+const DECIDER_WORDS: Record<string, string> = { rule: 'the rule', model: 'the model', none: 'nothing yet' };
+
+function describeWhere(row: ModelRow): string {
+  const drives = (row.drives ?? []).map((d) => d.title).join(', ');
+  return `${row.family ?? `program ${row.program}`} · ${row.outcome}${drives ? ` · drives ${drives}` : ''}`;
+}
+
+function Verdict({ row }: { row: ModelRow }) {
+  const flag = !row.trust.trusted && row.trust.flags.length > 0 ? row.trust.flags[0] : '';
+  return <>{row.verdict}{flag && <span className="muted"> Labels: {flag}.</span>}</>;
+}
+
+function Row({ row }: { row: ModelRow }) {
   return (
-    <ul className="list-items">
-      {models.map((m) => {
-        const [state, family] = (m.note ?? '').split(' on ');
-        return (
-          <li key={m.id}>
-            <Link to={m.to} className="list-item">
-              <span className="list-item-text"><strong>{m.label}</strong> <span className="muted">on {family}</span></span>
-              <Chip tone={state === 'champion' ? 'success' : 'neutral'}>{STATE_WORDS[state.replace(' ', '_')] ?? state}</Chip>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+    <tr>
+      <td data-l="Verdict" className="verdict"><Verdict row={row} /></td>
+      <td data-l="Model"><Link to={row.link}><strong>{row.name}</strong></Link><br /><span className="muted">{describeWhere(row)}</span></td>
+      <td data-l="What decides">{DECIDER_WORDS[row.decider]}</td>
+      <td data-l="At stake per week"><Stake row={row} /></td>
+      <td data-l="Health"><Chip tone={row.health.state === 'attention' ? 'error' : 'neutral'}>{HEALTH_WORDS[row.health.state]}</Chip><br /><span className="muted">{row.health.reason}</span></td>
+      <td data-l="Memo"><MakeMemo row={row} /></td>
+    </tr>
   );
 }
 
@@ -43,10 +58,22 @@ function ProgramModels() {
 }
 
 export function ModelsPage() {
+  const models = useModels();
   return (
     <div className="page">
-      <PageHeader title="Models" subtitle="Every model CEAP uses: the ones it learned from your data's own outcomes, and the ones that rank a program's records." />
-      <Card title="Learned from your data"><LearnedModels /></Card>
+      <PageHeader title="Model portfolio" subtitle="Every model of both training paths. At stake is expected outcomes per week (treated × chance) of the actions the model ranks, not the effect of the actions." />
+      {models.isPending && <Skeleton label="Listing every model" />}
+      {models.isError && <ErrorState error={models.error} onRetry={() => void models.refetch()} />}
+      {models.data && models.data.items.length === 0 && <EmptyState title="No model yet" text="Open a dataset and press Learn on What CEAP learned." />}
+      {models.data && models.data.items.length > 0 && (
+        <Card label="Models">
+          <table className="stack">
+            <thead><tr><th>Verdict</th><th>Model</th><th>What decides</th><th>At stake per week</th><th>Health</th><th><span className="visually-hidden">Memo</span></th></tr></thead>
+            <tbody>{models.data.items.map((r) => <Row key={r.ref} row={r} />)}</tbody>
+          </table>
+          <p className="muted">Rows with the most at stake come first. Model health comes with the monitor; until then every row says Not monitored yet.</p>
+        </Card>
+      )}
       <Card title="Program models"><ProgramModels /></Card>
     </div>
   );

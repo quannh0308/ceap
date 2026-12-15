@@ -11,7 +11,7 @@ export function LineageStrip({ lineage }: { lineage: Lineage }) {
           <li key={n.id} className={`lineage-node lineage-${n.kind}`}>
             <span className="lineage-kind">{KIND_WORDS[n.kind]}</span>
             <Link to={n.link} title={n.note}>{n.label}</Link>
-            {n.note && n.kind !== 'features' && <span className="lineage-note muted">{n.note}</span>}
+            {n.note && n.kind !== 'features' && n.kind !== 'source' && <span className="lineage-note muted">{n.note}</span>}
           </li>
         ))}
       </ol>

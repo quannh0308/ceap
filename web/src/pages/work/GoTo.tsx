@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { readableName } from '../../lib/words';
 import { Icon } from '../../ui/Icon';
 import { useSearch, type SearchHit } from './queries';
 
@@ -18,8 +19,8 @@ function Hits({ hits, active, onPick }: { hits: SearchHit[]; active: number; onP
         <li key={`${h.kind}-${h.id}`} role="option" aria-selected={i === active} id={`goto-hit-${i}`}>
           <button type="button" className="goto-hit" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(h)}>
             <span className="goto-kind">{KIND_WORDS[h.kind]}</span>
-            <span>{h.label}</span>
-            {h.note && <span className="muted">{h.note}</span>}
+            <span>{readableName(h.label)}</span>
+            <span className="muted goto-id">{h.id}{h.note ? ` · ${h.note}` : ''}</span>
           </button>
         </li>
       ))}

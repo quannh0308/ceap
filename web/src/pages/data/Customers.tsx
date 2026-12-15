@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom';
 import { count, percent } from '../../lib/format';
 import { LinkButton } from '../../ui/Button';
 import { Card, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { useOpenSource } from '../work/SourcePanel';
 import { ActionStart } from './ActionStart';
 import { useActions, useCustomers, type DatasetCustomers, type SuggestedAction } from './homeQueries';
 import { describeState, NotReady } from './NotReady';
@@ -17,6 +18,28 @@ export function listCustomerNumbers(c: DatasetCustomers): { label: string; value
     c.contactable !== undefined && { label: c.contactable === 0 ? 'Can be contacted (no email or phone column yet)' : 'Can be contacted', value: count(c.contactable) },
   ];
   return rows.filter((r): r is { label: string; value: string } => Boolean(r));
+}
+
+function SourceValue({ text, label, pin }: { text: string; label: string; pin?: string }) {
+  const open = useOpenSource();
+  if (!pin) return <>{text}</>;
+  return <button type="button" className="pin-value" onClick={() => open(pin)} aria-label={`${text} ${label}: show the source`}>{text}</button>;
+}
+
+function OneQueryNote({ pin }: { pin?: string }) {
+  return pin ? <p className="muted">One query counts every number on this page. Click a number to see it.</p> : null;
+}
+
+function CustomerNumbers({ data }: { data: DatasetCustomers }) {
+  const pin = data.pins?.people;
+  return (
+    <>
+      <ul className="headlines" aria-label="Customer numbers">
+        {listCustomerNumbers(data).map((n) => <li key={n.label} className="headline"><span className="headline-value"><SourceValue text={n.value} label={n.label} pin={pin} /></span><span className="headline-label">{n.label}</span></li>)}
+      </ul>
+      <OneQueryNote pin={pin} />
+    </>
+  );
 }
 
 function SegmentBar({ segments }: { segments: DatasetCustomers['segments'] }) {
@@ -60,9 +83,7 @@ export function Customers() {
   return (
     <div className="data-page">
       <PageHeader title="Customers" subtitle="Counts and shares only. No personal values are shown." />
-      <ul className="headlines" aria-label="Customer numbers">
-        {listCustomerNumbers(data).map((n) => <li key={n.label} className="headline"><span className="headline-value">{n.value}</span><span className="headline-label">{n.label}</span></li>)}
-      </ul>
+      <CustomerNumbers data={data} />
       {data.segments.length > 0 && <Segments id={id} data={data} actions={actions} />}
       <LinkButton to={`/data/${id}/actions`} variant="outlined">See all actions</LinkButton>
     </div>

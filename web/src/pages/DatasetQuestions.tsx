@@ -1,3 +1,5 @@
+import { PinToReport } from './work/PinToReport';
+import { SourceButton } from './work/SourcePanel';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useApi } from '../api/context';
@@ -152,6 +154,12 @@ function QuestionItem({ q, n, datasetId }: { q: DataQuestion; n: number; dataset
         <Chip>{nameKind(q.kind)}</Chip> <Chip>{ACTION_NAMES[q.action] ?? q.action}</Chip>
       </p>
       <QuestionChart q={q} />
+      {q.pin && (
+        <p className="question-source">
+          <SourceButton pin={q.pin} label="Source of this fact" />
+          {q.chart.length > 0 && <PinToReport block={{ kind: 'chart', pin: q.pin, label: q.question, chart: { title: formatNumbers(q.question), pin: q.pin, note: formatNumbers(q.finding), bars: q.chart.map((b) => ({ label: b.label, value: b.value })) } }} />}
+        </p>
+      )}
       {q.sql !== '' && (
         <details>
           <summary>SQL behind this answer</summary>

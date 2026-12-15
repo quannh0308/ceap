@@ -33,7 +33,7 @@ function Issues({ id }: { id: string }) {
   const { completeness, issues } = home.data.quality;
   return (
     <Card title="Issues" variant="elevated">
-      <p className="muted">{percent(completeness)} of records complete. Ranked by how much each gap matters, then by size.</p>
+      <p className="muted">{percent(completeness)} of records complete. {home.data.quality.total && home.data.quality.total > issues.length ? `${home.data.quality.total} issues open; the ${issues.length} that matter most are below. ` : ''}Ranked by how much each gap matters, then by size.</p>
       {issues.length === 0 ? <p>No issues found.</p> : (
         <ul className="issue-list">
           {issues.map((i) => <IssueRow key={i.id} id={id} issue={i} action={actions.find((a) => a.id === i.actionId)} noContact={lacksContact(actions)} />)}

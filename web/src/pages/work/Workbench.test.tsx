@@ -24,20 +24,20 @@ test('the family menu shows Pipeline first, and the page draws loop 1 as eight c
   expect(await screen.findByRole('heading', { level: 1, name: 'How CEAP read your data' })).toBeInTheDocument();
   const menu = screen.getByRole('navigation', { name: 'Data sections' });
   expect(within(menu).getAllByRole('link')[0]).toHaveTextContent('Pipeline');
-  const loop1 = screen.getByRole('region', { name: 'Loop 1: cold start' });
+  const loop1 = screen.getByRole('region', { name: 'How CEAP read your data' });
   const cards = within(loop1).getAllByRole('listitem').filter((li) => li.className.startsWith('step-card'));
   expect(cards).toHaveLength(8);
   expect(cards[3].className).toContain('step-attention');
   expect(within(cards[3]).getByText('Needs attention')).toBeInTheDocument();
   expect(within(cards[3]).getByText(/Open Quality to see/)).toBeInTheDocument();
   expect(within(cards[1]).getByRole('link', { name: 'Open Tables and links' })).toHaveAttribute('href', '/data/olist_orders/details/tables');
-  expect(within(screen.getByRole('region', { name: 'Loop 2: model health' })).getAllByText('Not run').length).toBe(5);
+  expect(within(screen.getByRole('region', { name: 'Model health' })).getAllByText('Not run').length).toBe(5);
   await expectNoSeriousIssues(container);
 });
 
 test('no card shows a capability state or a milestone; the What CEAP can do fold does', async () => {
   renderApp('/data/olist_orders/pipeline');
-  const loop1 = await screen.findByRole('region', { name: 'Loop 1: cold start' });
+  const loop1 = await screen.findByRole('region', { name: 'How CEAP read your data' });
   expect(loop1).not.toHaveTextContent(/Partly built|Not built yet|milestone/i);
   fireEvent.click(screen.getByText('What CEAP can do'));
   expect(await screen.findByRole('row', { name: /Loop 1, 3 Clean and resolve/ })).toHaveTextContent('Partly built');
@@ -49,11 +49,11 @@ test('a number opens its Source panel, and a sql pin can run again', async () =>
   await userEvent.click(await screen.findByRole('button', { name: /rows: show the source/ }));
   const panel = await screen.findByRole('dialog', { name: 'Source of this number' });
   expect(await within(panel).findByText('Worked out from other numbers', { exact: false })).toBeInTheDocument();
-  await userEvent.click(within(panel).getByRole('button', { name: /Pin aaaaaaaaaaaa/ }));
+  await userEvent.click(await within(panel).findByRole('button', { name: /99,441 orders \(SQL\): show its source/ }));
   expect(await within(panel).findByText('SELECT count(*) FROM "ds_olist_orders"')).toBeInTheDocument();
   expect(within(panel).getByText('51')).toBeInTheDocument();
   await userEvent.click(within(panel).getByRole('button', { name: 'Run again' }));
-  expect(await within(panel).findByText('Same result as when CEAP pinned it.')).toBeInTheDocument();
+  expect(await within(panel).findByText(/Now nothing, pinned nothing: the same result/)).toBeInTheDocument();
   await userEvent.click(within(panel).getByRole('button', { name: 'Back' }));
   expect(await within(panel).findByText('count of READY tables')).toBeInTheDocument();
   await userEvent.keyboard('{Escape}');
@@ -62,17 +62,21 @@ test('a number opens its Source panel, and a sql pin can run again', async () =>
 
 test('a job pin shows its job, run and the page that holds it', async () => {
   renderApp('/data/olist_orders/pipeline');
-  await userEvent.click(await screen.findByRole('button', { name: /quality issues: show the source/ }));
+  await userEvent.click(await screen.findByRole('button', { name: /quality issue open: show the source/ }));
   const panel = await screen.findByRole('dialog', { name: 'Source of this number' });
   expect(await within(panel).findByText('olist_orders@1')).toBeInTheDocument();
   expect(within(panel).getByText('Written by a CEAP job', { exact: false })).toBeInTheDocument();
+  expect(within(panel).getByText(/This job ran no SQL that CEAP keeps/)).toBeInTheDocument();
+  expect(within(panel).getByRole('button', { name: 'Pin to report' })).toBeInTheDocument();
 });
 
 test('/models opens the models page and /settings/models redirects to it; Reports says what comes', async () => {
   renderApp('/settings/models');
-  expect(await screen.findByRole('heading', { level: 1, name: 'Models' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Model portfolio' })).toBeInTheDocument();
+  expect(await screen.findByText('The rule decides: the model is 2.8% better, under the 10% bar.')).toBeInTheDocument();
+  expect(screen.getByText('about 3.6 bad reviews spotted early a week')).toBeInTheDocument();
   renderApp('/reports');
-  expect(await screen.findByText('No memos or reports yet')).toBeInTheDocument();
+  expect(await screen.findByText('No memo yet')).toBeInTheDocument();
 });
 
 test('Go to opens with / and Ctrl+K and finds a dataset by name', async () => {

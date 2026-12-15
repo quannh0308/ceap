@@ -10,6 +10,8 @@ import { BankTour } from './BankTour';
 import { useProposals } from '../pages/Proposal';
 import { GoTo } from '../pages/work/GoTo';
 import { SourceProvider } from '../pages/work/SourcePanel';
+import { useModels, useMemos } from '../pages/work/docQueries';
+import { useOpenDataProposals } from '../pages/work/HomeViews';
 
 function SignIn() {
   const { signIn, error } = useSession();
@@ -23,11 +25,25 @@ function Account() {
   return <Button variant="text" onClick={signOut}>Sign out</Button>;
 }
 
+function itemsOf<T>(list?: { items: T[] }): T[] {
+  return list?.items ?? [];
+}
+
+export function keepPositive(counts: Record<string, number>): Record<string, number> {
+  return Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
+}
+
 export function useBadges(): Record<string, number> {
-  const programs = useProgramList().data?.items ?? [];
-  const proposals = useProposals().data?.items ?? [];
-  const waiting = programs.filter((p) => p.lastRunStatus === 'awaiting_approval').length + proposals.filter((p) => p.status === 'open').length;
-  return waiting > 0 ? { '/programs': waiting } : {};
+  const programs = itemsOf(useProgramList().data);
+  const proposals = itemsOf(useProposals().data);
+  const dataProposals = useOpenDataProposals();
+  const memos = itemsOf(useMemos().data);
+  const models = itemsOf(useModels().data);
+  return keepPositive({
+    '/programs': programs.filter((p) => p.lastRunStatus === 'awaiting_approval').length + proposals.filter((p) => p.status === 'open').length + dataProposals,
+    '/reports': memos.filter((m) => m.state !== 'decided').length,
+    '/models': models.filter((m) => m.health.state === 'attention').length,
+  });
 }
 
 function Shell() {

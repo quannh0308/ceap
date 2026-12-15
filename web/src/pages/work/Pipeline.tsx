@@ -7,14 +7,14 @@ import { LineageStrip } from './Lineage';
 import { PinnedValue } from './SourcePanel';
 import { STATE_WORDS, usePipeline, type StepCard } from './queries';
 
-const STATE_TONES: Record<string, Tone> = { done: 'success', attention: 'warning', failed: 'error', blocked: 'error', not_run: 'neutral' };
+const STATE_TONES: Record<string, Tone> = { done: 'success', attention: 'warning', failed: 'error', blocked: 'error', not_run: 'neutral', routed: 'primary' };
 
 const LINK_WORDS: Record<string, string> = {
   brief: 'Brief', 'details/tables': 'Tables and links', quality: 'Quality', '': 'Summary', brain: 'What CEAP learned', actions: 'Actions',
 };
 
 export function tallyStates(cards: StepCard[]): { state: string; n: number }[] {
-  const order = ['done', 'attention', 'failed', 'blocked', 'not_run'];
+  const order = ['done', 'attention', 'failed', 'blocked', 'routed', 'not_run'];
   return order.map((state) => ({ state, n: cards.filter((c) => c.state === state).length })).filter((t) => t.n > 0);
 }
 
@@ -29,7 +29,7 @@ function StepCardView({ id, card }: { id: string; card: StepCard }) {
     <li className={`step-card step-${card.state}`}>
       <div className="step-head">
         <span className="step-number" aria-hidden="true">{card.number}</span>
-        <h3 className="step-name"><span className="visually-hidden">Step {card.number}: </span>{card.name}</h3>
+        <h3 className="step-name" aria-label={`Step ${card.number}: ${card.name}`}>{card.name}</h3>
       </div>
       <p className="step-does muted">{card.does}</p>
       {(card.state !== 'done' || card.counts.length === 0) && <p className="step-text">{card.text}</p>}
@@ -65,15 +65,15 @@ export function PipelinePage() {
   return (
     <div className="page pipeline-page">
       <PageHeader title="How CEAP read your data"
-        subtitle={`Loop 1 goes from a problem to a decision policy. Each card shows what CEAP did with ${p.name}, with live counts. Its left edge and label show the run state. Click a number to see its source.`} />
+        subtitle={`The steps from a problem to a decision policy. Each card shows what CEAP did with ${p.name}, with live counts. Its left edge and label show the run state. Click a number to see its source.`} />
       <div className="chip-row" role="status">
         {tallyStates(p.coldStart).map((t) => <Chip key={t.state} tone={STATE_TONES[t.state]}>{describeTally(t.state, t.n)}</Chip>)}
       </div>
-      <Loop id={id} title="Loop 1: cold start" note={p.span} cards={p.coldStart} />
-      <p className="muted">Loop 1 runs again when you change the brief, add a table or press Learn again.</p>
-      <Loop id={id} title="Loop 2: model health" cards={p.production} five />
+      <Loop id={id} title="How CEAP read your data" note={p.span} cards={p.coldStart} />
+      <p className="muted">These steps run again when you change the brief, add a table or press Learn again.</p>
+      <Loop id={id} title="Model health" cards={p.production} five />
       <Fold title="What CEAP can do"><CapabilityTable /></Fold>
-      {p.lineage && <Card title="Where the first champion comes from"><LineageStrip lineage={p.lineage} /></Card>}
+      {(p.lineages ?? (p.lineage ? [p.lineage] : [])).map((l) => <Card key={l.model} title={`Where ${l.model.split('@')[0]} comes from`}><LineageStrip lineage={l} /></Card>)}
     </div>
   );
 }
