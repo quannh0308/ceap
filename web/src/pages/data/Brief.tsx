@@ -6,7 +6,7 @@ import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { useBrief, useSaveBrief, type Claim, type DataBrief } from './briefQueries';
-import { BRIEF_EXAMPLE, countClaims, describeMode, describeNumbers, KINDS, VERDICTS } from './proposalWords';
+import { BRIEF_EXAMPLE, countClaims, describeMode, describeNumbers, KINDS, limitVerdict, VERDICTS } from './proposalWords';
 
 const MAX_CHARS = 4000;
 
@@ -36,7 +36,7 @@ function BriefEditor({ id, brief }: { id: string; brief: DataBrief }) {
 }
 
 function ClaimRow({ claim }: { claim: Claim }) {
-  const verdict = VERDICTS[claim.check.result] ?? VERDICTS.cannot_test;
+  const verdict = claim.kind === 'limit' ? limitVerdict(claim) : (VERDICTS[claim.check.result] ?? VERDICTS.cannot_test);
   const numbers = describeNumbers(claim);
   return (
     <li className={`claim ${claim.check.result}`}>

@@ -1,46 +1,58 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { count, dateTime } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
-import { useDecide, useProposals, type GoalDecisionInput, type GoalProposal } from './briefQueries';
-import { DECIDERS, DECISIONS, describeMode, describeOutcome, PROPOSAL_STATES, SOURCES } from './proposalWords';
+import { useBrief, useDecide, useProposals, type Claim, type GoalDecisionInput, type GoalProposal } from './briefQueries';
+import { cadenceChoices, DECIDERS, DECISIONS, describeLimit, describeMode, describeOutcome, describeShared, PROPOSAL_STATES, SOURCES, startedTitles } from './proposalWords';
+
+const PHONE = '(max-width: 599px)';
+
+function isPhone(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches;
+}
+
+function Section({ title, size, children }: { title: string; size: number; children: ReactNode }) {
+  if (size === 0) return null;
+  return <Fold title={`${title} (${size})`} open={!isPhone()}>{children}</Fold>;
+}
 
 function Bullets({ title, items }: { title: string; items: string[] }) {
-  if (items.length === 0) return null;
   return (
-    <>
-      <span className="who">{title}</span>
+    <Section title={title} size={items.length}>
       <ul className="plain-list">{items.map((t) => <li key={t}>{t}</li>)}</ul>
-    </>
+    </Section>
   );
 }
 
 function Saw({ proposal }: { proposal: GoalProposal }) {
-  if (proposal.saw.length === 0) return null;
   return (
-    <>
-      <span className="who">What CEAP saw</span>
+    <Section title="What CEAP saw" size={proposal.saw.length}>
       <ul className="plain-list">
         {proposal.saw.map((f) => <li key={f.text}>{f.text} <Chip tone={SOURCES[f.source]?.tone}>{SOURCES[f.source]?.label ?? f.source}</Chip></li>)}
       </ul>
-    </>
+    </Section>
   );
 }
 
 function Steps({ id, proposal }: { id: string; proposal: GoalProposal }) {
+  const shared = describeShared(proposal);
   return (
     <>
       <span className="who">What CEAP would do</span>
       {proposal.actions.length === 0 ? <p className="muted">No suggested action serves this goal yet.</p> : (
         <ul className="plain-list">
           {proposal.actions.map((a) => (
-            <li key={a.id}><Link to={`/data/${id}/actions?why=${a.id}`}>{a.title}</Link>{a.cadence ? `, run ${a.cadence}` : ''}<span className="muted">, {count(a.count)} {a.unit}</span></li>
+            <li key={a.id}>
+              <Link to={`/data/${id}/actions?why=${a.id}`}>{a.title}</Link>{a.cadence ? `, ${a.cadence}` : ''}<span className="muted">, {count(a.count)} {a.unit}</span>
+              {a.note && <span className="muted step-note">{a.state === 'running' ? 'Running' : 'Runs'} {a.note}.</span>}
+            </li>
           ))}
         </ul>
       )}
+      {shared && <p className="muted">{shared}</p>}
     </>
   );
 }
@@ -51,7 +63,10 @@ function Limits({ proposal }: { proposal: GoalProposal }) {
     <>
       <span className="who">Your limits</span>
       <ul className="plain-list">
-        {proposal.limits.map((l) => <li key={l.text}>{l.text} <Chip tone={l.enforced ? 'success' : 'warning'}>{l.enforced ? 'Applied' : 'Cannot apply yet'}</Chip>{l.reason && <span className="muted">, {l.reason}</span>}</li>)}
+        {proposal.limits.map((l) => {
+          const d = describeLimit(l);
+          return <li key={l.text}>{l.text} <Chip tone={d.tone}>{d.label}</Chip>{d.reason && <span className="muted">, {d.reason}</span>}</li>;
+        })}
       </ul>
     </>
   );
@@ -62,11 +77,37 @@ function Decisions({ proposal }: { proposal: GoalProposal }) {
   return (
     <Fold title={`Decisions (${proposal.decisions.length})`}>
       <ul className="value-list">
-        {proposal.decisions.map((d) => (
-          <li key={d.at + d.decision}><span>{DECISIONS[d.decision] ?? d.decision}{d.cadence ? `, ${d.cadence}` : ''}{d.started ? `, started ${d.started.join(', ')}` : ''}</span><span className="muted">{dateTime(d.at)}</span></li>
-        ))}
+        {proposal.decisions.map((d) => {
+          const started = startedTitles(d, proposal);
+          return <li key={d.at + d.decision}><span>{DECISIONS[d.decision] ?? d.decision}{d.cadence ? `, ${d.cadence}` : ''}{started.length > 0 ? `, started ${started.join(', ')}` : ''}</span><span className="muted">{dateTime(d.at)}</span></li>;
+        })}
       </ul>
     </Fold>
+  );
+}
+
+function EditForm({ proposal, busy, onSave }: { proposal: GoalProposal; busy: boolean; onSave: (cadence: string) => void }) {
+  const choices = cadenceChoices(proposal);
+  const [cadence, setCadence] = useState(proposal.actions.find((a) => a.cadence)?.cadence ?? choices.find((c) => !c.breaks)?.value ?? 'weekly');
+  return (
+    <span className="proposal-edit">
+      <label className="field inline">Run the campaign
+        <select value={cadence} onChange={(e) => setCadence(e.target.value)}>
+          {choices.map((c) => <option key={c.value} value={c.value} disabled={c.breaks !== undefined}>{c.breaks ? `${c.value} (breaks your limit "${c.breaks}")` : c.value}</option>)}
+        </select>
+      </label>
+      <Button variant="outlined" disabled={busy} onClick={() => onSave(cadence)}>Save the edit</Button>
+    </span>
+  );
+}
+
+function ConfirmAccept({ busy, onYes, onCancel }: { busy: boolean; onYes: () => void; onCancel: () => void }) {
+  return (
+    <div className="proposal-buttons" role="group" aria-label="Confirm accept">
+      <span>Accept this proposal?</span>
+      <Button icon="check" disabled={busy} onClick={onYes}>Yes, accept</Button>
+      <Button variant="text" disabled={busy} onClick={onCancel}>Cancel</Button>
+    </div>
   );
 }
 
@@ -74,48 +115,53 @@ function DecideButtons({ id, proposal }: { id: string; proposal: GoalProposal })
   const decide = useDecide(id);
   const notify = useSnackbar();
   const [editing, setEditing] = useState(false);
-  const [cadence, setCadence] = useState(proposal.actions.find((a) => a.cadence)?.cadence ?? 'weekly');
+  const [confirming, setConfirming] = useState(false);
   const send = (body: GoalDecisionInput) => decide.mutate(
     { goal: proposal.goal, body },
-    { onSuccess: (p) => { notify(`${p.title}: ${(PROPOSAL_STATES[p.state] ?? PROPOSAL_STATES.open).label.toLowerCase()}`); setEditing(false); }, onError: (e) => notify(`Could not save the decision: ${describeProblem(e)}`) },
+    { onSuccess: (p) => { notify(`${p.title}: ${(PROPOSAL_STATES[p.state] ?? PROPOSAL_STATES.open).label.toLowerCase()}`); setEditing(false); setConfirming(false); }, onError: (e) => notify(`Could not save the decision: ${describeProblem(e)}`) },
   );
   const busy = decide.isPending;
+  const canAccept = proposal.accept.enabled && proposal.state !== 'accepted';
+  const editable = proposal.actions.some((a) => a.kind === 'campaign');
+  if (confirming) return <><Consequence proposal={proposal} /><ConfirmAccept busy={busy} onYes={() => send({ decision: 'accept' })} onCancel={() => setConfirming(false)} /></>;
   return (
-    <div className="proposal-buttons">
-      <Button icon="check" disabled={busy || proposal.state === 'accepted'} onClick={() => send({ decision: 'accept' })}>Accept</Button>
-      <Button variant="outlined" icon="edit" disabled={busy} onClick={() => setEditing(!editing)}>Edit</Button>
-      <Button variant="text" icon="close" disabled={busy || proposal.state === 'rejected'} onClick={() => send({ decision: 'reject' })}>Reject</Button>
-      {editing && (
-        <span className="proposal-edit">
-          <label className="field inline">Run campaigns
-            <select value={cadence} onChange={(e) => setCadence(e.target.value)}>
-              <option value="daily">daily</option>
-              <option value="weekly">weekly</option>
-            </select>
-          </label>
-          <Button variant="outlined" disabled={busy} onClick={() => send({ decision: 'edit', cadence })}>Save the edit</Button>
-        </span>
-      )}
-    </div>
+    <>
+      <Consequence proposal={proposal} />
+      <div className="proposal-buttons">
+        <Button icon="check" disabled={busy || !canAccept} onClick={() => setConfirming(true)}>Accept</Button>
+        {editable && <Button variant="outlined" icon="edit" disabled={busy} onClick={() => setEditing(!editing)}>Edit</Button>}
+        <Button variant="text" icon="close" disabled={busy || proposal.state === 'rejected'} onClick={() => send({ decision: 'reject' })}>Reject</Button>
+        {editing && editable && <EditForm proposal={proposal} busy={busy} onSave={(cadence) => send({ decision: 'edit', cadence })} />}
+      </div>
+    </>
   );
 }
 
-export function ProposalCard({ id, proposal }: { id: string; proposal: GoalProposal }) {
+function Consequence({ proposal }: { proposal: GoalProposal }) {
+  return <p className={`proposal-consequence${proposal.accept.enabled ? '' : ' muted'}`}>{proposal.accept.text}</p>;
+}
+
+function relied(proposal: GoalProposal, contradicted: Claim[]): boolean {
+  return contradicted.some((c) => proposal.claims?.includes(c.id));
+}
+
+export function ProposalCard({ id, proposal, contradicted = [] }: { id: string; proposal: GoalProposal; contradicted?: Claim[] }) {
   const source = SOURCES[proposal.source] ?? SOURCES.data;
   const state = PROPOSAL_STATES[proposal.state] ?? PROPOSAL_STATES.open;
-  const title = <>{proposal.title} <Chip tone={source.tone}>{source.label}</Chip> <Chip tone={state.tone}>{state.label}</Chip></>;
+  const wrong = relied(proposal, contradicted);
+  const title = <>{proposal.title} <Chip tone={source.tone}>{source.label}</Chip> <Chip tone={state.tone}>{state.label}</Chip>{wrong && <> <Chip tone="error">Relies on a contradicted statement</Chip></>}</>;
   return (
     <li className={`proposal-card ${proposal.state}`}>
       <Card title={title} label={proposal.title}>
         {proposal.summary && <p className="verdict">{proposal.summary}</p>}
-        <Saw proposal={proposal} />
         <Steps id={id} proposal={proposal} />
         <span className="who">Who decides</span>
         <p>{DECIDERS[proposal.expected.decider] ?? proposal.expected.decider}.{!proposal.summary && ` ${proposal.expected.text}`}</p>
         <p className="muted">Outcome: {describeOutcome(proposal)}</p>
-        <Bullets title="Risks" items={proposal.risks} />
-        <Bullets title="Questions only you can answer" items={proposal.questions} />
         <Limits proposal={proposal} />
+        <Bullets title="Questions only you can answer" items={proposal.questions} />
+        <Saw proposal={proposal} />
+        <Bullets title="Risks" items={proposal.risks} />
         <Bullets title="What CEAP assumes" items={proposal.assumptions} />
         <DecideButtons id={id} proposal={proposal} />
         <Decisions proposal={proposal} />
@@ -124,19 +170,36 @@ export function ProposalCard({ id, proposal }: { id: string; proposal: GoalPropo
   );
 }
 
+function Contradicted({ claims }: { claims: Claim[] }) {
+  if (claims.length === 0) return null;
+  return (
+    <Banner tone="error" icon="error">
+      {claims.length === 1 ? 'The data contradicts one statement of your brief. ' : `The data contradicts ${count(claims.length)} statements of your brief. `}
+      CEAP keeps the data&apos;s reading on every proposal that relies on it.
+      <ul className="plain-list">{claims.map((c) => <li key={c.id}>&ldquo;{c.sentence}&rdquo; The data: {c.check.detail}.</li>)}</ul>
+    </Banner>
+  );
+}
+
+function ProposalList({ id, proposals, contradicted }: { id: string; proposals: GoalProposal[]; contradicted: Claim[] }) {
+  if (proposals.length === 0) return <p className="muted">CEAP has no goal to propose for this data yet.</p>;
+  return <ol className="proposal-list">{proposals.map((x) => <ProposalCard key={x.goal} id={id} proposal={x} contradicted={contradicted} />)}</ol>;
+}
+
 export function Proposals() {
   const { id = '' } = useParams();
   const proposals = useProposals(id);
+  const brief = useBrief(id);
   if (proposals.isPending) return <Skeleton label="Loading the proposals" />;
   if (proposals.isError) return <Banner tone="error" icon="error">Could not load the proposals: {describeProblem(proposals.error)}</Banner>;
   const p = proposals.data;
+  const contradicted = (brief.data?.claims ?? []).filter((c) => c.check.result === 'contradicted');
   return (
     <div className="data-page proposals">
       <PageHeader title="Proposals" subtitle={describeMode(p.mode)} actions={<Link to={`/data/${id}/brief`}>{p.mode === 'brief' ? 'Edit the brief' : 'Write a brief'}</Link>} />
       {p.state === 'reading' && <Banner tone="info" icon="schedule">CEAP is still reading the brief. These proposals may change.</Banner>}
-      {p.proposals.length === 0 ? <p className="muted">CEAP has no goal to propose for this data yet.</p> : (
-        <ol className="proposal-list">{p.proposals.map((x) => <ProposalCard key={x.goal} id={id} proposal={x} />)}</ol>
-      )}
+      <Contradicted claims={contradicted} />
+      <ProposalList id={id} proposals={p.proposals} contradicted={contradicted} />
     </div>
   );
 }

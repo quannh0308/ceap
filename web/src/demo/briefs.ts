@@ -46,41 +46,49 @@ export function buildDemoBrief(state: BriefState, id: string): DataBrief {
 
 const REVIEWS: GoalProposal = {
   goal: 'more-reviews', title: 'More reviews on products with none', source: 'data', state: 'open',
-  summary: 'More reviews on products with none. CEAP would start daily review campaign, run daily. About 51 people who write a review expected among the treated records; a learned model ranks the records.',
+  summary: 'More reviews on products with none. CEAP would start the review campaign, daily. About 51 people who write a review expected among the treated records; a learned model ranks the records.',
   outcome: { name: 'review-writer', label: 'The buyer writes a review with text', state: 'built_in' },
-  saw: [{ text: 'Who could review the 162 products that have no review yet?', source: 'data' }],
-  actions: [{ id: 'campaign-reviews', title: 'Daily review campaign', kind: 'campaign', count: 135, unit: 'people', cadence: 'daily', state: 'suggested' }],
+  saw: [{ text: '162 product id values have no review; 141 people own 120 of them in 150 orders with no review.', source: 'data' }],
+  actions: [{ id: 'campaign-reviews', title: 'Review campaign', kind: 'campaign', count: 135, unit: 'people', cadence: 'daily', state: 'suggested', note: 'as a test: no one is contacted until a contact column exists' }],
   expected: { decider: 'model', value: 51, noun: 'people who write a review', text: 'About 51 people who write a review expected among the treated records; a learned model ranks the records.' },
-  risks: ['No contact column yet, so campaigns run as tests without sending.'], questions: [], limits: [],
+  risks: ['No contact column yet, so campaigns run as a test: no one is contacted until a contact column exists.'], questions: [], limits: [],
   assumptions: ['A review with text helps the next buyer more than stars alone.', 'Asking the buyer is the cheapest way to get one.'], decisions: [],
+  accept: { enabled: true, text: 'Accept starts: Review campaign, daily, 135 people, as a test: no one is contacted until a contact column exists.' },
 };
 const BAD: GoalProposal = {
   goal: 'cut-bad-reviews', title: 'Fewer bad reviews', source: 'data', state: 'open',
-  summary: 'Fewer bad reviews. CEAP would start watch open orders at risk of a bad review. About 31 bad reviews spotted early expected among the treated records; the simple rule ranks the records, because the learned model did not meet the bar.',
+  summary: 'Fewer bad reviews. CEAP suggests: watch open orders at risk of a bad review. About 31 bad reviews spotted early expected among the treated records; the simple rule ranks the records, because the learned model did not meet the bar.',
   outcome: { name: 'low-score-risk', label: 'The order gets a 1 or 2 star review', state: 'built_in' },
-  saw: [{ text: 'Why do rows with review score 1 take 21.3 days from purchase to delivery, against 10.7 days for review score 5?', source: 'data' }],
+  saw: [{ text: 'The days from order purchase timestamp to order delivered customer date change with review score: 21.3 at 1 and 10.7 at 5.', source: 'data' }],
   actions: [{ id: 'check-review-before-delivery', title: 'Watch open orders at risk of a bad review', kind: 'check', count: 52, unit: 'orders', state: 'suggested' }],
   expected: { decider: 'rule', value: 31, noun: 'bad reviews spotted early', text: 'About 31 bad reviews spotted early expected among the treated records; the simple rule ranks the records, because the learned model did not meet the bar.' },
   risks: ['The simple rule decides, because the learned model did not meet the bar.'], questions: [], limits: [],
   assumptions: ['A 1 or 2 star review is a bad review.', 'A late delivery is something the shop can act on.'], decisions: [],
+  accept: { enabled: true, text: 'Accept records your decision and starts nothing: Watch open orders at risk of a bad review is not something CEAP can start from here.' },
 };
 const REPEAT: GoalProposal = {
   goal: 'more-repeat-buyers', title: 'More repeat buyers', source: 'data', state: 'open',
   summary: 'More repeat buyers. CEAP would start weekly win-back list for at risk customers. The simple rule ranks the records; no action reports an expected result yet.',
   outcome: { name: 'repurchase', label: 'The buyer orders again within 180 days', state: 'built_in' },
-  saw: [{ text: 'Who are the 2,997 customers who appear in more than one customers row?', source: 'data' }],
+  saw: [{ text: '2,997 of 96,096 customer unique id values (3.1%) repeat in olist_customers; the most repeated has 17 rows.', source: 'data' }],
   actions: [{ id: 'segment-at_risk', title: 'Weekly win-back list for at risk customers', kind: 'program', count: 9000, unit: 'people', state: 'suggested' }],
   expected: { decider: 'rule', text: 'The simple rule ranks the records; no action reports an expected result yet.' },
   risks: ['The simple rule decides, because the learned model did not meet the bar.'], questions: [], limits: [],
   assumptions: ['A second order within 180 days counts as a repeat.', 'customer_unique_id names one person; customer_id does not.'], decisions: [],
+  accept: { enabled: true, text: 'Accept records your decision and starts nothing: Weekly win-back list for at risk customers is not something CEAP can start from here.' },
 };
 
 function shapeByBrief(brief: DataBrief): GoalProposal[] {
   const ids = new Set(brief.claims.map((c) => c.id));
-  const limits = ids.has('c3') ? [{ text: LIMIT.sentence, setting: 'cadence', value: 'weekly', enforced: true, reason: 'campaigns run weekly' }] : [];
-  const weekly = (p: GoalProposal): GoalProposal => (limits.length === 0 ? p : { ...p, limits, actions: p.actions.map((a) => (a.kind === 'campaign' ? { ...a, cadence: 'weekly' } : a)), summary: p.summary?.replace('run daily', 'run weekly') });
+  const limit = (applies: boolean) => ({ text: LIMIT.sentence, setting: 'cadence', value: 'weekly', enforced: true, applies, reason: 'campaigns run weekly' });
+  const weekly = (p: GoalProposal): GoalProposal => {
+    if (!ids.has('c3')) return p;
+    const campaign = p.actions.some((a) => a.kind === 'campaign');
+    return { ...p, limits: [limit(campaign)], actions: p.actions.map((a) => (a.kind === 'campaign' ? { ...a, cadence: 'weekly' } : a)),
+      summary: p.summary?.replace(', daily.', ', weekly.'), accept: { ...p.accept, text: p.accept.text.replace(', daily,', ', weekly,') } };
+  };
   const reviews = ids.has('c2') ? { ...REVIEWS, goal: 'more-reviews-on-products-with-none', source: 'both', claims: ['c2'], saw: [...REVIEWS.saw] } : REVIEWS;
-  const repeat = ids.has('c1') ? { ...REPEAT, risks: [...REPEAT.risks, `The brief says "${PERSON.sentence}", but the data says ${PERSON.check.detail}. CEAP keeps the data's reading.`], saw: [...REPEAT.saw, { text: `The brief says "${PERSON.sentence}"; the data: ${PERSON.check.detail}.`, source: 'both' }] } : REPEAT;
+  const repeat = ids.has('c1') ? { ...REPEAT, claims: ['c1'] } : REPEAT;
   return [weekly(reviews), weekly(BAD), weekly(repeat)];
 }
 
@@ -95,6 +103,19 @@ export function buildDemoProposals(state: BriefState, id: string): components['s
   });
   const reason = brief.mode === 'data_only' ? 'no brief yet, so CEAP proposes goals from the data alone and states its assumptions' : undefined;
   return { id, mode: brief.mode, state: brief.state, reason, proposals };
+}
+
+function refuseDecision(found: GoalProposal, body: GoalDecisionInput) {
+  const broken = body.cadence === 'daily' && found.limits.some((l) => l.enforced && l.setting === 'cadence' && l.value === 'weekly');
+  if (!broken && (body.decision !== 'accept' || found.accept.enabled)) return undefined;
+  const reason = broken ? 'daily breaks your limit "Ask weekly at most."' : found.accept.text;
+  return HttpResponse.json({ code: 'invalid_request', message: reason, details: [{ field: broken ? 'cadence' : 'decision', reason }] }, { status: 400 });
+}
+
+function recordDecision(found: GoalProposal, body: GoalDecisionInput): GoalProposal['decisions'][number] {
+  const campaigns = body.decision === 'accept' ? found.actions.filter((a) => a.kind === 'campaign') : [];
+  const started = campaigns.length > 0 ? { started: campaigns.map((a) => a.id), startedTitles: campaigns.map((a) => a.title) } : {};
+  return { decision: body.decision, at: new Date().toISOString(), cadence: body.cadence, note: body.note, ...started };
 }
 
 export function buildBriefHandlers(base: string, state: BriefState, known: (id: string) => boolean): HttpHandler[] {
@@ -119,8 +140,9 @@ export function buildBriefHandlers(base: string, state: BriefState, known: (id: 
       const key = `${id}/${String(params.goal)}`;
       const found = buildDemoProposals(state, id).proposals.find((p) => p.goal === params.goal);
       if (!found) return HttpResponse.json({ code: 'not_found', message: 'proposal not found', details: [] }, { status: 404 });
-      const started = body.decision === 'accept' ? found.actions.filter((a) => a.kind === 'campaign').map((a) => a.id) : undefined;
-      state.decisions[key] = [...(state.decisions[key] ?? []), { decision: body.decision, at: new Date().toISOString(), cadence: body.cadence, note: body.note, started }];
+      const refused = refuseDecision(found, body);
+      if (refused) return refused;
+      state.decisions[key] = [...(state.decisions[key] ?? []), recordDecision(found, body)];
       return HttpResponse.json(buildDemoProposals(state, id).proposals.find((p) => p.goal === params.goal));
     }),
   ];
