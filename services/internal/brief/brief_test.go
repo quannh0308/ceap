@@ -605,3 +605,16 @@ func TestGoalTextAndTableAreTidied(t *testing.T) {
 		t.Fatalf("goal = %+v", got)
 	}
 }
+
+func TestAGoalWithoutATableTakesTheOneItsColumnsBelongTo(t *testing.T) {
+	f := olist()
+	if got := inferTable(f, `"review_score" >= 4`); got != "olist_order_reviews" {
+		t.Fatalf("table = %q", got)
+	}
+	if got := inferTable(f, `"order_id" IS NOT NULL`); got != "" {
+		t.Fatalf("a column in several tables must not pick one: %q", got)
+	}
+	if got := inferTable(f, `"shoe" = 1`); got != "" {
+		t.Fatalf("no column: %q", got)
+	}
+}

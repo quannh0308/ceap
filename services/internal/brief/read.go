@@ -197,8 +197,8 @@ func checkShape(f home.Family, c Claim) (Claim, bool) {
 		return shapeDefinition(f, c)
 	case KindGoal:
 		c.Condition, c.Text = unqualify(f, c.Condition), plainGoal(c.Text)
-		if c.Table == "" && c.Condition != "" && len(f.Members) == 1 {
-			c.Table = f.Members[0].Dataset
+		if c.Table == "" && c.Condition != "" {
+			c.Table = inferTable(f, c.Condition)
 		}
 		return shapeGoal(c), true
 	case KindLimit:
@@ -259,6 +259,23 @@ func hasColumn(f home.Family, table, column string) bool {
 		return false
 	}
 	return slices.ContainsFunc(f.Table(table).Columns, func(c dataset.ColumnProfile) bool { return strings.EqualFold(c.Name, column) })
+}
+
+func inferTable(f home.Family, condition string) string {
+	best, count, tied := "", 0, false
+	for _, m := range f.Members {
+		n := len(conditionColumns(f, m.Dataset, condition))
+		switch {
+		case n > count:
+			best, count, tied = m.Dataset, n, false
+		case n == count && n > 0:
+			tied = true
+		}
+	}
+	if tied {
+		return ""
+	}
+	return best
 }
 
 var wantPrefix = regexp.MustCompile(`(?i)^(we|i)\s+(want|would like|need)\s+(to\s+)?`)
