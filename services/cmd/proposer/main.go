@@ -74,6 +74,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("start proposer: %v", err)
 	}
+	logger := obs.NewLogger(os.Stdout)
 	profiles := dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext)
 	deps := dataset.ProposeDeps{
 		Repo:     store.NewDatasets(db, cfg.TableName),
@@ -85,8 +86,8 @@ func main() {
 		Personal: profiles,
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Counter:  dataset.NewAthenaRuleCounter(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
-		Labeler:  llm.NewBedrockLabeler(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
-		Logger:   obs.NewLogger(os.Stdout),
+		Labeler:  llm.NewBedrockLabeler(llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "proposer", logger), cfg.BedrockModelID),
+		Logger:   logger,
 	}
 	lambda.Start(newHandler(deps))
 }

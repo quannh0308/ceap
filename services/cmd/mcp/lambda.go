@@ -81,7 +81,7 @@ func buildRunDeps(awsCfg aws.Config, cfg config.Config, catalog app.Catalog) api
 		Programs:        store.NewPrograms(db, cfg.TableName),
 		Needs:           store.NewNeeds(db, cfg.TableName),
 		Templates:       catalog.TemplateFS(),
-		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
+		Drafter:         llm.NewBedrockDrafter(llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "drafter", slog.Default()), cfg.BedrockModelID),
 		DatasetVersions: datasets,
 		Runs:            runs,
 		Starter:         gap.NewStepFunctionsStarter(sfn.NewFromConfig(awsCfg), cfg.RunMachine),

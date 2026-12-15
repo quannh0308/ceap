@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"log/slog"
 	"os"
 	"strconv"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/appkit"
 	"github.com/quannh0308/ceap/services/internal/appkit/ragenrich"
 	"github.com/quannh0308/ceap/services/internal/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/obs"
 )
 
@@ -30,7 +32,7 @@ func main() {
 	stage := os.Getenv("CEAP_STAGE")
 	db := dynamodb.NewFromConfig(awsCfg)
 	table := appkit.KeysTableName(stage, ragenrich.AppID)
-	br := bedrockruntime.NewFromConfig(awsCfg)
+	br := llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "rag-enrich", slog.Default())
 	topK, _ := strconv.Atoi(os.Getenv("CEAP_CONFIG_TOP_K"))
 	deps := ragenrich.Deps{
 		Embedder: ragenrich.BedrockEmbedder{Client: br, Model: os.Getenv("CEAP_CONFIG_EMBEDDING_MODEL")},

@@ -22,6 +22,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/config"
+	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/mcp"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -56,7 +57,7 @@ func runAgentLambda(ctx context.Context, log *slog.Logger) error {
 	agents := store.NewAgentStore(db, cfg.TableName, cfg.Stage, readFloat(os.Getenv("AGENT_BUDGET_USD"), store.DefaultAgentBudgetUSD))
 	svc := &agent.Service{
 		Agent: &agent.Agent{
-			Model: bedrockruntime.NewFromConfig(awsCfg), ModelID: cfg.BedrockModelID, Budget: agents, Now: time.Now,
+			Model: llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "agent", log), ModelID: cfg.BedrockModelID, Budget: agents, Now: time.Now,
 			Tools:  buildAgentTools(api.NewServer(cfg, readOnlyDeps(buildRunDeps(awsCfg, cfg, catalog)))),
 			Prices: agent.Prices{InputPerMillion: readFloat(os.Getenv("AGENT_PRICE_IN"), novaLiteIn), OutputPerMillion: readFloat(os.Getenv("AGENT_PRICE_OUT"), novaLiteOut)},
 		},

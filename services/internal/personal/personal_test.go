@@ -97,3 +97,23 @@ func TestBirthCodeAndCheckDigits(t *testing.T) {
 		t.Error("luhn check")
 	}
 }
+
+func TestFindInTextFindsEachKindAndSkipsPlainNumbers(t *testing.T) {
+	hits := map[string]string{
+		"mail an@example.com now":          "email",
+		"call +84 912 345 678 today":       "phone",
+		"card 4111 1111 1111 1111 ok":      "card_number",
+		"id 001203004567.":                 "citizen_id",
+		"iban GB82 WEST 1234 5698 7654 32": "account_number",
+	}
+	for text, want := range hits {
+		if kind, ok := FindInText(text); !ok || kind != want {
+			t.Errorf("%q: %q %v, want %q", text, kind, ok, want)
+		}
+	}
+	for _, text := range []string{"3000 rows, 2939 filled, 412 distinct", "2018-06-08 10:00:00", "C1231006815", "order 46a03e9baf1eca1ca00b74f803e6c785", "price 1864.28", "1734278400000.5"} {
+		if kind, ok := FindInText(text); ok {
+			t.Errorf("%q flagged as %s", text, kind)
+		}
+	}
+}
