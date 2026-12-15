@@ -111,13 +111,17 @@ function TopProposal({ id }: { id: string }) {
   const source = SOURCES[top.source] ?? SOURCES.data;
   const state = PROPOSAL_STATES[top.state] ?? PROPOSAL_STATES.open;
   const action = top.actions[0];
-  const title = <>Top proposal: {top.title} <Chip tone={state.tone}>{state.label}</Chip> <Chip tone={source.tone}>{source.label}</Chip></>;
+  const expected = top.expected.value === undefined ? undefined : `about ${count(top.expected.value)} ${top.expected.noun ?? 'good outcomes'} expected`;
+  const does = [action && `${action.title} for ${count(action.count)} ${action.unit}`, expected].filter(Boolean).join(', ');
   return (
-    <Card title={title} label="Top proposal">
-      {action && <p>{action.title}: {count(action.count)} {action.unit}.</p>}
-      {top.expected.text && <p className="muted">{top.expected.text}</p>}
+    <section className="top-proposal" aria-label="Top proposal">
+      <span className="who">Top proposal</span>{' '}
+      <strong>{top.title}</strong>{' '}
+      <Chip tone={state.tone}>{state.label}</Chip>{' '}
+      <Chip tone={source.tone}>{source.label}</Chip>
+      {does && <span className="muted top-proposal-does">{does}.</span>}{' '}
       <Link to={`/data/${id}/proposals`}>All proposals</Link>
-    </Card>
+    </section>
   );
 }
 

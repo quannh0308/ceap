@@ -2495,3 +2495,9 @@ details > summary {
 .step-note {
   display: block;
 }
+
+.answer-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}

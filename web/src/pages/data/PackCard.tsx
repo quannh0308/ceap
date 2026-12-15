@@ -6,6 +6,8 @@ import { useSnackbar } from '../../ui/Snackbar';
 import { Card, describeProblem } from '../../ui/Surfaces';
 import { describePack } from './canAnswerWords';
 
+const DEFAULT_PACKS = new Set(['general@1.0.0', 'shop@1.0.0']);
+
 const REFRESHED = ['data-home', 'data-actions', 'data-brain', 'family-packs', 'data-products', 'data-customers'];
 
 export function useFamilyPacks(id: string) {
@@ -27,7 +29,7 @@ export function PackCard({ id }: { id: string }) {
   const confirm = useConfirmPack(id);
   const notify = useSnackbar();
   const suggestion = packs?.suggestion;
-  if (!packs || !suggestion) return null;
+  if (!packs || !suggestion || DEFAULT_PACKS.has(suggestion.pack)) return null;
   const active = packs.confirmed && packs.packs.includes(suggestion.pack);
   const name = describePack(suggestion.pack);
   const run = () => confirm.mutate(suggestion.pack, {
