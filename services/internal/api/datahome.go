@@ -207,6 +207,9 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	out.Notes = &notes
 	out.StandsOut, out.Answers = convertStandsOut(h.StandsOut), convertAnswers(h.Answers)
 	out.Pages = &gen.FamilyPages{Products: h.Pages.Products, Customers: h.Pages.Customers}
+	if err := s.pinHome(ctx, x, &out); err != nil {
+		return nil, err
+	}
 	return gen.GetDataHome200JSONResponse(out), nil
 }
 

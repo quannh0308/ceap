@@ -83,3 +83,27 @@ func TestHashedPersonalColumnsAreNeverTheItemOrPersonKey(t *testing.T) {
 		t.Fatalf("person column = %q", got)
 	}
 }
+
+func TestBankLineOneIsWrittenFromThePack(t *testing.T) {
+	all, err := cpacks.Load(packs.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, err := cpacks.Resolve(all, []string{"general@1.0.0", "bank@1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := paysimGroup()
+	g.Tables[0].Rows = 5000
+	g.Tables[0].Columns = append(g.Tables[0].Columns, dataset.ColumnProfile{Name: "amount", Type: "double"},
+		dataset.ColumnProfile{Name: "is_fraud", Type: "bigint", Mean: ptr(0.0114)})
+	g.Tables[0].Columns[1].DistinctCount = 5000
+	g.Packs = active
+	if got := describeFamily(BuildFamily(g, nil)); got != "Payments: 5,000 transactions from 5,000 sender accounts, 57 marked as fraud (1.1%)." {
+		t.Fatal(got)
+	}
+	g.Packs = nil
+	if got := describeFamily(BuildFamily(g, nil)); got != "A dataset: 5,000 rows, in 1 table." {
+		t.Fatal(got)
+	}
+}

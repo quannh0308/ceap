@@ -1556,6 +1556,22 @@ type CandidateExplanation struct {
 	Explanation string     `json:"explanation"`
 }
 
+// Capabilities defines model for Capabilities.
+type Capabilities struct {
+	Items []Capability `json:"items"`
+}
+
+// Capability defines model for Capability.
+type Capability struct {
+	Capability string  `json:"capability"`
+	Does       string  `json:"does"`
+	Loop       int     `json:"loop"`
+	Milestone  *string `json:"milestone,omitempty"`
+	Name       string  `json:"name"`
+	Number     int     `json:"number"`
+	Planned    *string `json:"planned,omitempty"`
+}
+
 // CheckDecision defines model for CheckDecision.
 type CheckDecision struct {
 	ActionId     *string               `json:"actionId,omitempty"`
@@ -2506,7 +2522,10 @@ type Headline struct {
 	Label string `json:"label"`
 
 	// Note Example: 162 with no review
-	Note  *string `json:"note,omitempty"`
+	Note *string `json:"note,omitempty"`
+
+	// Pin The id of the pin behind the value
+	Pin   *string `json:"pin,omitempty"`
 	Unit  *string `json:"unit,omitempty"`
 	Value float64 `json:"value"`
 }
@@ -2620,6 +2639,21 @@ type LearnedModel struct {
 type Lift struct {
 	Abs  float64   `json:"abs"`
 	Ci95 []float64 `json:"ci95"`
+}
+
+// Lineage defines model for Lineage.
+type Lineage struct {
+	Model string        `json:"model"`
+	Nodes []LineageNode `json:"nodes"`
+}
+
+// LineageNode defines model for LineageNode.
+type LineageNode struct {
+	Id    string  `json:"id"`
+	Kind  string  `json:"kind"`
+	Label string  `json:"label"`
+	Link  string  `json:"link"`
+	Note  *string `json:"note,omitempty"`
 }
 
 // LiveCheck The live check of the challenger fill method against the champion and the holdout
@@ -2883,6 +2917,78 @@ type PersonalColumn struct {
 	// Normaliser Example: phone@1
 	Normaliser string `json:"normaliser"`
 	Reason     string `json:"reason"`
+}
+
+// Pin defines model for Pin.
+type Pin struct {
+	Formula *string   `json:"formula,omitempty"`
+	Id      string    `json:"id"`
+	Inputs  *[]string `json:"inputs,omitempty"`
+	Job     *string   `json:"job,omitempty"`
+	Kind    string    `json:"kind"`
+	Label   *string   `json:"label,omitempty"`
+
+	// Links Pages that hold the source, such as the model's recipe
+	Links   *[]PinLink         `json:"links,omitempty"`
+	Output  *string            `json:"output,omitempty"`
+	Params  *map[string]string `json:"params,omitempty"`
+	QueryId *string            `json:"queryId,omitempty"`
+	RanAt   *time.Time         `json:"ranAt,omitempty"`
+	Reads   *[]PinRead         `json:"reads,omitempty"`
+	Result  *[][]string        `json:"result,omitempty"`
+	RunId   *string            `json:"runId,omitempty"`
+	Spilled *PinSpill          `json:"spilled,omitempty"`
+	Sql     *string            `json:"sql,omitempty"`
+	Value   *float64           `json:"value,omitempty"`
+}
+
+// PinLink defines model for PinLink.
+type PinLink struct {
+	Label string `json:"label"`
+	To    string `json:"to"`
+}
+
+// PinRead defines model for PinRead.
+type PinRead struct {
+	Dataset  string  `json:"dataset"`
+	Snapshot *string `json:"snapshot,omitempty"`
+	Version  int     `json:"version"`
+}
+
+// PinRerun defines model for PinRerun.
+type PinRerun struct {
+	Id     string     `json:"id"`
+	Result [][]string `json:"result"`
+	Same   bool       `json:"same"`
+}
+
+// PinSpill defines model for PinSpill.
+type PinSpill struct {
+	Key  string `json:"key"`
+	Rows int    `json:"rows"`
+	Size int    `json:"size"`
+}
+
+// PinnedCount defines model for PinnedCount.
+type PinnedCount struct {
+	Label string `json:"label"`
+
+	// Pin The id of the pin behind the number
+	Pin   string  `json:"pin"`
+	Unit  string  `json:"unit"`
+	Value float64 `json:"value"`
+}
+
+// Pipeline defines model for Pipeline.
+type Pipeline struct {
+	ColdStart  []StepCard `json:"coldStart"`
+	Id         string     `json:"id"`
+	Lineage    *Lineage   `json:"lineage,omitempty"`
+	Name       string     `json:"name"`
+	Production []StepCard `json:"production"`
+
+	// Span Example: 99,441 orders, Sep 2016 to Oct 2018
+	Span string `json:"span"`
 }
 
 // PresignedPost defines model for PresignedPost.
@@ -3592,6 +3698,20 @@ type Scorecard struct {
 	Value         float64   `json:"value"`
 }
 
+// SearchHit defines model for SearchHit.
+type SearchHit struct {
+	Id    string  `json:"id"`
+	Kind  string  `json:"kind"`
+	Label string  `json:"label"`
+	Note  *string `json:"note,omitempty"`
+	To    string  `json:"to"`
+}
+
+// SearchHits defines model for SearchHits.
+type SearchHits struct {
+	Items []SearchHit `json:"items"`
+}
+
 // StandOut defines model for StandOut.
 type StandOut struct {
 	Dataset  string `json:"dataset"`
@@ -3640,6 +3760,27 @@ type StatusColumns struct {
 	Table *string `json:"table,omitempty"`
 }
 
+// StepCard defines model for StepCard.
+type StepCard struct {
+	Counts []PinnedCount `json:"counts"`
+	Does   string        `json:"does"`
+
+	// Link The family page that holds the detail
+	Link *string `json:"link,omitempty"`
+	Loop int     `json:"loop"`
+
+	// Name Example: Ingest and parse
+	Name string `json:"name"`
+
+	// Next What the person can do next
+	Next   *string `json:"next,omitempty"`
+	Number int     `json:"number"`
+	State  string  `json:"state"`
+
+	// Text Example: 5 tables READY, 443,707 rows.
+	Text string `json:"text"`
+}
+
 // SuggestedAction defines model for SuggestedAction.
 type SuggestedAction struct {
 	// Ask What a campaign asks customers to contribute
@@ -3662,6 +3803,9 @@ type SuggestedAction struct {
 
 	// Evidence The version-pinned SQL or the profile fact behind the count
 	Evidence *string `json:"evidence,omitempty"`
+
+	// EvidencePin The id of the pin behind the count
+	EvidencePin *string `json:"evidencePin,omitempty"`
 
 	// ExpectedValue Expected good outcomes from running the action now, reach x predicted chance x outcome value, minus cost; empty when no champion model covers it
 	ExpectedValue *float64 `json:"expectedValue,omitempty"`
@@ -3791,6 +3935,9 @@ type DatasetId = string
 // NeedId defines model for NeedId.
 type NeedId = string
 
+// PinId defines model for PinId.
+type PinId = string
+
 // BadGateway defines model for BadGateway.
 type BadGateway = Error
 
@@ -3856,6 +4003,12 @@ type SetDatasetStatusColumnsJSONBody struct {
 	Enabled bool `json:"enabled"`
 }
 
+// GetLineageParams defines parameters for GetLineage.
+type GetLineageParams struct {
+	// Model The model ref, name@family
+	Model string `form:"model" json:"model"`
+}
+
 // GetProgramParams defines parameters for GetProgram.
 type GetProgramParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
@@ -3888,6 +4041,11 @@ type GetRunParams struct {
 
 // GetRunParamsInclude defines parameters for GetRun.
 type GetRunParamsInclude string
+
+// SearchParams defines parameters for Search.
+type SearchParams struct {
+	Q string `form:"q" json:"q"`
+}
 
 // PutAgentSettingsJSONRequestBody defines body for PutAgentSettings for application/json ContentType.
 type PutAgentSettingsJSONRequestBody = AgentSettingsRequest
@@ -4043,6 +4201,11 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// ListCapabilities List each step of both loops with how much of it CEAP has built
+	//
+	// Corresponds with GET /about/capabilities (the `ListCapabilities` operationId).
+	ListCapabilities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAgentSettings Read whether the operations agent is on, today's spend and the accept rate over 30 days
 	//
@@ -4409,10 +4572,20 @@ type ClientInterface interface {
 	// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
 	SetFamilyPacks(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetPipeline Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
+	//
+	// Corresponds with GET /families/{id}/pipeline (the `GetPipeline` operationId).
+	GetPipeline(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetHealth Check that the stage is up and the token works
 	//
 	// Corresponds with GET /health (the `GetHealth` operationId).
 	GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetLineage Follow a model from its source table versions to the actions that use it
+	//
+	// Corresponds with GET /lineage (the `GetLineage` operationId).
+	GetLineage(ctx context.Context, params *GetLineageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetModel Read a model's champion, its metrics and the last 10 versions
 	//
@@ -4428,6 +4601,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /packs (the `ListPacks` operationId).
 	ListPacks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPin Read where one number comes from
+	//
+	// Corresponds with GET /pins/{id} (the `GetPin` operationId).
+	GetPin(ctx context.Context, id PinId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RerunPin Run a sql pin again, read-only, on the snapshots it stored
+	//
+	// Corresponds with POST /pins/{id}/rerun (the `RerunPin` operationId).
+	RerunPin(ctx context.Context, id PinId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPrograms List the latest version of each program with its last run status, at most 20
 	//
@@ -4641,6 +4824,11 @@ type ClientInterface interface {
 	// Corresponds with GET /runs/{runId}/actions/{actionId} (the `GetRunAction` operationId).
 	GetRunAction(ctx context.Context, runId string, actionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// Search Find datasets, models and programs by name
+	//
+	// Corresponds with GET /search (the `Search` operationId).
+	Search(ctx context.Context, params *SearchParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListTokens List the approval tokens the caller granted, without secrets
 	//
 	// Corresponds with GET /tokens (the `ListTokens` operationId).
@@ -4664,6 +4852,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /tokens/{id} (the `DeleteToken` operationId).
 	DeleteToken(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// ListCapabilities List each step of both loops with how much of it CEAP has built
+//
+// Corresponds with GET /about/capabilities (the `ListCapabilities` operationId).
+func (c *Client) ListCapabilities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCapabilitiesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // GetAgentSettings Read whether the operations agent is on, today's spend and the accept rate over 30 days
@@ -5641,11 +5844,41 @@ func (c *Client) SetFamilyPacks(ctx context.Context, id DatasetId, body SetFamil
 	return c.Client.Do(req)
 }
 
+// GetPipeline Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
+//
+// Corresponds with GET /families/{id}/pipeline (the `GetPipeline` operationId).
+func (c *Client) GetPipeline(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPipelineRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetHealth Check that the stage is up and the token works
 //
 // Corresponds with GET /health (the `GetHealth` operationId).
 func (c *Client) GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHealthRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetLineage Follow a model from its source table versions to the actions that use it
+//
+// Corresponds with GET /lineage (the `GetLineage` operationId).
+func (c *Client) GetLineage(ctx context.Context, params *GetLineageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLineageRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -5691,6 +5924,36 @@ func (c *Client) PostModelTraining(ctx context.Context, name string, reqEditors 
 // Corresponds with GET /packs (the `ListPacks` operationId).
 func (c *Client) ListPacks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListPacksRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPin Read where one number comes from
+//
+// Corresponds with GET /pins/{id} (the `GetPin` operationId).
+func (c *Client) GetPin(ctx context.Context, id PinId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPinRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RerunPin Run a sql pin again, read-only, on the snapshots it stored
+//
+// Corresponds with POST /pins/{id}/rerun (the `RerunPin` operationId).
+func (c *Client) RerunPin(ctx context.Context, id PinId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRerunPinRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -6253,6 +6516,21 @@ func (c *Client) GetRunAction(ctx context.Context, runId string, actionId string
 	return c.Client.Do(req)
 }
 
+// Search Find datasets, models and programs by name
+//
+// Corresponds with GET /search (the `Search` operationId).
+func (c *Client) Search(ctx context.Context, params *SearchParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListTokens List the approval tokens the caller granted, without secrets
 //
 // Corresponds with GET /tokens (the `ListTokens` operationId).
@@ -6315,6 +6593,33 @@ func (c *Client) DeleteToken(ctx context.Context, id string, reqEditors ...Reque
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewListCapabilitiesRequest constructs an http.Request for the ListCapabilities method
+func NewListCapabilitiesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/about/capabilities"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewGetAgentSettingsRequest constructs an http.Request for the GetAgentSettings method
@@ -8222,6 +8527,40 @@ func NewSetFamilyPacksRequestWithBody(server string, id DatasetId, contentType s
 	return req, nil
 }
 
+// NewGetPipelineRequest constructs an http.Request for the GetPipeline method
+func NewGetPipelineRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/pipeline"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetHealthRequest constructs an http.Request for the GetHealth method
 func NewGetHealthRequest(server string) (*http.Request, error) {
 	var err error
@@ -8239,6 +8578,56 @@ func NewGetHealthRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetLineageRequest constructs an http.Request for the GetLineage method
+func NewGetLineageRequest(server string, params *GetLineageParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/lineage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "model", params.Model, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -8337,6 +8726,74 @@ func NewListPacksRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPinRequest constructs an http.Request for the GetPin method
+func NewGetPinRequest(server string, id PinId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/pins/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRerunPinRequest constructs an http.Request for the RerunPin method
+func NewRerunPinRequest(server string, id PinId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/pins/" + pathParam0 + "/rerun"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -9432,6 +9889,56 @@ func NewGetRunActionRequest(server string, runId string, actionId string) (*http
 	return req, nil
 }
 
+// NewSearchRequest constructs an http.Request for the Search method
+func NewSearchRequest(server string, params *SearchParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/search"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListTokensRequest constructs an http.Request for the ListTokens method
 func NewListTokensRequest(server string) (*http.Request, error) {
 	var err error
@@ -9576,6 +10083,13 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+
+	// ListCapabilitiesWithResponse List each step of both loops with how much of it CEAP has built
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /about/capabilities (the `ListCapabilities` operationId).
+	ListCapabilitiesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCapabilitiesResponse, error)
 
 	// GetAgentSettingsWithResponse Read whether the operations agent is on, today's spend and the accept rate over 30 days
 	//
@@ -10004,12 +10518,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
 	SetFamilyPacksWithResponse(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*SetFamilyPacksResponse, error)
 
+	// GetPipelineWithResponse Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/pipeline (the `GetPipeline` operationId).
+	GetPipelineWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetPipelineResponse, error)
+
 	// GetHealthWithResponse Check that the stage is up and the token works
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /health (the `GetHealth` operationId).
 	GetHealthWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHealthResponse, error)
+
+	// GetLineageWithResponse Follow a model from its source table versions to the actions that use it
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /lineage (the `GetLineage` operationId).
+	GetLineageWithResponse(ctx context.Context, params *GetLineageParams, reqEditors ...RequestEditorFn) (*GetLineageResponse, error)
 
 	// GetModelWithResponse Read a model's champion, its metrics and the last 10 versions
 	//
@@ -10031,6 +10559,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /packs (the `ListPacks` operationId).
 	ListPacksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPacksResponse, error)
+
+	// GetPinWithResponse Read where one number comes from
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /pins/{id} (the `GetPin` operationId).
+	GetPinWithResponse(ctx context.Context, id PinId, reqEditors ...RequestEditorFn) (*GetPinResponse, error)
+
+	// RerunPinWithResponse Run a sql pin again, read-only, on the snapshots it stored
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /pins/{id}/rerun (the `RerunPin` operationId).
+	RerunPinWithResponse(ctx context.Context, id PinId, reqEditors ...RequestEditorFn) (*RerunPinResponse, error)
 
 	// ListProgramsWithResponse List the latest version of each program with its last run status, at most 20
 	//
@@ -10270,6 +10812,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /runs/{runId}/actions/{actionId} (the `GetRunAction` operationId).
 	GetRunActionWithResponse(ctx context.Context, runId string, actionId string, reqEditors ...RequestEditorFn) (*GetRunActionResponse, error)
 
+	// SearchWithResponse Find datasets, models and programs by name
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /search (the `Search` operationId).
+	SearchWithResponse(ctx context.Context, params *SearchParams, reqEditors ...RequestEditorFn) (*SearchResponse, error)
+
 	// ListTokensWithResponse List the approval tokens the caller granted, without secrets
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -10297,6 +10846,54 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /tokens/{id} (the `DeleteToken` operationId).
 	DeleteTokenWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteTokenResponse, error)
+}
+
+type ListCapabilitiesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Capabilities
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCapabilitiesResponse) GetJSON200() *Capabilities {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListCapabilitiesResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCapabilitiesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCapabilitiesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCapabilitiesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCapabilitiesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type GetAgentSettingsResponse struct {
@@ -13277,6 +13874,75 @@ func (r SetFamilyPacksResponse) ContentType() string {
 	return ""
 }
 
+type GetPipelineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Pipeline
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPipelineResponse) GetJSON200() *Pipeline {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetPipelineResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetPipelineResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetPipelineResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetPipelineResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPipelineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPipelineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPipelineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPipelineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetHealthResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13319,6 +13985,68 @@ func (r GetHealthResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetHealthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetLineageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Lineage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLineageResponse) GetJSON200() *Lineage {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetLineageResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetLineageResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetLineageResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLineageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLineageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLineageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLineageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13484,6 +14212,137 @@ func (r ListPacksResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListPacksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPinResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Pin
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPinResponse) GetJSON200() *Pin {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetPinResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetPinResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetPinResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPinResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPinResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPinResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPinResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RerunPinResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PinRerun
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RerunPinResponse) GetJSON200() *PinRerun {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RerunPinResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RerunPinResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RerunPinResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r RerunPinResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r RerunPinResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RerunPinResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RerunPinResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RerunPinResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -14951,6 +15810,61 @@ func (r GetRunActionResponse) ContentType() string {
 	return ""
 }
 
+type SearchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SearchHits
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchResponse) GetJSON200() *SearchHits {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SearchResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SearchResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListTokensResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15107,6 +16021,19 @@ func (r DeleteTokenResponse) ContentType() string {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
+}
+
+// ListCapabilitiesWithResponse List each step of both loops with how much of it CEAP has built
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /about/capabilities (the `ListCapabilities` operationId).
+func (c *ClientWithResponses) ListCapabilitiesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCapabilitiesResponse, error) {
+	rsp, err := c.ListCapabilities(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCapabilitiesResponse(rsp)
 }
 
 // GetAgentSettingsWithResponse Read whether the operations agent is on, today's spend and the accept rate over 30 days
@@ -15902,6 +16829,19 @@ func (c *ClientWithResponses) SetFamilyPacksWithResponse(ctx context.Context, id
 	return ParseSetFamilyPacksResponse(rsp)
 }
 
+// GetPipelineWithResponse Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/pipeline (the `GetPipeline` operationId).
+func (c *ClientWithResponses) GetPipelineWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetPipelineResponse, error) {
+	rsp, err := c.GetPipeline(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPipelineResponse(rsp)
+}
+
 // GetHealthWithResponse Check that the stage is up and the token works
 //
 // Returns a wrapper object for the known response body format(s).
@@ -15913,6 +16853,19 @@ func (c *ClientWithResponses) GetHealthWithResponse(ctx context.Context, reqEdit
 		return nil, err
 	}
 	return ParseGetHealthResponse(rsp)
+}
+
+// GetLineageWithResponse Follow a model from its source table versions to the actions that use it
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /lineage (the `GetLineage` operationId).
+func (c *ClientWithResponses) GetLineageWithResponse(ctx context.Context, params *GetLineageParams, reqEditors ...RequestEditorFn) (*GetLineageResponse, error) {
+	rsp, err := c.GetLineage(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLineageResponse(rsp)
 }
 
 // GetModelWithResponse Read a model's champion, its metrics and the last 10 versions
@@ -15952,6 +16905,32 @@ func (c *ClientWithResponses) ListPacksWithResponse(ctx context.Context, reqEdit
 		return nil, err
 	}
 	return ParseListPacksResponse(rsp)
+}
+
+// GetPinWithResponse Read where one number comes from
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /pins/{id} (the `GetPin` operationId).
+func (c *ClientWithResponses) GetPinWithResponse(ctx context.Context, id PinId, reqEditors ...RequestEditorFn) (*GetPinResponse, error) {
+	rsp, err := c.GetPin(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPinResponse(rsp)
+}
+
+// RerunPinWithResponse Run a sql pin again, read-only, on the snapshots it stored
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /pins/{id}/rerun (the `RerunPin` operationId).
+func (c *ClientWithResponses) RerunPinWithResponse(ctx context.Context, id PinId, reqEditors ...RequestEditorFn) (*RerunPinResponse, error) {
+	rsp, err := c.RerunPin(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRerunPinResponse(rsp)
 }
 
 // ListProgramsWithResponse List the latest version of each program with its last run status, at most 20
@@ -16396,6 +17375,19 @@ func (c *ClientWithResponses) GetRunActionWithResponse(ctx context.Context, runI
 	return ParseGetRunActionResponse(rsp)
 }
 
+// SearchWithResponse Find datasets, models and programs by name
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /search (the `Search` operationId).
+func (c *ClientWithResponses) SearchWithResponse(ctx context.Context, params *SearchParams, reqEditors ...RequestEditorFn) (*SearchResponse, error) {
+	rsp, err := c.Search(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchResponse(rsp)
+}
+
 // ListTokensWithResponse List the approval tokens the caller granted, without secrets
 //
 // Returns a wrapper object for the known response body format(s).
@@ -16446,6 +17438,39 @@ func (c *ClientWithResponses) DeleteTokenWithResponse(ctx context.Context, id st
 		return nil, err
 	}
 	return ParseDeleteTokenResponse(rsp)
+}
+
+// ParseListCapabilitiesResponse parses an HTTP response from a ListCapabilitiesWithResponse call
+func ParseListCapabilitiesResponse(rsp *http.Response) (*ListCapabilitiesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCapabilitiesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Capabilities
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseGetAgentSettingsResponse parses an HTTP response from a GetAgentSettingsWithResponse call
@@ -18745,6 +19770,60 @@ func ParseSetFamilyPacksResponse(rsp *http.Response) (*SetFamilyPacksResponse, e
 	return response, nil
 }
 
+// ParseGetPipelineResponse parses an HTTP response from a GetPipelineWithResponse call
+func ParseGetPipelineResponse(rsp *http.Response) (*GetPipelineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPipelineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Pipeline
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetHealthResponse parses an HTTP response from a GetHealthWithResponse call
 func ParseGetHealthResponse(rsp *http.Response) (*GetHealthResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -18772,6 +19851,53 @@ func ParseGetHealthResponse(rsp *http.Response) (*GetHealthResponse, error) {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetLineageResponse parses an HTTP response from a GetLineageWithResponse call
+func ParseGetLineageResponse(rsp *http.Response) (*GetLineageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLineageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Lineage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 
@@ -18892,6 +20018,107 @@ func ParseListPacksResponse(rsp *http.Response) (*ListPacksResponse, error) {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPinResponse parses an HTTP response from a GetPinWithResponse call
+func ParseGetPinResponse(rsp *http.Response) (*GetPinResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPinResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Pin
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRerunPinResponse parses an HTTP response from a RerunPinWithResponse call
+func ParseRerunPinResponse(rsp *http.Response) (*RerunPinResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RerunPinResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PinRerun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 
@@ -20020,6 +21247,46 @@ func ParseGetRunActionResponse(rsp *http.Response) (*GetRunActionResponse, error
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchResponse parses an HTTP response from a SearchWithResponse call
+func ParseSearchResponse(rsp *http.Response) (*SearchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SearchHits
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	}
 

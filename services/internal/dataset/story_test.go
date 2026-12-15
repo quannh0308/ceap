@@ -34,6 +34,14 @@ func TestDescribeDatasetBuildsAFallbackFromTheProfile(t *testing.T) {
 	if got := DescribeDataset(d, nil); len(got) != 1 || got[0] != "Written by the proposer." {
 		t.Fatalf("got %v", got)
 	}
+	d.Schema.About = []string{"It covers multiple countries, from an unspecified start date to an unspecified end date.", "Written by the proposer."}
+	if got := DescribeDataset(d, nil); len(got) != 1 || got[0] != "Written by the proposer." {
+		t.Fatalf("a guessed sentence is dropped: %v", got)
+	}
+	d.Schema.About = d.Schema.About[:1]
+	if got := DescribeDataset(d, nil)[0]; got != "1,067,371 product lines, each about one stock code." {
+		t.Fatalf("only guesses: CEAP writes its own text, got %q", got)
+	}
 }
 
 func TestDescribeSpan(t *testing.T) {

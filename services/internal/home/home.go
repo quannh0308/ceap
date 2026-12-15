@@ -2,10 +2,12 @@ package home
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/business"
+	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/packs"
 )
 
@@ -63,6 +65,9 @@ func BuildHome(x Facts) Home {
 }
 
 func describeFamily(f Family) string {
+	if line, ok := describePackFamily(f); ok {
+		return line
+	}
 	main := f.Table(f.ID)
 	kind := "A dataset"
 	if f.Shop.HasItems() {
@@ -214,3 +219,48 @@ func DescribeSpan(f Family) string {
 }
 
 func FormatCount(n int64) string { return formatCount(n) }
+
+var packKinds = map[string]string{"transaction": "Payments", "client": "Bank clients", "account": "Bank accounts", "card": "Cards", "loan": "Loans"}
+
+// describePackFamily writes line 1 from the active domain pack, such as "Payments: 5,000 transactions from 5,000 sender accounts, 57 marked as fraud (1.1%).".
+func describePackFamily(f Family) (string, bool) {
+	main := f.Table(f.ID)
+	names := make([]string, 0, len(main.Columns))
+	for i := range main.Columns {
+		names = append(names, main.Columns[i].Name)
+	}
+	for ip := range f.Group.Packs {
+		p := &f.Group.Packs[ip]
+		noun := p.Noun(names)
+		kind, ok := packKinds[noun]
+		if !p.Domain() || !ok {
+			continue
+		}
+		out := fmt.Sprintf("%s: %s %ss", kind, formatCount(main.Rows), noun)
+		if c, ok := packColumn(p, main, "client"); ok {
+			out += fmt.Sprintf(" from %s %s", formatCount(c.DistinctCount), senderWord(c.Name))
+		}
+		if c, ok := packColumn(p, main, "fraud_flag"); ok && c.Mean != nil {
+			out += fmt.Sprintf(", %s marked as fraud (%.1f%%)", formatCount(int64(math.Round(*c.Mean*float64(main.Rows)))), *c.Mean*100)
+		}
+		return out + ".", true
+	}
+	return "", false
+}
+
+func packColumn(p *packs.Pack, t business.Table, role string) (dataset.ColumnProfile, bool) {
+	r, ok := p.Role(role)
+	for i := range t.Columns {
+		if ok && r.Matches(packs.Plain(t.Columns[i].Name)) {
+			return t.Columns[i], true
+		}
+	}
+	return dataset.ColumnProfile{}, false
+}
+
+func senderWord(col string) string {
+	if strings.Contains(col, "orig") {
+		return "sender accounts"
+	}
+	return "clients"
+}

@@ -2,6 +2,7 @@ package business
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -75,13 +76,17 @@ func mineConcentration(t Table, c dataset.ColumnProfile) (Fact, bool) {
 	top := c.TopValues[0]
 	share := float64(top.Count) / float64(c.NonNullCount)
 	lift := share * float64(c.DistinctCount)
-	if share < MinConcentrate || lift < MinLift || share > 0.95 {
+	if share < MinConcentrate || lift < MinLift || share > 0.95 || isZeroMoney(c, top.Value) {
 		return Fact{}, false
+	}
+	finding := fmt.Sprintf("%s of %s rows have %s %q (%s of %s rows)", percent(share), t.Dataset, words(c.Name), top.Value, count(top.Count), count(c.NonNullCount))
+	if even := percent(1 / float64(c.DistinctCount)); even != "0.0%" {
+		finding += "; an even spread would give " + even
 	}
 	return Fact{
 		Kind: "concentration", Dataset: t.Dataset, Columns: []string{c.Name},
 		Question: fmt.Sprintf("Why does %s %q hold %s of %s rows, when %s has %d values?", words(c.Name), top.Value, percent(share), t.Dataset, words(c.Name), c.DistinctCount),
-		Finding:  fmt.Sprintf("%s of %s rows have %s %q (%s of %s rows); an even spread would give %s.", percent(share), t.Dataset, words(c.Name), top.Value, count(top.Count), count(c.NonNullCount), percent(1/float64(c.DistinctCount))),
+		Finding:  finding + ".",
 		Score:    lift * share, Support: top.Count, Chart: topBars(c), Action: "explain",
 	}, true
 }
@@ -170,4 +175,12 @@ func mineOutlier(t Table, c dataset.ColumnProfile) (Fact, bool) {
 		Finding:  fmt.Sprintf("The largest %s in %s is %s; the average is %.2f.", words(c.Name), t.Dataset, *c.Max, *c.Mean),
 		Score:    1 + ratio/1000, Support: c.NonNullCount, Action: "check",
 	}, true
+}
+
+var moneyName = regexp.MustCompile(`(?i)amount|balance|price|total|payment|spend|revenue|value|sodu`)
+
+// isZeroMoney says a money column is mostly 0, which is normal in payments (a balance after a cash-out) and tells nobody anything.
+func isZeroMoney(c dataset.ColumnProfile, top string) bool {
+	v, err := strconv.ParseFloat(top, 64)
+	return err == nil && v == 0 && moneyName.MatchString(c.Name)
 }

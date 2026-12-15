@@ -1559,6 +1559,22 @@ type CandidateExplanation struct {
 	Explanation string     `json:"explanation"`
 }
 
+// Capabilities defines model for Capabilities.
+type Capabilities struct {
+	Items []Capability `json:"items"`
+}
+
+// Capability defines model for Capability.
+type Capability struct {
+	Capability string  `json:"capability"`
+	Does       string  `json:"does"`
+	Loop       int     `json:"loop"`
+	Milestone  *string `json:"milestone,omitempty"`
+	Name       string  `json:"name"`
+	Number     int     `json:"number"`
+	Planned    *string `json:"planned,omitempty"`
+}
+
 // CheckDecision defines model for CheckDecision.
 type CheckDecision struct {
 	ActionId     *string               `json:"actionId,omitempty"`
@@ -2509,7 +2525,10 @@ type Headline struct {
 	Label string `json:"label"`
 
 	// Note Example: 162 with no review
-	Note  *string `json:"note,omitempty"`
+	Note *string `json:"note,omitempty"`
+
+	// Pin The id of the pin behind the value
+	Pin   *string `json:"pin,omitempty"`
 	Unit  *string `json:"unit,omitempty"`
 	Value float64 `json:"value"`
 }
@@ -2623,6 +2642,21 @@ type LearnedModel struct {
 type Lift struct {
 	Abs  float64   `json:"abs"`
 	Ci95 []float64 `json:"ci95"`
+}
+
+// Lineage defines model for Lineage.
+type Lineage struct {
+	Model string        `json:"model"`
+	Nodes []LineageNode `json:"nodes"`
+}
+
+// LineageNode defines model for LineageNode.
+type LineageNode struct {
+	Id    string  `json:"id"`
+	Kind  string  `json:"kind"`
+	Label string  `json:"label"`
+	Link  string  `json:"link"`
+	Note  *string `json:"note,omitempty"`
 }
 
 // LiveCheck The live check of the challenger fill method against the champion and the holdout
@@ -2886,6 +2920,78 @@ type PersonalColumn struct {
 	// Normaliser Example: phone@1
 	Normaliser string `json:"normaliser"`
 	Reason     string `json:"reason"`
+}
+
+// Pin defines model for Pin.
+type Pin struct {
+	Formula *string   `json:"formula,omitempty"`
+	Id      string    `json:"id"`
+	Inputs  *[]string `json:"inputs,omitempty"`
+	Job     *string   `json:"job,omitempty"`
+	Kind    string    `json:"kind"`
+	Label   *string   `json:"label,omitempty"`
+
+	// Links Pages that hold the source, such as the model's recipe
+	Links   *[]PinLink         `json:"links,omitempty"`
+	Output  *string            `json:"output,omitempty"`
+	Params  *map[string]string `json:"params,omitempty"`
+	QueryId *string            `json:"queryId,omitempty"`
+	RanAt   *time.Time         `json:"ranAt,omitempty"`
+	Reads   *[]PinRead         `json:"reads,omitempty"`
+	Result  *[][]string        `json:"result,omitempty"`
+	RunId   *string            `json:"runId,omitempty"`
+	Spilled *PinSpill          `json:"spilled,omitempty"`
+	Sql     *string            `json:"sql,omitempty"`
+	Value   *float64           `json:"value,omitempty"`
+}
+
+// PinLink defines model for PinLink.
+type PinLink struct {
+	Label string `json:"label"`
+	To    string `json:"to"`
+}
+
+// PinRead defines model for PinRead.
+type PinRead struct {
+	Dataset  string  `json:"dataset"`
+	Snapshot *string `json:"snapshot,omitempty"`
+	Version  int     `json:"version"`
+}
+
+// PinRerun defines model for PinRerun.
+type PinRerun struct {
+	Id     string     `json:"id"`
+	Result [][]string `json:"result"`
+	Same   bool       `json:"same"`
+}
+
+// PinSpill defines model for PinSpill.
+type PinSpill struct {
+	Key  string `json:"key"`
+	Rows int    `json:"rows"`
+	Size int    `json:"size"`
+}
+
+// PinnedCount defines model for PinnedCount.
+type PinnedCount struct {
+	Label string `json:"label"`
+
+	// Pin The id of the pin behind the number
+	Pin   string  `json:"pin"`
+	Unit  string  `json:"unit"`
+	Value float64 `json:"value"`
+}
+
+// Pipeline defines model for Pipeline.
+type Pipeline struct {
+	ColdStart  []StepCard `json:"coldStart"`
+	Id         string     `json:"id"`
+	Lineage    *Lineage   `json:"lineage,omitempty"`
+	Name       string     `json:"name"`
+	Production []StepCard `json:"production"`
+
+	// Span Example: 99,441 orders, Sep 2016 to Oct 2018
+	Span string `json:"span"`
 }
 
 // PresignedPost defines model for PresignedPost.
@@ -3595,6 +3701,20 @@ type Scorecard struct {
 	Value         float64   `json:"value"`
 }
 
+// SearchHit defines model for SearchHit.
+type SearchHit struct {
+	Id    string  `json:"id"`
+	Kind  string  `json:"kind"`
+	Label string  `json:"label"`
+	Note  *string `json:"note,omitempty"`
+	To    string  `json:"to"`
+}
+
+// SearchHits defines model for SearchHits.
+type SearchHits struct {
+	Items []SearchHit `json:"items"`
+}
+
 // StandOut defines model for StandOut.
 type StandOut struct {
 	Dataset  string `json:"dataset"`
@@ -3643,6 +3763,27 @@ type StatusColumns struct {
 	Table *string `json:"table,omitempty"`
 }
 
+// StepCard defines model for StepCard.
+type StepCard struct {
+	Counts []PinnedCount `json:"counts"`
+	Does   string        `json:"does"`
+
+	// Link The family page that holds the detail
+	Link *string `json:"link,omitempty"`
+	Loop int     `json:"loop"`
+
+	// Name Example: Ingest and parse
+	Name string `json:"name"`
+
+	// Next What the person can do next
+	Next   *string `json:"next,omitempty"`
+	Number int     `json:"number"`
+	State  string  `json:"state"`
+
+	// Text Example: 5 tables READY, 443,707 rows.
+	Text string `json:"text"`
+}
+
 // SuggestedAction defines model for SuggestedAction.
 type SuggestedAction struct {
 	// Ask What a campaign asks customers to contribute
@@ -3665,6 +3806,9 @@ type SuggestedAction struct {
 
 	// Evidence The version-pinned SQL or the profile fact behind the count
 	Evidence *string `json:"evidence,omitempty"`
+
+	// EvidencePin The id of the pin behind the count
+	EvidencePin *string `json:"evidencePin,omitempty"`
 
 	// ExpectedValue Expected good outcomes from running the action now, reach x predicted chance x outcome value, minus cost; empty when no champion model covers it
 	ExpectedValue *float64 `json:"expectedValue,omitempty"`
@@ -3794,6 +3938,9 @@ type DatasetId = string
 // NeedId defines model for NeedId.
 type NeedId = string
 
+// PinId defines model for PinId.
+type PinId = string
+
 // BadGateway defines model for BadGateway.
 type BadGateway = Error
 
@@ -3859,6 +4006,12 @@ type SetDatasetStatusColumnsJSONBody struct {
 	Enabled bool `json:"enabled"`
 }
 
+// GetLineageParams defines parameters for GetLineage.
+type GetLineageParams struct {
+	// Model The model ref, name@family
+	Model string `form:"model" json:"model"`
+}
+
 // GetProgramParams defines parameters for GetProgram.
 type GetProgramParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
@@ -3891,6 +4044,11 @@ type GetRunParams struct {
 
 // GetRunParamsInclude defines parameters for GetRun.
 type GetRunParamsInclude string
+
+// SearchParams defines parameters for Search.
+type SearchParams struct {
+	Q string `form:"q" json:"q"`
+}
 
 // PutAgentSettingsJSONRequestBody defines body for PutAgentSettings for application/json ContentType.
 type PutAgentSettingsJSONRequestBody = AgentSettingsRequest
@@ -3975,6 +4133,9 @@ type PostTokensJSONRequestBody = TokenRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListCapabilities List each step of both loops with how much of it CEAP has built
+	// (GET /about/capabilities)
+	ListCapabilities(w http.ResponseWriter, r *http.Request)
 	// GetAgentSettings Read whether the operations agent is on, today's spend and the accept rate over 30 days
 	// (GET /agent)
 	GetAgentSettings(w http.ResponseWriter, r *http.Request)
@@ -4113,9 +4274,15 @@ type ServerInterface interface {
 	// SetFamilyPacks Confirm the active packs of a family; the roles and questions are mined again
 	// (PUT /families/{id}/packs)
 	SetFamilyPacks(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetPipeline Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
+	// (GET /families/{id}/pipeline)
+	GetPipeline(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// GetLineage Follow a model from its source table versions to the actions that use it
+	// (GET /lineage)
+	GetLineage(w http.ResponseWriter, r *http.Request, params GetLineageParams)
 	// GetModel Read a model's champion, its metrics and the last 10 versions
 	// (GET /models/{name})
 	GetModel(w http.ResponseWriter, r *http.Request, name string)
@@ -4125,6 +4292,12 @@ type ServerInterface interface {
 	// ListPacks List the role packs CEAP ships, with their pack roles and outcome templates
 	// (GET /packs)
 	ListPacks(w http.ResponseWriter, r *http.Request)
+	// GetPin Read where one number comes from
+	// (GET /pins/{id})
+	GetPin(w http.ResponseWriter, r *http.Request, id PinId)
+	// RerunPin Run a sql pin again, read-only, on the snapshots it stored
+	// (POST /pins/{id}/rerun)
+	RerunPin(w http.ResponseWriter, r *http.Request, id PinId)
 	// ListPrograms List the latest version of each program with its last run status, at most 20
 	// (GET /programs)
 	ListPrograms(w http.ResponseWriter, r *http.Request)
@@ -4194,6 +4367,9 @@ type ServerInterface interface {
 	// GetRunAction Explain one action of a run, with its EV parts, the options considered, the budget decision and its result
 	// (GET /runs/{runId}/actions/{actionId})
 	GetRunAction(w http.ResponseWriter, r *http.Request, runId string, actionId string)
+	// Search Find datasets, models and programs by name
+	// (GET /search)
+	Search(w http.ResponseWriter, r *http.Request, params SearchParams)
 	// ListTokens List the approval tokens the caller granted, without secrets
 	// (GET /tokens)
 	ListTokens(w http.ResponseWriter, r *http.Request)
@@ -4213,6 +4389,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListCapabilities operation middleware
+func (siw *ServerInterfaceWrapper) ListCapabilities(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCapabilities(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetAgentSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetAgentSettings(w http.ResponseWriter, r *http.Request) {
@@ -5519,11 +5709,70 @@ func (siw *ServerInterfaceWrapper) SetFamilyPacks(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetPipeline operation middleware
+func (siw *ServerInterfaceWrapper) GetPipeline(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPipeline(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLineage operation middleware
+func (siw *ServerInterfaceWrapper) GetLineage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetLineageParams
+
+	// ------------- Required query parameter "model" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "model", r.URL.Query(), &params.Model, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "model"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "model", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLineage(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5590,6 +5839,58 @@ func (siw *ServerInterfaceWrapper) ListPacks(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListPacks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPin operation middleware
+func (siw *ServerInterfaceWrapper) GetPin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id PinId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPin(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RerunPin operation middleware
+func (siw *ServerInterfaceWrapper) RerunPin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id PinId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RerunPin(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6296,6 +6597,39 @@ func (siw *ServerInterfaceWrapper) GetRunAction(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// Search operation middleware
+func (siw *ServerInterfaceWrapper) Search(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Search(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTokens operation middleware
 func (siw *ServerInterfaceWrapper) ListTokens(w http.ResponseWriter, r *http.Request) {
 
@@ -6499,6 +6833,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/packs", wrapper.ListPacks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/packs", wrapper.GetFamilyPacks)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/packs", wrapper.SetFamilyPacks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/pipeline", wrapper.GetPipeline)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pins/{id}", wrapper.GetPin)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pins/{id}/rerun", wrapper.RerunPin)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineage", wrapper.GetLineage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/search", wrapper.Search)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/about/capabilities", wrapper.ListCapabilities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/home", wrapper.GetDataHome)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/products", wrapper.ListDatasetProducts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/customers", wrapper.GetDatasetCustomers)
@@ -6569,6 +6909,41 @@ type TooLargeJSONResponse Error
 type UnauthorizedJSONResponse Error
 
 type UnprocessableJSONResponse Error
+
+type ListCapabilitiesRequestObject struct {
+}
+
+type ListCapabilitiesResponseObject interface {
+	VisitListCapabilitiesResponse(w http.ResponseWriter) error
+}
+
+type ListCapabilities200JSONResponse Capabilities
+
+func (response ListCapabilities200JSONResponse) VisitListCapabilitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCapabilities401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListCapabilities401JSONResponse) VisitListCapabilitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetAgentSettingsRequestObject struct {
 }
@@ -9831,6 +10206,84 @@ func (response SetFamilyPacks502JSONResponse) VisitSetFamilyPacksResponse(w http
 	return err
 }
 
+type GetPipelineRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetPipelineResponseObject interface {
+	VisitGetPipelineResponse(w http.ResponseWriter) error
+}
+
+type GetPipeline200JSONResponse Pipeline
+
+func (response GetPipeline200JSONResponse) VisitGetPipelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPipeline400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetPipeline400JSONResponse) VisitGetPipelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPipeline401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetPipeline401JSONResponse) VisitGetPipelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPipeline404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPipeline404JSONResponse) VisitGetPipelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPipeline502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response GetPipeline502JSONResponse) VisitGetPipelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHealthRequestObject struct {
 }
 
@@ -9862,6 +10315,70 @@ func (response GetHealth401JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineageRequestObject struct {
+	Params GetLineageParams
+}
+
+type GetLineageResponseObject interface {
+	VisitGetLineageResponse(w http.ResponseWriter) error
+}
+
+type GetLineage200JSONResponse Lineage
+
+func (response GetLineage200JSONResponse) VisitGetLineageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineage400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetLineage400JSONResponse) VisitGetLineageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineage401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetLineage401JSONResponse) VisitGetLineageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineage404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetLineage404JSONResponse) VisitGetLineageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -10011,6 +10528,148 @@ func (response ListPacks401JSONResponse) VisitListPacksResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPinRequestObject struct {
+	Id PinId `json:"id"`
+}
+
+type GetPinResponseObject interface {
+	VisitGetPinResponse(w http.ResponseWriter) error
+}
+
+type GetPin200JSONResponse Pin
+
+func (response GetPin200JSONResponse) VisitGetPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPin400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetPin400JSONResponse) VisitGetPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPin401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetPin401JSONResponse) VisitGetPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPin404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPin404JSONResponse) VisitGetPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RerunPinRequestObject struct {
+	Id PinId `json:"id"`
+}
+
+type RerunPinResponseObject interface {
+	VisitRerunPinResponse(w http.ResponseWriter) error
+}
+
+type RerunPin200JSONResponse PinRerun
+
+func (response RerunPin200JSONResponse) VisitRerunPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RerunPin400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RerunPin400JSONResponse) VisitRerunPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RerunPin401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RerunPin401JSONResponse) VisitRerunPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RerunPin404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RerunPin404JSONResponse) VisitRerunPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RerunPin502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response RerunPin502JSONResponse) VisitRerunPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11587,6 +12246,56 @@ func (response GetRunAction404JSONResponse) VisitGetRunActionResponse(w http.Res
 	return err
 }
 
+type SearchRequestObject struct {
+	Params SearchParams
+}
+
+type SearchResponseObject interface {
+	VisitSearchResponse(w http.ResponseWriter) error
+}
+
+type Search200JSONResponse SearchHits
+
+func (response Search200JSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Search400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response Search400JSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Search401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response Search401JSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTokensRequestObject struct {
 }
 
@@ -11732,6 +12441,9 @@ func (response DeleteToken404JSONResponse) VisitDeleteTokenResponse(w http.Respo
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListCapabilities List each step of both loops with how much of it CEAP has built
+	// (GET /about/capabilities)
+	ListCapabilities(ctx context.Context, request ListCapabilitiesRequestObject) (ListCapabilitiesResponseObject, error)
 	// GetAgentSettings Read whether the operations agent is on, today's spend and the accept rate over 30 days
 	// (GET /agent)
 	GetAgentSettings(ctx context.Context, request GetAgentSettingsRequestObject) (GetAgentSettingsResponseObject, error)
@@ -11870,9 +12582,15 @@ type StrictServerInterface interface {
 	// SetFamilyPacks Confirm the active packs of a family; the roles and questions are mined again
 	// (PUT /families/{id}/packs)
 	SetFamilyPacks(ctx context.Context, request SetFamilyPacksRequestObject) (SetFamilyPacksResponseObject, error)
+	// GetPipeline Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
+	// (GET /families/{id}/pipeline)
+	GetPipeline(ctx context.Context, request GetPipelineRequestObject) (GetPipelineResponseObject, error)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// GetLineage Follow a model from its source table versions to the actions that use it
+	// (GET /lineage)
+	GetLineage(ctx context.Context, request GetLineageRequestObject) (GetLineageResponseObject, error)
 	// GetModel Read a model's champion, its metrics and the last 10 versions
 	// (GET /models/{name})
 	GetModel(ctx context.Context, request GetModelRequestObject) (GetModelResponseObject, error)
@@ -11882,6 +12600,12 @@ type StrictServerInterface interface {
 	// ListPacks List the role packs CEAP ships, with their pack roles and outcome templates
 	// (GET /packs)
 	ListPacks(ctx context.Context, request ListPacksRequestObject) (ListPacksResponseObject, error)
+	// GetPin Read where one number comes from
+	// (GET /pins/{id})
+	GetPin(ctx context.Context, request GetPinRequestObject) (GetPinResponseObject, error)
+	// RerunPin Run a sql pin again, read-only, on the snapshots it stored
+	// (POST /pins/{id}/rerun)
+	RerunPin(ctx context.Context, request RerunPinRequestObject) (RerunPinResponseObject, error)
 	// ListPrograms List the latest version of each program with its last run status, at most 20
 	// (GET /programs)
 	ListPrograms(ctx context.Context, request ListProgramsRequestObject) (ListProgramsResponseObject, error)
@@ -11951,6 +12675,9 @@ type StrictServerInterface interface {
 	// GetRunAction Explain one action of a run, with its EV parts, the options considered, the budget decision and its result
 	// (GET /runs/{runId}/actions/{actionId})
 	GetRunAction(ctx context.Context, request GetRunActionRequestObject) (GetRunActionResponseObject, error)
+	// Search Find datasets, models and programs by name
+	// (GET /search)
+	Search(ctx context.Context, request SearchRequestObject) (SearchResponseObject, error)
 	// ListTokens List the approval tokens the caller granted, without secrets
 	// (GET /tokens)
 	ListTokens(ctx context.Context, request ListTokensRequestObject) (ListTokensResponseObject, error)
@@ -12002,6 +12729,30 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListCapabilities operation middleware
+func (sh *strictHandler) ListCapabilities(w http.ResponseWriter, r *http.Request) {
+	var request ListCapabilitiesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCapabilities(ctx, request.(ListCapabilitiesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCapabilities")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCapabilitiesResponseObject); ok {
+		if err := validResponse.VisitListCapabilitiesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetAgentSettings operation middleware
@@ -13305,6 +14056,32 @@ func (sh *strictHandler) SetFamilyPacks(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// GetPipeline operation middleware
+func (sh *strictHandler) GetPipeline(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetPipelineRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPipeline(ctx, request.(GetPipelineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPipeline")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPipelineResponseObject); ok {
+		if err := validResponse.VisitGetPipelineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealth operation middleware
 func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthRequestObject
@@ -13322,6 +14099,32 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLineage operation middleware
+func (sh *strictHandler) GetLineage(w http.ResponseWriter, r *http.Request, params GetLineageParams) {
+	var request GetLineageRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLineage(ctx, request.(GetLineageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLineage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLineageResponseObject); ok {
+		if err := validResponse.VisitGetLineageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -13398,6 +14201,58 @@ func (sh *strictHandler) ListPacks(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListPacksResponseObject); ok {
 		if err := validResponse.VisitListPacksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPin operation middleware
+func (sh *strictHandler) GetPin(w http.ResponseWriter, r *http.Request, id PinId) {
+	var request GetPinRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPin(ctx, request.(GetPinRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPin")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPinResponseObject); ok {
+		if err := validResponse.VisitGetPinResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RerunPin operation middleware
+func (sh *strictHandler) RerunPin(w http.ResponseWriter, r *http.Request, id PinId) {
+	var request RerunPinRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RerunPin(ctx, request.(RerunPinRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RerunPin")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RerunPinResponseObject); ok {
+		if err := validResponse.VisitRerunPinResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -14089,6 +14944,32 @@ func (sh *strictHandler) GetRunAction(w http.ResponseWriter, r *http.Request, ru
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRunActionResponseObject); ok {
 		if err := validResponse.VisitGetRunActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Search operation middleware
+func (sh *strictHandler) Search(w http.ResponseWriter, r *http.Request, params SearchParams) {
+	var request SearchRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Search(ctx, request.(SearchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Search")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchResponseObject); ok {
+		if err := validResponse.VisitSearchResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

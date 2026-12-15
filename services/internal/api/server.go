@@ -21,6 +21,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/gap"
+	"github.com/quannh0308/ceap/services/internal/pin"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/result"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -86,6 +87,8 @@ type Deps struct {
 	Home            HomeDeps
 	Briefs          brief.ClaimReader
 	BriefLater      BriefLater
+	Pins            pin.Store
+	PinObjects      pin.Objects
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

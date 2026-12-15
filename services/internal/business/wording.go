@@ -259,16 +259,12 @@ func replaceCodes(f *Fact, codes map[string]string) {
 	}
 }
 
-var (
-	flagGroup = regexp.MustCompile(`of the ([0-9,]+) rows with [^"]+ "([^"]+)" are `)
-	allRows   = regexp.MustCompile(`over all \S+ rows\.$`)
-)
+var flagGroup = regexp.MustCompile(` for [^"]+ "([^"]+)": `)
 
 func nameRows(f *Fact, codes map[string]string, noun string) {
 	m := flagGroup.FindStringSubmatch(f.Finding)
-	if m == nil || noun == "" || codes[m[2]] == "" {
+	if m == nil || noun == "" || codes[m[1]] == "" {
 		return
 	}
-	f.Finding = strings.Replace(f.Finding, m[0], "of the "+m[1]+" "+codes[m[2]]+"s are ", 1)
-	f.Finding = allRows.ReplaceAllString(f.Finding, "over all "+noun+"s.")
+	f.Finding = strings.Replace(f.Finding, m[0], " for "+codes[m[1]]+"s: ", 1)
 }

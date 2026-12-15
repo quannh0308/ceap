@@ -137,7 +137,8 @@ func (s *Server) findNeeds(ctx context.Context, id string) (dataset.Dataset, []n
 			return dataset.Dataset{}, nil, err
 		}
 	}
-	return d, need.FindNeeds(in), nil
+	needs, err := s.wordNeedsForPacks(ctx, d.ID, need.FindNeeds(in))
+	return d, needs, err
 }
 
 func (s *Server) listUnlockers() []need.Unlocker {

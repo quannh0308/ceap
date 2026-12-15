@@ -10,6 +10,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/need"
+	"github.com/quannh0308/ceap/services/internal/pin"
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
@@ -160,6 +161,15 @@ func mapHomeError(err error, body gen.Error) (int, gen.Error, bool) {
 	case errors.Is(err, home.ErrBadProduct):
 		body.Code = "invalid_request"
 		return http.StatusBadRequest, body, true
+	case errors.Is(err, pin.ErrNotFound):
+		body.Code = "not_found"
+		return http.StatusNotFound, body, true
+	case errors.Is(err, pin.ErrRefused), errors.Is(err, pin.ErrNotSQL):
+		body.Code = "invalid_request"
+		return http.StatusBadRequest, body, true
+	case errors.Is(err, ErrPinsOff):
+		body.Code = "conflict"
+		return http.StatusConflict, body, true
 	case errors.Is(err, home.ErrBadCustomerRows), errors.Is(err, home.ErrBadProductRows):
 		body.Code, body.Message = "query_failed", "the summary query returned rows CEAP cannot read"
 		return http.StatusBadGateway, body, true

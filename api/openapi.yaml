@@ -622,6 +622,125 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /families/{id}/pipeline:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getPipeline
+      x-mcp-tool: get_pipeline
+      x-mcp-access: read
+      summary: Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
+      responses:
+        "200":
+          description: The two loops and the lineage of the first champion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pipeline"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /pins/{id}:
+    parameters:
+      - $ref: "#/components/parameters/PinId"
+    get:
+      operationId: getPin
+      summary: Read where one number comes from
+      responses:
+        "200":
+          description: The pin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pin"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /pins/{id}/rerun:
+    parameters:
+      - $ref: "#/components/parameters/PinId"
+    post:
+      operationId: rerunPin
+      summary: Run a sql pin again, read-only, on the snapshots it stored
+      responses:
+        "200":
+          description: Whether the result is the same
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PinRerun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /lineage:
+    get:
+      operationId: getLineage
+      summary: Follow a model from its source table versions to the actions that use it
+      parameters:
+        - name: model
+          in: query
+          required: true
+          description: The model ref, name@family
+          schema: { type: string, minLength: 3, maxLength: 200, example: "review-writer@olist_orders_full" }
+      responses:
+        "200":
+          description: The lineage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lineage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /search:
+    get:
+      operationId: search
+      summary: Find datasets, models and programs by name
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "200":
+          description: At most 20 hits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchHits"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /about/capabilities:
+    get:
+      operationId: listCapabilities
+      summary: List each step of both loops with how much of it CEAP has built
+      responses:
+        "200":
+          description: The step table
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Capabilities"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /datasets/{id}/home:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -1883,6 +2002,11 @@ components:
       in: path
       required: true
       schema: { type: string, minLength: 1, maxLength: 200 }
+    PinId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[0-9a-f]{64}$" }
     DatasetId:
       name: id
       in: path
@@ -4578,6 +4702,7 @@ components:
           type: string
           pattern: "^(count|share|money)$"
         note: { type: string, example: "162 with no review" }
+        pin: { type: string, description: The id of the pin behind the value }
     ContentRow:
       type: object
       required: [label, dataset, rows]
@@ -4635,6 +4760,7 @@ components:
         evidence:
           type: string
           description: The version-pinned SQL or the profile fact behind the count
+        evidencePin: { type: string, description: The id of the pin behind the count }
         count: { type: integer, format: int64 }
         unit: { type: string, example: people }
         rank: { type: integer }
@@ -5280,6 +5406,171 @@ components:
           type: string
           pattern: "^(up|down|mixed)$"
           description: Whether higher values raise or lower the predicted chance
+    Pipeline:
+      type: object
+      required: [id, name, span, coldStart, production]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        span: { type: string, example: "99,441 orders, Sep 2016 to Oct 2018" }
+        coldStart:
+          type: array
+          items: { $ref: "#/components/schemas/StepCard" }
+        production:
+          type: array
+          items: { $ref: "#/components/schemas/StepCard" }
+        lineage: { $ref: "#/components/schemas/Lineage" }
+    StepCard:
+      type: object
+      required: [loop, number, name, does, state, text, counts]
+      properties:
+        loop: { type: integer }
+        number: { type: integer }
+        name: { type: string, example: Ingest and parse }
+        does: { type: string }
+        state:
+          type: string
+          pattern: "^(done|attention|not_run|failed|blocked)$"
+        text: { type: string, example: "5 tables READY, 443,707 rows." }
+        next: { type: string, description: What the person can do next }
+        link: { type: string, description: The family page that holds the detail, relative to the family }
+        counts:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/PinnedCount" }
+    PinnedCount:
+      type: object
+      required: [label, value, unit, pin]
+      properties:
+        label: { type: string }
+        value: { type: number, format: double }
+        unit: { type: string }
+        pin: { type: string, description: The id of the pin behind the number }
+    Pin:
+      type: object
+      required: [id, kind]
+      properties:
+        id: { type: string }
+        kind:
+          type: string
+          pattern: "^(sql|job|derived)$"
+        label: { type: string }
+        value: { type: number, format: double }
+        reads:
+          type: array
+          items: { $ref: "#/components/schemas/PinRead" }
+        ranAt: { type: string, format: date-time }
+        sql: { type: string }
+        queryId: { type: string }
+        result:
+          type: array
+          items:
+            type: array
+            items: { type: string }
+        spilled: { $ref: "#/components/schemas/PinSpill" }
+        job: { type: string }
+        runId: { type: string }
+        output: { type: string }
+        params:
+          type: object
+          additionalProperties: { type: string }
+        formula: { type: string }
+        inputs:
+          type: array
+          items: { type: string }
+        links:
+          type: array
+          description: Pages that hold the source, such as the model's recipe
+          items: { $ref: "#/components/schemas/PinLink" }
+    PinSpill:
+      type: object
+      required: [key, size, rows]
+      properties:
+        key: { type: string }
+        size: { type: integer }
+        rows: { type: integer }
+    PinRead:
+      type: object
+      required: [dataset, version]
+      properties:
+        dataset: { type: string }
+        version: { type: integer }
+        snapshot: { type: string }
+    PinLink:
+      type: object
+      required: [label, to]
+      properties:
+        label: { type: string }
+        to: { type: string }
+    PinRerun:
+      type: object
+      required: [id, same, result]
+      properties:
+        id: { type: string }
+        same: { type: boolean }
+        result:
+          type: array
+          items:
+            type: array
+            items: { type: string }
+    Lineage:
+      type: object
+      required: [model, nodes]
+      properties:
+        model: { type: string }
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/LineageNode" }
+    LineageNode:
+      type: object
+      required: [kind, id, label, link]
+      properties:
+        kind:
+          type: string
+          pattern: "^(source|features|model|action)$"
+        id: { type: string }
+        label: { type: string }
+        note: { type: string }
+        link: { type: string }
+    SearchHits:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/SearchHit" }
+    SearchHit:
+      type: object
+      required: [kind, id, label, to]
+      properties:
+        kind:
+          type: string
+          pattern: "^(dataset|model|program|memo|report)$"
+        id: { type: string }
+        label: { type: string }
+        note: { type: string }
+        to: { type: string }
+    Capabilities:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Capability" }
+    Capability:
+      type: object
+      required: [loop, number, name, does, capability]
+      properties:
+        loop: { type: integer }
+        number: { type: integer }
+        name: { type: string }
+        does: { type: string }
+        capability:
+          type: string
+          pattern: "^(built|partial|missing)$"
+        planned: { type: string }
+        milestone: { type: string }
     Error:
       type: object
       required: [code, message, details]

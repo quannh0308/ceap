@@ -3,9 +3,7 @@ package brief
 import (
 	"cmp"
 	"fmt"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/brain"
@@ -163,32 +161,9 @@ func flagGoals(f home.Family, facts []business.Fact) []Goal {
 		o := Outcome{Name: id, Label: fmt.Sprintf("The row has %s = 1", col), State: OutcomeCannotLearn,
 			Reason: "CEAP's models learn order outcomes, and this family has no orders table with an order time"}
 		out = append(out, Goal{ID: id, Title: flagTitle(col), Source: SourceData, Act: ActWatch, Outcome: o,
-			Facts: []string{flagFact(x, col)}, Columns: []string{col}, Assumptions: []string{fmt.Sprintf("%s = 1 marks a row worth catching.", col)}})
+			Facts: []string{factText(x)}, Columns: []string{col}, Assumptions: []string{fmt.Sprintf("%s = 1 marks a row worth catching.", col)}})
 	}
 	return out
-}
-
-var flagFinding = regexp.MustCompile(`^([0-9.]+)% of the ([0-9,]+) (.+) are .+, against ([0-9.]+)% over all (.+)\.$`)
-
-func flagFact(x *business.Fact, col string) string {
-	m := flagFinding.FindStringSubmatch(x.Finding)
-	if m == nil {
-		return factText(x)
-	}
-	in, all := parseRate(m[1]), parseRate(m[4])
-	if all <= 0 {
-		return factText(x)
-	}
-	return fmt.Sprintf("%s is %.1f times as common in %s: %s%% of %s, against %s%% over all %s.",
-		sentenceCase(readable(col)), cmp.Or(x.Score, in/all), m[3], m[1], m[2], m[4], m[5])
-}
-
-func parseRate(v string) float64 {
-	f, err := strconv.ParseFloat(v, 64)
-	if err != nil {
-		return 0
-	}
-	return f
 }
 
 func isFlag(f home.Family, table, col string) bool {

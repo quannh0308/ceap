@@ -3,6 +3,7 @@ package dataset
 import (
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -13,8 +14,8 @@ import (
 var placeWords = map[string]string{"country": "countries", "city": "cities", "region": "regions", "state": "states", "store": "stores"}
 
 func DescribeDataset(d Dataset, cols []ColumnProfile) []string {
-	if len(d.Schema.About) > 0 {
-		return slices.Clone(d.Schema.About)
+	if about := slices.DeleteFunc(slices.Clone(d.Schema.About), guesses); len(about) > 0 {
+		return about
 	}
 	noun := d.Schema.RowNoun
 	if noun == "" {
@@ -119,3 +120,8 @@ func formatThousands(n int64) string {
 	}
 	return b.String()
 }
+
+var guessWords = regexp.MustCompile(`(?i)\b(unspecified|unknown|various|multiple|likely|probably|appears to|seems to|may be|might)\b`)
+
+// guesses says a sentence of the model's story claims what the profile does not prove, so CEAP writes its own sentence instead.
+func guesses(sentence string) bool { return guessWords.MatchString(sentence) }

@@ -1,0 +1,192 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/brain"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/pin"
+	"github.com/quannh0308/ceap/services/internal/pipeline"
+)
+
+const maxHits = 20
+
+var ErrPinsOff = errors.New("pins are not set up on this stage")
+
+func (s *Server) pinWriter(f home.Family) *pin.Writer {
+	w := &pin.Writer{Store: s.deps.Pins, Objects: s.deps.PinObjects, Now: s.deps.Now, Personal: personalColumns(f)}
+	if r, ok := s.deps.Readouts.Queries.(pin.Runner); ok {
+		w.Runner = r
+	}
+	return w
+}
+
+func personalColumns(f home.Family) []string {
+	var out []string
+	for _, m := range f.Members {
+		for i := range m.Columns {
+			if name, ok := strings.CutSuffix(m.Columns[i].Name, dataset.HashSuffix); ok {
+				out = append(out, name)
+			}
+		}
+		if m.Notes != nil {
+			out = append(out, m.Notes.PII...)
+		}
+	}
+	return out
+}
+
+func (s *Server) GetPipeline(ctx context.Context, req gen.GetPipelineRequestObject) (gen.GetPipelineResponseObject, error) {
+	if s.deps.Pins == nil {
+		return nil, ErrPinsOff
+	}
+	in, err := s.readPipelineInput(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	p, err := pipeline.Read(ctx, s.pinWriter(in.Facts.Family), &in)
+	if err != nil {
+		return nil, err
+	}
+	out := gen.Pipeline{Id: p.Family, Name: p.Name, Span: p.Span, ColdStart: convertCards(p.ColdStart), Production: convertCards(p.Production)}
+	if l, ok := pipeline.TraceChampion(p.Family, in.Brain, in.Actions); ok {
+		converted := convertLineage(l)
+		out.Lineage = &converted
+	}
+	return gen.GetPipeline200JSONResponse(out), nil
+}
+
+func (s *Server) readPipelineInput(ctx context.Context, id string) (pipeline.Input, error) {
+	x, actions, err := s.suggestActions(ctx, id)
+	if err != nil {
+		return pipeline.Input{}, err
+	}
+	in := pipeline.Input{Facts: x, Actions: actions, Now: s.deps.Now()}
+	if in.Brain, in.Learned, err = s.readBrainState(ctx, x.Family.ID); err != nil {
+		return pipeline.Input{}, err
+	}
+	st, err := s.readBriefStore(ctx, x.Family.ID)
+	if err != nil {
+		return pipeline.Input{}, err
+	}
+	in.Mode, in.Goals = st.Mode(), len(st.Read.Goals)
+	findings, err := s.listFamilyFindings(ctx, x.Family)
+	for _, all := range findings {
+		in.Findings += len(all)
+	}
+	return in, err
+}
+
+func (s *Server) readBrainState(ctx context.Context, id string) (brain.State, bool, error) {
+	if s.deps.Home.Blobs == nil {
+		return brain.State{}, false, nil
+	}
+	st, ok, err := brain.ReadState(ctx, s.deps.Home.Blobs, id)
+	return st, ok && (st.LearnedAt != "" || st.Error != "" || st.Status == brain.StateLearning), err
+}
+
+func convertCards(cards []pipeline.Card) []gen.StepCard {
+	out := make([]gen.StepCard, 0, len(cards))
+	for i := range cards {
+		c := &cards[i]
+		counts := make([]gen.PinnedCount, 0, len(c.Counts))
+		for _, n := range c.Counts {
+			counts = append(counts, gen.PinnedCount{Label: n.Label, Value: n.Value, Unit: n.Unit, Pin: n.Pin})
+		}
+		out = append(out, gen.StepCard{Loop: c.Loop, Number: c.Number, Name: c.Name, Does: c.Does, State: c.State, Text: c.Text,
+			Next: optional(c.Next), Link: &c.Link, Counts: counts})
+	}
+	return out
+}
+
+func convertLineage(l pipeline.Lineage) gen.Lineage {
+	out := gen.Lineage{Model: l.Model, Nodes: make([]gen.LineageNode, 0, len(l.Nodes))}
+	for _, n := range l.Nodes {
+		out.Nodes = append(out.Nodes, gen.LineageNode{Kind: n.Kind, Id: n.ID, Label: n.Label, Note: optional(n.Note), Link: n.Link})
+	}
+	return out
+}
+
+func (s *Server) GetLineage(ctx context.Context, req gen.GetLineageRequestObject) (gen.GetLineageResponseObject, error) {
+	_, family, ok := strings.Cut(req.Params.Model, "@")
+	if !ok {
+		return nil, &dataset.FieldError{Field: "model", Reason: "must be name@family"}
+	}
+	x, actions, err := s.suggestActions(ctx, family)
+	if err != nil {
+		return nil, err
+	}
+	st, _, err := s.readBrainState(ctx, x.Family.ID)
+	if err != nil {
+		return nil, err
+	}
+	m, ok := pipeline.FindModel(st, req.Params.Model)
+	if !ok {
+		return nil, fmt.Errorf("model %s: %w", req.Params.Model, dataset.ErrNotFound)
+	}
+	return gen.GetLineage200JSONResponse(convertLineage(pipeline.TraceModel(x.Family.ID, m, actions))), nil
+}
+
+func (s *Server) ListCapabilities(_ context.Context, _ gen.ListCapabilitiesRequestObject) (gen.ListCapabilitiesResponseObject, error) {
+	out := gen.Capabilities{Items: make([]gen.Capability, 0, len(pipeline.Steps))}
+	for _, st := range pipeline.Steps {
+		out.Items = append(out.Items, gen.Capability{Loop: st.Loop, Number: st.Number, Name: st.Name, Does: st.Does, Capability: st.Capability,
+			Planned: optional(st.Planned), Milestone: optional(st.Milestone)})
+	}
+	return gen.ListCapabilities200JSONResponse(out), nil
+}
+
+func (s *Server) Search(ctx context.Context, req gen.SearchRequestObject) (gen.SearchResponseObject, error) {
+	q := strings.ToLower(strings.TrimSpace(req.Params.Q))
+	hits := []gen.SearchHit{}
+	datasets, err := s.deps.Catalog.ListDatasets(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("search: %w", err)
+	}
+	for i := range datasets {
+		hits = append(hits, gen.SearchHit{Kind: "dataset", Id: datasets[i].ID, Label: datasets[i].ID, To: "/data/" + datasets[i].ID})
+	}
+	programs, err := s.deps.Catalog.ListPrograms(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("search: %w", err)
+	}
+	for i := range programs {
+		hits = append(hits, gen.SearchHit{Kind: "program", Id: programs[i].ID, Label: programs[i].ID, Note: optional("on " + programs[i].DatasetID), To: "/programs/" + programs[i].ID})
+	}
+	models, err := s.listBrainModels(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hits = slices.DeleteFunc(append(hits, models...), func(h gen.SearchHit) bool {
+		return !strings.Contains(strings.ToLower(h.Label+" "+h.Id), q)
+	})
+	return gen.Search200JSONResponse(gen.SearchHits{Items: hits[:min(maxHits, len(hits))]}), nil
+}
+
+func (s *Server) listBrainModels(ctx context.Context) ([]gen.SearchHit, error) {
+	if s.deps.Home.Blobs == nil {
+		return nil, nil
+	}
+	families, err := brain.ReadIndex(ctx, s.deps.Home.Blobs)
+	if err != nil {
+		return nil, err
+	}
+	var out []gen.SearchHit
+	for _, f := range families {
+		st, _, err := brain.ReadState(ctx, s.deps.Home.Blobs, f)
+		if err != nil {
+			return nil, err
+		}
+		for i := range st.Models {
+			m := &st.Models[i]
+			out = append(out, gen.SearchHit{Kind: "model", Id: m.Name + "@" + f, Label: m.Name, Note: optional(strings.ReplaceAll(m.State, "_", " ") + " on " + f), To: "/data/" + f + "/brain"})
+		}
+	}
+	return out, nil
+}

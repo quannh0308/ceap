@@ -103,7 +103,7 @@ func (r *reader) job(label, job, runID, output string, reads []pin.Read, value f
 	if r.err != nil {
 		return Count{Label: label, Value: value, Unit: unit}
 	}
-	p, err := r.p.Job(r.ctx, label, job, runID, output, reads, nil, value)
+	p, err := r.p.Job(r.ctx, label, job, runID, output, reads, map[string]string{"family": r.in.Facts.Family.ID}, value)
 	r.err = err
 	return Count{Label: label, Value: value, Unit: unit, Pin: p.ID}
 }

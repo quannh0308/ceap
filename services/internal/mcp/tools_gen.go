@@ -166,6 +166,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "get_pipeline",
+		Operation:   "GetPipeline",
+		Description: "Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetPipeline(ctx, gen.GetPipelineRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetPipelineResponse)
+		},
+	},
+	{
 		Name:        "get_readout",
 		Operation:   "GetProgramReadout",
 		Description: "Read the holdout readout of a program over a window of run days",

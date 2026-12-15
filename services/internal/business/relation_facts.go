@@ -261,8 +261,15 @@ func rateFinding(t Table, score, cat, value string, n int64, top, all float64) s
 	if !isFlagColumn(t, score) {
 		return fmt.Sprintf("Average %s is %.4f for %s %q (%s rows) against %.4f over all %s rows.", words(score), top, words(cat), value, count(n), all, t.Dataset)
 	}
-	return fmt.Sprintf("%s of the %s rows with %s %q are %s, against %s over all %s rows.",
-		percent(top), count(n), words(cat), value, flagWord(score), percent(all), t.Dataset)
+	return fmt.Sprintf("%s is %.1f times as common for %s %q: %s of %s rows, against %s over all %s rows.",
+		sentenceStart(flagWord(score)), top/all, words(cat), value, percent(top), count(n), percent(all), count(t.Rows))
+}
+
+func sentenceStart(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 func isFlagColumn(t Table, name string) bool {

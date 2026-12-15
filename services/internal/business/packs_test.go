@@ -119,17 +119,29 @@ func TestTheModelMayGiveTheEntityKindOnlyWithADomainPack(t *testing.T) {
 
 func TestFlagRateFactsReadAsPlainSharesWithPackNouns(t *testing.T) {
 	zero, one := "0", "1"
-	tb := Table{Dataset: "paysim", Columns: []dataset.ColumnProfile{
+	tb := Table{Dataset: "paysim", Rows: 5000, Columns: []dataset.ColumnProfile{
 		{Name: "is_fraud", Type: "bigint", DistinctCount: 2, Min: &zero, Max: &one},
 		{Name: "type", Type: "string", DistinctCount: 5}, {Name: "step", Type: "bigint"}, {Name: "amount", Type: "double"},
 	}}
 	rows := [][]string{{"CASH_OUT", "1060", "0.0283", "0.0114"}, {"PAYMENT", "900", "0.001", "0.0114"}}
 	facts := rateFacts(tb, "is_fraud", "type", "SQL", rows)
-	if len(facts) != 1 || facts[0].Finding != `2.8% of the 1,060 rows with type "CASH_OUT" are fraud, against 1.1% over all paysim rows.` {
+	if len(facts) != 1 || facts[0].Finding != `Fraud is 2.5 times as common for type "CASH_OUT": 2.8% of 1,060 rows, against 1.1% over all 5,000 rows.` {
 		t.Fatalf("facts = %+v", facts)
 	}
 	ApplyWords(Group{Tables: []Table{tb}, Packs: bankPacks(t)}, facts)
-	if facts[0].Finding != "2.8% of the 1,060 cash withdrawals are fraud, against 1.1% over all transactions." {
+	if facts[0].Finding != "Fraud is 2.5 times as common for cash withdrawals: 2.8% of 1,060 rows, against 1.1% over all 5,000 rows." {
 		t.Fatal(facts[0].Finding)
+	}
+}
+
+func TestZeroBalancesAreNoFactAndAnEvenSpreadOfZeroIsHidden(t *testing.T) {
+	bal := dataset.ColumnProfile{Name: "newbalance_orig", Type: "double", DistinctCount: 2932, NonNullCount: 5000, TopValues: []dataset.TopValue{{Value: "0.0", Count: 2080}, {Value: "10.5", Count: 3}}}
+	if _, ok := mineConcentration(Table{Dataset: "paysim"}, bal); ok {
+		t.Fatal("a balance that is mostly 0 is not a fact")
+	}
+	city := dataset.ColumnProfile{Name: "city", Type: "string", DistinctCount: 2500, NonNullCount: 100000, TopValues: []dataset.TopValue{{Value: "Hanoi", Count: 30000}}}
+	f, ok := mineConcentration(Table{Dataset: "clients"}, city)
+	if !ok || strings.Contains(f.Finding, "even spread") || f.Finding != `30.0% of clients rows have city "Hanoi" (30,000 of 100,000 rows).` {
+		t.Fatalf("%v %q", ok, f.Finding)
 	}
 }

@@ -434,6 +434,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/pipeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts */
+        get: operations["getPipeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pins/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PinId"];
+            };
+            cookie?: never;
+        };
+        /** Read where one number comes from */
+        get: operations["getPin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pins/{id}/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PinId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a sql pin again, read-only, on the snapshots it stored */
+        post: operations["rerunPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lineage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Follow a model from its source table versions to the actions that use it */
+        get: operations["getLineage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find datasets, models and programs by name */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/about/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List each step of both loops with how much of it CEAP has built */
+        get: operations["listCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/home": {
         parameters: {
             query?: never;
@@ -2801,6 +2909,8 @@ export interface components {
             unit?: string;
             /** @example 162 with no review */
             note?: string;
+            /** @description The id of the pin behind the value */
+            pin?: string;
         };
         ContentRow: {
             /** @example Order lines (product, price) */
@@ -2847,6 +2957,8 @@ export interface components {
             why: string;
             /** @description The version-pinned SQL or the profile fact behind the count */
             evidence?: string;
+            /** @description The id of the pin behind the count */
+            evidencePin?: string;
             /** Format: int64 */
             count: number;
             /** @example people */
@@ -3376,6 +3488,114 @@ export interface components {
             /** @description Whether higher values raise or lower the predicted chance */
             direction?: string;
         };
+        Pipeline: {
+            id: string;
+            name: string;
+            /** @example 99,441 orders, Sep 2016 to Oct 2018 */
+            span: string;
+            coldStart: components["schemas"]["StepCard"][];
+            production: components["schemas"]["StepCard"][];
+            lineage?: components["schemas"]["Lineage"];
+        };
+        StepCard: {
+            loop: number;
+            number: number;
+            /** @example Ingest and parse */
+            name: string;
+            does: string;
+            state: string;
+            /** @example 5 tables READY, 443,707 rows. */
+            text: string;
+            /** @description What the person can do next */
+            next?: string;
+            /** @description The family page that holds the detail */
+            link?: string;
+            counts: components["schemas"]["PinnedCount"][];
+        };
+        PinnedCount: {
+            label: string;
+            /** Format: double */
+            value: number;
+            unit: string;
+            /** @description The id of the pin behind the number */
+            pin: string;
+        };
+        Pin: {
+            id: string;
+            kind: string;
+            label?: string;
+            /** Format: double */
+            value?: number;
+            reads?: components["schemas"]["PinRead"][];
+            /** Format: date-time */
+            ranAt?: string;
+            sql?: string;
+            queryId?: string;
+            result?: string[][];
+            spilled?: components["schemas"]["PinSpill"];
+            job?: string;
+            runId?: string;
+            output?: string;
+            params?: {
+                [key: string]: string;
+            };
+            formula?: string;
+            inputs?: string[];
+            /** @description Pages that hold the source, such as the model's recipe */
+            links?: components["schemas"]["PinLink"][];
+        };
+        PinSpill: {
+            key: string;
+            size: number;
+            rows: number;
+        };
+        PinRead: {
+            dataset: string;
+            version: number;
+            snapshot?: string;
+        };
+        PinLink: {
+            label: string;
+            to: string;
+        };
+        PinRerun: {
+            id: string;
+            same: boolean;
+            result: string[][];
+        };
+        Lineage: {
+            model: string;
+            nodes: components["schemas"]["LineageNode"][];
+        };
+        LineageNode: {
+            kind: string;
+            id: string;
+            label: string;
+            note?: string;
+            link: string;
+        };
+        SearchHits: {
+            items: components["schemas"]["SearchHit"][];
+        };
+        SearchHit: {
+            kind: string;
+            id: string;
+            label: string;
+            note?: string;
+            to: string;
+        };
+        Capabilities: {
+            items: components["schemas"]["Capability"][];
+        };
+        Capability: {
+            loop: number;
+            number: number;
+            name: string;
+            does: string;
+            capability: string;
+            planned?: string;
+            milestone?: string;
+        };
         Error: {
             code: string;
             message: string;
@@ -3476,6 +3696,7 @@ export interface components {
     };
     parameters: {
         NeedId: string;
+        PinId: string;
         DatasetId: string;
     };
     requestBodies: never;
@@ -4234,6 +4455,154 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    getPipeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The two loops and the lineage of the first champion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pipeline"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    getPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PinId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pin"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rerunPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["PinId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the result is the same */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinRerun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    getLineage: {
+        parameters: {
+            query: {
+                /** @description The model ref, name@family */
+                model: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lineage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lineage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 20 hits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchHits"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The step table */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capabilities"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getDataHome: {

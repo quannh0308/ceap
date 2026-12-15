@@ -195,14 +195,15 @@ func Resolve(all map[string]Pack, ids []string) ([]Pack, error) {
 	return out, nil
 }
 
-// Noun names one row of a table with these columns, from the first table role whose needed roles all match.
+// Noun names one row of a table with these columns: the table role that needs the most roles and finds all of them.
 func (p *Pack) Noun(columns []string) string {
+	best, most := "", 0
 	for _, t := range p.Tables {
-		if len(t.Needs) > 0 && !slices.ContainsFunc(t.Needs, func(need string) bool { return !p.matchesAny(need, columns) }) {
-			return t.Noun
+		if len(t.Needs) > most && !slices.ContainsFunc(t.Needs, func(need string) bool { return !p.matchesAny(need, columns) }) {
+			best, most = t.Noun, len(t.Needs)
 		}
 	}
-	return ""
+	return best
 }
 
 func (p *Pack) matchesAny(role string, columns []string) bool {
