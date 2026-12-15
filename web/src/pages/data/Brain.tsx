@@ -76,7 +76,7 @@ function ModelCard({ model, titles }: { model: LearnedModel; titles: Record<stri
       <Card title={title} label={model.outcome}>
         <p>{describeModel(model)}</p>
         {describeRuleUse(model) && <p className="rule-use">{describeRuleUse(model)}</p>}
-        {(model.drivers ?? []).length > 0 && <><span className="who">What moves it</span><DriverBars drivers={model.drivers ?? []} label={`What moves: ${model.outcome}`} /></>}
+        {model.decider !== 'rule' && (model.drivers ?? []).length > 0 && <><span className="who">What moves it</span><DriverBars drivers={model.drivers ?? []} label={`What moves: ${model.outcome}`} /></>}
         {ranks.length > 0 && <p className="muted">Ranks: {ranks.join(', ')}</p>}
         <Measures model={model} />
       </Card>

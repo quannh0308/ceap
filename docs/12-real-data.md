@@ -293,3 +293,52 @@ The first status and rollup runs failed with HTTP 403. The tables had no
 partition, so Spark tasks that wrote no rows tried to delete files, and
 S3 Tables refuses that. Both tables are now partitioned by
 `bucket(1, key)`.
+
+## The brain on the real tables
+
+On 2026-12-15 a learn run on dev (`POST
+/datasets/olist_orders_full/brain/learn`, Glue, 199 seconds) trained one
+model per outcome and judged each against a plain rule on the newest 20%
+of rows. A model decides only when the lower 95% bound of its AUC gap is
+above 0 and its top 10% finds at least 10% more outcomes than the rule's
+top 10%. Otherwise the rule decides, and each band of the rule gets the
+outcome rate measured on the training rows.
+
+| Outcome | Rows | Model AUC | Rule AUC | Top 10% lift | Decides |
+|---|---|---|---|---|---|
+| Bad review (1 or 2 stars), `low-score-risk` | 98,673 | 0.729 | 0.665 | +2.9% | the rule: days from purchase to delivery, orders not delivered at review time first |
+| Written review, `review-writer` | 98,673 | 0.577 | 0.510 | +19% | the model |
+| Repeat order in 180 days, `repurchase` | 71,257 | 0.581 | 0.550 | -25% | the rule: most recent buyers first, then most frequent |
+
+The bad-review model ranks better overall, but its top 10% finds only
+2.9% more bad reviews than the rule's, under the 10% bar. So the rule
+decides, with these rates on the 78,938 training orders:
+
+| Rule band | Orders | Bad-review rate |
+|---|---|---|
+| delivered in 1 to 4 days | 6,962 | 7.2% |
+| delivered in 4 to 6 days | 6,962 | 7.6% |
+| delivered in 6 to 8 days | 6,962 | 8.0% |
+| delivered in 8 to 9 days | 6,963 | 7.9% |
+| delivered in 9 to 10 days | 6,962 | 9.1% |
+| delivered in 10 to 12 days | 6,962 | 9.0% |
+| delivered in 12 to 14 days | 6,963 | 9.4% |
+| delivered in 14 to 17 days | 6,962 | 9.9% |
+| delivered in 17 to 21 days | 6,962 | 11.7% |
+| delivered in 21 to 70 days | 6,963 | 15.8% |
+| not delivered when reviewed | 9,315 | 59.8% |
+
+Every judged version stores the rule version it was judged against. The
+older bad-review champion (version 2, judged against the earlier rule)
+was retired on this learn, so the registry names no champion for it.
+
+**What the brain decides.** `watch-late-orders` reaches all 52 open
+orders of the last 60 days, each at a 59.8% chance from the rule: about
+31 bad reviews caught. Product risk covers the 6 products in those open
+orders; the top 3 products by units have no open order. The status
+column `risk` marks 15,916 of 99,441 orders at or above the top cut
+(15.8%); the cut lands on a band edge, so more than 10% tie at it. The
+review campaign values people, not orders: the chance a person writes
+at least one review over their eligible orders is 44.1% on average over
+635 people, so its 135 people give about 58 people who write a review.
+The campaign stays blocked until a contact column exists.
