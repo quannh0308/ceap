@@ -80,6 +80,7 @@ days, tests included.
 | 36 | A brain for the data home (done; Olist numbers on dev in `docs/12-real-data.md`) | see what CEAP learned from your own history: which orders are about to get a bad review, who writes reviews, who comes back; every action ranked by expected value (the outcomes it should bring), with each model judged against the rule baseline it replaces | 3-4 | 23, 33, 35 |
 | 37 | Brief and proposals (specified) | give CEAP data alone, or data plus a short brief with what the data means, your goals and your limits; CEAP checks every claim against the data, learns each goal, and hands you one proposal per goal to accept, edit or reject | 3-4 | 27, 35, 36 |
 | 38 | Training recipe and trust (built 2026-12-15; Olist numbers on dev in `docs/13-how-ceap-learns.md`) | see how each model was made (its recipe), whether its labels support a fair test, and how sure its result is: calibrated chances and 95% intervals | | 36 |
+| 39 | Your company's data map (specified) | bring log files in as event types, turn on a bank or telco pack so CEAP names roles, tables and outcomes in your words, link the same customer across systems with a confidence and your confirm, hash personal data before any mining or language model call, and see one page with your systems, shared entities, completeness, personal data and what each table can answer | 11-15 | 16, 20, 31, 33, 36, 37 |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.
 
