@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as hs
 from pyspark.sql import SparkSession
-from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier  # type: ignore[import-untyped]
 
 from ceap_jobs.brain.examples import FEATURES, build_base, build_examples, check_plan, example_table
 from ceap_jobs.brain.job import learn_outcome, run
@@ -215,6 +215,12 @@ def test_judge_rejects_a_model_no_better_than_the_rule() -> None:
     better = [y * 2 + rng.random() for y in labels]
     noisy = [rng.random() for _ in labels]
     assert judge_challenger(better, noisy, labels, draws=50).state == "champion"
+
+
+def test_judge_scores_a_tied_rule_at_half() -> None:
+    labels = [1, 0] * 100
+    j = judge_challenger([float(y) for y in labels], [0.0] * 200, labels, draws=20)
+    assert j.rule_auc == pytest.approx(0.5) and j.auc == pytest.approx(1.0)
 
 
 def test_judge_rejects_a_small_lift() -> None:

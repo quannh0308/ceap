@@ -5,8 +5,6 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from ceap_jobs.train.job import score_auc
-
 CHAMPION = "champion"
 REJECTED = "rejected"
 DRAWS = 1000
@@ -86,7 +84,9 @@ def measure_calibration(chances: Sequence[float], labels: Sequence[int], bins: i
 def judge_challenger(
     model: Sequence[float], rule: Sequence[float], labels: Sequence[int], draws: int = DRAWS
 ) -> Judgement:
-    auc, rule_auc = score_auc(model, labels), score_auc(rule, labels)
+    y = np.asarray(labels, int)
+    auc = score_auc_fast(np.asarray(model, float), y)
+    rule_auc = score_auc_fast(np.asarray(rule, float), y)
     low = bootstrap_gap_low(model, rule, labels, draws)
     lift = lift_at_top(model, rule, labels)
     calibration = measure_calibration(model, labels)

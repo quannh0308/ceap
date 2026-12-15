@@ -30,7 +30,7 @@ func olistFamily() home.Family {
 		{Dataset: "olist_orders_full", Version: 1, Columns: []dataset.ColumnProfile{col("order_id", "string"), col("customer_id", "string"),
 			col("order_purchase_timestamp", "timestamp"), col("order_delivered_customer_date", "timestamp"), col("order_estimated_delivery_date", "timestamp")}},
 		{Dataset: "olist_order_reviews", Version: 2, Columns: []dataset.ColumnProfile{col("order_id", "string"), num("review_score"),
-			col("review_comment_message", "string"), col("review_creation_date", "timestamp")}},
+			col("review_comment_title", "string"), col("review_comment_message", "string"), col("review_creation_date", "timestamp")}},
 		{Dataset: "olist_customers", Version: 1, Columns: []dataset.ColumnProfile{col("customer_id", "string"), col("customer_unique_id", "string"), col("customer_state", "string")}},
 		{Dataset: "olist_order_items", Version: 1, Columns: []dataset.ColumnProfile{col("order_id", "string"), col("product_id", "string"), num("price"), num("freight_value")}},
 		{Dataset: "olist_products", Version: 1, Columns: []dataset.ColumnProfile{col("product_id", "string"), col("product_category_name", "string"), num("product_description_size")}},
@@ -61,6 +61,26 @@ func TestPlanOutcomesOnOlist(t *testing.T) {
 	}
 }
 
+func TestPickTextPrefersTheBodyOverTheTitle(t *testing.T) {
+	tests := []struct {
+		cols []string
+		want string
+	}{
+		{[]string{"review_comment_title", "review_comment_message"}, "review_comment_message"},
+		{[]string{"comment_title", "comment"}, "comment"},
+		{[]string{"title"}, ""},
+	}
+	for _, tc := range tests {
+		var tbl business.Table
+		for _, c := range tc.cols {
+			tbl.Columns = append(tbl.Columns, col(c, "string"))
+		}
+		if got := pickText(tbl); got != tc.want {
+			t.Fatalf("%v: got %q, want %q", tc.cols, got, tc.want)
+		}
+	}
+}
+
 func TestPlanOutcomesNamesMissingRoles(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -71,7 +91,7 @@ func TestPlanOutcomesNamesMissingRoles(t *testing.T) {
 		{"no orders", func(f *home.Family) { f.Shop.Orders = "" }, map[string]string{LowScore: "an orders table with an order time", Repurchase: "an orders table with an order time"}, 0},
 		{"no reviews", func(f *home.Family) { f.Shop.Reviews = "" }, map[string]string{LowScore: "a reviews table with a review score", ReviewText: "a reviews table with a review text"}, 1},
 		{"no buyer", func(f *home.Family) { f.Shop.Buyer = "" }, map[string]string{Repurchase: "a buyer on each order"}, 2},
-		{"no review date", func(f *home.Family) { f.Members[1].Columns = f.Members[1].Columns[:3] }, map[string]string{LowScore: "a review date"}, 1},
+		{"no review date", func(f *home.Family) { f.Members[1].Columns = f.Members[1].Columns[:4] }, map[string]string{LowScore: "a review date"}, 1},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -21,7 +21,9 @@ const (
 var (
 	estimateName = regexp.MustCompile(`estimat|promis|due`)
 	freightName  = regexp.MustCompile(`freight|shipping|delivery(cost|fee)`)
-	textName     = regexp.MustCompile(`message|comment|text|body`)
+	bodyName     = regexp.MustCompile(`message|text|body`)
+	commentName  = regexp.MustCompile(`comment`)
+	titleName    = regexp.MustCompile(`title|subject|headline`)
 	createdName  = regexp.MustCompile(`creat|written|posted|date`)
 	describeName = regexp.MustCompile(`descr`)
 )
@@ -84,7 +86,7 @@ func PlanOutcomes(f home.Family) Plan {
 	if t := pinned(f, s.Reviews); t != nil {
 		rt := f.Table(s.Reviews)
 		t.Key, t.Score = s.OrderKey, s.Score
-		t.Text = pickColumn(rt, func(c dataset.ColumnProfile) bool { return c.Type == "string" && textName.MatchString(plain(c.Name)) })
+		t.Text = pickText(rt)
 		t.Created = pickTime(rt, createdName, "")
 		p.Reviews = t
 	}
@@ -172,6 +174,17 @@ func pickTime(t business.Table, re *regexp.Regexp, not string) string {
 	return pickColumn(t, func(c dataset.ColumnProfile) bool {
 		return c.Name != not && business.IsTime(c) && re.MatchString(plain(c.Name))
 	})
+}
+
+func pickText(t business.Table) string {
+	for _, re := range []*regexp.Regexp{bodyName, commentName} {
+		if name := pickColumn(t, func(c dataset.ColumnProfile) bool {
+			return c.Type == "string" && re.MatchString(plain(c.Name)) && !titleName.MatchString(plain(c.Name))
+		}); name != "" {
+			return name
+		}
+	}
+	return ""
 }
 
 func pickColumn(t business.Table, keep func(c dataset.ColumnProfile) bool) string {
