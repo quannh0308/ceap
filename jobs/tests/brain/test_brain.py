@@ -345,7 +345,17 @@ def test_bands_measure_the_rule_rate() -> None:
     assert predict([0.0, 1500.0]) == [bands[0]["rate"], 1.0]
     assert label_band("review-writer", 0, 0) == "0 earlier written reviews"
     assert label_band("repurchase", 0, 0) == "first order"
-    assert "days before" in label_band("repurchase", 1e6 - 30000, 1e6 - 1000)
+    assert (
+        label_band("repurchase", 1e6 - 30000, 1e6 - 1000)
+        == "ordered before, last 1 to 30 days earlier"
+    )
+    odd = build_bands("low-score-risk", [2.0, 995.0, 1003.0], [0, 1, 1])
+    assert [b["label"] for b in odd] == ["delivered in 2 to 2 days", "not delivered when reviewed"]
+    writer = build_bands("review-writer", [0.0, 0.0, 2.0, 3.0], [0, 1, 1, 1])
+    assert [(b["label"], b["rate"]) for b in writer] == [
+        ("0 earlier written reviews", 0.5),
+        ("2 to 3 earlier written reviews", 1.0),
+    ]
 
 
 @given(hs.lists(hs.floats(0, 1), min_size=1, max_size=8))

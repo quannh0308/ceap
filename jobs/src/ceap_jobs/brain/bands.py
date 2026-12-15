@@ -4,16 +4,17 @@ from typing import Any
 
 MAX_BANDS = 10
 UNDELIVERED = 1000.0
+NOT_DELIVERED = UNDELIVERED - 100
 REPURCHASE_BASE = 1e6
 Band = dict[str, Any]
 
 
-def find_lows(rules: Sequence[float], count: int, splits: Sequence[float]) -> list[float]:
-    ordered = sorted(rules)
-    n = len(ordered)
-    lows = {ordered[(i * n) // count] for i in range(count)} if n else set()
-    lows |= {s for s in splits if ordered and ordered[0] < s <= ordered[-1]}
-    return sorted(lows)
+def find_lows(rules: Sequence[float], count: int, cap: float) -> list[float]:
+    below = sorted(v for v in rules if v < cap)
+    above = [v for v in rules if v >= cap]
+    n = len(below)
+    lows = {below[(i * n) // count] for i in range(count)} if n else set()
+    return sorted(lows | ({min(above)} if above else set()))
 
 
 def locate_band(lows: Sequence[float], value: float) -> int:
@@ -22,7 +23,7 @@ def locate_band(lows: Sequence[float], value: float) -> int:
 
 def label_band(outcome: str, low: float, high: float) -> str:
     if outcome == "low-score-risk":
-        if low >= UNDELIVERED:
+        if low >= NOT_DELIVERED:
             return "not delivered when reviewed"
         return f"delivered in {low:.0f} to {high:.0f} days"
     if outcome == "review-writer":
@@ -32,15 +33,15 @@ def label_band(outcome: str, low: float, high: float) -> str:
     if high <= 0:
         return "first order"
     recent = max(0.0, (REPURCHASE_BASE - high) / 1000)
-    oldest = max(recent, (REPURCHASE_BASE - max(low, 1.0)) / 1000)
-    return f"last order {recent:.0f} to {oldest:.0f} days before"
+    oldest = max(recent, (REPURCHASE_BASE - low) / 1000)
+    return f"ordered before, last {recent:.0f} to {oldest:.0f} days earlier"
 
 
 def build_bands(
     outcome: str, rules: Sequence[float], labels: Sequence[int], count: int = MAX_BANDS
 ) -> list[Band]:
-    splits = [UNDELIVERED] if outcome == "low-score-risk" else [1.0]
-    lows = find_lows(rules, count, splits)
+    cap = NOT_DELIVERED if outcome == "low-score-risk" else 1.0
+    lows = find_lows(rules, count, cap)
     seen = [0] * len(lows)
     hits = [0] * len(lows)
     tops = list(lows)
