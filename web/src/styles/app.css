@@ -1849,6 +1849,11 @@ details > summary {
   font-weight: 400;
 }
 
+.product-detail {
+  display: block;
+  font: var(--md-sys-typescale-body-small);
+}
+
 .product-table tr.selected > * {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
@@ -2095,7 +2100,7 @@ details > summary {
 @media (max-width: 599px) {
   .product-table tr {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: var(--space-2) var(--space-2);
     align-items: center;
   }
@@ -2132,17 +2137,22 @@ details > summary {
     font: var(--md-sys-typescale-body-small);
   }
 
-  .product-table td[data-label='Flags'],
+  .product-table td[data-label='Gaps'],
   .product-table td[data-label='Next action'] {
     grid-column: 1 / -1;
+    text-align: left;
   }
 
-  .product-table td[data-label='Flags'] .chip-row {
+  .product-table td[data-label='Gaps'] .chip-row {
     justify-content: flex-start;
   }
 
-  .product-table td[data-label='Flags']::before {
+  .product-table td[data-label='Gaps']::before {
     content: none;
+  }
+
+  .product-table td.empty-cell {
+    display: none;
   }
 
   .product-table td.num[data-label='Revenue'] {

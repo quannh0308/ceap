@@ -23,6 +23,14 @@ export function shortProduct(id: string): string {
   return id.length > 12 ? `\u2026${id.slice(-6)}` : id;
 }
 
+export function describeProduct(row: ProductRow): string {
+  const parts: string[] = [];
+  if (row.revenue !== undefined && row.units > 0) parts.push(`${dollars(row.revenue / row.units)} each`);
+  if (row.photos !== undefined) parts.push(`${count(row.photos)} ${row.photos === 1 ? 'photo' : 'photos'}`);
+  parts.push(shortProduct(row.product));
+  return parts.join(' \u00b7 ');
+}
+
 export function pickCampaign(rows: ProductRow[]): string {
   const ids = rows.map((r) => r.next?.actionId).filter((a): a is string => a?.startsWith('campaign-') ?? false);
   const tally = new Map<string, number>();
@@ -66,15 +74,15 @@ function ProductLine({ row, selected, onToggle, risk }: { row: ProductRow; selec
   return (
     <tr className={selected ? 'selected' : undefined}>
       <td><input type="checkbox" aria-label={`Select ${labelCategory(row.category)} ${shortProduct(row.product)}`.trim()} checked={selected} onChange={onToggle} /></td>
-      <th scope="row" data-label="Product"><span className="product-category">{labelCategory(row.category) || 'No category'}</span><code className="column-code" title={row.product}>{shortProduct(row.product)}</code></th>
+      <th scope="row" data-label="Product"><span className="product-category">{labelCategory(row.category) || 'No category'}</span><span className="product-detail muted" title={row.product}>{describeProduct(row)}</span></th>
       <td data-label="Sold" className="num">{count(row.units)}</td>
       <td data-label="Revenue" className="num">{row.revenue === undefined ? '\u2013' : dollars(row.revenue)}</td>
       <td data-label="Reviews" className="num">{count(row.reviews)}</td>
       <td data-label="Score" className="num">{row.score === undefined ? '\u2013' : row.score.toFixed(1)}</td>
       <td data-label="Details filled" className="num">{percent(row.completeness)}</td>
       {risk && <RiskCell risk={row.risk} hint={risk} />}
-      <td data-label="Gaps"><span className="chip-row">{row.flags.map((f) => <Chip key={f} tone={FLAGS[f]?.tone ?? 'warning'}>{FLAGS[f]?.label ?? f}</Chip>)}</span></td>
-      <td data-label="Next action">{row.next?.label ?? ''}</td>
+      <td data-label="Gaps" className={row.flags.length === 0 ? 'empty-cell' : undefined}><span className="chip-row">{row.flags.map((f) => <Chip key={f} tone={FLAGS[f]?.tone ?? 'warning'}>{FLAGS[f]?.label ?? f}</Chip>)}</span></td>
+      <td data-label="Next action" className={row.next ? undefined : 'empty-cell'}>{row.next?.label ?? ''}</td>
     </tr>
   );
 }
