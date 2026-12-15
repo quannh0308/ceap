@@ -75,7 +75,9 @@ def learn_outcome(
     chances = list(predict(matrix))
     labels = [int(r["label"]) for r in test]
     j = judge_challenger(chances, [float(r["rule"] or 0.0) for r in test], labels, draws)
-    drivers = rank_drivers(gains, FEATURES, LABELS, matrix, labels)
+    drivers = rank_drivers(
+        gains, FEATURES, LABELS, to_matrix(rows), [int(r["label"]) for r in rows]
+    )
     numbers = {"auc": j.auc, "ruleAuc": j.rule_auc, "gapLow": j.gap_low, "liftAtTop": j.lift_at_top}
     numbers = {k: round(v, 4) for k, v in (numbers | {"calibration": j.calibration}).items()}
     return out | numbers | {"state": j.state, "reason": j.reason, "drivers": drivers}, predict
