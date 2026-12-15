@@ -25,6 +25,7 @@ export function personalCatalogId(config: StageConfig): string {
 export interface PersonalStoreProps {
   config: StageConfig;
   removalPolicy: RemovalPolicy;
+  dataKey: kms.IKey;
 }
 
 export class PersonalStore extends Construct {
@@ -37,22 +38,13 @@ export class PersonalStore extends Construct {
     const { config } = props;
     this.key = new kms.Key(this, 'DataKey', {
       alias: `ceap-${config.stage}-personal`,
-      description: `ceap-${config.stage} personal data key`,
+      description: `ceap-${config.stage} personal hash key`,
       enableKeyRotation: true,
       removalPolicy: props.removalPolicy,
     });
-    this.key.addToResourcePolicy(
-      new iam.PolicyStatement({
-        sid: 'AllowS3TablesMaintenance',
-        principals: [new iam.ServicePrincipal('maintenance.s3tables.amazonaws.com')],
-        actions: ['kms:GenerateDataKey', 'kms:Decrypt'],
-        resources: ['*'],
-        conditions: { StringLike: { 'kms:EncryptionContext:aws:s3:arn': `arn:aws:s3tables:${config.region}:${config.account}:bucket/${personalBucketName(config)}/*` } },
-      }),
-    );
     const bucket = new s3tables.CfnTableBucket(this, 'Bucket', {
       tableBucketName: personalBucketName(config),
-      encryptionConfiguration: { sseAlgorithm: 'aws:kms', kmsKeyArn: this.key.keyArn },
+      encryptionConfiguration: { sseAlgorithm: 'aws:kms', kmsKeyArn: props.dataKey.keyArn },
     });
     bucket.applyRemovalPolicy(props.removalPolicy);
     new s3tables.CfnNamespace(this, 'Namespace', { namespace: PERSONAL_NAMESPACE, tableBucketArn: bucket.attrTableBucketArn });
@@ -100,11 +92,6 @@ export function buildPersonalReadStatements(config: StageConfig): iam.PolicyStat
     new iam.PolicyStatement({
       actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable'],
       resources: [arn(`catalog/${catalog}`), arn(`database/${catalog}/*`), arn(`table/${catalog}/*`)],
-    }),
-    new iam.PolicyStatement({
-      actions: ['kms:Decrypt'],
-      resources: ['*'],
-      conditions: { 'ForAnyValue:StringEquals': { 'kms:ResourceAliases': `alias/${personalBucketName(config)}` } },
     }),
   ];
 }

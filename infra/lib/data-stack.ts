@@ -45,7 +45,7 @@ export class DataStack extends Stack {
       tableBucketArn: tableBucket.attrTableBucketArn,
     });
     const workgroup = this.createWorkgroup(config, key, artifacts);
-    const personal = new PersonalStore(this, 'Personal', { config, removalPolicy: pickRemovalPolicy(config) });
+    const personal = new PersonalStore(this, 'Personal', { config, removalPolicy: pickRemovalPolicy(config), dataKey: key });
     this.tableBucketArn = tableBucket.attrTableBucketArn;
     this.workgroup = workgroup.name;
     this.tableCatalog = `${TABLE_CATALOG}/${tableBucketName}`;

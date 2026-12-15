@@ -106,7 +106,7 @@ func refuse(o *Outcome, t TableFacts) string {
 	}
 	acct, _ := t.column("account")
 	if float64(acct.Distinct) >= OneEventShare*float64(t.Rows) {
-		return fmt.Sprintf("each account has 1 transaction (%d accounts in %d rows), so no account has a later transaction to predict", acct.Distinct, t.Rows)
+		return fmt.Sprintf("each account has 1 transaction (%d accounts in %d rows), so no account has a later transaction to predict", min(acct.Distinct, t.Rows), t.Rows)
 	}
 	return ""
 }

@@ -45,7 +45,7 @@ test('only the ingest role can reach the personal bucket, its catalog and the ke
   expect(findRolesNaming(secret)).toEqual(['ceap-test-glue-ingest-eu-west-1']);
   const bucket = Object.keys(data.findResources('AWS::S3Tables::TableBucket', { Properties: { TableBucketName: 'ceap-test-personal' } }))[0];
   expect(findRolesNaming(bucket)).toEqual(['ceap-test-glue-ingest-eu-west-1']);
-  const key = Object.keys(data.findResources('AWS::KMS::Key', { Properties: { Description: 'ceap-test personal data key' } }))[0];
+  const key = Object.keys(data.findResources('AWS::KMS::Key', { Properties: { Description: 'ceap-test personal hash key' } }))[0];
   expect(findRolesNaming(key)).toEqual(['ceap-test-glue-ingest-eu-west-1']);
 });
 
@@ -70,7 +70,6 @@ test('the executor reads the personal bucket to send and never writes it or read
   expect(policies).toHaveLength(1);
   const text = JSON.stringify(policies[0].Properties.PolicyDocument);
   expect(text).toContain('s3tables:GetTableData');
-  expect(text).toContain('alias/ceap-test-personal');
   for (const write of ['s3tables:*', 'glue:CreateTable', 'glue:UpdateTable', 'personal-key']) expect(text).not.toContain(write);
   control.hasResourceProperties('AWS::Lambda::Function', {
     FunctionName: 'ceap-test-executor',

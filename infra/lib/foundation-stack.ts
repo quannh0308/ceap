@@ -66,7 +66,10 @@ export class FoundationStack extends Stack {
         resources: ['*'],
         conditions: {
           StringLike: {
-            'kms:EncryptionContext:aws:s3:arn': `arn:aws:s3tables:${config.region}:${config.account}:bucket/ceap-${config.stage}-tables/*`,
+            'kms:EncryptionContext:aws:s3:arn': [
+              `arn:aws:s3tables:${config.region}:${config.account}:bucket/ceap-${config.stage}-tables/*`,
+              `arn:aws:s3tables:${config.region}:${config.account}:bucket/ceap-${config.stage}-personal/*`,
+            ],
           },
         },
       }),

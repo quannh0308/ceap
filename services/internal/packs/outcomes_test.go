@@ -80,3 +80,11 @@ func TestOutcomesNameTheMissingColumnOnAMatchingTable(t *testing.T) {
 		t.Errorf("no packs gave %+v", got)
 	}
 }
+
+func TestDormantCountsNoMoreAccountsThanRows(t *testing.T) {
+	facts := paysimFacts()
+	facts[0].Columns[4].Distinct = 5028
+	if a := byName(Outcomes(bankPacks(t), facts))["dormant-account"]; a.Reason != "each account has 1 transaction (5000 accounts in 5000 rows), so no account has a later transaction to predict" {
+		t.Errorf("dormant = %+v", a)
+	}
+}
