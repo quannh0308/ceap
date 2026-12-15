@@ -2995,6 +2995,7 @@ details > summary {
   .step-grid > .step-card:last-child::after {
     content: '' !important;
   }
+
 .personal-kind {
   display: block;
   max-width: 28ch;
