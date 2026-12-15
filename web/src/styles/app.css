@@ -2790,6 +2790,18 @@ details > summary {
   content: '';
 }
 
+.step-grid-five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.step-grid-five > .step-card:nth-child(4n)::after {
+  content: '→';
+}
+
+.step-grid-five > .step-card:last-child::after {
+  content: '';
+}
+
 .step-head {
   display: flex;
   align-items: center;
@@ -2938,7 +2950,8 @@ details > summary {
 }
 
 @media (max-width: 1099px) {
-  .step-grid {
+  .step-grid,
+  .step-grid-five {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -2979,7 +2992,8 @@ details > summary {
 }
 
 @media (max-width: 599px) {
-  .step-grid {
+  .step-grid,
+  .step-grid-five {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
   }

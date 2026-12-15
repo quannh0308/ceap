@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,9 +15,14 @@ import (
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
-type memPins struct{ items map[string][]byte }
+type memPins struct {
+	mu    sync.Mutex
+	items map[string][]byte
+}
 
 func (m *memPins) PutPin(_ context.Context, id string, body []byte, _ time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if _, ok := m.items[id]; ok {
 		return pin.ErrExists
 	}
@@ -25,6 +31,8 @@ func (m *memPins) PutPin(_ context.Context, id string, body []byte, _ time.Time)
 }
 
 func (m *memPins) GetPin(_ context.Context, id string) (body []byte, found bool, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	body, found = m.items[id]
 	return body, found, nil
 }
@@ -35,7 +43,11 @@ type pinQueries struct {
 	ran  *[]string
 }
 
+var ranMu sync.Mutex
+
 func (p pinQueries) RunQueryID(_ context.Context, sql string) (rows [][]string, queryID string, err error) {
+	ranMu.Lock()
+	defer ranMu.Unlock()
 	if p.ran != nil {
 		*p.ran = append(*p.ran, sql)
 	}

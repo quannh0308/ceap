@@ -85,7 +85,11 @@ func (r *reader) clean(s Step) Card {
 	worst := r.job(top.Label, "rollup", r.runID(), top.ID, r.reads(), float64(top.Count), top.Unit)
 	open := r.job("quality issues", "checks", r.runID(), "issues", r.reads(), float64(len(issues)), "count")
 	text := fmt.Sprintf("%s open. The largest: %s %s, %s.", plural(len(issues), "quality issue", "quality issues"), home.FormatCount(top.Count), top.Unit, strings.ToLower(top.Label))
-	return card(s, Attention, text, "Open Quality to see each issue and who can fix it.", worst, open, personal)
+	counts := []Count{worst, open}
+	if masked > 0 {
+		counts = append(counts, personal)
+	}
+	return card(s, Attention, text, "Open Quality to see each issue and who can fix it.", counts...)
 }
 
 func (r *reader) insights(s Step) Card {
@@ -94,6 +98,9 @@ func (r *reader) insights(s Step) Card {
 	mined := r.job("facts mined", "mine", r.runID(), "facts", r.reads(), float64(facts), "count")
 	if facts == 0 {
 		return card(s, NotRun, "No facts mined yet.", "CEAP mines facts after the checks; open Summary later.", mined)
+	}
+	if can == 0 {
+		return card(s, Done, plural(facts, "fact", "facts")+" mined from the data.", "", mined)
 	}
 	answers := r.job("questions your data can answer", "mine", r.runID(), "answers", r.reads(), float64(can), "count")
 	return card(s, Done, plural(facts, "fact", "facts")+" mined from the data.", "", mined, answers)
@@ -137,7 +144,7 @@ func (r *reader) policy(s Step) Card {
 	wait := r.derived("actions blocked", "count of ranked actions in state blocked", []Count{ranked}, float64(len(blocked)), "count")
 	switch {
 	case len(blocked) > 0:
-		text := fmt.Sprintf("%s ranked; %d running, %d blocked: %s.", plural(len(all), "action", "actions"), len(running), len(blocked), blocked[0].Blocked)
+		text := fmt.Sprintf("%s ranked; %d running, %d blocked: %s.", plural(len(all), "action", "actions"), len(running), len(blocked), strings.TrimSuffix(blocked[0].Blocked, "."))
 		return card(s, Attention, text, "Fix what blocks them, or start an action that can run.", ranked, wait, run)
 	case len(running) > 0:
 		text := fmt.Sprintf("%s ranked; %d running.", plural(len(all), "action", "actions"), len(running))
@@ -172,9 +179,9 @@ func (r *reader) routedOnly(s Step) Card {
 	for i := range answers {
 		a := &answers[i]
 		if a.State == packs.StateRefused {
-			refused = append(refused, a.Label)
+			refused = append(refused, strings.ReplaceAll(a.Name, "-", " "))
 		} else {
-			via = append(via, a.Label+" ("+packs.AppTitle(a.App)+")")
+			via = append(via, strings.ReplaceAll(a.Name, "-", " ")+" ("+packs.AppTitle(a.App)+")")
 		}
 	}
 	text := "CEAP's own models have nothing to learn here"

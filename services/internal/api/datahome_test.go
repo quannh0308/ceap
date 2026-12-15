@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -113,14 +114,21 @@ func (k *keyedPrograms) GetProgramVersion(ctx context.Context, id string, _ int)
 	return k.GetLatestProgram(ctx, id)
 }
 
-type memBlobs struct{ items map[string][]byte }
+type memBlobs struct {
+	mu    sync.Mutex
+	items map[string][]byte
+}
 
 func (m *memBlobs) PutBlob(_ context.Context, pk, sk string, body []byte, _ time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.items[pk+"/"+sk] = body
 	return nil
 }
 
 func (m *memBlobs) GetBlob(_ context.Context, pk, sk string) (body []byte, found bool, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	b, ok := m.items[pk+"/"+sk]
 	return b, ok, nil
 }

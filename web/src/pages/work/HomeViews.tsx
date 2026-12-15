@@ -44,7 +44,7 @@ export function useFamilyMains(): string[] {
 export function stepItems(p: Pipeline): AttentionItem[] {
   return [...p.coldStart, ...p.production].filter(needsPerson).map((c) => ({
     key: `step-${p.id}-${c.loop}-${c.number}`,
-    text: `${p.name}, loop ${c.loop} step ${c.number} ${c.name} (${STATE_WORDS[c.state].toLowerCase()}): ${c.text}${c.next ? ` ${c.next}` : ''}`,
+    text: `${p.name}, ${c.loop === 2 ? 'model health ' : ''}step ${c.number} ${c.name}${c.state === 'attention' ? '' : ` (${STATE_WORDS[c.state].toLowerCase()})`}: ${c.text}${c.next ? ` ${c.next}` : ''}`,
     to: `/data/${p.id}/pipeline`,
   }));
 }

@@ -88,7 +88,7 @@ test('home shows blocked and failing pipeline steps, so it never says nothing ne
   server.use(http.get(`${API}/programs`, () => HttpResponse.json({ items: [] })), ...buildDemoHandlers(API));
   renderApp('/');
   const needs = await screen.findByRole('heading', { name: /Needs you/ });
-  const [step] = await within(needs.closest('section') as HTMLElement).findAllByText(/loop 1 step 3 Clean and resolve \(needs attention\)/);
+  const [step] = await within(needs.closest('section') as HTMLElement).findAllByText(/, step 3 Clean and resolve: 1 quality issue open/);
   expect(step.closest('a')).toHaveAttribute('href', expect.stringMatching(/^\/data\/[a-z_]+\/pipeline$/));
   expect(screen.queryByText(/Nothing needs you/)).not.toBeInTheDocument();
 });

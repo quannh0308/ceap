@@ -128,10 +128,16 @@ function SourcePanel({ id, canGoBack, onBack, onClose }: { id: string; canGoBack
   const pin = usePin(id);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.querySelector<HTMLElement>('button')?.focus(), [id]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
     <div className="scrim source-scrim" onClick={onClose}>
-      <div ref={box} role="dialog" aria-modal="true" aria-labelledby="source-title" className="source-panel" onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby="source-title" className="source-panel" onClick={(e) => e.stopPropagation()}>
         <div className="source-top">
           <h2 id="source-title" className="dialog-title">Source of this number</h2>
           <Button variant="text" icon="close" onClick={onClose}>Close</Button>

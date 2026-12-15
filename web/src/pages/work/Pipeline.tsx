@@ -32,7 +32,7 @@ function StepCardView({ id, card }: { id: string; card: StepCard }) {
         <h3 className="step-name"><span className="visually-hidden">Step {card.number}: </span>{card.name}</h3>
       </div>
       <p className="step-does muted">{card.does}</p>
-      <p className="step-text">{card.text}</p>
+      {(card.state !== 'done' || card.counts.length === 0) && <p className="step-text">{card.text}</p>}
       {card.counts.length > 0 && (
         <ul className="step-counts">
           {card.counts.slice(0, 3).map((c) => <li key={c.pin || c.label}><PinnedValue value={c.value} unit={c.unit} pin={c.pin} label={c.label} /> {c.label}</li>)}
@@ -47,11 +47,11 @@ function StepCardView({ id, card }: { id: string; card: StepCard }) {
   );
 }
 
-function Loop({ id, title, note, cards }: { id: string; title: string; note?: string; cards: StepCard[] }) {
+function Loop({ id, title, note, cards, five }: { id: string; title: string; note?: string; cards: StepCard[]; five?: boolean }) {
   return (
     <section aria-label={title} className="loop">
       <h2 className="loop-title">{title}{note && <span className="muted loop-note"> · {note}</span>}</h2>
-      <ol className="step-grid">{cards.map((c) => <StepCardView key={`${c.loop}-${c.number}`} id={id} card={c} />)}</ol>
+      <ol className={five ? 'step-grid step-grid-five' : 'step-grid'}>{cards.map((c) => <StepCardView key={`${c.loop}-${c.number}`} id={id} card={c} />)}</ol>
     </section>
   );
 }
@@ -71,7 +71,7 @@ export function PipelinePage() {
       </div>
       <Loop id={id} title="Loop 1: cold start" note={p.span} cards={p.coldStart} />
       <p className="muted">Loop 1 runs again when you change the brief, add a table or press Learn again.</p>
-      <Loop id={id} title="Loop 2: model health" cards={p.production} />
+      <Loop id={id} title="Loop 2: model health" cards={p.production} five />
       <Fold title="What CEAP can do"><CapabilityTable /></Fold>
       {p.lineage && <Card title="Where the first champion comes from"><LineageStrip lineage={p.lineage} /></Card>}
     </div>
