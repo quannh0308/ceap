@@ -174,6 +174,28 @@ test('the rollup and status jobs write only their state items and the API may st
   });
 });
 
+test('the brain job trains with xgboost, writes only brain state, and the api starts it and relearns weekly', () => {
+  data.hasResourceProperties('AWS::Glue::Job', {
+    Name: 'ceap-test-brain',
+    Timeout: 40,
+    DefaultArguments: Match.objectLike({ '--state_table': 'ceap-test-state', '--additional-python-modules': 'xgboost==2.1.3' }),
+  });
+  expect(JSON.stringify(collectStatements(data, 'ceap-test-glue-eu-west-1'))).toContain('"BRAIN#*","MODEL#*@*"');
+  expect(JSON.stringify(control.findResources('AWS::IAM::Policy'))).toContain('job/ceap-test-brain');
+  control.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'ceap-test-api',
+    Environment: { Variables: Match.objectLike({ CEAP_BRAIN_JOB: 'ceap-test-brain' }) },
+  });
+  control.hasResourceProperties('AWS::Events::Rule', {
+    Name: 'ceap-test-brain-weekly',
+    ScheduleExpression: 'cron(0 3 ? * MON *)',
+    Targets: [Match.objectLike({ Input: '{"learnBrains":"weekly"}' })],
+  });
+  for (const route of ['GET /datasets/{id}/brain', 'POST /datasets/{id}/brain/learn']) {
+    control.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: route });
+  }
+});
+
 test('a failed schema proposal and a failed check still end in Ready', () => {
   expect(definition.States.RecordSchemaFailure.Next).toBe('RunChecks');
   expect(definition.States.RunChecks.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'ChecksFailed' })]);
@@ -197,7 +219,7 @@ test('the checks job writes only finding items and the API may start only the ch
     expect.objectContaining({
       Action: ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
       Resource: 'arn:aws:dynamodb:eu-west-1:123456789012:table/ceap-test-state',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'DATASET#taxi_trips', 'FEATURES#*', 'AGREEMENT#*', 'DRIFT#*', 'ROLLUP#*', 'STATUS#*'] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'DATASET#taxi_trips', 'FEATURES#*', 'AGREEMENT#*', 'DRIFT#*', 'ROLLUP#*', 'STATUS#*', 'BRAIN#*', 'MODEL#*@*'] } },
     }),
   ]);
   const api = JSON.stringify(control.findResources('AWS::IAM::Policy'));

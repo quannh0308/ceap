@@ -19,7 +19,8 @@ import { buildApiStatements, buildQueryStatements, buildTrainArn, buildModelArn,
 import { NAMESPACE } from './data-stack';
 import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
-import { busName, checksJobName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
+import { addBrainSchedule } from './brain-schedule';
+import { brainJobName, busName, checksJobName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
@@ -76,6 +77,8 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/datasets/{id}/actions/{actionId}/start', apigw.HttpMethod.POST],
   ['/datasets/{id}/status', apigw.HttpMethod.GET],
   ['/datasets/{id}/status', apigw.HttpMethod.PUT],
+  ['/datasets/{id}/brain', apigw.HttpMethod.GET],
+  ['/datasets/{id}/brain/learn', apigw.HttpMethod.POST],
   ['/datasets/{id}/needs', apigw.HttpMethod.GET],
   ['/datasets/{id}/needs/{needId}', apigw.HttpMethod.PUT],
   ['/datasets/{id}/needs/{needId}/request', apigw.HttpMethod.POST],
@@ -285,6 +288,7 @@ export class ControlStack extends Stack {
     this.programSchedules.buildApiStatements(props.config).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [apiFunctionArn(props.config)] }));
     addReceiptsRule(this, props.config, props.artifacts, handler);
+    addBrainSchedule(this, props.config, handler);
   }
 
   private buildApiEnvironment(props: ControlStackProps): Record<string, string> {
@@ -316,6 +320,7 @@ export class ControlStack extends Stack {
       CEAP_ANOMALY_JOB: anomalyJobName(config),
       CEAP_ROLLUP_JOB: rollupJobName(config),
       CEAP_STATUS_JOB: statusJobName(config),
+      CEAP_BRAIN_JOB: brainJobName(config),
     };
   }
 

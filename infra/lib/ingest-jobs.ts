@@ -14,6 +14,8 @@ export const PROGRAM_MODULES = 'pyyaml==6.0.4';
 export const GLUE_WORKERS = 2;
 export const GLUE_TIMEOUT_MINUTES = 30;
 export const GAPS_TIMEOUT_MINUTES = 25;
+export const BRAIN_TIMEOUT_MINUTES = 40;
+export const BRAIN_MODULES = 'xgboost==2.1.3';
 export const UPLOADS_PREFIX = 'uploads/';
 export const SUMMARY_PREFIX = 'ingest/';
 export const TABLE_CATALOG = 's3tablescatalog';
@@ -44,6 +46,7 @@ export class IngestJobs extends Construct {
   readonly scoreJobName: string;
   readonly taxiLoadJobName: string;
   readonly checksJobName: string;
+  readonly brainJobName: string;
   readonly securityConfiguration: string;
 
   constructor(scope: Construct, id: string, props: IngestJobsProps) {
@@ -75,6 +78,8 @@ export class IngestJobs extends Construct {
     this.outcomesJobName = this.createJob(config, 'outcomes', gapsArgs, security).ref;
     const stateArgs = { ...args, '--state_table': stateTableName(config) };
     [this.checksJobName] = ['checks', 'rollup', 'status'].map((name) => this.createJob(config, name, stateArgs, security).ref);
+    const brainArgs = { ...stateArgs, '--additional-python-modules': BRAIN_MODULES };
+    this.brainJobName = this.createJob(config, 'brain', brainArgs, security, BRAIN_TIMEOUT_MINUTES).ref;
     const replayArgs = { ...gapsArgs, '--artifacts_bucket': props.artifacts.bucketName };
     this.replayJobName = this.createJob(config, 'replay', replayArgs, security).ref;
     this.featuresJobName = this.createJob(config, 'features', replayArgs, security).ref;
@@ -204,11 +209,15 @@ export function rollupJobName(config: StageConfig): string {
   return `ceap-${config.stage}-rollup`;
 }
 
+export function brainJobName(config: StageConfig): string {
+  return `ceap-${config.stage}-brain`;
+}
+
 export function statusJobName(config: StageConfig): string {
   return `ceap-${config.stage}-status`;
 }
 
-export const HOME_PREFIXES = ['ROLLUP#*', 'STATUS#*'];
+export const HOME_PREFIXES = ['ROLLUP#*', 'STATUS#*', 'BRAIN#*', 'MODEL#*@*'];
 
 export function checksJobName(config: StageConfig): string {
   return `ceap-${config.stage}-checks`;
