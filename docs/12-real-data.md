@@ -140,8 +140,8 @@ customers start `customer-value`, and the outliers open the Checks tab.
 
 RFM segments need a person, a time and an amount column in one table,
 and at least 10 people who come back. On `online_retail_full` the 5,942
-customer ids split into 1,359 champions, 1,294 loyal, 482 new, 911 at
-risk and 1,467 dormant (429 in no segment); spend is the sum of unit
+customer ids split into the RFM segments Champions 1,359, Loyal 1,294,
+New 482, At risk 911 and Dormant 1,467 (429 in no segment); spend is the sum of unit
 prices, since the table has no line total. The PaySim sample has 5,000
 accounts with one transfer each, so it gets no segments, and the loaded
 Olist tables hold no payments.
@@ -179,7 +179,7 @@ new program wizard at the review step with a spec that joins the order
 lines, reviews and customers, a 30-day cooldown, and gap SQL that ranks
 each order by the product's sales and delivery date.
 
-The `review-request` program on `olist_orders` has a champion,
+The `review-request` program on `olist_orders` has a champion model,
 `response-propensity` v7, so on 2026-12-14 at 18:35 the prefilled spec
 got a `rank:` block with that model. Its batch scores cover 751 orders
 of `olist_orders`, and none of them is an order of `olist_orders_full`
@@ -265,9 +265,9 @@ unique id.
 **Customers.** 9,412 people ordered in the last 90 days and 27,744 in
 the last 180 days, counted back from the newest order. One person made
 17 orders. 42.0% of people live in SP. No person can be contacted,
-because no table has an email or phone column. Value segments:
-champions 6,670, loyal 28,119, new 15,226, at risk 22,868, dormant
-15,571.
+because no table has an email or phone column. Value segments (RFM
+segments): Champions 6,670, Loyal 28,119, New 15,226, At risk 22,868,
+Dormant 15,571.
 
 **Actions**, ranked by records reached:
 
@@ -298,13 +298,14 @@ S3 Tables refuses that. Both tables are now partitioned by
 
 On 2026-12-15 a learn run on dev (`POST
 /datasets/olist_orders_full/brain/learn`, Glue, 199 seconds) trained one
-model per outcome and judged each against a plain rule on the newest 20%
-of rows. A model decides only when the lower 95% bound of its AUC gap is
-above 0 and its top 10% finds at least 10% more outcomes than the rule's
-top 10%. Otherwise the rule decides, and each band of the rule gets the
-outcome rate measured on the training rows.
+model per outcome and judged each against the rule baseline on the test
+set: the newest 20% of examples by label time. A model becomes the
+champion model only when the lower 95% bound of its AUC gap is above 0
+and its top-10% gain over the rule is at least 10%. Otherwise the rule
+decides with band rates: each band of the rule gets the outcome rate
+measured on the training examples.
 
-| Outcome | Rows | Model AUC | Rule AUC | Top 10% lift | Decides |
+| Outcome | Examples | Model AUC | Rule AUC | Top-10% gain over the rule | Decides |
 |---|---|---|---|---|---|
 | Bad review (1 or 2 stars), `low-score-risk` | 98,673 | 0.729 | 0.665 | +2.9% | the rule: days from purchase to delivery, orders not delivered at review time first |
 | Written review, `review-writer` | 98,673 | 0.577 | 0.510 | +19% | the model |
@@ -312,7 +313,7 @@ outcome rate measured on the training rows.
 
 The bad-review model ranks better overall, but its top 10% finds only
 2.9% more bad reviews than the rule's, under the 10% bar. So the rule
-decides, with these rates on the 78,938 training orders:
+decides, with these band rates on the 78,938 training orders:
 
 | Rule band | Orders | Bad-review rate |
 |---|---|---|
@@ -329,11 +330,13 @@ decides, with these rates on the 78,938 training orders:
 | not delivered when reviewed | 9,315 | 59.8% |
 
 Every judged version stores the rule version it was judged against. The
-older bad-review champion (version 2, judged against the earlier rule)
-was retired on this learn, so the registry names no champion for it.
+older bad-review champion model (version 2, judged against the earlier
+rule) was retired on this learn, so the registry names no champion model
+for it.
 
 **What the brain decides.** `watch-late-orders` reaches all 52 open
-orders of the last 60 days, each at a 59.8% chance from the rule: about
+orders of the last 60 days, each at a 59.8% chance (the rule's band
+rate): about
 31 bad reviews caught. Product risk covers the 6 products in those open
 orders; the top 3 products by units have no open order. The status
 column `risk` marks 15,916 of 99,441 orders at or above the top cut
