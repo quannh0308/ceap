@@ -26,9 +26,10 @@ type ProductRow struct {
 	Photos                                        *int
 	Completeness                                  float64
 	Flags                                         []string
+	Risk                                          *float64
 }
 
-func ProductsSQL(table string, pq ProductQuery) (sql string, params []string) {
+func ProductsSQL(table, riskTable string, pq ProductQuery) (sql string, params []string) {
 	order, ok := sortColumns[pq.Sort]
 	if !ok {
 		order = sortColumns["units"]
@@ -47,8 +48,15 @@ func ProductsSQL(table string, pq ProductQuery) (sql string, params []string) {
 		clause = " WHERE " + strings.Join(where, " AND ")
 	}
 	return fmt.Sprintf(`SELECT product, coalesce(category, ''), units, orders, buyers, CAST(revenue AS varchar), reviews, CAST(score AS varchar), `+
-		`no_review_buyers, CAST(photos AS varchar), completeness, array_join(flags, ','), count(*) OVER () FROM %s%s `+
-		`ORDER BY %s NULLS LAST, product OFFSET %d LIMIT %d`, q(table), clause, order, pq.Offset, pq.Limit), params
+		`no_review_buyers, CAST(photos AS varchar), completeness, array_join(flags, ','), count(*) OVER (), CAST(risk AS varchar) FROM %s%s `+
+		`ORDER BY %s NULLS LAST, product OFFSET %d LIMIT %d`, joinRisk(table, riskTable), clause, order, pq.Offset, pq.Limit), params
+}
+
+func joinRisk(table, riskTable string) string {
+	if riskTable == "" {
+		return "(SELECT *, CAST(NULL AS double) AS risk FROM " + q(table) + ")"
+	}
+	return "(SELECT p.*, k.risk FROM " + q(table) + " p LEFT JOIN " + q(riskTable) + " k ON k.product = p.product)"
 }
 
 func ReadProducts(rows [][]string) ([]ProductRow, int64, error) {
@@ -73,6 +81,9 @@ func ReadProducts(rows [][]string) ([]ProductRow, int64, error) {
 		p.Flags = []string{}
 		if r[11] != "" {
 			p.Flags = strings.Split(r[11], ",")
+		}
+		if len(r) > 13 {
+			p.Risk = parseFloat(r[13])
 		}
 		out, total = append(out, p), n[5]
 	}

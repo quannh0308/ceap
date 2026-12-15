@@ -52,6 +52,9 @@ type Action struct {
 	Dataset, Column, Segment, What     string
 	Columns                            []string
 	Since                              time.Time
+	ExpectedValue, Chance              *float64
+	Model, OutcomeUnit                 string
+	Drivers                            []PredictionDriver
 }
 
 // Facts are what the action rules read; nil parts mean CEAP has not measured them yet.
@@ -65,6 +68,8 @@ type Facts struct {
 	Since     map[string]time.Time
 	Needs     map[string]string
 	StatusOn  bool
+
+	Predictions map[string]Prediction
 
 	StatusWritten time.Time
 }
@@ -91,6 +96,9 @@ func SuggestActions(x Facts) []Action {
 	out = append(out, contactActions(x, out)...)
 	out = append(out, segmentActions(x)...)
 	out = append(out, requestActions(x)...)
+	if a, ok := watchAction(x); ok {
+		out = append(out, a)
+	}
 	out = append(out, Action{ID: ActionStatus, Kind: KindStatus, By: ByCEAP, Title: "Write status columns on every record",
 		Why:   fmt.Sprintf("CEAP can write quality flags, segment and next step next to each of the %s %s.", formatCount(mainRows(x.Family)), mainUnit(x.Family)),
 		Count: mainRows(x.Family), Unit: mainUnit(x.Family), Dataset: x.Family.ID, Link: "/data/" + x.Family.ID + "/details/adds"})
@@ -124,11 +132,25 @@ func rankActions(all []Action) []Action {
 		}
 		return a.By == ByCEAP
 	})
-	slices.SortStableFunc(out, func(a, b Action) int { return cmp.Or(cmp.Compare(tierOf(a), tierOf(b)), cmp.Compare(b.Count, a.Count)) })
+	slices.SortStableFunc(out, func(a, b Action) int {
+		return cmp.Or(cmp.Compare(tierOf(a), tierOf(b)), compareValue(a, b), cmp.Compare(b.Count, a.Count))
+	})
 	for i := range status {
 		out = slices.Insert(out, placeStatus(out, tierOf(status[i])), status[i])
 	}
 	return out
+}
+
+func compareValue(a, b Action) int {
+	switch {
+	case a.ExpectedValue != nil && b.ExpectedValue != nil:
+		return cmp.Compare(*b.ExpectedValue, *a.ExpectedValue)
+	case a.ExpectedValue != nil:
+		return -1
+	case b.ExpectedValue != nil:
+		return 1
+	}
+	return 0
 }
 
 func placeStatus(out []Action, tier int) int {
@@ -241,6 +263,9 @@ func reviewCampaign(x Facts) (Action, bool) {
 			a.Evidence = f.SQL
 		}
 	}
+	if p, ok := x.Predictions[OutcomeWriter]; ok && a.Count > 0 {
+		valueAction(&a, p, a.Count, p.UnreviewedChance, "reviews")
+	}
 	return a, a.Count > 0
 }
 
@@ -339,6 +364,8 @@ func resolveState(x Facts, a *Action) {
 		a.State = StateBlocked
 	case a.Kind == KindDataRequest:
 		a.State = requestState(x.Needs, a)
+	case a.Kind == KindCheck && a.Blocked != "":
+		a.State = StateBlocked
 	case a.Kind == KindStatus && (x.StatusOn || !x.StatusWritten.IsZero()):
 		a.State, a.Since = StateRunning, x.StatusWritten
 		a.Why = strings.Replace(a.Why, "CEAP can write", "CEAP writes", 1)

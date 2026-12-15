@@ -229,7 +229,7 @@ func TestListDatasetProductsReadsAPageOfTheRollup(t *testing.T) {
 	if row["product"] != "p1" || row["next"].(map[string]any)["actionId"] != home.ActionReviews || len(body["filters"].([]any)) != 5 {
 		t.Fatalf("row %v filters %v", row, body["filters"])
 	}
-	if !strings.Contains(h.queries.sqls[len(h.queries.sqls)-1], `"rollup_shop_orders_product" WHERE contains(flags, 'no_review')`) {
+	if !strings.Contains(h.queries.sqls[len(h.queries.sqls)-1], `"rollup_shop_orders_product") WHERE contains(flags, 'no_review')`) {
 		t.Fatalf("sql %s", h.queries.sqls)
 	}
 	for _, bad := range []string{"sort=x", "filter=x", "limit=500", "offset=-1"} {

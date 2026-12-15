@@ -8,6 +8,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/config"
+	"github.com/quannh0308/ceap/services/internal/home"
 )
 
 type recordingBrain struct{ plans []brain.Plan }
@@ -94,5 +95,18 @@ func TestRefreshHomeAndWeeklyLearn(t *testing.T) {
 	}
 	if code, _ := serve(t, h.deps, http.MethodPost, "/datasets/shop_orders/brain/learn", ""); code < 400 {
 		t.Fatalf("no brain job must fail, got %d", code)
+	}
+}
+
+func TestConvertActionCarriesValueChanceAndDrivers(t *testing.T) {
+	ev, chance := 12.5, 0.4
+	a := home.Action{ID: home.ActionWatchLate, Kind: home.KindCheck, ExpectedValue: &ev, Chance: &chance, Model: "low-score-risk@2", OutcomeUnit: "bad reviews caught",
+		Drivers: []home.PredictionDriver{{Feature: "days_late", Label: "Days late", Weight: 0.3, Direction: "up"}}}
+	got := convertAction(a)
+	if *got.ExpectedValue != ev || *got.Chance != chance || *got.Model != a.Model || *got.OutcomeUnit != a.OutcomeUnit || len(*got.Drivers) != 1 || *(*got.Drivers)[0].Direction != "up" {
+		t.Fatalf("action %+v", got)
+	}
+	if plain := convertAction(home.Action{ID: "x"}); plain.Drivers != nil || plain.Model != nil {
+		t.Fatalf("plain %+v", plain)
 	}
 }

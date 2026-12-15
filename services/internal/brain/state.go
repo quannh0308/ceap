@@ -49,6 +49,21 @@ type Model struct {
 	LiftAtTop   *float64 `json:"liftAtTop,omitempty"`
 	Calibration *float64 `json:"calibration,omitempty"`
 	Drivers     []Driver `json:"drivers,omitempty"`
+	Scores      *Scores  `json:"scores,omitempty"`
+}
+
+// Scores sums up what a champion predicted for the family's records when it was scored.
+type Scores struct {
+	Table            string  `json:"table"`
+	Scored           int64   `json:"scored"`
+	TopCut           float64 `json:"topCut"`
+	Open             int64   `json:"open"`
+	Watch            int64   `json:"watch"`
+	WatchChance      float64 `json:"watchChance"`
+	Unreviewed       int64   `json:"unreviewed"`
+	UnreviewedChance float64 `json:"unreviewedChance"`
+	Products         int64   `json:"products,omitempty"`
+	ProductTable     string  `json:"productTable,omitempty"`
 }
 
 // State is the stored state of a family's brain, written by the API when learning starts and by the job when it ends.
@@ -153,4 +168,24 @@ func writeState(ctx context.Context, b home.BlobStore, id string, s State, now t
 		return fmt.Errorf("encode brain of %s: %w", id, err)
 	}
 	return b.PutBlob(ctx, Key(id), LatestSK, body, now)
+}
+
+// Predictions turns the champions of a stored brain into what the action rules read.
+func Predictions(s State) map[string]home.Prediction {
+	out := map[string]home.Prediction{}
+	for i := range s.Models {
+		m := &s.Models[i]
+		if m.State != "champion" || m.Scores == nil {
+			continue
+		}
+		drivers := make([]home.PredictionDriver, 0, len(m.Drivers))
+		for _, d := range m.Drivers {
+			drivers = append(drivers, home.PredictionDriver{Feature: d.Feature, Label: d.Label, Direction: d.Direction, Weight: d.Weight})
+		}
+		sc := m.Scores
+		out[m.Name] = home.Prediction{Model: fmt.Sprintf("%s@%d", m.Name, m.Version), Drivers: drivers, TopCut: sc.TopCut,
+			Open: sc.Open, Watch: sc.Watch, WatchChance: sc.WatchChance, Unreviewed: sc.Unreviewed, UnreviewedChance: sc.UnreviewedChance,
+			ScoreTable: sc.Table, ProductTable: sc.ProductTable}
+	}
+	return out
 }

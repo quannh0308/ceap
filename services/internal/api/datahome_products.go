@@ -82,7 +82,11 @@ func (s *Server) ListDatasetProducts(ctx context.Context, req gen.ListDatasetPro
 	for _, name := range productFilters[1:] {
 		out.Filters = append(out.Filters, productFilter{Filter: name, Count: r.Filters[name]})
 	}
-	if out.Rows, out.Total, err = s.readProductPage(ctx, r.Table, pq); err != nil {
+	preds, err := s.readPredictions(ctx, f.ID)
+	if err != nil {
+		return nil, err
+	}
+	if out.Rows, out.Total, err = s.readProductPage(ctx, r.Table, preds[home.OutcomeLowScore].ProductTable, pq); err != nil {
 		return nil, err
 	}
 	if len(out.Rows) == 0 && pq.Search == "" {
@@ -91,8 +95,8 @@ func (s *Server) ListDatasetProducts(ctx context.Context, req gen.ListDatasetPro
 	return gen.ListDatasetProducts200JSONResponse(out), nil
 }
 
-func (s *Server) readProductPage(ctx context.Context, table string, pq home.ProductQuery) ([]gen.ProductRow, int64, error) {
-	sql, params := home.ProductsSQL(table, pq)
+func (s *Server) readProductPage(ctx context.Context, table, riskTable string, pq home.ProductQuery) ([]gen.ProductRow, int64, error) {
+	sql, params := home.ProductsSQL(table, riskTable, pq)
 	raw, err := s.deps.Readouts.Queries.RunQuery(ctx, sql, params)
 	if err != nil {
 		return nil, 0, fmt.Errorf("products of %s: %w: %w", table, dataset.ErrQueryFailed, err)
@@ -109,7 +113,7 @@ func (s *Server) readProductPage(ctx context.Context, table string, pq home.Prod
 	for i := range products {
 		p := &products[i]
 		row := gen.ProductRow{Product: p.Product, Category: optional(p.Category), Units: p.Units, Orders: p.Orders, Buyers: p.Buyers, Revenue: p.Revenue,
-			Reviews: p.Reviews, Score: p.Score, NoReviewBuyers: p.NoReviewBuyer, Photos: p.Photos, Completeness: p.Completeness, Flags: p.Flags}
+			Reviews: p.Reviews, Score: p.Score, NoReviewBuyers: p.NoReviewBuyer, Photos: p.Photos, Completeness: p.Completeness, Flags: p.Flags, Risk: p.Risk}
 		if label, id, ok := home.NextFor(*p); ok {
 			row.Next = &struct {
 				ActionId string `json:"actionId"` //nolint:revive // the generated struct names the field

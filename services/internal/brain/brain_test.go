@@ -212,3 +212,17 @@ func TestEstimateCostStaysUnderCapForOlistSizes(t *testing.T) {
 		}
 	})
 }
+
+func TestPredictionsKeepScoredChampionsOnly(t *testing.T) {
+	scores := &Scores{Table: "score_o_low_score_risk", TopCut: 0.3, Open: 10, Watch: 2, WatchChance: 0.6, ProductTable: "risk_o_product"}
+	s := State{Models: []Model{
+		{Name: LowScore, State: "champion", Version: 3, Scores: scores, Drivers: []Driver{{Feature: "days_late", Label: "Days late", Weight: 0.4, Direction: "up"}}},
+		{Name: ReviewText, State: "rejected", Scores: scores},
+		{Name: Repurchase, State: "champion"},
+	}}
+	got := Predictions(s)
+	p, ok := got[LowScore]
+	if len(got) != 1 || !ok || p.Model != "low-score-risk@3" || p.Watch != 2 || p.ProductTable != "risk_o_product" || p.Drivers[0].Direction != "up" {
+		t.Fatalf("predictions %+v", got)
+	}
+}

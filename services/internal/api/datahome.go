@@ -84,6 +84,9 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 		return home.Facts{}, err
 	}
 	x.StatusOn = setting.Enabled
+	if x.Predictions, err = s.readPredictions(ctx, f.ID); err != nil {
+		return home.Facts{}, err
+	}
 	r, ok, err := home.ReadStatusResult(ctx, s.deps.Home.Blobs, f.ID)
 	if at := parseBuiltAt(r.LastWritten); ok && at != nil {
 		x.StatusWritten = *at
@@ -236,6 +239,14 @@ func convertAction(a home.Action) gen.SuggestedAction {
 		ProgramId: optional(a.ProgramID), NeedId: optional(a.NeedID), Link: optional(a.Link)}
 	if a.Holdout > 0 {
 		out.Holdout = &a.Holdout
+	}
+	out.ExpectedValue, out.Chance, out.Model, out.OutcomeUnit = a.ExpectedValue, a.Chance, optional(a.Model), optional(a.OutcomeUnit)
+	if len(a.Drivers) > 0 {
+		drivers := make([]gen.Driver, 0, len(a.Drivers))
+		for _, d := range a.Drivers {
+			drivers = append(drivers, gen.Driver{Feature: d.Feature, Label: d.Label, Weight: d.Weight, Direction: optional(d.Direction)})
+		}
+		out.Drivers = &drivers
 	}
 	if !a.Since.IsZero() {
 		out.Since = &a.Since

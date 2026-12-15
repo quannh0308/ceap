@@ -159,9 +159,12 @@ func buildLoop(r home.Rollup, st brain.State) []loopStep {
 		learn.State, learn.At = "running", &st.StartedAt
 		learn.Note = optionalText(fmt.Sprintf("estimated cost %.2f USD", st.Estimate))
 	}
+	decide := loopStep{Step: "decide", Label: "Rank actions by expected value", State: "waiting"}
+	if len(brain.Predictions(st)) > 0 {
+		decide.State, decide.At = "done", predict.At
+	}
 	return []loopStep{
-		notice, predict,
-		{Step: "decide", Label: "Rank actions by expected value", State: "waiting"},
+		notice, predict, decide,
 		{Step: "act", Label: "Run campaigns and data requests", State: "waiting"},
 		learn,
 	}
@@ -181,4 +184,9 @@ func familyRows(f home.Family) int64 {
 		n += m.Rows
 	}
 	return n
+}
+
+func (s *Server) readPredictions(ctx context.Context, id string) (map[string]home.Prediction, error) {
+	st, _, err := brain.ReadState(ctx, s.deps.Home.Blobs, id)
+	return brain.Predictions(st), err
 }

@@ -1,0 +1,65 @@
+package home
+
+import (
+	"testing"
+)
+
+func lowScorePrediction(open, watch int64) Prediction {
+	drivers := []PredictionDriver{{Feature: "a", Weight: 0.5}, {Feature: "b", Weight: 0.3}, {Feature: "c", Weight: 0.1}, {Feature: "d", Weight: 0.1}}
+	return Prediction{Model: "low-score-risk@2", Drivers: drivers, TopCut: 0.4, Open: open, Watch: watch, WatchChance: 0.5, ScoreTable: "score_o_low_score_risk"}
+}
+
+func TestWatchActionValuesOpenOrdersAtRisk(t *testing.T) {
+	x := olistFacts()
+	x.Predictions = map[string]Prediction{OutcomeLowScore: lowScorePrediction(500, 60)}
+	a, ok := watchAction(x)
+	if !ok || a.Count != 60 || a.By != BySource || a.Blocked != "" || len(a.Drivers) != TopDrivers {
+		t.Fatalf("watch %+v", a)
+	}
+	if *a.Chance != 0.5 || *a.ExpectedValue != 60*0.5-60*ContactCost || a.OutcomeUnit != "bad reviews caught" || a.Model != "low-score-risk@2" {
+		t.Fatalf("value %+v", a)
+	}
+}
+
+func TestWatchActionIsBlockedWithNoOpenOrder(t *testing.T) {
+	x := olistFacts()
+	x.Predictions = map[string]Prediction{OutcomeLowScore: lowScorePrediction(0, 0)}
+	all := SuggestActions(x)
+	a, ok := FindAction(all, ActionWatchLate)
+	if !ok || a.State != StateBlocked || a.ExpectedValue != nil || a.Count != 0 {
+		t.Fatalf("watch %+v", a)
+	}
+	if _, ok := watchAction(olistFacts()); ok {
+		t.Fatal("no model means no watch action")
+	}
+}
+
+func TestRankActionsPutsValuedActionsFirstByValue(t *testing.T) {
+	small, big := 3.0, 9.0
+	all := []Action{
+		{ID: "reach", By: ByCustomers, State: StateSuggested, Count: 1000},
+		{ID: "small", By: ByCustomers, State: StateSuggested, Count: 10, ExpectedValue: &small},
+		{ID: "big", By: BySource, State: StateSuggested, Count: 5, ExpectedValue: &big},
+		{ID: "few", By: BySource, State: StateSuggested, Count: 2},
+	}
+	got := rankActions(all)
+	var ids []string
+	for _, a := range got {
+		ids = append(ids, a.ID)
+	}
+	want := []string{"big", "small", "reach", "few"}
+	for i := range want {
+		if ids[i] != want[i] {
+			t.Fatalf("order %v", ids)
+		}
+	}
+}
+
+func TestReviewCampaignUsesTheWriterChance(t *testing.T) {
+	x := olistFacts()
+	x.Predictions = map[string]Prediction{OutcomeWriter: {Model: "review-writer@1", UnreviewedChance: 0.4}}
+	a, ok := reviewCampaign(x)
+	if !ok || a.Chance == nil || *a.Chance != 0.4 || *a.ExpectedValue != float64(a.Count)*(0.4-ContactCost) || a.OutcomeUnit != "reviews" {
+		t.Fatalf("campaign %+v", a)
+	}
+}
