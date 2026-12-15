@@ -18,7 +18,7 @@ test('open what CEAP learned, read a model, learn again and see the chance in th
   await expect(page.getByRole('button', { name: 'Learn again' })).toBeEnabled({ timeout: 10_000 });
   await expect(risk).toContainText('In use');
   await menu.getByRole('link', { name: /^Actions/ }).click();
-  await expect(page.getByRole('region', { name: 'Why this action' })).toContainText('Expected: about 42 reviews');
+  await expect(page.getByRole('region', { name: 'Why this action' })).toContainText('Expected outcomes: about 42 reviews');
 });
 
 test('the brain page fits a phone without sideways scroll', async ({ page }) => {

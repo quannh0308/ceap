@@ -152,7 +152,7 @@ test('actions are ranked, explain why and start with the chosen cadence', async 
   await userEvent.click(within(cards[3]).getByRole('button', { name: 'Why' }));
   const why = screen.getByRole('region', { name: 'Why this action' });
   expect(why).toHaveTextContent('Why: Ask buyers for photos');
-  expect(why).toHaveTextContent('Kept as a comparison group1,649');
+  expect(why).toHaveTextContent('Kept as the control group1,649');
   await userEvent.click(within(why).getByText('Evidence'));
   expect(within(why).getByText(/photos <= 1/)).toBeInTheDocument();
   await userEvent.click(within(why).getByRole('radio', { name: 'Daily' }));

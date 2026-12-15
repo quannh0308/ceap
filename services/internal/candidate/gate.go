@@ -78,7 +78,7 @@ func DecideLive(champion, challenger, holdout ArmResult, minOutcomes int) (promo
 	}
 	chal, champ := LiftInterval(challenger, holdout), LiftInterval(champion, holdout)
 	if chal[0] <= champ[1] {
-		return false, fmt.Sprintf("challenger lift %.3f..%.3f is not above the champion's %.3f..%.3f", chal[0], chal[1], champ[0], champ[1])
+		return false, fmt.Sprintf("challenger uplift %.3f..%.3f is not above the champion's %.3f..%.3f", chal[0], chal[1], champ[0], champ[1])
 	}
-	return true, fmt.Sprintf("challenger lift %.3f..%.3f is above the champion's %.3f..%.3f", chal[0], chal[1], champ[0], champ[1])
+	return true, fmt.Sprintf("challenger uplift %.3f..%.3f is above the champion's %.3f..%.3f", chal[0], chal[1], champ[0], champ[1])
 }

@@ -107,7 +107,7 @@ func writeReadout(w io.Writer, r *gen.Readout) {
 		fmt.Fprintf(w, "live check of %s: %s, %s\n", l.Challenger, l.Decision, l.Reason)
 	}
 	if r.Lift != nil && len(r.Lift.Ci95) == 2 {
-		fmt.Fprintf(w, "lift %.3f ci95 [%.3f, %.3f]\n", r.Lift.Abs, r.Lift.Ci95[0], r.Lift.Ci95[1])
+		fmt.Fprintf(w, "uplift %.3f ci95 [%.3f, %.3f]\n", r.Lift.Abs, r.Lift.Ci95[0], r.Lift.Ci95[1])
 	}
 	writeReadoutDetails(w, r)
 }

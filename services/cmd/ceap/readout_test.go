@@ -48,7 +48,7 @@ func TestPrintReadoutWritesOneLinePerFact(t *testing.T) {
 		t.Fatalf("code %d stderr %s", code, stderr.String())
 	}
 	for _, want := range []string{
-		"arm treated 528/1820 rate 0.290", "arm holdout 7/201 rate 0.035", "lift 0.255 ci95 [0.222, 0.288]",
+		"arm treated 528/1820 rate 0.290", "arm holdout 7/201 rate 0.035", "uplift 0.255 ci95 [0.222, 0.288]",
 		"kind ask executed 1640 success 0.322 answers/1000 322", "autofill masked accuracy 0.940 checked 412",
 		"budget asks_per_person_per_day used 1640 deferred 180", "replayed auc 0.680 organic factor 0.10", "warning holdout_drift",
 	} {

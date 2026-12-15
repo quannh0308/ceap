@@ -30,8 +30,9 @@ const TRUST: ModelTrust = {
 
 test('the trust line comes first and says why a model can or cannot be trusted', () => {
   expect(describeTrust()).toBe('Recipe not recorded: this version was trained before CEAP saved recipes.');
-  expect(describeTrust(RECIPE, TRUST)).toBe('Trust: passed all label checks; chances are calibrated (calibration error 0.020).');
-  expect(describeTrust(RECIPE, { ...TRUST, calibrationAfter: 0.09 })).toMatch(/off by 0.090 after calibration/);
+  expect(describeTrust(RECIPE, TRUST)).toBe('Trust: passed all label checks; scores are ranked raw; calibration error after calibration 0.020 (used only to promote).');
+  expect(describeTrust({ path: 'brain' }, TRUST)).toBe('Trust: passed all label checks; chances are calibrated (calibration error 0.020).');
+  expect(describeTrust({ path: 'brain' }, { ...TRUST, calibrationAfter: 0.09 })).toMatch(/off by 0.090 after calibration/);
   expect(describeTrust(RECIPE, { checks: [{ name: 'negatives', passed: false, detail: '3 in the test set; need 10 in each' }] }))
     .toBe('Not trusted: negatives check failed (3 in the test set; need 10 in each).');
   expect(describeTrust(RECIPE, { checks: [] })).toMatch(/no calibration yet/);
@@ -56,7 +57,7 @@ test('the recipe lists data, label, split, settings and code', () => {
   expect(rows['Train split']).toBe('1,200 examples, 2017-01-01 to 2018-08-01');
   expect(rows['Test set']).toBe('300 examples');
   expect(rows['Base rate']).toBe('25%');
-  expect(rows['Promotion bar']).toMatch(/lift at budget 20 at least 0.02/);
+  expect(rows['Promotion bar']).toMatch(/gain at budget 20 over the champion at least 0.02/);
   expect(rows.Calibration).toBe('platt; calibration error 0.120 \u2192 0.020; Brier score 0.200 \u2192 0.150');
   expect(rows.Code).toMatch(/git abc1234/);
   const brain = Object.fromEntries(listRecipe({ path: 'brain', rule: { name: 'days late', version: 2 }, judge: { measure: 'liftAtTop', minLiftAtTop: 0.1, minGapLow: 0 } }));

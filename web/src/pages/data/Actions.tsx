@@ -64,7 +64,7 @@ function WhyFacts({ action }: { action: SuggestedAction }) {
   return (
     <ul className="value-list">
       <li><span>Records reached</span><span>{describeReach(action)}</span></li>
-      {held !== undefined && <li><span title="CEAP leaves these people out on purpose, so it can show what the campaign changed">Kept as a comparison group</span><span>{count(held)}</span></li>}
+      {held !== undefined && <li><span title="CEAP leaves these people out on purpose, so it can show what the campaign changed">Kept as the control group</span><span>{count(held)}</span></li>}
       {action.blocked && <li><span>Can't start yet</span><span>{action.blocked}</span></li>}
     </ul>
   );

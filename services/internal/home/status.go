@@ -17,12 +17,12 @@ const (
 var StatusColumns = []struct{ Name, Description string }{
 	{"record_key", "The record's key, the same value as in the source table"},
 	{"quality_flags", "Columns of the record that are empty and should be filled"},
-	{"segment", "Value segment of the person: champions, loyal, new, at risk or dormant"},
+	{"segment", "RFM segment of the person: Champions, Loyal, New, At risk or Dormant"},
 	{"next_action", "What CEAP would do next: ask for a review, fix the data, wait or nothing"},
 	{"last_asked_at", "When a campaign last chose this record"},
 	{"campaign", "The campaign that last chose this record"},
 	{"campaign_state", "The state of that campaign action"},
-	{"risk", "Chance of a 1 or 2 star review on this order, from the low-score model; empty without one"},
+	{"risk", "Bad-review risk of this order: a chance when a champion model sets it, else the rule band rate of similar reviewed orders; empty without a score"},
 	{"written_at", "When CEAP wrote this row"},
 }
 

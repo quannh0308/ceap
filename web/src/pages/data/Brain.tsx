@@ -71,7 +71,7 @@ function UsedBy({ id, model, actions }: { id: string; model: LearnedModel; actio
     <p className="used-by">
       <span className="who">Used by</span>{' '}
       {users.map((a, i) => (
-        <span key={a.id}>{i > 0 && ', '}<Link to={`/data/${id}/actions?why=${a.id}`}>{a.title}</Link>{a.expectedValue !== undefined && ` (${describeExpected(a)?.replace('Expected: ', '')})`}</span>
+        <span key={a.id}>{i > 0 && ', '}<Link to={`/data/${id}/actions?why=${a.id}`}>{a.title}</Link>{a.expectedValue !== undefined && ` (${describeExpected(a)?.replace('Expected outcomes: ', '')})`}</span>
       ))}
     </p>
   );

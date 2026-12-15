@@ -119,12 +119,12 @@ def evaluate_candidate(
 
 def decide_promotion(metrics: Metrics, min_lift: float, calibration: float = 0.0) -> Decision:
     if metrics.lift < min_lift:
-        return Decision(REJECTED, f"lift {metrics.lift:.4f} < {min_lift}")
+        return Decision(REJECTED, f"gain at budget over the champion {metrics.lift:.4f} < {min_lift}")
     if calibration > MAX_CALIBRATION:
         return Decision(
             REJECTED, f"calibration error {calibration:.4f} > {MAX_CALIBRATION} after calibration"
         )
-    return Decision(CHAMPION, f"lift {metrics.lift:.4f} >= {min_lift}")
+    return Decision(CHAMPION, f"gain at budget over the champion {metrics.lift:.4f} >= {min_lift}")
 
 
 def measure_ece(chances: Sequence[float], labels: Sequence[int]) -> float:

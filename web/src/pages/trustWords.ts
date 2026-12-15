@@ -11,7 +11,12 @@ export function describeTrust(recipe?: Recipe, trust?: ModelTrust): string {
   if (!recipe && !trust) return 'Recipe not recorded: this version was trained before CEAP saved recipes.';
   const failed = (trust?.checks ?? []).filter((c) => !c.passed);
   if (failed.length > 0) return `Not trusted: ${failed.map((c) => `${c.name} check failed (${c.detail})`).join('; ')}.`;
+  if (recipe?.path === 'sagemaker' && trust?.calibrationAfter !== undefined) return describeRanked(trust.calibrationAfter);
   return describeCalibrated(trust?.calibrationAfter);
+}
+
+function describeRanked(after: number): string {
+  return `Trust: passed all label checks; scores are ranked raw; calibration error after calibration ${after.toFixed(3)} (used only to promote).`;
 }
 
 function describeCalibrated(after?: number): string {
@@ -60,7 +65,7 @@ function describeCalibration(trust?: ModelTrust): string | undefined {
 function describeJudge(recipe: Recipe): string | undefined {
   const j = recipe.judge;
   if (!j) return undefined;
-  const bar = j.measure === 'lift' ? `lift at budget ${count(j.budget ?? 0)} at least ${j.minLift}` : `top-10% gain over the rule at least ${percent(j.minLiftAtTop ?? 0)}, AUC gap low end above ${j.minGapLow ?? 0}`;
+  const bar = j.measure === 'lift' ? `gain at budget ${count(j.budget ?? 0)} over the champion at least ${j.minLift}` : `top-10% gain over the rule at least ${percent(j.minLiftAtTop ?? 0)}, AUC gap low end above ${j.minGapLow ?? 0}`;
   return `${bar}; calibration error at most ${j.maxCalibration}; ${count(j.draws ?? 0)} bootstrap draws`;
 }
 

@@ -71,7 +71,7 @@ def judge_challenger(
     low = intervals["aucGap"]["low"]
     lift = lift_at_top(model, rule, labels)
     calibration = measure_calibration(model if calibrated is None else calibrated, labels)
-    numbers = f"AUC {auc:.3f} vs rule {rule_auc:.3f}, gap low {low:.3f}, lift {lift:.2f}"
+    numbers = f"AUC {auc:.3f} vs rule {rule_auc:.3f}, gap low {low:.3f}, top-10% gain {lift:.0%}"
     verdict = find_failure(low, lift, calibration)
     state = REJECTED if verdict else CHAMPION
     reason = f"{numbers}: {verdict}" if verdict else numbers
@@ -82,7 +82,7 @@ def find_failure(low: float, lift: float, calibration: float) -> str:
     if low <= 0:
         return "gap not above 0"
     if lift < MIN_LIFT:
-        return "lift < 0.10"
+        return "top-10% gain < 10%"
     if calibration > MAX_CALIBRATION:
         return f"calibration error {calibration:.3f} > {MAX_CALIBRATION}"
     return ""

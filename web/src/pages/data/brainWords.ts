@@ -4,7 +4,7 @@ import type { DataBrain, Driver, LearnedModel, SuggestedAction } from './homeQue
 
 export const MODEL_STATES: Record<string, { label: string; tone: Tone; text: string }> = {
   champion: { label: 'In use', tone: 'success', text: 'CEAP uses it to rank actions.' },
-  rejected: { label: 'Not used', tone: 'warning', text: 'It did not beat the simple rule, so CEAP keeps the rule.' },
+  rejected: { label: 'Not used', tone: 'warning', text: 'It did not meet the promotion bar, so CEAP keeps the rule.' },
   training: { label: 'Learning', tone: 'primary', text: 'CEAP is learning this now.' },
   no_labels: { label: 'Waiting for outcomes', tone: 'neutral', text: 'CEAP needs real outcomes before it can learn this.' },
   failed_checks: { label: 'Failed checks', tone: 'warning', text: 'The labels failed a check, so CEAP did not train a model and keeps the simple rule.' },
@@ -25,9 +25,10 @@ const ARROW_SIGNS: Record<string, string> = { up: '\u2191', down: '\u2193', mixe
 const OUTCOME_NOUNS: Record<string, string> = { review: 'reviews', photo: 'photos', answer: 'answers' };
 
 const BAR = 'the bar is 10% more';
+const MIN_GAIN = 0.1;
 
 const MEASURE_HINTS: Record<string, string> = {
-  'AUC, model vs rule': 'How well it puts likely records before unlikely ones: 0.5 is a coin flip, 1 is perfect.',
+  'AUC, model vs rule': 'How often a record with the outcome ranks above one without: 0.5 is a coin flip, 1 is perfect.',
   'Top-10% gain over the rule': 'Extra positive labels in its top 10% over the rule\u2019s top 10%: it must reach +10% to be used.',
   'Calibration error': 'Average gap between the calibrated chance and the observed rate over 10 bins: at most 0.05 to be used.',
 };
@@ -54,7 +55,13 @@ export function describeVerdict(model: LearnedModel): string | undefined {
   const share = percent(Math.abs(model.liftAtTop));
   if (model.state === 'champion') return `Good enough to use: finds ${share} more ${noun} than the rule; ${BAR}.`;
   if (model.liftAtTop < 0) return `Not used: finds ${share} fewer ${noun} than the rule; ${BAR}.`;
+  if (model.liftAtTop >= MIN_GAIN) return `Not used: finds ${share} more ${noun} than the rule, but it did not meet the promotion bar (${nameFailure(model)}).`;
   return `Not used: finds only ${share} more ${noun} than the rule; ${BAR}.`;
+}
+
+function nameFailure(model: LearnedModel): string {
+  const reason = model.reason ?? '';
+  return reason.includes(': ') ? reason.slice(reason.lastIndexOf(': ') + 2) : reason || 'see the measures';
 }
 
 export function shortRule(model: LearnedModel): string {
@@ -94,14 +101,14 @@ export function countTreated(action: SuggestedAction): number {
 export function describeExpected(action: SuggestedAction): string | undefined {
   if (action.expectedValue === undefined) return undefined;
   const noun = action.outcomeUnit ?? OUTCOME_NOUNS[action.ask ?? ''] ?? 'good outcomes';
-  return `Expected: about ${count(roundAbout(action.expectedValue))} ${noun}`;
+  return `Expected outcomes: about ${count(roundAbout(action.expectedValue))} ${noun}`;
 }
 
 export function describeArithmetic(action: SuggestedAction): string | undefined {
   if (action.expectedValue === undefined || action.chance === undefined) return undefined;
   const about = `about ${count(roundAbout(action.expectedValue))}`;
   const held = action.count - countTreated(action);
-  if (held > 0) return `${count(countTreated(action))} ${action.unit} get the ask (${count(action.count)} minus ${count(held)} kept as a comparison group) \u00d7 ${percent(action.chance)} = ${about}`;
+  if (held > 0) return `${count(countTreated(action))} ${action.unit} get the ask (${count(action.count)} minus ${count(held)} kept as the control group) \u00d7 ${percent(action.chance)} = ${about}`;
   return `${count(action.count)} ${action.unit} \u00d7 ${percent(action.chance)} = ${about}`;
 }
 
@@ -140,7 +147,7 @@ export function describeLearning(action: SuggestedAction, models: LearnedModel[]
   const model = findModel(action, models);
   if (!model) return NOTHING_LEARNED[action.kind] ?? 'CEAP has not learned this kind of action yet: ranked by how many it reaches.';
   const tested = `CEAP tested a model for ${model.outcomeNoun ?? 'this outcome'}`;
-  if (model.decider === 'rule' || model.state === 'rejected') return `${tested}; the simple rule was better, so this ${nameList(action)} uses the rule (${shortRule(model)}).`;
+  if (model.decider === 'rule' || model.state === 'rejected') return `${tested}; it did not meet the promotion bar, so this ${nameList(action)} uses the rule (${shortRule(model)}).`;
   return `${tested}; it beat the simple rule, so the model sets the chance.`;
 }
 
@@ -149,8 +156,8 @@ function describeWait(blocked: string): string {
 }
 
 export function describeRank(action: SuggestedAction, position: number): string {
-  const expected = describeExpected(action)?.replace('Expected: about ', '');
-  const by = expected ? `its expected ${expected}` : `its reach of ${count(action.count)} ${action.unit}`;
+  const expected = describeExpected(action)?.replace('Expected outcomes: about ', '');
+  const by = expected ? `its expected outcomes of ${expected}` : `its reach of ${count(action.count)} ${action.unit}`;
   if (action.state === 'blocked') return `Rank ${position}: can't start until ${describeWait(action.blocked ?? '')}; once it can, it would rank by ${by}.`;
   if (action.id === 'request-contact') return `Rank ${position}: first, because every campaign waits on it.`;
   if (action.state === 'running' || action.state === 'done') return `Rank ${position}: already on.`;
@@ -225,7 +232,10 @@ export function listMeasures(model: LearnedModel): [string, string][] {
   return rows.filter((r): r is [string, string] => r[1] !== undefined);
 }
 
-export const RISK_HINT = 'Chance of a 1 or 2 star review on this product\u2019s open orders, from what CEAP learned';
+export function hintRisk(decider?: string): string {
+  if (decider === 'model') return 'Chance of a 1 or 2 star review on this product\u2019s open orders, set by the champion model';
+  return 'Bad-review rate of similar reviewed orders (rule band), not a calibrated chance';
+}
 
 export function describeRisk(risk: number): { label: string; tone: Tone } {
   if (risk >= 0.25) return { label: `High ${percent(risk)}`, tone: 'error' };
