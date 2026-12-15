@@ -113,10 +113,20 @@ page. Each page has its own address, so you can share a link to it.
   **Applied** or **Cannot apply yet**, the same words as Proposals), what
   the data says and its numbers. **How CEAP checked** shows the pinned SQL. A
   contradicted statement does not change how CEAP reads the data.
-- **Summary** answers three questions on one screen. A line at the top
-  names the top proposal and links to it. The title and one
+- **Summary** answers three questions on one screen. The title and one
   sentence say what the data is. Up to 4 numbers follow, such as orders,
-  products, people and the share of complete records. Then three cards:
+  products, people and the share of complete records. One line names the
+  top proposal with its state, its first action and its expected result,
+  and links to all proposals. **What stands out** shows the top 3 facts
+  CEAP mined, with fraud and other flag facts first. **What your data can
+  answer** shows each outcome template of the active packs as **Can
+  learn**, **Needs more data** or **Cannot test fairly**, with the reason
+  and the next step (for PaySim: "57 of 5,000 transactions are fraud
+  (1.1%)" and a link to install the Fraud check app). When the data looks
+  like a bank's, **How CEAP reads this data** suggests the bank pack with
+  its reason ("11 of 11 columns match the bank pack") and a button to
+  confirm it. Products and Customers leave the menu, and **See products**
+  leaves the Summary, when no table has a product or a person column. Then three cards:
   **What it contains** lists each table in plain words with its rows and
   up to 2 facts CEAP found. **Data quality** shows the share of complete
   records and up to 5 issues, each with its count and who can fix it:
@@ -156,7 +166,10 @@ page. Each page has its own address, so you can share a link to it.
   more outcomes its top 10% holds than the rule's top 10%. It shows what
   moves the model (up or down arrows) and which actions it ranks. Its
   state is **In use**, **Not used**, **Learning**, **Waiting for
-  outcomes** or **Failed checks**. Not used means the model did not meet
+  outcomes**, **Failed checks**, **Learned by an app** or **Cannot test
+  fairly**. With the bank pack active, the page lists the bank outcome
+  templates only, so no review model shows on payments data. A line at
+  the bottom links to the program models in Settings. Not used means the model did not meet
   the promotion bar, and the card names the reason. Failed checks means
   the labels failed a label check, so CEAP trained no model and keeps the
   simple rule. Under the state a trust line says whether the labels

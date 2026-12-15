@@ -38,6 +38,8 @@ Not for:
 
 - Runs in your own AWS account. Your data does not leave it. ([source](docs/07-install-on-aws.md))
 - Personal data is masked before a language model sees any sample. ([source](services/internal/llm/prompt.go))
+- Raw personal columns (names, phones, citizen ids, cards) stay in a separate store that only the loading job writes and the send step reads; shared tables hold hashes, and a guard refuses any model call that holds a personal value. ([source](docs/15-company-data.md))
+- Role packs make CEAP read a bank's payments in bank words and show only the outcomes the data supports, for example fraud through the Fraud check app. ([source](packs/bank/pack.yaml))
 - A person approves the first real run of every program version. ([source](services/internal/gap/live.go))
 - Budgets cap every action, for example asks per person per day. ([source](services/internal/arbiter/budget.go))
 - App changes, accepted checks and agent proposals are written to an audit log. ([source](services/internal/store/audit.go))

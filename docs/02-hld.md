@@ -466,6 +466,32 @@ in the background (`{"readBrief": "<family>"}` to the API function).
 `GET /datasets/{id}/brain` now computes the act step of the loop on the
 server from the actions.
 
+### Bank meaning and personal data (milestone 39a)
+
+CEAP reads a family through **role packs**: versioned files of column
+meanings and outcome templates (`packs/`). It ships `general`, `shop` and
+`bank`; a family with no choice reads general and shop. Full rules:
+`docs/15-company-data.md`.
+
+- **Suggest and confirm:** `packs.Suggest` names a pack when at least 30%
+  of the columns match it and it leads the next pack by 0.15. `PUT
+  /families/{id}/packs` confirms it and starts mining again.
+- **Outcome templates:** each template of an active pack is shown as can
+  learn, needs more data or cannot test fairly. The fraud template is
+  learned by the Fraud check app, not by CEAP's own models, which learn
+  order outcomes only. The shop outcomes show only with the shop pack.
+- **Summary:** the top 3 mined facts ("What stands out"), "What your data
+  can answer", the pack card and a one-line top proposal. Products and
+  Customers show only when a table has an `item` or a `person` column.
+- **Personal data:** ingest detects personal columns, keeps raw values in
+  the personal table bucket `ceap-<stage>-personal`, and writes
+  `<column>__h` hashes to the shared lake. Only the ingest role writes the
+  personal bucket and reads the hash key; the executor reads it to send.
+  Every Bedrock call passes the prompt guard.
+
+Routes: `GET /packs`, `GET` and `PUT /families/{id}/packs`. MCP read tool:
+`list_packs`.
+
 ## 5. Model training
 
 ![Model training](figures/fig4_training.png)

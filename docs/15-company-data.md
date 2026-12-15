@@ -12,7 +12,26 @@ A **role pack** (pack) is a versioned file of column meanings for one domain. Ea
 - A column tag keeps its role kind in `Role` and gains `Pack`, `PackRole` and `Reason` when a domain pack matched it.
 - `packs.Suggest` suggests a pack when at least 30% of the columns match it and its share is at least 0.15 above the next pack. On the repo's datasets it suggests `shop` for Olist and Online Retail and `bank` for PaySim ("11 of 11 columns match the bank pack").
 - A released pack never changes: a test holds the sha256 of every released file.
-- Planned (milestone 39a, after milestone 37): the packs API, the pack confirm on the Summary, and the outcome states on "What your data can answer".
+- `GET /packs` lists the packs, and the MCP read tool `list_packs` returns the same list. `GET /families/{id}/packs` returns the active packs and the suggestion. `PUT /families/{id}/packs` confirms a pack. The Summary shows a "How CEAP reads this data" card with the suggestion and a confirm button. Confirm stores `PACKS#<family>`, and CEAP mines the roles and questions again with the pack's words.
+
+### Outcome templates
+
+An **outcome template** is a pack's ready label definition, such as "the transaction is fraud". It names the pack roles it needs, its label time and its rule baseline. "What your data can answer" on the Summary shows each template of the active packs in one of three states:
+
+- **Can learn:** every role it needs is there, and a path learns it.
+- **Needs more data:** a role or table is missing, and the card names it.
+- **Cannot test fairly:** the label cannot be tested without data leakage, and the card says why.
+
+The bank pack brings four templates:
+
+| Template | Label | Label time | Who learns it |
+|---|---|---|---|
+| fraud | `fraud_flag = 1` on a transaction | the transaction time | the Fraud check app (`fraud-risk` model, milestone 11) |
+| dormant account | no transaction in (t, t + 180 days] after a cutoff date t | t + 180 days | planned: the account outcome path, milestone 39b |
+| cross-sell | a first card within 365 days after the cutoff date | t + 365 days | planned: milestone 39b |
+| loan default | the loan is in default | the end of the data | refused: loan status is read once at the end of the data |
+
+CEAP's own models learn order outcomes only. So the fraud template says "Can learn" and links the Fraud check app, and "What CEAP learned" shows it as learned by an app. When the Fraud check app is not installed, the Summary and Actions suggest "Hold risky cash withdrawals: install Fraud check", with the fraud count and the mined fact behind it. Under 500 fraud rows, the suggestion says the sample is small. With the bank pack active, "What CEAP learned" shows the bank templates only, and no review model. Products and Customers show only when a table has an `item` or a `person` column.
 
 ## Personal data (built in milestone 39a)
 
@@ -36,11 +55,20 @@ So CEAP keeps raw personal values in a separate place:
 
 ### Denial test
 
-`services/smoke/personal_test.go` asks IAM (`SimulatePrincipalPolicy`) whether each deployed role may call `s3tables:GetTableData`, `glue:GetTable` and `secretsmanager:GetSecretValue` on the personal bucket. On dev (account 945304529654) on 2026-12-15, the worker, agent, api, mcp, proposer, arbiter, executor, shared Glue, anomaly and scorer roles all got `implicitDeny` for all three actions, and the ingest role got `allowed` for all three.
+`services/smoke/personal_test.go` asks IAM (`SimulatePrincipalPolicy`) whether each deployed role may call `s3tables:GetTableData`, `glue:GetTable` and `secretsmanager:GetSecretValue` on the personal bucket. On dev (account 945304529654) on 2026-12-15, before the contact change, the worker, agent, api, mcp, proposer, arbiter, executor, shared Glue, anomaly and scorer roles all got `implicitDeny` for all three actions, and the ingest role got `allowed` for all three. After the contact change the executor gets `allowed` on the table data and the catalog, and `implicitDeny` on the key.
 
 ### Prompt guard
 
-Every model call in the proposer, the MCP agent, the MCP drafter and the `rag-enrich` app goes through `llm.NewGuardedClient`. It checks `Converse` input (system text, messages, tool use and tool results) and `InvokeModel` bodies for emails, phone numbers, card numbers, citizen ids and IBANs. On a hit it refuses the call with `llm.ErrPersonal`, logs `prompt_blocked` with the caller and the kind, and the caller takes its no-model path. The guard does not find names or bare account numbers in free text. Planned (milestone 39a, after milestone 37): the guard in the API main (role tagger, wording, the claim reader).
+Every model call goes through `llm.NewGuardedClient`: the proposer, the MCP agent, the MCP drafter, the `rag-enrich` app and the API's own calls (the role tagger, its Titan embeddings, the question wording, the program drafter and milestone 37's brief reader). It checks `Converse` input (system text, messages, tool use and tool results) and `InvokeModel` bodies for emails, phone numbers, card numbers, citizen ids and IBANs. On a hit it refuses the call with `llm.ErrPersonal`, logs `prompt_blocked` with the caller and the kind, and the caller takes its no-model path. When the brief a person typed holds a phone number or another personal value, the brief read fails with "the model input holds personal data". The guard does not find names or bare account numbers in free text.
+
+### Contact values for a send
+
+A campaign needs a real email address or phone number to send. After ingest, the shared lake holds only `email__h` or `phone__h`. A person picks the hashed column as the campaign's contact column. Two roles read it:
+
+- The **arbiter** reads the hash itself. It only needs to know who has a contact and to keep one person key per contact.
+- The **executor**, the role that sends, joins the hash to the personal table `personal.ceap.ds_<id>` and reads the raw value at send time. Its IAM rights on the personal bucket are read only (`s3tables:GetTableData`, `glue:GetTable` and `kms:Decrypt` through the key alias). It cannot read the hash key.
+
+The worker, agent, API, MCP, proposer, arbiter, Glue, anomaly and scorer roles still have no right on the personal bucket. The denial test checks this per role.
 
 ### Rules
 
