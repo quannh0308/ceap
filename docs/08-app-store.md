@@ -222,11 +222,16 @@ plainly that CEAP picks the customers and the campaign tool contacts them.
 Two more templates, "Reward top customers" and "Wake up dormant customers",
 work the same way. The campaign tool reports what it sent by posting receipts
 or by dropping a receipts file next to the hand-off file; a customer with no
-receipt is never counted as reached. The value tiers come from the checks job: on a dataset
-with a person key, a time column and an amount, it puts each customer in one
-tier by rules (top 5% by spend, dormant with no payment in the last quarter
-of the data, at risk when spend in the later half fell by half or more, new,
-or steady). The dataset page charts the tiers, the story's needs name the
+receipt is never counted as reached. The value tiers come from the checks
+job. It needs a dataset with a person key, a time column and an amount. It
+puts each customer in one tier by rules:
+
+- top: the top 5% by spend;
+- dormant: no payment in the last quarter of the data;
+- at risk: spend in the later half fell by half or more;
+- new, or steady.
+
+The dataset page charts the tiers, the story's needs name the
 tiers a template acts on, and the new program flow offers these templates
 only on such datasets.
 

@@ -156,11 +156,11 @@ the 55 reused texts are not among the mined questions.
 
 ### Who could review the items that have none
 
-On 2026-12-14 the review-targeting fact found the roles by itself
-(`olist_orders_full` key, `order_status` "delivered", order lines with
-`product_id`, reviews with `review_score`, and `customer_unique_id`
-through `olist_customers`) and asked: "Who could review the 162 product
-id values that have no review yet?" 135 people own 141 of them in
+On 2026-12-14 the review-targeting fact found the roles by itself. They
+were the `olist_orders_full` key, `order_status` "delivered", order lines
+with `product_id`, reviews with `review_score`, and `customer_unique_id`
+through `olist_customers`. The fact asked: "Who could review the 162
+product id values that have no review yet?" 135 people own 141 of them in
 delivered orders with no review, and 9 of these people reviewed another
 order before. The list is ranked by how often the product sold, then the
 latest `order_delivered_customer_date`, then past reviews.
@@ -180,7 +180,8 @@ lines, reviews and customers, a 30-day cooldown, and gap SQL that ranks
 each order by the product's sales and delivery date.
 
 The `review-request` program on `olist_orders` has a champion model,
-`response-propensity` v7, so on 2026-12-14 at 18:35 the prefilled spec
+`response-propensity` v7. It learned from replayed labels: simulated
+answers, not real asks. So on 2026-12-14 at 18:35 the prefilled spec
 got a `rank:` block with that model. Its batch scores cover 751 orders
 of `olist_orders`, and none of them is an order of `olist_orders_full`
 (pinned Athena join: 0 matches), so the fact says "the
@@ -329,6 +330,12 @@ decides, with these band rates on the 78,938 training orders:
 | delivered in 21 to 70 days | 6,963 | 15.8% |
 | not delivered when reviewed | 9,315 | 59.8% |
 
+The band "not delivered when reviewed" is a training-serving skew. It
+uses the delivery state at the review time. An open order has no review
+yet, so at prediction time its review time is unknown. Open orders get
+the 59.8% of reviewed orders that may differ from them. [How CEAP
+learns](13-how-ceap-learns.md) lists it under Known limits.
+
 **After milestone 38.** Version 9 of each model (dev, 14:09Z on
 2026-12-15, git `93db8ca`) gave the same decisions. All three models
 passed the six label checks. Each now has an isotonic calibration map, and
@@ -346,9 +353,9 @@ rule) was retired on this learn, so the registry names no champion model
 for it.
 
 **What the brain decides.** `watch-late-orders` reaches all 52 open
-orders of the last 60 days, each at a 59.8% chance (the rule's band
-rate): about
-31 bad reviews caught. Product risk covers the 6 products in those open
+orders of the last 60 days, each with a 59.8% bad-review rate. That is
+the rule band of similar reviewed orders, not a calibrated chance. The
+expected outcomes are about 31 bad reviews caught. Product risk covers the 6 products in those open
 orders; the top 3 products by units have no open order. The status
 column `risk` marks 15,916 of 99,441 orders at or above the top cut
 (15.8%); the cut lands on a band edge, so more than 10% tie at it. The

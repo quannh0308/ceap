@@ -102,7 +102,7 @@ how much new infrastructure a reader must learn.
 - **An agent can be wrong and costly.** It has a daily call and cost
   budget, read tools plus propose tools only, and an evaluation set of
   past incidents with expected findings.
-- **Online scoring can drift from batch.** Shadow mode compares the two
+- **Online scores can disagree with batch (training-serving skew).** Shadow mode compares the two
   before the online score is used. Built in milestone 25: shadow scores,
   a daily agreement record and a weekly PSI check per feature.
 
@@ -176,7 +176,7 @@ Live results on dev, 2026-12-15, Olist version 9 (`GET
 | Model | State | Calibration error before and after | Top-10% gain, 95% interval |
 |---|---|---|---|
 | review-writer | champion model | 0.1023 to 0.0173 | +18.1% to +32.1% |
-| low-score-risk | rejected: "lift < 0.10" | 0.2389 to 0.0207 | +0.66% to +5.82% |
+| low-score-risk | rejected: "top-10% gain < 10%" | 0.2389 to 0.0207 | +0.66% to +5.82% |
 | repurchase | rejected: "gap not above 0" | 0.3541 to 0.0062 | -32.5% to +10.7% |
 
 The `response-propensity` model of `olist-review-request` (version 4)

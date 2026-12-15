@@ -57,12 +57,18 @@ Not for:
 - Read [why CEAP](docs/11-why-ceap.md) for what it does for a bank, a shop or a marketplace.
 - Read [how CEAP learns](docs/13-how-ceap-learns.md) for the terms every doc uses, for example test set, holdout (control group) and rule baseline.
 
-> **Status:** milestones 1-27 and 30-32 are built, tested and running on a
-> dev stage in AWS; milestone 26's landing-file cleanup and milestone 25's
-> drift view and cost estimate are left. Milestone 30 lists the data a
+> **Status:** milestones 1-28, 30-33, 35, 36 and 38 are built, tested and
+> running on a dev stage in AWS. Milestone 25 is fully built, with the
+> drift view on the Candidates tab and the online scoring cost in the
+> preview. Small parts are left, as the
+> [implementation plan](docs/04-implementation-plan.md) lists row by row:
+> the log and trace tools (24), the landing-file cleanup (26), Ask by
+> email or Slack and the 30-day reminder (30), joins in the train workflow
+> (31) and the combined program run (32). Milestone 29 is partly built,
+> and milestones 34 and 37 are specified. Milestone 30 lists the data a
 > table lacks, why it matters and what it unlocks, and sends a request to
 > the owner by copy, a signed webhook or a hand-off file; the owner answers
-> through `POST /results`. Asking by email or Slack is left. Milestone 29 runs on
+> through `POST /results`. Milestone 29 runs on
 > dev: a weekly program hands its list to your campaign tool as one file
 > per run, reads the receipts the tool posts or drops next to the file, and
 > measures the result against a control group that is never exported. See
@@ -81,7 +87,7 @@ Not for:
 > (training recipe and trust) is built: every new model version runs six
 > label checks before it trains, saves its recipe, and gets calibrated
 > chances and 95% intervals ([how CEAP learns](docs/13-how-ceap-learns.md)).
-> Milestone 33 is in progress: CEAP mines a dataset and the tables linked
+> Milestone 33: CEAP mines a dataset and the tables linked
 > to it for notable facts and asks about the strongest ones, for example
 > why 1-star Olist reviews come with deliveries 21.3 days after purchase
 > against 10.7 days for 5-star ones. Every number comes from SQL pinned to
@@ -116,7 +122,8 @@ Every gap goes through the same seven steps.
 
 1. **Find gaps**: what is missing or wrong, and where.
 2. **Eligibility**: remove gaps that must not be acted on.
-3. **Choose action**: best expected value minus cost, given its confidence.
+3. **Choose action**: best expected value minus cost. Each option carries a
+   confidence score, which is not a calibrated probability.
 4. **Arbitrate**: budgets across all programs: asks per person, API spend,
    job reruns.
 5. **Execute**: one executor per action kind.
@@ -172,8 +179,10 @@ linked to it) on one Summary page:
   product and counts per customer group.
 - **How good it is:** the share of complete records and the top issues,
   each with who can fix it: the data owner, customers or CEAP.
-- **What to do:** the main point. Actions are ranked by expected value
-  once CEAP has learned the outcome, else by how many records they reach.
+- **What to do:** the main point. Actions are ranked by expected outcomes
+  (treated records × chance) once CEAP has learned the outcome, else by how
+  many records they reach. Expected outcomes are not the effect of the
+  action; the effect needs uplift, which is planned.
   One click starts a daily or weekly campaign that asks
   customers for reviews, questions or photos, sends a data request to
   the data owner, or turns on status columns, a row per record with its
@@ -191,12 +200,15 @@ CEAP uses a model only when it beats the rule baseline it replaces on a
 time-based test set. Otherwise the rule decides, with band rates measured
 on your own training examples, and CEAP says so. CEAP notices facts in
 your data, predicts outcomes from your own history, ranks actions by
-expected value, acts and learns from what happened. See
+expected outcomes, acts and learns from what happened. See
 [how CEAP learns](docs/13-how-ceap-learns.md).
 
 Before it trains, CEAP checks that the labels support a fair test: enough
-positives and negatives, labels old enough to be known, no record in both
-train and test, and no feature that gives the answer away. A model also
+positives and negatives, labels old enough to be known, no customer or
+other entity key in both the train split and the test set, and a screen
+for target leakage that flags any single feature with an AUC above 0.98.
+The screen is not a proof; the point-in-time feature build is the main
+guard. A model also
 needs calibrated chances, so that a 30% chance comes true about 30% of
 the time. CEAP fits an isotonic calibration map on held-back training
 examples, and the calibration error after it must be at most 0.05. Each
@@ -207,7 +219,15 @@ error of 0.017. The bad-review and repeat-order models did not, so the
 rule decides there. Limits: the ranking models of programs still serve
 raw scores (their calibration only gates promotion), models trained
 before milestone 38 show "Recipe not recorded", and the brain has no
-drift check yet.
+drift check yet. The bad-review rule has a training-serving skew: its band
+"not delivered when reviewed" uses the delivery state at the review time,
+which an open order does not have yet.
+
+Simulated, not a real run: in the Olist `review-request` program, asked
+customers answered 61.6% of the time and the control group 5.7%. A model
+replayed the answers, so no ask went to a real person
+([source](docs/proof/2026-12-13.md)). The `response-propensity` champion
+model learned from these replayed labels.
 
 ## First programs, on free public data
 
@@ -256,7 +276,7 @@ small seeded synthetic fixtures.
 | Libraries | aws-sdk-go-v2, aws-lambda-go, oapi-codegen, MCP Go SDK, PySpark, XGBoost, scikit-learn |
 | Build and CI | AWS CDK, GitHub Actions, uv, npm workspaces, mise |
 
-## Repository layout (planned)
+## Repository layout
 
 ```text
 services/   Go module: API, MCP server, chooser, arbiter, executors, scorer, CLI

@@ -86,7 +86,7 @@ Effort is focused build days with AI help, review time included.
 | What it is | six action kinds, chosen per gap, with budgets and holdout | the same flow with Ask as the only action | a separate pipeline for each program | find gaps, file issues |
 | Useful for | any team whose data has gaps | products that ask people for things | one team, one use case | data engineers |
 | Portfolio signal | high: data, ML, decisions, API, MCP, experiments | high, narrower | low: a common pattern | medium |
-| Market | choosing the action per gap is rare | arbitration and measured lift are rare | crowded | crowded |
+| Market | choosing the action per gap is rare | arbitration and measured uplift are rare | crowded | crowded |
 | Effort | 26-35 days | 25-34 days | 15-20 days | 10-14 days |
 | Main risk | scope grows | always asks, even when a fill would do | no new idea | looks like a clone |
 

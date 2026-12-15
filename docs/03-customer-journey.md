@@ -39,7 +39,7 @@ Times are targets on the sample data, not measurements.
 | 5 | Preview | reads the dry run | lists the gaps, the chosen action per gap, the budget use and the cost; nothing runs | about 1 min |
 | 6 | Connect actions | verifies her email domain, adds a webhook and names the approvers; budgets and the holdout (control group) come from the program spec in stage 4 | checks each executor with a test call and disables any that fail | about 15 min |
 | 7 | Approve | approves the first run | executes the actions within the budgets and logs every one | 1 click |
-| 8 | Results | reads the readout | shows closed gaps, auto-fill accuracy on masked rows, and the lift against the holdout | hours to days |
+| 8 | Results | reads the readout | shows closed gaps, auto-fill accuracy on masked rows, and the uplift (treated minus holdout) | hours to days |
 
 **First value before any program:** at stage 3a Mia already sees that
 4,382 product lines have no description, that most can be filled from
@@ -100,7 +100,7 @@ estimated cost             $0.04 compute, 0 paid API calls
 | Auto-fill confidence is low | the value is not written; the gap falls through to Ask |
 | The email domain is not verified | the Ask executor stays off, and the preview says so |
 | A webhook fails | the action is retried with backoff, then marked failed in the readout |
-| The readout shows no lift | the program keeps running in preview only until Mia changes it |
+| The readout shows no uplift | the program keeps running in preview only until Mia changes it |
 | A practice run fails | if Mia turned the operations agent on in Settings, a proposal appears under the item on Home: what happened, why, and one change; Accept opens the page to make it, Dismiss hides it |
 
 ## 6. Security and data handling

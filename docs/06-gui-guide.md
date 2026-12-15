@@ -101,8 +101,11 @@ page. Each page has its own address, so you can share a link to it.
   can sort, search by product or category, and page through the list.
   Tick products and press **Start campaign for selected** to ask their
   buyers. Once CEAP has learned which orders get a 1 or 2 star review, a
-  **Bad review risk** column shows that chance per product; hover it for
-  what it means. Without that model the column is hidden. When no table lists products on order lines, the page says so
+  **Bad review risk** column shows a rate per product. A champion model
+  sets a chance. The rule sets the bad-review rate of similar reviewed
+  orders (rule band), not a calibrated chance. Hover the column to see
+  which one. High starts at 25% and Medium at 12%; both are chosen
+  defaults. Without a score the column is hidden. When no table lists products on order lines, the page says so
   and shows no list.
 - **Customers** shows counts and shares only, never a personal value:
   people, repeat buyers, people active in the last 90 and 180 days, the
@@ -110,25 +113,28 @@ page. Each page has its own address, so you can share a link to it.
   contacted. **Value segments** splits people into the RFM segments
   Champions, Loyal, New, At risk and Dormant, each with a start button.
 - **Quality** lists the issues with who can fix them, then the checks.
-- **Actions** lists every action CEAP suggests, ranked by expected value
+- **Actions** lists every action CEAP suggests, ranked by expected outcomes
   when CEAP has learned the outcome, else by the records it reaches. Each card shows who acts (customers, the data owner
   or CEAP), how many records it reaches and its state: Suggested,
   Running, Done or Blocked. **Why** opens a panel with the fact behind
   it, the evidence query and the start button. When CEAP has learned the
-  outcome, the panel also shows the expected value (expected outcomes), the chance per
+  outcome, the panel also shows the expected outcomes (treated records ×
+  chance; not the effect of the action, which needs uplift), the chance per
   record (per person for campaigns), what set it (the model, or the
   rule when the rule won) and what moves that chance. Otherwise it says **Ranked by reach
   until CEAP has learned this**.
-- **What CEAP learned** shows one card per model: what it predicts, its
-  top-10% gain over the simple rule (more outcomes in its top 10% than
-  in the rule's top 10%), what moves it (up or
-  down arrows), which actions it ranks and its state: **In use**, **Not
-  used** (it did not beat the rule), **Learning**, **Waiting for
-  outcomes** or **Failed checks** (the labels failed a label check, so
-  CEAP trained no model and keeps the simple rule). Under the state a
-  trust line says whether the labels passed all label checks and how far
-  off the chances are after calibration (the calibration error), or names
-  each failed check. When the model loses, the card says why in plain words and
+- **What CEAP learned** shows one card per model. Each card shows what
+  the model predicts and its top-10% gain over the simple rule: how many
+  more outcomes its top 10% holds than the rule's top 10%. It shows what
+  moves the model (up or down arrows) and which actions it ranks. Its
+  state is **In use**, **Not used**, **Learning**, **Waiting for
+  outcomes** or **Failed checks**. Not used means the model did not meet
+  the promotion bar, and the card names the reason. Failed checks means
+  the labels failed a label check, so CEAP trained no model and keeps the
+  simple rule. Under the state a trust line says whether the labels
+  passed all label checks. It also says how far off the chances are after
+  calibration (the calibration error), or it names each failed check.
+  When the model loses, the card says why in plain words. It also says
   that CEAP uses the rule here, measured on how many records. **How we
   measured** holds the exact numbers and, for a rule, its band rates:
   the outcome rate of each band, measured on the training examples. It
@@ -170,13 +176,13 @@ create a second program.
 ### Details
 
 On a confirmed dataset, **Tables and links** also shows **Questions CEAP
-asked about this data**: up to 8 facts CEAP
-mined from the dataset and the tables linked to it, each as a question
-with its finding, a bar chart when it has one, the SQL behind it and a
-button for the next step: "Start a program" opens the new program wizard
-with the template or goal filled in, "Propose a check" shows the rule and
-opens Columns and checks, and "Ask the owner" scrolls to the data request
-card. The card names every table and version it read and when CEAP mined
+asked about this data**. These are up to 8 facts CEAP mined from the
+dataset and the tables linked to it. Each shows a question with its
+finding, a bar chart when it has one, the SQL behind it and a button for
+the next step. "Start a program" opens the new program wizard with the
+template or goal filled in. "Propose a check" shows the rule and opens
+Columns and checks. "Ask the owner" scrolls to the data request card. The
+card names every table and version it read and when CEAP mined
 them. CEAP mines once per new version; while it mines again, the card
 says so and updates by itself. When the language model worded a question,
 the plain wording leads and "Mined as" shows the sentence CEAP built
@@ -233,10 +239,10 @@ name and type rules, which the page calls "simple rules") and why. While the mea
 "Needs your check" and a Confirm button; after that it shows the confirmed
 roles and no button. The checks follow in three cards.
 **Proposed, to review** holds the checks the language model wrote from
-the findings, each in plain words, the rule behind "Show the rule", and how
-many rows it matched when CEAP ran it once on the data (a rule that matched
-no row or every row, or only restated a column's smallest and largest
-value, was dropped before you see it). Accept, Edit or Reject each one;
+the findings. Each shows its plain words, the rule behind "Show the rule",
+and how many rows it matched when CEAP ran it once on the data. CEAP drops
+a rule before you see it when it matched no row or every row, or only
+restated a column's smallest and largest value. Accept, Edit or Reject each one;
 Edit opens the rule and the plain words, and CEAP checks the rule again
 before it saves. An accepted check runs with the built-in checks, so
 "Invoices starting with C are cancellations" turns the negative quantity
@@ -287,7 +293,7 @@ not run yet offers "Start a practice run", which opens its Runs tab.
 
 A program page has four tabs. **Overview** answers "did it work?": the
 results for a time window you choose, the share of acted-on records that
-reached the goal next to the control group, the range of the true
+reached the goal next to the control group, the 95% interval of the
 difference, and a summary of the latest real run. When there is not enough
 data yet, it says why. A program that hands lists to your campaign tool also
 says how many records it handed off and how many the tool reported sent,
@@ -335,8 +341,8 @@ end.
 use, each with its score on the same frozen set of hidden values, and the
 champion in use today. A program with a model also shows **Drift**: the newest weekly
 check of each model input, its PSI against the training window, and
-"Drifted" when it is above 0.2, the point where the model may score worse
-than it did in training. Before the first check it says when one runs.
+"Drifted" when it is above 0.2. That limit is a common rule of thumb in
+credit scoring, not a value CEAP measured. Before the first check it says when one runs.
 
 ## A run
 

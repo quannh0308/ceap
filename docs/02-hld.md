@@ -237,16 +237,17 @@ in `services/internal/business`.
   contradiction proposes a check rule, repeats and segments start the
   `customer-value` template, days by score start `review-request`, and
   repeated placeholder text opens the data request card.
-- **Who to ask for reviews:** a group with an order key, a status, a
-  person, a table with a score on that key and a line table with an item
-  gets a review-targeting fact: the items with no review, and the people
-  who own them in done orders with no review, ranked by item sales, then
-  the latest delivery, then the person's past reviews. When a program
-  with `success: answered` has a champion rank model, its batch scores
-  (`scores_<program>` at the champion model version) rank people after item
-  sales, and the prefilled spec gets a `rank:` block with that model; the
-  fact says how many of the people the champion model scored, or that the
-  order is by the rule. Its next step opens a prefilled review program (joins, gap
+- **Who to ask for reviews:** some groups get a review-targeting fact.
+  The group needs an order key, a status, a person, a table with a score
+  on that key and a line table with an item. The fact lists the items
+  with no review. It also lists the people who own them in done orders
+  with no review. They are ranked by item sales, then the latest delivery,
+  then the person's past reviews. A program with `success: answered` may
+  have a champion rank model. Then its batch scores (`scores_<program>` at
+  the champion model version) rank people after item sales. The
+  prefilled spec then gets a `rank:` block with that model. The fact says
+  how many of the people the champion model scored, or that the rule sets
+  the order. Its next step opens a prefilled review program (joins, gap
   SQL, 30-day cooldown).
 - **Pattern floor:** when mining finds fewer than 3 facts, the most
   common item and person values are added as questions.
@@ -365,8 +366,10 @@ bound, its top-10% gain over the rule (`liftAtTop`) must be at least
 Otherwise its status is `rejected`, and the rule decides with band
 rates: each band of the rule gets the outcome rate measured on the
 training examples. Either way each record gets a predicted probability
-(chance), and each action gets an expected value. A campaign's value
-counts people, with the chance that a person gives at least one review
+(chance), and each action gets its expected outcomes: treated records
+times the chance. Expected outcomes are not the effect of the action;
+the effect needs uplift, which is planned. A campaign's expected outcomes
+count people, with the chance that a person gives at least one review
 over their orders. A champion model counts only against the current
 rule: when the rule changes, the old champion model is retired on the
 next learn. The terms are in
@@ -432,7 +435,7 @@ gaps; the holdout is split off first and keeps its share. Each arm runs
 one fill method. The readout shows the champion method, the challenger
 and the holdout, and
 applies the live rule: after 100 outcomes per arm, a challenger whose
-lift interval is above the champion method's is promoted, otherwise it is
+uplift interval (treated minus holdout) is above the champion method's is promoted, otherwise it is
 retired.
 
 **Online scoring (milestone 25).** A program declares
@@ -512,18 +515,18 @@ ceap/
 
 ## 9. Reliability, AI actions and scale
 
-- **Reliability (milestones 19-21):** one idempotency key per action call
-  (`Idempotency-Key: ceap:<actionId>:<n>`, kept 24 hours in each app's keys
-  table `ceap-<stage>-app-<id>-keys`; built in milestone 19), rate limits
-  per channel as a token bucket in the state table (`RATE#<stage>`; a full
-  bucket delays the action, never fails it; built in milestone 19), long app calls through SQS with a dead-letter
-  queue, X-Ray traces across services, contract tests for apps and an
-  install saga (built in milestone 21: X-Ray on every Lambda and state
-  machine, the API passes its trace to the run and install executions,
-  JSON logs carry `traceId`, `runId` and `actionId`, apps get
-  `X-Ceap-Trace`, one dashboard `ceap-<stage>`, the contract test kit
-  `appkit/contracttest`, and the install state machine
-  `ceap-<stage>-install` with an undo step for each step). Details in doc 09.
+- **Reliability (milestones 19-21):** each action call has one
+  idempotency key (`Idempotency-Key: ceap:<actionId>:<n>`). Each app keeps
+  it for 24 hours in its keys table `ceap-<stage>-app-<id>-keys`
+  (milestone 19). Each channel has a rate limit, a token bucket in the
+  state table (`RATE#<stage>`, milestone 19). A full bucket delays the
+  action and never fails it. Long app calls go through SQS with a
+  dead-letter queue. Milestone 21 adds X-Ray traces on every Lambda and
+  state machine. The API passes its trace to the run and install
+  executions. JSON logs carry `traceId`, `runId` and `actionId`, and apps
+  get `X-Ceap-Trace`. One dashboard `ceap-<stage>` shows them. Apps get
+  contract tests (`appkit/contracttest`). The install state machine
+  `ceap-<stage>-install` has an undo step for each step. Details in doc 09.
 - **AI actions (milestones 22-25):** grounded Enrich with S3 Vectors and a
   Bedrock text model, one evaluation harness for models, prompts and fill
   methods, an operations agent that only proposes (built in milestone 24:
@@ -558,6 +561,6 @@ implementation plan, and each milestone has its spec in `.kiro/specs/`.
 - **Scope grows.** Only Ask and Auto-fill before Gate A; Fix, Route and
   Enrich after Gate B.
 - **Simulated answers.** The replay model can flatter results. Its accuracy
-  is reported next to every lift.
+  is reported next to every uplift.
 - **Cost surprises.** A Budgets alarm is part of the CDK app, and nothing
   bills by the hour when idle.
