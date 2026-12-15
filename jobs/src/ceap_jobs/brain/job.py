@@ -24,10 +24,12 @@ from ceap_jobs.brain.examples import (
     build_scoring,
     check_plan,
     example_table,
+    label_goal_examples,
     read_order_products,
     rule_name,
     score_table,
 )
+from ceap_jobs.brain.goal import GOAL_RULE, define_goal, is_goal
 from ceap_jobs.brain.judge import (
     CHAMPION,
     MAX_CALIBRATION,
@@ -328,7 +330,10 @@ def learn_one(
         return {"name": outcome["name"], "state": "no_labels", "examples": 0, "positives": 0} | {
             "reason": f"needs {outcome['missing']}"
         }
-    examples = build_examples(ctx["base"], ctx["reviews"], outcome["name"]).cache()
+    labelled = None
+    if is_goal(outcome["name"]):
+        labelled = label_goal_examples(spark, catalog, ctx["base"], outcome)
+    examples = build_examples(ctx["base"], ctx["reviews"], outcome["name"], labelled).cache()
     table = f"{catalog}.{NAMESPACE}.{example_table(dataset, outcome['name'])}"
     write_examples(spark, examples, table)
     found = [r.asDict() for r in examples.collect()]
@@ -486,6 +491,10 @@ def run(
     ctx["data_end"] = base.agg(sf.max("ordered")).collect()[0][0]
     ctx["data"] = list_data(spark, args.catalog, plan)
     ctx["code"] = list_code_versions(args.code_version)
+    for o in plan["outcomes"]:
+        if is_goal(o["name"]):
+            LABEL_DEFINITIONS[o["name"]] = define_goal(o)
+            RULE_NAMES[o["name"]] = GOAL_RULE
     previous = {
         m["name"]: m for m in read_previous(db, args.state_table, plan["dataset"]).get("models", [])
     }

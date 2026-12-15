@@ -4,6 +4,7 @@ from typing import Any
 from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as sf
 
+from ceap_jobs.brain.goal import check_goal, is_goal, label_goal
 from ceap_jobs.names import check_dataset_id
 
 NAMESPACE = "ceap"
@@ -91,7 +92,9 @@ def check_plan(plan: Plan) -> Plan:
             if k not in SKIP and v and not COLUMN.match(str(v)):
                 raise ValueError(f"column {v!r} in the {part} plan is not a column name")
     for o in plan.get("outcomes", []):
-        if o["name"] not in OUTCOMES:
+        if is_goal(o["name"]):
+            check_goal(o)
+        elif o["name"] not in OUTCOMES:
             raise ValueError(f"outcome {o['name']!r} is not known")
     return plan
 
@@ -263,6 +266,8 @@ def label_outcome(base: DataFrame, reviews: DataFrame | None, outcome: str) -> D
 
 
 def rule_column(outcome: str) -> Column:
+    if is_goal(outcome):
+        return sf.col("past_orders")
     if outcome == "low-score-risk":
         return score_wait()
     if outcome == "review-writer":
@@ -272,8 +277,10 @@ def rule_column(outcome: str) -> Column:
     )
 
 
-def build_examples(base: DataFrame, reviews: DataFrame | None, outcome: str) -> DataFrame:
-    rows = label_outcome(base, reviews, outcome)
+def build_examples(
+    base: DataFrame, reviews: DataFrame | None, outcome: str, labelled: DataFrame | None = None
+) -> DataFrame:
+    rows = label_outcome(base, reviews, outcome) if labelled is None else labelled
     order = Window.orderBy("label_time", "order")
     split = sf.when(sf.percent_rank().over(order) < TRAIN_SHARE, "train").otherwise("test")
     return rows.select(
@@ -305,13 +312,22 @@ def build_scoring(base: DataFrame, reviews: DataFrame | None) -> DataFrame:
         sf.col("delivered").isNotNull().alias("delivered"),
         "reviewed",
         sf.col("person").cast("string").alias("person"),
-        *(rule_column(o).cast("double").alias(rule_name(o)) for o in OUTCOMES),
+        *(rule_column(o).cast("double").alias(rule_name(o)) for o in (*OUTCOMES, "goal-")),
         *(sf.col(f).cast("double").alias(f) for f in FEATURES),
     )
 
 
 def rule_name(outcome: str) -> str:
+    if is_goal(outcome):
+        return "rule_goal"
     return "rule_" + outcome.replace("-", "_")
+
+
+def label_goal_examples(
+    spark: SparkSession, catalog: str, base: DataFrame, outcome: dict[str, Any]
+) -> DataFrame:
+    rows = label_goal(spark, catalog, NAMESPACE, base, outcome["custom"])
+    return gate_delivery(rows).withColumn("rule", rule_column(outcome["name"]))
 
 
 def read_order_products(spark: SparkSession, catalog: str, plan: Plan) -> DataFrame | None:

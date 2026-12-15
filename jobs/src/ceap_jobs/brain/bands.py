@@ -30,6 +30,8 @@ def label_band(outcome: str, low: float, high: float) -> str:
         if low == high:
             return f"{low:.0f} earlier written reviews"
         return f"{low:.0f} to {high:.0f} earlier written reviews"
+    if outcome.startswith("goal-"):
+        return f"{low:.0f} to {high:.0f} earlier orders"
     if high <= 0:
         return "first order"
     recent = max(0.0, (REPURCHASE_BASE - high) / 1000)
