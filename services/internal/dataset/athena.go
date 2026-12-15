@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -20,9 +21,10 @@ WHERE dataset_id = ? AND dataset_version = ?
 ORDER BY ordinal`
 
 const (
-	pollInterval = 500 * time.Millisecond
-	maxPolls     = 50
+	pollInterval = 250 * time.Millisecond
+	maxPolls     = 100
 	profileWidth = 12
+	profileTTL   = 10 * time.Minute
 )
 
 type AthenaAPI interface {
@@ -36,10 +38,18 @@ type AthenaProfileReader struct {
 	workgroup string
 	catalog   string
 	sleep     func(context.Context, time.Duration) error
+	now       func() time.Time
+	mu        sync.Mutex
+	cache     map[string]cachedProfile
+}
+
+type cachedProfile struct {
+	columns []ColumnProfile
+	at      time.Time
 }
 
 func NewAthenaProfileReader(client AthenaAPI, workgroup, catalog string, sleep func(context.Context, time.Duration) error) *AthenaProfileReader {
-	return &AthenaProfileReader{client: client, workgroup: workgroup, catalog: catalog, sleep: sleep}
+	return &AthenaProfileReader{client: client, workgroup: workgroup, catalog: catalog, sleep: sleep, now: time.Now, cache: map[string]cachedProfile{}}
 }
 
 func SleepContext(ctx context.Context, d time.Duration) error {
@@ -57,6 +67,30 @@ func (r *AthenaProfileReader) ReadProfile(ctx context.Context, id string, versio
 	if err := ValidateDatasetID(id); err != nil {
 		return nil, err
 	}
+	key := id + "@" + strconv.Itoa(version)
+	if cols, ok := r.readCache(key); ok {
+		return cols, nil
+	}
+	cols, err := r.queryProfile(ctx, id, version)
+	if err == nil && len(cols) > 0 {
+		r.mu.Lock()
+		r.cache[key] = cachedProfile{columns: cols, at: r.now()}
+		r.mu.Unlock()
+	}
+	return cols, err
+}
+
+func (r *AthenaProfileReader) readCache(key string) ([]ColumnProfile, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c, ok := r.cache[key]
+	if !ok || r.now().Sub(c.at) > profileTTL {
+		return nil, false
+	}
+	return c.columns, true
+}
+
+func (r *AthenaProfileReader) queryProfile(ctx context.Context, id string, version int) ([]ColumnProfile, error) {
 	start, err := r.client.StartQueryExecution(ctx, &athena.StartQueryExecutionInput{
 		QueryString:         aws.String(fmt.Sprintf(profileQuery, r.catalog)),
 		WorkGroup:           aws.String(r.workgroup),
