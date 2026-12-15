@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CEAP organizations and teams: milestone 41 mockup</title>
+<style>
+  /* Tokens copied from web/src/styles/tokens.css */
+  :root {
+    color-scheme: light dark;
+    --font: Roboto, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+    --md-sys-color-primary: #2e5bba; --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: #dae2ff; --md-sys-color-on-primary-container: #001946;
+    --md-sys-color-secondary-container: #dbe2f9; --md-sys-color-on-secondary-container: #141b2c;
+    --md-sys-color-tertiary: #715573; --md-sys-color-tertiary-container: #fbd7fc; --md-sys-color-on-tertiary-container: #29132d;
+    --md-sys-color-error: #ba1a1a; --md-sys-color-error-container: #ffdad6; --md-sys-color-on-error-container: #410002;
+    --md-sys-color-success: #1e6b38; --md-sys-color-success-container: #b6f2c0; --md-sys-color-on-success-container: #00210c;
+    --md-sys-color-warning: #7a5900; --md-sys-color-warning-container: #ffdf9e; --md-sys-color-on-warning-container: #261a00;
+    --md-sys-color-surface: #faf8ff; --md-sys-color-on-surface: #1a1b21; --md-sys-color-on-surface-variant: #44464f;
+    --md-sys-color-surface-container-lowest: #ffffff; --md-sys-color-surface-container-low: #f4f3fa;
+    --md-sys-color-surface-container: #eeedf4; --md-sys-color-surface-container-high: #e8e7ef;
+    --md-sys-color-outline: #757780; --md-sys-color-outline-variant: #c5c6d0;
+    --md-sys-shape-corner-small: 8px; --md-sys-shape-corner-medium: 12px; --md-sys-shape-corner-large: 16px; --md-sys-shape-corner-full: 9999px;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --rail-width: 88px; --page-max: 1120px;
+  }
+  :root[data-theme="dark"] {
+    --md-sys-color-primary: #b1c5ff; --md-sys-color-on-primary: #002c71;
+    --md-sys-color-primary-container: #15449e; --md-sys-color-on-primary-container: #dae2ff;
+    --md-sys-color-secondary-container: #3f4759; --md-sys-color-on-secondary-container: #dbe2f9;
+    --md-sys-color-tertiary: #dfbbdf; --md-sys-color-tertiary-container: #583e5a; --md-sys-color-on-tertiary-container: #fbd7fc;
+    --md-sys-color-error: #ffb4ab; --md-sys-color-error-container: #93000a; --md-sys-color-on-error-container: #ffdad6;
+    --md-sys-color-success: #9bd5a5; --md-sys-color-success-container: #00522a; --md-sys-color-on-success-container: #b6f2c0;
+    --md-sys-color-warning: #f5bf48; --md-sys-color-warning-container: #5c4200; --md-sys-color-on-warning-container: #ffdf9e;
+    --md-sys-color-surface: #121318; --md-sys-color-on-surface: #e3e2e9; --md-sys-color-on-surface-variant: #c5c6d0;
+    --md-sys-color-surface-container-lowest: #0d0e13; --md-sys-color-surface-container-low: #1a1b21;
+    --md-sys-color-surface-container: #1e1f25; --md-sys-color-surface-container-high: #292a2f;
+    --md-sys-color-outline: #8f9099; --md-sys-color-outline-variant: #44464f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --md-sys-color-primary: #b1c5ff; --md-sys-color-on-primary: #002c71;
+      --md-sys-color-primary-container: #15449e; --md-sys-color-on-primary-container: #dae2ff;
+      --md-sys-color-secondary-container: #3f4759; --md-sys-color-on-secondary-container: #dbe2f9;
+      --md-sys-color-tertiary: #dfbbdf; --md-sys-color-tertiary-container: #583e5a; --md-sys-color-on-tertiary-container: #fbd7fc;
+      --md-sys-color-error: #ffb4ab; --md-sys-color-error-container: #93000a; --md-sys-color-on-error-container: #ffdad6;
+      --md-sys-color-success: #9bd5a5; --md-sys-color-success-container: #00522a; --md-sys-color-on-success-container: #b6f2c0;
+      --md-sys-color-warning: #f5bf48; --md-sys-color-warning-container: #5c4200; --md-sys-color-on-warning-container: #ffdf9e;
+      --md-sys-color-surface: #121318; --md-sys-color-on-surface: #e3e2e9; --md-sys-color-on-surface-variant: #c5c6d0;
+      --md-sys-color-surface-container-lowest: #0d0e13; --md-sys-color-surface-container-low: #1a1b21;
+      --md-sys-color-surface-container: #1e1f25; --md-sys-color-surface-container-high: #292a2f;
+      --md-sys-color-outline: #8f9099; --md-sys-color-outline-variant: #44464f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font: 15px/1.45 var(--font); background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); }
+  a { color: var(--md-sys-color-primary); }
+  button { font: inherit; }
+  .muted { color: var(--md-sys-color-on-surface-variant); font-size: 13px; }
+  .top { position: sticky; top: 0; z-index: 5; display: flex; gap: var(--space-3); align-items: center;
+    padding: 10px var(--space-4); background: var(--md-sys-color-surface-container-low);
+    border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+  .brand { font-weight: 700; letter-spacing: .02em; }
+  .goto { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--md-sys-color-outline);
+    border-radius: var(--md-sys-shape-corner-full); padding: 6px 12px; color: var(--md-sys-color-on-surface-variant); background: transparent; cursor: pointer; text-align: left; }
+  .goto .short { display: none; }
+  .goto kbd { margin-left: auto; font: 12px var(--mono); border: 1px solid var(--md-sys-color-outline-variant); border-radius: 4px; padding: 0 5px; }
+  .theme { border: 1px solid var(--md-sys-color-outline); background: transparent; color: var(--md-sys-color-on-surface);
+    border-radius: var(--md-sys-shape-corner-full); padding: 6px 12px; cursor: pointer; }
+  .mock { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container); white-space: nowrap; }
+  .shell { display: grid; grid-template-columns: var(--rail-width) 1fr; }
+  nav.rail { position: sticky; top: 53px; height: calc(100vh - 53px); display: flex; flex-direction: column; gap: 4px;
+    padding: var(--space-3) 6px; border-right: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-low); }
+  nav.rail a, nav.bottom a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px;
+    border-radius: var(--md-sys-shape-corner-large); text-decoration: none; color: var(--md-sys-color-on-surface); font-size: 12px; font-weight: 500; }
+  nav.rail a .ic, nav.bottom a .ic { font-size: 20px; line-height: 1; }
+  nav.rail a[aria-current="page"], nav.bottom a[aria-current="page"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+  .badge { position: absolute; top: 4px; right: 14px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; text-align: center;
+    background: var(--md-sys-color-error); color: var(--md-sys-color-surface); }
+  nav.bottom { display: none; }
+  main { padding: var(--space-5); max-width: calc(var(--page-max) + 260px); min-width: 0; }
+  h1 { font-size: 26px; font-weight: 500; margin: 0 0 4px; }
+  h2 { font-size: 17px; font-weight: 600; margin: 0 0 var(--space-3); }
+  h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+  .lead { color: var(--md-sys-color-on-surface-variant); margin: 0 0 var(--space-4); max-width: 760px; }
+  .page { display: none; }
+  .page.on { display: block; }
+  .crumbs { font-size: 13px; color: var(--md-sys-color-on-surface-variant); margin-bottom: 6px; }
+  .family { display: grid; grid-template-columns: 230px 1fr; gap: var(--space-5); }
+  .fmenu a { display: flex; justify-content: space-between; padding: 7px 12px; border-radius: 999px; text-decoration: none; color: var(--md-sys-color-on-surface); font-size: 14px; }
+  .fmenu a.on { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); font-weight: 600; }
+  .fmenu .grp { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--md-sys-color-on-surface-variant); margin: 12px 12px 4px; }
+  .fpick { display: none; width: 100%; padding: 8px; border-radius: 8px; margin-bottom: 12px; background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); border: 1px solid var(--md-sys-color-outline); }
+  .card { background: var(--md-sys-color-surface-container); border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-large); padding: var(--space-4); min-width: 0; }
+  .grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+  .grid2 { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .ok { background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container); }
+  .warn { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
+  .bad { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .info { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 13px;
+    border: 1px solid var(--md-sys-color-outline); background: transparent; color: var(--md-sys-color-primary); cursor: pointer; text-decoration: none; }
+  .btn.fill { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); border-color: var(--md-sys-color-primary); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+  .spread { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; align-items: baseline; }
+  .note { padding: 10px 14px; border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); font-size: 13px; margin-bottom: var(--space-4); }
+
+  /* Loop track */
+  .summary { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); }
+  .loop { position: relative; margin-bottom: var(--space-5); }
+  .loop h2 .muted { font-weight: 400; }
+  .track { display: grid; gap: var(--space-3); grid-template-columns: repeat(4, minmax(0, 1fr)); counter-reset: none; }
+  .track.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .step { position: relative; text-align: left; cursor: pointer; border: 1px solid var(--md-sys-color-outline-variant); border-left: 6px solid var(--edge);
+    border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); padding: 12px 12px 10px; min-width: 0; }
+  .step { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+  .step:hover, .step:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 1px; }
+  .step.ok { --edge: var(--md-sys-color-success); }
+  .step.warn { --edge: var(--md-sys-color-warning); }
+  .step.bad { --edge: var(--md-sys-color-error); }
+  .step.info { --edge: var(--md-sys-color-outline); }
+  .step .num { display: inline-flex; width: 24px; height: 24px; border-radius: 12px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;
+    background: var(--md-sys-color-surface-container-high); margin-right: 6px; }
+  .step .name { font-weight: 600; }
+  .step .what { font-size: 13px; color: var(--md-sys-color-on-surface-variant); margin: 4px 0 8px; }
+  .step .count { font-size: 13px; margin: 2px 0; overflow-wrap: anywhere; }
+  .step .count b { font-variant-numeric: tabular-nums; }
+  .step .foot { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .step .part { font-size: 12px; color: var(--md-sys-color-primary); margin-top: 6px; }
+  .step .gap { font-size: 12px; margin-top: 4px; color: var(--md-sys-color-on-surface-variant); }
+  .step::after { content: "→"; position: absolute; right: -13px; top: 18px; font-size: 14px; color: var(--md-sys-color-outline); }
+  .track > .step:nth-child(4n)::after, .track.five > .step:nth-child(5n)::after { content: ""; }
+  .track > .step:last-child::after { content: ""; }
+  .cycle { margin-top: 8px; font-size: 13px; color: var(--md-sys-color-on-surface-variant); }
+  .legend { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: 13px; color: var(--md-sys-color-on-surface-variant); }
+  .legend i { display: inline-block; width: 6px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-right: 5px; }
+
+  .pin { font: 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 1px dashed var(--md-sys-color-outline); color: var(--md-sys-color-on-surface-variant);
+    background: transparent; cursor: pointer; white-space: nowrap; }
+  .lineage { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+  .lineage .n { padding: 4px 10px; border-radius: 10px; background: var(--md-sys-color-surface-container-high); }
+
+  /* Drawer */
+  .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .35); display: none; z-index: 20; }
+  .drawer { position: fixed; top: 0; right: 0; height: 100%; width: min(460px, 100%); z-index: 21; transform: translateX(100%); transition: transform .2s;
+    background: var(--md-sys-color-surface-container-low); border-left: 1px solid var(--md-sys-color-outline-variant); padding: var(--space-5); overflow: auto; }
+  .drawer.on { transform: none; }
+  .scrim.on { display: block; }
+  pre { font: 12px/1.5 var(--mono); background: var(--md-sys-color-surface-container-high); padding: 12px; border-radius: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* Charts */
+  .bars { display: grid; gap: 6px; }
+  .bar { display: grid; grid-template-columns: minmax(0, 150px) 1fr 84px; gap: 8px; align-items: center; font-size: 13px; }
+  .bar .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .t { position: relative; height: 12px; border-radius: 6px; background: var(--md-sys-color-surface-container-high); }
+  .bar .t i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--md-sys-color-primary); }
+  .bar .t i.w { background: var(--md-sys-color-warning); }
+  .bar .t i.d { background: var(--md-sys-color-error); }
+  .bar .t .line { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed var(--md-sys-color-on-surface-variant); }
+  .bar .v { text-align: right; font-variant-numeric: tabular-nums; }
+  svg text { fill: var(--md-sys-color-on-surface-variant); font: 11px var(--font); }
+  .ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .ladder li { display: grid; grid-template-columns: 28px 1fr; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--md-sys-color-outline-variant); }
+  .ladder li.cur { border: 2px solid var(--md-sys-color-primary); background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .ladder li .k { font-weight: 700; }
+  .ladder li .muted { color: inherit; opacity: .85; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--md-sys-color-outline-variant); vertical-align: top; }
+  th { color: var(--md-sys-color-on-surface-variant); font-weight: 500; font-size: 13px; }
+
+  /* Memo */
+  .sheet { max-width: 800px; background: var(--md-sys-color-surface-container-lowest); border: 1px solid var(--md-sys-color-outline-variant); border-radius: 6px; padding: 28px 32px; }
+  .sheet h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--md-sys-color-primary); margin: 18px 0 6px; }
+  .sheet p { margin: 0 0 6px; }
+  .bigline { font-size: 20px; font-weight: 500; }
+  .kpi { font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+  details.can { margin: 0 0 var(--space-4); } details.can summary { cursor: pointer; font-weight: 600; }
+  .verdict { font-weight: 600; }
+
+  .seg { display: inline-flex; border: 1px solid var(--md-sys-color-outline); border-radius: 999px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: var(--md-sys-color-on-surface); padding: 6px 14px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
+  .view { display: none; }
+  .view.on { display: block; }
+  .block { display: grid; grid-template-columns: 24px 1fr; gap: 10px; padding: 12px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; margin-bottom: 8px; background: var(--md-sys-color-surface-container-lowest); }
+  .block .h { cursor: grab; color: var(--md-sys-color-on-surface-variant); }
+
+  @media (max-width: 1100px) { .track, .track.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } .step::after { content: "" !important; } }
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: 1fr; }
+    nav.rail { display: none; }
+    nav.bottom { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+      background: var(--md-sys-color-surface-container-low); border-top: 1px solid var(--md-sys-color-outline-variant); padding: 4px; }
+    main { padding: var(--space-4) var(--space-3) 96px; }
+    .family { grid-template-columns: 1fr; }
+    .fmenu { display: none; }
+    .fpick { display: block; }
+    .goto span.long, .goto kbd { display: none; }
+    .goto .short { display: inline; }
+    .mock { display: none; }
+    .badge { right: 18px; }
+  }
+  @media (max-width: 600px) {
+    .track, .track.five { grid-template-columns: 1fr; }
+    .step::after { content: "↓" !important; right: auto; left: 18px; top: auto; bottom: -15px; }
+    .track > .step:last-child::after { content: "" !important; }
+    .bar { grid-template-columns: minmax(0, 96px) 1fr 74px; }
+    .sheet { padding: 18px; }
+    table.stack thead { display: none; }
+    table.stack tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+    table.stack td { display: block; border: 0; padding: 3px 0; }
+    table.stack td[data-l]::before { content: attr(data-l) ": "; color: var(--md-sys-color-on-surface-variant); font-size: 12px; }
+    h1 { font-size: 22px; }
+  }
+  @media print {
+    .top, nav, .noprint, .crumbs { display: none !important; }
+    .shell { display: block; } main { padding: 0; }
+    .page { display: none !important; } #p-memo { display: block !important; }
+    .sheet { border: 0; max-width: none; padding: 0; }
+  }
+  /* Milestone 41 additions */
+  .picker { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--md-sys-color-outline); background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface); border-radius: var(--md-sys-shape-corner-full); padding: 6px 12px; cursor: pointer; max-width: 100%; min-width: 0; }
+  .picker .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .picker .sep { color: var(--md-sys-color-on-surface-variant); }
+  .org { font-weight: 600; }
+  .tree { list-style: none; margin: 0; padding: 0; }
+  .tree ul { list-style: none; margin: 0; padding-left: 22px; border-left: 1px dashed var(--md-sys-color-outline-variant); margin-left: 10px; }
+  .tree li { margin: 6px 0; }
+  .unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px;
+    border: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-lowest); }
+  .unit .nm { font-weight: 600; }
+  .unit .nums { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--md-sys-color-on-surface-variant); font-variant-numeric: tabular-nums; }
+  .unit.cur { border: 2px solid var(--md-sys-color-primary); }
+  .kind { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--md-sys-color-outline); color: var(--md-sys-color-on-surface-variant); margin-left: 6px; font-weight: 500; white-space: nowrap; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 var(--space-4); }
+  .tabs a { padding: 6px 14px; border-radius: 999px; text-decoration: none; color: var(--md-sys-color-on-surface); border: 1px solid var(--md-sys-color-outline-variant); font-size: 14px; }
+  .tabs a.on { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); border-color: transparent; font-weight: 600; }
+  .grouphead td { background: var(--md-sys-color-surface-container-high); font-weight: 600; }
+  .meter { height: 10px; border-radius: 5px; background: var(--md-sys-color-surface-container-high); position: relative; margin: 6px 0 2px; }
+  .meter i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--md-sys-color-primary); }
+  .meter i.w { background: var(--md-sys-color-warning); }
+  .from { font-size: 12px; color: var(--md-sys-color-on-surface-variant); }
+  .tree-pick button { width: 100%; text-align: left; border: 0; background: transparent; color: inherit; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+  .tree-pick button:hover, .tree-pick button:focus-visible { background: var(--md-sys-color-surface-container-high); }
+  .tree-pick button[aria-current="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
+  .tree-pick .l1 { padding-left: 26px; } .tree-pick .l2 { padding-left: 46px; }
+  .menu { position: absolute; top: 48px; left: 70px; z-index: 30; display: none; min-width: 220px; padding: 6px; border-radius: 12px;
+    background: var(--md-sys-color-surface-container-high); border: 1px solid var(--md-sys-color-outline-variant); box-shadow: 0 4px 16px rgb(0 0 0 / .2); }
+  .menu.on { display: block; }
+  .menu button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: inherit; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+  .menu button[aria-current="true"] { font-weight: 600; background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+  .switch { border: 1px solid var(--md-sys-color-outline); background: transparent; color: var(--md-sys-color-on-surface); border-radius: var(--md-sys-shape-corner-full); padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; }
+  @media (max-width: 900px) {
+    .top { flex-wrap: wrap; }
+    .top .picker { order: 5; flex: 1 1 100%; }
+    .menu { left: 8px; }
+    .drawer.sheet-bottom { top: auto; bottom: 0; height: 75%; width: 100%; transform: translateY(100%); border-left: 0; border-top: 1px solid var(--md-sys-color-outline-variant); border-radius: 16px 16px 0 0; }
+    .drawer.sheet-bottom.on { transform: none; }
+    nav.rail { top: 100px; }
+  }
+  @media (max-width: 600px) {
+    .unit { grid-template-columns: 1fr; }
+    .tree ul { padding-left: 12px; margin-left: 6px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">CEAP</span>
+  <button class="switch" id="orgbtn" aria-haspopup="menu" aria-expanded="false" aria-label="Organization">Example Group ▾</button>
+  <button class="picker" id="picker" aria-label="Unit"><span>▤</span><span class="path" id="pathtext">Example Group</span><span class="sep">▾</span></button>
+  <span class="mock">Mockup, milestone 41</span>
+  <button class="theme" id="theme" aria-label="Change theme">Theme: auto</button>
+  <div class="menu" id="orgmenu" role="menu" aria-label="Organizations">
+    <button role="menuitem" aria-current="true">Example Group</button>
+    <button role="menuitem">Example Group sandbox</button>
+    <p class="muted" style="margin:6px 10px">The switcher shows only when you belong to two or more organizations.</p>
+  </div>
+</header>
+<div class="shell">
+  <nav class="rail" aria-label="Main">
+    <a href="#home" data-nav="home"><span class="ic">⌂</span>Home</a>
+    <a href="#ownership" data-nav="data"><span class="ic">▦</span>Data</a>
+    <a href="#portfolio" data-nav="models"><span class="ic">◎</span>Models<span class="badge" title="1 model needs attention">1</span></a>
+    <a href="#requests" data-nav="programs"><span class="ic">▶</span>Programs<span class="badge" title="1 data request waits">1</span></a>
+    <a href="#memos" data-nav="reports"><span class="ic">▤</span>Reports</a>
+    <a href="#tree" data-nav="settings"><span class="ic">⚙</span>Settings</a>
+  </nav>
+  <main id="main">
+
+<!-- HOME (Leader view, rollup by unit) -->
+<section class="page" id="p-home">
+  <div class="crumbs">Home · View as Leader</div>
+  <h1 id="home-title">Example Group</h1>
+  <p class="lead" id="home-lead">Two business units and three teams. Retail sells online and Payments runs mobile money. Each row adds up its own subtree.</p>
+  <div class="grid kpis" style="margin-bottom:var(--space-4)">
+    <div class="card"><div class="muted">Datasets</div><div class="kpi" id="k-ds">6</div><button class="pin" data-pin="ds">pin</button></div>
+    <div class="card"><div class="muted">Rows</div><div class="kpi" id="k-rows">448,707</div><button class="pin" data-pin="rows">pin</button></div>
+    <div class="card"><div class="muted">Models in attention</div><div class="kpi" id="k-att">1</div><button class="pin" data-pin="att">pin</button></div>
+    <div class="card"><div class="muted">Memos waiting</div><div class="kpi" id="k-memo">1</div><button class="pin" data-pin="memo">pin</button></div>
+  </div>
+  <div class="card">
+    <h2>By unit</h2>
+    <table class="stack">
+      <thead><tr><th>Unit</th><th>Datasets</th><th>Rows</th><th>Models in attention</th><th>Memos waiting</th><th>Spend this month</th></tr></thead>
+      <tbody id="home-rows"></tbody>
+    </table>
+    <p class="muted" style="margin-top:8px">Spend values are illustrative in this mockup. Every other number comes from the Olist and PaySim fixtures.</p>
+  </div>
+</section>
+
+<!-- SETTINGS > ORGANIZATION: TREE -->
+<section class="page" id="p-tree">
+  <div class="crumbs">Settings / Organization</div>
+  <h1>Organization</h1>
+  <p class="lead">One tree of units. A role on a unit holds on its whole subtree. The kind is a free label; CEAP decides nothing by it.</p>
+  <div class="tabs" role="tablist"><a href="#tree" class="on">Tree</a><a href="#members">Members</a><a href="#roles">Roles</a><a href="#limits">Limits</a><a href="#ownership">Ownership</a><a href="#sharing">Sharing</a></div>
+  <div class="row" style="margin-bottom:12px"><button class="btn fill">Add a unit below Example Group</button><button class="btn">Move a unit</button></div>
+  <ul class="tree">
+    <li><div class="unit"><div><span class="nm">Example Group</span><span class="kind">organization</span>
+      <div class="nums"><span>9 members</span><span>6 datasets</span><span>448,707 rows</span><span>5 models</span></div></div><button class="pin" data-pin="rows">pin</button></div>
+      <ul>
+        <li><div class="unit"><div><span class="nm">Retail</span><span class="kind">business unit</span>
+          <div class="nums"><span>6 members</span><span>5 datasets</span><span>443,707 rows</span><span>4 models</span></div></div><button class="pin" data-pin="retail">pin</button></div>
+          <ul>
+            <li><div class="unit"><div><span class="nm">Orders and delivery</span><span class="kind">team</span>
+              <div class="nums"><span>3 members</span><span>3 datasets</span><span>245,042 rows</span><span>3 models</span></div></div><button class="pin" data-pin="orders">pin</button></div></li>
+            <li><div class="unit cur"><div><span class="nm">Customer care</span><span class="kind">team</span>
+              <div class="nums"><span>2 members</span><span>2 datasets</span><span>198,665 rows</span><span>1 model</span></div></div><button class="pin" data-pin="care">pin</button></div></li>
+          </ul>
+        </li>
+        <li><div class="unit"><div><span class="nm">Payments</span><span class="kind">business unit</span>
+          <div class="nums"><span>2 members</span><span>1 dataset</span><span>5,000 rows</span><span>1 model</span></div></div><button class="pin" data-pin="pay">pin</button></div>
+          <ul>
+            <li><div class="unit"><div><span class="nm">Fraud</span><span class="kind">team</span>
+              <div class="nums"><span>2 members</span><span>1 dataset</span><span>5,000 rows</span><span>1 model</span></div></div><button class="pin" data-pin="pay">pin</button></div></li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+  </ul>
+  <div class="note" style="margin-top:16px">Access checks: <b>Log</b>. CEAP checks every request and logs what it would refuse, and refuses nothing yet. 3 requests would have been refused in the last 7 days. <a href="#audit">Read them</a>, then switch to <b>On</b>.</div>
+</section>
+
+<!-- MEMBERS -->
+<section class="page" id="p-members">
+  <div class="crumbs">Settings / Organization</div>
+  <h1>Members of Customer care</h1>
+  <p class="lead">Retail › Customer care. Roles held above this unit show where they come from.</p>
+  <div class="tabs"><a href="#tree">Tree</a><a href="#members" class="on">Members</a><a href="#roles">Roles</a><a href="#limits">Limits</a><a href="#ownership">Ownership</a><a href="#sharing">Sharing</a></div>
+  <div class="row" style="margin-bottom:12px"><button class="btn fill">Add a member</button><button class="btn">Add a machine client</button></div>
+  <div class="card">
+    <table class="stack">
+      <thead><tr><th>Person</th><th>Role here</th><th>Comes from</th><th></th></tr></thead>
+      <tbody>
+        <tr><td data-l="Person">mai@example.com</td><td data-l="Role here"><span class="chip info">approver</span></td><td data-l="Comes from">Customer care</td><td><button class="btn">Change</button></td></tr>
+        <tr><td data-l="Person">tuan@example.com</td><td data-l="Role here"><span class="chip info">scientist</span></td><td data-l="Comes from">Customer care</td><td><button class="btn">Change</button></td></tr>
+        <tr><td data-l="Person">linh@example.com</td><td data-l="Role here"><span class="chip info">admin</span></td><td data-l="Comes from"><span class="from">from Example Group</span></td><td></td></tr>
+        <tr><td data-l="Person">khoa@example.com</td><td data-l="Role here"><span class="chip info">viewer</span></td><td data-l="Comes from"><span class="from">from Retail</span></td><td></td></tr>
+        <tr><td data-l="Person">reviews-bot (client)</td><td data-l="Role here"><span class="chip info">analyst</span></td><td data-l="Comes from">Customer care</td><td><button class="btn">Change</button></td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="margin-top:8px">A change holds on the person's next request, within 60 seconds. No sign-out is needed. Names are invented.</p>
+  </div>
+</section>
+
+<!-- ROLES -->
+<section class="page" id="p-roles">
+  <div class="crumbs">Settings / Organization</div>
+  <h1>Roles</h1>
+  <p class="lead">Five fixed roles. Each role holds the rights of the roles above it in this table.</p>
+  <div class="tabs"><a href="#tree">Tree</a><a href="#members">Members</a><a href="#roles" class="on">Roles</a><a href="#limits">Limits</a><a href="#ownership">Ownership</a><a href="#sharing">Sharing</a></div>
+  <div class="card">
+    <table class="stack">
+      <thead><tr><th>Role</th><th>Can</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Role"><b>viewer</b></td><td data-l="Can">See pages, numbers and their sources, memos, reports and the audit trail</td></tr>
+        <tr><td data-l="Role"><b>analyst</b></td><td data-l="Can">Run read-only queries, pin to a report, write memos and reports, ask the data owner</td></tr>
+        <tr><td data-l="Role"><b>scientist</b></td><td data-l="Can">Bring and confirm data, edit briefs, checks and programs, train models, practice runs</td></tr>
+        <tr><td data-l="Role"><b>approver</b></td><td data-l="Can">Accept proposals and checks, approve live runs, start and stop actions, answer data requests, use contact values</td></tr>
+        <tr><td data-l="Role"><b>admin</b></td><td data-l="Can">Members, units, limits, ownership and sharing of the subtree. Only an admin of the organization installs apps.</td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="margin-top:8px">Nobody reads raw personal values in CEAP, whatever the role.</p>
+  </div>
+</section>
+
+<!-- LIMITS -->
+<section class="page" id="p-limits">
+  <div class="crumbs">Settings / Organization</div>
+  <h1>Limits of Retail</h1>
+  <p class="lead">Spend counts toward the unit and every unit above it. A team limit can never be above its business unit's limit.</p>
+  <div class="tabs"><a href="#tree">Tree</a><a href="#members">Members</a><a href="#roles">Roles</a><a href="#limits" class="on">Limits</a><a href="#ownership">Ownership</a><a href="#sharing">Sharing</a></div>
+  <div class="grid2">
+    <div class="card"><h3>AI budget, per month</h3>
+      <div class="spread"><span>Retail</span><span class="num">$31.20 of $80.00</span></div><div class="meter"><i style="width:39%"></i></div>
+      <div class="spread"><span class="from">Orders and delivery</span><span class="num from">$9.40 of $40.00</span></div>
+      <div class="spread"><span class="from">Customer care</span><span class="num from">$21.80 of $40.00</span></div>
+      <p class="muted">Parent limit: Example Group, $150.00. Values are illustrative.</p></div>
+    <div class="card"><h3>Glue budget, per month</h3>
+      <div class="spread"><span>Retail</span><span class="num">$46.10 of $60.00</span></div><div class="meter"><i class="w" style="width:77%"></i></div>
+      <div class="spread"><span class="from">Orders and delivery</span><span class="num from">$38.70 of no own limit</span></div>
+      <div class="spread"><span class="from">Customer care</span><span class="num from">$7.40 of no own limit</span></div>
+      <p class="muted">At $0.44 per DPU hour, as CEAP estimates Glue cost today. A job that starts under the limit can end over it. Values are illustrative.</p></div>
+    <div class="card"><h3>Contact rules</h3>
+      <p><b>At most 2 asks per person per 30 days</b> <span class="from">from Example Group</span></p>
+      <p><b>Quiet hours 21:00 to 08:00</b> <span class="from">from Retail</span></p>
+      <p class="muted">A team may make a rule stricter, never looser. Asks by every team count toward one person once.</p></div>
+  </div>
+</section>
+
+<!-- OWNERSHIP (Data) -->
+<section class="page" id="p-ownership">
+  <div class="crumbs">Data · Settings / Organization / Ownership</div>
+  <h1>Datasets and their owners</h1>
+  <p class="lead">Each dataset has one owning unit and one steward. Sharing is read-only unless the owner allows use.</p>
+  <div class="tabs"><a href="#tree">Tree</a><a href="#members">Members</a><a href="#roles">Roles</a><a href="#limits">Limits</a><a href="#ownership" class="on">Ownership</a><a href="#sharing">Sharing</a></div>
+  <div class="card">
+    <table class="stack">
+      <thead><tr><th>Dataset</th><th>Rows</th><th>Owning unit</th><th>Steward</th><th>Shared with</th><th>Personal columns</th></tr></thead>
+      <tbody id="own-rows"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- SHARING -->
+<section class="page" id="p-sharing">
+  <div class="crumbs">Settings / Organization</div>
+  <h1>Sharing</h1>
+  <p class="lead">A grant lets one other unit read one object, or also use it as an input. It never gives build, approve or admin rights. It ends after 90 days unless renewed.</p>
+  <div class="tabs"><a href="#tree">Tree</a><a href="#members">Members</a><a href="#roles">Roles</a><a href="#limits">Limits</a><a href="#ownership">Ownership</a><a href="#sharing" class="on">Sharing</a></div>
+  <div class="card">
+    <table class="stack">
+      <thead><tr><th>Object</th><th>From</th><th>To</th><th>Level</th><th>Join on hashed keys</th><th>Ends</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Object">olist_order_reviews</td><td data-l="From">Customer care</td><td data-l="To">Orders and delivery</td><td data-l="Level"><span class="chip info">use</span></td><td data-l="Join on hashed keys">No</td><td data-l="Ends">2027-03-15</td></tr>
+        <tr><td data-l="Object">olist_customers</td><td data-l="From">Customer care</td><td data-l="To">Orders and delivery</td><td data-l="Level"><span class="chip info">use</span></td><td data-l="Join on hashed keys"><span class="chip warn">Yes</span></td><td data-l="Ends">2027-03-15</td></tr>
+        <tr><td data-l="Object">Memo "Catch bad reviews on late orders"</td><td data-l="From">Orders and delivery</td><td data-l="To">Payments</td><td data-l="Level"><span class="chip info">read</span></td><td data-l="Join on hashed keys">n/a</td><td data-l="Ends">2027-03-15</td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="margin-top:8px">The Olist models learn from orders, reviews and customers, so the Orders and delivery team needs a use grant on the two Customer care tables.</p>
+  </div>
+</section>
+
+<!-- PORTFOLIO grouped by unit -->
+<section class="page" id="p-portfolio">
+  <div class="crumbs">Models</div>
+  <h1>Model portfolio by unit</h1>
+  <p class="lead">At stake is expected outcomes per week (treated × chance) of the actions a model ranks, not the effect of the action.</p>
+  <div class="card">
+    <table class="stack">
+      <thead><tr><th>Verdict</th><th>Model</th><th>At stake per week</th><th>Health</th></tr></thead>
+      <tbody>
+        <tr class="grouphead"><td colspan="4">Retail › Orders and delivery · about 3.6 bad reviews a week <button class="pin" data-pin="stake">pin</button></td></tr>
+        <tr><td data-l="Verdict" class="verdict">The rule decides: the model is 2.8% better, under the 10% bar.</td><td data-l="Model">low-score-risk<div class="muted">Olist · bad review · ranks watch-late-orders</div></td><td data-l="At stake">about 3.6 bad reviews</td><td data-l="Health"><span class="chip info">Not monitored yet</span></td></tr>
+        <tr><td data-l="Verdict" class="verdict">In use: 20% better than the rule, but its action is blocked: no contact column.</td><td data-l="Model">review-writer<div class="muted">Olist · written review · ranks campaign-reviews</div></td><td data-l="At stake">0 (action blocked)</td><td data-l="Health"><span class="chip info">Not monitored yet</span></td></tr>
+        <tr><td data-l="Verdict" class="verdict">The rule decides, and no action uses it yet.</td><td data-l="Model">repurchase<div class="muted">Olist · repeat order in 180 days</div></td><td data-l="At stake">None: no action uses it</td><td data-l="Health"><span class="chip info">Not monitored yet</span></td></tr>
+        <tr class="grouphead"><td colspan="4">Retail › Customer care · not counted</td></tr>
+        <tr><td data-l="Verdict" class="verdict">Not trusted yet: simulated labels, and version 4 failed the label checks.</td><td data-l="Model">response-propensity<div class="muted">program olist-review-request · ask order</div></td><td data-l="At stake">Not counted: simulated labels</td><td data-l="Health"><span class="chip bad">Attention</span><div class="muted">v4: 6 negatives in the train split, need 10</div></td></tr>
+        <tr class="grouphead"><td colspan="4">Payments › Fraud · 0 payments held</td></tr>
+        <tr><td data-l="Verdict" class="verdict">Fixture model: no payment scored at or above the 0.8 hold threshold.</td><td data-l="Model">fraud-check model<div class="muted">PaySim · fraud · ranks fraud-check</div></td><td data-l="At stake">0 held of 59 open transfers and cash-outs</td><td data-l="Health"><span class="chip info">Not monitored yet</span></td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="margin-top:8px">The three Olist models belong to Orders and delivery, because <code>olist_orders_full</code> is the main dataset of their family.</p>
+  </div>
+</section>
+
+<!-- MEMOS grouped -->
+<section class="page" id="p-memos">
+  <div class="crumbs">Reports / Memos</div>
+  <h1>Memos by unit</h1>
+  <p class="lead">Memos keep their frozen numbers. A memo shared with another unit shows its values, and its sources stay with the owner.</p>
+  <div class="card">
+    <table class="stack">
+      <thead><tr><th>Memo</th><th>Unit</th><th>State</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Memo">Catch bad reviews on late orders<div class="muted">About 31 bad reviews expected in 52 open orders, range about 24 to 38</div></td><td data-l="Unit">Retail › Orders and delivery</td><td data-l="State"><span class="chip warn">Waiting for a decision</span></td></tr>
+        <tr><td data-l="Memo">Hold risky cash-outs<div class="muted">57 of 5,000 payments are fraud; 30 of them are cash-outs</div></td><td data-l="Unit">Payments › Fraud</td><td data-l="State"><span class="chip info">Draft</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- REQUESTS inbox -->
+<section class="page" id="p-requests">
+  <div class="crumbs">Programs / Requests</div>
+  <h1>Data requests to Customer care</h1>
+  <p class="lead">A request goes to the approvers of the unit that owns the data, and to its steward. The unit may also post to its webhook.</p>
+  <div class="card">
+    <div class="spread"><h3>A contact column for written reviews</h3><span class="chip warn">Waiting</span></div>
+    <p>From <b>tuan@example.com</b> (Orders and delivery) on <b>olist_customers</b>.</p>
+    <p class="muted">Why: review-writer is 20% better than the rule, but campaign-reviews is blocked because the data has no contact column.</p>
+    <p class="muted">Sent to: mai@example.com (approver), mai@example.com (steward). Also posted to the Customer care webhook.</p>
+    <div class="row"><button class="btn fill">Answer</button><button class="btn">Decline</button></div>
+  </div>
+</section>
+
+<!-- AUDIT with unit -->
+<section class="page" id="p-audit">
+  <div class="crumbs">Programs / Audit trail</div>
+  <h1>Audit trail</h1>
+  <p class="lead">Each entry names the unit of its object at the time of the decision. Filtered to the unit in the picker.</p>
+  <div class="card">
+    <table class="stack">
+      <thead><tr><th>When</th><th>Who</th><th>Unit</th><th>What</th></tr></thead>
+      <tbody>
+        <tr><td data-l="When">2026-12-15 14:09Z</td><td data-l="Who">CEAP (learn run)</td><td data-l="Unit">Retail › Orders and delivery</td><td data-l="What">Retired low-score-risk v2: the rule baseline changed</td></tr>
+        <tr><td data-l="When">example</td><td data-l="Who">linh@example.com</td><td data-l="Unit">Retail › Customer care</td><td data-l="What">Granted olist_customers to Orders and delivery: use, join on hashed keys</td></tr>
+        <tr><td data-l="When">example</td><td data-l="Who">CEAP (access check, log mode)</td><td data-l="Unit">Payments › Fraud</td><td data-l="What">Would refuse: tuan@example.com, GET /datasets/paysim, needs read</td></tr>
+        <tr><td data-l="When">example</td><td data-l="Who">CEAP (move)</td><td data-l="Unit">Example Group</td><td data-l="What">Moved 6 datasets, 4 programs and 5 models into the root unit; changed nothing else</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- DENIED -->
+<section class="page" id="p-denied">
+  <div class="crumbs">Data / paysim</div>
+  <h1>Not found</h1>
+  <p class="lead">You are signed in as tuan@example.com, scientist of Orders and delivery. CEAP shows no dataset with this name in your units.</p>
+  <div class="card"><p>Ask an admin of your organization if you need it. CEAP does not say whether the dataset exists, so a name cannot be guessed.</p></div>
+</section>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Details"></aside>
+  </main>
+</div>
+<nav class="bottom" aria-label="Main">
+  <a href="#home" data-nav="home"><span class="ic">⌂</span>Home</a>
+  <a href="#ownership" data-nav="data"><span class="ic">▦</span>Data</a>
+  <a href="#portfolio" data-nav="models"><span class="ic">◎</span>Models<span class="badge">1</span></a>
+  <a href="#requests" data-nav="programs"><span class="ic">▶</span>Programs<span class="badge">1</span></a>
+  <a href="#tree" data-nav="settings"><span class="ic">⋯</span>More</a>
+</nav>
+<script>
+const UNITS = {
+  root: { name: 'Example Group', path: ['Example Group'], ds: 6, rows: 448707, att: 1, memo: 1, kids: ['retail', 'pay'], lead: 'Two business units and three teams. Retail sells online and Payments runs mobile money. Each row adds up its own subtree.' },
+  retail: { name: 'Retail', path: ['Example Group', 'Retail'], ds: 5, rows: 443707, att: 1, memo: 1, kids: ['orders', 'care'], spend: '$77.30', lead: 'Olist orders, 99,441 orders from 96,096 people, Sep 2016 to Oct 2018.' },
+  orders: { name: 'Orders and delivery', path: ['Example Group', 'Retail', 'Orders and delivery'], ds: 3, rows: 245042, att: 0, memo: 1, kids: [], spend: '$48.10', lead: 'Orders, order lines and products. Late delivery is the main cause of bad reviews.' },
+  care: { name: 'Customer care', path: ['Example Group', 'Retail', 'Customer care'], ds: 2, rows: 198665, att: 1, memo: 0, kids: [], spend: '$29.20', lead: 'Reviews and customers. The customers table holds personal columns.' },
+  pay: { name: 'Payments', path: ['Example Group', 'Payments'], ds: 1, rows: 5000, att: 0, memo: 0, kids: ['fraud'], spend: '$6.90', lead: 'PaySim fixture: 5,000 mobile money payments, 57 of them fraud.' },
+  fraud: { name: 'Fraud', path: ['Example Group', 'Payments', 'Fraud'], ds: 1, rows: 5000, att: 0, memo: 0, kids: [], spend: '$6.90', lead: 'CASH_OUT holds 1,060 payments and 30 frauds; TRANSFER 1,012 and 27.' },
+};
+const DS = [
+  ['olist_orders_full', 99441, 'orders', 'tuan@example.com', 'none', 'customer_id'],
+  ['olist_order_items', 112650, 'orders', 'tuan@example.com', 'none', 'none'],
+  ['olist_products', 32951, 'orders', 'tuan@example.com', 'none', 'none'],
+  ['olist_order_reviews', 99224, 'care', 'mai@example.com', 'Orders and delivery (use)', 'review_comment_title, review_comment_message'],
+  ['olist_customers', 99441, 'care', 'mai@example.com', 'Orders and delivery (use, join on hashed keys)', 'customer_unique_id, customer_zip_code_prefix, customer_city'],
+  ['paysim', 5000, 'fraud', 'an@example.com', 'none', 'not checked'],
+];
+let cur = 'root';
+const fmt = n => n.toLocaleString('en-US');
+function inSub(u, top) { if (u === top) return true; return UNITS[top].kids.some(k => inSub(u, k)); }
+function render() {
+  const u = UNITS[cur];
+  document.getElementById('pathtext').textContent = u.path.join(' › ');
+  document.getElementById('home-title').textContent = u.name;
+  document.getElementById('home-lead').textContent = u.lead;
+  document.getElementById('k-ds').textContent = u.ds;
+  document.getElementById('k-rows').textContent = fmt(u.rows);
+  document.getElementById('k-att').textContent = u.att;
+  document.getElementById('k-memo').textContent = u.memo;
+  const kids = u.kids.length ? u.kids : [cur];
+  document.getElementById('home-rows').innerHTML = kids.map(k => { const c = UNITS[k];
+    return `<tr><td data-l="Unit"><a href="#home" data-unit="${k}">${c.name}</a></td><td data-l="Datasets" class="num">${c.ds}</td><td data-l="Rows" class="num">${fmt(c.rows)}</td><td data-l="Models in attention" class="num">${c.att}</td><td data-l="Memos waiting" class="num">${c.memo}</td><td data-l="Spend this month" class="num">${c.spend || '$84.20'}</td></tr>`; }).join('');
+  document.getElementById('own-rows').innerHTML = DS.filter(d => inSub(d[2], cur)).map(d =>
+    `<tr><td data-l="Dataset"><b>${d[0]}</b></td><td data-l="Rows" class="num">${fmt(d[1])}</td><td data-l="Owning unit">${UNITS[d[2]].path.slice(1).join(' › ')}</td><td data-l="Steward">${d[3]}</td><td data-l="Shared with">${d[4]}</td><td data-l="Personal columns">${d[5] === 'none' || d[5] === 'not checked' ? `<span class="muted">${d[5]}</span>` : `<span class="chip warn">${d[5].split(', ').length}</span> <span class="muted">${d[5]}</span>`}</td></tr>`).join('');
+}
+const SRC = {
+  ds: '-- derived pin: sum of owner items under the picked unit\n-- gsi2: ORGOBJ#example / begins_with(<path>) / DATASET#',
+  rows: '-- derived pin: sum of rows of each dataset version in the subtree\n-- 99,441 + 112,650 + 32,951 + 99,224 + 99,441 + 5,000 = 448,707',
+  retail: '-- derived pin: Orders and delivery 245,042 + Customer care 198,665 = 443,707',
+  orders: '-- derived pin: olist_orders_full 99,441 + olist_order_items 112,650 + olist_products 32,951 = 245,042',
+  care: '-- derived pin: olist_order_reviews 99,224 + olist_customers 99,441 = 198,665',
+  pay: "SELECT count(*) FROM paysim FOR VERSION AS OF <snapshot of v1>\n-- 5,000",
+  att: '-- derived pin: models in attention under the picked unit\n-- response-propensity v4 failed the label checks',
+  memo: '-- derived pin: memos with state shared, waiting for a decision',
+  stake: '-- derived pin: sum of at stake per week of the unit\'s models\n-- watch-late-orders: about 31 over a 60-day window, times 7/60',
+};
+const drawer = document.getElementById('drawer'), scrim = document.getElementById('scrim');
+function openDrawer(html, bottom) { drawer.classList.toggle('sheet-bottom', !!bottom); drawer.innerHTML = `<div class="spread"><span></span><button class="btn" id="close">Close</button></div>${html}`; drawer.classList.add('on'); scrim.classList.add('on'); document.getElementById('close').focus(); document.getElementById('close').onclick = closeDrawer; }
+function closeDrawer() { drawer.classList.remove('on'); scrim.classList.remove('on'); }
+scrim.onclick = closeDrawer;
+function openPicker() {
+  const order = [['root', 0], ['retail', 1], ['orders', 2], ['care', 2], ['pay', 1], ['fraud', 2]];
+  openDrawer(`<h2>Pick a unit</h2><input aria-label="Filter units" placeholder="Filter" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--md-sys-color-outline);background:var(--md-sys-color-surface-container);color:inherit;margin-bottom:8px">
+    <div class="tree-pick">${order.map(([k, l]) => `<button class="l${l}" data-unit="${k}" aria-current="${k === cur}">${l && UNITS[k].kids.length ? 'All of ' : ''}${UNITS[k].name}</button>`).join('')}</div>
+    <p class="muted">Only units in your reach show here. The pick filters Home, Data, Models and Reports to its subtree, and the link keeps it as <code>?unit=</code>.</p>`, window.innerWidth <= 900);
+}
+document.getElementById('picker').onclick = openPicker;
+const orgbtn = document.getElementById('orgbtn'), orgmenu = document.getElementById('orgmenu');
+orgbtn.onclick = e => { e.stopPropagation(); const on = !orgmenu.classList.contains('on'); orgmenu.classList.toggle('on', on); orgbtn.setAttribute('aria-expanded', on); };
+document.addEventListener('click', e => {
+  if (!e.target.closest('#orgmenu') && e.target !== orgbtn) { orgmenu.classList.remove('on'); orgbtn.setAttribute('aria-expanded', 'false'); }
+  const p = e.target.closest('.pin'); if (p) { e.stopPropagation(); openDrawer(`<div class="crumbs">Source</div><h2>Where this number comes from</h2><pre>${(SRC[p.dataset.pin] || SRC.rows).replace(/</g, '&lt;')}</pre><p class="muted">Rollups are derived pins over each unit's own pins.</p>`); return; }
+  const u = e.target.closest('[data-unit]'); if (u) { cur = u.dataset.unit; render(); closeDrawer(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDrawer(); orgmenu.classList.remove('on'); } });
+const themes = ['auto', 'light', 'dark']; let ti = 0;
+function setTheme(t) { ti = themes.indexOf(t); if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; document.getElementById('theme').textContent = 'Theme: ' + t; }
+document.getElementById('theme').onclick = () => setTheme(themes[(ti + 1) % 3]);
+const navOf = { home: 'home', ownership: 'data', portfolio: 'models', requests: 'programs', audit: 'programs', memos: 'reports', tree: 'settings', members: 'settings', roles: 'settings', limits: 'settings', sharing: 'settings', denied: 'data' };
+function route() {
+  const id = (location.hash || '#home').slice(1).split('?')[0];
+  const page = document.getElementById('p-' + id) ? id : 'home';
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + page));
+  document.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === navOf[page]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  closeDrawer(); window.scrollTo(0, 0);
+}
+const qs = new URLSearchParams(location.search);
+if (qs.get('theme')) setTheme(qs.get('theme'));
+if (qs.get('unit') && UNITS[qs.get('unit')]) cur = qs.get('unit');
+window.addEventListener('hashchange', route);
+render(); route();
+</script>
+</body>
+</html>
