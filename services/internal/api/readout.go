@@ -3,9 +3,11 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/candidate"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/readout"
@@ -54,18 +56,25 @@ func (s *Server) GetProgramReadout(ctx context.Context, req gen.GetProgramReadou
 	if err != nil {
 		return nil, err
 	}
+	if err := s.recordCampaignOutcome(ctx, req.Id, r); err != nil {
+		return nil, err
+	}
 	out := convertReadout(r)
 	if out.Live, err = s.applyLiveCheck(ctx, req.Id, r); err != nil {
 		return nil, err
 	}
-	n, err := s.countOverRateLimit(ctx, req.Id, w)
-	if err != nil {
+	if out.OverRateLimit, err = s.findOverRateLimit(ctx, req.Id, w); err != nil {
 		return nil, err
 	}
-	if n > 0 {
-		out.OverRateLimit = &n
-	}
 	return gen.GetProgramReadout200JSONResponse(out), nil
+}
+
+func (s *Server) findOverRateLimit(ctx context.Context, programID string, w readout.Window) (*int, error) {
+	n, err := s.countOverRateLimit(ctx, programID, w)
+	if err != nil || n == 0 {
+		return nil, err
+	}
+	return &n, nil
 }
 
 func (s *Server) countOverRateLimit(ctx context.Context, programID string, w readout.Window) (int, error) {
@@ -121,4 +130,16 @@ func (s *Server) applyLiveCheck(ctx context.Context, programID string, r readout
 		return nil, err
 	}
 	return &gen.LiveCheck{Challenger: v.Challenger, Decision: gen.LiveCheckDecision(v.Decision), Reason: v.Reason}, nil
+}
+
+func (s *Server) recordCampaignOutcome(ctx context.Context, programID string, r readout.Readout) error {
+	action := brain.FindCampaign(programID)
+	treated, holdout := r.Arms["treated"], r.Arms["holdout"]
+	if action == "" || s.deps.Home.Blobs == nil || treated.Outcomes+holdout.Outcomes == 0 {
+		return nil
+	}
+	run := fmt.Sprintf("v%d-%s", r.Window.Version, r.Window.To)
+	o := brain.CampaignOutcome{Action: action, Program: programID, Run: run, Treated: treated.Outcomes, Holdout: holdout.Outcomes,
+		TreatedAnswers: treated.Successes, HoldoutAnswers: holdout.Successes}
+	return brain.RecordOutcome(ctx, s.deps.Home.Blobs, o, s.deps.Now())
 }

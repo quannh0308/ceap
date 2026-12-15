@@ -16,15 +16,15 @@
   - [ ] 2.3 Drivers with direction; registry fields; cost estimate
   - _Requirements: 2.1-2.4_
 
-- [ ] 3. Decide
-  - [ ] 3.1 Score tables per outcome
-  - [ ] 3.2 Expected-value ranking, chance and drivers on actions
-  - [ ] 3.3 `watch-late-orders`, risk in status columns and products
+- [x] 3. Decide
+  - [x] 3.1 Score tables per outcome
+  - [x] 3.2 Expected-value ranking, chance and drivers on actions
+  - [x] 3.3 `watch-late-orders`, risk in status columns and products
   - _Requirements: 3.1-3.3_
 
 - [ ] 4. Learn again
   - [ ] 4.1 Learn after ingest and weekly; brain API and loop state
-  - [ ] 4.2 Campaign outcome records with holdout
+  - [x] 4.2 Campaign outcome records with holdout
   - _Requirements: 4.1, 4.2_
 
 - [ ] 5. Infra: brain Glue job, schedule, routes, IAM

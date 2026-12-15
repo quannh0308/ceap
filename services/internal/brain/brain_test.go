@@ -2,6 +2,7 @@ package brain
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -224,5 +225,20 @@ func TestPredictionsKeepScoredChampionsOnly(t *testing.T) {
 	p, ok := got[LowScore]
 	if len(got) != 1 || !ok || p.Model != "low-score-risk@3" || p.Watch != 2 || p.ProductTable != "risk_o_product" || p.Drivers[0].Direction != "up" {
 		t.Fatalf("predictions %+v", got)
+	}
+}
+
+func TestRecordOutcomeStoresBothArmsPerRun(t *testing.T) {
+	b := &fakeBlobs{}
+	o := CampaignOutcome{Action: "campaign-reviews", Program: "campaign-reviews-shop", Run: "v1-2026-12-15", Treated: 90, Holdout: 10, TreatedAnswers: 9, HoldoutAnswers: 0}
+	if err := RecordOutcome(context.Background(), b, o, time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	var got CampaignOutcome
+	if err := json.Unmarshal(b.items["OUTCOME#campaign-reviews#v1-2026-12-15/"+OutcomeSK], &got); err != nil || got.Holdout != 10 || got.TreatedAnswers != 9 || got.RecordedAt != "2026-12-15T00:00:00Z" {
+		t.Fatalf("outcome %+v %v", got, err)
+	}
+	if FindCampaign("campaign-photos-shop") != "campaign-photos" || FindCampaign("review-request") != "" {
+		t.Fatal("find campaign")
 	}
 }
