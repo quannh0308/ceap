@@ -108,6 +108,22 @@ test('the data home routes sit behind the JWT authorizer', () => {
   }
 });
 
+test('the workbench routes sit behind the JWT authorizer', () => {
+  for (const key of ['GET /families/{id}/pipeline', 'GET /pins/{id}', 'POST /pins/{id}/rerun', 'GET /lineage', 'GET /search', 'GET /about/capabilities']) {
+    template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
+  }
+});
+
+test('the ingest workflow turns off snapshot expiry on each dataset table before it marks the version READY', () => {
+  const machines = template.findResources('AWS::StepFunctions::StateMachine');
+  const ingest = Object.values(machines).find((m) => JSON.stringify(m.Properties.StateMachineName).includes('-ingest'));
+  const definition = JSON.stringify(ingest?.Properties.DefinitionString);
+  expect(definition).toContain('aws-sdk:s3tables:putTableMaintenanceConfiguration');
+  expect(definition).toContain('icebergSnapshotManagement');
+  expect(definition).toMatch(/KeepSnapshots.{0,400}MarkReady/);
+  expect(definition).not.toMatch(/Status[^,]{0,8}enabled/);
+});
+
 test('the run routes sit behind the JWT authorizer', () => {
   for (const key of ['POST /programs/{id}/preview', 'POST /programs/{id}/runs', 'GET /runs/{id}', 'POST /runs/{id}/approve']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });

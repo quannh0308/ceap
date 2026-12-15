@@ -77,6 +77,7 @@ export function datasetOwnerSecretArn(config: StageConfig): string {
 }
 
 export const NEED_REQUESTS_PREFIX = 'handoff/needs/';
+export const PINS_PREFIX = 'pins/';
 
 export function buildConnectStatements(props: RunAccessProps): iam.PolicyStatement[] {
   const arn = (service: string, resource: string) => buildArn(props.config, service, resource);
@@ -86,6 +87,7 @@ export function buildConnectStatements(props: RunAccessProps): iam.PolicyStateme
       resources: [programSecretArn(props.config), datasetOwnerSecretArn(props.config)],
     }),
     new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [props.artifacts.arnForObjects(`${NEED_REQUESTS_PREFIX}*`)] }),
+    new iam.PolicyStatement({ actions: ['s3:PutObject', 's3:GetObject'], resources: [props.artifacts.arnForObjects(`${PINS_PREFIX}*`)] }),
     new iam.PolicyStatement({ actions: ['cognito-idp:AdminGetUser'], resources: [props.userPoolArn] }),
     new iam.PolicyStatement({ actions: ['ses:GetEmailIdentity'], resources: [arn('ses', 'identity/*')] }),
     new iam.PolicyStatement({ actions: ['sns:GetTopicAttributes'], resources: [arn('sns', '*')] }),
