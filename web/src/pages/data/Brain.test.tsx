@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { countInUse, describeChance, describeExpected, describeLift, describeLoss, describeModel, describeRuleUse, describeSource, describeRisk, isLearning, listMeasures, nameLearnButton, roundAbout } from './brainWords';
+import { countInUse, describeActStep, describeArithmetic, describeArrow, describeBandCaption, describeChance, describeExpected, describeLearned, describeLearning, describeModel, describeRank, describeRuleUse, describeSource, describeSplit, describeRisk, describeVerdict, hintMeasure, isLearning, listMeasures, listUsers, nameLearnButton, roundAbout } from './brainWords';
 import { shortTime } from './Brain';
 import type { LearnedModel, SuggestedAction } from './homeQueries';
 
@@ -15,16 +15,69 @@ const MODEL: LearnedModel = { name: 'm', outcome: 'x', entity: 'order', state: '
 const ACTION: SuggestedAction = { id: 'a', kind: 'campaign', by: 'customers', title: 'A', why: 'w', count: 10, unit: 'people', rank: 1, state: 'suggested', ask: 'review' };
 
 test.each([
-  [0.8, 'Its top 10% catches 1.8x as many as the simple rule\u2019s top 10%.'],
-  [0.02, 'Its top 10% is no better than the simple rule yet.'],
-  [-0.2, 'Its top 10% is no better than the simple rule yet.'],
-])('describeLift(%s) puts the lift in plain words', (lift, words) => {
-  expect(describeLift({ ...MODEL, liftAtTop: lift })).toBe(words);
+  [0.19, 'champion', 'Good enough to use: finds 19% more written reviews than the rule; the bar is 10% more.'],
+  [0.029, 'rejected', 'Not used: finds only 2.9% more written reviews than the rule; the bar is 10% more.'],
+  [-0.25, 'rejected', 'Not used: finds 25% fewer written reviews than the rule; the bar is 10% more.'],
+])('describeVerdict(%s, %s) leads with a plain trust line', (lift, state, words) => {
+  expect(describeVerdict({ ...MODEL, state, liftAtTop: lift, outcomeNoun: 'written reviews' })).toBe(words);
+});
+
+test('one sample size story: learned from the older split, tested on the newer one', () => {
+  const m = { ...MODEL, examples: 98673, ruleExamples: 78938 };
+  expect(describeSplit(m)).toBe('Learned from 78,938 orders, tested on 19,735 newer orders.');
+  expect(describeSplit(MODEL)).toBeUndefined();
+  expect(describeBandCaption(m)).toBe('Outcome rate by rule band, measured on the 78,938 orders CEAP learned from');
+  expect(describeBandCaption(MODEL)).toBe('Outcome rate by rule band');
+  expect(listMeasures(m).map((r) => r[0])).toEqual(['Learned from', 'Tested on, newer', 'All examples', 'With the outcome']);
+  expect(hintMeasure('Calibration gap')).toMatch(/under 0.05 is good/);
+});
+
+test('drivers read as more of a thing makes the outcome more or less likely', () => {
+  expect(describeArrow({ feature: 'days_late', label: 'Days late against the promised date', weight: 1, direction: 'up' }).words).toBe('More days late against the promised date \u2192 more likely');
+  expect(describeArrow({ feature: 'price', label: 'Order price', weight: 1, direction: 'down' }).words).toBe('More order price \u2192 less likely');
+  expect(describeArrow({ feature: 'region_code', label: 'Buyer region', weight: 1, direction: 'down' }).words).toBe('Buyer region \u2192 depends on the value');
+  expect(describeArrow({ feature: 'x', label: 'X', weight: 1 }).arrow).toBe('\u2195');
+});
+
+const WATCH: SuggestedAction = { ...ACTION, id: 'watch-late-orders', kind: 'check', by: 'source', unit: 'orders', count: 52, chance: 0.5982, expectedValue: 31.1, outcomeUnit: 'bad reviews spotted early', decider: 'rule', model: 'rule: Days to delivery, late first' };
+const LOW: LearnedModel = { ...MODEL, name: 'low-score-risk', state: 'rejected', decider: 'rule', ruleLabel: 'Days to delivery, late first', outcome: 'The order gets a 1 or 2 star review', outcomeNoun: 'bad reviews', bands: [{ label: 'delivered in 1 to 4 days', examples: 5, rate: 0.0718 }, { label: 'delivered in 21 to 70 days', examples: 5, rate: 0.1583 }, { label: 'not delivered when reviewed', examples: 5, rate: 0.5982 }] };
+
+test('the Why panel says what happened per outcome, never that CEAP has not learned', () => {
+  const writer = { ...MODEL, name: 'review-writer', version: 6, outcomeNoun: 'written reviews' };
+  const repurchase = { ...MODEL, name: 'repurchase', state: 'rejected', decider: 'rule', outcomeNoun: 'repeat orders', ruleLabel: 'Most recent buyers first, then most frequent' };
+  expect(describeLearning(WATCH, [LOW])).toBe('CEAP tested a model for bad reviews; the simple rule was better, so this check uses the rule (days to delivery).');
+  expect(describeLearning({ ...ACTION, id: 'segment-at_risk', kind: 'program' }, [repurchase])).toBe('CEAP tested a model for repeat orders; the simple rule was better, so this list uses the rule (most recent buyers first).');
+  expect(describeLearning({ ...ACTION, model: 'review-writer@6' }, [writer])).toBe('CEAP tested a model for written reviews; it beat the simple rule, so the model sets the chance.');
+  expect(describeLearning({ ...ACTION, kind: 'data_request' }, [])).toBe('Nothing to learn for a data request: ranked by how many records it fixes.');
+  expect(describeLearning({ ...ACTION, kind: 'status_columns' }, [])).toMatch(/^Nothing to learn here/);
+  expect(describeLearning(ACTION, [])).toMatch(/^CEAP has not learned this kind of action yet/);
+  expect(listUsers(LOW, [WATCH, ACTION]).map((a) => a.id)).toEqual(['watch-late-orders']);
+  expect(listUsers({ ...MODEL, actionIds: ['a'] }, [ACTION]).map((a) => a.id)).toEqual(['a']);
+});
+
+test('expected value shows its arithmetic, and the rank says why', () => {
+  const campaign = { ...ACTION, count: 135, holdout: 0.1, chance: 0.4412, expectedValue: 121 * 0.4412, outcomeUnit: 'people who write a review' };
+  expect(describeArithmetic(campaign)).toBe('121 people get the ask (135 minus 14 kept as a comparison group) \u00d7 44.1% = about 53');
+  expect(describeArithmetic(WATCH)).toBe('52 orders \u00d7 59.8% = about 31');
+  expect(describeArithmetic(ACTION)).toBeUndefined();
+  expect(describeRank({ ...campaign, state: 'blocked', blocked: 'No email or phone column yet. A test run without sending still works.' }, 8)).toBe("Rank 8: can't start until there is a contact column; once it can, it would rank by its expected 53 people who write a review.");
+  expect(describeRank({ ...ACTION, state: 'blocked', blocked: 'Nothing to watch.' }, 3)).toBe("Rank 3: can't start until nothing to watch; once it can, it would rank by its reach of 10 people.");
+  expect(describeRank({ ...ACTION, id: 'request-contact' }, 1)).toBe('Rank 1: first, because every campaign waits on it.');
+  expect(describeRank({ ...ACTION, state: 'running' }, 7)).toBe('Rank 7: already on.');
+  expect(describeRank(WATCH, 2)).toBe('Rank 2: ranked by its expected 31 bad reviews spotted early.');
+});
+
+test('the act step and the summary line follow real state', () => {
+  expect(describeActStep([{ ...ACTION, kind: 'status_columns', state: 'running' }, WATCH])).toEqual({ state: 'done', note: 'Status columns on; 1 check suggested' });
+  expect(describeActStep([{ ...ACTION, state: 'running' }])).toEqual({ state: 'done', note: 'A: on' });
+  expect(describeActStep([])).toEqual({ state: 'waiting', note: undefined });
+  expect(describeLearned(LOW, WATCH)).toBe('Orders not delivered when reviewed: the order gets a 1 or 2 star review 59.8% of the time, against 7.2% to 15.8% for the others. CEAP uses this to watch 52 open orders.');
+  expect(describeLearned(LOW)).toMatch(/for the others\.$/);
+  expect(describeLearned(MODEL)).toBeUndefined();
 });
 
 test('the contract nouns name what the model and the action count', () => {
-  expect(describeLift({ ...MODEL, liftAtTop: 1.3, outcomeNoun: 'bad reviews' })).toBe('Its top 10% catches 2.3x as many bad reviews as the simple rule\u2019s top 10%.');
-  expect(describeExpected({ ...ACTION, expectedValue: 40, outcomeUnit: 'bad reviews prevented' })).toBe('About 40 bad reviews prevented expected');
+  expect(describeExpected({ ...ACTION, expectedValue: 40, outcomeUnit: 'bad reviews prevented' })).toBe('Expected: about 40 bad reviews prevented');
   expect(listMeasures({ ...MODEL, ruleLabel: 'Days to delivery' })[0]).toEqual(['Simple rule', 'Days to delivery']);
   const brain = { id: 'd', state: 'not_set_up', models: [], loop: [] };
   expect(nameLearnButton(brain, false)).toBe('Start learning');
@@ -39,12 +92,10 @@ test('shortTime keeps bad input as is', () => {
 
 test('describeModel says why the rule won in plain words, never the raw measures', () => {
   const lost = { ...MODEL, state: 'rejected', reason: 'AUC 0.729 vs rule 0.665, gap low 0.051, lift 0.03: lift < 0.10', liftAtTop: 0.03, outcomeNoun: 'bad reviews', ruleLabel: 'Days from purchase to delivery, orders not delivered at review time first' };
-  expect(describeModel(lost)).toBe('Not better enough than the rule (days from purchase to delivery): its top 10% finds 3% more bad reviews; it needs 10%.');
-  expect(describeLoss({ ...MODEL, liftAtTop: -0.2 })).toBe('Not better enough than the rule (the simple rule): its top 10% finds 20% fewer outcomes; it needs 10%.');
-  expect(describeLoss(MODEL)).toBe('Not better enough than the rule (the simple rule).');
+  expect(describeModel(lost)).toBe('Not used: finds only 3% more bad reviews than the rule; the bar is 10% more.');
+  expect(describeModel({ ...MODEL, state: 'rejected' })).toBe('It did not beat the simple rule, so CEAP keeps the rule.');
   expect(describeModel({ ...MODEL, state: 'no_labels', reason: 'needs a reviews table' })).toBe('needs a reviews table');
-  expect(describeRuleUse({ ...lost, decider: 'rule', ruleExamples: 79000 })).toBe('CEAP uses the rule here: Days from purchase to delivery, orders not delivered at review time first, measured on 79,000 orders.');
-  expect(describeRuleUse({ ...MODEL, entity: 'buyer', decider: 'rule', ruleExamples: 5 })).toBe('CEAP uses the rule here: the simple rule, measured on 5 examples.');
+  expect(describeRuleUse({ ...lost, decider: 'rule' })).toBe('CEAP uses the simple rule here: Days from purchase to delivery, orders not delivered at review time first.');
   expect(describeRuleUse(MODEL)).toBeUndefined();
   expect(listMeasures({ ...MODEL, decider: 'rule' })).toContainEqual(['Decided by', 'The rule, calibrated by band']);
   expect(listMeasures({ ...MODEL, decider: 'model' })).toContainEqual(['Decided by', 'The model']);
@@ -58,8 +109,8 @@ test.each([[42.4, 42], [412, 410], [1234, 1200], [98765, 99000]])('roundAbout(%s
 });
 
 test('expected value and chance read as plain sentences, and stay empty without a model', () => {
-  expect(describeExpected({ ...ACTION, expectedValue: 412 })).toBe('About 410 reviews expected');
-  expect(describeExpected({ ...ACTION, ask: undefined, expectedValue: 5 })).toBe('About 5 good outcomes expected');
+  expect(describeExpected({ ...ACTION, expectedValue: 412 })).toBe('Expected: about 410 reviews');
+  expect(describeExpected({ ...ACTION, ask: undefined, expectedValue: 5 })).toBe('Expected: about 5 good outcomes');
   expect(describeExpected(ACTION)).toBeUndefined();
   expect(describeChance({ ...ACTION, chance: 0.31 })).toBe('31% chance per person');
   expect(describeChance({ ...ACTION, unit: 'orders', chance: 0.31 })).toBe('31% chance each');
@@ -73,7 +124,7 @@ test('the brain helpers count models in use, see learning, list measures and gra
   expect(countInUse(undefined)).toBeUndefined();
   expect(isLearning({ id: 'd', state: 'ready', models: [{ ...MODEL, state: 'training' }], loop: [] })).toBe(true);
   expect(isLearning(undefined)).toBe(false);
-  expect(listMeasures(MODEL).map((r) => r[0])).toEqual(['Examples', 'With the outcome']);
+  expect(listMeasures(MODEL).map((r) => r[0])).toEqual(['All examples', 'With the outcome']);
   expect(listMeasures({ ...MODEL, examples: 0, auc: 0.7, liftAtTop: -0.1 })).toContainEqual(['AUC, model vs rule', '0.70 vs \u2013']);
   expect(describeRisk(0.3)).toEqual({ label: 'High 30%', tone: 'error' });
   expect(describeRisk(0.15).tone).toBe('warning');
@@ -85,12 +136,12 @@ test('the brain page shows each model in plain words, with drivers, ranked actio
   expect(await screen.findByRole('heading', { level: 1, name: 'What CEAP learned' })).toBeInTheDocument();
   const risk = await screen.findByRole('region', { name: 'The order gets a 1 or 2 star review' });
   expect(risk).toHaveTextContent('In use');
-  expect(risk).toHaveTextContent('Its top 10% catches 1.8x as many as the simple rule\u2019s top 10%.');
+  expect(risk).toHaveTextContent('Good enough to use: finds 80% more outcomes than the rule; the bar is 10% more.');
   const drivers = within(risk).getByRole('list', { name: /What moves/ });
-  expect(within(drivers).getAllByRole('listitem')[0]).toHaveTextContent('Days the delivery was late, raises the chance');
-  expect(await within(risk).findByText('Ranks: Flag reviews written before delivery')).toBeInTheDocument();
+  expect(within(drivers).getAllByRole('listitem')[0]).toHaveTextContent('More days the delivery was late \u2192 more likely');
+  expect(await within(risk).findByRole('link', { name: 'Flag reviews written before delivery' })).toHaveAttribute('href', expect.stringMatching(/\/data\/olist_orders\/actions\?why=/));
   expect(within(risk).getByText('How we measured')).toBeInTheDocument();
-  expect(risk.querySelector('p')).not.toHaveTextContent(/AUC/);
+  expect(risk.querySelector('p.verdict')).not.toHaveTextContent(/AUC/);
   expect(screen.getByRole('region', { name: 'The customer buys again within 6 months' })).toHaveTextContent('Not used');
   expect(screen.getByRole('region', { name: 'The customer answers a CEAP ask' })).toHaveTextContent('CEAP has not sent an ask yet');
   const loop = screen.getByRole('region', { name: 'Learning loop' });
@@ -134,20 +185,21 @@ test('data with no outcome to learn from says why and offers no button', async (
 
 test('the Why panel and the cards show the learned chance, or say they rank by reach', async () => {
   renderApp('/data/olist_orders/actions');
-  const cards = await screen.findByRole('list', { name: 'Suggested actions' });
-  expect(within(cards).getAllByRole('listitem')[0]).toHaveTextContent('About 42 reviews expected');
+  const cards = await screen.findByRole('group', { name: 'Suggested actions' });
+  expect(within(cards).getAllByRole('listitem')[0]).toHaveTextContent('Expected: about 42 reviews');
   const why = screen.getByRole('region', { name: 'Why this action' });
-  expect(why).toHaveTextContent('About 42 reviews expected');
+  expect(why).toHaveTextContent('Expected: about 42 reviews');
+  expect(why).toHaveTextContent(/Rank 1: /);
   expect(why).toHaveTextContent('31% chance per person, from what CEAP learned.');
-  expect(within(why).getByRole('list', { name: 'What moves the chance' })).toHaveTextContent('Days since delivery, lowers the chance');
+  expect(within(why).getByRole('list', { name: 'What moves the chance' })).toHaveTextContent('More days since delivery \u2192 less likely');
   await userEvent.click(within(within(cards).getAllByRole('listitem')[1]).getByRole('button', { name: 'Why' }));
-  expect(screen.getByRole('region', { name: 'Why this action' })).toHaveTextContent('Ranked by reach until CEAP has learned this.');
+  expect(screen.getByRole('region', { name: 'Why this action' })).not.toHaveTextContent('until CEAP has learned');
 });
 
 test('the summary shows expected outcomes on learned actions', async () => {
   renderApp('/data/olist_orders');
   const suggested = await screen.findByRole('region', { name: 'Suggested actions' });
-  expect(within(suggested).getAllByRole('listitem')[0]).toHaveTextContent('About 42 reviews expected.');
+  expect(within(suggested).getAllByRole('listitem')[0]).toHaveTextContent('Expected: about 42 reviews.');
 });
 
 test('products show a bad review risk chip with a hint, and hide the column without risk', async () => {
@@ -163,4 +215,25 @@ test('the products table drops the risk column when no row has risk', async () =
   const table = await screen.findByRole('table');
   expect(await within(table).findByText('p1')).toBeInTheDocument();
   expect(within(table).queryByRole('columnheader', { name: 'Bad review risk' })).not.toBeInTheDocument();
+});
+
+test('actions group by whether they can start, and a learned card link opens its Why panel', async () => {
+  renderApp('/data/online_retail/actions');
+  expect(await screen.findByRole('heading', { name: 'Can start now' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Waiting on a fix' })).toBeInTheDocument();
+  const blocked = within(screen.getByRole('list', { name: 'Waiting on a fix' })).getAllByRole('listitem')[0];
+  const title = blocked.querySelector('.action-title')?.textContent ?? '';
+  await userEvent.click(within(blocked).getByRole('button', { name: 'Why' }));
+  expect(screen.getByRole('region', { name: 'Why this action' })).toHaveTextContent(`Why: ${title}`);
+  expect(screen.getByRole('region', { name: 'Why this action' })).toHaveTextContent(/can't start until/);
+});
+
+test('a ?why= link opens that action first', async () => {
+  renderApp('/data/olist_orders/actions');
+  const cards = within(await screen.findByRole('group', { name: 'Suggested actions' })).getAllByRole('listitem');
+  const second = cards[1].querySelector('.action-title')?.textContent ?? '';
+  const id = (await (await fetch(`${API}/datasets/olist_orders/actions`)).json()).actions.find((a: SuggestedAction) => a.title === second).id;
+  cleanup();
+  renderApp(`/data/olist_orders/actions?why=${id}`);
+  expect(await screen.findByRole('region', { name: 'Why this action' })).toHaveTextContent(`Why: ${second}`);
 });

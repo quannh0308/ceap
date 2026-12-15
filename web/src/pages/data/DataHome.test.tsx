@@ -145,7 +145,7 @@ test('actions are ranked, explain why and start with the chosen cadence', async 
     if (request.url.includes('/start')) void request.clone().json().then((b) => bodies.push(b));
   });
   const { container } = renderApp('/data/olist_orders/actions');
-  const cards = within(await screen.findByRole('list', { name: 'Suggested actions' })).getAllByRole('listitem');
+  const cards = within(await screen.findByRole('group', { name: 'Suggested actions' })).getAllByRole('listitem');
   expect(cards).toHaveLength(6);
   expect(cards[0]).toHaveTextContent('1 of 6 \u00b7 Ask customers');
   expect(cards[0]).toHaveTextContent('Reaches 135 people.');
@@ -165,7 +165,7 @@ test('actions are ranked, explain why and start with the chosen cadence', async 
 
 test('a blocked action says why and cannot start', async () => {
   renderApp('/data/online_retail/actions');
-  const cards = within(await screen.findByRole('list', { name: 'Suggested actions' })).getAllByRole('listitem');
+  const cards = within(await screen.findByRole('group', { name: 'Suggested actions' })).getAllByRole('listitem');
   const blocked = cards.find((c) => c.textContent?.includes('Daily review campaign')) as HTMLElement;
   expect(within(blocked).getByRole('button', { name: 'Start daily campaign' })).toBeDisabled();
   expect(blocked).toHaveTextContent("Can't start yet: no contact column");

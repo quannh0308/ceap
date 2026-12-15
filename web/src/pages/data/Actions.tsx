@@ -1,15 +1,15 @@
-import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { count } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { DatasetQuestions } from '../DatasetQuestions';
 import { ActionStart, StateChip } from './ActionStart';
-import { useActions, type SuggestedAction } from './homeQueries';
+import { useActions, useBrain, type LearnedModel, type SuggestedAction } from './homeQueries';
 import { describeReach, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { DriverBars } from './Brain';
-import { describeChance, describeExpected, describeSource, NOT_LEARNED } from './brainWords';
+import { countTreated, describeArithmetic, describeChance, describeExpected, describeLearning, describeRank, describeSource } from './brainWords';
 
 export function showPanel(): void {
   if (!window.matchMedia?.('(max-width: 1099px)').matches) return;
@@ -20,9 +20,19 @@ export function rankActions(actions: SuggestedAction[]): SuggestedAction[] {
   return [...actions].sort((a, b) => a.rank - b.rank || b.count - a.count);
 }
 
-function ActionCard({ id, action, position, total, open, onWhy }: { id: string; action: SuggestedAction; position: number; total: number; open: boolean; onWhy: () => void }) {
+export function groupActions(actions: SuggestedAction[]): { title: string; actions: SuggestedAction[] }[] {
+  const groups = [
+    { title: 'Can start now', actions: actions.filter((a) => a.state !== 'blocked') },
+    { title: 'Waiting on a fix', actions: actions.filter((a) => a.state === 'blocked') },
+  ];
+  return groups.filter((g) => g.actions.length > 0);
+}
+
+interface CardProps { id: string; action: SuggestedAction; position: number; total: number; open: boolean; onWhy: () => void }
+
+function ActionCard({ id, action, position, total, open, onWhy }: CardProps) {
   return (
-    <li className={`action-card${open ? ' open' : ''}${position === 1 ? ' top' : ''}`}>
+    <li className={`action-card${open ? ' open' : ''}`}>
       <div className="action-card-head">
         <span className="who">{position} of {total}{' \u00b7 '}{WHO[action.by] ?? action.by}</span>
         {action.state !== 'suggested' && <StateChip action={action} />}
@@ -50,7 +60,7 @@ function CadencePicker({ value, onChange }: { value: string; onChange: (v: strin
 }
 
 function WhyFacts({ action }: { action: SuggestedAction }) {
-  const held = action.kind === 'campaign' && action.holdout ? Math.round(action.count * action.holdout) : undefined;
+  const held = action.kind === 'campaign' && action.holdout ? action.count - countTreated(action) : undefined;
   return (
     <ul className="value-list">
       <li><span>Records reached</span><span>{describeReach(action)}</span></li>
@@ -60,26 +70,28 @@ function WhyFacts({ action }: { action: SuggestedAction }) {
   );
 }
 
-function WhyLearned({ action }: { action: SuggestedAction }) {
+function WhyLearned({ action, models }: { action: SuggestedAction; models: LearnedModel[] }) {
   const expected = describeExpected(action);
-  if (!expected) return <p className="muted">{NOT_LEARNED}</p>;
   return (
     <div className="why-learned">
-      <p className="expected">{expected}</p>
-      <p className="muted">{describeChance(action)}, {describeSource(action)}.</p>
+      <p>{describeLearning(action, models)}</p>
+      {expected && <p className="expected">{expected}</p>}
+      {expected && <p className="muted arithmetic">{describeArithmetic(action)}. {describeChance(action)}, {describeSource(action)}.</p>}
       {(action.drivers ?? []).length > 0 && <DriverBars drivers={action.drivers ?? []} label="What moves the chance" />}
     </div>
   );
 }
 
-function WhyPanel({ id, action }: { id: string; action: SuggestedAction }) {
+function WhyPanel({ id, action, position, models, focus }: { id: string; action: SuggestedAction; position: number; models: LearnedModel[]; focus: boolean }) {
   const [cadence, setCadence] = useState(action.cadence ?? 'daily');
   const campaign = action.kind === 'campaign';
+  useEffect(() => { if (focus) showPanel(); }, [focus]);
   return (
     <Card title={`Why: ${action.title}`} label="Why this action" variant="elevated">
       <span id="why-panel" />
+      <p className="rank-why">{describeRank(action, position)}</p>
       <p>{action.why}</p>
-      <WhyLearned action={action} />
+      <WhyLearned action={action} models={models} />
       <WhyFacts action={action} />
       {action.evidence && <details className="evidence"><summary>Evidence</summary><pre><code>{action.evidence}</code></pre></details>}
       {campaign && action.state === 'suggested' && <CadencePicker value={cadence} onChange={setCadence} />}
@@ -88,9 +100,31 @@ function WhyPanel({ id, action }: { id: string; action: SuggestedAction }) {
   );
 }
 
+function ActionGroups({ id, actions, openId, onWhy }: { id: string; actions: SuggestedAction[]; openId: string; onWhy: (id: string) => void }) {
+  return (
+    <div className="action-groups" role="group" aria-label="Suggested actions">
+      {groupActions(actions).map((g) => (
+        <section key={g.title} aria-label={g.title}>
+          <h2 className="action-group-title">{g.title}</h2>
+          <ol className="action-cards" aria-label={g.title}>
+            {g.actions.map((a) => {
+              const position = actions.indexOf(a) + 1;
+              return <ActionCard key={a.id} id={id} action={a} position={position} total={actions.length} open={a.id === openId} onWhy={() => onWhy(a.id)} />;
+            })}
+          </ol>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 function ActionList({ id }: { id: string }) {
   const list = useActions(id);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const models = useBrain(id).data?.models ?? [];
+  const [params] = useSearchParams();
+  const asked = params.get('why');
+  const [openId, setOpenId] = useState<string | null>(asked);
+  const [focus, setFocus] = useState(asked !== null);
   if (list.isPending) return <Skeleton label="Loading actions" />;
   if (list.isError) return <NotReady what="The action list" />;
   const actions = rankActions(list.data.actions);
@@ -98,10 +132,8 @@ function ActionList({ id }: { id: string }) {
   if (!open) return <NotReady what="The action list" reason="CEAP has no action to suggest for this data yet." />;
   return (
     <div className="actions-layout">
-      <ol className="action-cards" aria-label="Suggested actions">
-        {actions.map((a, i) => <ActionCard key={a.id} id={id} action={a} position={i + 1} total={actions.length} open={a.id === open.id} onWhy={() => { setOpenId(a.id); showPanel(); }} />)}
-      </ol>
-      <WhyPanel key={open.id} id={id} action={open} />
+      <ActionGroups id={id} actions={actions} openId={open.id} onWhy={(a) => { setOpenId(a); setFocus(true); showPanel(); }} />
+      <WhyPanel key={open.id} id={id} action={open} position={actions.indexOf(open) + 1} models={models} focus={focus} />
     </div>
   );
 }
@@ -110,7 +142,7 @@ export function Actions() {
   const { id = '' } = useParams();
   return (
     <div className="data-page">
-      <PageHeader title="Actions" subtitle="What to do next. Actions that can run come first, then the ones that wait on a fix." />
+      <PageHeader title="Actions" subtitle="What to do next. Actions that can start come first, then the ones that wait on a fix." />
       <ActionList id={id} />
       <Fold title="Questions CEAP asked about this data"><DatasetQuestions id={id} /></Fold>
     </div>

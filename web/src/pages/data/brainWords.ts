@@ -16,16 +16,27 @@ export const LOOP_STATES: Record<string, { label: string; tone: Tone }> = {
   blocked: { label: 'Blocked', tone: 'warning' },
 };
 
-const ARROWS: Record<string, { arrow: string; words: string }> = {
-  up: { arrow: '\u2191', words: 'raises the chance' },
-  down: { arrow: '\u2193', words: 'lowers the chance' },
-  mixed: { arrow: '\u2195', words: 'moves it both ways' },
-};
+const LIKELY: Record<string, string> = { up: 'more likely', down: 'less likely' };
+const ARROW_SIGNS: Record<string, string> = { up: '\u2191', down: '\u2193', mixed: '\u2195' };
 
 const OUTCOME_NOUNS: Record<string, string> = { review: 'reviews', photo: 'photos', answer: 'answers' };
 
+const BAR = 'the bar is 10% more';
+
+const MEASURE_HINTS: Record<string, string> = {
+  'AUC, model vs rule': 'How well it puts likely records before unlikely ones: 0.5 is a coin flip, 1 is perfect.',
+  'Top 10% lift over the rule': 'Extra outcomes in its top 10% over the rule\u2019s top 10%: it must reach +10% to be used.',
+  'Calibration gap': 'Average gap between the chance it gives and what happened: under 0.05 is good.',
+};
+
+const MODEL_FOR: Record<string, string> = { 'segment-': 'repurchase' };
+
 export function describeArrow(driver: Driver): { arrow: string; words: string } {
-  return ARROWS[driver.direction ?? 'mixed'] ?? ARROWS.mixed;
+  const dir = driver.direction ?? 'mixed';
+  const arrow = ARROW_SIGNS[dir] ?? ARROW_SIGNS.mixed;
+  const likely = LIKELY[dir];
+  if (!likely || driver.feature.endsWith('_code')) return { arrow, words: `${driver.label} \u2192 depends on the value` };
+  return { arrow, words: `More ${driver.label.charAt(0).toLowerCase()}${driver.label.slice(1)} \u2192 ${likely}` };
 }
 
 export function roundAbout(n: number): number {
@@ -34,48 +45,61 @@ export function roundAbout(n: number): number {
   return Math.round(n / step) * step;
 }
 
-export function describeLift(model: LearnedModel): string | undefined {
+export function describeVerdict(model: LearnedModel): string | undefined {
   if (model.liftAtTop === undefined) return undefined;
-  const times = 1 + model.liftAtTop;
-  if (times < 1.05) return 'Its top 10% is no better than the simple rule yet.';
-  const what = model.outcomeNoun ? ` ${model.outcomeNoun}` : '';
-  return `Its top 10% catches ${times.toFixed(1)}x as many${what} as the simple rule\u2019s top 10%.`;
+  const noun = model.outcomeNoun ?? 'outcomes';
+  const share = percent(Math.abs(model.liftAtTop));
+  if (model.state === 'champion') return `Good enough to use: finds ${share} more ${noun} than the rule; ${BAR}.`;
+  if (model.liftAtTop < 0) return `Not used: finds ${share} fewer ${noun} than the rule; ${BAR}.`;
+  return `Not used: finds only ${share} more ${noun} than the rule; ${BAR}.`;
 }
 
 export function shortRule(model: LearnedModel): string {
   return (model.ruleLabel ?? 'the simple rule').split(',')[0].toLowerCase();
 }
 
-export function describeLoss(model: LearnedModel): string {
-  const rule = `Not better enough than the rule (${shortRule(model)})`;
-  if (model.liftAtTop === undefined) return `${rule}.`;
-  const noun = model.outcomeNoun ?? 'outcomes';
-  const share = percent(Math.abs(model.liftAtTop));
-  const finds = model.liftAtTop >= 0 ? `${share} more` : `${share} fewer`;
-  return `${rule}: its top 10% finds ${finds} ${noun}; it needs 10%.`;
-}
-
 function nameUnit(model: LearnedModel): string {
   return model.entity === 'order' ? 'orders' : 'examples';
 }
 
+export function describeSplit(model: LearnedModel): string | undefined {
+  if (model.ruleExamples === undefined || model.examples <= model.ruleExamples) return undefined;
+  const unit = nameUnit(model);
+  return `Learned from ${count(model.ruleExamples)} ${unit}, tested on ${count(model.examples - model.ruleExamples)} newer ${unit}.`;
+}
+
 export function describeRuleUse(model: LearnedModel): string | undefined {
   if (model.decider !== 'rule') return undefined;
-  const measured = model.ruleExamples === undefined ? '' : `, measured on ${count(model.ruleExamples)} ${nameUnit(model)}`;
-  return `CEAP uses the rule here: ${model.ruleLabel ?? 'the simple rule'}${measured}.`;
+  return `CEAP uses the simple rule here: ${model.ruleLabel ?? 'the simple rule'}.`;
 }
 
 export function describeModel(model: LearnedModel): string {
-  if (model.state === 'rejected') return describeLoss(model);
-  if (model.state === 'champion') return describeLift(model) ?? MODEL_STATES.champion.text;
+  if (model.state === 'rejected' || model.state === 'champion') return describeVerdict(model) ?? MODEL_STATES[model.state].text;
   if (model.reason && model.state === 'no_labels') return model.reason;
   return MODEL_STATES[model.state]?.text ?? model.state;
+}
+
+export function describeBandCaption(model: LearnedModel): string {
+  const n = model.ruleExamples === undefined ? '' : `, measured on the ${count(model.ruleExamples)} ${nameUnit(model)} CEAP learned from`;
+  return `Outcome rate by rule band${n}`;
+}
+
+export function countTreated(action: SuggestedAction): number {
+  return action.count - Math.round(action.count * (action.holdout ?? 0));
 }
 
 export function describeExpected(action: SuggestedAction): string | undefined {
   if (action.expectedValue === undefined) return undefined;
   const noun = action.outcomeUnit ?? OUTCOME_NOUNS[action.ask ?? ''] ?? 'good outcomes';
-  return `About ${count(roundAbout(action.expectedValue))} ${noun} expected`;
+  return `Expected: about ${count(roundAbout(action.expectedValue))} ${noun}`;
+}
+
+export function describeArithmetic(action: SuggestedAction): string | undefined {
+  if (action.expectedValue === undefined || action.chance === undefined) return undefined;
+  const about = `about ${count(roundAbout(action.expectedValue))}`;
+  const held = action.count - countTreated(action);
+  if (held > 0) return `${count(countTreated(action))} ${action.unit} get the ask (${count(action.count)} minus ${count(held)} kept as a comparison group) \u00d7 ${percent(action.chance)} = ${about}`;
+  return `${count(action.count)} ${action.unit} \u00d7 ${percent(action.chance)} = ${about}`;
 }
 
 export function describeChance(action: SuggestedAction): string | undefined {
@@ -89,7 +113,65 @@ export function describeSource(action: SuggestedAction): string {
   return 'from what CEAP learned';
 }
 
-export const NOT_LEARNED = 'Ranked by reach until CEAP has learned this.';
+export function findModel(action: SuggestedAction, models: LearnedModel[]): LearnedModel | undefined {
+  const prefix = Object.keys(MODEL_FOR).find((p) => action.id.startsWith(p));
+  return models.find((m) => (prefix !== undefined && MODEL_FOR[prefix] === m.name)
+    || action.model === `${m.name}@${m.version}`
+    || (action.decider === 'rule' && action.model === `rule: ${m.ruleLabel}`));
+}
+
+export function listUsers(model: LearnedModel, actions: SuggestedAction[]): SuggestedAction[] {
+  return actions.filter((a) => (model.actionIds ?? []).includes(a.id) || findModel(a, [model])?.name === model.name);
+}
+
+function nameList(action: SuggestedAction): string {
+  return action.kind === 'check' ? 'check' : 'list';
+}
+
+const NOTHING_LEARNED: Record<string, string> = {
+  data_request: 'Nothing to learn for a data request: ranked by how many records it fixes.',
+  status_columns: 'Nothing to learn here: CEAP writes these on every record.',
+};
+
+export function describeLearning(action: SuggestedAction, models: LearnedModel[]): string {
+  const model = findModel(action, models);
+  if (!model) return NOTHING_LEARNED[action.kind] ?? 'CEAP has not learned this kind of action yet: ranked by how many it reaches.';
+  const tested = `CEAP tested a model for ${model.outcomeNoun ?? 'this outcome'}`;
+  if (model.decider === 'rule' || model.state === 'rejected') return `${tested}; the simple rule was better, so this ${nameList(action)} uses the rule (${shortRule(model)}).`;
+  return `${tested}; it beat the simple rule, so the model sets the chance.`;
+}
+
+function describeWait(blocked: string): string {
+  return blocked.startsWith('No email or phone column') ? 'there is a contact column' : blocked.replace(/\.$/, '').toLowerCase();
+}
+
+export function describeRank(action: SuggestedAction, position: number): string {
+  const expected = describeExpected(action)?.replace('Expected: about ', '');
+  const by = expected ? `its expected ${expected}` : `its reach of ${count(action.count)} ${action.unit}`;
+  if (action.state === 'blocked') return `Rank ${position}: can't start until ${describeWait(action.blocked ?? '')}; once it can, it would rank by ${by}.`;
+  if (action.id === 'request-contact') return `Rank ${position}: first, because every campaign waits on it.`;
+  if (action.state === 'running' || action.state === 'done') return `Rank ${position}: already on.`;
+  return `Rank ${position}: ranked by ${by}.`;
+}
+
+export function describeActStep(actions: SuggestedAction[]): { state: string; note?: string } {
+  const on = actions.filter((a) => a.state === 'running' || a.state === 'done');
+  const checks = actions.filter((a) => a.kind === 'check' && a.state === 'suggested').length;
+  const parts = on.map((a) => (a.kind === 'status_columns' ? 'Status columns on' : `${a.title}: on`));
+  if (checks > 0) parts.push(`${count(checks)} ${checks === 1 ? 'check' : 'checks'} suggested`);
+  return { state: on.length > 0 ? 'done' : 'waiting', note: parts.length > 0 ? parts.join('; ') : undefined };
+}
+
+export function describeLearned(model: LearnedModel, action?: SuggestedAction): string | undefined {
+  const bands = model.bands ?? [];
+  if (bands.length < 2) return undefined;
+  const top = bands.reduce((a, b) => (b.rate > a.rate ? b : a));
+  const rest = bands.filter((b) => b !== top).map((b) => b.rate);
+  const range = `${percent(Math.min(...rest))} to ${percent(Math.max(...rest))}`;
+  const lead = `${nameUnit(model).replace(/^./, (c) => c.toUpperCase())} ${top.label}: ${model.outcome.toLowerCase()} ${percent(top.rate)} of the time, against ${range} for the others.`;
+  if (!action) return lead;
+  return `${lead} CEAP uses this to watch ${count(action.count)} open ${action.unit}.`;
+}
 
 export function countInUse(brain?: DataBrain): string | undefined {
   const n = brain?.models.filter((m) => m.state === 'champion').length ?? 0;
@@ -110,11 +192,27 @@ function describeAuc(model: LearnedModel): string | undefined {
   return `${model.auc.toFixed(2)} vs ${model.ruleAuc?.toFixed(2) ?? '\u2013'}`;
 }
 
+export function hintMeasure(name: string): string | undefined {
+  return MEASURE_HINTS[name];
+}
+
+function listSplit(model: LearnedModel): [string, string][] {
+  const train = model.ruleExamples;
+  if (train === undefined || model.examples <= train) return [];
+  return [['Learned from', count(train)], ['Tested on, newer', count(model.examples - train)]];
+}
+
+function nameDecider(model: LearnedModel): string | undefined {
+  if (model.decider === undefined) return undefined;
+  return model.decider === 'rule' ? 'The rule, calibrated by band' : 'The model';
+}
+
 export function listMeasures(model: LearnedModel): [string, string][] {
   const rows: [string, string | undefined][] = [
     ['Simple rule', model.ruleLabel],
-    ['Decided by', model.decider === undefined ? undefined : model.decider === 'rule' ? 'The rule, calibrated by band' : 'The model'],
-    ['Examples', count(model.examples)],
+    ['Decided by', nameDecider(model)],
+    ...listSplit(model),
+    ['All examples', count(model.examples)],
     ['With the outcome', `${count(model.positives)} (${percent(model.examples > 0 ? model.positives / model.examples : 0)})`],
     ['AUC, model vs rule', describeAuc(model)],
     ['Top 10% lift over the rule', model.liftAtTop === undefined ? undefined : `${model.liftAtTop >= 0 ? '+' : ''}${percent(model.liftAtTop)}`],

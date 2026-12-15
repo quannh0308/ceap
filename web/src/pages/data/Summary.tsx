@@ -4,10 +4,10 @@ import { LinkButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { Card, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { ActionStart } from './ActionStart';
-import { useDataHome, type DataHome } from './homeQueries';
+import { useBrain, useDataHome, type DataHome } from './homeQueries';
 import { describeFix, lacksContact, SEVERITY, WHO } from './homeWords';
 import { NotReady } from './NotReady';
-import { describeExpected } from './brainWords';
+import { describeExpected, describeLearned, findModel } from './brainWords';
 
 type Headline = DataHome['headline'][number];
 
@@ -84,6 +84,23 @@ function Suggested({ home }: { home: DataHome }) {
   );
 }
 
+function Learned({ home }: { home: DataHome }) {
+  const models = useBrain(home.id).data?.models ?? [];
+  const valued = home.actions.filter((a) => a.expectedValue !== undefined);
+  const lines = models.flatMap((m) => {
+    const action = valued.find((a) => findModel(a, [m]));
+    const line = action ? describeLearned(m, action.kind === 'check' ? action : undefined) : undefined;
+    return line ? [{ name: m.name, line }] : [];
+  });
+  if (lines.length === 0) return null;
+  return (
+    <Card title="What CEAP learned" label="What CEAP learned">
+      <ul className="plain-list">{lines.map((l) => <li key={l.name}>{l.line}</li>)}</ul>
+      <LinkButton to={`/data/${home.id}/brain`} variant="text">How CEAP learned this</LinkButton>
+    </Card>
+  );
+}
+
 export function Summary() {
   const { id = '' } = useParams();
   const home = useDataHome(id);
@@ -93,6 +110,7 @@ export function Summary() {
     <div className="data-page summary">
       <PageHeader title={home.data.family.name} subtitle={home.data.sentence} />
       <Headlines items={home.data.headline} />
+      <Learned home={home.data} />
       <div className="summary-cards">
         <Contents home={home.data} />
         <Quality home={home.data} />

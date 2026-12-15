@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { count, dateTime, percent } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, PageHeader, Skeleton } from '../../ui/Surfaces';
-import { describeArrow, describeModel, describeRuleUse, isLearning, listMeasures, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
-import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel } from './homeQueries';
+import { describeActStep, describeArrow, describeBandCaption, describeExpected, describeModel, describeRuleUse, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
+import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel, type SuggestedAction } from './homeQueries';
 import { NotReady } from './NotReady';
 
 const SHORT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -24,7 +24,7 @@ export function DriverBars({ drivers, label }: { drivers: Driver[]; label: strin
         const { arrow, words } = describeArrow(d);
         return (
           <li key={d.feature}>
-            <span className="driver-label"><span aria-hidden="true" className={`driver-arrow ${d.direction ?? 'mixed'}`}>{arrow}</span> {d.label}<span className="visually-hidden">, {words}</span></span>
+            <span className="driver-label"><span aria-hidden="true" className={`driver-arrow ${d.direction ?? 'mixed'}`}>{arrow}</span> {words}</span>
             <span className="meter" aria-hidden="true"><i style={{ width: `${Math.max(4, Math.round((d.weight / top) * 100))}%` }} /></span>
           </li>
         );
@@ -33,10 +33,6 @@ export function DriverBars({ drivers, label }: { drivers: Driver[]; label: strin
   );
 }
 
-function useActionTitles(id: string): Record<string, string> {
-  const actions = useActions(id).data?.actions ?? [];
-  return Object.fromEntries(actions.map((a) => [a.id, a.title]));
-}
 
 function Measures({ model }: { model: LearnedModel }) {
   const rows = listMeasures(model);
@@ -45,7 +41,7 @@ function Measures({ model }: { model: LearnedModel }) {
     <details className="evidence">
       <summary>How we measured</summary>
       <ul className="value-list measures">
-        {rows.map(([k, v]) => <li key={k}><span>{k}</span><span>{v}</span></li>)}
+        {rows.map(([k, v]) => <li key={k}><span>{k}{hintMeasure(k) && <small className="measure-hint">{hintMeasure(k)}</small>}</span><span>{v}</span></li>)}
         {model.trainedAt && <li><span>Learned</span><span>{dateTime(model.trainedAt)}</span></li>}
       </ul>
       {model.decider === 'rule' && <BandTable model={model} />}
@@ -58,7 +54,7 @@ function BandTable({ model }: { model: LearnedModel }) {
   if (bands.length === 0) return null;
   return (
     <table className="band-table">
-      <caption>Outcome rate by rule band, training split</caption>
+      <caption>{describeBandCaption(model)}</caption>
       <thead><tr><th scope="col">Band</th><th scope="col">Examples</th><th scope="col">Rate</th></tr></thead>
       <tbody>
         {bands.map((b) => <tr key={b.label}><td>{b.label}</td><td>{count(b.examples)}</td><td>{percent(b.rate)}</td></tr>)}
@@ -67,36 +63,51 @@ function BandTable({ model }: { model: LearnedModel }) {
   );
 }
 
-function ModelCard({ model, titles }: { model: LearnedModel; titles: Record<string, string> }) {
+function UsedBy({ id, model, actions }: { id: string; model: LearnedModel; actions: SuggestedAction[] }) {
+  const users = listUsers(model, actions);
+  if (users.length === 0) return null;
+  return (
+    <p className="used-by">
+      <span className="who">Used by</span>{' '}
+      {users.map((a, i) => (
+        <span key={a.id}>{i > 0 && ', '}<Link to={`/data/${id}/actions?why=${a.id}`}>{a.title}</Link>{a.expectedValue !== undefined && ` (${describeExpected(a)?.replace('Expected: ', '')})`}</span>
+      ))}
+    </p>
+  );
+}
+
+function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; actions: SuggestedAction[] }) {
   const state = MODEL_STATES[model.state] ?? { label: model.state, tone: 'neutral' as const };
-  const ranks = (model.actionIds ?? []).map((a) => titles[a] ?? a);
   const drivers = model.decider === 'rule' ? [] : model.drivers ?? [];
   const title = <>{model.outcome} <Chip tone={state.tone}>{state.label}</Chip></>;
   return (
     <li className={`model-card ${model.state}`}>
       <Card title={title} label={model.outcome}>
-        <p>{describeModel(model)}</p>
+        <p className="verdict">{describeModel(model)}</p>
         {describeRuleUse(model) && <p className="rule-use">{describeRuleUse(model)}</p>}
+        {describeSplit(model) && <p className="muted">{describeSplit(model)}</p>}
+        <UsedBy id={id} model={model} actions={actions} />
         {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${model.outcome}`} /></>}
-        {ranks.length > 0 && <p className="muted">Ranks: {ranks.join(', ')}</p>}
         <Measures model={model} />
       </Card>
     </li>
   );
 }
 
-function LearningLoop({ loop }: { loop: DataBrain['loop'] }) {
+function LearningLoop({ loop, actions }: { loop: DataBrain['loop']; actions: SuggestedAction[] }) {
   if (loop.length === 0) return null;
+  const act = describeActStep(actions);
   return (
     <Card title="How CEAP learns" label="Learning loop">
       <ol className="loop-steps">
-        {loop.map((s) => {
+        {loop.map((step) => {
+          const s = step.step === 'act' ? { ...step, state: act.state, note: act.note } : step;
           const state = LOOP_STATES[s.state] ?? { label: s.state, tone: 'neutral' as const };
           return (
             <li key={s.step} className={`loop-step ${s.state}`}>
               <strong>{s.label}</strong>
               <Chip tone={state.tone}>{state.label}</Chip>
-              <span className="muted">{s.at ? shortTime(s.at) : 'Not yet'}</span>
+              {(s.at || s.state !== 'done') && <span className="muted loop-at">{s.at ? shortTime(s.at) : 'Not yet'}</span>}
               {s.note && <span className="loop-note">{s.note}</span>}
             </li>
           );
@@ -119,14 +130,14 @@ function LearnButton({ id, brain }: { id: string; brain: DataBrain }) {
 }
 
 function BrainBody({ id, brain }: { id: string; brain: DataBrain }) {
-  const titles = useActionTitles(id);
+  const actions = useActions(id).data?.actions ?? [];
   if (brain.state === 'unavailable' && brain.models.length === 0) return <NotReady what="Learning" reason={brain.reason} />;
   return (
     <>
       {isLearning(brain) && <Banner tone="info" icon="schedule">CEAP is learning from the latest outcomes. This takes a few minutes.</Banner>}
-      <LearningLoop loop={brain.loop} />
+      <LearningLoop loop={brain.loop} actions={actions} />
       <ol className="model-cards" aria-label="Models">
-        {brain.models.map((m) => <ModelCard key={m.name} model={m} titles={titles} />)}
+        {brain.models.map((m) => <ModelCard key={m.name} id={id} model={m} actions={actions} />)}
       </ol>
     </>
   );
@@ -135,7 +146,7 @@ function BrainBody({ id, brain }: { id: string; brain: DataBrain }) {
 export function Brain() {
   const { id = '' } = useParams();
   const brain = useBrain(id);
-  const header = (actions?: ReactNode) => <PageHeader title="What CEAP learned" subtitle="CEAP learns from this data's own outcomes and uses it to rank actions." actions={actions} />;
+  const header = (actions?: ReactNode) => <PageHeader title="What CEAP learned" subtitle="CEAP learns from this data's own outcomes, tests each model against a simple rule, and ranks actions with the winner." actions={actions} />;
   if (brain.isPending) return <Skeleton label="Loading what CEAP learned" />;
   if (brain.isError) return <div className="data-page">{header()}<NotReady what="Learning" reason="CEAP is still setting up learning for this data. Check back soon." /></div>;
   return (

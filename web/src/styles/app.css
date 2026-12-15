@@ -2285,8 +2285,12 @@ details > summary {
   }
 
   .loop-step {
-    grid-template-columns: auto auto 1fr;
+    grid-template-columns: 1fr auto;
     align-items: center;
+  }
+
+  .loop-at {
+    grid-column: 1 / -1;
   }
 
   .loop-note {
@@ -2324,3 +2328,40 @@ details > summary {
 .band-table th, .band-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--md-sys-color-outline-variant, #ccc); }
 .band-table td:not(:first-child), .band-table th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .rule-use { font-weight: 500; }
+
+.loop-at {
+  white-space: nowrap;
+}
+
+.measure-hint {
+  display: block;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+
+.used-by,
+.verdict,
+.rank-why {
+  margin: 0;
+}
+
+.verdict {
+  font: var(--md-sys-typescale-title-small);
+}
+
+.action-groups {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.action-groups section {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.action-group-title {
+  margin: 0;
+  font: var(--md-sys-typescale-title-small);
+  color: var(--md-sys-color-on-surface-variant);
+}
