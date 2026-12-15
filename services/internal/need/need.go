@@ -86,6 +86,7 @@ type Need struct {
 type Column struct {
 	Name  string
 	Empty int64
+	Kind  string
 }
 
 type Unlocker struct {
@@ -142,7 +143,7 @@ func addRequirement(out []Need, in Input, unlock string, r Requirement) []Need {
 func matchColumn(r Requirement, cols []Column) (Column, bool) {
 	for _, c := range cols {
 		name := normalize(c.Name)
-		if slices.ContainsFunc(r.AnyOf, func(part string) bool { return strings.Contains(name, normalize(part)) }) {
+		if slices.ContainsFunc(r.AnyOf, func(part string) bool { return strings.Contains(name, normalize(part)) || c.Kind == part }) {
 			return c, true
 		}
 	}
@@ -258,4 +259,17 @@ func FormatCount(n int64) string {
 		b.WriteRune(r)
 	}
 	return b.String()
+}
+
+// DescribeReach says which personal contact column a campaign reaches people through, or false when there is none.
+func DescribeReach(cols []Column, rows int64, confirmed bool) (string, bool) {
+	i := slices.IndexFunc(cols, func(c Column) bool { return c.Kind == "phone" || c.Kind == "email" })
+	if i < 0 {
+		return "", false
+	}
+	what := map[string]string{"phone": "Phone numbers", "email": "Email addresses"}[cols[i].Kind]
+	if !confirmed {
+		return what + " are kept in the personal store; campaigns can reach people once you confirm what each column means.", true
+	}
+	return fmt.Sprintf("%s are kept in the personal store; campaigns can reach %s people.", what, FormatCount(rows-cols[i].Empty)), true
 }

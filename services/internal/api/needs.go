@@ -128,8 +128,12 @@ func (s *Server) findNeeds(ctx context.Context, id string) (dataset.Dataset, []n
 		if err != nil {
 			return dataset.Dataset{}, nil, err
 		}
+		kinds := map[string]string{}
+		for _, f := range d.Schema.Personal {
+			kinds[f.Column] = f.Kind
+		}
 		for i := range cols {
-			in.Columns = append(in.Columns, need.Column{Name: cols[i].Name, Empty: cols[i].NullCount})
+			in.Columns = append(in.Columns, need.Column{Name: cols[i].Name, Empty: cols[i].NullCount, Kind: kinds[cols[i].Name]})
 		}
 	}
 	if s.deps.Needs != nil {
@@ -196,9 +200,33 @@ func mapNeedError(err error, body gen.Error) (int, gen.Error, bool) {
 }
 
 func (s *Server) describeTopNeed(ctx context.Context, id string) []string {
-	_, needs, err := s.findNeeds(ctx, id)
-	if err != nil || len(needs) == 0 || needs[0].Status == need.StatusDelivered {
+	d, needs, err := s.findNeeds(ctx, id)
+	if err != nil {
 		return nil
 	}
-	return []string{need.DescribeTop(needs[0])}
+	var out []string
+	if len(needs) > 0 && needs[0].Status != need.StatusDelivered {
+		out = append(out, need.DescribeTop(needs[0]))
+	}
+	if line, ok := s.describeReach(ctx, d); ok {
+		out = append(out, line)
+	}
+	return out
+}
+
+func (s *Server) describeReach(ctx context.Context, d dataset.Dataset) (string, bool) {
+	if len(d.Schema.Personal) == 0 || s.deps.Profiles == nil {
+		return "", false
+	}
+	cols, err := s.deps.Profiles.ReadProfile(ctx, d.ID, d.Version)
+	if err != nil {
+		return "", false
+	}
+	var in []need.Column
+	for _, f := range d.Schema.Personal {
+		if i := slices.IndexFunc(cols, func(c dataset.ColumnProfile) bool { return c.Name == f.Column }); i >= 0 {
+			in = append(in, need.Column{Name: f.Column, Empty: cols[i].NullCount, Kind: f.Kind})
+		}
+	}
+	return need.DescribeReach(in, d.RowCount, d.Schema.Status == dataset.SchemaConfirmed)
 }

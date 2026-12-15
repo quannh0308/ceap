@@ -180,3 +180,19 @@ func TestDeliveredNeedShowsTheGain(t *testing.T) {
 		t.Errorf("bare = %+v", bare)
 	}
 }
+
+func TestAPersonalPhoneColumnIsAContactRoute(t *testing.T) {
+	cols := []Column{{Name: "client_id"}, {Name: "so_dien_thoai__h", Kind: "phone"}}
+	if got := FindNeeds(Input{Rows: 2000, Columns: cols, Unlocks: ActionKinds}); len(got) != 0 {
+		t.Fatalf("needs %+v", got)
+	}
+	if got, ok := DescribeReach(cols, 2000, true); !ok || got != "Phone numbers are kept in the personal store; campaigns can reach 2,000 people." {
+		t.Fatalf("reach %q", got)
+	}
+	if got, _ := DescribeReach(cols, 2000, false); !strings.Contains(got, "once you confirm what each column means") {
+		t.Fatalf("reach before confirm %q", got)
+	}
+	if _, ok := DescribeReach(cols[:1], 2000, true); ok {
+		t.Fatal("reach without a contact column")
+	}
+}
