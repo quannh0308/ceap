@@ -1,6 +1,6 @@
 import argparse
 import json
-from collections.abc import Collection
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any, Protocol
@@ -12,11 +12,23 @@ from ceap_jobs.gaps.job import check_program_id
 from ceap_jobs.gaps.joins import UnknownJoinError, render_joins
 from ceap_jobs.names import check_dataset_id
 from ceap_jobs.session import Catalog, build_session
-from ceap_jobs.train.job import format_xgboost_csv, split_by_time
+from ceap_jobs.train.job import (
+    TrainError,
+    format_xgboost_csv,
+    list_model_features,
+    split_by_time,
+)
+from ceap_jobs.trust.checks import Split, check_labels
+from ceap_jobs.trust.recipe import describe_rows, read_snapshot, weigh_classes
 
 ACTION_COLUMNS = ["action_id", "run_id", "gap_id", "subject", "action_time"]
 EVENT_KEY = "subject"
 EVENT_TIME = "event_time"
+CALIBRATION_SHARE = 0.15
+SPLIT_RULE = (
+    "time-based split: the last 28 days of actions are the test set (the newest 20% when "
+    "no action is older); the newest 15% of the train split fit the calibration"
+)
 
 
 class FeatureError(Exception):
@@ -54,6 +66,9 @@ class FeatureManifest:
     rows: int
     columns: list[str]
     dataset_versions: dict[str, int]
+    checks: dict[str, Any] = field(default_factory=dict)
+    recipe: dict[str, Any] = field(default_factory=dict)
+    trust: dict[str, Any] = field(default_factory=dict)
 
 
 def list_feature_columns(events: DataFrame) -> list[str]:
@@ -167,13 +182,16 @@ def label_from_dataset(events: DataFrame, label: str) -> DataFrame:
     return rows.withColumn("day", sf.to_date("action_time"))
 
 
-def describe_output(p: FeatureProgram, features: DataFrame, run_day: date) -> FeatureManifest:
+def describe_output(
+    p: FeatureProgram, features: DataFrame, run_day: date, prepared: dict[str, Any]
+) -> FeatureManifest:
     return FeatureManifest(
         program=p.program,
         cutoff=datetime.combine(run_day, datetime.min.time(), UTC).isoformat(),
         rows=features.count(),
         columns=features.columns,
         dataset_versions={p.dataset: p.dataset_version},
+        **prepared,
     )
 
 
@@ -183,23 +201,81 @@ def write_features(
     features = build_features(spark, p, run_day)
     table = p.table(f"features_{p.program.replace('-', '_')}")
     features.writeTo(table).partitionedBy(sf.months("day")).createOrReplace()
-    manifest = describe_output(p, features, run_day)
     prefix = f"features/{p.program}/{run_day.isoformat()}"
-    export_training_csv(s3, bucket, prefix, features)
+    prepared = export_training_csv(s3, bucket, prefix, features)
+    prepared["recipe"] |= {"data": list_data(spark, p), "label": describe_label(p)}
+    manifest = describe_output(p, features, run_day, prepared)
     s3.put_object(
         Bucket=bucket, Key=f"{prefix}/manifest.json", Body=json.dumps(asdict(manifest)).encode()
     )
     return manifest
 
 
-def export_training_csv(s3: ObjectWriter, bucket: str, prefix: str, features: DataFrame) -> None:
-    rows = [r.asDict() for r in features.collect()]
-    train, validation = split_by_time(rows)
-    validation = sorted(validation, key=lambda r: str(r["gap_id"]))
-    columns = [c for c in features.columns if c == "n_events" or c.startswith(("avg_", "days_"))]
-    for name, part in (("train", train), ("validation", validation)):
-        body = format_xgboost_csv(part, columns).encode()
-        s3.put_object(Bucket=bucket, Key=f"{prefix}/{name}.csv", Body=body)
+def list_data(spark: SparkSession, p: FeatureProgram) -> list[dict[str, Any]]:
+    tables = {p.dataset: p.dataset_version} | {
+        d: p.join_versions.get(n, 0) for n, d in p.joins.items()
+    }
+    return [
+        {"dataset": d, "version": v, "snapshot": read_snapshot(spark, p.table(f"ds_{d}"))}
+        for d, v in tables.items()
+    ]
+
+
+def describe_label(p: FeatureProgram) -> dict[str, Any]:
+    if p.dataset_label:
+        return {"definition": f"the dataset column {p.dataset_label}", "thresholds": {}}
+    return {
+        "definition": f"the final {p.label} outcome of a treated action",
+        "thresholds": {},
+        "bias": "trains only on people CEAP acted on; the holdout (control group) is left out",
+    }
+
+
+def export_training_csv(
+    s3: ObjectWriter, bucket: str, prefix: str, features: DataFrame
+) -> dict[str, Any]:
+    columns = list_model_features(features.columns)
+    recipe: dict[str, Any] = {"path": "sagemaker", "features": columns}
+    try:
+        train, validation = split_by_time([r.asDict() for r in features.collect()])
+    except TrainError as err:
+        reason = str(err).removeprefix(f"{err.code}: ")
+        return {"checks": {"state": "no_labels", "reason": reason}, "recipe": recipe, "trust": {}}
+    cut = len(train) - max(1, int(len(train) * CALIBRATION_SHARE))
+    parts = {
+        "train": train[:cut],
+        "calibration": train[cut:],
+        "validation": sorted(validation, key=lambda r: str(r["gap_id"])),
+    }
+    report = check_labels(
+        Split([int(r["label"]) for r in train], [str(r["action_id"]) for r in train]),
+        Split([int(r["label"]) for r in validation], [str(r["action_id"]) for r in validation]),
+        {c: [float("nan") if r.get(c) is None else float(r[c]) for r in train] for c in columns},
+    )
+    recipe |= {
+        "split": describe_split(parts),
+        "classWeight": {"scalePosWeight": weigh_classes([int(r["label"]) for r in parts["train"]])},
+    }
+    out = {"checks": {"state": report.state, "reason": report.reason}, "recipe": recipe}
+    out["trust"] = report.as_dict()
+    if not report.passed:
+        return out
+    for name, part in parts.items():
+        key = f"{prefix}/train.csv" if name == "train" else f"{prefix}/score/{name}.csv"
+        s3.put_object(Bucket=bucket, Key=key, Body=format_xgboost_csv(part, columns).encode())
+    return out
+
+
+def describe_split(parts: Mapping[str, Sequence[Mapping[str, Any]]]) -> dict[str, Any]:
+    test = parts["validation"]
+    times = {n: [r["action_time"] for r in part] for n, part in parts.items()}
+    return {
+        "rule": SPLIT_RULE,
+        "cutoff": describe_rows(times["validation"]).get("from") if test else None,
+        "train": describe_rows(times["train"]),
+        "calibration": describe_rows(times["calibration"]),
+        "test": describe_rows(times["validation"]),
+    }
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

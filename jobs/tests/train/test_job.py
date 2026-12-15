@@ -21,6 +21,14 @@ from ceap_jobs.train.job import (
 )
 
 T0 = datetime(2026, 1, 1)
+SCORED = {
+    "p/score/validation.csv": "1,0.1\n0,0.2\n1,0.3\n0,0.4\n",
+    "p/predictions/validation.csv.out": "0.9\n0.1\n0.8\n0.2\n",
+    "p/score/calibration.csv": "1,0.1\n0,0.2\n1,0.3\n0,0.4\n",
+    "p/predictions/calibration.csv.out": "0.9\n0.1\n0.7\n0.3\n",
+}
+ARGS = ["--artifacts_bucket", "b", "--prefix", "p", "--k", "2", "--code_version", "abc1234"]
+ARGS += ["--xgboost", "sagemaker-xgboost:1.7-1", "--hyperparameters", '{"seed": "7"}']
 
 
 class FakeS3:
@@ -119,16 +127,32 @@ def test_format_xgboost_csv_puts_the_label_first() -> None:
 
 
 def test_run_writes_model_and_metrics() -> None:
-    files = {
-        "p/validation.csv": "1,0.1\n0,0.2\n1,0.3\n",
-        "p/predictions/validation.csv.out": "0.9\n0.1\n0.8\n",
-    }
+    files = {**SCORED, "p/manifest.json": json.dumps({"recipe": {"path": "sagemaker"}})}
     s3 = FakeS3(files)
-    decision = run(["--artifacts_bucket", "b", "--prefix", "p", "--k", "2"], s3)
+    decision = run([*ARGS, "--draws", "20"], s3)
     assert decision.status == "champion"
     metrics = json.loads(files["p/metrics.json"])
     assert metrics["value_at_budget"] == 1.0
-    assert json.loads(files["p/model.json"])["status"] == "champion"
+    model = json.loads(files["p/model.json"])
+    assert model["status"] == "champion"
+    recipe, trust = json.loads(model["recipe"]), json.loads(model["trust"])
+    assert recipe["path"] == "sagemaker" and recipe["rule"]["name"] == "the action order"
+    assert recipe["seed"] == "7" and "scale_pos_weight" not in recipe["hyperparameters"]
+    assert recipe["code"] == {
+        "gitSha": "abc1234",
+        "xgboost": "sagemaker-xgboost:1.7-1",
+        "python": recipe["code"]["python"],
+        "numpy": recipe["code"]["numpy"],
+    }
+    assert trust["calibrationMethod"] == "platt" and trust["calibrationAfter"] <= 0.05
+    assert set(trust["intervals"]) == {"auc", "aucGap", "liftAtTop"}
+
+
+def test_run_rejects_a_model_whose_chances_stay_off() -> None:
+    files = dict(SCORED) | {"p/manifest.json": "{}"}
+    files["p/predictions/calibration.csv.out"] = "0.5\n0.5\n0.5\n0.5\n"
+    decision = run([*ARGS, "--draws", "20"], FakeS3(files))
+    assert decision.status == "rejected" and "calibration error" in decision.reason
 
 
 class FakeBooster:
@@ -140,8 +164,7 @@ class FakeBooster:
 
 def test_run_writes_the_trees_the_go_scorer_reads() -> None:
     files = {
-        "p/validation.csv": "1,0.1\n0,0.2\n1,0.3\n",
-        "p/predictions/validation.csv.out": "0.9\n0.1\n0.8\n",
+        **SCORED,
         "p/manifest.json": json.dumps({"columns": ["subject", "avg_amount", "label", "n_events"]}),
         "models/fraud-risk/job/output/model.tar.gz": "archive",
     }

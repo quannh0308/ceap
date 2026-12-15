@@ -12,6 +12,7 @@ from ceap_jobs.features.job import (
     attach_labels,
     build_features,
     drop_pii,
+    export_training_csv,
     join_as_of,
     parse_args,
     parse_feature_joins,
@@ -109,13 +110,30 @@ def test_write_features_records_cutoff_and_versions(olist: SparkSession) -> None
     s3 = FakeS3()
     manifest = write_features(olist, s3, "bucket", PROGRAM, RUN_DAY)
     keys = [put["Key"].rsplit("/", 1)[-1] for put in s3.puts]
-    assert keys == ["train.csv", "validation.csv", "manifest.json"]
     body = json.loads(s3.puts[-1]["Body"])
     assert s3.puts[-1]["Key"] == "features/review-request/2019-01-01/manifest.json"
-    assert s3.puts[1]["Body"].decode().splitlines()[0].count(",") == 5
     assert body["cutoff"] == "2019-01-01T00:00:00+00:00"
     assert body["dataset_versions"] == {"olist_fixture": 3}
     assert body["rows"] == manifest.rows > 0
+    recipe = body["recipe"]
+    assert recipe["path"] == "sagemaker" and recipe["data"][0]["dataset"] == "olist_fixture"
+    assert "holdout (control group)" in recipe["label"]["bias"]
+    split = recipe["split"]
+    assert split["train"]["rows"] + split["calibration"]["rows"] + split["test"]["rows"] > 500
+    assert body["trust"]["checks"] and 0 < body["trust"]["baseRate"] < 1
+    if body["checks"]["state"] == "passed":
+        assert keys == ["train.csv", "calibration.csv", "validation.csv", "manifest.json"]
+        assert s3.puts[0]["Body"].decode().splitlines()[0].count(",") == 5
+    else:
+        assert keys == ["manifest.json"] and body["checks"]["reason"].startswith("failed")
+
+
+def test_export_stops_on_too_few_labels(olist: SparkSession) -> None:
+    s3 = FakeS3()
+    few = build_features(olist, PROGRAM, RUN_DAY).limit(20)
+    out = export_training_csv(s3, "bucket", "p", few)
+    assert out["checks"]["state"] == "no_labels" and "need 500" in out["checks"]["reason"]
+    assert s3.puts == []
 
 
 def test_parse_args_reads_the_pii_list() -> None:

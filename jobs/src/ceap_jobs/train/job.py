@@ -9,12 +9,22 @@ from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 from ceap_jobs.train.trees import export_trees
+from ceap_jobs.trust.calibrate import (
+    apply_calibration,
+    build_reliability,
+    fit_calibration,
+    measure_brier,
+)
+from ceap_jobs.trust.intervals import bootstrap_intervals
+from ceap_jobs.trust.recipe import list_code_versions
 
 VALIDATION_DAYS = 28
 VALIDATION_SHARE = 0.2
 MIN_LABELS = 500
 CHAMPION = "champion"
 REJECTED = "rejected"
+MAX_CALIBRATION = 0.05
+DRAWS = 1000
 
 Row = Mapping[str, Any]
 
@@ -107,10 +117,40 @@ def evaluate_candidate(
     return Metrics(k, mine, theirs, lift, mine, score_auc(candidate, labels), replay_auc)
 
 
-def decide_promotion(metrics: Metrics, min_lift: float) -> Decision:
-    if metrics.lift >= min_lift:
-        return Decision(CHAMPION, f"lift {metrics.lift:.4f} >= {min_lift}")
-    return Decision(REJECTED, f"lift {metrics.lift:.4f} < {min_lift}")
+def decide_promotion(metrics: Metrics, min_lift: float, calibration: float = 0.0) -> Decision:
+    if metrics.lift < min_lift:
+        return Decision(REJECTED, f"lift {metrics.lift:.4f} < {min_lift}")
+    if calibration > MAX_CALIBRATION:
+        return Decision(
+            REJECTED, f"calibration error {calibration:.4f} > {MAX_CALIBRATION} after calibration"
+        )
+    return Decision(CHAMPION, f"lift {metrics.lift:.4f} >= {min_lift}")
+
+
+def measure_ece(chances: Sequence[float], labels: Sequence[int]) -> float:
+    table = build_reliability(chances, labels)
+    return sum(abs(b["predicted"] - b["observed"]) for b in table) / len(table) if table else 0.0
+
+
+def assess_trust(
+    candidate: Sequence[float],
+    baseline: Sequence[float],
+    labels: Sequence[int],
+    calibration: tuple[Sequence[float], Sequence[int]],
+    draws: int = DRAWS,
+) -> dict[str, Any]:
+    calibrator = fit_calibration(calibration[0], calibration[1], len(labels))
+    chances = apply_calibration(calibrator, candidate)
+    return {
+        "calibrationMethod": calibrator["method"],
+        "calibrationBefore": round(measure_ece(candidate, labels), 4),
+        "calibrationAfter": round(measure_ece(chances, labels), 4),
+        "brierBefore": round(measure_brier(candidate, labels), 4),
+        "brierAfter": round(measure_brier(chances, labels), 4),
+        "reliability": build_reliability(chances, labels),
+        "intervals": bootstrap_intervals(candidate, baseline, labels, draws),
+        "calibrator": calibrator,
+    }
 
 
 def format_xgboost_csv(rows: Sequence[Row], columns: Sequence[str]) -> str:
@@ -179,23 +219,60 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--replay_auc", type=float)
     parser.add_argument("--model_artifact")
     parser.add_argument("--trees_key")
+    parser.add_argument("--hyperparameters", type=json.loads, default={})
+    parser.add_argument("--code_version", default="")
+    parser.add_argument("--xgboost", default="")
+    parser.add_argument("--draws", type=int, default=DRAWS)
     args, _ = parser.parse_known_args(argv)
     return args
+
+
+def read_labels(s3: ObjectStore, bucket: str, prefix: str, name: str) -> list[int]:
+    return [int(x) for x in read_predictions(read_text(s3, bucket, f"{prefix}/score/{name}.csv"))]
+
+
+def write_recipe(manifest: Mapping[str, Any], args: argparse.Namespace, rule: str) -> str:
+    params = dict(args.hyperparameters)
+    recipe = dict(manifest.get("recipe", {})) | {
+        "hyperparameters": {k: v for k, v in params.items() if k != "scale_pos_weight"},
+        "seed": params.get("seed"),
+        "rule": {"name": rule},
+        "judge": {
+            "measure": "lift",
+            "minLift": args.min_lift,
+            "budget": args.k,
+            "maxCalibration": MAX_CALIBRATION,
+            "draws": args.draws,
+        },
+        "code": list_code_versions(args.code_version, args.xgboost),
+    }
+    return json.dumps(recipe, sort_keys=True)
 
 
 def run(argv: list[str], s3: ObjectStore, load: Callable[[bytes], Any] = load_booster) -> Decision:
     args = parse_args(argv)
     bucket, prefix = args.artifacts_bucket, args.prefix
-    labels = [int(x) for x in read_predictions(read_text(s3, bucket, f"{prefix}/validation.csv"))]
+    labels = read_labels(s3, bucket, prefix, "validation")
     candidate = read_predictions(read_text(s3, bucket, f"{prefix}/predictions/validation.csv.out"))
+    rule = "the champion model" if args.champion_scores else "the action order"
     champion = (
         read_predictions(read_text(s3, bucket, args.champion_scores))
         if args.champion_scores
         else score_rule_order([{}] * len(labels))
     )
     metrics = evaluate_candidate(candidate, champion, labels, args.k, args.replay_auc)
-    decision = decide_promotion(metrics, args.min_lift)
-    write_outputs(s3, bucket, prefix, {**asdict(decision), "lift": metrics.lift}, metrics)
+    calibration = (
+        read_predictions(read_text(s3, bucket, f"{prefix}/predictions/calibration.csv.out")),
+        read_labels(s3, bucket, prefix, "calibration"),
+    )
+    manifest = json.loads(read_text(s3, bucket, f"{prefix}/manifest.json"))
+    trust = dict(manifest.get("trust", {})) | assess_trust(
+        candidate, champion, labels, calibration, args.draws
+    )
+    decision = decide_promotion(metrics, args.min_lift, trust["calibrationAfter"])
+    model = asdict(decision) | {"lift": metrics.lift, "recipe": write_recipe(manifest, args, rule)}
+    model["trust"] = json.dumps(trust, sort_keys=True)
+    write_outputs(s3, bucket, prefix, model, metrics)
     if args.model_artifact and args.trees_key:
         write_trees(s3, bucket, args, load)
     return decision
