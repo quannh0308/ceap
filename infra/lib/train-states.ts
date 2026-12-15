@@ -14,7 +14,7 @@ export const XGBOOST_ACCOUNTS: Record<string, string> = {
   'eu-central-1': '492215442770',
 };
 export const XGBOOST_TAG = 'sagemaker-xgboost:1.7-1';
-export const HYPERPARAMETERS = { objective: 'binary:logistic', num_round: '200', max_depth: '4', eta: '0.1', eval_metric: 'auc' };
+export const HYPERPARAMETERS = { objective: 'binary:logistic', num_round: '200', max_depth: '4', eta: '0.1', eval_metric: 'auc', seed: '7' };
 
 interface TrainStateProps extends MlStackProps {
   sagemakerRole: iam.IRole;
@@ -25,6 +25,7 @@ const TRAIN_DAY = `{% ${TRAIN_DAY_EXPR} %}`;
 const TARGET_EXPR = "$merge([$exists($states.input.program) ? {'program': $states.input.program} : {}, $exists($states.input.dataset) ? {'dataset': $states.input.dataset} : {}])";
 const programExpr = (template: string) => `$exists($states.input.program) ? $states.input.program : ${template}.program`;
 const MODEL_PK = "{'S': 'MODEL#' & $model}";
+const HYPER_EXPR = `$merge([${JSON.stringify(HYPERPARAMETERS)}, {'scale_pos_weight': $string($manifest.recipe.classWeight.scalePosWeight)}])`;
 const s3Uri = (bucket: s3.IBucket, key: string) => `{% 's3://${bucket.bucketName}/' & ${key} %}`;
 
 export function xgboostImage(region: string): string {
@@ -43,6 +44,7 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
     },
   });
   const champion = readChampion(scope, props);
+  const train = trainJob(scope, props);
   const unknown = new sfn.Fail(scope, 'UnknownModel', { error: 'model_not_found', cause: 'the model is not declared by any program' });
   const known = sfn.Choice.jsonata(scope, 'IsKnown').when(sfn.Condition.jsonata('{% $exists($spec) %}'), champion).otherwise(unknown);
   const decide = sfn.Choice.jsonata(scope, 'Decide')
@@ -54,12 +56,15 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
       '--program': '{% $spec.program %}', '--dataset': '{% $spec.dataset %}', '--features_sql': '{% $spec.featuresSql %}', '--label': '{% $spec.label %}',
       '--run_day': '{% $day %}',
     }))
-    .next(trainJob(scope, props))
+    .next(readManifest(scope, props))
+    .next(checkLabels(scope, props, train));
+  train
     .next(createModel(scope, props))
     .next(transformJob(scope, props))
     .next(runGlue(scope, 'Evaluate', props.trainJobName, {
       '--prefix': '{% $prefix %}', '--k': '{% $string($spec.budgetPerDay) %}', '--min_lift': '{% $string($spec.minLift) %}',
       '--model_artifact': '{% $artifact %}', '--trees_key': "{% 'models/' & $model & '/' & $string($version) & '/trees.json' %}",
+      '--hyperparameters': `{% $string(${HYPER_EXPR}) %}`, '--xgboost': XGBOOST_TAG,
     }))
     .next(readMetrics(scope, props))
     .next(readScores(scope, props))
@@ -112,7 +117,7 @@ function trainJob(scope: Construct, props: TrainStateProps): sfn.CustomState {
         TrainingJobName: '{% $job %}',
         RoleArn: props.sagemakerRole.roleArn,
         AlgorithmSpecification: { TrainingImage: xgboostImage(props.config.region), TrainingInputMode: 'File' },
-        HyperParameters: HYPERPARAMETERS,
+        HyperParameters: `{% ${HYPER_EXPR} %}`,
         InputDataConfig: [{
           ChannelName: 'train',
           ContentType: 'text/csv',
@@ -151,7 +156,7 @@ function transformJob(scope: Construct, props: TrainStateProps): sfn.CustomState
         TransformInput: {
           ContentType: 'text/csv',
           SplitType: 'Line',
-          DataSource: { S3DataSource: { S3DataType: 'S3Prefix', S3Uri: s3Uri(props.artifacts, "$prefix & '/validation.csv'") } },
+          DataSource: { S3DataSource: { S3DataType: 'S3Prefix', S3Uri: s3Uri(props.artifacts, "$prefix & '/score/'") } },
         },
         DataProcessing: { InputFilter: '$[1:]' },
         TransformOutput: { S3OutputPath: s3Uri(props.artifacts, "$prefix & '/predictions/'"), KmsKeyId: props.key.keyArn },
@@ -168,6 +173,34 @@ function readMetrics(scope: Construct, props: TrainStateProps): tasks.CallAwsSer
     parameters: { Bucket: props.artifacts.bucketName, Key: "{% $prefix & '/model.json' %}" },
     iamResources: [props.artifacts.arnForObjects('features/*')],
     assign: { decision: '{% $parse($states.result.Body) %}' },
+  });
+}
+
+function checkLabels(scope: Construct, props: TrainStateProps, train: sfn.IChainable): sfn.Choice {
+  return sfn.Choice.jsonata(scope, 'Checks')
+    .when(sfn.Condition.jsonata("{% $manifest.checks.state = 'passed' %}"), train)
+    .otherwise(recordChecks(scope, props).next(new sfn.Succeed(scope, 'FailedChecks')));
+}
+
+function readManifest(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  return tasks.CallAwsService.jsonata(scope, 'ReadManifest', {
+    service: 's3',
+    action: 'getObject',
+    parameters: { Bucket: props.artifacts.bucketName, Key: "{% $prefix & '/manifest.json' %}" },
+    iamResources: [props.artifacts.arnForObjects('features/*')],
+    assign: { manifest: '{% $parse($states.result.Body) %}' },
+  });
+}
+
+function recordChecks(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  const item = `{'pk': ${MODEL_PK}, 'sk': {'S': 'VERSION#' & $formatNumber($version, '000000')}, 'version': {'N': $string($version)}, `
+    + "'program': {'S': $spec.program}, 'status': {'S': $manifest.checks.state}, 'reason': {'S': $manifest.checks.reason}, "
+    + "'trainedAt': {'S': $states.context.State.EnteredTime}, 'recipe': {'S': $string($manifest.recipe)}, 'trust': {'S': $string($manifest.trust)}}";
+  return tasks.CallAwsService.jsonata(scope, 'RecordChecks', {
+    service: 'dynamodb',
+    action: 'putItem',
+    parameters: { TableName: stateTableName(props.config), Item: `{% ${item} %}` },
+    iamResources: [tableArn(props)],
   });
 }
 
@@ -195,6 +228,7 @@ function versionItem(status: string): string {
   return `{'pk': ${MODEL_PK}, 'sk': {'S': 'VERSION#' & $formatNumber($version, '000000')}, 'version': {'N': $string($version)}, `
     + `'program': {'S': $spec.program}, 'status': {'S': '${status}'}, 'artifactUri': {'S': $artifact}, `
     + "'trainedAt': {'S': $states.context.State.EnteredTime}, 'reason': {'S': $decision.reason}, "
+    + "'recipe': {'S': $decision.recipe}, 'trust': {'S': $decision.trust}, "
     + `'metrics': ${metricsMap()}}`;
 }
 

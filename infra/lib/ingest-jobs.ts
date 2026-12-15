@@ -78,13 +78,13 @@ export class IngestJobs extends Construct {
     this.outcomesJobName = this.createJob(config, 'outcomes', gapsArgs, security).ref;
     const stateArgs = { ...args, '--state_table': stateTableName(config) };
     [this.checksJobName] = ['checks', 'rollup', 'status'].map((name) => this.createJob(config, name, stateArgs, security).ref);
-    const brainArgs = { ...stateArgs, '--additional-python-modules': BRAIN_MODULES };
+    const brainArgs = { ...stateArgs, '--additional-python-modules': BRAIN_MODULES, '--code_version': readCodeVersion(this) };
     this.brainJobName = this.createJob(config, 'brain', brainArgs, security, BRAIN_TIMEOUT_MINUTES).ref;
     const replayArgs = { ...gapsArgs, '--artifacts_bucket': props.artifacts.bucketName };
     this.replayJobName = this.createJob(config, 'replay', replayArgs, security).ref;
     this.featuresJobName = this.createJob(config, 'features', replayArgs, security).ref;
     const scoreArgs = { ...replayArgs, '--additional-python-modules': `${PROGRAM_MODULES},xgboost==2.1.3` };
-    this.trainJobName = this.createJob(config, 'train', scoreArgs, security).ref;
+    this.trainJobName = this.createJob(config, 'train', { ...scoreArgs, '--code_version': readCodeVersion(this) }, security).ref;
     this.scoreJobName = this.createJob(config, 'score', { ...scoreArgs, '--bus_name': busName(config) }, security).ref;
     const taxiArgs = { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY), '--state_table': stateTableName(config) };
     this.taxiLoadJobName = this.createJob(config, 'taxi-load', taxiArgs, security).ref;
@@ -207,6 +207,10 @@ export function stateTableName(config: StageConfig): string {
 
 export function rollupJobName(config: StageConfig): string {
   return `ceap-${config.stage}-rollup`;
+}
+
+function readCodeVersion(scope: Construct): string {
+  return String(scope.node.tryGetContext('version') ?? 'dev');
 }
 
 export function brainJobName(config: StageConfig): string {

@@ -124,3 +124,14 @@ test('every version row carries the evaluation metrics the registry reads', () =
   expect(definition).toContain('metrics.json');
   expect(definition).toContain("'metrics': {'M'");
 });
+
+test('a failed label check writes the version and stops before SageMaker', () => {
+  const definition = readDefinition();
+  for (const state of ['ReadManifest', 'Checks', 'RecordChecks', 'FailedChecks']) {
+    expect(definition).toContain(`\\"${state}\\"`);
+  }
+  expect(definition).toContain("$manifest.checks.state = 'passed'");
+  expect(definition).toContain("'recipe': {'S': $decision.recipe}, 'trust': {'S': $decision.trust}");
+  expect(definition).toContain('scale_pos_weight');
+  expect(definition).toContain("/score/'");
+});
