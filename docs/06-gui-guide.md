@@ -37,10 +37,14 @@ or `smoke-`; tick "Show test data" to see them.
 
 ## Welcome (signed out)
 
-Before you sign in, the deployed site shows what CEAP does: the promise,
-the three steps (understand your data, act on what is wrong, prove it
-worked) with a screenshot each, three measured results with their
-sources, the use case packs and the safe-by-design facts. "Sign in" opens
+Before you sign in, the deployed site shows what CEAP does. A short
+animation plays once: data in, understand, act, prove, on example rows
+from UCI Online Retail II, ending on 1,016 of 1,036 against 0 of 147 in
+the control group. Its step buttons jump to a step, a Pause button stops
+it, and with reduced motion it shows the last step at once. Below it,
+three measured results are drawn as bars, dots and a timeline with their
+sources, the use case packs are tabs, and the safe-by-design facts link
+to their code. "Sign in" opens
 the sign-in page; "Try the demo" opens the README's instructions for the
 laptop demo, because the deployed site carries no demo data. The words
 come from `web/src/content/story.yaml`, the same file as the README's

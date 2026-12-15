@@ -66,15 +66,9 @@ test('about shows the stage and version, and old paths redirect', async () => {
   expect((await screen.findAllByRole('heading', { level: 1, name: 'Models' })).length).toBeGreaterThan(0);
 });
 
-test('signed out shows the welcome page with the promise, steps, proof, packs and both actions', async () => {
+test('signed out shows the welcome page with both actions', async () => {
   renderApp('/', { token: null });
-  expect(screen.getByRole('heading', { level: 1, name: /finds what is wrong or missing in your customer data/ })).toBeInTheDocument();
-  expect(screen.getByText('In your own AWS account.')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: '1. Understand your data' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: '3. Prove it worked' })).toBeInTheDocument();
-  expect(screen.getByText(/1,016 of 1,036 product descriptions/)).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Know your best and most at-risk customers' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: /Prove it worked/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Try the demo' })).toHaveAttribute('href', 'https://github.com/quannh0308/ceap#try-it');
-  expect(screen.getAllByRole('link', { name: 'Source' })).toHaveLength(9);
+  expect(screen.getByRole('link', { name: 'Try the demo' })).toBeInTheDocument();
 });

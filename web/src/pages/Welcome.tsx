@@ -1,73 +1,41 @@
-import datasetImg from '../../../docs/images/gui/dataset.png';
-import runImg from '../../../docs/images/gui/run.png';
-import overviewImg from '../../../docs/images/gui/program-overview.png';
-import { sourceUrl, story, type Sourced } from '../content/story';
+import { HeroStory } from '../components/welcome/HeroStory';
+import { PackStrip, SafeStrip } from '../components/welcome/PackStrip';
+import { ProofTiles } from '../components/welcome/ProofTiles';
+import '../components/welcome/welcome.css';
+import { story } from '../content/story';
 import { Button } from '../ui/Button';
-import { Card } from '../ui/Surfaces';
 
-const images: Record<string, string> = { 'dataset.png': datasetImg, 'run.png': runImg, 'program-overview.png': overviewImg };
 const demoUrl = 'https://github.com/quannh0308/ceap#try-it';
 
-function SourcedList({ items }: { items: Sourced[] }) {
-  return (
-    <ul className="welcome-list">
-      {items.map((i) => (
-        <li key={i.text}>
-          {i.text} <a href={sourceUrl(i.source)}>Source</a>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Steps() {
-  return (
-    <div className="welcome-grid">
-      {story.steps.map((s, i) => (
-        <Card key={s.title} title={`${i + 1}. ${s.title}`}>
-          <img className="welcome-shot" src={images[s.image]} alt={s.title} />
-          <p>{s.text}</p>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function Packs() {
-  return (
-    <div className="welcome-grid">
-      {story.packs.map((p) => (
-        <Card key={p.id} title={p.comingSoon ? `${p.title} (coming soon)` : p.title}>
-          <p>{p.question}</p>
-          <p className="welcome-muted">Needs: {p.needs}</p>
-          <p className="welcome-muted">{p.wont}</p>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
 export function Welcome({ onSignIn, error }: { onSignIn: () => void; error?: string | null }) {
+  const w = story.welcome;
   return (
-    <main className="welcome">
-      <section className="welcome-hero" aria-label="What CEAP does">
-        <h1 className="welcome-headline">{story.headline}</h1>
-        <p className="welcome-where">{story.where}</p>
-        {error && <p role="alert">{error}</p>}
-        <div className="welcome-actions">
-          <Button onClick={onSignIn}>Sign in</Button>
-          <a className="btn btn-outlined" href={demoUrl}>Try the demo</a>
+    <main className="wl">
+      <section className="wl-hero" aria-labelledby="wl-headline">
+        <div className="wl-pitch">
+          <h1 id="wl-headline" className="wl-headline">{w.headline}</h1>
+          <p className="wl-sub">{w.sub}</p>
+          {error && <p role="alert">{error}</p>}
+          <div className="wl-actions">
+            <Button onClick={onSignIn}>Sign in</Button>
+            <a className="btn btn-outlined" href={demoUrl}>Try the demo</a>
+          </div>
+          <p className="wl-muted wl-note">{w.demoNote}</p>
         </div>
-        <p className="welcome-muted">The demo runs on your laptop with demo data and needs no AWS account.</p>
+        <HeroStory hero={w.hero} />
       </section>
-      <h2 className="section-title">How it works</h2>
-      <Steps />
-      <h2 className="section-title">Measured on real runs</h2>
-      <SourcedList items={story.proof} />
-      <h2 className="section-title">Use case packs</h2>
-      <Packs />
-      <h2 className="section-title">Safe by design</h2>
-      <SourcedList items={story.safe} />
+      <section aria-labelledby="wl-proof">
+        <h2 id="wl-proof" className="wl-h2">Measured on real runs</h2>
+        <ProofTiles tiles={w.tiles} />
+      </section>
+      <section aria-labelledby="wl-packs">
+        <h2 id="wl-packs" className="wl-h2">Pick a use case</h2>
+        <PackStrip packs={story.packs} />
+      </section>
+      <section aria-labelledby="wl-safe">
+        <h2 id="wl-safe" className="wl-h2">Safe by design</h2>
+        <SafeStrip facts={story.safe} />
+      </section>
     </main>
   );
 }

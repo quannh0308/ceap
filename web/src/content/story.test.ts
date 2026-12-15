@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { readmeStoryBlock, renderReadmeStory, sourceUrl, story } from './story';
+import { readmeStoryBlock, renderReadmeStory, sourceUrl, story, type Tile } from './story';
 
 const root = resolve(__dirname, '../../..');
 
@@ -20,6 +20,50 @@ test('the story has three steps, three proof lines and no coming-soon pack', () 
   expect(story.steps.map((s) => s.title)).toEqual(['Understand your data', 'Act on what is wrong', 'Prove it worked']);
   expect(story.proof).toHaveLength(3);
   expect(story.packs.filter((p) => p.comingSoon)).toEqual([]);
+});
+
+function numbersIn(text: string): string[] {
+  return (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/\.$/, ''));
+}
+
+test('every welcome number appears in the source it links to', () => {
+  const w = story.welcome;
+  const claims = [
+    { text: [w.hero.dataset, ...w.hero.steps.map((s) => s.line)].join(' '), sources: [w.hero.source] },
+    ...w.tiles.map((t) => ({ text: `${t.title} ${t.line}`, sources: t.sources })),
+  ];
+  const missing = claims.flatMap((c) => {
+    const body = c.sources.map((s) => readFileSync(resolve(root, s), 'utf8')).join('\n');
+    return numbersIn(c.text).filter((n) => !body.includes(n)).map((n) => `${n} not in ${c.sources.join(', ')}`);
+  });
+  expect(missing).toEqual([]);
+});
+
+test('the hero and tile figures draw the numbers their words state', () => {
+  const { hero, tiles } = story.welcome;
+  const words = hero.steps.map((s) => s.line).join(' ');
+  const shown = [hero.rows, hero.filled, hero.asked, ...hero.treated, ...hero.control].map((n) => n.toLocaleString('en-US'));
+  expect(shown.filter((n) => !words.includes(n))).toEqual([]);
+  expect(hero.steps.map((s) => s.label)).toEqual(['Data in', 'Understand', 'Act', 'Prove']);
+  expect(tiles.map((t) => t.id)).toEqual(['asks', 'enrich', 'scale']);
+});
+
+test('the tile figures draw the numbers their words state', () => {
+  const [asks, enrich, scale] = story.welcome.tiles as Required<Tile>[];
+  const read = (t: Tile) => t.sources.map((s) => readFileSync(resolve(root, s), 'utf8')).join('\n');
+  const share = (p: [number, number]) => `${((p[0] / p[1]) * 100).toFixed(1)}%`;
+  expect(read(asks)).toContain(`${asks.treated[0]} of ${asks.treated[1]} answered (${share(asks.treated)})`);
+  expect(read(asks)).toContain(`${asks.control[0]} of ${asks.control[1]} (${share(asks.control)})`);
+  expect(read(enrich)).toContain(`${enrich.right[0]} of ${enrich.right[1]}, ${share(enrich.right)}`);
+  expect(read(enrich)).toContain(`${enrich.baseline.toFixed(1)}%`);
+  expect(read(scale)).toContain(`about $${scale.cost}`);
+  expect(read(scale)).toContain(`READY in ${scale.minutes[0]} min`);
+  expect(read(scale)).toContain(`live run ${scale.minutes[1]} min`);
+});
+
+test('every pack and safety fact has a short label and an icon', () => {
+  const unlabelled = [...story.packs, ...story.safe].filter((x) => !x.short || !x.icon);
+  expect(unlabelled).toEqual([]);
 });
 
 test('every pack app is a real app folder', () => {

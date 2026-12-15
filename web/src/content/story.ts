@@ -9,7 +9,48 @@ export interface Sourced {
 export interface Step {
   title: string;
   text: string;
-  image: string;
+}
+
+export interface SafeFact extends Sourced {
+  short: string;
+  icon: string;
+}
+
+export interface HeroStep {
+  label: string;
+  line: string;
+}
+
+export interface Hero {
+  source: string;
+  dataset: string;
+  rows: number;
+  filled: number;
+  asked: number;
+  treated: [number, number];
+  control: [number, number];
+  steps: HeroStep[];
+}
+
+export interface Tile {
+  id: 'asks' | 'enrich' | 'scale';
+  title: string;
+  line: string;
+  sources: string[];
+  treated?: [number, number];
+  control?: [number, number];
+  right?: [number, number];
+  baseline?: number;
+  minutes?: [number, number];
+  cost?: number;
+}
+
+export interface WelcomeContent {
+  headline: string;
+  sub: string;
+  demoNote: string;
+  hero: Hero;
+  tiles: Tile[];
 }
 
 export interface Pack {
@@ -18,6 +59,8 @@ export interface Pack {
   question: string;
   needs: string;
   wont: string;
+  short: string;
+  icon: string;
   apps: string[];
   comingSoon?: boolean;
 }
@@ -31,7 +74,8 @@ export interface Story {
   for: string[];
   notFor: string[];
   packs: Pack[];
-  safe: Sourced[];
+  safe: SafeFact[];
+  welcome: WelcomeContent;
 }
 
 export const story = parse(raw) as Story;

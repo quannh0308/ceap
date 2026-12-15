@@ -3,13 +3,10 @@ where: In your own AWS account.
 steps:
   - title: Understand your data
     text: A plain story of every table, a chart per column, built-in checks and a scan for unusual rows.
-    image: dataset.png
   - title: Act on what is wrong
     text: The cheapest action for each problem, within daily budgets, and a person approves the first real run.
-    image: run.png
   - title: Prove it worked
     text: A control group that CEAP leaves alone on purpose shows what the actions changed.
-    image: program-overview.png
 proof:
   - text: 1,016 of 1,036 product descriptions present and right after CEAP acted; 0 of 147 in the control group (UCI Online Retail II, 1,067,371 rows).
     source: docs/proof/2026-12-13.md
@@ -31,30 +28,40 @@ notFor:
   - Teams without an AWS account.
 packs:
   - id: payments
+    short: Payments
+    icon: shield
     title: Stop suspicious payments
     question: Which payments should wait until the account holder confirms them?
     needs: A payments table with an amount, a time and an account id.
     wont: CEAP does not score credit, decide loans or replace your fraud system.
     apps: [fraud-check, anomaly-watch]
   - id: catalog
+    short: Catalog
+    icon: tag
     title: Complete your product catalog
     question: Which products miss a description, and who can fill it?
     needs: A product or order table with a product code and a description column.
     wont: CEAP does not write marketing copy; it fills from your own rows or asks the owner.
     apps: [catalog-fill, catalog-fill-grounded, rag-enrich, data-insights]
   - id: customers
+    short: Reviews
+    icon: chat
     title: Hear from your customers
     question: Which customers should we ask for a review, and how often?
     needs: An order table with a delivery date and a customer contact.
     wont: CEAP does not send bulk campaigns; it asks one person at a time within a daily cap.
     apps: [review-request, slack-ask]
   - id: pipelines
+    short: Pipelines
+    icon: pipe
     title: Keep your data pipelines whole
     question: Which daily loads missed data, and who fixes them?
     needs: A table loaded by a scheduled job, with a load date.
     wont: CEAP does not run your pipelines; it reruns the failed job or opens an issue for its owner.
     apps: [data-fix, github-route, csv-url-connector]
   - id: value
+    short: Customer value
+    icon: star
     title: Know your best and most at-risk customers
     question: Who are your most valuable customers, and who is about to leave?
     needs: A transactions table with a customer id, an amount and a time.
@@ -63,13 +70,65 @@ packs:
 safe:
   - text: Runs in your own AWS account. Your data does not leave it.
     source: docs/07-install-on-aws.md
+    short: Runs in your AWS account
+    icon: cloud
   - text: Raw personal values (names, phones, citizen ids) stay in a separate store that only the loading job writes and the send step reads. Shared tables hold hashes, and a guard refuses any model call that holds a personal value.
     source: docs/15-company-data.md
+    short: Personal values kept apart
+    icon: lock
   - text: A person approves the first real run of every program version.
     source: services/internal/gap/live.go
+    short: A person approves the first run
+    icon: person
   - text: Budgets cap every action, for example asks per person per day.
     source: services/internal/arbiter/budget.go
+    short: Budgets cap every action
+    icon: meter
   - text: App changes, accepted checks and agent proposals are written to an audit log.
     source: services/internal/store/audit.go
+    short: Changes go to an audit log
+    icon: list
   - text: Every program keeps a control group that CEAP leaves alone on purpose.
     source: services/internal/chooser/holdout.go
+    short: A control group, always
+    icon: split
+welcome:
+  headline: Fix what is missing in your customer data. Prove it worked.
+  sub: CEAP finds the gaps, picks the cheapest fix and checks it against a control group, in your own AWS account.
+  demoNote: The demo runs on your laptop and needs no AWS account.
+  hero:
+    source: docs/proof/2026-12-13.md
+    dataset: UCI Online Retail II
+    rows: 1067371
+    filled: 1016
+    asked: 20
+    treated: [1016, 1036]
+    control: [0, 147]
+    steps:
+      - label: Data in
+        line: 1,067,371 rows of UCI Online Retail II arrive.
+      - label: Understand
+        line: CEAP reads every column and says it plainly. Some products have no description.
+      - label: Act
+        line: The cheapest fix first. 1,016 filled from your own rows, 20 sent to the owner.
+      - label: Prove
+        line: 1,016 of 1,036 right after CEAP acted. 0 of 147 in the control group it left alone.
+  tiles:
+    - id: asks
+      title: Review asks answered
+      line: Olist orders, answers replayed.
+      treated: [301, 489]
+      control: [3, 53]
+      sources: [docs/proof/2026-12-13.md]
+    - id: enrich
+      title: Hidden descriptions written right
+      line: Grounded Enrich on 200 hidden descriptions.
+      right: [195, 200]
+      baseline: 28.0
+      sources: [docs/09-reliability-and-ai.md]
+    - id: scale
+      title: 10,000,000 rows
+      line: Load test on dev, 2026-12-13.
+      minutes: [24, 3]
+      cost: 0.47
+      sources: [docs/10-scale-and-availability.md, docs/07-install-on-aws.md]
