@@ -32,10 +32,17 @@ export interface IngestJobsProps {
   artifacts: s3.IBucket;
   tableBucketArn: string;
   tableBucketName: string;
+  personal: PersonalAccess;
+}
+
+export interface PersonalAccess {
+  statements: iam.PolicyStatement[];
+  args: Record<string, string>;
 }
 
 export class IngestJobs extends Construct {
   readonly role: iam.Role;
+  readonly ingestRole: iam.Role;
   readonly ingestJobName: string;
   readonly profileJobName: string;
   readonly gapsJobName: string;
@@ -52,11 +59,11 @@ export class IngestJobs extends Construct {
   constructor(scope: Construct, id: string, props: IngestJobsProps) {
     super(scope, id);
     const { config } = props;
-    this.role = this.createRole(props);
-    const security = this.createSecurityConfiguration(props);
-    this.securityConfiguration = security;
+    this.role = this.createRole(props, 'Role', `ceap-${config.stage}-glue-${config.region}`, []);
+    this.ingestRole = this.createRole(props, 'IngestRole', `ceap-${config.stage}-glue-ingest-${config.region}`, props.personal.statements);
+    const security = (this.securityConfiguration = this.createSecurityConfiguration(props));
     const library = new assets.Asset(this, 'Library', { path: path.join(JOBS_DIR, 'src'), exclude: ['**/__pycache__', '**/*.pyc'] });
-    library.grantRead(this.role);
+    [this.role, this.ingestRole].forEach((role) => library.grantRead(role));
     const args = {
       '--datalake-formats': 'iceberg',
       '--extra-py-files': library.s3ObjectUrl,
@@ -66,7 +73,7 @@ export class IngestJobs extends Construct {
       '--enable-metrics': 'true',
       '--enable-continuous-cloudwatch-log': 'true',
     };
-    this.ingestJobName = this.createJob(config, 'ingest', args, security).ref;
+    this.ingestJobName = this.createJob(config, 'ingest', { ...args, ...props.personal.args }, security, GLUE_TIMEOUT_MINUTES, this.ingestRole).ref;
     this.profileJobName = this.createJob(config, 'profile', args, security).ref;
     const gapsArgs = {
       ...args,
@@ -90,12 +97,12 @@ export class IngestJobs extends Construct {
     this.taxiLoadJobName = this.createJob(config, 'taxi-load', taxiArgs, security).ref;
   }
 
-  private createJob(config: StageConfig, name: string, args: Record<string, string>, security: string, timeout = GLUE_TIMEOUT_MINUTES): glue.CfnJob {
+  private createJob(config: StageConfig, name: string, args: Record<string, string>, security: string, timeout = GLUE_TIMEOUT_MINUTES, role = this.role): glue.CfnJob {
     const script = new assets.Asset(this, `${name}Script`, { path: path.join(JOBS_DIR, 'glue', `${name}.py`) });
-    script.grantRead(this.role);
+    script.grantRead(role);
     return new glue.CfnJob(this, `${name}Job`, {
       name: `ceap-${config.stage}-${name}`,
-      role: this.role.roleArn,
+      role: role.roleArn,
       glueVersion: GLUE_VERSION,
       command: { name: 'glueetl', pythonVersion: '3', scriptLocation: script.s3ObjectUrl },
       workerType: 'G.1X',
@@ -121,19 +128,16 @@ export class IngestJobs extends Construct {
     return name;
   }
 
-  private createRole(props: IngestJobsProps): iam.Role {
+  private createRole(props: IngestJobsProps, id: string, roleName: string, extra: iam.PolicyStatement[]): iam.Role {
     const { config } = props;
-    const role = new iam.Role(this, 'Role', {
-      roleName: `ceap-${config.stage}-glue-${config.region}`,
-      assumedBy: new iam.ServicePrincipal('glue.amazonaws.com'),
-    });
-    for (const statement of [...buildStorageStatements(props), ...buildCatalogStatements(props), ...buildRunStatements(config)]) {
+    const role = new iam.Role(this, id, { roleName, assumedBy: new iam.ServicePrincipal('glue.amazonaws.com') });
+    for (const statement of [...buildStorageStatements(props), ...buildCatalogStatements(props), ...buildRunStatements(config), ...extra]) {
       role.addToPolicy(statement);
     }
     Validations.of(role).acknowledge({
       id: 'AwsSolutions-IAM5',
       reason:
-        'Wildcards are limited to the uploads/ prefix, the summary and replay prefixes, the stage table bucket tables, the Glue log groups and the asset objects CDK grants.',
+        'Wildcards are limited to the uploads/ prefix, the summary and replay prefixes, the stage table bucket tables, the personal table bucket tables (ingest role only), the Glue log groups and the asset objects CDK grants.',
     });
     return role;
   }

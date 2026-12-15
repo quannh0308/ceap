@@ -1,5 +1,7 @@
 import sys
 
+import boto3
+
 from ceap_jobs.ingest.job import main
 
-main(sys.argv[1:])
+main(sys.argv[1:], boto3.client("secretsmanager"))

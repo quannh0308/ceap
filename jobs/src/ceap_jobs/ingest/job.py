@@ -10,6 +10,15 @@ from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
 from ceap_jobs.names import check_dataset_id
+from ceap_jobs.personal.split import (
+    SecretReader,
+    collect_values,
+    find_personal,
+    read_key,
+    replace_with_hashes,
+    write_findings,
+    write_values,
+)
 from ceap_jobs.session import Catalog, build_session
 
 SourceFormat = Literal["csv", "parquet"]
@@ -158,18 +167,43 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--catalog", default="s3tablescatalog")
     parser.add_argument("--catalog_id")
     parser.add_argument("--warehouse")
+    parser.add_argument("--personal_catalog", default="personal")
+    parser.add_argument("--personal_catalog_id")
+    parser.add_argument("--personal_key_name")
     args, _ = parser.parse_known_args(argv)
     return args
 
 
-def main(argv: list[str]) -> int:
+def split_personal(
+    df: DataFrame, args: argparse.Namespace, secrets: SecretReader | None
+) -> DataFrame:
+    if not args.personal_key_name:
+        return df
+    if secrets is None:
+        raise IngestError("no Secrets Manager client for the personal key")
+    found = find_personal(df)
+    table = f"{args.catalog}.{NAMESPACE}.personal_columns"
+    write_findings(df, found, args.dataset_id, args.dataset_version, table)
+    if not found:
+        return df
+    key = read_key(secrets, args.personal_key_name)
+    values = collect_values(df, found, key, args.dataset_version)
+    target = f"{args.personal_catalog}.{NAMESPACE}.ds_{args.dataset_id}"
+    write_values(values, target, args.dataset_version)
+    return replace_with_hashes(df, found, key)
+
+
+def main(argv: list[str], secrets: SecretReader | None = None) -> int:
     args = parse_args(argv)
     catalog = Catalog(args.catalog, args.catalog_id, args.warehouse)
-    spark = build_session("ceap-ingest", catalog)
+    personal = Catalog(args.personal_catalog, args.personal_catalog_id, args.warehouse)
+    spark = build_session("ceap-ingest", catalog, personal)
     df = read_source(spark, args.source_uri, args.format)
     df = df.toDF(*normalize_column_names(df.columns))
     if args.format == "csv":
         check_encoding(df)
+    df = split_personal(df, args, secrets)
+    if args.format == "csv":
         df = apply_column_types(df, infer_column_types(df))
     if df.limit(1).count() == 0:
         raise IngestError("the file has no data rows")

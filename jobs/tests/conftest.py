@@ -21,6 +21,11 @@ def spark(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SparkSession]:
         .config("spark.sql.catalog.local", "org.apache.iceberg.spark.SparkCatalog")
         .config("spark.sql.catalog.local.type", "hadoop")
         .config("spark.sql.catalog.local.warehouse", str(Path(warehouse)))
+        .config("spark.sql.catalog.localpersonal", "org.apache.iceberg.spark.SparkCatalog")
+        .config("spark.sql.catalog.localpersonal.type", "hadoop")
+        .config(
+            "spark.sql.catalog.localpersonal.warehouse", str(tmp_path_factory.mktemp("personal"))
+        )
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.shuffle.partitions", "2")
         .config("spark.ui.enabled", "false")

@@ -12,18 +12,20 @@ class Catalog:
     warehouse: str | None = None
 
 
-def build_session(app: str, catalog: Catalog) -> SparkSession:
+def build_session(app: str, catalog: Catalog, *extra: Catalog) -> SparkSession:
     builder = (
         SparkSession.builder.appName(app)
         .config("spark.sql.extensions", ICEBERG_EXTENSIONS)
         .config("spark.sql.session.timeZone", "UTC")
     )
-    if catalog.glue_id:
-        prefix = f"spark.sql.catalog.{catalog.name}"
+    for c in (catalog, *extra):
+        if not c.glue_id:
+            continue
+        prefix = f"spark.sql.catalog.{c.name}"
         builder = (
             builder.config(prefix, "org.apache.iceberg.spark.SparkCatalog")
             .config(f"{prefix}.catalog-impl", "org.apache.iceberg.aws.glue.GlueCatalog")
-            .config(f"{prefix}.glue.id", catalog.glue_id)
-            .config(f"{prefix}.warehouse", catalog.warehouse or "")
+            .config(f"{prefix}.glue.id", c.glue_id)
+            .config(f"{prefix}.warehouse", c.warehouse or "")
         )
     return builder.getOrCreate()
