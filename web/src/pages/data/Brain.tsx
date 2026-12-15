@@ -5,7 +5,7 @@ import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, PageHeader, Skeleton } from '../../ui/Surfaces';
-import { describeArrow, describeBandCaption, describeExpected, describeModel, describeRuleUse, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
+import { describeArrow, describeBandCaption, describeExpected, describeLabelCount, describeModel, describeRuleUse, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
 import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel, type SuggestedAction } from './homeQueries';
 import { NotReady } from './NotReady';
 import { TrustDetails, TrustLine } from '../Trust';
@@ -81,17 +81,20 @@ function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; ac
   const state = MODEL_STATES[model.state] ?? { label: model.state, tone: 'neutral' as const };
   const drivers = model.decider === 'rule' ? [] : model.drivers ?? [];
   const title = <>{model.outcome} <Chip tone={state.tone}>{state.label}</Chip></>;
+  const trained = model.version !== undefined;
+  const labels = describeLabelCount(model);
   return (
     <li className={`model-card ${model.state}`}>
       <Card title={title} label={model.outcome}>
-        <TrustLine recipe={model.recipe} trust={model.trust} />
+        {trained && <TrustLine recipe={model.recipe} trust={model.trust} />}
         <p className="verdict">{describeModel(model)}</p>
+        {!trained && labels && <p className="muted label-count">{labels}</p>}
         {describeRuleUse(model) && <p className="rule-use">{describeRuleUse(model)}</p>}
         {describeSplit(model) && <p className="muted">{describeSplit(model)}</p>}
         <UsedBy id={id} model={model} actions={actions} />
         {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${model.outcome}`} /></>}
-        <Measures model={model} />
-        <TrustDetails recipe={model.recipe} trust={model.trust} />
+        {trained && <Measures model={model} />}
+        {trained && <TrustDetails recipe={model.recipe} trust={model.trust} />}
       </Card>
     </li>
   );

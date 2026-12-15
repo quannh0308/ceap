@@ -26,11 +26,15 @@ type loopStep = struct {
 }
 
 func (s *Server) GetDataBrain(ctx context.Context, req gen.GetDataBrainRequestObject) (gen.GetDataBrainResponseObject, error) {
-	x, actions, err := s.suggestActions(ctx, req.Id)
+	f, stored, err := s.loadFamily(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.readBrain(ctx, x.Family, actions)
+	x, err := s.collectFacts(ctx, f, stored)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.readBrain(ctx, f, home.SuggestActions(x), stored.MinedAt)
 	return gen.GetDataBrain200JSONResponse(out), err
 }
 
@@ -52,11 +56,15 @@ func (s *Server) StartBrainLearning(ctx context.Context, req gen.StartBrainLearn
 	if _, err := brain.StartLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Brain, s.deps.Home.BrainJob, p, familyRows(f), s.deps.Now().UTC()); err != nil {
 		return nil, err
 	}
-	_, actions, err := s.suggestActions(ctx, req.Id)
+	f, stored, err := s.loadFamily(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.readBrain(ctx, f, actions)
+	x, err := s.collectFacts(ctx, f, stored)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.readBrain(ctx, f, home.SuggestActions(x), stored.MinedAt)
 	return gen.StartBrainLearning200JSONResponse(out), err
 }
 
@@ -98,7 +106,7 @@ func (s *Server) refreshBrain(ctx context.Context, f home.Family) error {
 	return err
 }
 
-func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Action) (gen.DataBrain, error) {
+func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Action, minedAt time.Time) (gen.DataBrain, error) {
 	p, err := s.planFor(ctx, f)
 	if err != nil {
 		return gen.DataBrain{}, err
@@ -125,9 +133,10 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 		out.Reason = optionalText(fmt.Sprintf("not learned yet; one run costs about %.2f USD", brain.EstimateCost(familyRows(f))))
 	}
 	for _, o := range p.Outcomes {
-		out.Models = append(out.Models, describeModel(o, st))
+		out.Models = append(out.Models, countLabels(f, describeModel(o, st)))
 	}
 	out.Loop = buildLoop(rollup, st, actions)
+	markNoticed(out.Loop, minedAt)
 	return out, nil
 }
 
@@ -157,6 +166,25 @@ func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
 		m.State = "training"
 	}
 	return m
+}
+
+func countLabels(f home.Family, m gen.LearnedModel) gen.LearnedModel {
+	if m.State != "by_app" {
+		return m
+	}
+	for _, a := range home.Answers(f) {
+		if n, rows, ok := home.CountLabels(f.Table(a.Dataset), a.Flag); ok && a.Name == m.Name {
+			m.Positives, m.Examples = n, rows
+		}
+	}
+	return m
+}
+
+func markNoticed(loop []loopStep, minedAt time.Time) {
+	if minedAt.IsZero() || len(loop) == 0 || loop[0].State == "done" {
+		return
+	}
+	loop[0].State, loop[0].At = "done", &minedAt
 }
 
 func fillModel(m *gen.LearnedModel, got *brain.Model) {

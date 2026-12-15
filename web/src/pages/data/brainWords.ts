@@ -6,7 +6,7 @@ export const MODEL_STATES: Record<string, { label: string; tone: Tone; text: str
   champion: { label: 'In use', tone: 'success', text: 'CEAP uses it to rank actions.' },
   rejected: { label: 'Not used', tone: 'warning', text: 'It did not meet the promotion bar, so CEAP keeps the rule.' },
   training: { label: 'Learning', tone: 'primary', text: 'CEAP is learning this now.' },
-  no_labels: { label: 'Waiting for outcomes', tone: 'neutral', text: 'CEAP needs real outcomes before it can learn this.' },
+  no_labels: { label: 'Needs more data', tone: 'neutral', text: 'CEAP needs real outcomes before it can learn this.' },
   failed_checks: { label: 'Failed checks', tone: 'warning', text: 'The labels failed a check, so CEAP did not train a model and keeps the simple rule.' },
   by_app: { label: 'Learned by an app', tone: 'primary', text: 'An app learns this outcome, not the models on this page.' },
   refused: { label: 'Cannot test fairly', tone: 'warning', text: 'This label cannot be tested fairly on this data.' },
@@ -89,6 +89,14 @@ export function describeModel(model: LearnedModel): string {
   if (model.state === 'rejected' || model.state === 'champion') return describeVerdict(model) ?? MODEL_STATES[model.state].text;
   if (model.reason && REASON_STATES.has(model.state)) return model.reason;
   return MODEL_STATES[model.state]?.text ?? model.state;
+}
+
+const ENTITY_NOUNS: Record<string, string> = { order: 'orders', transaction: 'transactions', account: 'accounts', loan: 'loans', customer: 'customers' };
+
+export function describeLabelCount(model: LearnedModel): string | undefined {
+  if (model.examples <= 0) return undefined;
+  const noun = ENTITY_NOUNS[model.entity ?? ''] ?? 'examples';
+  return `Labels in this data: ${count(model.positives)} of ${count(model.examples)} ${noun} have this outcome (${percent(model.positives / model.examples)}).`;
 }
 
 export function describeBandCaption(model: LearnedModel): string {

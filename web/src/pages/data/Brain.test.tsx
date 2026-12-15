@@ -245,3 +245,16 @@ test('a ?why= link opens that action first', async () => {
   renderApp(`/data/olist_orders/actions?why=${id}`);
   expect(await screen.findByRole('region', { name: 'Why this action' })).toHaveTextContent(`Why: ${second}`);
 });
+
+test('an outcome with no trained version shows its label counts, not an empty recipe', async () => {
+  const fraud: LearnedModel = { name: 'fraud', outcome: 'The transaction is fraud', entity: 'transaction', state: 'by_app', examples: 5000, positives: 57, reason: 'learned by the Fraud check app' };
+  const card: LearnedModel = { name: 'cross-sell', outcome: 'The account gets a first card', entity: 'account', state: 'no_labels', examples: 0, positives: 0, reason: 'needs a card table' };
+  server.use(http.get(`${API}/datasets/olist_orders/brain`, () => HttpResponse.json({ id: 'olist_orders', state: 'unavailable', loop: [], models: [fraud, card] })));
+  renderApp('/data/olist_orders/brain');
+  const region = await screen.findByRole('region', { name: 'The transaction is fraud' });
+  expect(region).toHaveTextContent('Labels in this data: 57 of 5,000 transactions have this outcome (1.1%).');
+  expect(region.querySelector('p.trust-line')).toBeNull();
+  expect(within(region).queryByText('How we measured')).toBeNull();
+  expect(within(region).queryByText('Recipe')).toBeNull();
+  expect(screen.getByRole('region', { name: 'The account gets a first card' })).toHaveTextContent('Needs more data');
+});
