@@ -11,16 +11,12 @@ export function describeTrust(recipe?: Recipe, trust?: ModelTrust): string {
   if (!recipe && !trust) return 'Recipe not recorded: this version was trained before CEAP saved recipes.';
   const failed = (trust?.checks ?? []).filter((c) => !c.passed);
   if (failed.length > 0) return `Not trusted: ${failed.map((c) => `${c.name} check failed (${c.detail})`).join('; ')}.`;
-  if (recipe?.path === 'sagemaker' && trust?.calibrationAfter !== undefined) return describeRanked(trust.calibrationAfter);
-  return describeCalibrated(trust?.calibrationAfter);
+  return describeCalibrated(trust?.calibrationAfter, recipe?.path === 'sagemaker');
 }
 
-function describeRanked(after: number): string {
-  return `Trust: passed all label checks; scores are ranked raw; calibration error after calibration ${after.toFixed(3)} (used only to promote).`;
-}
-
-function describeCalibrated(after?: number): string {
+function describeCalibrated(after: number | undefined, ranked: boolean): string {
   if (after === undefined) return 'Trust: passed all label checks; not trained, so no calibration yet.';
+  if (ranked) return `Trust: passed all label checks; scores are ranked raw; calibration error after calibration ${after.toFixed(3)} (used only to promote).`;
   if (after > MAX_CALIBRATION) return `Trust: passed all label checks, but chances are off by ${after.toFixed(3)} after calibration.`;
   return `Trust: passed all label checks; chances are calibrated (calibration error ${after.toFixed(3)}).`;
 }
