@@ -121,7 +121,7 @@ func formatThousands(n int64) string {
 	return b.String()
 }
 
-var guessWords = regexp.MustCompile(`(?i)\b(unspecified|unknown|various|multiple|likely|probably|appears to|seems to|may be|might)\b`)
+var guessWords = regexp.MustCompile(`(?i)\b(unspecified|unknown|various|multiple|likely|probably|appears to|seems to|may be|might|suggests?|not explicitly|not mentioned|unclear)\b`)
 
 // guesses says a sentence of the model's story claims what the profile does not prove, so CEAP writes its own sentence instead.
 func guesses(sentence string) bool { return guessWords.MatchString(sentence) }

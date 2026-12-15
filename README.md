@@ -200,11 +200,22 @@ questions campaign for 93,358 people, waits for a contact column. See
 
 **Bank data.** A role pack tells CEAP what a domain's columns mean. On the
 PaySim payments sample CEAP suggests the bank pack ("11 of 11 columns match
-the bank pack"). Once you confirm it, the Summary leads with the fraud fact
-(2.8% of cash withdrawals are fraud, against 1.1% overall), shows what the
+the bank pack"). Once you confirm it, the Summary opens with "Payments: 5,000 transactions
+from 5,000 sender accounts, 57 marked as fraud (1.1%)", leads with the fraud
+fact (fraud is 2.5 times as common for cash withdrawals: 2.8% of 1,060
+rows, against 1.1% over all 5,000 rows), shows what the
 data can answer (fraud: can learn, through the Fraud check app; dormant
 accounts: cannot test fairly, because each account has 1 transaction) and
 hides the product pages. See [company data](docs/15-company-data.md).
+
+**How CEAP read your data.** Each family has a Pipeline page: the eight
+steps of loop 1, from problem framing to a decision policy, and the five of
+loop 2, from monitor to gate. Each card shows what CEAP did, with live
+counts, and its run state. Every number opens its source: the SQL and the
+snapshots it read (with Run again), the job run, or the formula. On Olist,
+5 tables READY hold 443,707 rows; 2 models beat the rule; 10 actions are
+ranked, 2 running and 2 blocked by the missing contact column. See the
+[GUI guide](docs/06-gui-guide.md#a-data-home).
 
 ### A brain, not a rule book
 

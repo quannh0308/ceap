@@ -145,3 +145,14 @@ func TestZeroBalancesAreNoFactAndAnEvenSpreadOfZeroIsHidden(t *testing.T) {
 		t.Fatalf("%v %q", ok, f.Finding)
 	}
 }
+
+func TestOutlierFactsWriteNumbersInPlainDigits(t *testing.T) {
+	top, mean := "1.3733576E7", 67148.0
+	f, ok := mineOutlier(Table{Dataset: "paysim"}, dataset.ColumnProfile{Name: "amount", Type: "double", DistinctCount: 4999, NonNullCount: 5000, Max: &top, Mean: &mean})
+	if !ok || f.Finding != "The largest amount in paysim is 13,733,576; the average is 67,148." || !strings.Contains(f.Question, "up to 13,733,576, 205x the average of 67,148") {
+		t.Fatalf("%v %q %q", ok, f.Finding, f.Question)
+	}
+	if plainNumber(4.256) != "4.26" {
+		t.Fatal(plainNumber(4.256))
+	}
+}

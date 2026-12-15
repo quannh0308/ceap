@@ -169,6 +169,24 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 **Proposal.** One goal with what CEAP saw, the actions it would run, the expected outcomes and who ranks the records, the risks and at most 3 open questions. A person accepts, edits or rejects it; accept starts the actions with the brief's limits.
 
+## The workbench (milestone 40a)
+
+**Loop 1 (cold start) [How CEAP read your data].** The eight steps from a problem to a decision policy: 0 problem framing, 1 ingest and parse, 2 EDA, 3 clean and resolve, 4 insights, 5 label and features, 6 baseline vs model, 7 decision policy. In CEAP: the step table `services/internal/pipeline/steps.go`, read by `GET /families/{id}/pipeline` and drawn on a family's Pipeline page.
+
+**Loop 2 (production) [Model health].** The five steps after a model is in use: 1 monitor, 2 shadow inference, 3 gap analysis, 4 remedy ladder, 5 gate. In 40a only the gate and the weekly relearn (part of the remedy ladder) run; the rest show "not run".
+
+**EDA (exploratory data analysis).** The first look at the data: distributions, missing values, distinct counts and time coverage. In CEAP: the profile and Data health.
+
+**Run state.** What CEAP did for this family at a step: `done`, `attention` (it ran and found a problem), `not_run`, `failed` (the last job failed) or `blocked` (an earlier step failed). Users see it as the card's left edge and its text label. Outcomes that an app learns or that CEAP refused to learn count as their own line, not as missing work.
+
+**Capability state.** Whether CEAP has the code for a step: `built`, `partial` or `missing`, with what is planned. It is builder information: users see it only in the What CEAP can do fold and in Settings > About, never on a card. `GET /about/capabilities` returns the step table.
+
+**Pin [the source of a number].** A write-once record of where one number comes from, `PIN#<sha256>` / `V#1` in the state table. Kind `sql`: the SQL, the dataset versions and Iceberg snapshots it read, the Athena query id and the result. Kind `job`: the job, its run id, its output name and inputs. Kind `derived`: a formula and its input pins. A pin stores aggregates only: the writer refuses SQL that names a personal column outside `count()` or `approx_distinct()`, and SQL that reads the clock or a random number. A result over 32 KB goes to `pins/<id>.json` in the artifacts bucket. **Run again** reruns a `sql` pin read-only with `FOR VERSION AS OF` each snapshot. In CEAP: `services/internal/pin`, `GET /pins/{id}`, `POST /pins/{id}/rerun`. S3 Tables expires snapshots after 120 hours by default; the ingest workflow turns that off on each dataset table (`KeepSnapshots`), so a pinned snapshot stays readable.
+
+**Pin placeholder.** `{pin:<id>}` in text a language model writes; CEAP puts the pinned number in its place. Planned for memos and reports (milestone 40d).
+
+**Lineage.** The chain from source table versions (from the recipe) to features, to a model version, to each action that uses it. In CEAP: `GET /lineage?model=<name>@<family>` and the strip on the Pipeline page.
+
 ## Known limits (milestone 38)
 
 - **Training-serving skew in the bad-review rule.** The band "not delivered when reviewed" (59.8% on Olist, `docs/12-real-data.md`) uses the delivery state at the review time. At prediction time an open order has no review, so its review time is unknown. Open orders get this band rate, which comes from reviewed orders that may differ from them. The bad-review features have the same gap (`gate_delivery`).

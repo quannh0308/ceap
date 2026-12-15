@@ -17,9 +17,14 @@ browser only and never sent anywhere.
 
 ## Find your way
 
-The navigation has four places: **Home**, **Data**, **Programs** and
-**Apps**. On a wide screen they are a rail on the left; on a phone they are
-a bar at the bottom. The gear in the top bar opens **Settings**. Every page
+The navigation has six places: **Home**, **Data**, **Models**,
+**Programs**, **Reports** and **Apps**. On a wide screen they are a rail on
+the left; on a phone the bottom bar shows Home, Data, Models, Programs and
+**More** (Reports, Apps, Settings). A place shows a red badge only when
+something needs a person: Programs counts runs waiting for approval and
+open agent proposals. The gear in the top bar opens **Settings**. **Go to**
+in the top bar (press `/` or Ctrl+K, or the search button on a phone) finds
+a dataset, model or program by name. Every page
 below the top level has a back link to its list, so you always know where
 you are. The words follow one table: a program is the thing you set up, a
 practice run changes nothing, a real run acts on your records, and the
@@ -79,13 +84,26 @@ previous version, Home lists it under "Needs you".
 ### A data home
 
 A dataset opens as the home of its family. A menu on the left leads to
-**Proposals**, **Brief**, **Summary**, **Products**, **Customers**, **Quality**, **Actions** and
+**Pipeline**, **Proposals**, **Brief**, **Summary**, **Products**, **Customers**, **Quality**, **Actions** and
 **What CEAP learned**, then
 a **Details** group with **Tables and links**, **Columns and checks** and
 **Columns CEAP adds**. Products, Customers, Quality and Actions show a
 count; What CEAP learned shows how many models are in use. Under 900 px wide, the menu becomes a picker at the top of the
 page. Each page has its own address, so you can share a link to it.
 
+- **Pipeline** ("How CEAP read your data") draws loop 1 as eight cards
+  (problem framing, ingest and parse, EDA, clean and resolve, insights,
+  label and features, baseline vs model, decision policy) and loop 2 as
+  five (monitor, shadow inference, gap analysis, remedy ladder, gate). Each
+  card says what CEAP did, with up to 3 live counts, and what to do next.
+  Its left edge and its label show the run state: green Done, amber Needs
+  attention, red Failed or Blocked, grey Not run. Click a number to open
+  its **Source**: the SQL with the snapshots it read and **Run again**, the
+  job and its run, or the formula with links to its inputs. **What CEAP
+  can do** lists how much of each step CEAP has built. The lineage strip
+  follows the first champion from its source tables to its features, the
+  model and the actions that use it. On a phone the cards stack in one
+  column.
 - **Proposals** shows one card per goal. A badge says where the goal came
   from: **From your brief**, **Found in the data** or **Brief and data**.
   Each card says what CEAP saw (with numbers), what it would do (links to
@@ -436,7 +454,9 @@ group.
 
 ## Settings
 
-The gear in the top bar opens Settings with three tabs. **Models** lists
+**Models** in the menu lists the models CEAP learned from each family's
+own outcomes, with their state, and the program models. `/settings/models`
+opens it. The program models part lists
 each ranking model a program uses, what it does, how much better its
 top records are at the same budget than those of the champion model (or
 of the simple rule when there is no champion model), and "Not trained
@@ -456,7 +476,13 @@ shows today's spend against the $0.25 daily budget and the share of
 proposals accepted in the last 30 days. When the agent is on, each failed
 run on Home gets a proposal under it: what happened, why, one suggested
 change, Accept (opens the page to make the change) and Dismiss. **About** shows the stage,
-the version and the API status.
+the version, the API status and **What CEAP can do**: each step of both
+loops with Built, Partly built or Not built yet, and what is planned.
+
+**Reports** says that memos and reports come next (milestone 40d).
+
+The gear in the top bar opens Settings with **Agent access**,
+**Operations agent** and **About**.
 
 ![Models](images/gui/models.png)
 

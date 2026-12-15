@@ -2,6 +2,7 @@ package business
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -171,8 +172,8 @@ func mineOutlier(t Table, c dataset.ColumnProfile) (Fact, bool) {
 	ratio := top / *c.Mean
 	return Fact{
 		Kind: "outlier", Dataset: t.Dataset, Columns: []string{c.Name},
-		Question: fmt.Sprintf("Which %s rows have %s up to %s, %.0fx the average of %.2f?", t.Dataset, words(c.Name), *c.Max, ratio, *c.Mean),
-		Finding:  fmt.Sprintf("The largest %s in %s is %s; the average is %.2f.", words(c.Name), t.Dataset, *c.Max, *c.Mean),
+		Question: fmt.Sprintf("Which %s rows have %s up to %s, %.0fx the average of %s?", t.Dataset, words(c.Name), plainNumber(top), ratio, plainNumber(*c.Mean)),
+		Finding:  fmt.Sprintf("The largest %s in %s is %s; the average is %s.", words(c.Name), t.Dataset, plainNumber(top), plainNumber(*c.Mean)),
 		Score:    1 + ratio/1000, Support: c.NonNullCount, Action: "check",
 	}, true
 }
@@ -183,4 +184,12 @@ var moneyName = regexp.MustCompile(`(?i)amount|balance|price|total|payment|spend
 func isZeroMoney(c dataset.ColumnProfile, top string) bool {
 	v, err := strconv.ParseFloat(top, 64)
 	return err == nil && v == 0 && moneyName.MatchString(c.Name)
+}
+
+// plainNumber writes 13733576 as "13,733,576" and 4.25 as "4.25", never in E notation.
+func plainNumber(v float64) string {
+	if math.Abs(v) >= 100 {
+		return count(int64(math.Round(v)))
+	}
+	return strconv.FormatFloat(v, 'f', 2, 64)
 }

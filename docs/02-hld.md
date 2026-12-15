@@ -492,6 +492,22 @@ meanings and outcome templates (`packs/`). It ships `general`, `shop` and
 Routes: `GET /packs`, `GET` and `PUT /families/{id}/packs`. MCP read tool:
 `list_packs`.
 
+**Workbench (milestone 40a).** A family's Pipeline page draws loop 1 and
+loop 2 as one card per step (`services/internal/pipeline`). The step table
+in `steps.go` names each step's capability state; the API reads each run
+state and its counts from the family's facts, brain state, brief and
+actions. Every count carries a **pin** (`services/internal/pin`), stored
+once as `PIN#<sha256>`: kind `sql` (SQL, dataset versions, Iceberg snapshot
+ids, Athena query id, result), `job` (job, run id, output) or `derived`
+(formula and input pins). The writer refuses SQL that could show a
+personal value or that reads the clock; results over 32 KB go to
+`pins/<id>.json`. Run again reads `FOR VERSION AS OF` each snapshot, and the
+ingest workflow turns off S3 Tables snapshot expiry on each dataset table
+so the snapshot stays. The data home headline and action counts carry pins
+too. Routes: `GET /families/{id}/pipeline`, `GET /pins/{id}`, `POST
+/pins/{id}/rerun`, `GET /lineage?model=`, `GET /search?q=`, `GET
+/about/capabilities`. MCP read tool: `get_pipeline`.
+
 ## 5. Model training
 
 ![Model training](figures/fig4_training.png)
@@ -566,7 +582,7 @@ exists yet, so no endpoint is deployed.
   `explain_action`, `get_readout`, `list_findings`, `list_data_needs` and the data home reads
   (`data_home`, `list_products`, `dataset_customers`, `list_actions`,
   `status_columns`) and the brief reads (`read_brief`, `list_claims`,
-  `list_proposals`). Read tools are open. Tools that execute
+  `list_proposals`) and the pipeline read (`get_pipeline`). Read tools are open. Tools that execute
   actions need an approval token.
 - **An operations agent only proposes (milestone 24).** When a run fails,
   the Lambda `ceap-<stage>-agent` reads the run, program, dataset and apps

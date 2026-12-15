@@ -30,42 +30,43 @@ Risks that could double a part:
 
 ## Part 40a: Pipeline view, lineage and the new menu (6-7 days)
 
-- [ ] 40a.0 Contract (0.5 day; after 39a group 4)
-  - [ ] 0.1 `{value, pin}` value shape; `Pipeline`, `Step`, `Capability`, `Pin` with kinds `sql`, `job`, `derived`, `Lineage`, `SearchHit`; routes; MCP `get_pipeline`; `make generate`
+- [x] 40a.0 Contract (0.5 day; after 39a group 4)
+  - [x] 0.1 `{value, pin}` value shape; `Pipeline`, `Step`, `Capability`, `Pin` with kinds `sql`, `job`, `derived`, `Lineage`, `SearchHit`; routes; MCP `get_pipeline`; `make generate`
   - _Requirements: 1.6, 2.1_
 
 - [ ] 40a.1 Pins (1.5 days; starts now)
-  - [ ] 1.1 Test first: the hash of each kind; a second write of one pin fails; a result over 32 KB goes to S3 with its key, size and row count
-  - [ ] 1.2 Test first: SQL that selects a 39a personal column outside an aggregate is refused; SQL with `now()`, `current_date`, `current_timestamp`, `rand()` or `random()` is refused
-  - [ ] 1.3 `pin.Run`, `pin.Job`, `pin.Derived`, `pin.Read`; `pin.Run` sets the existing `Evidence` and `SQL` fields of home to the pin id
-  - [ ] 1.4 Test first: rerun refuses a write statement and reads `FOR VERSION AS OF` each snapshot; `same` when the result matches; no job or table property expires snapshots
+  - [x] 1.1 Test first: the hash of each kind; a second write of one pin fails; a result over 32 KB goes to S3 with its key, size and row count
+  - [x] 1.2 Test first: SQL that selects a 39a personal column outside an aggregate is refused; SQL with `now()`, `current_date`, `current_timestamp`, `rand()` or `random()` is refused
+  - [ ] 1.3 `pin.Run`, `pin.Job`, `pin.Derived`, `pin.Read`; `pin.Run` sets the existing `Evidence` and `SQL` fields of home to the pin id (built: the four functions; not done: home keeps `Evidence` and `SQL`, see 4.3)
+  - [x] 1.4 Test first: rerun refuses a write statement and reads `FOR VERSION AS OF` each snapshot; `same` when the result matches; no job or table property expires snapshots
   - _Requirements: 2.1-2.6_
 
-- [ ] 40a.2 Step table and run states (1 day; starts now)
-  - [ ] 2.1 Test first: one case per step and per run state on the Olist and PaySim fixtures; PaySim shows `via` and refused outcomes as their own count; a `missing` or `partial` row that names a built milestone fails
-  - [ ] 2.2 `pipeline/steps.go` with the 13 rows of the design; `pipeline.Read(family)` with counts as pins; `GET /about/capabilities`
+- [x] 40a.2 Step table and run states (1 day; starts now)
+  - [x] 2.1 Test first: one case per step and per run state on the Olist and PaySim fixtures; PaySim shows `via` and refused outcomes as their own count; a `missing` or `partial` row that names a built milestone fails
+  - [x] 2.2 `pipeline/steps.go` with the 13 rows of the design; `pipeline.Read(family)` with counts as pins; `GET /about/capabilities`
   - _Requirements: 1.2-1.7_
 
-- [ ] 40a.3 Lineage (0.5 day; starts now)
-  - [ ] 3.1 Test first: lineage from a stored recipe and the "Used by" actions; a version with no recipe gives a source node "not recorded"
+- [x] 40a.3 Lineage (0.5 day; starts now)
+  - [x] 3.1 Test first: lineage from a stored recipe and the "Used by" actions; a version with no recipe gives a source node "not recorded"
   - _Requirements: 2.7_
 
 - [ ] 40a.4 API and pins in the feed (2 days; after 40a.0)
-  - [ ] 4.1 Handlers, routes, IAM
+  - [x] 4.1 Handlers, routes, IAM
   - [ ] 4.2 Test first: every number on home, products, customers, facts and readouts carries a pin; `job` pins for profile, checks, rollup, brain and train outputs; `derived` pins for Go arithmetic
   - [ ] 4.3 Writers in those places; a list of numbers with no source, each given a `derived` pin or removed
+  - Built in 40a: every pipeline count (`job` and `derived` pins), the data home headline numbers and every suggested action count (`job` pins with the evidence SQL in `params`). Not yet pinned: the Products and Customers pages, the mined facts and the readouts. `pin.Run` is built and tested but no page runs SQL through it yet; the home keeps its `Evidence` and `SQL` fields, and the pin id rides in the new `pin` and `evidencePin` fields.
   - _Requirements: 1.6, 2.1_
 
-- [ ] 40a.5 Web (1-1.5 days; after 40a.4)
-  - [ ] 5.1 Test first: six rail places with badges, bottom bar with More at 390 px, `/models` opens the portfolio and `/settings/models` redirects to it, Go to search with `/` and Ctrl+K
-  - [ ] 5.2 Test first: Pipeline cards with the run state edge and its text label, counts, links; no capability chip or milestone on a card; the What CEAP can do fold and Settings > About; one column at 390 px
-  - [ ] 5.3 Test first: Leader Home leads with the meaning line and 4 pinned headline numbers; Scientist Home shows run states only
-  - [ ] 5.4 Source panel per pin kind, Lineage strip, View as switch
+- [x] 40a.5 Web (1-1.5 days; after 40a.4)
+  - [x] 5.1 Test first: six rail places with badges, bottom bar with More at 390 px, `/models` opens the portfolio and `/settings/models` redirects to it, Go to search with `/` and Ctrl+K
+  - [x] 5.2 Test first: Pipeline cards with the run state edge and its text label, counts, links; no capability chip or milestone on a card; the What CEAP can do fold and Settings > About; one column at 390 px
+  - [x] 5.3 Test first: Leader Home leads with the meaning line and 4 pinned headline numbers; Scientist Home shows run states only
+  - [x] 5.4 Source panel per pin kind, Lineage strip, View as switch
   - _Requirements: 1.1-1.8, 2.5, 2.7, 2.8, 3.1-3.6_
 
 - [ ] 40a.6 Proof and docs (0.5 day)
   - [ ] 6.1 Olist and PaySim pipelines on dev; numbers in `docs/12-real-data.md`; no-context review
-  - [ ] 6.2 Doc 13 (after the milestone 37 lines): loop 1, loop 2, EDA, run state, capability state, pin, pin placeholder, lineage; docs 02, 04, 06, README; `make check` green
+  - [x] 6.2 Doc 13 (after the milestone 37 lines): loop 1, loop 2, EDA, run state, capability state, pin, pin placeholder, lineage; docs 02, 04, 06, README; `make check` green
   - _Requirements: 13.1, 13.3, 13.4_
 
 ## Part 40d: Memos, reports, portfolio and audit trail (6-7 days)
