@@ -64,7 +64,7 @@ test('a job pin shows its job, run and the page that holds it', async () => {
   renderApp('/data/olist_orders/pipeline');
   await userEvent.click(await screen.findByRole('button', { name: /quality issue open: show the source/ }));
   const panel = await screen.findByRole('dialog', { name: 'Source of this number' });
-  expect(await within(panel).findByText('olist_orders@1')).toBeInTheDocument();
+  expect(await within(panel).findByText(/one run per table version \(olist_orders@1\)/)).toBeInTheDocument();
   expect(within(panel).getByText('Written by a CEAP job', { exact: false })).toBeInTheDocument();
   expect(within(panel).getByText(/This job ran no SQL that CEAP keeps/)).toBeInTheDocument();
   expect(within(panel).getByRole('button', { name: 'Pin to report' })).toBeInTheDocument();

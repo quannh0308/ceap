@@ -88,7 +88,9 @@ function SqlSource({ pin }: { pin: Pin }) {
 
 function describeRun(pin: Pin): string {
   const started = pin.params?.runStarted ? `, started ${dateTime(pin.params.runStarted)}` : '';
-  return `${pin.runId || 'not recorded'}${started}`;
+  const id = pin.runId ?? '';
+  if (id.includes('@') && !started) return `one run per table version (${id.replace(/,/g, ', ')}); CEAP keeps no run id or start time for this job`;
+  return `${id || 'not recorded'}${started}`;
 }
 
 function JobSql({ sql }: { sql?: string }) {
