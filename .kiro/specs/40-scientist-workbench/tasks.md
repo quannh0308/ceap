@@ -65,7 +65,7 @@ Risks that could double a part:
   - _Requirements: 1.1-1.8, 2.5, 2.7, 2.8, 3.1-3.6_
 
 - [ ] 40a.6 Proof and docs (0.5 day)
-  - [ ] 6.1 Olist and PaySim pipelines on dev; numbers in `docs/12-real-data.md`; no-context review
+  - [ ] 6.1 Olist and PaySim pipelines on dev; numbers in `docs/12-real-data.md`; no-context review (done: both pipelines on dev and the numbers in doc 12; left: the no-context review)
   - [x] 6.2 Doc 13 (after the milestone 37 lines): loop 1, loop 2, EDA, run state, capability state, pin, pin placeholder, lineage; docs 02, 04, 06, README; `make check` green
   - _Requirements: 13.1, 13.3, 13.4_
 
