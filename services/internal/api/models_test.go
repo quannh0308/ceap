@@ -136,3 +136,20 @@ func TestConvertReadoutCarriesValueAndDelivery(t *testing.T) {
 		t.Fatal("no sections without hand-offs")
 	}
 }
+
+func TestConvertModelVersionCarriesRecipeAndTrust(t *testing.T) {
+	v := model.Version{Version: 3, Status: model.StatusFailed, Reason: "failed checks: negatives",
+		Recipe: `{"path":"sagemaker","seed":7,"split":{"test":{"rows":40}}}`,
+		Trust:  `{"baseRate":0.987,"checks":[{"name":"negatives","passed":false,"detail":"3 in the test set"}],"intervals":{"auc":{"low":0.6,"high":0.7}}}`}
+	got := convertModelVersion(&v)
+	if *got.Reason != v.Reason || *got.Recipe.Path != "sagemaker" || *got.Recipe.Seed != 7 || got.Recipe.Split.Test.Rows != 40 {
+		t.Fatalf("recipe %+v", got)
+	}
+	if *got.Trust.BaseRate != 0.987 || (*got.Trust.Checks)[0].Passed || got.Trust.Intervals.Auc.Low != 0.6 {
+		t.Fatalf("trust %+v", got.Trust)
+	}
+	old := convertModelVersion(&model.Version{Version: 1, Status: model.StatusChampion, Recipe: "not json"})
+	if old.Recipe != nil || old.Trust != nil || old.Reason != nil {
+		t.Fatalf("an old version shows no recipe: %+v", old)
+	}
+}

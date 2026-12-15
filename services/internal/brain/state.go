@@ -38,24 +38,26 @@ type Driver struct {
 
 // Model is one learned outcome model as the brain job stores it.
 type Model struct {
-	Name         string   `json:"name"`
-	State        string   `json:"state"`
-	Reason       string   `json:"reason,omitempty"`
-	Version      int      `json:"version,omitempty"`
-	TrainedAt    string   `json:"trainedAt,omitempty"`
-	Examples     int64    `json:"examples"`
-	Positives    int64    `json:"positives"`
-	AUC          *float64 `json:"auc,omitempty"`
-	RuleAUC      *float64 `json:"ruleAuc,omitempty"`
-	GapLow       *float64 `json:"gapLow,omitempty"`
-	LiftAtTop    *float64 `json:"liftAtTop,omitempty"`
-	Calibration  *float64 `json:"calibration,omitempty"`
-	Drivers      []Driver `json:"drivers,omitempty"`
-	Scores       *Scores  `json:"scores,omitempty"`
-	Decider      string   `json:"decider,omitempty"`
-	RuleVersion  int      `json:"ruleVersion,omitempty"`
-	RuleExamples int64    `json:"ruleExamples,omitempty"`
-	Bands        []Band   `json:"bands,omitempty"`
+	Name         string          `json:"name"`
+	State        string          `json:"state"`
+	Reason       string          `json:"reason,omitempty"`
+	Version      int             `json:"version,omitempty"`
+	TrainedAt    string          `json:"trainedAt,omitempty"`
+	Examples     int64           `json:"examples"`
+	Positives    int64           `json:"positives"`
+	AUC          *float64        `json:"auc,omitempty"`
+	RuleAUC      *float64        `json:"ruleAuc,omitempty"`
+	GapLow       *float64        `json:"gapLow,omitempty"`
+	LiftAtTop    *float64        `json:"liftAtTop,omitempty"`
+	Calibration  *float64        `json:"calibration,omitempty"`
+	Drivers      []Driver        `json:"drivers,omitempty"`
+	Scores       *Scores         `json:"scores,omitempty"`
+	Decider      string          `json:"decider,omitempty"`
+	RuleVersion  int             `json:"ruleVersion,omitempty"`
+	RuleExamples int64           `json:"ruleExamples,omitempty"`
+	Bands        []Band          `json:"bands,omitempty"`
+	Recipe       json.RawMessage `json:"recipe,omitempty"`
+	Trust        json.RawMessage `json:"trust,omitempty"`
 }
 
 // Band is one band of the rule's values with the outcome rate measured on the training split.

@@ -50,3 +50,7 @@ def read_snapshot(spark: SparkSession, table: str) -> int | None:
 def weigh_classes(labels: Sequence[int]) -> float:
     positives = sum(labels)
     return round((len(labels) - positives) / positives, 4) if positives else 1.0
+
+
+def compact(parts: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in parts.items() if v is not None}

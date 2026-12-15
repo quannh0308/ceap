@@ -702,10 +702,12 @@ func (e LiveCheckDecision) Valid() bool {
 
 // Defines values for ModelVersionStatus.
 const (
-	ModelVersionStatusCandidate ModelVersionStatus = "candidate"
-	ModelVersionStatusChampion  ModelVersionStatus = "champion"
-	ModelVersionStatusRejected  ModelVersionStatus = "rejected"
-	ModelVersionStatusRetired   ModelVersionStatus = "retired"
+	ModelVersionStatusCandidate    ModelVersionStatus = "candidate"
+	ModelVersionStatusChampion     ModelVersionStatus = "champion"
+	ModelVersionStatusFailedChecks ModelVersionStatus = "failed_checks"
+	ModelVersionStatusNoLabels     ModelVersionStatus = "no_labels"
+	ModelVersionStatusRejected     ModelVersionStatus = "rejected"
+	ModelVersionStatusRetired      ModelVersionStatus = "retired"
 )
 
 // Valid indicates whether the value is a known member of the ModelVersionStatus enum.
@@ -714,6 +716,10 @@ func (e ModelVersionStatus) Valid() bool {
 	case ModelVersionStatusCandidate:
 		return true
 	case ModelVersionStatusChampion:
+		return true
+	case ModelVersionStatusFailedChecks:
+		return true
+	case ModelVersionStatusNoLabels:
 		return true
 	case ModelVersionStatusRejected:
 		return true
@@ -2330,6 +2336,12 @@ type HoldConfigRequest struct {
 	Url string `json:"url"`
 }
 
+// Interval defines model for Interval.
+type Interval struct {
+	High float64 `json:"high"`
+	Low  float64 `json:"low"`
+}
+
 // KindStats defines model for KindStats.
 type KindStats struct {
 	AnswersPer1000 *float64 `json:"answersPer1000"`
@@ -2344,10 +2356,10 @@ type LearnedModel struct {
 	Auc       *float64    `json:"auc,omitempty"`
 	Bands     *[]RuleBand `json:"bands,omitempty"`
 
-	// Calibration Mean absolute gap between predicted and observed rates over 10 bins, 0 is perfect
+	// Calibration Calibration error (ECE, 10 bins) of the chances CEAP uses, after calibration; 0 is perfect
 	Calibration *float64 `json:"calibration,omitempty"`
 
-	// Decider What decides this outcome for actions, the model when it beat the rule, else the rule calibrated by band
+	// Decider What decides this outcome for actions, the model when it beat the rule baseline, else the rule baseline with its band rates
 	Decider *string   `json:"decider,omitempty"`
 	Drivers *[]Driver `json:"drivers,omitempty"`
 
@@ -2355,7 +2367,7 @@ type LearnedModel struct {
 	Entity   string `json:"entity"`
 	Examples int64  `json:"examples"`
 
-	// LiftAtTop Share of true outcomes in the model's top 10% over the same share for the rule's top 10%, minus 1
+	// LiftAtTop Top-10% gain over the rule - positive labels in the model's top 10% over those in the rule baseline's top 10%, minus 1
 	LiftAtTop *float64 `json:"liftAtTop,omitempty"`
 
 	// Name Example: low-score-risk
@@ -2369,10 +2381,13 @@ type LearnedModel struct {
 	// OutcomeNoun The predicted outcome as a plural noun
 	//
 	// Example: bad reviews
-	OutcomeNoun *string  `json:"outcomeNoun,omitempty"`
-	Positives   int64    `json:"positives"`
-	Reason      *string  `json:"reason,omitempty"`
-	RuleAuc     *float64 `json:"ruleAuc,omitempty"`
+	OutcomeNoun *string `json:"outcomeNoun,omitempty"`
+	Positives   int64   `json:"positives"`
+	Reason      *string `json:"reason,omitempty"`
+
+	// Recipe Everything needed to train the same model version again
+	Recipe  *Recipe  `json:"recipe,omitempty"`
+	RuleAuc *float64 `json:"ruleAuc,omitempty"`
 
 	// RuleExamples Training rows the rule's band rates were measured on
 	RuleExamples *int64 `json:"ruleExamples,omitempty"`
@@ -2383,7 +2398,10 @@ type LearnedModel struct {
 	RuleLabel *string    `json:"ruleLabel,omitempty"`
 	State     string     `json:"state"`
 	TrainedAt *time.Time `json:"trainedAt,omitempty"`
-	Version   *int       `json:"version,omitempty"`
+
+	// Trust Label checks, calibration and uncertainty of one model version
+	Trust   *ModelTrust `json:"trust,omitempty"`
+	Version *int        `json:"version,omitempty"`
 }
 
 // Lift defines model for Lift.
@@ -2455,12 +2473,49 @@ type ModelMetrics struct {
 	ValueAtBudget float64  `json:"valueAtBudget"`
 }
 
+// ModelTrust Label checks, calibration and uncertainty of one model version
+type ModelTrust struct {
+	// BaseRate Share of positive labels
+	BaseRate          *float64 `json:"baseRate,omitempty"`
+	BrierAfter        *float64 `json:"brierAfter,omitempty"`
+	BrierBefore       *float64 `json:"brierBefore,omitempty"`
+	CalibrationAfter  *float64 `json:"calibrationAfter,omitempty"`
+	CalibrationBefore *float64 `json:"calibrationBefore,omitempty"`
+	CalibrationMethod *string  `json:"calibrationMethod,omitempty"`
+	Checks            *[]struct {
+		Detail string `json:"detail"`
+		Name   string `json:"name"`
+		Passed bool   `json:"passed"`
+	} `json:"checks,omitempty"`
+
+	// Intervals Bootstrap 95% intervals on the test set
+	Intervals *struct {
+		Auc       *Interval `json:"auc,omitempty"`
+		AucGap    *Interval `json:"aucGap,omitempty"`
+		LiftAtTop *Interval `json:"liftAtTop,omitempty"`
+	} `json:"intervals,omitempty"`
+	Reliability *[]struct {
+		Examples  int64   `json:"examples"`
+		Observed  float64 `json:"observed"`
+		Predicted float64 `json:"predicted"`
+	} `json:"reliability,omitempty"`
+}
+
 // ModelVersion defines model for ModelVersion.
 type ModelVersion struct {
-	Metrics   ModelMetrics       `json:"metrics"`
+	Metrics ModelMetrics `json:"metrics"`
+
+	// Reason Why the version became champion model, was rejected or stopped at the label checks
+	Reason *string `json:"reason,omitempty"`
+
+	// Recipe Everything needed to train the same model version again
+	Recipe    *Recipe            `json:"recipe,omitempty"`
 	Status    ModelVersionStatus `json:"status"`
 	TrainedAt string             `json:"trainedAt"`
-	Version   int                `json:"version"`
+
+	// Trust Label checks, calibration and uncertainty of one model version
+	Trust   *ModelTrust `json:"trust,omitempty"`
+	Version int         `json:"version"`
 }
 
 // ModelVersionStatus defines model for ModelVersion.Status.
@@ -2891,6 +2946,59 @@ type ReadoutWindow struct {
 	To   string `json:"to"`
 }
 
+// Recipe Everything needed to train the same model version again
+type Recipe struct {
+	ClassWeight *struct {
+		ScalePosWeight *float64 `json:"scalePosWeight,omitempty"`
+	} `json:"classWeight,omitempty"`
+	Code *struct {
+		GitSha  *string `json:"gitSha,omitempty"`
+		Numpy   *string `json:"numpy,omitempty"`
+		Python  *string `json:"python,omitempty"`
+		Xgboost *string `json:"xgboost,omitempty"`
+	} `json:"code,omitempty"`
+	Data *[]struct {
+		Dataset string `json:"dataset"`
+
+		// Snapshot Iceberg snapshot id read
+		Snapshot *int64 `json:"snapshot,omitempty"`
+		Version  int    `json:"version"`
+	} `json:"data,omitempty"`
+	Features        *[]string       `json:"features,omitempty"`
+	Hyperparameters *map[string]any `json:"hyperparameters,omitempty"`
+	Judge           *struct {
+		Budget         *int     `json:"budget,omitempty"`
+		Draws          *int     `json:"draws,omitempty"`
+		MaxCalibration *float64 `json:"maxCalibration,omitempty"`
+		Measure        *string  `json:"measure,omitempty"`
+		MinGapLow      *float64 `json:"minGapLow,omitempty"`
+		MinLift        *float64 `json:"minLift,omitempty"`
+		MinLiftAtTop   *float64 `json:"minLiftAtTop,omitempty"`
+	} `json:"judge,omitempty"`
+	Label *struct {
+		// Bias Known selection bias of the examples
+		Bias        *string             `json:"bias,omitempty"`
+		Definition  *string             `json:"definition,omitempty"`
+		HorizonDays *int                `json:"horizonDays,omitempty"`
+		Thresholds  *map[string]float32 `json:"thresholds,omitempty"`
+	} `json:"label,omitempty"`
+	Path *string `json:"path,omitempty"`
+	Rule *struct {
+		Name    *string `json:"name,omitempty"`
+		Version *int    `json:"version,omitempty"`
+	} `json:"rule,omitempty"`
+	Seed  *int `json:"seed,omitempty"`
+	Split *struct {
+		Calibration *RowSpan `json:"calibration,omitempty"`
+
+		// Cutoff Label time where the test set starts
+		Cutoff *string  `json:"cutoff,omitempty"`
+		Rule   *string  `json:"rule,omitempty"`
+		Test   *RowSpan `json:"test,omitempty"`
+		Train  *RowSpan `json:"train,omitempty"`
+	} `json:"split,omitempty"`
+}
+
 // ResultCaptured defines model for ResultCaptured.
 type ResultCaptured struct {
 	ActionId string `json:"actionId"`
@@ -2947,6 +3055,13 @@ type RouteConfigRequestMode string
 type RouteTest struct {
 	Ok    bool `json:"ok"`
 	Tools *int `json:"tools,omitempty"`
+}
+
+// RowSpan defines model for RowSpan.
+type RowSpan struct {
+	From *string `json:"from,omitempty"`
+	Rows int64   `json:"rows"`
+	To   *string `json:"to,omitempty"`
 }
 
 // RuleBand defines model for RuleBand.

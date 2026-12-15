@@ -16,6 +16,7 @@ const (
 	StatusChampion  = "champion"
 	StatusRetired   = "retired"
 	StatusRejected  = "rejected"
+	StatusFailed    = "failed_checks"
 	ChampionKey     = "CHAMPION"
 	HistoryLimit    = 10
 )
@@ -40,6 +41,9 @@ type Version struct {
 	ArtifactURI string  `dynamodbav:"artifactUri"`
 	TrainedAt   string  `dynamodbav:"trainedAt"`
 	Endpoint    string  `dynamodbav:"endpoint,omitempty"`
+	Reason      string  `dynamodbav:"reason,omitempty"`
+	Recipe      string  `dynamodbav:"recipe,omitempty"`
+	Trust       string  `dynamodbav:"trust,omitempty"`
 }
 
 type pointerItem struct {

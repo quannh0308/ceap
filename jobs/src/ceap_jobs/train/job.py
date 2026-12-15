@@ -16,7 +16,7 @@ from ceap_jobs.trust.calibrate import (
     measure_brier,
 )
 from ceap_jobs.trust.intervals import bootstrap_intervals
-from ceap_jobs.trust.recipe import list_code_versions
+from ceap_jobs.trust.recipe import compact, list_code_versions
 
 VALIDATION_DAYS = 28
 VALIDATION_SHARE = 0.2
@@ -235,7 +235,7 @@ def write_recipe(manifest: Mapping[str, Any], args: argparse.Namespace, rule: st
     params = dict(args.hyperparameters)
     recipe = dict(manifest.get("recipe", {})) | {
         "hyperparameters": {k: v for k, v in params.items() if k != "scale_pos_weight"},
-        "seed": params.get("seed"),
+        "seed": int(params["seed"]) if "seed" in params else None,
         "rule": {"name": rule},
         "judge": {
             "measure": "lift",
@@ -246,7 +246,7 @@ def write_recipe(manifest: Mapping[str, Any], args: argparse.Namespace, rule: st
         },
         "code": list_code_versions(args.code_version, args.xgboost),
     }
-    return json.dumps(recipe, sort_keys=True)
+    return json.dumps(compact(recipe), sort_keys=True)
 
 
 def run(argv: list[str], s3: ObjectStore, load: Callable[[bytes], Any] = load_booster) -> Decision:

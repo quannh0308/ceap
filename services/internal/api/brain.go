@@ -144,6 +144,7 @@ func fillModel(m *gen.LearnedModel, got *brain.Model) {
 	}
 	m.Drivers = &drivers
 	m.Decider = optionalText(brain.DeciderOf(got))
+	m.Recipe, m.Trust = decodeAs[gen.Recipe](got.Recipe), decodeAs[gen.ModelTrust](got.Trust)
 	if got.RuleExamples > 0 {
 		m.RuleExamples = &got.RuleExamples
 	}

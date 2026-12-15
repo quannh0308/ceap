@@ -137,7 +137,7 @@ def test_run_writes_model_and_metrics() -> None:
     assert model["status"] == "champion"
     recipe, trust = json.loads(model["recipe"]), json.loads(model["trust"])
     assert recipe["path"] == "sagemaker" and recipe["rule"]["name"] == "the action order"
-    assert recipe["seed"] == "7" and "scale_pos_weight" not in recipe["hyperparameters"]
+    assert recipe["seed"] == 7 and "scale_pos_weight" not in recipe["hyperparameters"]
     assert recipe["code"] == {
         "gitSha": "abc1234",
         "xgboost": "sagemaker-xgboost:1.7-1",

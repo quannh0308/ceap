@@ -19,7 +19,7 @@ from ceap_jobs.train.job import (
     split_by_time,
 )
 from ceap_jobs.trust.checks import Split, check_labels
-from ceap_jobs.trust.recipe import describe_rows, read_snapshot, weigh_classes
+from ceap_jobs.trust.recipe import compact, describe_rows, read_snapshot, weigh_classes
 
 ACTION_COLUMNS = ["action_id", "run_id", "gap_id", "subject", "action_time"]
 EVENT_KEY = "subject"
@@ -216,7 +216,7 @@ def list_data(spark: SparkSession, p: FeatureProgram) -> list[dict[str, Any]]:
         d: p.join_versions.get(n, 0) for n, d in p.joins.items()
     }
     return [
-        {"dataset": d, "version": v, "snapshot": read_snapshot(spark, p.table(f"ds_{d}"))}
+        compact({"dataset": d, "version": v, "snapshot": read_snapshot(spark, p.table(f"ds_{d}"))})
         for d, v in tables.items()
     ]
 
@@ -269,13 +269,15 @@ def export_training_csv(
 def describe_split(parts: Mapping[str, Sequence[Mapping[str, Any]]]) -> dict[str, Any]:
     test = parts["validation"]
     times = {n: [r["action_time"] for r in part] for n, part in parts.items()}
-    return {
-        "rule": SPLIT_RULE,
-        "cutoff": describe_rows(times["validation"]).get("from") if test else None,
-        "train": describe_rows(times["train"]),
-        "calibration": describe_rows(times["calibration"]),
-        "test": describe_rows(times["validation"]),
-    }
+    return compact(
+        {
+            "rule": SPLIT_RULE,
+            "cutoff": describe_rows(times["validation"]).get("from") if test else None,
+            "train": describe_rows(times["train"]),
+            "calibration": describe_rows(times["calibration"]),
+            "test": describe_rows(times["validation"]),
+        }
+    )
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

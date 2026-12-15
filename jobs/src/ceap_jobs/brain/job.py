@@ -46,6 +46,7 @@ from ceap_jobs.trust.calibrate import (
 from ceap_jobs.trust.checks import FAILED, Maturity, Split, check_labels
 from ceap_jobs.trust.recipe import (
     Recipe,
+    compact,
     describe_rows,
     list_code_versions,
     read_snapshot,
@@ -134,13 +135,15 @@ def check_examples(parts: dict[str, list[dict[str, Any]]], outcome: str, data_en
 
 def describe_split(parts: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     test = parts["test"]
-    return {
-        "rule": SPLIT_RULE,
-        "cutoff": stamp(test[0]["label_time"]) if test else None,
-        "train": describe_rows([r["label_time"] for r in parts["fit"]]),
-        "calibration": describe_rows([r["label_time"] for r in parts["calibration"]]),
-        "test": describe_rows([r["label_time"] for r in test]),
-    }
+    return compact(
+        {
+            "rule": SPLIT_RULE,
+            "cutoff": stamp(test[0]["label_time"]) if test else None,
+            "train": describe_rows([r["label_time"] for r in parts["fit"]]),
+            "calibration": describe_rows([r["label_time"] for r in parts["calibration"]]),
+            "test": describe_rows([r["label_time"] for r in test]),
+        }
+    )
 
 
 def write_recipe(outcome: str, params: dict[str, Any], weight: float, draws: int) -> Recipe:
@@ -436,11 +439,13 @@ def build_state(plan: Plan, models: list[dict[str, Any]], stamp: str) -> dict[st
 def list_data(spark: SparkSession, catalog: str, plan: Plan) -> list[dict[str, Any]]:
     tables = (plan.get(p) for p in ("orders", "reviews", "people", "lines", "products"))
     return [
-        {
-            "dataset": t["dataset"],
-            "version": int(t["version"]),
-            "snapshot": read_snapshot(spark, f"{catalog}.{NAMESPACE}.ds_{t['dataset']}"),
-        }
+        compact(
+            {
+                "dataset": t["dataset"],
+                "version": int(t["version"]),
+                "snapshot": read_snapshot(spark, f"{catalog}.{NAMESPACE}.ds_{t['dataset']}"),
+            }
+        )
         for t in tables
         if t
     ]

@@ -4129,11 +4129,18 @@ components:
           type: integer
         status:
           type: string
-          enum: [candidate, champion, retired, rejected]
+          enum: [candidate, champion, retired, rejected, failed_checks, no_labels]
         metrics:
           $ref: "#/components/schemas/ModelMetrics"
         trainedAt:
           type: string
+        reason:
+          type: string
+          description: Why the version became champion model, was rejected or stopped at the label checks
+        recipe:
+          $ref: "#/components/schemas/Recipe"
+        trust:
+          $ref: "#/components/schemas/ModelTrust"
     Model:
       type: object
       required: [name, program, versions]
@@ -4575,7 +4582,7 @@ components:
           example: bad reviews
         state:
           type: string
-          pattern: "^(champion|rejected|training|no_labels)$"
+          pattern: "^(champion|rejected|training|no_labels|failed_checks)$"
         reason: { type: string }
         version: { type: integer }
         trainedAt: { type: string, format: date-time }
@@ -4586,11 +4593,15 @@ components:
         liftAtTop:
           type: number
           format: double
-          description: Share of true outcomes in the model's top 10% over the same share for the rule's top 10%, minus 1
+          description: Top-10% gain over the rule - positive labels in the model's top 10% over those in the rule baseline's top 10%, minus 1
         calibration:
           type: number
           format: double
-          description: Mean absolute gap between predicted and observed rates over 10 bins, 0 is perfect
+          description: Calibration error (ECE, 10 bins) of the chances CEAP uses, after calibration; 0 is perfect
+        recipe:
+          $ref: "#/components/schemas/Recipe"
+        trust:
+          $ref: "#/components/schemas/ModelTrust"
         drivers:
           type: array
           maxItems: 8
@@ -4599,7 +4610,7 @@ components:
         decider:
           type: string
           pattern: "^(model|rule)$"
-          description: What decides this outcome for actions, the model when it beat the rule, else the rule calibrated by band
+          description: What decides this outcome for actions, the model when it beat the rule baseline, else the rule baseline with its band rates
         ruleExamples:
           type: integer
           format: int64
@@ -4612,6 +4623,119 @@ components:
         actionIds:
           type: array
           items: { type: string }
+    Recipe:
+      type: object
+      description: Everything needed to train the same model version again
+      properties:
+        path: { type: string, pattern: "^(sagemaker|brain)$" }
+        data:
+          type: array
+          items:
+            type: object
+            required: [dataset, version]
+            properties:
+              dataset: { type: string }
+              version: { type: integer }
+              snapshot: { type: integer, format: int64, description: Iceberg snapshot id read }
+        features:
+          type: array
+          items: { type: string }
+        label:
+          type: object
+          properties:
+            definition: { type: string }
+            thresholds:
+              type: object
+              additionalProperties: { type: number }
+            horizonDays: { type: integer }
+            bias: { type: string, description: Known selection bias of the examples }
+        split:
+          type: object
+          properties:
+            rule: { type: string }
+            cutoff: { type: string, description: Label time where the test set starts }
+            train: { $ref: "#/components/schemas/RowSpan" }
+            calibration: { $ref: "#/components/schemas/RowSpan" }
+            test: { $ref: "#/components/schemas/RowSpan" }
+        hyperparameters:
+          type: object
+          additionalProperties: {}
+        seed: { type: integer }
+        classWeight:
+          type: object
+          properties:
+            scalePosWeight: { type: number, format: double }
+        rule:
+          type: object
+          properties:
+            name: { type: string }
+            version: { type: integer }
+        judge:
+          type: object
+          properties:
+            measure: { type: string }
+            minLiftAtTop: { type: number, format: double }
+            minLift: { type: number, format: double }
+            minGapLow: { type: number, format: double }
+            maxCalibration: { type: number, format: double }
+            budget: { type: integer }
+            draws: { type: integer }
+        code:
+          type: object
+          properties:
+            gitSha: { type: string }
+            xgboost: { type: string }
+            python: { type: string }
+            numpy: { type: string }
+    RowSpan:
+      type: object
+      required: [rows]
+      properties:
+        rows: { type: integer, format: int64 }
+        from: { type: string }
+        to: { type: string }
+    ModelTrust:
+      type: object
+      description: Label checks, calibration and uncertainty of one model version
+      properties:
+        baseRate: { type: number, format: double, description: Share of positive labels }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [name, passed, detail]
+            properties:
+              name: { type: string, pattern: "^(positives|negatives|top10|maturity|entities|leak)$" }
+              passed: { type: boolean }
+              detail: { type: string }
+        calibrationMethod: { type: string, pattern: "^(isotonic|platt)$" }
+        calibrationBefore: { type: number, format: double }
+        calibrationAfter: { type: number, format: double }
+        brierBefore: { type: number, format: double }
+        brierAfter: { type: number, format: double }
+        reliability:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [predicted, observed, examples]
+            properties:
+              predicted: { type: number, format: double }
+              observed: { type: number, format: double }
+              examples: { type: integer, format: int64 }
+        intervals:
+          type: object
+          description: Bootstrap 95% intervals on the test set
+          properties:
+            auc: { $ref: "#/components/schemas/Interval" }
+            aucGap: { $ref: "#/components/schemas/Interval" }
+            liftAtTop: { $ref: "#/components/schemas/Interval" }
+    Interval:
+      type: object
+      required: [low, high]
+      properties:
+        low: { type: number, format: double }
+        high: { type: number, format: double }
     RuleBand:
       type: object
       required: [label, examples, rate]

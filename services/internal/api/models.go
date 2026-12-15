@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -46,7 +47,18 @@ func convertModelVersion(v *model.Version) gen.ModelVersion {
 			K: m.K, ValueAtBudget: m.ValueAtBudget, ChampionValue: m.ChampionValue, Lift: m.Lift,
 			PrecisionAtK: m.PrecisionAtK, Auc: m.AUC, ReplayAuc: m.ReplayAUC,
 		},
+		Reason: optionalText(v.Reason),
+		Recipe: decodeAs[gen.Recipe]([]byte(v.Recipe)),
+		Trust:  decodeAs[gen.ModelTrust]([]byte(v.Trust)),
 	}
+}
+
+func decodeAs[T any](raw []byte) *T {
+	var out T
+	if len(raw) == 0 || json.Unmarshal(raw, &out) != nil {
+		return nil
+	}
+	return &out
 }
 
 func mapModelError(err error, body gen.Error) (int, gen.Error, bool) {

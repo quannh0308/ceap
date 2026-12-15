@@ -120,3 +120,21 @@ func TestFillModelCarriesTheRuleBands(t *testing.T) {
 		t.Fatalf("model %+v", m)
 	}
 }
+
+func TestFillModelCarriesRecipeAndTrust(t *testing.T) {
+	var m gen.LearnedModel
+	fillModel(&m, &brain.Model{Name: brain.ReviewText, State: "failed_checks",
+		Recipe: json.RawMessage(`{"path":"brain","label":{"thresholds":{"LOW_SCORE":2},"horizonDays":180}}`),
+		Trust:  json.RawMessage(`{"calibrationMethod":"platt","reliability":[{"predicted":0.1,"observed":0.12,"examples":50}]}`)})
+	if (*m.Recipe.Label.Thresholds)["LOW_SCORE"] != 2 || *m.Recipe.Label.HorizonDays != 180 {
+		t.Fatalf("recipe %+v", m.Recipe)
+	}
+	if *m.Trust.CalibrationMethod != "platt" || (*m.Trust.Reliability)[0].Examples != 50 {
+		t.Fatalf("trust %+v", m.Trust)
+	}
+	var old gen.LearnedModel
+	fillModel(&old, &brain.Model{Name: brain.ReviewText, State: "champion"})
+	if old.Recipe != nil || old.Trust != nil {
+		t.Fatalf("old model %+v", old)
+	}
+}
