@@ -234,7 +234,7 @@ func (p Plan) missing(name string) string {
 func invoiceOrders(f home.Family) *Table {
 	for _, m := range f.Members {
 		key := pickColumn(m.Table, func(c dataset.ColumnProfile) bool {
-			return c.Type == "string" && invoiceName.MatchString(plain(c.Name)) && c.DistinctCount >= business.MinSupport
+			return c.Type != "double" && invoiceName.MatchString(plain(c.Name)) && c.DistinctCount >= business.MinSupport
 		})
 		if key == "" || m.Time == "" {
 			continue

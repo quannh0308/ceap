@@ -260,7 +260,7 @@ func TestAnInvoiceAndADateMakeAnOrdersTable(t *testing.T) {
 	when := col("invoice_date", "timestamp")
 	when.Min, when.Max = ptr("2010-12-01 08:26:00"), ptr("2011-01-06 16:00:00")
 	tb := business.Table{Dataset: "online_retail", Version: 1, Rows: 3000, Key: []string{"stock_code"}, Time: "invoice_date",
-		Columns: []dataset.ColumnProfile{col("invoice", "string"), col("stock_code", "string"), when, col("customer_id", "string")}}
+		Columns: []dataset.ColumnProfile{col("invoice", "bigint"), col("stock_code", "bigint"), when, col("customer_id", "double")}}
 	p := PlanOutcomes(home.BuildFamily(business.Group{Main: "online_retail", Tables: []business.Table{tb}}, nil))
 	if p.Orders == nil || p.Orders.Key != "invoice" || p.Orders.Person != "customer_id" || p.Orders.Ordered != "invoice_date" {
 		t.Fatalf("orders %+v", p.Orders)
