@@ -6,7 +6,7 @@ import { buildDemoHandlers, createDemoState, type DemoState } from '../demo/hand
 import { expectNoSeriousIssues } from '../test/a11y';
 import { charts } from '../test/echarts';
 import { API, renderApp, server, useMockServer } from '../test/render';
-import { describeSource, exampleValue, HIDDEN, listColumns } from './DatasetColumns';
+import { describePersonal, describeSource, exampleValue, HIDDEN, listColumns, sourceName } from './DatasetColumns';
 import { groupUsers } from './DataPage';
 import { pickRefresh } from './DatasetPage';
 import { nameFromFile } from './UploadPage';
@@ -206,4 +206,17 @@ test('a disabled default app says which cards are gone and links to the App Stor
   expect(links.map((l) => l.getAttribute('href'))).toEqual(['/apps/data-insights', '/apps/anomaly-watch']);
   expect(screen.queryByRole('table', { name: 'Filled and empty values per column' })).not.toBeInTheDocument();
   await expectNoSeriousIssues(container);
+});
+
+test('a personal column shows its source name, the kind CEAP found and why, never a value', async () => {
+  expect(sourceName('ho_ten__h')).toBe('ho_ten');
+  expect(sourceName('branch')).toBe('branch');
+  const found = { column: 'customer_id', kind: 'phone', normaliser: 'phone@1', reason: '99% of 2000 sampled values are phone numbers' };
+  expect(describePersonal(found)).toBe('Personal data, phone number (99% of 2000 sampled values are phone numbers). CEAP keeps only a hash.');
+  const d = createDemoState().datasets.olist_orders;
+  server.use(http.get(`${API}/datasets/olist_orders`, () => HttpResponse.json({ ...d, schema: { ...d.schema, personal: [found] } })));
+  renderApp('/data/olist_orders/details/columns');
+  const row = (await screen.findByText(/Personal data, phone number/)).closest('tr') as HTMLElement;
+  expect(row).toHaveTextContent('customer_id');
+  expect(row).toHaveTextContent(HIDDEN);
 });

@@ -44,7 +44,7 @@ func TestOutcomesOnPaySim(t *testing.T) {
 	if a := got["fraud"]; a.State != StateCanLearn || a.App != "fraud-check" || a.Flag != "isFraud" || a.Next != "Install the Fraud check app" {
 		t.Errorf("fraud = %+v", a)
 	}
-	if a := got["dormant-account"]; a.State != StateRefused || a.Reason != "each account has 1 transaction (4999 accounts in 5000 rows), so no account has a later transaction to predict" {
+	if a := got["dormant-account"]; a.State != StateRefused || a.Reason != "each account has 1 transaction (4,999 accounts in 5,000 rows), so no account has a later transaction to predict" {
 		t.Errorf("dormant = %+v", a)
 	}
 	if a := got["cross-sell"]; a.State != StateMissing || a.Missing != "a card table" {
@@ -84,7 +84,7 @@ func TestOutcomesNameTheMissingColumnOnAMatchingTable(t *testing.T) {
 func TestDormantCountsNoMoreAccountsThanRows(t *testing.T) {
 	facts := paysimFacts()
 	facts[0].Columns[4].Distinct = 5028
-	if a := byName(Outcomes(bankPacks(t), facts))["dormant-account"]; a.Reason != "each account has 1 transaction (5000 accounts in 5000 rows), so no account has a later transaction to predict" {
+	if a := byName(Outcomes(bankPacks(t), facts))["dormant-account"]; a.Reason != "each account has 1 transaction (5,000 accounts in 5,000 rows), so no account has a later transaction to predict" {
 		t.Errorf("dormant = %+v", a)
 	}
 }

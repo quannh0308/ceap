@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -106,7 +107,7 @@ func refuse(o *Outcome, t TableFacts) string {
 	}
 	acct, _ := t.column("account")
 	if float64(acct.Distinct) >= OneEventShare*float64(t.Rows) {
-		return fmt.Sprintf("each account has 1 transaction (%d accounts in %d rows), so no account has a later transaction to predict", min(acct.Distinct, t.Rows), t.Rows)
+		return fmt.Sprintf("each account has 1 transaction (%s accounts in %s rows), so no account has a later transaction to predict", formatCount(min(acct.Distinct, t.Rows)), formatCount(t.Rows))
 	}
 	return ""
 }
@@ -181,4 +182,12 @@ func AppTitle(id string) string {
 		parts[0] = strings.ToUpper(parts[0][:1]) + parts[0][1:]
 	}
 	return strings.Join(parts, " ")
+}
+
+func formatCount(n int64) string {
+	s := strconv.FormatInt(n, 10)
+	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }

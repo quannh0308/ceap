@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
 import { Button } from '../../ui/Button';
@@ -39,7 +40,7 @@ export function PackCard({ id }: { id: string }) {
   return (
     <Card title="How CEAP reads this data" label="Role pack">
       {active
-        ? <p>CEAP reads this data with the {name} pack: {suggestion.reason}.</p>
+        ? <p>CEAP reads this data with the {name} pack: {suggestion.reason}. <Link to={`/data/${id}/brain`}>See the outcomes the {name} pack adds</Link>.</p>
         : <p>This looks like {name} data: {suggestion.reason}. Confirm the pack so CEAP uses its words and outcomes.</p>}
       {!active && <Button variant="filled" icon="check" disabled={confirm.isPending} onClick={run}>Use the {name} pack</Button>}
     </Card>

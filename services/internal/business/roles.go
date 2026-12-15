@@ -103,10 +103,11 @@ func RuleRoles(t Table, active ...packs.Pack) []RoleTag {
 }
 
 func packRole(t Table, c dataset.ColumnProfile, active []packs.Pack) (RoleTag, bool) {
-	if isKey(t, c.Name) {
+	tag, ok := MatchPackRole(t, c, active)
+	if ok && isKey(t, c.Name) && tag.Role != "time" {
 		return RoleTag{}, false
 	}
-	return MatchPackRole(t, c, active)
+	return tag, ok
 }
 
 // PackRoles tags every column a domain pack role names, key columns included, for the outcome templates.

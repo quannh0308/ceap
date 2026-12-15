@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
@@ -9,6 +9,7 @@ import { Chip } from '../ui/Chip';
 import { DataTable, type Column } from '../ui/DataTable';
 import { Banner, Card, ErrorState } from '../ui/Surfaces';
 import { useSnackbar } from '../ui/Snackbar';
+import { useQuestions } from './DatasetQuestions';
 import { draftFromSchema, toggleName, type ColumnProfile, type Dataset, type SchemaDraft } from './schemaForm';
 
 const SOURCES: Record<string, string> = {
@@ -49,12 +50,65 @@ function RoleChips({ column, draft, onChange }: { column: string; draft: SchemaD
   );
 }
 
-function buildColumns(draft: SchemaDraft, profile: Map<string, ColumnProfile>, onChange?: (d: SchemaDraft) => void): Column<string>[] {
+type PersonalColumn = NonNullable<Dataset['schema']['personal']>[number];
+
+const KIND_WORDS: Record<string, string> = { name: 'name', phone: 'phone number', email: 'email address', address: 'address', citizen_id: 'citizen id', birth_code: 'birth date code' };
+
+export function describePersonal(f: PersonalColumn): string {
+  return `Personal data, ${KIND_WORDS[f.kind] ?? f.kind.replace(/_/g, ' ')} (${f.reason}). CEAP keeps only a hash.`;
+}
+
+export function sourceName(column: string): string {
+  return column.endsWith('__h') ? column.slice(0, -3) : column;
+}
+
+function ColumnName({ column, found }: { column: string; found?: PersonalColumn }) {
+  const shown = sourceName(column);
+  return (
+    <>
+      <span title={shown === column ? undefined : `Stored as ${column}`}>{shown}</span>
+      {found && <small className="muted personal-kind">{describePersonal(found)}</small>}
+    </>
+  );
+}
+
+function usePacks(enabled: boolean) {
+  const api = useApi();
+  return useQuery({ queryKey: ['packs'], queryFn: async () => readData(await api.GET('/packs')), staleTime: Infinity, enabled });
+}
+
+export function usePackMeanings(dataset: Dataset): Map<string, string> {
+  const confirmed = dataset.schema.status === 'CONFIRMED';
+  const roles = useQuestions(dataset.id).data?.roles ?? [];
+  const packs = usePacks(confirmed).data?.packs ?? [];
+  const out = new Map<string, string>();
+  for (const r of roles.filter((x) => x.dataset === dataset.id)) {
+    const note = describePackRole(packs, r.pack, r.packRole);
+    if (note) out.set(r.column, note);
+  }
+  return out;
+}
+
+type RolePack = { id: string; name: string; roles: { name: string; describe: string }[] };
+
+function describePackRole(packs: RolePack[], packId?: string, roleName?: string): string | undefined {
+  const pack = packs.find((p) => p.id === packId);
+  const role = pack?.roles.find((x) => x.name === roleName);
+  return pack && role ? `From the ${pack.name} pack: ${role.describe}` : undefined;
+}
+
+interface Notes {
+  personal: PersonalColumn[];
+  packMeanings: Map<string, string>;
+}
+
+function buildColumns(draft: SchemaDraft, profile: Map<string, ColumnProfile>, onChange?: (d: SchemaDraft) => void, notes: Notes = { personal: [], packMeanings: new Map() }): Column<string>[] {
+  const { personal, packMeanings } = notes;
   const meaning = (c: string) => (onChange
-    ? <input aria-label={`Meaning of ${c}`} value={draft.meanings[c] ?? ''} onChange={(e) => onChange({ ...draft, meanings: { ...draft.meanings, [c]: e.target.value } })} />
-    : draft.meanings[c] || 'No note');
+    ? <input aria-label={`Meaning of ${c}`} value={draft.meanings[c] ?? ''} placeholder={packMeanings.get(c)} onChange={(e) => onChange({ ...draft, meanings: { ...draft.meanings, [c]: e.target.value } })} />
+    : draft.meanings[c] || packMeanings.get(c) || 'No note');
   return [
-    { key: 'column', header: 'Column', render: (c) => c },
+    { key: 'column', header: 'Column', render: (c) => <ColumnName column={c} found={personal.find((f) => f.column === c)} /> },
     { key: 'meaning', header: 'Meaning', render: meaning },
     { key: 'role', header: 'Role', render: (c) => <RoleChips column={c} draft={draft} onChange={onChange} /> },
     { key: 'example', header: 'Example value', render: (c) => exampleValue(profile.get(c), draft.piiColumns.includes(c)) },
@@ -100,11 +154,12 @@ export function DatasetColumns({ dataset, columns }: { dataset: Dataset; columns
   const profile = new Map(columns.map((c) => [c.name, c]));
   const names = listColumns(dataset, columns);
   const showEdit = editing || !confirmed;
+  const packMeanings = usePackMeanings(dataset);
   return (
     <Card title="What each column means">
       {confirmed && !editing && <ConfirmedBanner at={dataset.schema.confirmedAt} onEdit={() => setEditing(true)} />}
       {showEdit && <Banner tone="warning" icon="info">{describeSource(dataset.schema.source)} Check the roles, fix anything wrong, then confirm.</Banner>}
-      <DataTable caption="Columns" columns={buildColumns(draft, profile, showEdit ? setDraft : undefined)} rows={names} rowKey={(c) => c} />
+      <DataTable caption="Columns" columns={buildColumns(draft, profile, showEdit ? setDraft : undefined, { personal: dataset.schema.personal ?? [], packMeanings })} rows={names} rowKey={(c) => c} />
       {showEdit && <ConfirmBar busy={confirm.isPending} error={confirm.error} onConfirm={() => confirm.mutate(draft)} />}
     </Card>
   );

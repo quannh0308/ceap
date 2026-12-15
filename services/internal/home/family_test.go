@@ -114,3 +114,12 @@ func TestAFraudFlagDoesNotMakeATableOfReviews(t *testing.T) {
 		t.Fatalf("paysim read as reviews: %+v", f.Members[0])
 	}
 }
+
+func TestAFamilyNameUsesTheDisplayWords(t *testing.T) {
+	if got := NameFamily("paysim", []string{"paysim"}); got != "PaySim" {
+		t.Fatalf("name %q", got)
+	}
+	if got := NameFamily("bank_clients", []string{"bank_clients"}); got != "Bank Clients" {
+		t.Fatalf("name %q", got)
+	}
+}

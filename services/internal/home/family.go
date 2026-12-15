@@ -176,10 +176,12 @@ func NameFamily(main string, ids []string) string {
 	}
 	words := strings.Fields(strings.ReplaceAll(prefix, "_", " "))
 	for i, w := range words {
-		words[i] = strings.ToUpper(w[:1]) + w[1:]
+		words[i] = cmp.Or(displayWords[w], strings.ToUpper(w[:1])+w[1:])
 	}
 	return strings.Join(words, " ")
 }
+
+var displayWords = map[string]string{"paysim": "PaySim", "id": "ID", "csv": "CSV", "uci": "UCI", "nyc": "NYC"}
 
 func commonPrefix(ids []string) string {
 	if len(ids) == 0 {

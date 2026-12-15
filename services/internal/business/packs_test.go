@@ -33,7 +33,7 @@ func paysimTable() Table {
 func TestBankPackTagsPaySimInBankWords(t *testing.T) {
 	tags := RuleRoles(paysimTable(), bankPacks(t)...)
 	want := map[string][3]string{
-		"step": {"key", "", ""}, "type": {"category", "bank@1.0.0", "transaction_type"}, "amount": {"amount", "bank@1.0.0", "amount"},
+		"step": {"time", "bank@1.0.0", "transaction_time"}, "type": {"category", "bank@1.0.0", "transaction_type"}, "amount": {"amount", "bank@1.0.0", "amount"},
 		"name_orig": {"key", "", ""}, "oldbalance_org": {"amount", "bank@1.0.0", "balance"}, "name_dest": {"entity", "bank@1.0.0", "account"},
 		"is_fraud": {"flag", "bank@1.0.0", "fraud_flag"}, "cccd__h": {"other", "bank@1.0.0", "citizen_id"},
 	}
