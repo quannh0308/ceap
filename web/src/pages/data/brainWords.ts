@@ -7,6 +7,7 @@ export const MODEL_STATES: Record<string, { label: string; tone: Tone; text: str
   rejected: { label: 'Not used', tone: 'warning', text: 'It did not beat the simple rule, so CEAP keeps the rule.' },
   training: { label: 'Learning', tone: 'primary', text: 'CEAP is learning this now.' },
   no_labels: { label: 'Waiting for outcomes', tone: 'neutral', text: 'CEAP needs real outcomes before it can learn this.' },
+  failed_checks: { label: 'Failed checks', tone: 'warning', text: 'The labels failed a check, so CEAP did not train a model and keeps the simple rule.' },
 };
 
 export const LOOP_STATES: Record<string, { label: string; tone: Tone }> = {
@@ -15,6 +16,8 @@ export const LOOP_STATES: Record<string, { label: string; tone: Tone }> = {
   waiting: { label: 'Waiting', tone: 'neutral' },
   blocked: { label: 'Blocked', tone: 'warning' },
 };
+
+const REASON_STATES = new Set(['no_labels', 'failed_checks']);
 
 const LIKELY: Record<string, string> = { up: 'more likely', down: 'less likely' };
 const ARROW_SIGNS: Record<string, string> = { up: '\u2191', down: '\u2193', mixed: '\u2195' };
@@ -25,8 +28,8 @@ const BAR = 'the bar is 10% more';
 
 const MEASURE_HINTS: Record<string, string> = {
   'AUC, model vs rule': 'How well it puts likely records before unlikely ones: 0.5 is a coin flip, 1 is perfect.',
-  'Top 10% lift over the rule': 'Extra outcomes in its top 10% over the rule\u2019s top 10%: it must reach +10% to be used.',
-  'Calibration gap': 'Average gap between the chance it gives and what happened: under 0.05 is good.',
+  'Top-10% gain over the rule': 'Extra positive labels in its top 10% over the rule\u2019s top 10%: it must reach +10% to be used.',
+  'Calibration error': 'Average gap between the calibrated chance and the observed rate over 10 bins: at most 0.05 to be used.',
 };
 
 const MODEL_FOR: Record<string, string> = { 'segment-': 'repurchase' };
@@ -75,7 +78,7 @@ export function describeRuleUse(model: LearnedModel): string | undefined {
 
 export function describeModel(model: LearnedModel): string {
   if (model.state === 'rejected' || model.state === 'champion') return describeVerdict(model) ?? MODEL_STATES[model.state].text;
-  if (model.reason && model.state === 'no_labels') return model.reason;
+  if (model.reason && REASON_STATES.has(model.state)) return model.reason;
   return MODEL_STATES[model.state]?.text ?? model.state;
 }
 
@@ -204,7 +207,7 @@ function listSplit(model: LearnedModel): [string, string][] {
 
 function nameDecider(model: LearnedModel): string | undefined {
   if (model.decider === undefined) return undefined;
-  return model.decider === 'rule' ? 'The rule, calibrated by band' : 'The model';
+  return model.decider === 'rule' ? 'The rule, with band rates' : 'The model';
 }
 
 export function listMeasures(model: LearnedModel): [string, string][] {
@@ -215,8 +218,8 @@ export function listMeasures(model: LearnedModel): [string, string][] {
     ['All examples', count(model.examples)],
     ['With the outcome', `${count(model.positives)} (${percent(model.examples > 0 ? model.positives / model.examples : 0)})`],
     ['AUC, model vs rule', describeAuc(model)],
-    ['Top 10% lift over the rule', model.liftAtTop === undefined ? undefined : `${model.liftAtTop >= 0 ? '+' : ''}${percent(model.liftAtTop)}`],
-    ['Calibration gap', model.calibration?.toFixed(3)],
+    ['Top-10% gain over the rule', model.liftAtTop === undefined ? undefined : `${model.liftAtTop >= 0 ? '+' : ''}${percent(model.liftAtTop)}`],
+    ['Calibration error', model.calibration?.toFixed(3)],
     ['Version', model.version === undefined ? undefined : String(model.version)],
   ];
   return rows.filter((r): r is [string, string] => r[1] !== undefined);

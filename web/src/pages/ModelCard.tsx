@@ -9,6 +9,7 @@ import { Button } from '../ui/Button';
 import { Card, ErrorState, Skeleton } from '../ui/Surfaces';
 import { useSnackbar } from '../ui/Snackbar';
 import { RelativeTime } from '../ui/Text';
+import { TrustDetails, TrustLine } from './Trust';
 
 type Model = components['schemas']['Model'];
 
@@ -19,8 +20,8 @@ const PURPOSE: Record<string, string> = {
 export function describeModel(model: Model | null, metric: string): string[] {
   const purpose = PURPOSE[metric] ?? 'Ranks the records so the daily budget goes to the ones most likely to pay off.';
   const lift = model?.champion?.metrics.lift;
-  if (lift === undefined) return [purpose, 'It is not in use yet: the simple rule decides until a model beats it.'];
-  const better = lift >= 0 ? `Finds ${percent(lift)} more successes than the simple rule at the same budget.` : 'It does not beat the simple rule yet.';
+  if (lift === undefined) return [purpose, 'It is not in use yet: CEAP ranks by the action order until a model beats it.'];
+  const better = lift >= 0 ? `Finds ${percent(lift)} more successes at the same budget than the model it replaced, or the action order for a first model.` : 'It does not beat the model in use yet.';
   return [purpose, better];
 }
 
@@ -70,16 +71,27 @@ export function ModelCard({ name, programId, metric }: { name: string; programId
   const model = useModel(name);
   if (model.isPending) return <Card title={readableName(name)}><Skeleton lines={2} /></Card>;
   if (model.isError) return <Card title={readableName(name)}><ErrorState error={model.error} onRetry={() => void model.refetch()} /></Card>;
-  const champion = model.data?.champion;
   return (
     <Card title={readableName(name)} label={name}>
-      {describeModel(model.data, metric).map((line) => <p key={line}>{line}</p>)}
+      <ModelBody model={model.data} name={name} programId={programId} metric={metric} />
+    </Card>
+  );
+}
+
+function ModelBody({ model, name, programId, metric }: { model: Model | null; name: string; programId: string; metric: string }) {
+  const champion = model?.champion;
+  const shown = champion ?? model?.versions[0];
+  return (
+    <>
+      {shown && <TrustLine recipe={shown.recipe} trust={shown.trust} />}
+      {describeModel(model, metric).map((line) => <p key={line}>{line}</p>)}
       <p className="muted">
         Used by {readableName(programId)}.{' '}
         {champion ? <>Version {champion.version} in use, trained <RelativeTime iso={champion.trainedAt} />.</> : 'Not trained yet.'}
       </p>
+      {shown && <TrustDetails recipe={shown.recipe} trust={shown.trust} />}
       <TrainAction name={name} programId={programId} />
-    </Card>
+    </>
   );
 }
 

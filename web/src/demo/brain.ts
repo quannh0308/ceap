@@ -4,6 +4,31 @@ import type { components } from '../api/schema';
 type DataBrain = components['schemas']['DataBrain'];
 type LearnedModel = components['schemas']['LearnedModel'];
 
+const RISK_RECIPE = {
+  path: 'brain' as const,
+  data: [{ dataset: 'olist_orders', version: 1 }, { dataset: 'olist_reviews', version: 1 }],
+  features: ['days_to_delivery', 'days_late', 'freight_share', 'price'],
+  label: { definition: 'the order\u2019s first review has a score of 2 or less', thresholds: { LOW_SCORE: 2 }, bias: 'trains on orders that got a review; scores open orders, which have none yet' },
+  split: { rule: 'time-based split: the oldest 80% of examples by label time train, the newest 20% are the test set', cutoff: '2018-05-02T00:00:00Z', train: { rows: 65605 }, calibration: { rows: 11577 }, test: { rows: 19296 } },
+  hyperparameters: { max_depth: 4, eta: 0.1, num_round: 200 },
+  seed: 7,
+  classWeight: { scalePosWeight: 5.9 },
+  rule: { name: 'days from purchase to delivery, undelivered orders first', version: 2 },
+  judge: { measure: 'liftAtTop', minLiftAtTop: 0.1, minGapLow: 0, maxCalibration: 0.05, draws: 1000 },
+  code: { gitSha: 'demo', xgboost: '2.1.3', python: '3.11', numpy: '1.26' },
+};
+const RISK_TRUST = {
+  baseRate: 0.144,
+  checks: [{ name: 'negatives', passed: true, detail: '16,500 in the test set; need 10 in each' }],
+  calibrationMethod: 'isotonic',
+  calibrationBefore: 0.19,
+  calibrationAfter: 0.021,
+  brierBefore: 0.17,
+  brierAfter: 0.11,
+  reliability: [{ predicted: 0.05, observed: 0.06, examples: 1930 }, { predicted: 0.42, observed: 0.4, examples: 1930 }],
+  intervals: { auc: { low: 0.7, high: 0.72 }, aucGap: { low: 0.07, high: 0.09 }, liftAtTop: { low: 0.71, high: 0.89 } },
+};
+
 export interface BrainState {
   polls: Record<string, number>;
   learnedAt: Record<string, string>;
@@ -32,7 +57,7 @@ const RISK_DRIVERS = [
 function buildModels(learnedAt: string): LearnedModel[] {
   return [
     { name: 'review-likely', outcome: 'The buyer writes a review after delivery', entity: 'order', state: 'champion', version: 2, trainedAt: learnedAt, examples: 96478, positives: 61264, auc: 0.74, ruleAuc: 0.61, liftAtTop: 0.6, calibration: 0.018, drivers: REVIEW_DRIVERS, actionIds: ['campaign-reviews', 'campaign-photos'] },
-    { name: 'low-score-risk', outcome: 'The order gets a 1 or 2 star review', entity: 'order', state: 'champion', version: 3, trainedAt: learnedAt, examples: 96478, positives: 13875, auc: 0.71, ruleAuc: 0.63, liftAtTop: 0.8, calibration: 0.021, drivers: RISK_DRIVERS, actionIds: ['check-review-before-delivery'] },
+    { name: 'low-score-risk', outcome: 'The order gets a 1 or 2 star review', entity: 'order', state: 'champion', version: 3, trainedAt: learnedAt, examples: 96478, positives: 13875, auc: 0.71, ruleAuc: 0.63, liftAtTop: 0.8, calibration: 0.021, drivers: RISK_DRIVERS, actionIds: ['check-review-before-delivery'], recipe: RISK_RECIPE, trust: RISK_TRUST },
     { name: 'repeat-buyer', outcome: 'The customer buys again within 6 months', entity: 'customer', state: 'rejected', reason: 'It did not beat the simple rule (days since the last order), so CEAP keeps the rule.', version: 1, trainedAt: learnedAt, examples: 96096, positives: 2997, auc: 0.58, ruleAuc: 0.57, liftAtTop: 0.03, calibration: 0.009 },
     { name: 'answers-ask', outcome: 'The customer answers a CEAP ask', entity: 'customer', state: 'no_labels', reason: 'CEAP has not sent an ask yet, so there are no answers to learn from.', examples: 0, positives: 0 },
   ];

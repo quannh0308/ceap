@@ -2507,9 +2507,13 @@ export interface components {
         ModelVersion: {
             version: number;
             /** @enum {string} */
-            status: "candidate" | "champion" | "retired" | "rejected";
+            status: "candidate" | "champion" | "retired" | "rejected" | "failed_checks" | "no_labels";
             metrics: components["schemas"]["ModelMetrics"];
             trainedAt: string;
+            /** @description Why the version became champion model, was rejected or stopped at the label checks */
+            reason?: string;
+            recipe?: components["schemas"]["Recipe"];
+            trust?: components["schemas"]["ModelTrust"];
         };
         Model: {
             name: string;
@@ -2853,16 +2857,18 @@ export interface components {
             ruleAuc?: number;
             /**
              * Format: double
-             * @description Share of true outcomes in the model's top 10% over the same share for the rule's top 10%, minus 1
+             * @description Top-10% gain over the rule - positive labels in the model's top 10% over those in the rule baseline's top 10%, minus 1
              */
             liftAtTop?: number;
             /**
              * Format: double
-             * @description Mean absolute gap between predicted and observed rates over 10 bins, 0 is perfect
+             * @description Calibration error (ECE, 10 bins) of the chances CEAP uses, after calibration; 0 is perfect
              */
             calibration?: number;
+            recipe?: components["schemas"]["Recipe"];
+            trust?: components["schemas"]["ModelTrust"];
             drivers?: components["schemas"]["Driver"][];
-            /** @description What decides this outcome for actions, the model when it beat the rule, else the rule calibrated by band */
+            /** @description What decides this outcome for actions, the model when it beat the rule baseline, else the rule baseline with its band rates */
             decider?: string;
             /**
              * Format: int64
@@ -2871,6 +2877,116 @@ export interface components {
             ruleExamples?: number;
             bands?: components["schemas"]["RuleBand"][];
             actionIds?: string[];
+        };
+        /** @description Everything needed to train the same model version again */
+        Recipe: {
+            path?: string;
+            data?: {
+                dataset: string;
+                version: number;
+                /**
+                 * Format: int64
+                 * @description Iceberg snapshot id read
+                 */
+                snapshot?: number;
+            }[];
+            features?: string[];
+            label?: {
+                definition?: string;
+                thresholds?: {
+                    [key: string]: number;
+                };
+                horizonDays?: number;
+                /** @description Known selection bias of the examples */
+                bias?: string;
+            };
+            split?: {
+                rule?: string;
+                /** @description Label time where the test set starts */
+                cutoff?: string;
+                train?: components["schemas"]["RowSpan"];
+                calibration?: components["schemas"]["RowSpan"];
+                test?: components["schemas"]["RowSpan"];
+            };
+            hyperparameters?: {
+                [key: string]: unknown;
+            };
+            seed?: number;
+            classWeight?: {
+                /** Format: double */
+                scalePosWeight?: number;
+            };
+            rule?: {
+                name?: string;
+                version?: number;
+            };
+            judge?: {
+                measure?: string;
+                /** Format: double */
+                minLiftAtTop?: number;
+                /** Format: double */
+                minLift?: number;
+                /** Format: double */
+                minGapLow?: number;
+                /** Format: double */
+                maxCalibration?: number;
+                budget?: number;
+                draws?: number;
+            };
+            code?: {
+                gitSha?: string;
+                xgboost?: string;
+                python?: string;
+                numpy?: string;
+            };
+        };
+        RowSpan: {
+            /** Format: int64 */
+            rows: number;
+            from?: string;
+            to?: string;
+        };
+        /** @description Label checks, calibration and uncertainty of one model version */
+        ModelTrust: {
+            /**
+             * Format: double
+             * @description Share of positive labels
+             */
+            baseRate?: number;
+            checks?: {
+                name: string;
+                passed: boolean;
+                detail: string;
+            }[];
+            calibrationMethod?: string;
+            /** Format: double */
+            calibrationBefore?: number;
+            /** Format: double */
+            calibrationAfter?: number;
+            /** Format: double */
+            brierBefore?: number;
+            /** Format: double */
+            brierAfter?: number;
+            reliability?: {
+                /** Format: double */
+                predicted: number;
+                /** Format: double */
+                observed: number;
+                /** Format: int64 */
+                examples: number;
+            }[];
+            /** @description Bootstrap 95% intervals on the test set */
+            intervals?: {
+                auc?: components["schemas"]["Interval"];
+                aucGap?: components["schemas"]["Interval"];
+                liftAtTop?: components["schemas"]["Interval"];
+            };
+        };
+        Interval: {
+            /** Format: double */
+            low: number;
+            /** Format: double */
+            high: number;
         };
         RuleBand: {
             /** @example not delivered when reviewed */

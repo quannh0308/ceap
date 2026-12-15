@@ -29,7 +29,7 @@ test('one sample size story: learned from the older split, tested on the newer o
   expect(describeBandCaption(m)).toBe('Outcome rate by rule band, measured on the 78,938 orders CEAP learned from');
   expect(describeBandCaption(MODEL)).toBe('Outcome rate by rule band');
   expect(listMeasures(m).map((r) => r[0])).toEqual(['Learned from', 'Tested on, newer', 'All examples', 'With the outcome']);
-  expect(hintMeasure('Calibration gap')).toMatch(/under 0.05 is good/);
+  expect(hintMeasure('Calibration error')).toMatch(/at most 0.05 to be used/);
 });
 
 test('drivers read as more of a thing makes the outcome more or less likely', () => {
@@ -97,7 +97,7 @@ test('describeModel says why the rule won in plain words, never the raw measures
   expect(describeModel({ ...MODEL, state: 'no_labels', reason: 'needs a reviews table' })).toBe('needs a reviews table');
   expect(describeRuleUse({ ...lost, decider: 'rule' })).toBe('CEAP uses the simple rule here: Days from purchase to delivery, orders not delivered at review time first.');
   expect(describeRuleUse(MODEL)).toBeUndefined();
-  expect(listMeasures({ ...MODEL, decider: 'rule' })).toContainEqual(['Decided by', 'The rule, calibrated by band']);
+  expect(listMeasures({ ...MODEL, decider: 'rule' })).toContainEqual(['Decided by', 'The rule, with band rates']);
   expect(listMeasures({ ...MODEL, decider: 'model' })).toContainEqual(['Decided by', 'The model']);
   expect(describeModel(MODEL)).toBe('CEAP uses it to rank actions.');
   expect(describeModel({ ...MODEL, state: 'no_labels' })).toBe('CEAP needs real outcomes before it can learn this.');
@@ -142,6 +142,9 @@ test('the brain page shows each model in plain words, with drivers, ranked actio
   expect(await within(risk).findByRole('link', { name: 'Flag reviews written before delivery' })).toHaveAttribute('href', expect.stringMatching(/\/data\/olist_orders\/actions\?why=/));
   expect(within(risk).getByText('How we measured')).toBeInTheDocument();
   expect(risk.querySelector('p.verdict')).not.toHaveTextContent(/AUC/);
+  expect(risk.querySelector('p.trust-line')).toHaveTextContent('Trust: passed all label checks; chances are calibrated (calibration error 0.021).');
+  expect(within(risk).getByText('Recipe')).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'The customer buys again within 6 months' }).querySelector('p.trust-line')).toHaveTextContent('Recipe not recorded');
   expect(screen.getByRole('region', { name: 'The customer buys again within 6 months' })).toHaveTextContent('Not used');
   expect(screen.getByRole('region', { name: 'The customer answers a CEAP ask' })).toHaveTextContent('CEAP has not sent an ask yet');
   const loop = screen.getByRole('region', { name: 'Learning loop' });

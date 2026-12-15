@@ -8,6 +8,7 @@ import { Banner, Card, describeProblem, PageHeader, Skeleton } from '../../ui/Su
 import { describeActStep, describeArrow, describeBandCaption, describeExpected, describeModel, describeRuleUse, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
 import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel, type SuggestedAction } from './homeQueries';
 import { NotReady } from './NotReady';
+import { TrustDetails, TrustLine } from '../Trust';
 
 const SHORT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -83,12 +84,14 @@ function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; ac
   return (
     <li className={`model-card ${model.state}`}>
       <Card title={title} label={model.outcome}>
+        <TrustLine recipe={model.recipe} trust={model.trust} />
         <p className="verdict">{describeModel(model)}</p>
         {describeRuleUse(model) && <p className="rule-use">{describeRuleUse(model)}</p>}
         {describeSplit(model) && <p className="muted">{describeSplit(model)}</p>}
         <UsedBy id={id} model={model} actions={actions} />
         {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${model.outcome}`} /></>}
         <Measures model={model} />
+        <TrustDetails recipe={model.recipe} trust={model.trust} />
       </Card>
     </li>
   );

@@ -24,7 +24,7 @@ test('one navigation with four destinations and settings in the top bar', async 
 test('models explain themselves and offer Train now only with outcomes', async () => {
   renderApp('/settings/models');
   const card = await screen.findByRole('region', { name: 'response-propensity' });
-  expect(card).toHaveTextContent('Finds 12% more successes than the simple rule');
+  expect(card).toHaveTextContent('Finds 12% more successes at the same budget than the model it replaced');
   await userEvent.click(await within(card).findByRole('button', { name: 'Train now' }));
   expect(await screen.findByText(/Training started/)).toBeInTheDocument();
   server.use(http.get(`${API}/programs/review-request/runs`, () => HttpResponse.json({ items: [] })));
