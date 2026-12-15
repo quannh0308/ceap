@@ -8,7 +8,7 @@ import { useBrain, useDataHome, type DataHome } from './homeQueries';
 import { describeFix, lacksContact, SEVERITY, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { describeExpected, describeLearned, findModel } from './brainWords';
-import { useProposals } from './briefQueries';
+import { useProposals, type GoalProposal } from './briefQueries';
 import { PROPOSAL_STATES, SOURCES } from './proposalWords';
 import { CanAnswer, StandsOut } from './CanAnswer';
 import { PackCard } from './PackCard';
@@ -105,14 +105,18 @@ function Learned({ home }: { home: DataHome }) {
   );
 }
 
+export function describeTop(top: GoalProposal): string {
+  const action = top.actions[0];
+  const expected = top.expected.value === undefined ? undefined : `about ${count(top.expected.value)} ${top.expected.noun ?? 'good outcomes'} expected`;
+  return [action && `${action.title} for ${count(action.count)} ${action.unit}`, expected].filter(Boolean).join(', ');
+}
+
 function TopProposal({ id }: { id: string }) {
   const top = useProposals(id).data?.proposals[0];
   if (!top) return null;
   const source = SOURCES[top.source] ?? SOURCES.data;
   const state = PROPOSAL_STATES[top.state] ?? PROPOSAL_STATES.open;
-  const action = top.actions[0];
-  const expected = top.expected.value === undefined ? undefined : `about ${count(top.expected.value)} ${top.expected.noun ?? 'good outcomes'} expected`;
-  const does = [action && `${action.title} for ${count(action.count)} ${action.unit}`, expected].filter(Boolean).join(', ');
+  const does = describeTop(top);
   return (
     <section className="top-proposal" aria-label="Top proposal">
       <span className="who">Top proposal</span>{' '}
