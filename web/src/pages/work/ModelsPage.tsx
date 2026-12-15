@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { readSpec, useProgramIds, usePrograms } from '../../api/queries';
 import { Button } from '../../ui/Button';
@@ -59,6 +60,7 @@ function ProgramModels() {
 
 export function ModelsPage() {
   const models = useModels();
+  const [showPrograms, setShowPrograms] = useState(false);
   return (
     <div className="page">
       <PageHeader title="Model portfolio" subtitle="Every model of both training paths. At stake is expected outcomes per week (treated × chance) of the actions the model ranks, not the effect of the actions." />
@@ -74,7 +76,10 @@ export function ModelsPage() {
           <p className="muted">Rows with the most at stake come first. Model health comes with the monitor; until then every row says Not monitored yet.</p>
         </Card>
       )}
-      <Card title="Program models"><ProgramModels /></Card>
+      <details className="fold" onToggle={(e) => setShowPrograms(e.currentTarget.open)}>
+        <summary className="fold-summary">Program models: details and Train now</summary>
+        <div className="fold-body">{showPrograms && <ProgramModels />}</div>
+      </details>
     </div>
   );
 }

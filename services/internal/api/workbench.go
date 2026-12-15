@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/audit"
@@ -212,7 +213,32 @@ func (s *Server) outcomeOfEntry(ctx context.Context, e *audit.Entry, cache map[s
 	return o
 }
 
+// readProgramOutcome reads a program's readout once an hour; the audit page reads it for many entries.
 func (s *Server) readProgramOutcome(ctx context.Context, programID string) audit.Outcome {
+	key := "AUDITAFTER#" + programID
+	if s.deps.Home.Blobs != nil {
+		if body, ok, err := s.deps.Home.Blobs.GetBlob(ctx, key, indexSK); err == nil && ok {
+			var c cachedOutcome
+			if json.Unmarshal(body, &c) == nil && s.deps.Now().Sub(c.At) < time.Hour {
+				return c.Outcome
+			}
+		}
+	}
+	o := s.measureProgramOutcome(ctx, programID)
+	if s.deps.Home.Blobs != nil {
+		if body, err := json.Marshal(cachedOutcome{At: s.deps.Now(), Outcome: o}); err == nil {
+			_ = s.deps.Home.Blobs.PutBlob(ctx, key, indexSK, body, s.deps.Now())
+		}
+	}
+	return o
+}
+
+type cachedOutcome struct {
+	At      time.Time     `json:"at"`
+	Outcome audit.Outcome `json:"outcome"`
+}
+
+func (s *Server) measureProgramOutcome(ctx context.Context, programID string) audit.Outcome {
 	got, err := s.GetProgramReadout(ctx, gen.GetProgramReadoutRequestObject{Id: programID})
 	r, ok := got.(gen.GetProgramReadout200JSONResponse)
 	if err != nil || !ok {

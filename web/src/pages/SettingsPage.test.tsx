@@ -26,15 +26,16 @@ test('one navigation with six places, More for the phone, and settings in the to
 
 test('models explain themselves and offer Train now only with outcomes', async () => {
   renderApp('/models');
+  await userEvent.click(await screen.findByText('Program models: details and Train now'));
   const card = await screen.findByRole('region', { name: 'response-propensity' });
   expect(card).toHaveTextContent('Finds 12% more successes at the same budget than the model it replaced');
   const learned = within(card).getByRole('link', { name: 'What CEAP learned' });
   expect(learned.getAttribute('href')).toMatch(/^\/data\/[a-z_]+\/brain$/);
-  expect(screen.getByRole('region', { name: 'Program models' })).toBeInTheDocument();
   await userEvent.click(await within(card).findByRole('button', { name: 'Train now' }));
   expect(await screen.findByText(/Training started/)).toBeInTheDocument();
   server.use(http.get(`${API}/programs/review-request/runs`, () => HttpResponse.json({ items: [] })));
   renderApp('/models');
+  await userEvent.click((await screen.findAllByText('Program models: details and Train now')).at(-1)!);
   expect((await screen.findAllByText(/Train now appears once this program has outcomes/)).length).toBeGreaterThan(0);
   expect(describeModel(null, 'answered')[1]).toMatch(/not in use yet/);
   expect(describeModel({ name: 'm', program: 'p', versions: [], champion: { version: 1, status: 'champion', trainedAt: '', metrics: { k: 1, valueAtBudget: 1, championValue: 1, lift: -0.1, precisionAtK: 0, auc: 0 } } }, 'x')[1]).toMatch(/does not beat/);

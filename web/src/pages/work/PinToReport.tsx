@@ -36,7 +36,7 @@ export function PinToReport({ block }: { block: ReportBlock }) {
       {open && (
         <ul className="pin-menu" role="menu" aria-label="Pin to which report">
           {(reports.data?.items ?? []).slice(0, 6).map((r) => <li key={r.id}><button type="button" role="menuitem" className="text-link" onClick={() => void pick(r.id)}>{r.title}</button></li>)}
-          <li><button type="button" role="menuitem" className="text-link" onClick={() => void pick(null)}>New report</button></li>
+          <li><button type="button" role="menuitem" className="text-link" onClick={() => void pick(null)}>Start a new report</button></li>
         </ul>
       )}
       {save.isPending && <span className="muted" role="status">Adding the block</span>}

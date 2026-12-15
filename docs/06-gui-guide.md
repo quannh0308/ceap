@@ -108,6 +108,26 @@ page. Each page has its own address, so you can share a link to it.
   follows the first champion from its source tables to its features, the
   model and the actions that use it. On a phone the cards stack in one
   column.
+- **Make a memo** on a proposal or on a row of Models writes a one-page
+  decision memo (Reports > Memos): problem, evidence, proposal, expected
+  outcome, risks and the ask. Every number is a button that opens its
+  source. The expected outcome is a range, a 95% predictive interval, and
+  says "likely too high" when the rate behind it has a known limit.
+  **Share** asks for a decision, **Approve** or **Reject** records it,
+  **Refresh** makes a new version and lists the numbers that changed, and
+  **Export PDF** prints one page. Each step lands in the audit trail.
+- **Pin to report** sits in every Source panel and under each pinned
+  chart. A report (Reports) is a list of blocks you can reorder, edit or
+  remove; a number you type is marked "typed, not pinned". Export PDF
+  prints each block with a footer: the pin, the data versions and the run
+  time.
+- **Models** is the model portfolio: one row per model, the verdict first
+  (for example "The rule decides: the model is 2.8% better, under the 10%
+  bar"), then what decides, the actions it drives, what is at stake per
+  week and its health (Not monitored yet until the monitor runs).
+- **Audit trail** (Reports > Open the audit trail, or `/audit`) lists who
+  decided what, with the numbers shown at that time, and what happened
+  after. Rows copied from older histories say "from before the audit trail".
 - **Proposals** shows one card per goal. A badge says where the goal came
   from: **From your brief**, **Found in the data** or **Brief and data**.
   Each card says what CEAP saw (with numbers), what it would do (links to

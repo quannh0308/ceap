@@ -213,9 +213,19 @@ steps of loop 1, from problem framing to a decision policy, and the five of
 loop 2, from monitor to gate. Each card shows what CEAP did, with live
 counts, and its run state. Every number opens its source: the SQL and the
 snapshots it read (with Run again), the job run, or the formula. On Olist,
-5 tables READY hold 443,707 rows; 2 models beat the rule; 10 actions are
+5 tables hold 443,707 rows; 4 models were tested and 2 beat the rule; 10 actions are
 ranked, 2 running and 2 blocked by the missing contact column. See the
 [GUI guide](docs/06-gui-guide.md#a-data-home).
+
+**Decide on one page.** Make a memo from a proposal or a model: six parts,
+every number a pin, and an honest range. On Olist the watch on late
+orders reaches 52 open orders; CEAP expects about 31 bad reviews, range 24
+to 38 (a 95% predictive interval), and says the count is likely too high
+because open orders get the rate of orders reviewed before delivery. Build
+reports from pinned numbers and charts, see every model with what is at
+stake per week, and read the audit trail of who decided what and what
+happened after. Nobody can edit an audit entry, and each one has a locked
+copy.
 
 ### A brain, not a rule book
 

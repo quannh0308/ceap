@@ -50,10 +50,11 @@ Risks that could double a part:
   - [x] 3.1 Test first: lineage from a stored recipe and the "Used by" actions; a version with no recipe gives a source node "not recorded"
   - _Requirements: 2.7_
 
-- [ ] 40a.4 API and pins in the feed (2 days; after 40a.0)
+- [x] 40a.4 API and pins in the feed (2 days; after 40a.0)
   - [x] 4.1 Handlers, routes, IAM
-  - [ ] 4.2 Test first: every number on home, products, customers, facts and readouts carries a pin; `job` pins for profile, checks, rollup, brain and train outputs; `derived` pins for Go arithmetic
-  - [ ] 4.3 Writers in those places; a list of numbers with no source, each given a `derived` pin or removed
+  - [x] 4.2 Test first: every number on home, products, customers, facts and readouts carries a pin; `job` pins for profile, checks, rollup, brain and train outputs; `derived` pins for Go arithmetic
+  - [x] 4.3 Writers in those places; a list of numbers with no source, each given a `derived` pin or removed
+  - Done in 40d: Products filter counts and rows, every Customers number (one pin of the customers query), each mined fact (a `job` pin with its SQL) and the readout uplift and arm counts carry pins. A number a query makes is a `sql` pin where the pin rules allow it (table rows, the products count, action counts with read-only evidence SQL); the customers query names a personal column, so it stays a `job` pin that keeps its SQL. Home and Pipeline show the same pin for the same number.
   - Built in 40a: every pipeline count (`job` and `derived` pins), the data home headline numbers and every suggested action count (`job` pins with the evidence SQL in `params`). Not yet pinned: the Products and Customers pages, the mined facts and the readouts. `pin.Run` is built and tested but no page runs SQL through it yet; the home keeps its `Evidence` and `SQL` fields, and the pin id rides in the new `pin` and `evidencePin` fields.
   - _Requirements: 1.6, 2.1_
 
@@ -71,37 +72,37 @@ Risks that could double a part:
 
 ## Part 40d: Memos, reports, portfolio and audit trail (6-7 days)
 
-- [ ] 40d.0 Contract (0.5 day)
-  - [ ] 0.1 `Memo`, `Report`, `Block`, `PortfolioRow` (no health yet), `AuditEntry`; routes; MCP `get_memo`, `list_audit`, `list_models`; `make generate`
+- [x] 40d.0 Contract (0.5 day)
+  - [x] 0.1 `Memo`, `Report`, `Block`, `PortfolioRow` (no health yet), `AuditEntry`; routes; MCP `get_memo`, `list_audit`, `list_models`; `make generate`
   - _Requirements: 9.1, 10.2, 11.1, 12.2_
 
-- [ ] 40d.1 Audit trail (1.5 days; first, so later tasks write to it)
-  - [ ] 1.1 Test first: write-once key; no update or delete route; infra test that the API role has no `UpdateItem` or `DeleteItem` on `AUDIT#`
-  - [ ] 1.2 Test first: `audit-archive.ts` stream to an S3 bucket with Object Lock (governance, 400 days); an entry lands in S3
-  - [ ] 1.3 Writers in proposal decisions, action start and stop, run approval, champion changes, memo share and export
-  - [ ] 1.4 `auditcopy` one-time copy, marked "from before the audit trail"; What happened after at read time, worded "before and after, not a test", outcomes only for an action with no holdout
+- [x] 40d.1 Audit trail (1.5 days; first, so later tasks write to it)
+  - [x] 1.1 Test first: write-once key; no update or delete route; infra test that the API role has no `UpdateItem` or `DeleteItem` on `AUDIT#`
+  - [x] 1.2 Test first: `audit-archive.ts` stream to an S3 bucket with Object Lock (governance, 400 days); an entry lands in S3
+  - [x] 1.3 Writers in proposal decisions, action start, run approval, champion changes, memo share, export and decision, report export (no action stop route exists yet; a stop writes its entry when one is added)
+  - [x] 1.4 `auditcopy` one-time copy, marked "from before the audit trail"; What happened after at read time, worded "before and after, not a test", outcomes only for an action with no holdout
   - _Requirements: 12.1-12.5_
 
-- [ ] 40d.2 Memo (2 days)
-  - [ ] 2.1 Test first: six parts in order from a fixture proposal; the readout replaces the range when one exists
-  - [ ] 2.2 Test first: model text with `{pin:<id>}` is filled; text with any digit falls back; an unknown pin id falls back; swapped AUC digits fall back; the call goes through the guarded client
-  - [ ] 2.3 Test first: the predictive interval for 52 records at 5,570 of 9,315 gives about 24 to 38 (seed 7); "likely too high" with the reason when the band is in Known limits
-  - [ ] 2.4 Frozen pins, Refresh with the changed numbers; print CSS fits one page
+- [x] 40d.2 Memo (2 days)
+  - [x] 2.1 Test first: six parts in order from a fixture proposal; the readout replaces the range when one exists
+  - [x] 2.2 Test first: model text with `{pin:<id>}` is filled; text with any digit falls back; an unknown pin id falls back; swapped AUC digits fall back; the call goes through the guarded client
+  - [x] 2.3 Test first: the predictive interval for 52 records at 5,570 of 9,315 gives about 24 to 38 (seed 7); "likely too high" with the reason when the band is in Known limits
+  - [x] 2.4 Frozen pins, Refresh with the changed numbers; print CSS fits one page
   - _Requirements: 9.1-9.7_
 
-- [ ] 40d.3 Reports (1 day)
-  - [ ] 3.1 Test first: block order, edit and remove; typed numbers marked; worded text follows the memo placeholder rule; layout hints kept
-  - [ ] 3.2 Pin to report on charts and number chips; Export PDF with the pin footer
+- [x] 40d.3 Reports (1 day)
+  - [x] 3.1 Test first: block order, edit and remove; typed numbers marked; worded text follows the memo placeholder rule; layout hints kept
+  - [x] 3.2 Pin to report on charts and number chips; Export PDF with the pin footer
   - _Requirements: 10.1-10.5_
 
-- [ ] 40d.4 Portfolio without health (1 day)
-  - [ ] 4.1 Test first: one row per model of both paths; the verdict sentence per case; trust flags for failed checks and simulated labels; at stake as expected outcomes per week (a `derived` pin), 0 with the reason for a blocked action, "None: no action uses it"
-  - [ ] 4.2 Models page; Settings > Models moves here
+- [x] 40d.4 Portfolio without health (1 day)
+  - [x] 4.1 Test first: one row per model of both paths; the verdict sentence per case; trust flags for failed checks and simulated labels; at stake as expected outcomes per week (a `derived` pin), 0 with the reason for a blocked action, "None: no action uses it"
+  - [x] 4.2 Models page; Settings > Models moves here
   - _Requirements: 11.1-11.4_
 
-- [ ] 40d.5 Proof and docs (0.5 day)
-  - [ ] 5.1 On dev: a memo for the Olist bad-review goal with its predictive interval, a report with 4 pinned blocks exported to PDF, the portfolio with all Olist models and `response-propensity`, the audit trail after one accept and its S3 copy
-  - [ ] 5.2 Doc 13: decision memo, predictive interval, report, model portfolio, at stake, audit trail; docs 02, 04, 06, README; a short note on how slide export would read the report format; `make check` green
+- [x] 40d.5 Proof and docs (0.5 day)
+  - [x] 5.1 On dev: a memo for the Olist bad-review goal with its predictive interval, a report with 4 pinned blocks exported to PDF, the portfolio with all Olist models and `response-propensity`, the audit trail after one accept and its S3 copy
+  - [x] 5.2 Doc 13: decision memo, predictive interval, report, model portfolio, at stake, audit trail; docs 02, 04, 06, README; a short note on how slide export would read the report format; `make check` green
   - _Requirements: 13.1, 13.3, 13.4_
 
 ## Part 40b: Model health and shadow inference (7-8 days)

@@ -417,3 +417,46 @@ action "Review campaign for products with none" (running).
 snapshot that a recipe or a pin named would have gone after 5 days. On
 2026-12-15 every table in `ceap-dev-tables` was set to `disabled`, and the
 ingest workflow now does this for each dataset table it loads.
+
+## Memos, reports, portfolio and audit trail (milestone 40d)
+
+Read on dev on 2026-12-15 from `POST /memos`, `GET /models`, `GET /audit`
+and the audit bucket, version `b573bca` and later.
+
+**The memo for "Fewer bad reviews".** The watch on late orders reaches 52
+open orders. They all fall in the rule band "not delivered when reviewed":
+5,572 of 9,315 reviewed orders in that band got a 1 or 2 star review
+(59.8%). CEAP expects about 31 bad reviews, range 24 to 38, a 95%
+predictive interval (10,000 draws, seed 7). A Wilson interval on the rate
+alone would say 30 to 32. The memo says the count is likely too high:
+open orders get the rate of orders reviewed before delivery. The memo
+holds 10 pins; its interval is 3 `derived` pins over the order count and
+the chance. With `{label:<n>}` tokens for names that hold digits, Nova
+Lite worded the problem and the summary with no digit (version 4); before
+that it copied "1 or 2 star" and CEAP kept its own text.
+
+**The portfolio.** `GET /models` returns 5 rows in 0.7 s:
+
+| Model | Verdict | At stake per week |
+|---|---|---|
+| low-score-risk | The rule decides: the model is 2.8% better, under the 10% bar. | about 3.6 bad reviews spotted early (31.1 over the 60-day window) |
+| review-writer | In use: 20.1% better than the rule, but its action is blocked: no contact column | 0: the campaign runs as a test and reaches no one |
+| goal-more-good-reviews | Champion: 10.9% better than the rule, and no action uses it yet. | None: no action uses it |
+| repurchase | The rule decides, and no action uses it yet. | None: no action uses it |
+| response-propensity | Not trusted yet: simulated labels, and version 5 failed the label checks. | Not counted: simulated labels |
+
+Health is "not monitored" on every learned model; response-propensity is
+"attention" because its newest version failed a label check (6 negatives
+in the train split, 10 needed).
+
+**The audit trail.** `auditcopy` copied 9 older entries (4 proposal
+decisions, 2 run approvals, 2 champions, an app install and uninstall;
+a second run copied 0). Sharing the memo and accepting "Fewer bad reviews"
+wrote 2 new entries with 10 pins each. Each entry has a copy in
+`s3://ceap-dev-audit-945304529654/dev/`, locked in governance mode until
+2028-01-19 (400 days). An IAM policy simulation on the API role gives
+`explicitDeny` for `UpdateItem` and `DeleteItem` on `AUDIT#dev` and
+`allowed` for `PutItem`. The two approved live runs of
+`olist-review-request` show "Uplift +85.5 points (95% interval +79.0 to
++92.0 points) against the control group"; that program learns from
+replayed answers (doc 13, simulated labels).

@@ -508,6 +508,31 @@ too. Routes: `GET /families/{id}/pipeline`, `GET /pins/{id}`, `POST
 /pins/{id}/rerun`, `GET /lineage?model=`, `GET /search?q=`, `GET
 /about/capabilities`. MCP read tool: `get_pipeline`.
 
+**Memos, reports, portfolio and audit trail (milestone 40d).** A decision
+memo (`services/internal/memo`) is one page per goal, proposal or model in
+six parts, stored as `MEMO#<id>` / `V#<n>`, each version written once. Every
+number is a pin. The expected outcome is a 95% predictive interval: a rate
+drawn from Beta(k + 1, n − k + 1) of the band, then a binomial count of the
+treated records, 10,000 draws with seed 7, pinned as `derived` pins. The
+stage model may word the problem and the summary through the guarded
+client, with `{pin:<id>}` and `{label:<n>}` tokens and no digits; any digit
+or unknown token keeps CEAP's own text. A report (`services/internal/report`,
+`REPORT#<id>` / `V#<n>`) is an ordered list of blocks with a layout hint per
+block for a later slide export; Export PDF is the browser print. `GET
+/models` (`services/internal/portfolio`) lists every model with a verdict,
+the actions it drives and the expected outcomes per week at stake; health
+is `not_monitored` until 40b. The audit trail is `AUDIT#<account>` /
+`T#<time>#<id>`, written once with a `unit` field (`u_root`); the API role
+has an IAM deny on `UpdateItem` and `DeleteItem` for `AUDIT#` keys, and a
+DynamoDB stream copies each entry into the `ceap-<stage>-audit-<account>`
+bucket with Object Lock (governance, 400 days). `services/cmd/auditcopy`
+copies older histories in once. The data home headline, the Products,
+Customers, fact and readout numbers now carry pins too; a number a query
+makes is a `sql` pin where the pin rules allow it, and the same pin on every
+page. Routes: `GET /models`, `GET/POST /memos`, `GET/PUT /memos/{id}`,
+`GET/POST /reports`, `GET/PUT /reports/{id}`, `GET /audit`. MCP read tools:
+`list_models`, `get_memo`, `list_audit`.
+
 ## 5. Model training
 
 ![Model training](figures/fig4_training.png)
