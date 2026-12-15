@@ -47,9 +47,11 @@ func olist() home.Family {
 }
 
 func paysim() home.Family {
+	fraud := col("is_fraud", "bigint")
+	fraud.DistinctCount, fraud.Min, fraud.Max = 2, ptr("0"), ptr("1")
 	t := business.Table{Dataset: "paysim", Version: 3, Columns: []dataset.ColumnProfile{col("type", "string"), col("amount", "double"),
-		col("is_fraud", "bigint"), col("is_flagged_fraud", "bigint")}}
-	return home.Family{ID: "paysim", Members: []home.Member{{Table: t}}, Tags: []business.RoleTag{{Dataset: "paysim", Column: "is_fraud", Role: "flag"}}}
+		fraud, col("is_flagged_fraud", "bigint")}}
+	return home.Family{ID: "paysim", Members: []home.Member{{Table: t}}, Tags: []business.RoleTag{{Dataset: "paysim", Column: "is_flagged_fraud", Role: "flag"}}}
 }
 
 type fakeQueries struct {
@@ -143,7 +145,7 @@ func TestParseClaimsReadsTheJSONReply(t *testing.T) {
 func TestBuildPromptNamesTablesRolesAndTheBrief(t *testing.T) {
 	f := paysim()
 	p := BuildPrompt("fraud is rare", f)
-	for _, want := range []string{"Table paysim: type (string)", "is_fraud (bigint, role flag)", "fraud is rare", brain.Repurchase} {
+	for _, want := range []string{"Table paysim: type (string)", "is_flagged_fraud (bigint, role flag)", "fraud is rare", brain.Repurchase} {
 		if !strings.Contains(p, want) {
 			t.Fatalf("prompt lacks %q", want)
 		}
@@ -314,9 +316,10 @@ func TestDataGoalsComeFromOutcomesAndFactsRankedByValue(t *testing.T) {
 	}
 	ps := paysim()
 	facts := []business.Fact{{Kind: "relation", Dataset: "paysim", Columns: []string{"is_fraud", "type"}, Question: "Why is is fraud 2.5x higher?"},
-		{Kind: "relation", Dataset: "paysim", Columns: []string{"is_fraud", "amount"}}, {Kind: "relation", Dataset: "paysim", Columns: []string{"amount"}}}
+		{Kind: "relation", Dataset: "paysim", Columns: []string{"is_fraud", "amount"}}, {Kind: "relation", Dataset: "paysim", Columns: []string{"amount"}},
+		{Kind: "relation", Dataset: "paysim", Columns: []string{"is_flagged_fraud"}}, {Kind: "relation", Dataset: "paysim", Columns: []string{"nope"}}}
 	got := DataGoals(ps, brain.PlanOutcomes(ps), facts, nil)
-	if len(got) != 1 || got[0].ID != "catch-is-fraud" || got[0].Outcome.State != OutcomeCannotLearn {
+	if len(got) != 2 || got[0].ID != "catch-is-fraud" || got[0].Outcome.State != OutcomeCannotLearn {
 		t.Fatalf("paysim goals = %+v", got)
 	}
 	retail := home.Family{ID: "online_retail"}

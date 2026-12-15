@@ -8,6 +8,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/business"
+	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/home"
 )
 
@@ -166,11 +167,20 @@ func flagGoals(f home.Family, facts []business.Fact) []Goal {
 
 func isFlag(f home.Family, table, col string) bool {
 	for _, t := range f.Tags {
-		if t.Dataset == table && t.Column == col {
-			return t.Role == "flag"
+		if t.Dataset == table && t.Column == col && t.Role == "flag" {
+			return true
 		}
 	}
-	return strings.HasPrefix(col, "is_")
+	for i := range f.Table(table).Columns {
+		if c := &f.Table(table).Columns[i]; c.Name == col {
+			return isBinary(c)
+		}
+	}
+	return false
+}
+
+func isBinary(c *dataset.ColumnProfile) bool {
+	return c.DistinctCount == 2 && c.Min != nil && c.Max != nil && *c.Min == "0" && *c.Max == "1"
 }
 
 func fillGoal(actions []home.Action) (Goal, bool) {
