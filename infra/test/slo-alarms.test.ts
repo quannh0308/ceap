@@ -31,7 +31,7 @@ test('queue age over 15 minutes and any dead letter alarm', () => {
 });
 
 test('the API reads only the stage alarms and serves GET /alarms', () => {
-  const policies = JSON.stringify(control.findResources('AWS::IAM::Policy'));
+  const policies = JSON.stringify([control.findResources('AWS::IAM::Policy'), control.findResources('AWS::IAM::ManagedPolicy')]);
   expect(policies).toContain('cloudwatch:DescribeAlarms');
   expect(policies).toContain('alarm:ceap-test-*');
   control.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'GET /alarms', AuthorizationType: 'JWT' });

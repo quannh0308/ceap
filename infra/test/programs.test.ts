@@ -33,9 +33,9 @@ test('the API may put and query items on the state table, query only gsi1 and de
   expect(JSON.stringify(dynamo[0].Resource)).not.toContain('*');
 });
 
-test('the API may invoke the stage model and the embedding model only', () => {
+test('the API may invoke the stage model, the embedding model and the brief model only', () => {
   const bedrock = statements.filter(hasPrefix('bedrock:'));
-  expect(bedrock).toEqual([expect.objectContaining({ Action: 'bedrock:InvokeModel', Resource: [modelArn, expect.stringContaining('foundation-model/amazon.titan-embed-text-v2:0')] })]);
+  expect(bedrock).toEqual([expect.objectContaining({ Action: 'bedrock:InvokeModel', Resource: [modelArn, expect.stringContaining('foundation-model/amazon.titan-embed-text-v2:0'), expect.stringContaining('foundation-model/amazon.nova-pro-v1:0')] })]);
 });
 
 test('the API may start only the run and train state machines and send only to the stage bus', () => {

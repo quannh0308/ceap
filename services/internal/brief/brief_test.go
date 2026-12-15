@@ -550,3 +550,27 @@ func TestCandidatesJoinTheDataGoalsAndAreStored(t *testing.T) {
 		t.Fatal("no goals stored yet")
 	}
 }
+
+func TestValidateClaimsRepairsWhatWeakModelsGetWrong(t *testing.T) {
+	f := olist()
+	text := "customer_id is one person. Any review within 30 days counts."
+	in := []Claim{
+		{Kind: "definition with template identity", Sentence: "customer_id is one person.", Template: TemplateIdentity, Table: "olist_orders_full", Column: "customer_id", Against: "customer_id"},
+		{Kind: KindGoal, Sentence: "Any review within 30 days counts.", Table: "olist_order_reviews", Condition: `olist_order_reviews.review_score IS NOT NULL`},
+	}
+	parsed := ParseClaims(`{"claims": [{"kind": "Definition with template identity", "sentence": "x"}]}`)
+	if parsed[0].Kind != KindDefinition {
+		t.Fatalf("kind = %q", parsed[0].Kind)
+	}
+	in[0].Kind = firstWord(in[0].Kind)
+	got := ValidateClaims(text, f, in)
+	if len(got) != 2 || got[0].Table != "olist_customers" || got[0].Against != "customer_unique_id" {
+		t.Fatalf("identity = %+v", got)
+	}
+	if got[1].Condition != "review_score IS NOT NULL" {
+		t.Fatalf("condition = %q", got[1].Condition)
+	}
+	if firstWord("") != "" {
+		t.Fatal("empty kind")
+	}
+}

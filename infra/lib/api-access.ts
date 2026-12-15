@@ -129,7 +129,7 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
       actions: ['s3:PutObject'],
       resources: [props.landing.arnForObjects(`${UPLOADS_PREFIX}*`)],
     }),
-    new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config), buildModelArn(props.config, EMBEDDING_MODEL)] }),
+    new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config), buildModelArn(props.config, EMBEDDING_MODEL), buildModelArn(props.config, BRIEF_MODEL)] }),
     ...buildQueryStatements(props),
     ...buildConnectStatements(props),
   ];
@@ -157,6 +157,7 @@ export function buildTrainArn(config: StageConfig): string {
 }
 
 export const EMBEDDING_MODEL = 'amazon.titan-embed-text-v2:0';
+export const BRIEF_MODEL = 'amazon.nova-pro-v1:0';
 
 export function buildModelArn(config: StageConfig, modelId = config.bedrockModelId): string {
   return `arn:aws:bedrock:${config.region}::foundation-model/${modelId}`;

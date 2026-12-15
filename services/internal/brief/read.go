@@ -20,6 +20,7 @@ import (
 )
 
 const (
+	Model      = "amazon.nova-pro-v1:0"
 	MaxClaims  = 12
 	maxTokens  = 1500
 	maxText    = 200
@@ -82,7 +83,7 @@ func BuildPrompt(text string, f home.Family) string {
 		"- definition with template rule: a condition that holds on every row; table, scope (SQL condition, may be empty), condition (SQL condition).\n" +
 		"- definition with template none: anything else.\n" +
 		"- goal: what the person wants more or less of; text, outcome = one of " + strings.Join(builtInOutcomes(), ", ") +
-		" when it fits, else table and condition (SQL condition that marks a success row) and horizon_days; act = one of " + strings.Join(Acts, ", ") + ".\n" +
+		" when it fits, else table and condition (SQL condition on columns of that one table that marks a success row; put any time window in horizon_days, not in the condition); act = one of " + strings.Join(Acts, ", ") + ".\n" +
 		"- limit: setting = one of " + strings.Join(SettingNames, ", ") + ", value (for cadence: daily or weekly).\n" +
 		"SQL conditions use double-quoted column names, comparisons, and, or, not, in, like, is null, coalesce, length, lower, trim.\n" +
 		`Answer with JSON only: {"claims": [{"kind": "...", "text": "...", "sentence": "...", "template": "...", "table": "...", "column": "...", "against": "...", ` +
@@ -135,11 +136,18 @@ func ParseClaims(reply string) []Claim {
 	out := make([]Claim, 0, len(w.Claims))
 	for n := range w.Claims {
 		c := &w.Claims[n]
-		out = append(out, Claim{Kind: c.Kind, Text: llm.CleanText(c.Text, maxText), Sentence: strings.TrimSpace(c.Sentence), Template: c.Template,
+		out = append(out, Claim{Kind: firstWord(c.Kind), Text: llm.CleanText(c.Text, maxText), Sentence: strings.TrimSpace(c.Sentence), Template: c.Template,
 			Table: c.Table, Column: strings.Trim(c.Column, `"`), Against: strings.Trim(c.Against, `"`), Scope: c.Scope, Condition: c.Condition,
 			Outcome: c.Outcome, HorizonDays: c.HorizonDays, Act: c.Act, Setting: c.Setting, Value: fmt.Sprint(orEmpty(c.Value))})
 	}
 	return out
+}
+
+func firstWord(s string) string {
+	if f := strings.Fields(strings.ToLower(s)); len(f) > 0 {
+		return f[0]
+	}
+	return ""
 }
 
 func orEmpty(v any) any {
@@ -183,6 +191,7 @@ func checkShape(f home.Family, c Claim) (Claim, bool) {
 	case KindDefinition:
 		return shapeDefinition(f, c)
 	case KindGoal:
+		c.Condition = unqualify(f, c.Condition)
 		return shapeGoal(c), true
 	case KindLimit:
 		if !slices.Contains(SettingNames, c.Setting) {
@@ -200,10 +209,9 @@ func shapeDefinition(f home.Family, c Claim) (Claim, bool) {
 		if c.Table == "" || c.Column == "" {
 			return Claim{}, false
 		}
-		if c.Against == "" {
-			c.Against = personColumn(f, c.Table, c.Column)
-		}
+		c = pointAtPerson(f, c)
 	case TemplateRule:
+		c.Condition, c.Scope = unqualify(f, c.Condition), unqualify(f, c.Scope)
 		if c.Table == "" || c.Condition == "" {
 			return Claim{}, false
 		}
@@ -225,12 +233,17 @@ func shapeGoal(c Claim) Claim {
 	return c
 }
 
-func personColumn(f home.Family, table, column string) string {
-	s := f.Shop
-	if table == s.People && s.Person != "" && s.Person != column {
-		return s.Person
+func pointAtPerson(f home.Family, c Claim) Claim {
+	if c.Against == c.Column {
+		c.Against = ""
 	}
-	return ""
+	s := f.Shop
+	buyer := c.Column == s.Buyer || c.Column == s.PeopleKey
+	if c.Against != "" || s.People == "" || s.Person == "" || s.Person == c.Column || !buyer || !hasColumn(f, s.People, c.Column) {
+		return c
+	}
+	c.Table, c.Against = s.People, s.Person
+	return c
 }
 
 func hasColumn(f home.Family, table, column string) bool {
@@ -238,6 +251,13 @@ func hasColumn(f home.Family, table, column string) bool {
 		return false
 	}
 	return slices.ContainsFunc(f.Table(table).Columns, func(c dataset.ColumnProfile) bool { return strings.EqualFold(c.Name, column) })
+}
+
+func unqualify(f home.Family, condition string) string {
+	for _, m := range f.Members {
+		condition = strings.ReplaceAll(condition, m.Dataset+".", "")
+	}
+	return condition
 }
 
 func normalize(s string) string {
