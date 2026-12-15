@@ -66,9 +66,14 @@ test('the recipe lists data, label, split, settings and code', () => {
   expect(brain['Promotion bar']).toMatch(/top-10% gain over the rule at least 10%/);
 });
 
-test('the card shows intervals, the reliability table and a closed recipe fold', async () => {
-  render(<><TrustLine recipe={RECIPE} trust={TRUST} /><TrustDetails recipe={RECIPE} trust={TRUST} /></>);
+test('the card keeps intervals, the reliability table and the recipe in closed folds', async () => {
+  const { container } = render(<><TrustLine recipe={RECIPE} trust={TRUST} /><TrustDetails recipe={RECIPE} trust={TRUST} /></>);
   expect(screen.getByText(/passed all label checks/)).toBeInTheDocument();
+  const sure = container.querySelector('details.sure') as HTMLDetailsElement;
+  expect(sure.open).toBe(false);
+  expect(sure.querySelector('table')).toHaveTextContent('Reliability table on the test set, after calibration');
+  await userEvent.click(screen.getByText('95% intervals and reliability table'));
+  expect(sure.open).toBe(true);
   expect(screen.getByRole('table', { name: /Reliability table/ })).toBeInTheDocument();
   const fold = screen.getByText('Recipe');
   await userEvent.click(fold);

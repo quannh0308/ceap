@@ -28,11 +28,22 @@ function ReliabilityTable({ trust }: { trust?: ModelTrust }) {
   );
 }
 
+function SureFold({ recipe, trust }: { recipe?: Recipe; trust?: ModelTrust }) {
+  const rows = listIntervals(recipe, trust);
+  if (rows.length === 0 && (trust?.reliability ?? []).length === 0) return null;
+  return (
+    <details className="evidence sure">
+      <summary>95% intervals and reliability table</summary>
+      <ValueRows rows={rows} label="Intervals" />
+      <ReliabilityTable trust={trust} />
+    </details>
+  );
+}
+
 export function TrustDetails({ recipe, trust }: { recipe?: Recipe; trust?: ModelTrust }) {
   return (
     <>
-      <ValueRows rows={listIntervals(recipe, trust)} label="Intervals" />
-      <ReliabilityTable trust={trust} />
+      <SureFold recipe={recipe} trust={trust} />
       <details className="evidence recipe">
         <summary>Recipe</summary>
         {recipe ? <ValueRows rows={listRecipe(recipe, trust)} label="Recipe" /> : <p className="muted">Recipe not recorded.</p>}
