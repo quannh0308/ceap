@@ -155,7 +155,8 @@ erDiagram
   the exact spec that produced it. It also records the version of every
   dataset it read, so a replay of a combined program reads the same rows.
 - On the response model path, a Model version becomes the champion model
-  only by beating the current champion model at the same budget. On the
+  only by beating the current champion model (or the rule baseline when
+  there is none) at the same budget. On the
   brain path, it becomes the champion model only by beating the rule
   baseline on the test set; a rule change retires the champion model.
 - A Finding's examples never show a personal-data value.

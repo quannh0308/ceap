@@ -24,7 +24,10 @@ below the top level has a back link to its list, so you always know where
 you are. The words follow one table: a program is the thing you set up, a
 practice run changes nothing, a real run acts on your records, and the
 control group is the share of records CEAP leaves alone to measure the
-effect. Lists hide test datasets and programs whose id starts with `smoke_`
+effect (the other docs call it the holdout). A chance is a predicted
+probability for one record, and the simple rule is the rule baseline a
+model must beat. [How CEAP learns](13-how-ceap-learns.md) defines these
+terms. Lists hide test datasets and programs whose id starts with `smoke_`
 or `smoke-`; tick "Show test data" to see them.
 
 ## Welcome (signed out)
@@ -104,26 +107,27 @@ page. Each page has its own address, so you can share a link to it.
 - **Customers** shows counts and shares only, never a personal value:
   people, repeat buyers, people active in the last 90 and 180 days, the
   most orders by one person, the top region and how many people can be
-  contacted. **Value segments** splits people into champions, loyal,
-  new, at risk and dormant, each with a start button.
+  contacted. **Value segments** splits people into the RFM segments
+  Champions, Loyal, New, At risk and Dormant, each with a start button.
 - **Quality** lists the issues with who can fix them, then the checks.
-- **Actions** lists every action CEAP suggests, the one that reaches the
-  most records first. Each card shows who acts (customers, the data owner
+- **Actions** lists every action CEAP suggests, ranked by expected value
+  when CEAP has learned the outcome, else by the records it reaches. Each card shows who acts (customers, the data owner
   or CEAP), how many records it reaches and its state: Suggested,
   Running, Done or Blocked. **Why** opens a panel with the fact behind
   it, the evidence query and the start button. When CEAP has learned the
-  outcome, the panel also shows the expected outcomes, the chance per
+  outcome, the panel also shows the expected value (expected outcomes), the chance per
   record (per person for campaigns), what set it (the model, or the
   rule when the rule won) and what moves that chance. Otherwise it says **Ranked by reach
   until CEAP has learned this**.
-- **What CEAP learned** shows one card per model: what it predicts, how
-  much better its top 10% is than the simple rule, what moves it (up or
+- **What CEAP learned** shows one card per model: what it predicts, its
+  top-10% gain over the simple rule (more outcomes in its top 10% than
+  in the rule's top 10%), what moves it (up or
   down arrows), which actions it ranks and its state: **In use**, **Not
   used** (it did not beat the rule), **Learning** or **Waiting for
   outcomes**. When the model loses, the card says why in plain words and
   that CEAP uses the rule here, measured on how many records. **How we
-  measured** holds the exact numbers and, for a rule, the outcome rate
-  of each band of the rule. **How CEAP
+  measured** holds the exact numbers and, for a rule, its band rates:
+  the outcome rate of each band, measured on the training examples. **How CEAP
   learns** shows the five steps, Notice, Predict, Decide, Act and Learn,
   with the last time and state of each. **Learn again** retrains the
   models on the latest outcomes and shows progress until it is done.
@@ -316,8 +320,8 @@ end.
 ![Program setup](images/gui/program-setup.png)
 
 **Candidates** lists every fill method, prompt and model the program could
-use, each with its score on the same frozen test set, and the champion in
-use today. A program with a model also shows **Drift**: the newest weekly
+use, each with its score on the same frozen set of hidden values, and the
+champion in use today. A program with a model also shows **Drift**: the newest weekly
 check of each model input, its PSI against the training window, and
 "Drifted" when it is above 0.2, the point where the model may score worse
 than it did in training. Before the first check it says when one runs.
@@ -328,7 +332,7 @@ You do: open a run from the Runs tab or from "Open the run". You see: four
 numbers with a caption each (missing values found, could act on, acted on,
 cost); a program scored online (`rank.serving: online`) adds a fifth,
 "Online scoring", the estimated cost a month to score each new record as
-it arrives, for as many new records a month as the dataset holds now. Then two labelled bars of where the records went. The first, "All N
+it arrives, for as many new records a month as the dataset holds now. Then two bars, each with a caption, show where the records went. The first, "All N
 records CEAP could act on", splits into CEAP acts, no action fits and the
 control group. The second, "Of the N CEAP acted on", splits into done, over
 today's budget, waiting and failed. Each part has its own colour. Then what
@@ -374,8 +378,10 @@ group.
 ## Settings
 
 The gear in the top bar opens Settings with three tabs. **Models** lists
-each ranking model a program uses, what it does, how much better it is
-than the simple rule at the same budget, and "Not trained yet." for a
+each ranking model a program uses, what it does, how much better its
+top records are at the same budget than those of the champion model (or
+of the simple rule when there is no champion model), and "Not trained
+yet." for a
 model with no versions. Train now shows only once a program has outcomes
 to learn from. **Agent access** explains what an AI agent may do without a
 person, lists your agent tokens with what each allows and how many uses are
