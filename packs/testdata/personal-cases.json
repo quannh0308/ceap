@@ -1,0 +1,296 @@
+{
+ "detect": [
+  {
+   "column": "ho_ten",
+   "values": [
+    "Nguyễn Văn An",
+    "Trần Thị Bình",
+    "Lê Hoàng Cường",
+    "Phạm Minh Đức",
+    "Võ Thị Em"
+   ],
+   "kind": "name"
+  },
+  {
+   "column": "so_dien_thoai",
+   "values": [
+    "0912345678",
+    "+84 912 345 679",
+    "0987654321",
+    "+84987654322",
+    "0901234567"
+   ],
+   "kind": "phone"
+  },
+  {
+   "column": "mobile",
+   "values": [
+    "+4915112345678",
+    "+33612345678",
+    "+447911123456",
+    "+12025550123",
+    "+61412345678"
+   ],
+   "kind": "phone"
+  },
+  {
+   "column": "cccd",
+   "values": [
+    "001203004567",
+    "079198001234",
+    "036095007788",
+    "001300123456",
+    "048187654321"
+   ],
+   "kind": "citizen_id"
+  },
+  {
+   "column": "birth_number",
+   "values": [
+    "706213",
+    "455510",
+    "860101",
+    "935812",
+    "011231"
+   ],
+   "kind": "birth_code"
+  },
+  {
+   "column": "rodne_cislo_birth",
+   "values": [
+    "7062131010",
+    "4555101001",
+    "8601011001",
+    "9358121003",
+    "0112311001"
+   ],
+   "kind": "birth_code"
+  },
+  {
+   "column": "iban",
+   "values": [
+    "DE89370400440532013000",
+    "GB82WEST12345698765432",
+    "FR1420041010050500013M02606",
+    "NL91ABNA0417164300",
+    "DE89 3704 0044 0532 0130 00"
+   ],
+   "kind": "account_number"
+  },
+  {
+   "column": "card",
+   "values": [
+    "4111111111111111",
+    "5500 0000 0000 0004",
+    "340000000000009",
+    "6011000000000004",
+    "4012888888881881"
+   ],
+   "kind": "card_number"
+  },
+  {
+   "column": "account_number",
+   "values": [
+    "1234567890123",
+    "1987654321098"
+   ],
+   "kind": "account_number"
+  },
+  {
+   "column": "contact",
+   "values": [
+    "an@example.com",
+    "binh@example.vn",
+    "c.le@example.org",
+    "duc+1@example.com",
+    "em@example.net"
+   ],
+   "kind": "email"
+  },
+  {
+   "column": "client_ip",
+   "values": [
+    "10.0.0.1",
+    "192.168.1.20",
+    "2001:db8::1",
+    "172.16.5.4",
+    "8.8.8.8"
+   ],
+   "kind": "ip"
+  },
+  {
+   "column": "date_of_birth",
+   "values": [
+    "1990-01-02",
+    "1985-12-31"
+   ],
+   "kind": "birth_date"
+  },
+  {
+   "column": "dia_chi",
+   "values": [
+    "12 Le Loi, Quan 1",
+    "5 Tran Hung Dao"
+   ],
+   "kind": "address"
+  },
+  {
+   "column": "name_orig",
+   "values": [
+    "C1231006815",
+    "C1666544295",
+    "C1305486145",
+    "C840083671",
+    "C2048537720"
+   ],
+   "kind": ""
+  },
+  {
+   "column": "product_category_name",
+   "values": [
+    "beleza saude",
+    "cama mesa banho",
+    "esporte lazer",
+    "informatica",
+    "utilidades"
+   ],
+   "kind": ""
+  },
+  {
+   "column": "customer_city",
+   "values": [
+    "sao paulo",
+    "rio de janeiro",
+    "belo horizonte",
+    "curitiba",
+    "campinas"
+   ],
+   "kind": ""
+  },
+  {
+   "column": "customer_zip_code_prefix",
+   "values": [
+    "01310",
+    "22041",
+    "30130",
+    "80010",
+    "13010"
+   ],
+   "kind": ""
+  },
+  {
+   "column": "customer_id",
+   "values": [
+    "17850",
+    "13047",
+    "12583",
+    "13748",
+    "15100"
+   ],
+   "kind": ""
+  },
+  {
+   "column": "invoice_no",
+   "values": [
+    "536365",
+    "536366",
+    "536367",
+    "536368",
+    "536369"
+   ],
+   "kind": ""
+  },
+  {
+   "column": "amount",
+   "values": [
+    "9839.64",
+    "1864.28",
+    "181.00",
+    "11668.14",
+    "7817.71"
+   ],
+   "kind": ""
+  },
+  {
+   "column": "customer_name",
+   "values": [
+    "An",
+    "An",
+    "An",
+    "An",
+    "Binh"
+   ],
+   "kind": ""
+  },
+  {
+   "column": "account_id",
+   "values": [
+    "A000001",
+    "A000002"
+   ],
+   "kind": ""
+  }
+ ],
+ "normalise": [
+  {
+   "kind": "phone",
+   "in": "+84 912 345 678",
+   "out": "84912345678"
+  },
+  {
+   "kind": "phone",
+   "in": "0912345678",
+   "out": "84912345678"
+  },
+  {
+   "kind": "phone",
+   "in": "(091) 234-5678",
+   "out": "84912345678"
+  },
+  {
+   "kind": "name",
+   "in": "  Nguyễn   Văn Đức ",
+   "out": "nguyen van duc"
+  },
+  {
+   "kind": "account_number",
+   "in": "de89 3704 0044 0532 0130 00",
+   "out": "DE89370400440532013000"
+  },
+  {
+   "kind": "card_number",
+   "in": "4111-1111-1111-1111",
+   "out": "4111111111111111"
+  },
+  {
+   "kind": "email",
+   "in": " An@Example.COM ",
+   "out": "an@example.com"
+  },
+  {
+   "kind": "citizen_id",
+   "in": "001 203 004 567",
+   "out": "001203004567"
+  }
+ ],
+ "hash": [
+  {
+   "key": "test-key",
+   "kind": "phone",
+   "in": "+84 912 345 678",
+   "out": "0f1d7fbcf4a79a911473a3e3a25f8aa9a841ea4d1d5612a3bbaa0bd4037b094b"
+  },
+  {
+   "key": "test-key",
+   "kind": "phone",
+   "in": "0912345678",
+   "out": "0f1d7fbcf4a79a911473a3e3a25f8aa9a841ea4d1d5612a3bbaa0bd4037b094b"
+  },
+  {
+   "key": "test-key",
+   "kind": "name",
+   "in": "Nguyễn Văn Đức",
+   "out": "099394cfe2ae95b67242ce02f0e4358b0efdb61d7a8b2536a6de217135c007b5"
+  }
+ ]
+}

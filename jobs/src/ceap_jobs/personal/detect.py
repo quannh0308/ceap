@@ -1,0 +1,168 @@
+import ipaddress
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from ceap_jobs.personal.normalise import keep_digits, name_normaliser
+
+MIN_SHARE = 0.8
+MIN_NAME_DISTINCT = 0.5
+SAMPLE = 10_000
+EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+PHONE_VN = re.compile(r"^(0|\+?84)\d{9}$")
+PHONE_E164 = re.compile(r"^\+\d{8,15}$")
+PHONE_STRIP = re.compile(r"[\s().-]")
+IBAN = re.compile(r"^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$")
+CARD = re.compile(r"^[\d -]{13,23}$")
+NAME_WORD = re.compile(r"^[^\W\d_]+(['-][^\W\d_]+)*$")
+
+NAME_HINTS = {"name", "fullname", "surname", "firstname", "lastname", "ho", "ten"}
+NOT_A_PERSON = {
+    "product",
+    "category",
+    "file",
+    "brand",
+    "city",
+    "state",
+    "street",
+    "item",
+    "dest",
+    "orig",
+}
+BIRTH_HINTS = {"birth", "dob", "born", "sinh"}
+ACCOUNT_HINTS = {"iban", "stk"}
+HINTS: dict[str, set[str]] = {
+    "email": {"email", "mail"},
+    "phone": {"phone", "mobile", "tel", "sdt"},
+    "address": {"address", "addr", "street", "chi"},
+    "birth_date": {"dob", "birthday", "birthdate"},
+    "citizen_id": {"cccd", "cmnd", "citizen", "national"},
+}
+
+
+@dataclass(frozen=True)
+class Finding:
+    column: str
+    kind: str
+    reason: str
+    normaliser: str
+
+
+def is_email(v: str) -> bool:
+    return bool(EMAIL.match(v))
+
+
+def is_phone(v: str) -> bool:
+    text = PHONE_STRIP.sub("", v)
+    return bool(PHONE_VN.match(text) or PHONE_E164.match(text))
+
+
+def is_citizen_id(v: str) -> bool:
+    return len(v) == 12 and v.isdigit() and v[:3] <= "096"
+
+
+def is_birth_code(v: str) -> bool:
+    digits = v.replace("/", "")
+    if not digits.isdigit() or len(digits) not in (6, 10):
+        return False
+    month, day = int(digits[2:4]), int(digits[4:6])
+    month = month - 50 if month > 50 else month
+    if not (1 <= month <= 12 and 1 <= day <= 31):
+        return False
+    return len(digits) == 6 or int(digits) % 11 == 0
+
+
+def is_iban(v: str) -> bool:
+    text = v.replace(" ", "").upper()
+    if not IBAN.match(text):
+        return False
+    moved = text[4:] + text[:4]
+    return int("".join(str(int(c, 36)) for c in moved)) % 97 == 1
+
+
+def is_card(v: str) -> bool:
+    digits = keep_digits(v)
+    return bool(CARD.match(v)) and 13 <= len(digits) <= 19 and passes_luhn(digits)
+
+
+def passes_luhn(digits: str) -> bool:
+    total = 0
+    for i, c in enumerate(reversed(digits)):
+        d = int(c) * (2 if i % 2 else 1)
+        total += d - 9 if d > 9 else d
+    return total % 10 == 0
+
+
+def is_ip(v: str) -> bool:
+    try:
+        ipaddress.ip_address(v)
+    except ValueError:
+        return False
+    return True
+
+
+def is_name(v: str) -> bool:
+    words = v.split()
+    return 1 <= len(words) <= 4 and all(NAME_WORD.match(w) for w in words)
+
+
+VALUE_CHECKS: list[tuple[str, Callable[[str], bool], str]] = [
+    ("email", is_email, "email addresses"),
+    ("card_number", is_card, "card numbers with a valid Luhn check"),
+    ("account_number", is_iban, "IBANs with a valid mod-97 check"),
+    ("phone", is_phone, "phone numbers"),
+    ("citizen_id", is_citizen_id, "12-digit citizen ids"),
+    ("ip", is_ip, "IP addresses"),
+]
+
+
+def split_name(column: str) -> set[str]:
+    return set(column.lower().split("_"))
+
+
+def share(values: list[str], check: Callable[[str], bool]) -> float:
+    return sum(1 for v in values if check(v)) / len(values)
+
+
+def describe(values: list[str], check: Callable[[str], bool], words: str) -> str:
+    return f"{share(values, check):.0%} of {len(values)} sampled values are {words}"
+
+
+def detect(column: str, raw: list[str], hint: str | None = None) -> Finding | None:
+    values = [v.strip() for v in raw[:SAMPLE] if v and v.strip()]
+    tokens = split_name(column)
+    kind, reason = match_values(values, tokens) if values else ("", "")
+    if not kind:
+        kind, reason = match_name(tokens, hint)
+    return Finding(column, kind, reason, name_normaliser(kind)) if kind else None
+
+
+def match_values(values: list[str], tokens: set[str]) -> tuple[str, str]:
+    for kind, check, words in VALUE_CHECKS:
+        if share(values, check) >= MIN_SHARE:
+            return kind, describe(values, check, words)
+    if tokens & BIRTH_HINTS and share(values, is_birth_code) >= MIN_SHARE:
+        return "birth_code", describe(values, is_birth_code, "birth date codes")
+    if looks_like_names(values, tokens):
+        return "name", describe(values, is_name, "words like a person's name")
+    return "", ""
+
+
+def looks_like_names(values: list[str], tokens: set[str]) -> bool:
+    if not tokens & NAME_HINTS or tokens & NOT_A_PERSON:
+        return False
+    distinct = len(set(values)) / len(values)
+    return distinct >= MIN_NAME_DISTINCT and share(values, is_name) >= MIN_SHARE
+
+
+def match_name(tokens: set[str], hint: str | None) -> tuple[str, str]:
+    if hint:
+        return hint, f"the active pack marks this column as {hint}"
+    if tokens & BIRTH_HINTS and tokens & {"date", "day"}:
+        return "birth_date", "the column name says birth date"
+    if tokens & ACCOUNT_HINTS or {"account", "number"} <= tokens:
+        return "account_number", "the column name says account number"
+    for kind, words in HINTS.items():
+        if tokens & words:
+            return kind, f"the column name says {kind.replace('_', ' ')}"
+    return "", ""
