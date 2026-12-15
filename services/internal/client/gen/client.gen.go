@@ -2961,8 +2961,8 @@ type Recipe struct {
 		Dataset string `json:"dataset"`
 
 		// Snapshot Iceberg snapshot id read
-		Snapshot *int64 `json:"snapshot,omitempty"`
-		Version  int    `json:"version"`
+		Snapshot *string `json:"snapshot,omitempty"`
+		Version  int     `json:"version"`
 	} `json:"data,omitempty"`
 	Features        *[]string       `json:"features,omitempty"`
 	Hyperparameters *map[string]any `json:"hyperparameters,omitempty"`

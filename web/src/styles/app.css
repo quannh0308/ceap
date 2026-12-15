@@ -2374,3 +2374,18 @@ details > summary {
 .measures li > span:last-child {
   white-space: nowrap;
 }
+
+.trust-line {
+  margin: 0;
+  font-weight: 500;
+}
+
+.trust-values li > span:first-child {
+  flex: 0 0 40%;
+}
+
+.trust-values li > span:last-child {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}

@@ -5,7 +5,7 @@ import { describeTrust, listIntervals, listRecipe, nameBaseline, type ModelTrust
 
 const RECIPE: Recipe = {
   path: 'sagemaker',
-  data: [{ dataset: 'olist', version: 3, snapshot: 42 }],
+  data: [{ dataset: 'olist', version: 3, snapshot: '5133812957082448255' }],
   features: ['n_events', 'avg_delay_days'],
   label: { definition: 'the final success outcome of a treated action', bias: 'trains only on people CEAP acted on' },
   split: { rule: 'time-based split', cutoff: '2018-09-03T00:00:00Z', train: { rows: 1200, from: '2017-01-01T00:00:00Z', to: '2018-08-01T00:00:00Z' }, test: { rows: 300 } },
@@ -51,7 +51,7 @@ test('intervals name the baseline each path compares with', () => {
 
 test('the recipe lists data, label, split, settings and code', () => {
   const rows = Object.fromEntries(listRecipe(RECIPE, TRUST));
-  expect(rows['Data read']).toBe('olist v3 (snapshot 42)');
+  expect(rows['Data read']).toBe('olist v3 (snapshot 5133812957082448255)');
   expect(rows['Known selection bias']).toMatch(/acted on/);
   expect(rows['Train split']).toBe('1,200 examples, 2017-01-01 to 2018-08-01');
   expect(rows['Test set']).toBe('300 examples');

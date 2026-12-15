@@ -37,14 +37,14 @@ def list_code_versions(git_sha: str, xgboost: str = "") -> dict[str, str]:
     }
 
 
-def read_snapshot(spark: SparkSession, table: str) -> int | None:
+def read_snapshot(spark: SparkSession, table: str) -> str | None:
     try:
         rows = spark.sql(
             f"SELECT snapshot_id FROM {table}.snapshots ORDER BY committed_at DESC LIMIT 1"
         ).collect()
     except Exception:
         return None
-    return int(rows[0][0]) if rows else None
+    return str(rows[0][0]) if rows else None
 
 
 def weigh_classes(labels: Sequence[int]) -> float:

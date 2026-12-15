@@ -444,5 +444,5 @@ def test_failed_checks_are_recorded_and_the_rule_decides(
     recipe = json.loads(item["recipe"]["S"])
     assert recipe["code"]["gitSha"] == "abc1234"
     assert {d["dataset"] for d in recipe["data"]} >= {"b_orders", "b_reviews"}
-    assert all(isinstance(d["snapshot"], int) for d in recipe["data"])
+    assert all(d["snapshot"].isdigit() for d in recipe["data"])
     assert json.loads(item["trust"]["S"])["checks"]

@@ -8,7 +8,7 @@ export function TrustLine({ recipe, trust }: { recipe?: Recipe; trust?: ModelTru
 function ValueRows({ rows, label }: { rows: [string, string][]; label: string }) {
   if (rows.length === 0) return null;
   return (
-    <ul className="value-list measures" aria-label={label}>
+    <ul className="value-list trust-values" aria-label={label}>
       {rows.map(([k, v]) => <li key={k}><span>{k}</span><span>{v}</span></li>)}
     </ul>
   );

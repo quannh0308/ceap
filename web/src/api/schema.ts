@@ -2884,11 +2884,8 @@ export interface components {
             data?: {
                 dataset: string;
                 version: number;
-                /**
-                 * Format: int64
-                 * @description Iceberg snapshot id read
-                 */
-                snapshot?: number;
+                /** @description Iceberg snapshot id read */
+                snapshot?: string;
             }[];
             features?: string[];
             label?: {

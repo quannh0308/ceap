@@ -168,7 +168,7 @@ def test_recipe_parts(spark: SparkSession) -> None:
     spark.createDataFrame([(1,)], "a int").writeTo("local.ceap.snap_probe").using(
         "iceberg"
     ).create()
-    assert isinstance(read_snapshot(spark, "local.ceap.snap_probe"), int)
+    assert (read_snapshot(spark, "local.ceap.snap_probe") or "").isdigit()
     assert read_snapshot(spark, "local.ceap.no_such_table") is None
 
 
