@@ -66,7 +66,7 @@ func CandidateGoal(f home.Family, p brain.Plan, c Candidate) Goal {
 	case err != nil:
 		o.State, o.Reason = OutcomeFailed, err.Error()
 	case l.Key == "":
-		o.State, o.Reason = OutcomeCannotLearn, "the brain learns order outcomes, and this table has no order key"
+		o.State, o.Reason = OutcomeCannotLearn, NoOrderKey
 	default:
 		o.Spec = &l
 	}
@@ -88,7 +88,7 @@ func DataGoals(f home.Family, p brain.Plan, facts []business.Fact, actions []hom
 		}
 	}
 	if !slices.ContainsFunc(out, func(g Goal) bool { return g.Act == ActWinBack }) {
-		if g, ok := segmentGoal(facts); ok {
+		if g, ok := segmentGoal(f, facts); ok {
 			out = append(out, g)
 		}
 	}
@@ -135,12 +135,13 @@ func personAssumption(s home.Shop) string {
 	return "Each buyer id names one person."
 }
 
-func segmentGoal(facts []business.Fact) (Goal, bool) {
+func segmentGoal(f home.Family, facts []business.Fact) (Goal, bool) {
 	seg := pickFacts(facts, "segment", "")
 	if len(seg) == 0 {
 		return Goal{}, false
 	}
-	o := Outcome{Name: brain.Repurchase, Label: "The buyer orders again within 180 days", State: OutcomeCannotLearn, Reason: "needs an orders table with an order time"}
+	o := Outcome{Name: brain.Repurchase, Label: fmt.Sprintf("The buyer orders again within %d days", RepeatDays), State: OutcomeCannotLearn,
+		Reason: RepeatReason(f, "an orders table with an order time")}
 	return Goal{ID: "more-repeat-buyers", Title: "More repeat buyers", Source: SourceData, Act: ActWinBack, Outcome: o, Facts: seg,
 		Assumptions: []string{"Customers who bought recently and often are worth keeping.", "Each customer id names one person."}}, true
 }
@@ -158,8 +159,8 @@ func flagGoals(f home.Family, facts []business.Fact) []Goal {
 			continue
 		}
 		o := Outcome{Name: id, Label: fmt.Sprintf("The row has %s = 1", col), State: OutcomeCannotLearn,
-			Reason: "the brain learns order outcomes, and this family has no orders table with an order time"}
-		out = append(out, Goal{ID: id, Title: "Catch more " + readable(col) + " rows", Source: SourceData, Act: ActWatch, Outcome: o,
+			Reason: "CEAP's models learn order outcomes, and this family has no orders table with an order time"}
+		out = append(out, Goal{ID: id, Title: flagTitle(col), Source: SourceData, Act: ActWatch, Outcome: o,
 			Facts: []string{factText(x)}, Columns: []string{col}, Assumptions: []string{fmt.Sprintf("%s = 1 marks a row worth catching.", col)}})
 	}
 	return out
@@ -187,11 +188,11 @@ func fillGoal(actions []home.Action) (Goal, bool) {
 	var facts []string
 	for n := range actions {
 		a := &actions[n]
-		if a.Kind == home.KindDataRequest && a.ID != home.ActionContact {
-			facts = append(facts, a.Title+".")
+		if a.Kind == home.KindDataRequest && a.ID != home.ActionContact && a.Why != "" {
+			facts = append(facts, a.Why)
 		}
 	}
-	if len(facts) == 0 {
+	if !slices.ContainsFunc(actions, func(a home.Action) bool { return a.Kind == home.KindDataRequest && a.ID != home.ActionContact }) {
 		return Goal{}, false
 	}
 	o := Outcome{Name: "complete-data", Label: "The empty columns get filled", State: OutcomeCannotLearn, Reason: "measured on the quality page, not learned"}
@@ -201,23 +202,42 @@ func fillGoal(actions []home.Action) (Goal, bool) {
 
 func pickFacts(facts []business.Fact, kind, column string) []string {
 	var out []string
+	seen := map[string]bool{}
 	for i := range facts {
 		x := &facts[i]
-		if x.Kind == kind && (column == "" || slices.Contains(x.Columns, column)) && len(out) < 2 {
-			out = append(out, factText(x))
+		if x.Kind != kind || column != "" && !slices.Contains(x.Columns, column) || len(out) == 2 || seen[nearKey(x)] {
+			continue
 		}
+		seen[nearKey(x)] = true
+		out = append(out, factText(x))
 	}
 	return out
 }
 
+func nearKey(x *business.Fact) string {
+	if len(x.Columns) < 2 {
+		return x.Kind + "|" + x.Question
+	}
+	return x.Kind + "|" + x.Columns[0] + "|" + x.Columns[len(x.Columns)-1]
+}
+
 func factText(x *business.Fact) string {
-	if x.Worded != "" {
-		return x.Worded
+	if x.Finding != "" {
+		return x.Finding
 	}
 	return x.Question
 }
 
-func readable(col string) string { return strings.ReplaceAll(col, "_", " ") }
+func flagTitle(col string) string {
+	if strings.HasPrefix(col, "is_") || strings.HasPrefix(col, "has_") {
+		return "Catch more " + readable(col)
+	}
+	return "Catch more " + readable(col) + " rows"
+}
+
+func readable(col string) string {
+	return strings.ReplaceAll(strings.TrimPrefix(strings.TrimPrefix(col, "is_"), "has_"), "_", " ")
+}
 
 // RankGoals orders goals by the expected value of their actions, then by the records they reach.
 func RankGoals(goals []Goal, actions []home.Action) {
@@ -270,6 +290,13 @@ func serves(act string, a *home.Action) bool {
 	return false
 }
 
+var outcomeOfAction = map[string]string{home.ActionWatchLate: brain.LowScore, "campaign-reviews": brain.ReviewText}
+
+// MeasuresGoal says whether an action's expected value counts the goal's own outcome.
+func MeasuresGoal(g Goal, a home.Action) bool {
+	return outcomeOfAction[a.ID] == g.Outcome.Name
+}
+
 // MergeGoals puts the brief's feasible goals first, then at most two of CEAP's own, then the brief goals CEAP cannot measure.
 func MergeGoals(fromBrief, fromData []Goal) []Goal {
 	if len(fromBrief) == 0 {
@@ -279,6 +306,8 @@ func MergeGoals(fromBrief, fromData []Goal) []Goal {
 	data := slices.Clone(fromData)
 	for n := range fromBrief {
 		g := fromBrief[n]
+		g.Title = sentenceCase(plainGoal(g.Title))
+		g.Outcome = CheckBaseRate(g.Outcome)
 		if i := slices.IndexFunc(data, func(d Goal) bool { return sameGoal(g, d) }); i >= 0 {
 			g = joinGoals(g, data[i])
 			data = slices.Delete(data, i, i+1)
@@ -293,7 +322,8 @@ func MergeGoals(fromBrief, fromData []Goal) []Goal {
 }
 
 func sameGoal(b, d Goal) bool {
-	return b.Outcome.Name == d.Outcome.Name || b.Act != "" && b.Act == d.Act
+	flag := strings.HasPrefix(d.ID, "catch-") && len(d.Columns) == 1 && slices.Contains(b.Columns, d.Columns[0])
+	return flag || b.Outcome.Name == d.Outcome.Name || b.Act != "" && b.Act == d.Act
 }
 
 func joinGoals(b, d Goal) Goal {
@@ -304,7 +334,11 @@ func joinGoals(b, d Goal) Goal {
 	if b.Act == "" {
 		b.Act = d.Act
 	}
-	if b.Outcome.State == OutcomeFailed && d.Outcome.State == OutcomeBuiltIn {
+	cannot := b.Outcome.State == OutcomeFailed || b.Outcome.State == OutcomeCannotLearn
+	if cannot && d.Outcome.State == OutcomeBuiltIn {
+		if b.Outcome.Examples > 0 {
+			b.Assumptions = append([]string{fmt.Sprintf("Your label cannot be learned (%s), so CEAP measures this goal by its own outcome: %s.", b.Outcome.Reason, d.Outcome.Label)}, b.Assumptions...)
+		}
 		b.Outcome = d.Outcome
 	}
 	return b

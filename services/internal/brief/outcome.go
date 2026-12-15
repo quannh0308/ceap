@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/business"
@@ -23,6 +24,9 @@ const (
 	OutcomeFailed      = "failed"
 	DefaultHorizon     = 30
 	MinPositives       = 10
+	MaxBaseRate        = 0.95
+	MinBaseRate        = 0.01
+	RepeatDays         = 180
 )
 
 var (
@@ -40,6 +44,7 @@ type Outcome struct {
 	SQL       string `json:"sql,omitempty"`
 	Examples  int64  `json:"examples,omitempty"`
 	Positives int64  `json:"positives,omitempty"`
+	Basis     string `json:"basis,omitempty"`
 	Spec      *Label `json:"spec,omitempty"`
 }
 
@@ -151,12 +156,12 @@ func labelSQL(f home.Family, p brain.Plan, l Label) string {
 // BuildOutcome decides how a goal is measured: a built-in outcome, a label the brain can learn, or the reason it cannot.
 func BuildOutcome(ctx context.Context, q readout.QueryRunner, f home.Family, p brain.Plan, c Claim) Outcome {
 	if c.Outcome != "" {
-		return builtIn(p, c.Outcome)
+		return builtIn(f, p, c.Outcome)
 	}
 	name := "goal-" + Slug(c.Text)
 	l, sql, err := BuildLabel(f, p, c)
 	if fit := fittingOutcome(strings.ToLower(c.Text + " " + c.Sentence)); err != nil && fit != "" {
-		return builtIn(p, fit)
+		return builtIn(f, p, fit)
 	}
 	if err != nil {
 		return Outcome{Name: name, Label: c.Text, State: OutcomeFailed, Reason: err.Error(), SQL: sql}
@@ -171,20 +176,41 @@ func BuildOutcome(ctx context.Context, q readout.QueryRunner, f home.Family, p b
 	o.Examples, o.Positives = int64(nums[0]), int64(nums[1])
 	switch {
 	case l.Key == "":
-		o.State, o.Reason = OutcomeCannotLearn, "the brain learns order outcomes, and this table has no order key"
+		o.State, o.Reason = OutcomeCannotLearn, NoOrderKey
 	case o.Positives < MinPositives || o.Examples-o.Positives < MinPositives:
-		o.State, o.Reason = OutcomeFailed, fmt.Sprintf("%d positives in %d examples; the brain needs %d of each", o.Positives, o.Examples, MinPositives)
+		o.State, o.Reason = OutcomeFailed, fmt.Sprintf("%s positives in %s examples; CEAP's models need %d of each", count(float64(o.Positives)), count(float64(o.Examples)), MinPositives)
 	}
+	return CheckBaseRate(o)
+}
+
+// NoOrderKey is why a label on a table without the order key cannot be learned.
+const NoOrderKey = "CEAP's models learn order outcomes, and this table has no order key"
+
+// CheckBaseRate marks a learnable label whose base rate is above 95% or below 1% as one CEAP cannot learn from.
+func CheckBaseRate(o Outcome) Outcome {
+	if o.Examples == 0 || o.State != OutcomeLearnable && o.State != OutcomeLearned {
+		return o
+	}
+	rate := float64(o.Positives) / float64(o.Examples)
+	if rate <= MaxBaseRate && rate >= MinBaseRate {
+		return o
+	}
+	few := "negatives"
+	if rate < MinBaseRate {
+		few = "positives"
+	}
+	o.State = OutcomeCannotLearn
+	o.Reason = fmt.Sprintf("too few %s to learn from: %s positives in %s examples, base rate %s", few, count(float64(o.Positives)), count(float64(o.Examples)), share(float64(o.Positives), float64(o.Examples)))
 	return o
 }
 
-func builtIn(p brain.Plan, name string) Outcome {
+func builtIn(f home.Family, p brain.Plan, name string) Outcome {
 	for _, o := range p.Outcomes {
 		if o.Name != name {
 			continue
 		}
 		if o.Missing != "" {
-			return Outcome{Name: name, Label: o.Label, State: OutcomeCannotLearn, Reason: "needs " + o.Missing}
+			return Outcome{Name: name, Label: o.Label, State: OutcomeCannotLearn, Reason: missingReason(f, name, o.Missing)}
 		}
 		return Outcome{Name: name, Label: o.Label, State: OutcomeBuiltIn}
 	}
@@ -210,4 +236,62 @@ func Slug(text string) string {
 		}
 	}
 	return strings.Trim(b.String(), "-")
+}
+
+func missingReason(f home.Family, name, missing string) string {
+	if name != brain.Repurchase {
+		return "needs " + missing
+	}
+	return RepeatReason(f, missing)
+}
+
+// RepeatReason says why a repeat order cannot be learned: the data spans less time than the repeat window, or the missing part.
+func RepeatReason(f home.Family, missing string) string {
+	from, to, ok := timeSpan(f)
+	if ok && to.Sub(from) < RepeatDays*24*time.Hour {
+		days := int(to.Sub(from).Hours()/24) + 1
+		return fmt.Sprintf("the data covers %s (%s to %s), and a repeat order needs %d days", spanWords(days), from.Format(time.DateOnly), to.Format(time.DateOnly), RepeatDays)
+	}
+	return "needs " + missing
+}
+
+func spanWords(days int) string {
+	if days < 45 {
+		return fmt.Sprintf("%d days", days)
+	}
+	return fmt.Sprintf("about %d months", (days+15)/30)
+}
+
+func timeSpan(f home.Family) (from, to time.Time, ok bool) {
+	for _, m := range f.Members {
+		for n := range m.Columns {
+			c := &m.Columns[n]
+			if !business.IsTime(*c) || c.Min == nil || c.Max == nil {
+				continue
+			}
+			lo, okLo := parseTime(*c.Min)
+			hi, okHi := parseTime(*c.Max)
+			if okLo && okHi && hi.After(lo) && (!ok || hi.Sub(lo) > to.Sub(from)) {
+				from, to, ok = lo, hi, true
+			}
+		}
+	}
+	return from, to, ok
+}
+
+var timeLayouts = []string{time.RFC3339, time.DateTime, "2006-01-02 15:04", time.DateOnly, "1/2/2006 15:04", "1/2/2006"}
+
+func parseTime(v string) (time.Time, bool) {
+	v = strings.TrimSpace(v)
+	for _, l := range timeLayouts {
+		if t, err := time.Parse(l, v); err == nil {
+			return t, true
+		}
+	}
+	if len(v) >= 10 {
+		if t, err := time.Parse(time.DateOnly, v[:10]); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
 }

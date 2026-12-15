@@ -3,6 +3,8 @@ package brief
 import (
 	"context"
 	"fmt"
+	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,6 +38,7 @@ func Process(ctx context.Context, r ClaimReader, q readout.QueryRunner, f home.F
 	wg.Wait()
 	for i := range claims {
 		if claims[i].Kind == KindGoal {
+			outcomes[i].Basis = fmt.Sprintf("counted by the label check of brief version %d on %s", v.Version, now.UTC().Format(time.DateOnly))
 			out.Goals = append(out.Goals, GoalOf(claims[i], outcomes[i], f))
 		}
 	}
@@ -66,19 +69,44 @@ func goalCheck(o Outcome) Check {
 	if o.Examples > 0 {
 		out.Numbers = []Measured{{Name: "examples", Value: float64(o.Examples)}, {Name: "positives", Value: float64(o.Positives)}}
 	}
+	counted := ""
+	if o.Examples > 0 {
+		counted = fmt.Sprintf("%s positives in %s examples, base rate %s", count(float64(o.Positives)), count(float64(o.Examples)), share(float64(o.Positives), float64(o.Examples)))
+	}
 	switch o.State {
 	case OutcomeBuiltIn:
 		out.Result, out.Detail = Confirmed, "CEAP already learns this outcome: "+o.Label
 	case OutcomeLearnable:
 		out.Result = Confirmed
-		out.Detail = fmt.Sprintf("the label marks %s of %s orders (%s); the brain can learn it", count(float64(o.Positives)), count(float64(o.Examples)), share(float64(o.Positives), float64(o.Examples)))
+		out.Detail = fmt.Sprintf("the label counts %s: %s; CEAP's models can learn it", LabelWords(o), counted)
 	default:
 		out.Result, out.Detail = CannotTest, o.Reason
-		if o.Examples > 0 {
-			out.Detail = fmt.Sprintf("%s; the label marks %s of %s rows", o.Reason, count(float64(o.Positives)), count(float64(o.Examples)))
+		switch {
+		case o.Spec != nil && strings.Contains(o.Reason, "positives in"):
+			out.Detail = fmt.Sprintf("the label counts %s; %s", LabelWords(o), o.Reason)
+		case counted != "":
+			out.Detail = fmt.Sprintf("%s; %s", o.Reason, counted)
 		}
 	}
 	return out
+}
+
+var notNull = regexp.MustCompile(`(?i)^"?([A-Za-z0-9_]+)"?\s+IS\s+NOT\s+NULL$`)
+
+// LabelWords says in plain words which records a goal's own label counts.
+func LabelWords(o Outcome) string {
+	if o.Spec == nil {
+		return "the records that meet the goal"
+	}
+	noun := "rows"
+	if o.Spec.Key != "" {
+		noun = "orders"
+	}
+	cond := strings.TrimSpace(o.Spec.Condition)
+	if m := notNull.FindStringSubmatch(cond); len(m) == 2 && (m[1] == o.Spec.Key || o.Spec.Key == "") {
+		return fmt.Sprintf("%s with any row in %s", noun, o.Spec.Table)
+	}
+	return fmt.Sprintf("%s with a row in %s where %s", noun, o.Spec.Table, cond)
 }
 
 // GoalOutcomes lists the goals' own outcomes the brain can learn, for its plan.

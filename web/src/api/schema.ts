@@ -2953,7 +2953,7 @@ export interface components {
             state: string;
             claims: components["schemas"]["Claim"][];
         };
-        /** @description The outcome a goal is measured by, and whether the brain can learn it */
+        /** @description The outcome a goal is measured by, and whether CEAP's models can learn it */
         GoalOutcome: {
             name: string;
             label: string;
@@ -2964,6 +2964,8 @@ export interface components {
             examples?: number;
             /** Format: int64 */
             positives?: number;
+            /** @description Where the examples and positives were counted */
+            basis?: string;
         };
         ProposalFact: {
             text: string;
@@ -2978,6 +2980,8 @@ export interface components {
             unit: string;
             cadence?: string;
             state: string;
+            /** @description How the action runs today */
+            note?: string;
         };
         ProposalExpected: {
             decider: string;
@@ -2991,7 +2995,14 @@ export interface components {
             setting: string;
             value?: string;
             enforced: boolean;
+            /** @description False when the limit cannot affect any action of this proposal */
+            applies?: boolean;
             reason?: string;
+        };
+        /** @description What accepting the proposal starts, or why it starts nothing */
+        ProposalAccept: {
+            enabled: boolean;
+            text: string;
         };
         GoalDecision: {
             decision: string;
@@ -3001,6 +3012,8 @@ export interface components {
             note?: string;
             cadence?: string;
             started?: string[];
+            /** @description Titles of the started actions, in the order of started */
+            startedTitles?: string[];
         };
         /** @description One goal with its evidence, the actions CEAP would run, the expected result and who decides it, risks and open questions */
         GoalProposal: {
@@ -3020,6 +3033,9 @@ export interface components {
             /** @description Ids of the claims this goal relies on */
             claims?: string[];
             decisions: components["schemas"]["GoalDecision"][];
+            accept: components["schemas"]["ProposalAccept"];
+            /** @description Titles of the other proposals that start the same action */
+            sharedWith?: string[];
         };
         DataProposals: {
             id: string;

@@ -3,6 +3,7 @@ package brief
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -255,6 +256,14 @@ func TestBuildOutcomeCountsTheLabelAndSaysWhetherTheBrainCanLearnIt(t *testing.T
 	q := &fakeQueries{rows: map[string][]string{"LEFT JOIN": {"99441", "98673"}}}
 	c := Claim{Kind: KindGoal, Text: "Any review", Table: "olist_order_reviews", Condition: `"review_score" IS NOT NULL`}
 	o := BuildOutcome(context.Background(), q, f, p, c)
+	if o.State != OutcomeCannotLearn || o.Reason != "too few negatives to learn from: 98,673 positives in 99,441 examples, base rate 99.2%" {
+		t.Fatalf("base rate above 95%% = %+v", o)
+	}
+	if d := goalCheck(o).Detail; goalCheck(o).Result != CannotTest || !strings.HasPrefix(d, "the label counts orders with a row in olist_order_reviews where") {
+		t.Fatalf("check = %+v", goalCheck(o))
+	}
+	q.rows = map[string][]string{"LEFT JOIN": {"99441", "76120"}}
+	o = BuildOutcome(context.Background(), q, f, p, c)
 	if o.State != OutcomeLearnable || o.Name != "goal-any-review" || o.Examples != 99441 || o.Spec == nil || o.Spec.HorizonDays != DefaultHorizon {
 		t.Fatalf("outcome = %+v", o)
 	}
@@ -286,7 +295,7 @@ func olistActions() []home.Action {
 		{ID: "watch-late-orders", Kind: "check", Title: "Watch open orders at risk", Count: 1200, ExpectedValue: ptr(31.1), Decider: "model", OutcomeUnit: "bad reviews"},
 		{ID: "segment-at_risk", Kind: home.KindProgram, Title: "Weekly win-back list", Count: 9000},
 		{ID: "request-olist_products", Kind: home.KindDataRequest, Title: "Ask the source owner to fill 4 product columns", Count: 610},
-		{ID: "campaign-reviews", Kind: home.KindCampaign, Title: "Daily review campaign", Cadence: "daily", Count: 600, ExpectedValue: ptr(51.4), Decider: "model", OutcomeUnit: "written reviews", State: home.StateBlocked},
+		{ID: "campaign-reviews", Kind: home.KindCampaign, Title: "Daily review campaign", Cadence: "daily", Count: 600, Unit: "people", ExpectedValue: ptr(51.4), Decider: "model", OutcomeUnit: "written reviews", State: home.StateBlocked},
 	}
 }
 
@@ -391,7 +400,7 @@ func TestAssembleBuildsOneProposalPerGoal(t *testing.T) {
 	if !strings.Contains(strings.Join(p.Risks, " "), "No contact column") || len(p.Questions) != 2 {
 		t.Fatalf("risks %v questions %v", p.Risks, p.Questions)
 	}
-	if !strings.Contains(p.Summary, "run weekly. About 51 written reviews expected among the treated records") {
+	if !strings.Contains(p.Summary, "CEAP would start the review campaign, weekly. About 51 written reviews expected among the treated records") {
 		t.Fatalf("summary = %q", p.Summary)
 	}
 	if got[1].State != ProposalRejected {
@@ -401,15 +410,7 @@ func TestAssembleBuildsOneProposalPerGoal(t *testing.T) {
 	if repeat.Goal.ID != "more-repeat-buyers" || repeat.Expected.Decider != "rule" {
 		t.Fatalf("repeat = %+v", repeat)
 	}
-	risks := strings.Join(repeat.Risks, " ")
-	for _, want := range []string{"Small sample: 300", "The simple rule decides", "CEAP keeps the data's reading"} {
-		if !strings.Contains(risks, want) {
-			t.Fatalf("risks %q lack %q", risks, want)
-		}
-	}
-	if repeat.Saw[len(repeat.Saw)-1].Source != SourceBoth {
-		t.Fatalf("saw = %+v", repeat.Saw)
-	}
+	checkRepeatRisks(t, repeat, claims[0].ID)
 }
 
 func TestNoValueTextSaysWhy(t *testing.T) {
@@ -419,11 +420,11 @@ func TestNoValueTextSaysWhy(t *testing.T) {
 		"none":     {Outcome: Outcome{State: OutcomeBuiltIn}},
 	}
 	for name, g := range cases {
-		if noValueText(g, "") == "" {
+		if noValueText(g, "", false) == "" {
 			t.Fatal(name)
 		}
 	}
-	if !strings.Contains(noValueText(Goal{Outcome: Outcome{State: OutcomeBuiltIn}}, DeciderRule), "simple rule") {
+	if !strings.Contains(noValueText(Goal{Outcome: Outcome{State: OutcomeBuiltIn}}, DeciderRule, false), "simple rule") {
 		t.Fatal("rule text")
 	}
 	o := learnedOutcome(Outcome{Name: "goal-x", State: OutcomeLearnable}, brain.State{Models: []brain.Model{{Name: "goal-x", State: "failed_checks", Reason: "negatives"}}})
@@ -641,5 +642,21 @@ func TestAGoalWhoseLabelFailsFallsBackToTheBuiltInItsWordsFit(t *testing.T) {
 func TestPlainGoalKeepsTheHeadOfTheSentence(t *testing.T) {
 	if got := plainGoal("We want more good reviews: an order counts when it gets one."); got != "more good reviews" {
 		t.Fatal(got)
+	}
+}
+
+func checkRepeatRisks(t *testing.T, repeat Proposal, id string) {
+	t.Helper()
+	risks := strings.Join(repeat.Risks, " ")
+	for _, want := range []string{"Small sample: 300", "The simple rule decides"} {
+		if !strings.Contains(risks, want) {
+			t.Fatalf("risks %q lack %q", risks, want)
+		}
+	}
+	if strings.Contains(risks, "customer_id") || !slices.Contains(repeat.Goal.Claims, id) {
+		t.Fatalf("a contradicted claim is a tag, not a risk: %v claims %v", repeat.Risks, repeat.Goal.Claims)
+	}
+	if slices.ContainsFunc(repeat.Saw, func(x Seen) bool { return strings.Contains(x.Text, "customer_id") }) {
+		t.Fatalf("saw = %+v", repeat.Saw)
 	}
 }

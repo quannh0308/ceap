@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,8 +41,15 @@ type Seen struct {
 
 // Step is one action a proposal would run.
 type Step struct {
-	ID, Title, Kind, Unit, Cadence, State string
-	Count                                 int64
+	ID, Title, Kind, Unit, Cadence, State, Note string
+	Count                                       int64
+	Holdout                                     float64
+}
+
+// Accept says what accepting a proposal starts, or why it starts nothing.
+type Accept struct {
+	Enabled bool
+	Text    string
 }
 
 // Expected is the result a proposal expects and who decides the ranking.
@@ -55,7 +63,7 @@ type Expected struct {
 // Limit is one limit of the brief and whether CEAP can enforce it.
 type Limit struct {
 	Text, Setting, Value, Reason string
-	Enforced                     bool
+	Enforced, Applies            bool
 }
 
 // Decision is one person's accept, edit or reject of a proposal.
@@ -67,6 +75,7 @@ type Decision struct {
 	Cadence  string    `json:"cadence,omitempty"`
 	Actions  []string  `json:"actions,omitempty"`
 	Started  []string  `json:"started,omitempty"`
+	Titles   []string  `json:"titles,omitempty"`
 }
 
 // Record is the stored state of one proposal: its decisions and the last edit.
@@ -87,6 +96,8 @@ type Proposal struct {
 	Questions []string
 	Limits    []Limit
 	Decisions []Decision
+	Accept    Accept
+	Shared    []string
 }
 
 // Inputs are the stored facts a proposal is assembled from; nothing in them comes from the language model.
@@ -107,33 +118,121 @@ func Assemble(in Inputs, goals []Goal) []Proposal {
 		g := &goals[n]
 		out = append(out, assembleOne(in, *g, limits))
 	}
+	for i := range out {
+		out[i].Shared = sharedWith(out, i)
+	}
 	return out
+}
+
+func sharedWith(all []Proposal, i int) []string {
+	var out []string
+	for j := range all {
+		if j != i && slices.ContainsFunc(all[i].Steps, func(s Step) bool {
+			return Startable(s.Kind) && slices.ContainsFunc(all[j].Steps, func(o Step) bool { return o.ID == s.ID })
+		}) {
+			out = append(out, all[j].Goal.Title)
+		}
+	}
+	return out
+}
+
+// Startable says whether Accept can start an action of this kind.
+func Startable(kind string) bool {
+	return kind == home.KindCampaign || kind == home.KindDataRequest || kind == home.KindStatus
 }
 
 func assembleOne(in Inputs, g Goal, limits []Limit) Proposal {
 	rec := in.Records[g.ID]
-	p := Proposal{Goal: g, State: cmpOr(rec.State, ProposalOpen), Limits: limits, Decisions: rec.Decisions}
+	p := Proposal{Goal: g, State: cmpOr(rec.State, ProposalOpen), Decisions: rec.Decisions}
 	p.Goal.Outcome = learnedOutcome(g.Outcome, in.Brain)
+	served := ActionsFor(g, in.Actions)
 	for _, f := range g.Facts {
-		p.Saw = append(p.Saw, Seen{Text: f, Source: SourceData})
+		if !slices.ContainsFunc(served, func(a home.Action) bool {
+			return strings.EqualFold(strings.TrimRight(a.Title, "."), strings.TrimRight(f, "."))
+		}) {
+			p.Saw = append(p.Saw, Seen{Text: f, Source: SourceData})
+		}
 	}
 	relied := reliedClaims(g, in.Claims)
 	for n := range relied {
 		c := &relied[n]
-		p.Saw = append(p.Saw, Seen{Text: fmt.Sprintf("The brief says %q; the data: %s.", c.Sentence, c.Check.Detail), Source: SourceBoth})
 		p.Goal.Claims = appendNew(p.Goal.Claims, c.ID)
+		if c.Check.Result == Confirmed {
+			p.Saw = append(p.Saw, Seen{Text: fmt.Sprintf("Your brief says %q, and the data agrees: %s.", c.Sentence, c.Check.Detail), Source: SourceBoth})
+		}
 	}
 	cadence := limitValue(limits, "cadence")
-	served := ActionsFor(g, in.Actions)
+	contact := hasAction(in.Actions, home.ActionContact)
 	for n := range served {
 		a := &served[n]
-		p.Steps = append(p.Steps, toStep(*a, cadence))
+		p.Steps = append(p.Steps, toStep(*a, cadence, contact))
 	}
-	p.Expected = expect(g, in)
-	p.Risks = listRisks(p, in, relied)
+	p.Limits = applyLimits(limits, p.Steps)
+	p.Expected = expect(p.Goal, in)
+	p.Risks = listRisks(p, in)
 	p.Questions = listQuestions(in.Claims, limits)
 	p.Summary = cmpOr(g.Summary, summarize(p))
+	p.Accept = acceptText(p, Settings(limits))
 	return p
+}
+
+func applyLimits(limits []Limit, steps []Step) []Limit {
+	campaign := slices.ContainsFunc(steps, func(s Step) bool { return s.Kind == home.KindCampaign })
+	out := make([]Limit, len(limits))
+	for i, l := range limits {
+		l.Applies = !l.Enforced || campaign
+		out[i] = l
+	}
+	return out
+}
+
+// TestRun is what a campaign does while the family has no contact column.
+const TestRun = "as a test: no one is contacted until a contact column exists"
+
+func acceptText(p Proposal, set CampaignSettings) Accept {
+	var parts []string
+	var skipped []string
+	for n := range p.Steps {
+		s := &p.Steps[n]
+		if !Startable(s.Kind) {
+			skipped = append(skipped, s.Title)
+			continue
+		}
+		parts = append(parts, stepWords(s, set))
+	}
+	switch {
+	case len(parts) > 0:
+		return Accept{Enabled: true, Text: "Accept starts: " + strings.Join(parts, "; ") + "."}
+	case len(skipped) > 0:
+		return Accept{Enabled: true, Text: fmt.Sprintf("Accept records your decision and starts nothing: %s is not something CEAP can start from here.", strings.Join(skipped, ", "))}
+	}
+	o := p.Goal.Outcome
+	if o.Reason != "" && (o.State == OutcomeCannotLearn || o.State == OutcomeFailed) {
+		return Accept{Text: "Nothing to start yet: " + o.Reason + "."}
+	}
+	return Accept{Text: "Nothing to start yet: no suggested action serves this goal."}
+}
+
+func stepWords(s *Step, set CampaignSettings) string {
+	words := []string{s.Title}
+	if s.Cadence != "" {
+		words = append(words, s.Cadence)
+	}
+	if s.Count > 0 {
+		words = append(words, strings.TrimSpace(count(float64(s.Count))+" "+s.Unit))
+	}
+	if s.Kind == home.KindCampaign {
+		if held := max(s.Holdout, set.Holdout); held > 0 {
+			words = append(words, fmt.Sprintf("%.0f%% held out as a control group", held*100))
+		}
+		if s.Note != "" {
+			words = append(words, s.Note)
+		}
+	}
+	if s.State == home.StateRunning {
+		words = append(words, "already running")
+	}
+	return strings.Join(words, ", ")
 }
 
 func cmpOr(a, b string) string {
@@ -157,6 +256,7 @@ func learnedOutcome(o Outcome, st brain.State) Outcome {
 			continue
 		}
 		o.Examples, o.Positives = m.Examples, m.Positives
+		o.Basis = modelBasis(m)
 		if o.State == OutcomeLearnable && m.State != "no_labels" {
 			o.State = OutcomeLearned
 		}
@@ -164,7 +264,18 @@ func learnedOutcome(o Outcome, st brain.State) Outcome {
 			o.State, o.Reason = OutcomeFailed, m.Reason
 		}
 	}
+	if o.Spec != nil {
+		return CheckBaseRate(o)
+	}
 	return o
+}
+
+func modelBasis(m *brain.Model) string {
+	day, _, _ := strings.Cut(m.TrainedAt, "T")
+	if day == "" {
+		return fmt.Sprintf("counted by CEAP's model version %d", m.Version)
+	}
+	return fmt.Sprintf("counted by CEAP's model version %d, trained on %s", m.Version, day)
 }
 
 func reliedClaims(g Goal, claims []Claim) []Claim {
@@ -191,10 +302,21 @@ func conditionTouches(c Claim, cols []string) bool {
 	return false
 }
 
-func toStep(a home.Action, cadence string) Step {
-	s := Step{ID: a.ID, Title: a.Title, Kind: a.Kind, Unit: a.Unit, Cadence: a.Cadence, State: a.State, Count: a.Count}
-	if a.Kind == home.KindCampaign && cadence != "" {
+var cadenceWord = regexp.MustCompile(`(?i)^(daily|weekly)\s+`)
+
+func toStep(a home.Action, cadence string, noContact bool) Step {
+	s := Step{ID: a.ID, Title: a.Title, Kind: a.Kind, Unit: a.Unit, Cadence: a.Cadence, State: a.State, Count: a.Count, Holdout: a.Holdout}
+	if a.Kind != home.KindCampaign {
+		return s
+	}
+	if cadence != "" {
 		s.Cadence = cadence
+	}
+	if t := cadenceWord.ReplaceAllString(s.Title, ""); t != s.Title && t != "" {
+		s.Title = strings.ToUpper(t[:1]) + t[1:]
+	}
+	if noContact {
+		s.Note = TestRun
 	}
 	return s
 }
@@ -204,7 +326,7 @@ func expect(g Goal, in Inputs) Expected {
 	served := ActionsFor(g, in.Actions)
 	for n := range served {
 		a := &served[n]
-		if a.ExpectedValue == nil || best.Value != nil && *best.Value >= *a.ExpectedValue {
+		if a.ExpectedValue == nil || !MeasuresGoal(g, *a) || best.Value != nil && *best.Value >= *a.ExpectedValue {
 			continue
 		}
 		v := math.Round(*a.ExpectedValue)
@@ -214,7 +336,7 @@ func expect(g Goal, in Inputs) Expected {
 		if d := deciderOf(g.Outcome.Name, in.Brain); d != "" {
 			best.Decider = d
 		}
-		best.Text = noValueText(g, best.Decider)
+		best.Text = noValueText(g, best.Decider, len(served) > 0)
 		return best
 	}
 	who := "a learned model ranks the records"
@@ -234,19 +356,23 @@ func deciderOf(name string, st brain.State) string {
 	return ""
 }
 
-func noValueText(g Goal, decider string) string {
+func noValueText(g Goal, decider string, served bool) string {
+	o := g.Outcome
 	switch {
-	case g.Outcome.State == OutcomeFailed || g.Outcome.State == OutcomeCannotLearn:
-		return "No expected result yet: " + g.Outcome.Reason + "."
-	case g.Outcome.State == OutcomeLearnable:
-		return "No expected result yet: CEAP is learning this outcome."
+	case o.State == OutcomeFailed || o.State == OutcomeCannotLearn:
+		return "No expected result yet: " + o.Reason + "."
+	case o.State == OutcomeLearnable:
+		return "No expected result yet: CEAP's models are learning this outcome."
+	case o.Spec != nil && served && o.Examples > 0:
+		return fmt.Sprintf("No expected result for this goal yet: CEAP's models have not scored the people these actions reach for this outcome. In the data, %s of orders met it (%s positives in %s examples).",
+			share(float64(o.Positives), float64(o.Examples)), count(float64(o.Positives)), count(float64(o.Examples)))
 	case decider == DeciderRule:
 		return "The simple rule ranks the records; no action reports an expected result yet."
 	}
 	return "No action reports an expected result yet."
 }
 
-func listRisks(p Proposal, in Inputs, relied []Claim) []string {
+func listRisks(p Proposal, in Inputs) []string {
 	var out []string
 	o := p.Goal.Outcome
 	if o.Examples > 0 && o.Examples < SmallSample {
@@ -255,14 +381,8 @@ func listRisks(p Proposal, in Inputs, relied []Claim) []string {
 	if p.Expected.Decider == DeciderRule {
 		out = append(out, "The simple rule decides, because the learned model did not meet the bar.")
 	}
-	for n := range relied {
-		c := &relied[n]
-		if c.Check.Result == Contradicted {
-			out = append(out, fmt.Sprintf("The brief says %q, but the data says %s. CEAP keeps the data's reading.", c.Sentence, c.Check.Detail))
-		}
-	}
 	if slices.ContainsFunc(p.Steps, func(s Step) bool { return s.Kind == home.KindCampaign }) && hasAction(in.Actions, home.ActionContact) {
-		out = append(out, "No contact column yet, so campaigns run as tests without sending.")
+		out = append(out, "No contact column yet, so campaigns run "+TestRun+".")
 	}
 	if o.State == OutcomeFailed || o.State == OutcomeCannotLearn {
 		out = append(out, "The outcome cannot be learned yet: "+o.Reason+".")
@@ -303,10 +423,30 @@ func summarize(p Proposal) string {
 }
 
 func startText(s Step) string {
-	if s.Cadence != "" {
-		return fmt.Sprintf("CEAP would start %s, run %s.", strings.ToLower(s.Title), s.Cadence)
+	if !Startable(s.Kind) {
+		return "CEAP suggests: " + lowerFirst(s.Title) + "."
 	}
-	return "CEAP would start " + strings.ToLower(s.Title) + "."
+	if s.Cadence != "" {
+		return fmt.Sprintf("CEAP would start the %s, %s.", lowerFirst(s.Title), s.Cadence)
+	}
+	return "CEAP would start: " + lowerFirst(s.Title) + "."
+}
+
+func lowerFirst(t string) string {
+	if t == "" {
+		return t
+	}
+	return strings.ToLower(t[:1]) + t[1:]
+}
+
+// BreaksLimit says which enforced limit a chosen campaign cadence breaks, if any.
+func BreaksLimit(limits []Limit, cadence string) (Limit, bool) {
+	for _, l := range limits {
+		if l.Enforced && l.Setting == "cadence" && l.Value == "weekly" && cadence == "daily" {
+			return l, true
+		}
+	}
+	return Limit{}, false
 }
 
 // ReadLimits maps each limit claim to a setting CEAP can enforce, or says it cannot yet.

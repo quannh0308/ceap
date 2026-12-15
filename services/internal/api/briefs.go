@@ -206,6 +206,12 @@ func (s *Server) DecideDataProposal(ctx context.Context, req gen.DecideDataPropo
 		return nil, &dataset.FieldError{Field: "decision", Reason: "must be accept, edit or reject"}
 	}
 	p := proposals[i]
+	if l, broken := brief.BreaksLimit(p.Limits, derefText(req.Body.Cadence)); broken {
+		return nil, &dataset.FieldError{Field: "cadence", Reason: fmt.Sprintf("daily breaks your limit %q", l.Text)}
+	}
+	if req.Body.Decision == brief.DecideAccept && !p.Accept.Enabled {
+		return nil, &dataset.FieldError{Field: "decision", Reason: p.Accept.Text}
+	}
 	d := brief.Decision{Decision: req.Body.Decision, At: s.deps.Now().UTC(), Actor: s.deps.Person(ctx), Note: derefText(req.Body.Note), Cadence: derefText(req.Body.Cadence)}
 	if req.Body.Actions != nil {
 		d.Actions = *req.Body.Actions
@@ -214,6 +220,7 @@ func (s *Server) DecideDataProposal(ctx context.Context, req gen.DecideDataPropo
 		if d.Started, err = s.startProposal(ctx, req.Id, p, d); err != nil {
 			return nil, err
 		}
+		d.Titles = stepTitles(p.Steps, d.Started)
 	}
 	rec, err := brief.AddDecision(ctx, s.deps.Home.Blobs, req.Id, req.Goal, d, s.deps.Now())
 	if err != nil {
@@ -221,6 +228,19 @@ func (s *Server) DecideDataProposal(ctx context.Context, req gen.DecideDataPropo
 	}
 	p.State, p.Decisions = rec.State, rec.Decisions
 	return gen.DecideDataProposal200JSONResponse(convertGoalProposal(&p)), nil
+}
+
+func stepTitles(steps []brief.Step, ids []string) []string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		i := slices.IndexFunc(steps, func(s brief.Step) bool { return s.ID == id })
+		if i < 0 {
+			out = append(out, id)
+			continue
+		}
+		out = append(out, steps[i].Title)
+	}
+	return out
 }
 
 func derefText(v *string) string {
@@ -247,7 +267,8 @@ func (s *Server) startProposal(ctx context.Context, id string, p brief.Proposal,
 		return nil, err
 	}
 	var started []string
-	for _, step := range p.Steps {
+	for n := range p.Steps {
+		step := &p.Steps[n]
 		if len(chosen) > 0 && !slices.Contains(chosen, step.ID) {
 			continue
 		}
@@ -273,7 +294,7 @@ func firstText(values ...string) string {
 }
 
 func startable(a home.Action) bool {
-	return a.Kind == home.KindCampaign || a.Kind == home.KindDataRequest || a.Kind == home.KindStatus
+	return brief.Startable(a.Kind)
 }
 
 func (s *Server) startWithSettings(ctx context.Context, x home.Facts, a home.Action, c brief.CampaignSettings) error {
@@ -339,7 +360,8 @@ func convertClaims(claims []brief.Claim) []gen.Claim {
 func convertGoalProposal(p *brief.Proposal) gen.GoalProposal {
 	o := p.Goal.Outcome
 	out := gen.GoalProposal{Goal: p.Goal.ID, Title: p.Goal.Title, Source: p.Goal.Source, State: p.State, Summary: optionalText(p.Summary),
-		Outcome: gen.GoalOutcome{Name: o.Name, Label: o.Label, State: o.State, Reason: optionalText(o.Reason), Sql: optionalText(o.SQL)},
+		Outcome: gen.GoalOutcome{Name: o.Name, Label: o.Label, State: o.State, Reason: optionalText(o.Reason), Sql: optionalText(o.SQL), Basis: optionalText(o.Basis)},
+		Accept:  gen.ProposalAccept{Enabled: p.Accept.Enabled, Text: p.Accept.Text},
 		Saw:     []gen.ProposalFact{}, Actions: []gen.ProposalAction{}, Risks: orNone(p.Risks), Questions: orNone(p.Questions),
 		Limits: []gen.ProposalLimit{}, Assumptions: orNone(p.Goal.Assumptions), Decisions: []gen.GoalDecision{},
 		Expected: gen.ProposalExpected{Decider: p.Expected.Decider, Value: p.Expected.Value, Noun: optionalText(p.Expected.Noun), Text: p.Expected.Text}}
@@ -349,20 +371,26 @@ func convertGoalProposal(p *brief.Proposal) gen.GoalProposal {
 	if len(p.Goal.Claims) > 0 {
 		out.Claims = &p.Goal.Claims
 	}
+	if len(p.Shared) > 0 {
+		out.SharedWith = &p.Shared
+	}
 	for _, f := range p.Saw {
 		out.Saw = append(out.Saw, gen.ProposalFact{Text: f.Text, Source: f.Source})
 	}
-	for _, a := range p.Steps {
-		out.Actions = append(out.Actions, gen.ProposalAction{Id: a.ID, Title: a.Title, Kind: a.Kind, Count: a.Count, Unit: a.Unit, Cadence: optionalText(a.Cadence), State: a.State})
+	for n := range p.Steps {
+		a := &p.Steps[n]
+		out.Actions = append(out.Actions, gen.ProposalAction{Id: a.ID, Title: a.Title, Kind: a.Kind, Count: a.Count, Unit: a.Unit, Cadence: optionalText(a.Cadence), State: a.State, Note: optionalText(a.Note)})
 	}
 	for _, l := range p.Limits {
-		out.Limits = append(out.Limits, gen.ProposalLimit{Text: l.Text, Setting: l.Setting, Value: optionalText(l.Value), Enforced: l.Enforced, Reason: optionalText(l.Reason)})
+		out.Limits = append(out.Limits, gen.ProposalLimit{Text: l.Text, Setting: l.Setting, Value: optionalText(l.Value), Enforced: l.Enforced, Applies: &l.Applies, Reason: optionalText(l.Reason)})
 	}
 	for n := range p.Decisions {
 		d := &p.Decisions[n]
 		g := gen.GoalDecision{Decision: d.Decision, At: d.At, Actor: optionalText(d.Actor), Note: optionalText(d.Note), Cadence: optionalText(d.Cadence)}
 		if len(d.Started) > 0 {
 			g.Started = &d.Started
+			titles := cmpSlice(d.Titles, stepTitles(p.Steps, d.Started))
+			g.StartedTitles = &titles
 		}
 		out.Decisions = append(out.Decisions, g)
 	}
@@ -374,4 +402,11 @@ func orNone(v []string) []string {
 		return []string{}
 	}
 	return v
+}
+
+func cmpSlice(a, b []string) []string {
+	if len(a) > 0 {
+		return a
+	}
+	return b
 }

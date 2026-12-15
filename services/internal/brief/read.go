@@ -298,10 +298,13 @@ func inferTable(f home.Family, condition string) string {
 	return best
 }
 
-var wantPrefix = regexp.MustCompile(`(?i)^(we|i)\s+(want|would like|need)\s+(to\s+)?`)
+var (
+	wantPrefix  = regexp.MustCompile(`(?i)^(we|i)\s+(want|would like|need)\s+(to\s+)?`)
+	goalTrailer = regexp.MustCompile(`(?i)(:|,?\s+meaning\s|,?\s+that is\s|,?\s+i\.e\.\s).*$`)
+)
 
 func plainGoal(text string) string {
-	head, _, _ := strings.Cut(wantPrefix.ReplaceAllString(strings.TrimSpace(text), ""), ":")
+	head := goalTrailer.ReplaceAllString(wantPrefix.ReplaceAllString(strings.TrimSpace(text), ""), "")
 	return strings.TrimRight(strings.TrimSpace(head), ".")
 }
 

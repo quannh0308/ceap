@@ -4754,7 +4754,7 @@ components:
           items: { $ref: "#/components/schemas/Claim" }
     GoalOutcome:
       type: object
-      description: The outcome a goal is measured by, and whether the brain can learn it
+      description: The outcome a goal is measured by, and whether CEAP's models can learn it
       required: [name, label, state]
       properties:
         name: { type: string }
@@ -4764,6 +4764,7 @@ components:
         sql: { type: string }
         examples: { type: integer, format: int64 }
         positives: { type: integer, format: int64 }
+        basis: { type: string, description: Where the examples and positives were counted, and when }
     ProposalFact:
       type: object
       required: [text, source]
@@ -4781,6 +4782,7 @@ components:
         unit: { type: string }
         cadence: { type: string }
         state: { type: string }
+        note: { type: string, description: How the action runs today, for example as a test without contact }
     ProposalExpected:
       type: object
       required: [decider, text]
@@ -4797,7 +4799,15 @@ components:
         setting: { type: string, pattern: "^(cadence|budget|cooldown|holdout|channel|filter|none)$" }
         value: { type: string }
         enforced: { type: boolean }
+        applies: { type: boolean, description: False when the limit cannot affect any action of this proposal }
         reason: { type: string }
+    ProposalAccept:
+      type: object
+      description: What accepting the proposal starts, or why it starts nothing
+      required: [enabled, text]
+      properties:
+        enabled: { type: boolean }
+        text: { type: string }
     GoalDecision:
       type: object
       required: [decision, at]
@@ -4810,10 +4820,14 @@ components:
         started:
           type: array
           items: { type: string }
+        startedTitles:
+          type: array
+          description: Titles of the started actions, in the order of started
+          items: { type: string }
     GoalProposal:
       type: object
       description: One goal with its evidence, the actions CEAP would run, the expected result and who decides it, risks and open questions
-      required: [goal, title, source, state, outcome, saw, actions, expected, risks, questions, limits, assumptions, decisions]
+      required: [goal, title, source, state, outcome, saw, actions, expected, risks, questions, limits, assumptions, decisions, accept]
       properties:
         goal: { type: string }
         title: { type: string }
@@ -4848,6 +4862,11 @@ components:
         decisions:
           type: array
           items: { $ref: "#/components/schemas/GoalDecision" }
+        accept: { $ref: "#/components/schemas/ProposalAccept" }
+        sharedWith:
+          type: array
+          description: Titles of the other proposals that start the same action
+          items: { type: string }
     DataProposals:
       type: object
       required: [id, mode, state, proposals]

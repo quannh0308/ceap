@@ -38,7 +38,7 @@ func (b briefQueries) RunQuery(ctx context.Context, sql string, params []string)
 	case strings.HasPrefix(sql, "SELECT count(*), count(DISTINCT"):
 		return []readout.Row{{"1000", "1000", "960"}}, nil
 	case strings.HasPrefix(sql, "SELECT count(*), count(h.k)"):
-		return []readout.Row{{"1000", "985"}}, nil
+		return []readout.Row{{"1000", "620"}}, nil
 	}
 	return b.next.RunQuery(ctx, sql, params)
 }
@@ -128,6 +128,10 @@ func TestDecisionsOnAProposal(t *testing.T) {
 	goal := body["proposals"].([]any)[0].(map[string]any)["goal"].(string)
 	path := "/datasets/shop_orders/proposals/" + goal + "/decision"
 	code, body := serve(t, h.deps, http.MethodPost, path, `{"decision": "edit", "cadence": "daily", "note": "daily is fine"}`)
+	if code != http.StatusBadRequest || !strings.Contains(body["message"].(string), `daily breaks your limit "Ask weekly at most."`) {
+		t.Fatalf("daily edit under a weekly limit %d %v", code, body)
+	}
+	code, body = serve(t, h.deps, http.MethodPost, path, `{"decision": "edit", "cadence": "weekly", "note": "weekly"}`)
 	if code != http.StatusOK || body["state"] != "edited" {
 		t.Fatalf("edit %d %v", code, body)
 	}
@@ -135,6 +139,10 @@ func TestDecisionsOnAProposal(t *testing.T) {
 	decisions := body["decisions"].([]any)
 	if code != http.StatusOK || body["state"] != "accepted" || len(decisions) != 2 {
 		t.Fatalf("accept %d %v", code, body)
+	}
+	last := decisions[1].(map[string]any)
+	if started, ok := last["started"].([]any); ok && len(started) != len(last["startedTitles"].([]any)) {
+		t.Fatalf("started titles %v", last)
 	}
 	if code, body = serve(t, h.deps, http.MethodPost, "/datasets/shop_orders/proposals/no-such-goal/decision", `{"decision": "reject"}`); code != http.StatusNotFound {
 		t.Fatalf("missing %d %v", code, body)

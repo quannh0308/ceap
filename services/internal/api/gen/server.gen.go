@@ -2348,6 +2348,9 @@ type GoalDecision struct {
 	Decision string    `json:"decision"`
 	Note     *string   `json:"note,omitempty"`
 	Started  *[]string `json:"started,omitempty"`
+
+	// StartedTitles Titles of the started actions, in the order of started
+	StartedTitles *[]string `json:"startedTitles,omitempty"`
 }
 
 // GoalDecisionInput defines model for GoalDecisionInput.
@@ -2358,8 +2361,10 @@ type GoalDecisionInput struct {
 	Note     *string   `json:"note,omitempty"`
 }
 
-// GoalOutcome The outcome a goal is measured by, and whether the brain can learn it
+// GoalOutcome The outcome a goal is measured by, and whether CEAP's models can learn it
 type GoalOutcome struct {
+	// Basis Where the examples and positives were counted
+	Basis     *string `json:"basis,omitempty"`
 	Examples  *int64  `json:"examples,omitempty"`
 	Label     string  `json:"label"`
 	Name      string  `json:"name"`
@@ -2371,6 +2376,8 @@ type GoalOutcome struct {
 
 // GoalProposal One goal with its evidence, the actions CEAP would run, the expected result and who decides it, risks and open questions
 type GoalProposal struct {
+	// Accept What accepting the proposal starts, or why it starts nothing
+	Accept      ProposalAccept   `json:"accept"`
 	Actions     []ProposalAction `json:"actions"`
 	Assumptions []string         `json:"assumptions"`
 
@@ -2381,15 +2388,18 @@ type GoalProposal struct {
 	Goal      string           `json:"goal"`
 	Limits    []ProposalLimit  `json:"limits"`
 
-	// Outcome The outcome a goal is measured by, and whether the brain can learn it
+	// Outcome The outcome a goal is measured by, and whether CEAP's models can learn it
 	Outcome   GoalOutcome    `json:"outcome"`
 	Questions []string       `json:"questions"`
 	Risks     []string       `json:"risks"`
 	Saw       []ProposalFact `json:"saw"`
-	Source    string         `json:"source"`
-	State     string         `json:"state"`
-	Summary   *string        `json:"summary,omitempty"`
-	Title     string         `json:"title"`
+
+	// SharedWith Titles of the other proposals that start the same action
+	SharedWith *[]string `json:"sharedWith,omitempty"`
+	Source     string    `json:"source"`
+	State      string    `json:"state"`
+	Summary    *string   `json:"summary,omitempty"`
+	Title      string    `json:"title"`
 }
 
 // GroupLink defines model for GroupLink.
@@ -2914,15 +2924,24 @@ type ProposalKind string
 // ProposalStatus defines model for Proposal.Status.
 type ProposalStatus string
 
+// ProposalAccept What accepting the proposal starts, or why it starts nothing
+type ProposalAccept struct {
+	Enabled bool   `json:"enabled"`
+	Text    string `json:"text"`
+}
+
 // ProposalAction defines model for ProposalAction.
 type ProposalAction struct {
 	Cadence *string `json:"cadence,omitempty"`
 	Count   int64   `json:"count"`
 	Id      string  `json:"id"`
 	Kind    string  `json:"kind"`
-	State   string  `json:"state"`
-	Title   string  `json:"title"`
-	Unit    string  `json:"unit"`
+
+	// Note How the action runs today
+	Note  *string `json:"note,omitempty"`
+	State string  `json:"state"`
+	Title string  `json:"title"`
+	Unit  string  `json:"unit"`
 }
 
 // ProposalDecision defines model for ProposalDecision.
@@ -2949,6 +2968,8 @@ type ProposalFact struct {
 
 // ProposalLimit defines model for ProposalLimit.
 type ProposalLimit struct {
+	// Applies False when the limit cannot affect any action of this proposal
+	Applies  *bool   `json:"applies,omitempty"`
 	Enforced bool    `json:"enforced"`
 	Reason   *string `json:"reason,omitempty"`
 	Setting  string  `json:"setting"`
