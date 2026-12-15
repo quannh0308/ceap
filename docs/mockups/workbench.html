@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CEAP workbench: milestone 40 mockup</title>
+<style>
+  /* Tokens copied from web/src/styles/tokens.css */
+  :root {
+    color-scheme: light dark;
+    --font: Roboto, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+    --md-sys-color-primary: #2e5bba; --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: #dae2ff; --md-sys-color-on-primary-container: #001946;
+    --md-sys-color-secondary-container: #dbe2f9; --md-sys-color-on-secondary-container: #141b2c;
+    --md-sys-color-tertiary: #715573; --md-sys-color-tertiary-container: #fbd7fc; --md-sys-color-on-tertiary-container: #29132d;
+    --md-sys-color-error: #ba1a1a; --md-sys-color-error-container: #ffdad6; --md-sys-color-on-error-container: #410002;
+    --md-sys-color-success: #1e6b38; --md-sys-color-success-container: #b6f2c0; --md-sys-color-on-success-container: #00210c;
+    --md-sys-color-warning: #7a5900; --md-sys-color-warning-container: #ffdf9e; --md-sys-color-on-warning-container: #261a00;
+    --md-sys-color-surface: #faf8ff; --md-sys-color-on-surface: #1a1b21; --md-sys-color-on-surface-variant: #44464f;
+    --md-sys-color-surface-container-lowest: #ffffff; --md-sys-color-surface-container-low: #f4f3fa;
+    --md-sys-color-surface-container: #eeedf4; --md-sys-color-surface-container-high: #e8e7ef;
+    --md-sys-color-outline: #757780; --md-sys-color-outline-variant: #c5c6d0;
+    --md-sys-shape-corner-small: 8px; --md-sys-shape-corner-medium: 12px; --md-sys-shape-corner-large: 16px; --md-sys-shape-corner-full: 9999px;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+    --rail-width: 88px; --page-max: 1120px;
+  }
+  :root[data-theme="dark"] {
+    --md-sys-color-primary: #b1c5ff; --md-sys-color-on-primary: #002c71;
+    --md-sys-color-primary-container: #15449e; --md-sys-color-on-primary-container: #dae2ff;
+    --md-sys-color-secondary-container: #3f4759; --md-sys-color-on-secondary-container: #dbe2f9;
+    --md-sys-color-tertiary: #dfbbdf; --md-sys-color-tertiary-container: #583e5a; --md-sys-color-on-tertiary-container: #fbd7fc;
+    --md-sys-color-error: #ffb4ab; --md-sys-color-error-container: #93000a; --md-sys-color-on-error-container: #ffdad6;
+    --md-sys-color-success: #9bd5a5; --md-sys-color-success-container: #00522a; --md-sys-color-on-success-container: #b6f2c0;
+    --md-sys-color-warning: #f5bf48; --md-sys-color-warning-container: #5c4200; --md-sys-color-on-warning-container: #ffdf9e;
+    --md-sys-color-surface: #121318; --md-sys-color-on-surface: #e3e2e9; --md-sys-color-on-surface-variant: #c5c6d0;
+    --md-sys-color-surface-container-lowest: #0d0e13; --md-sys-color-surface-container-low: #1a1b21;
+    --md-sys-color-surface-container: #1e1f25; --md-sys-color-surface-container-high: #292a2f;
+    --md-sys-color-outline: #8f9099; --md-sys-color-outline-variant: #44464f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --md-sys-color-primary: #b1c5ff; --md-sys-color-on-primary: #002c71;
+      --md-sys-color-primary-container: #15449e; --md-sys-color-on-primary-container: #dae2ff;
+      --md-sys-color-secondary-container: #3f4759; --md-sys-color-on-secondary-container: #dbe2f9;
+      --md-sys-color-tertiary: #dfbbdf; --md-sys-color-tertiary-container: #583e5a; --md-sys-color-on-tertiary-container: #fbd7fc;
+      --md-sys-color-error: #ffb4ab; --md-sys-color-error-container: #93000a; --md-sys-color-on-error-container: #ffdad6;
+      --md-sys-color-success: #9bd5a5; --md-sys-color-success-container: #00522a; --md-sys-color-on-success-container: #b6f2c0;
+      --md-sys-color-warning: #f5bf48; --md-sys-color-warning-container: #5c4200; --md-sys-color-on-warning-container: #ffdf9e;
+      --md-sys-color-surface: #121318; --md-sys-color-on-surface: #e3e2e9; --md-sys-color-on-surface-variant: #c5c6d0;
+      --md-sys-color-surface-container-lowest: #0d0e13; --md-sys-color-surface-container-low: #1a1b21;
+      --md-sys-color-surface-container: #1e1f25; --md-sys-color-surface-container-high: #292a2f;
+      --md-sys-color-outline: #8f9099; --md-sys-color-outline-variant: #44464f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font: 15px/1.45 var(--font); background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); }
+  a { color: var(--md-sys-color-primary); }
+  button { font: inherit; }
+  .muted { color: var(--md-sys-color-on-surface-variant); font-size: 13px; }
+  .top { position: sticky; top: 0; z-index: 5; display: flex; gap: var(--space-3); align-items: center;
+    padding: 10px var(--space-4); background: var(--md-sys-color-surface-container-low);
+    border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+  .brand { font-weight: 700; letter-spacing: .02em; }
+  .goto { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--md-sys-color-outline);
+    border-radius: var(--md-sys-shape-corner-full); padding: 6px 12px; color: var(--md-sys-color-on-surface-variant); background: transparent; cursor: pointer; text-align: left; }
+  .goto .short { display: none; }
+  .goto kbd { margin-left: auto; font: 12px var(--mono); border: 1px solid var(--md-sys-color-outline-variant); border-radius: 4px; padding: 0 5px; }
+  .theme { border: 1px solid var(--md-sys-color-outline); background: transparent; color: var(--md-sys-color-on-surface);
+    border-radius: var(--md-sys-shape-corner-full); padding: 6px 12px; cursor: pointer; }
+  .mock { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container); white-space: nowrap; }
+  .shell { display: grid; grid-template-columns: var(--rail-width) 1fr; }
+  nav.rail { position: sticky; top: 53px; height: calc(100vh - 53px); display: flex; flex-direction: column; gap: 4px;
+    padding: var(--space-3) 6px; border-right: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-low); }
+  nav.rail a, nav.bottom a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px;
+    border-radius: var(--md-sys-shape-corner-large); text-decoration: none; color: var(--md-sys-color-on-surface); font-size: 12px; font-weight: 500; }
+  nav.rail a .ic, nav.bottom a .ic { font-size: 20px; line-height: 1; }
+  nav.rail a[aria-current="page"], nav.bottom a[aria-current="page"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+  .badge { position: absolute; top: 4px; right: 14px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; text-align: center;
+    background: var(--md-sys-color-error); color: var(--md-sys-color-surface); }
+  nav.bottom { display: none; }
+  main { padding: var(--space-5); max-width: calc(var(--page-max) + 260px); min-width: 0; }
+  h1 { font-size: 26px; font-weight: 500; margin: 0 0 4px; }
+  h2 { font-size: 17px; font-weight: 600; margin: 0 0 var(--space-3); }
+  h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+  .lead { color: var(--md-sys-color-on-surface-variant); margin: 0 0 var(--space-4); max-width: 760px; }
+  .page { display: none; }
+  .page.on { display: block; }
+  .crumbs { font-size: 13px; color: var(--md-sys-color-on-surface-variant); margin-bottom: 6px; }
+  .family { display: grid; grid-template-columns: 230px 1fr; gap: var(--space-5); }
+  .fmenu a { display: flex; justify-content: space-between; padding: 7px 12px; border-radius: 999px; text-decoration: none; color: var(--md-sys-color-on-surface); font-size: 14px; }
+  .fmenu a.on { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); font-weight: 600; }
+  .fmenu .grp { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--md-sys-color-on-surface-variant); margin: 12px 12px 4px; }
+  .fpick { display: none; width: 100%; padding: 8px; border-radius: 8px; margin-bottom: 12px; background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); border: 1px solid var(--md-sys-color-outline); }
+  .card { background: var(--md-sys-color-surface-container); border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-large); padding: var(--space-4); min-width: 0; }
+  .grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+  .grid2 { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .ok { background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container); }
+  .warn { background: var(--md-sys-color-warning-container); color: var(--md-sys-color-on-warning-container); }
+  .bad { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+  .info { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 13px;
+    border: 1px solid var(--md-sys-color-outline); background: transparent; color: var(--md-sys-color-primary); cursor: pointer; text-decoration: none; }
+  .btn.fill { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); border-color: var(--md-sys-color-primary); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+  .spread { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; align-items: baseline; }
+  .note { padding: 10px 14px; border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); font-size: 13px; margin-bottom: var(--space-4); }
+
+  /* Loop track */
+  .summary { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); }
+  .loop { position: relative; margin-bottom: var(--space-5); }
+  .loop h2 .muted { font-weight: 400; }
+  .track { display: grid; gap: var(--space-3); grid-template-columns: repeat(4, minmax(0, 1fr)); counter-reset: none; }
+  .track.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .step { position: relative; text-align: left; cursor: pointer; border: 1px solid var(--md-sys-color-outline-variant); border-left: 6px solid var(--edge);
+    border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); padding: 12px 12px 10px; min-width: 0; }
+  .step { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+  .step:hover, .step:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 1px; }
+  .step.built { --edge: var(--md-sys-color-success); }
+  .step.partial { --edge: var(--md-sys-color-warning); }
+  .step.missing { --edge: var(--md-sys-color-error); }
+  .step .num { display: inline-flex; width: 24px; height: 24px; border-radius: 12px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;
+    background: var(--md-sys-color-surface-container-high); margin-right: 6px; }
+  .step .name { font-weight: 600; }
+  .step .what { font-size: 13px; color: var(--md-sys-color-on-surface-variant); margin: 4px 0 8px; }
+  .step .count { font-size: 13px; margin: 2px 0; overflow-wrap: anywhere; }
+  .step .count b { font-variant-numeric: tabular-nums; }
+  .step .foot { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .step .part { font-size: 12px; color: var(--md-sys-color-primary); margin-top: 6px; }
+  .step .gap { font-size: 12px; margin-top: 4px; color: var(--md-sys-color-on-surface-variant); }
+  .step::after { content: "→"; position: absolute; right: -13px; top: 18px; font-size: 14px; color: var(--md-sys-color-outline); }
+  .track > .step:nth-child(4n)::after, .track.five > .step:nth-child(5n)::after { content: ""; }
+  .track > .step:last-child::after { content: ""; }
+  .cycle { margin-top: 8px; font-size: 13px; color: var(--md-sys-color-on-surface-variant); }
+  .legend { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: 13px; color: var(--md-sys-color-on-surface-variant); }
+  .legend i { display: inline-block; width: 6px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-right: 5px; }
+
+  .pin { font: 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 1px dashed var(--md-sys-color-outline); color: var(--md-sys-color-on-surface-variant);
+    background: transparent; cursor: pointer; white-space: nowrap; }
+  .lineage { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+  .lineage .n { padding: 4px 10px; border-radius: 10px; background: var(--md-sys-color-surface-container-high); }
+
+  /* Drawer */
+  .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .35); display: none; z-index: 20; }
+  .drawer { position: fixed; top: 0; right: 0; height: 100%; width: min(460px, 100%); z-index: 21; transform: translateX(100%); transition: transform .2s;
+    background: var(--md-sys-color-surface-container-low); border-left: 1px solid var(--md-sys-color-outline-variant); padding: var(--space-5); overflow: auto; }
+  .drawer.on { transform: none; }
+  .scrim.on { display: block; }
+  pre { font: 12px/1.5 var(--mono); background: var(--md-sys-color-surface-container-high); padding: 12px; border-radius: 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* Charts */
+  .bars { display: grid; gap: 6px; }
+  .bar { display: grid; grid-template-columns: minmax(0, 150px) 1fr 84px; gap: 8px; align-items: center; font-size: 13px; }
+  .bar .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .t { position: relative; height: 12px; border-radius: 6px; background: var(--md-sys-color-surface-container-high); }
+  .bar .t i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--md-sys-color-primary); }
+  .bar .t i.w { background: var(--md-sys-color-warning); }
+  .bar .t i.d { background: var(--md-sys-color-error); }
+  .bar .t .line { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed var(--md-sys-color-on-surface-variant); }
+  .bar .v { text-align: right; font-variant-numeric: tabular-nums; }
+  svg text { fill: var(--md-sys-color-on-surface-variant); font: 11px var(--font); }
+  .ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .ladder li { display: grid; grid-template-columns: 28px 1fr; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--md-sys-color-outline-variant); }
+  .ladder li.cur { border: 2px solid var(--md-sys-color-primary); background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+  .ladder li .k { font-weight: 700; }
+  .ladder li .muted { color: inherit; opacity: .85; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--md-sys-color-outline-variant); vertical-align: top; }
+  th { color: var(--md-sys-color-on-surface-variant); font-weight: 500; font-size: 13px; }
+
+  /* Memo */
+  .sheet { max-width: 800px; background: var(--md-sys-color-surface-container-lowest); border: 1px solid var(--md-sys-color-outline-variant); border-radius: 6px; padding: 28px 32px; }
+  .sheet h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--md-sys-color-primary); margin: 18px 0 6px; }
+  .sheet p { margin: 0 0 6px; }
+  .bigline { font-size: 20px; font-weight: 500; }
+
+  .seg { display: inline-flex; border: 1px solid var(--md-sys-color-outline); border-radius: 999px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; color: var(--md-sys-color-on-surface); padding: 6px 14px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
+  .view { display: none; }
+  .view.on { display: block; }
+  .block { display: grid; grid-template-columns: 24px 1fr; gap: 10px; padding: 12px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; margin-bottom: 8px; background: var(--md-sys-color-surface-container-lowest); }
+  .block .h { cursor: grab; color: var(--md-sys-color-on-surface-variant); }
+
+  @media (max-width: 1100px) { .track, .track.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } .step::after { content: "" !important; } }
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: 1fr; }
+    nav.rail { display: none; }
+    nav.bottom { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+      background: var(--md-sys-color-surface-container-low); border-top: 1px solid var(--md-sys-color-outline-variant); padding: 4px; }
+    main { padding: var(--space-4) var(--space-3) 96px; }
+    .family { grid-template-columns: 1fr; }
+    .fmenu { display: none; }
+    .fpick { display: block; }
+    .goto span.long, .goto kbd { display: none; }
+    .goto .short { display: inline; }
+    .mock { display: none; }
+    .badge { right: 18px; }
+  }
+  @media (max-width: 600px) {
+    .track, .track.five { grid-template-columns: 1fr; }
+    .step::after { content: "↓" !important; right: auto; left: 18px; top: auto; bottom: -15px; }
+    .track > .step:last-child::after { content: "" !important; }
+    .bar { grid-template-columns: minmax(0, 96px) 1fr 74px; }
+    .sheet { padding: 18px; }
+    table.stack thead { display: none; }
+    table.stack tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+    table.stack td { display: block; border: 0; padding: 3px 0; }
+    table.stack td[data-l]::before { content: attr(data-l) ": "; color: var(--md-sys-color-on-surface-variant); font-size: 12px; }
+    h1 { font-size: 22px; }
+  }
+  @media print {
+    .top, nav, .noprint, .crumbs { display: none !important; }
+    .shell { display: block; } main { padding: 0; }
+    .page { display: none !important; } #p-memo { display: block !important; }
+    .sheet { border: 0; max-width: none; padding: 0; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">CEAP</span>
+  <button class="goto" id="goto" aria-label="Go to"><span>⌕</span><span class="short">Go to</span><span class="long">Go to a dataset, model, program or memo</span><kbd>/</kbd></button>
+  <span class="mock">Mockup, milestone 40</span>
+  <button class="theme" id="theme" aria-label="Change theme">Theme: auto</button>
+</header>
+<div class="shell">
+  <nav class="rail" aria-label="Main">
+    <a href="#home" data-nav="home"><span class="ic">⌂</span>Home</a>
+    <a href="#pipeline" data-nav="data"><span class="ic">▦</span>Data</a>
+    <a href="#portfolio" data-nav="models"><span class="ic">◎</span>Models<span class="badge" title="1 model needs attention">1</span></a>
+    <a href="#audit" data-nav="programs"><span class="ic">▶</span>Programs</a>
+    <a href="#memo" data-nav="reports"><span class="ic">▤</span>Reports<span class="badge" title="1 memo waits for a decision">1</span></a>
+    <a href="#home" data-nav="apps"><span class="ic">✚</span>Apps</a>
+  </nav>
+  <main id="main">
+
+<!-- HOME -->
+<section class="page" id="p-home">
+  <div class="spread"><h1>Good morning</h1>
+    <div class="seg" role="group" aria-label="View as"><button aria-pressed="true" data-view="sci">Scientist</button><button aria-pressed="false" data-view="lead">Leader</button></div></div>
+  <p class="lead">View as changes only this page. The browser keeps the choice.</p>
+  <div class="view on" id="v-sci">
+    <div class="grid">
+      <a class="card" href="#pipeline" style="text-decoration:none;color:inherit"><h3>Olist: loop 1</h3><p class="muted">4 of 8 steps fully built. Next missing half: uplift (planned).</p><span class="chip ok">6 steps done</span></a>
+      <a class="card" href="#portfolio" style="text-decoration:none;color:inherit"><h3>Models that need you</h3><p class="muted">response-propensity: version 4 failed the label checks (6 negatives in the train split, need 10).</p><span class="chip bad">1 attention</span></a>
+      <a class="card" href="#health" style="text-decoration:none;color:inherit"><h3>Loop 2: not monitored yet</h3><p class="muted">The 3 Olist brain models have no drift check before 40b. Open the preview.</p><span class="chip warn">40b</span></a>
+    </div>
+  </div>
+  <div class="view" id="v-lead">
+    <div class="grid">
+      <a class="card" href="#memo" style="text-decoration:none;color:inherit"><h3>Memo waiting for you</h3><p class="bigline">Catch bad reviews on late orders</p><p class="muted">About 31 bad reviews expected in 52 open orders. Decide: add the check.</p></a>
+      <a class="card" href="#portfolio" style="text-decoration:none;color:inherit"><h3>Model portfolio</h3><p class="bigline">4 models</p><p class="muted">1 champion model in use, 2 where the rule decides, 1 untrusted.</p></a>
+      <a class="card" href="#report" style="text-decoration:none;color:inherit"><h3>Report: Olist, December</h3><p class="bigline">4 pinned blocks</p><p class="muted">Every number links to its SQL.</p></a>
+    </div>
+  </div>
+</section>
+
+<!-- PIPELINE -->
+<section class="page" id="p-pipeline">
+  <div class="crumbs">Data / Olist orders</div>
+  <div class="family">
+    <div>
+      <select class="fpick" aria-label="Family page" onchange="location.hash=this.value"><option value="#pipeline" selected>Pipeline</option><option value="#memo">Proposals</option><option value="#pipeline">Summary</option><option value="#health">What CEAP learned</option></select>
+      <nav class="fmenu" aria-label="Family">
+        <a class="on" href="#pipeline">Pipeline <span>8</span></a>
+        <a href="#memo">Proposals</a><a href="#pipeline">Brief</a><a href="#pipeline">Summary</a>
+        <a href="#pipeline">Products <span>32,951</span></a><a href="#pipeline">Customers</a><a href="#pipeline">Quality</a>
+        <a href="#pipeline">Actions <span>8</span></a><a href="#health">What CEAP learned <span>1 in use</span></a>
+        <div class="grp">Details</div><a href="#pipeline">Tables and links</a><a href="#pipeline">Columns and checks</a>
+      </nav>
+    </div>
+    <div>
+      <h1>How CEAP read your data</h1>
+      <p class="lead">Loop 1, from a problem to a decision policy. Each card shows what CEAP did for Olist, with live counts. Click a card for its detail and the SQL behind each number.</p>
+      <div class="summary"><span class="chip ok">6 steps done</span><span class="chip warn">1 needs attention</span><span class="chip info">1 not run</span>
+        <span class="legend"><span><i style="background:var(--md-sys-color-success)"></i>Built</span><span><i style="background:var(--md-sys-color-warning)"></i>Partly built</span><span><i style="background:var(--md-sys-color-error)"></i>Missing</span></span></div>
+      <div class="loop">
+        <h2>Loop 1: cold start <span class="muted">· 99,441 orders, Sep 2016 to Oct 2018</span></h2>
+        <div class="track" id="loop1"></div>
+        <div class="cycle">↺ Loop 1 runs again when you change the brief, add a table or press Learn again.</div>
+      </div>
+      <div class="card"><h3>Lineage of the review-writer model</h3>
+        <div class="lineage"><span class="n">olist_orders_full v1</span>→<span class="n">olist_order_reviews v1</span>→<span class="n">13 features</span>→<span class="n">review-writer v9 (champion)</span>→<span class="n">campaign-reviews (blocked: no contact column)</span></div>
+        <p class="muted" style="margin:8px 0 0">Each node opens its page. Sources come from the recipe of version 9.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- MODEL HEALTH -->
+<section class="page" id="p-health">
+  <div class="crumbs">Models / review-writer (Olist)</div>
+  <div class="spread"><h1>review-writer: model health</h1><span class="chip ok">Champion model v9</span></div>
+  <p class="lead">Loop 2 for one model: what moved, which model is right on today's data, and the next repair.</p>
+  <div class="note"><b>Preview of 40b and 40c.</b> Drift, shadow and slice values on this page are illustrative, not measured: the brain path has no drift check yet. Real numbers: AUC 0.568 to 0.5847 (95%), top-10% gain over the rule +20%, calibration error 0.017, base rate 41.3%, version 9.</div>
+  <div class="loop"><h2>Loop 2: model in use</h2><div class="track five" id="loop2"></div>
+    <div class="cycle">↺ Runs on each new data version. Rungs 3 to 5 send the model back to loop 1, step 5.</div></div>
+  <div class="grid2">
+    <div class="card"><div class="spread"><h3>Data drift per feature (PSI)</h3><button class="pin" data-pin="health">pin 7c1e…</button></div>
+      <p class="muted">Dashed lines at 0.1 (watch) and 0.2 (drifted). KS in brackets.</p><div class="bars" id="drift"></div></div>
+    <div class="card"><div class="spread"><h3>Champion vs challenger</h3><button class="pin" data-pin="health">pin 2a90…</button></div>
+      <p class="muted">AUC on new labels per data version, 95% band. Challenger: version 10.</p>
+      <svg viewBox="0 0 400 170" width="100%" role="img" aria-label="Champion and challenger AUC over six data versions">
+        <line x1="36" y1="140" x2="392" y2="140" stroke="currentColor" opacity=".25"/>
+        <text x="4" y="24">0.62</text><text x="4" y="82">0.58</text><text x="4" y="140">0.54</text>
+        <path d="M40 78 L110 80 L180 84 L250 90 L320 96 L390 104 L390 70 L320 62 L250 56 L180 52 L110 48 L40 46 Z" fill="var(--md-sys-color-primary)" opacity=".15"/>
+        <polyline points="40,62 110,64 180,68 250,73 320,79 390,87" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="2.5"/>
+        <polyline points="40,66 110,63 180,61 250,58 320,55 390,52" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-width="2.5" stroke-dasharray="6 4"/>
+        <text x="40" y="160">Jul</text><text x="110" y="160">Aug</text><text x="180" y="160">Sep</text><text x="250" y="160">Oct</text><text x="320" y="160">Nov</text><text x="372" y="160">Dec</text>
+      </svg>
+      <div class="row"><span class="chip info">solid: champion v9</span><span class="chip info">dashed: challenger v10</span></div></div>
+    <div class="card"><h3>Prediction drift</h3><p class="muted">Chances on the test set vs today. PSI 0.07: stable.</p>
+      <svg viewBox="0 0 400 110" width="100%" role="img" aria-label="Chance distribution, test set and today">
+        <g fill="var(--md-sys-color-outline)" opacity=".55"><rect x="10" y="60" width="14" height="40"/><rect x="50" y="50" width="14" height="50"/><rect x="90" y="40" width="14" height="60"/><rect x="130" y="30" width="14" height="70"/><rect x="170" y="28" width="14" height="72"/><rect x="210" y="34" width="14" height="66"/><rect x="250" y="44" width="14" height="56"/><rect x="290" y="56" width="14" height="44"/><rect x="330" y="66" width="14" height="34"/><rect x="370" y="78" width="14" height="22"/></g>
+        <g fill="var(--md-sys-color-primary)"><rect x="25" y="64" width="14" height="36"/><rect x="65" y="52" width="14" height="48"/><rect x="105" y="38" width="14" height="62"/><rect x="145" y="32" width="14" height="68"/><rect x="185" y="26" width="14" height="74"/><rect x="225" y="30" width="14" height="70"/><rect x="265" y="40" width="14" height="60"/><rect x="305" y="54" width="14" height="46"/><rect x="345" y="66" width="14" height="34"/><rect x="385" y="80" width="12" height="20"/></g>
+      </svg><div class="row"><span class="chip info">grey: test set</span><span class="chip info">blue: today</span></div></div>
+    <div class="card"><h3>Labels</h3>
+      <p><b>Newest label:</b> the newest review in Oct 2018 <button class="pin" data-pin="labels">pin 91bd…</button></p>
+      <p><b>Waiting for a label:</b> 52 open orders. Horizon: known at the review time.</p>
+      <p class="muted">For repurchase the horizon is 180 days, so its labels arrive half a year after each prediction.</p></div>
+    <div class="card"><div class="spread"><h3>Where the error comes from</h3><span class="chip warn">40c</span></div>
+      <table><thead><tr><th>Slice</th><th>Examples</th><th>Error share minus row share</th></tr></thead><tbody>
+        <tr><td>days_late in top bin</td><td>2,140</td><td>+9 points (5 to 13)</td></tr>
+        <tr><td>region_code = RJ</td><td>3,310</td><td>+4 points (1 to 7)</td></tr>
+        <tr><td>past_written = 0</td><td>14,820</td><td>+2 points (0 to 4)</td></tr></tbody></table>
+      <p class="muted">Illustrative. 11 slices too small (under 200 examples or 20 positives).</p></div>
+    <div class="card"><div class="spread"><h3>Remedy ladder</h3><span class="chip info">Mode: propose</span></div>
+      <ol class="ladder">
+        <li><span class="k">1</span><span><b>Recalibrate</b> · gate: error at most 0.05 on the newest 30% · cap $0.10 a month<br><span class="muted">Not needed: calibration error 0.017.</span></span></li>
+        <li><span class="k">2</span><span><b>Retune the threshold</b> · gate: expected outcomes not lower · cap $0.05<br><span class="muted">Not needed.</span></span></li>
+        <li class="cur"><span class="k">3</span><span><b>Retrain on a recent window with replay</b> · gate: beat the rule and the champion · cap $2.00, 1 a week<br><span class="muted">Proposed: days_late drifted and is in the top 3 by importance. Estimate $0.05.</span><br><button class="btn fill" style="margin-top:6px">Run retrain</button> <button class="btn">Dismiss</button></span></li>
+        <li><span class="k">4</span><span><b>Fix features</b> · a person decides</span></li>
+        <li><span class="k">5</span><span><b>New model</b> · a person decides</span></li>
+      </ol></div>
+  </div>
+</section>
+
+<!-- PORTFOLIO -->
+<section class="page" id="p-portfolio">
+  <div class="crumbs">Models</div>
+  <h1>Model portfolio</h1>
+  <p class="lead">Every model of both training paths: what it drives, its health and what is at stake. At stake is expected outcomes (treated × chance), not the effect of the action.</p>
+  <div class="card" style="padding:0 var(--space-4)">
+  <table class="stack"><thead><tr><th>Model</th><th>What decides</th><th>Drives</th><th>At stake</th><th>Health</th></tr></thead><tbody>
+    <tr><td data-l="Model"><a href="#health"><b>review-writer</b></a><br><span class="muted">Olist · written review</span></td><td data-l="What decides">Champion model v9, +20% over the rule</td><td data-l="Drives">campaign-reviews, 135 people</td><td data-l="At stake">about 58 people who write a review</td><td data-l="Health"><span class="chip info">Not monitored (40b)</span><br><span class="muted">blocked: no contact column</span></td></tr>
+    <tr><td data-l="Model"><b>low-score-risk</b><br><span class="muted">Olist · bad review</span></td><td data-l="What decides">The rule (model +2.8%, bar 10%)</td><td data-l="Drives">watch-late-orders, 52 open orders</td><td data-l="At stake">about 31 bad reviews</td><td data-l="Health"><span class="chip info">Not monitored (40b)</span><br><span class="muted">known skew in one rule band</span></td></tr>
+    <tr><td data-l="Model"><b>repurchase</b><br><span class="muted">Olist · repeat order in 180 days</span></td><td data-l="What decides">The rule (gap -0.0151 to 0.0432)</td><td data-l="Drives">status column only</td><td data-l="At stake">base rate 3.0%</td><td data-l="Health"><span class="chip info">Not monitored (40b)</span></td></tr>
+    <tr><td data-l="Model"><b>response-propensity</b><br><span class="muted">program olist-review-request</span></td><td data-l="What decides">Champion model v7, simulated labels</td><td data-l="Drives">ask order of the review request</td><td data-l="At stake">646 gaps</td><td data-l="Health"><span class="chip bad">Attention</span><br><span class="muted">v4 failed: 6 negatives in the train split, need 10</span></td></tr>
+  </tbody></table></div>
+</section>
+
+<!-- MEMO -->
+<section class="page" id="p-memo">
+  <div class="crumbs">Reports / Memos</div>
+  <div class="spread noprint" style="margin-bottom:12px"><h1>Decision memo</h1><div class="row"><span class="chip warn">Waiting for a decision</span><button class="btn" onclick="window.print()">Export PDF</button><button class="btn">Refresh</button><button class="btn fill">Share</button></div></div>
+  <article class="sheet">
+    <div class="muted">Goal from the data · Olist orders · pins frozen 2026-12-15 14:09Z</div>
+    <p class="bigline" style="margin-top:6px">Catch bad reviews on late orders</p>
+    <h2>Problem</h2>
+    <p>14.7% of reviewed orders get 1 or 2 stars <button class="pin" data-pin="base">pin e4a2…</button>. Orders not delivered when reviewed get a bad review 59.8% of the time, against 7.2% for orders delivered in 1 to 4 days <button class="pin" data-pin="bands">pin 5f03…</button>.</p>
+    <h2>Evidence</h2>
+    <div class="bars" id="bands"></div>
+    <p class="muted">Bad-review rate per rule band, 78,938 training orders. Band rates, not calibrated chances.</p>
+    <h2>Proposal</h2>
+    <p>Add the check <b>watch-late-orders</b>: it flags the 52 open orders of the last 60 days at risk of a bad review, so the team can act before the review. The rule decides the order, because the model finds only 2.8% more bad reviews than the rule (bar: 10%).</p>
+    <h2>Expected outcome</h2>
+    <p><b>About 31 bad reviews caught</b>, range 30 to 32 <button class="pin" data-pin="range">pin 0c77…</button>. This is expected outcomes (52 orders × 59.8%), not the effect of the check. The range comes from the 9,315 reviewed orders in the band (Wilson 95%).</p>
+    <h2>Risks</h2>
+    <p>· Training-serving skew: open orders get the rate of reviewed orders, which may differ.<br>· Small sample: 52 orders.<br>· The rule decides: no model beats it yet.</p>
+    <h2>Ask</h2>
+    <p>Approve the check for 4 weeks. CEAP shows the result next to this memo in the audit trail.</p>
+  </article>
+</section>
+
+<!-- REPORT -->
+<section class="page" id="p-report">
+  <div class="crumbs">Reports</div>
+  <div class="spread"><h1>Olist, December</h1><div class="row"><button class="btn">Add block</button><button class="btn fill" onclick="window.print()">Export PDF</button><span class="chip info" title="One block becomes one 16:9 slide; not built">Slides: later</span></div></div>
+  <p class="lead">Pin any number or chart with Pin to report. Drag to reorder. Numbers you type are marked.</p>
+  <div class="block"><span class="h">⋮⋮</span><div><b>Number</b> · 99,441 orders, Sep 2016 to Oct 2018 <button class="pin" data-pin="orders">pin 3b18…</button></div></div>
+  <div class="block"><span class="h">⋮⋮</span><div><b>Number</b> · 95.0% of records complete <button class="pin" data-pin="orders">pin a9d4…</button></div></div>
+  <div class="block"><span class="h">⋮⋮</span><div><b>Chart</b> · Bad-review rate per rule band <button class="pin" data-pin="bands">pin 5f03…</button></div></div>
+  <div class="block"><span class="h">⋮⋮</span><div><b>Memo</b> · Catch bad reviews on late orders <span class="chip warn">waiting</span></div></div>
+  <div class="block"><span class="h">⋮⋮</span><div><b>Text</b> · "We plan two more campaigns in Q1." <span class="chip warn">typed, not pinned</span></div></div>
+</section>
+
+<!-- AUDIT -->
+<section class="page" id="p-audit">
+  <div class="crumbs">Programs / Audit trail</div>
+  <h1>Audit trail</h1>
+  <p class="lead">Who accepted what, with the numbers shown at that time, and what happened after. Nobody can edit or delete an entry.</p>
+  <div class="card" style="padding:0 var(--space-4)"><table class="stack"><thead><tr><th>When</th><th>Who</th><th>What</th><th>What happened after</th></tr></thead><tbody>
+    <tr><td data-l="When">2026-12-15 14:09Z</td><td data-l="Who">CEAP (learn run)</td><td data-l="What">Retired low-score-risk v2: the rule baseline changed</td><td data-l="What happened after">The rule decides; 15,916 orders at the top cut</td></tr>
+    <tr><td data-l="When">2026-12-14</td><td data-l="Who">Scientist</td><td data-l="What">Started status-columns on 99,441 orders</td><td data-l="What happened after">646 orders: ask for a review; 2,980: fix the data</td></tr>
+    <tr><td data-l="When">example</td><td data-l="Who">Head of AI</td><td data-l="What">Accepted memo "Catch bad reviews on late orders"</td><td data-l="What happened after">shown after 4 weeks</td></tr>
+  </tbody></table></div>
+  <p class="muted">The first two rows are copied from existing histories, marked "from before the audit trail".</p>
+</section>
+
+  </main>
+</div>
+<nav class="bottom" aria-label="Main">
+  <a href="#home" data-nav="home"><span class="ic">⌂</span>Home</a>
+  <a href="#pipeline" data-nav="data"><span class="ic">▦</span>Data</a>
+  <a href="#portfolio" data-nav="models"><span class="ic">◎</span>Models<span class="badge">1</span></a>
+  <a href="#audit" data-nav="programs"><span class="ic">▶</span>Programs</a>
+  <a href="#memo" data-nav="reports"><span class="ic">⋯</span>More<span class="badge">1</span></a>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Detail" role="dialog"></aside>
+
+<script>
+const L1 = [
+  { n: 0, name: 'Problem framing', cap: 'partial', run: ['Done', 'ok'], what: 'decision, target, unit of analysis, cost of error',
+    counts: ['Mode: <b>data only</b>, no brief yet', 'Goals from <b>3</b> learned outcomes'], part: 'Brief and proposals (37)', gap: 'Cost of error per goal: planned, no milestone yet', link: 'Proposals' },
+  { n: 1, name: 'Ingest and parse', cap: 'partial', run: ['Done', 'ok'], what: 'files to tables, schema, log templates',
+    counts: ['<b>5</b> tables READY', '<b>443,707</b> rows'], part: 'Ingest (2, 16, 32)', gap: 'Log template mining: 39c', link: 'Tables and links' },
+  { n: 2, name: 'EDA', cap: 'built', run: ['Done', 'ok'], what: 'distributions, missing values, distinct counts, time coverage',
+    counts: ['<b>20</b> Data health findings', '<b>95.0%</b> of records complete'], part: 'Profile and Quality (27)', link: 'Quality' },
+  { n: 3, name: 'Clean and resolve', cap: 'partial', run: ['Needs attention', 'warn'], what: 'dedup, outliers, entity resolution, personal data masking',
+    counts: ['<b>2,980</b> orders to fix', '<b>99,441</b> customer ids are <b>96,096</b> people'], part: 'Quality, status columns (35)', gap: 'Entity resolution: 39b. Masking: 39a', link: 'Quality' },
+  { n: 4, name: 'Insights', cap: 'built', run: ['Done', 'ok'], what: 'mined facts, questions, contradictions',
+    counts: ['<b>646</b> delivered orders without a review', '<b>42.0%</b> of people live in SP'], part: 'Business questions (33)', link: 'Summary' },
+  { n: 5, name: 'Label and features', cap: 'built', run: ['Done', 'ok'], what: 'labels, point-in-time features, label checks',
+    counts: ['<b>3</b> outcomes, <b>13</b> features', '<b>6 of 6</b> label checks passed on each'], part: 'Brain, recipe (36, 38)', link: 'What CEAP learned' },
+  { n: 6, name: 'Baseline vs model', cap: 'built', run: ['Done', 'ok'], what: 'time-based split, AUC, calibration, the champion bar',
+    counts: ['<b>1</b> champion model (+20%)', '<b>2</b> where the rule decides'], part: 'Judge, trust (36, 38)', link: 'What CEAP learned' },
+  { n: 7, name: 'Decision policy', cap: 'partial', run: ['Not run', 'info'], what: 'expected outcomes, budget, holdout test',
+    counts: ['<b>8</b> actions ranked', 'watch-late-orders: about <b>31</b> bad reviews'], part: 'Actions (35, 36)', gap: 'Uplift model: planned, no milestone yet', link: 'Actions' },
+];
+const L2 = [
+  { n: 1, name: 'Monitor', cap: 'partial', run: ['Watch', 'warn'], what: 'PSI, KS, prediction drift, label delay',
+    counts: ['<b>1</b> feature drifted, <b>2</b> in watch'], part: 'Monitor job (40b)', gap: 'Today: PSI on the response model path only' },
+  { n: 2, name: 'Shadow inference', cap: 'missing', run: ['Done', 'ok'], what: 'champion and challenger score today\u2019s data',
+    counts: ['<b>6</b> data versions scored'], part: 'Monitor job (40b)', gap: 'Missing today: added by 40b' },
+  { n: 3, name: 'Gap analysis', cap: 'missing', run: ['Done', 'ok'], what: 'which slice or feature the error comes from',
+    counts: ['Top slice: days_late, top bin'], part: 'Slice job (40c)', gap: 'Missing today: added by 40c' },
+  { n: 4, name: 'Remedy ladder', cap: 'partial', run: ['Proposed', 'warn'], what: 'recalibrate, retune, retrain, fix features, new model',
+    counts: ['Rung <b>3</b>: retrain with replay'], part: 'Remedy ladder (40c)', gap: 'Today: retrain only, by hand' },
+  { n: 5, name: 'Gate', cap: 'built', run: ['Waiting', 'info'], what: 'offline bar, then the holdout readout, roll back',
+    counts: ['Champion bar: gap above 0, +10%'], part: 'Champion gate (36, 38)', gap: 'Roll back: 40c' },
+];
+const capWord = { built: 'Built', partial: 'Partly built', missing: 'Missing' };
+const capChip = { built: 'ok', partial: 'warn', missing: 'bad' };
+function card(s, loop) {
+  const b = document.createElement('button');
+  b.className = 'step ' + s.cap;
+  b.innerHTML = `<div><span class="num">${s.n}</span><span class="name">${s.name}</span></div>
+    <div class="what">${s.what}</div>${s.counts.map(c => `<div class="count">${c}</div>`).join('')}
+    <div class="foot"><span class="chip ${s.run[1]}">${s.run[0]}</span><span class="chip ${capChip[s.cap]}">${capWord[s.cap]}</span></div>
+    <div class="part">CEAP: ${s.part}</div>${s.gap ? `<div class="gap">${s.gap}</div>` : ''}`;
+  b.addEventListener('click', () => openStep(s, loop));
+  return b;
+}
+L1.forEach(s => document.getElementById('loop1').appendChild(card(s, 1)));
+L2.forEach(s => document.getElementById('loop2').appendChild(card(s, 2)));
+
+const drift = [['days_late', 0.26, 0.14], ['days_to_delivery', 0.17, 0.09], ['freight_share', 0.12, 0.06], ['price', 0.06, 0.04],
+  ['past_written', 0.04, 0.02], ['category_code', 0.03, null], ['region_code', 0.03, null], ['photos', 0.02, 0.01]];
+document.getElementById('drift').innerHTML = drift.map(([f, p, k]) => {
+  const cls = p > 0.2 ? 'd' : p >= 0.1 ? 'w' : '';
+  return `<div class="bar"><span class="lbl" title="${f}">${f}</span><span class="t"><i class="${cls}" style="width:${Math.min(p / 0.3, 1) * 100}%"></i>
+    <span class="line" style="left:33.3%"></span><span class="line" style="left:66.6%"></span></span><span class="v">${p.toFixed(2)}${k === null ? '' : ` <span class="muted">(${k.toFixed(2)})</span>`}</span></div>`;
+}).join('') + '<p class="muted" style="margin:4px 0 0">5 more features under 0.02. Categorical features have no KS.</p>';
+
+const bands = [['1 to 4 days', 7.2], ['4 to 6 days', 7.6], ['6 to 8 days', 8.0], ['8 to 9 days', 7.9], ['9 to 10 days', 9.1], ['10 to 12 days', 9.0],
+  ['12 to 14 days', 9.4], ['14 to 17 days', 9.9], ['17 to 21 days', 11.7], ['21 to 70 days', 15.8], ['not delivered when reviewed', 59.8]];
+document.getElementById('bands').innerHTML = bands.map(([l, r]) => `<div class="bar"><span class="lbl" title="${l}">${l}</span><span class="t"><i class="${r > 50 ? 'd' : ''}" style="width:${r / 60 * 100}%"></i></span><span class="v">${r.toFixed(1)}%</span></div>`).join('');
+
+const SQL = {
+  orders: `SELECT count(*) AS orders, min(order_purchase_timestamp), max(order_purchase_timestamp)\nFROM olist_orders_full FOR VERSION AS OF <snapshot of v1>`,
+  bands: `-- job pin: brain learn, version 9 recipe\n-- reads olist_orders_full v1, olist_order_reviews v1\n-- build_bands in jobs/src/ceap_jobs/brain/bands.py`,
+  base: `-- job pin: ModelTrust.baseRate of low-score-risk v9`,
+  range: `-- memo pin: 52 orders x Wilson 95% range of 59.8% on 9,315\n-- reviewed orders in the band "not delivered when reviewed"`,
+  health: `-- job pin: monitor run on data version 6 (illustrative)`,
+  labels: `SELECT max(review_creation_date) FROM olist_order_reviews FOR VERSION AS OF <snapshot of v1>`,
+};
+const drawer = document.getElementById('drawer'), scrim = document.getElementById('scrim');
+function openDrawer(html) { drawer.innerHTML = `<div class="spread"><span></span><button class="btn" id="close">Close</button></div>${html}`; drawer.classList.add('on'); scrim.classList.add('on'); document.getElementById('close').focus(); document.getElementById('close').onclick = closeDrawer; }
+function closeDrawer() { drawer.classList.remove('on'); scrim.classList.remove('on'); }
+scrim.onclick = closeDrawer;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); if ((e.key === '/' || (e.key === 'k' && e.ctrlKey)) && !drawer.classList.contains('on')) { e.preventDefault(); openGoto(); } });
+function openStep(s, loop) {
+  openDrawer(`<div class="crumbs">Loop ${loop}, step ${s.n}</div><h2>${s.name}</h2>
+    <div class="row" style="margin-bottom:10px"><span class="chip ${capChip[s.cap]}">${capWord[s.cap]}</span><span class="chip ${s.run[1]}">${s.run[0]}</span></div>
+    <h3>What CEAP did</h3>${s.counts.map(c => `<p>${c} <button class="pin" data-pin="orders">pin</button></p>`).join('')}
+    ${s.gap ? `<h3>What is missing</h3><p>${s.gap}</p>` : ''}
+    <p class="muted">Done by ${s.part}.</p>${s.link ? `<a class="btn fill" href="#pipeline">Open ${s.link}</a>` : ''}`);
+}
+function openPin(k) {
+  openDrawer(`<div class="crumbs">Source</div><h2>Where this number comes from</h2><pre>${(SQL[k] || SQL.orders).replace(/</g, '&lt;')}</pre>
+    <p class="muted">Read-only. Pinned to the dataset versions and Iceberg snapshots above.</p><div class="row"><button class="btn fill">Run again</button><button class="btn">Pin to report</button></div>`);
+}
+function openGoto() {
+  openDrawer(`<h2>Go to</h2><input aria-label="Search" placeholder="Type a name" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--md-sys-color-outline);background:var(--md-sys-color-surface-container);color:inherit">
+    <p class="muted" style="margin-top:12px">Datasets</p><p><a href="#pipeline">Olist orders</a> · <a href="#pipeline">PaySim</a> · <a href="#pipeline">Online retail</a></p>
+    <p class="muted">Models</p><p><a href="#health">review-writer</a> · <a href="#portfolio">low-score-risk</a> · <a href="#portfolio">repurchase</a></p>
+    <p class="muted">Memos and reports</p><p><a href="#memo">Catch bad reviews on late orders</a> · <a href="#report">Olist, December</a></p>`);
+  drawer.querySelectorAll('a').forEach(a => a.addEventListener('click', closeDrawer));
+}
+document.getElementById('goto').onclick = openGoto;
+document.addEventListener('click', e => { const p = e.target.closest('.pin'); if (p) { e.stopPropagation(); openPin(p.dataset.pin); } });
+
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.getElementById('v-sci').classList.toggle('on', b.dataset.view === 'sci');
+  document.getElementById('v-lead').classList.toggle('on', b.dataset.view === 'lead');
+});
+
+const themes = ['auto', 'light', 'dark'];
+let ti = 0;
+document.getElementById('theme').onclick = () => {
+  ti = (ti + 1) % 3; const t = themes[ti];
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t;
+  document.getElementById('theme').textContent = 'Theme: ' + t;
+};
+
+const navOf = { home: 'home', pipeline: 'data', health: 'models', portfolio: 'models', memo: 'reports', report: 'reports', audit: 'programs' };
+function route() {
+  const id = (location.hash || '#home').slice(1);
+  const page = document.getElementById('p-' + id) ? id : 'home';
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + page));
+  document.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === navOf[page]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  closeDrawer(); window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
