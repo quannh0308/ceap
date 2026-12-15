@@ -132,8 +132,8 @@ func (r *reader) policy(s Step) Card {
 	run := r.derived("actions running", "count of ranked actions in state running", []Count{ranked}, float64(len(running)), "count")
 	wait := r.derived("actions blocked", "count of ranked actions in state blocked", []Count{ranked}, float64(len(blocked)), "count")
 	switch {
-	case len(blocked) > 0 && len(running) == 0:
-		text := fmt.Sprintf("%s ranked; %d blocked: %s.", plural(len(all), "action", "actions"), len(blocked), blocked[0].Blocked)
+	case len(blocked) > 0:
+		text := fmt.Sprintf("%s ranked; %d running, %d blocked: %s.", plural(len(all), "action", "actions"), len(running), len(blocked), blocked[0].Blocked)
 		return card(s, Attention, text, "Fix what blocks them, or start an action that can run.", ranked, wait, run)
 	case len(running) > 0:
 		text := fmt.Sprintf("%s ranked; %d running.", plural(len(all), "action", "actions"), len(running))
@@ -145,6 +145,8 @@ func (r *reader) policy(s Step) Card {
 func (r *reader) brainNotReady(s Step) (Card, bool) {
 	b := r.in.Brain
 	switch {
+	case !r.in.Learned && len(r.routedAnswers()) > 0:
+		return r.routedOnly(s), true
 	case !r.in.Learned:
 		return card(s, NotRun, "CEAP has not learned from this family yet.", "Press Learn on What CEAP learned."), true
 	case b.Status == brain.StateLearning:
@@ -157,6 +159,36 @@ func (r *reader) brainNotReady(s Step) (Card, bool) {
 
 func (r *reader) brainCount(label, output string, n int) Count {
 	return r.job(label, "brain", r.in.Brain.LearnedAt, output, r.brainReads(), float64(n), "count")
+}
+
+// routedOnly is a step whose outcomes all go to an app or are refused: that is a result, not missing work.
+func (r *reader) routedOnly(s Step) Card {
+	var via, refused []string
+	for _, a := range r.routedAnswers() {
+		if a.State == packs.StateRefused {
+			refused = append(refused, a.Label)
+		} else {
+			via = append(via, a.Label+" ("+packs.AppTitle(a.App)+")")
+		}
+	}
+	text := "CEAP's own models have nothing to learn here"
+	if len(via) > 0 {
+		text += "; an app learns " + strings.Join(via, ", ")
+	}
+	if len(refused) > 0 {
+		text += "; refused, because it cannot be tested fairly: " + strings.Join(refused, ", ")
+	}
+	return card(s, Done, text+".", "", r.routed()...)
+}
+
+func (r *reader) routedAnswers() []packs.Answer {
+	var out []packs.Answer
+	for _, a := range r.in.Facts.Answers {
+		if (a.State == packs.StateCanLearn && a.Via == packs.ViaApp) || a.State == packs.StateRefused {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func (r *reader) routed() []Count {

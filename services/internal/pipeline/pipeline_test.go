@@ -109,7 +109,7 @@ func TestOlistCardsShowARunStatePerStep(t *testing.T) {
 	if c := p.ColdStart[3]; !strings.Contains(c.Text, "2,965 orders") || c.Next == "" || c.Link != "quality" {
 		t.Fatalf("clean %+v", c)
 	}
-	if c := p.ColdStart[7]; c.Text != "2 actions ranked; 1 blocked: no contact column." || c.Next == "" {
+	if c := p.ColdStart[7]; c.Text != "2 actions ranked; 0 running, 1 blocked: no contact column." || c.Next == "" {
 		t.Fatalf("policy %+v", c)
 	}
 	if c := p.ColdStart[5]; !strings.Contains(c.Text, "2 of 3 passed every label check") {
@@ -133,6 +133,13 @@ func TestPaySimCountsRoutedAndRefusedOutcomesAsTheirOwnLines(t *testing.T) {
 	}
 	if p.ColdStart[7].State != Done || p.Production[3].State != Attention {
 		t.Fatalf("policy %s, remedy %s", p.ColdStart[7].State, p.Production[3].State)
+	}
+	in := paysim()
+	in.Learned, in.Brain = false, brain.State{}
+	in.Facts.Answers[0].Label, in.Facts.Answers[1].Label = "fraud", "dormant account"
+	p = read(t, in)
+	if c := p.ColdStart[5]; c.State != Done || c.Text != "CEAP's own models have nothing to learn here; an app learns fraud (Fraud check); refused, because it cannot be tested fairly: dormant account." || len(c.Counts) != 2 {
+		t.Fatalf("routed only %+v", c)
 	}
 }
 

@@ -238,7 +238,7 @@ func describePackFamily(f Family) (string, bool) {
 		}
 		out := fmt.Sprintf("%s: %s %ss", kind, formatCount(main.Rows), noun)
 		if c, ok := packColumn(p, main, "client"); ok {
-			out += fmt.Sprintf(" from %s %s", formatCount(c.DistinctCount), senderWord(c.Name))
+			out += fmt.Sprintf(" from %s %s", formatCount(min(c.DistinctCount, main.Rows)), senderWord(c.Name))
 		}
 		if c, ok := packColumn(p, main, "fraud_flag"); ok && c.Mean != nil {
 			out += fmt.Sprintf(", %s marked as fraud (%.1f%%)", formatCount(int64(math.Round(*c.Mean*float64(main.Rows)))), *c.Mean*100)
