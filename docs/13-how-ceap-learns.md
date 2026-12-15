@@ -111,7 +111,7 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 **Challenger.** A new model version or method that competes with the champion. In CEAP: a brain path version becomes the champion model only when it meets the promotion bar (`judge_challenger` and `find_failure` in `brain/judge.py`). Its AUC gap lower bound must be above 0. Its top-10% gain over the rule must be at least 0.10. Its calibration error after calibration must be at most 0.05. Otherwise its status is `rejected`, and the rule decides when no champion model exists. A champion model is `retired` when the rule baseline changes (`settle_champion` in `brain/job.py`). For fill methods, a challenger runs live on 20% of treated gaps (milestone 23, evaluation). Olist version 9: review-writer is the champion model (top-10% gain +20%, calibration error 0.017). low-score-risk is `rejected` with "lift < 0.10" (top-10% gain 2.8%). New versions write this reason as "top-10% gain < 10%". repurchase is `rejected` with "gap not above 0".
 
-**No labels.** The status of a brain path model with fewer than 200 examples (`MIN_EXAMPLES`) or fewer than 20 positives. On the response model path a version gets `no_labels` below 500 labelled rows (`MIN_LABELS` in `train/job.py`), and the train state machine stops before SageMaker.
+**No labels.** The status of a brain path model with fewer than 200 examples (`MIN_EXAMPLES`) or fewer than 20 positives. The model card shows it as "Needs more data", the same words the Summary uses for a pack template that lacks a table. On the response model path a version gets `no_labels` below 500 labelled rows (`MIN_LABELS` in `train/job.py`), and the train state machine stops before SageMaker.
 
 ## Trust
 

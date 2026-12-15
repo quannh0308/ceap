@@ -31,7 +31,13 @@ The bank pack brings four templates:
 | cross-sell | a first card within 365 days after the cutoff date | t + 365 days | planned: milestone 39b |
 | loan default | the loan is in default | the end of the data | refused: loan status is read once at the end of the data |
 
-CEAP's own models learn order outcomes only. So the fraud template says "Can learn" and links the Fraud check app, and "What CEAP learned" shows it as learned by an app. When the Fraud check app is not installed, the Summary and Actions suggest "Hold risky cash withdrawals: install Fraud check", with the fraud count and the mined fact behind it. Under 500 fraud rows, the suggestion says the sample is small. With the bank pack active, "What CEAP learned" shows the bank templates only, and no review model. Products and Customers show only when a table has an `item` or a `person` column.
+CEAP's own models do not learn fraud; the Fraud check app does. So the fraud template says "Can learn" and links the Fraud check app, and "What CEAP learned" shows it as learned by an app. When the Fraud check app is not installed, the Summary and Actions suggest "Hold risky cash withdrawals: install Fraud check", with the fraud count and the mined fact behind it. Under 500 fraud rows, the suggestion says the sample is small. With the bank pack active, "What CEAP learned" shows the bank templates only, and no review model. Products and Customers show only when a table has an `item` or a `person` column.
+
+The same link holds on Proposals and Brief. A goal on the fraud flag, from the brief or from the data, says "CEAP's own models do not learn fraud; the Fraud check app does, so act on this goal through that app". Its proposal lists the Fraud check action, and its Brief check reads Confirmed with the label counts (57 positives in 5,000 examples on PaySim). `brief.LinkApps` applies this when a brief is read and again when the brief or the proposals are served, so a brief read before the change shows it too. On data with no orders table, no goal text names an order key. "What CEAP learned" shows label counts for an outcome with no trained version, and no recipe or measures.
+
+With the bank pack, Columns and checks tags `step` as the transaction time and fills a column with no note from the pack role, such as "From the bank pack: id of a bank client". Columns CEAP adds lists the status columns in bank words: no segment, and `risk` is the Fraud check app's fraud risk.
+
+Until a dataset's columns are confirmed, every page that needs a confirmed version says "CEAP has not read this data yet" with one button, "Confirm what each column means first", which opens Columns and checks.
 
 ## Personal data (built in milestone 39a)
 
@@ -39,7 +45,7 @@ A **personal column** holds data about a person, such as a name, phone number, c
 
 ### Detection
 
-The ingest job is the only job that reads raw values. It runs the detectors (`jobs/src/ceap_jobs/personal/detect.py`) on up to 10,000 values per column. A value-based kind needs at least 80% of the sampled non-empty values to pass. The Go detectors (`services/internal/personal`) run the same rules on the shared case file `packs/testdata/personal-cases.json`. Each finding names its kind, its reason and its normaliser, for example `phone@1`. The proposer adds the findings to the schema proposal, and the person confirms or removes each one.
+The ingest job is the only job that reads raw values. It runs the detectors (`jobs/src/ceap_jobs/personal/detect.py`) on up to 10,000 values per column. A value-based kind needs at least 80% of the sampled non-empty values to pass. The Go detectors (`services/internal/personal`) run the same rules on the shared case file `packs/testdata/personal-cases.json`. Each finding names its kind, its reason and its normaliser, for example `phone@1`. The proposer adds the findings to the schema proposal, and the person confirms or removes each one. Columns and checks shows each finding under the source column name, such as "ho_ten: Personal data, name (100% of 2000 sampled values are words like a person's name). CEAP keeps only a hash." A personal `phone` or `email` column counts as a contact route: Details then says the numbers are kept in the personal store and how many people campaigns can reach.
 
 ### Where raw values live
 
