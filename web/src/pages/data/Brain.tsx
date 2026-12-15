@@ -82,22 +82,30 @@ function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; ac
   const drivers = model.decider === 'rule' ? [] : model.drivers ?? [];
   const title = <>{model.outcome} <Chip tone={state.tone}>{state.label}</Chip></>;
   const trained = model.version !== undefined;
-  const labels = describeLabelCount(model);
   return (
     <li className={`model-card ${model.state}`}>
       <Card title={title} label={model.outcome}>
         {trained && <TrustLine recipe={model.recipe} trust={model.trust} />}
         <p className="verdict">{describeModel(model)}</p>
-        {!trained && labels && <p className="muted label-count">{labels}</p>}
-        {describeRuleUse(model) && <p className="rule-use">{describeRuleUse(model)}</p>}
-        {describeSplit(model) && <p className="muted">{describeSplit(model)}</p>}
+        {!trained && <LabelCount model={model} />}
+        <RuleLines model={model} />
         <UsedBy id={id} model={model} actions={actions} />
         {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${model.outcome}`} /></>}
-        {trained && <Measures model={model} />}
-        {trained && <TrustDetails recipe={model.recipe} trust={model.trust} />}
+        {trained && <><Measures model={model} /><TrustDetails recipe={model.recipe} trust={model.trust} /></>}
       </Card>
     </li>
   );
+}
+
+function LabelCount({ model }: { model: LearnedModel }) {
+  const text = describeLabelCount(model);
+  return text ? <p className="muted label-count">{text}</p> : null;
+}
+
+function RuleLines({ model }: { model: LearnedModel }) {
+  const use = describeRuleUse(model);
+  const split = describeSplit(model);
+  return <>{use && <p className="rule-use">{use}</p>}{split && <p className="muted">{split}</p>}</>;
 }
 
 function LearningLoop({ loop }: { loop: DataBrain['loop'] }) {
@@ -135,7 +143,7 @@ function LearnButton({ id, brain }: { id: string; brain: DataBrain }) {
 
 function BrainBody({ id, brain }: { id: string; brain: DataBrain }) {
   const actions = useActions(id).data?.actions ?? [];
-  if (brain.state === 'unavailable' && brain.models.length === 0) return <NotReady what="Learning" reason={brain.reason} />;
+  if (brain.state === 'unavailable' && brain.models.length === 0) return <NotReady titled what="Learning" reason={brain.reason} />;
   return (
     <>
       {isLearning(brain) && <Banner tone="info" icon="schedule">CEAP is learning from the latest outcomes. This takes a few minutes.</Banner>}
@@ -153,7 +161,7 @@ export function Brain() {
   const header = (actions?: ReactNode) => <PageHeader title="What CEAP learned" subtitle="CEAP learns from this data's own outcomes, tests each model against a simple rule, and ranks actions with the winner." actions={actions} />;
   const programModels = <p className="muted">Programs train their own models too. <Link to="/models">See program models on Models</Link>.</p>;
   if (brain.isPending) return <Skeleton label="Loading what CEAP learned" />;
-  if (brain.isError) return <div className="data-page">{header()}<NotReady what="Learning" reason="CEAP is still setting up learning for this data. Check back soon." /></div>;
+  if (brain.isError) return <div className="data-page">{header()}<NotReady titled failed what="Learning" reason="CEAP is still setting up learning for this data. Check back soon." /></div>;
   return (
     <div className="data-page brain">
       {header(<LearnButton id={id} brain={brain.data} />)}

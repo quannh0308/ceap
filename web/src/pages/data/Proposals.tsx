@@ -6,6 +6,7 @@ import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { useBrief, useDecide, useProposals, type Claim, type GoalDecisionInput, type GoalProposal } from './briefQueries';
+import { NotReady } from './NotReady';
 import { cadenceChoices, DECIDERS, DECISIONS, describeLimit, describeMode, describeOutcome, describeShared, PROPOSAL_STATES, SOURCES, startedTitles } from './proposalWords';
 
 const PHONE = '(max-width: 599px)';
@@ -191,7 +192,7 @@ export function Proposals() {
   const proposals = useProposals(id);
   const brief = useBrief(id);
   if (proposals.isPending) return <Skeleton label="Loading the proposals" />;
-  if (proposals.isError) return <Banner tone="error" icon="error">Could not load the proposals: {describeProblem(proposals.error)}</Banner>;
+  if (proposals.isError) return <div className="data-page proposals"><PageHeader title="Proposals" /><NotReady titled failed what="Proposals" reason={`Could not load the proposals: ${describeProblem(proposals.error)}`} /></div>;
   const p = proposals.data;
   const contradicted = (brief.data?.claims ?? []).filter((c) => c.check.result === 'contradicted');
   return (

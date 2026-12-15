@@ -184,7 +184,13 @@ test('status columns turn on and show counts and a sample', async () => {
   await expectNoSeriousIssues(container);
 });
 
+function confirmOlist() {
+  const d = createDemoState().datasets.olist_orders;
+  server.use(http.get(`${API}/datasets/olist_orders`, () => HttpResponse.json({ ...d, schema: { ...d.schema, status: 'CONFIRMED' } })));
+}
+
 test('pages say not ready yet when the server cannot answer', async () => {
+  confirmOlist();
   const fail = () => HttpResponse.json({ code: 'internal', message: 'not built', details: [] }, { status: 500 });
   server.use(http.get(`${API}/datasets/:id/home`, fail), http.get(`${API}/datasets/:id/products`, fail), http.get(`${API}/datasets/:id/actions`, fail), http.get(`${API}/datasets/:id/customers`, fail), http.get(`${API}/datasets/:id/status`, fail));
   renderApp('/data/olist_orders');
@@ -240,4 +246,16 @@ test('helpers group families, pick a campaign and format numbers', () => {
   expect(describeState('unavailable')).toMatch(/does not have/);
   expect(describeState('ready')).toBeUndefined();
   expect(listCustomerNumbers({ id: 'x', state: 'ready', people: 3, repeat: 1, segments: [] })).toEqual([{ label: 'People', value: '3' }, { label: 'Came back', value: '1' }]);
+});
+
+test('every page of data with unconfirmed columns says to confirm them first, under its own h1', async () => {
+  const fail = () => HttpResponse.json({ code: 'not_found', message: 'dataset not found', details: [] }, { status: 404 });
+  server.use(http.get(`${API}/datasets/:id/home`, fail), http.get(`${API}/datasets/:id/products`, fail), http.get(`${API}/datasets/:id/actions`, fail),
+    http.get(`${API}/datasets/:id/customers`, fail), http.get(`${API}/datasets/:id/status`, fail), http.get(`${API}/datasets/:id/proposals`, fail), http.get(`${API}/datasets/:id/brain`, fail));
+  for (const path of ['', 'products', 'customers', 'actions', 'details/adds', 'proposals', 'brain']) {
+    const { unmount } = renderApp(`/data/olist_orders${path ? `/${path}` : ''}`);
+    expect(await screen.findByRole('link', { name: 'Confirm what each column means first' })).toHaveAttribute('href', '/data/olist_orders/details/columns');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    unmount();
+  }
 });

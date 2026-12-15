@@ -177,6 +177,8 @@ test('a failed learn start says so', async () => {
 });
 
 test('the brain page is calm when the backend is not ready, and says when nothing can be learned', async () => {
+  const d = createDemoState().datasets.olist_orders;
+  server.use(http.get(`${API}/datasets/olist_orders`, () => HttpResponse.json({ ...d, schema: { ...d.schema, status: 'CONFIRMED' } })));
   server.use(http.get(`${API}/datasets/:id/brain`, () => HttpResponse.json({ code: 'internal', message: 'boom', details: [] }, { status: 500 })));
   renderApp('/data/olist_orders/brain');
   expect(await screen.findByText('Learning is not ready yet')).toBeInTheDocument();

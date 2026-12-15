@@ -57,11 +57,11 @@ export function Skeleton({ lines = 3, label = 'Loading' }: { lines?: number; lab
   );
 }
 
-export function EmptyState({ icon = 'info', title, text, action }: { icon?: IconName; title: string; text: string; action?: ReactNode }) {
+export function EmptyState({ icon = 'info', title, text, action, heading: Heading = 'h2' }: { icon?: IconName; title: string; text: string; action?: ReactNode; heading?: 'h1' | 'h2' }) {
   return (
     <div className="empty-state">
       <Icon name={icon} size={40} />
-      <h2 className="empty-title">{title}</h2>
+      <Heading className="empty-title">{title}</Heading>
       <p>{text}</p>
       {action}
     </div>
