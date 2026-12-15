@@ -748,6 +748,48 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /datasets/{id}/brain:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getDataBrain
+      x-mcp-tool: data_brain
+      x-mcp-access: read
+      summary: Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop
+      responses:
+        "200":
+          description: The models and the loop
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataBrain"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /datasets/{id}/brain/learn:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      operationId: startBrainLearning
+      summary: Build labels from the family's own outcomes and train every model the family supports, then re-rank the actions
+      responses:
+        "200":
+          description: The models with their new training state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataBrain"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /datasets/{id}/insights/run:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -4299,6 +4341,20 @@ components:
         holdout: { type: number, format: double }
         programId: { type: string }
         needId: { type: string }
+        expectedValue:
+          type: number
+          format: double
+          description: Expected good outcomes from running the action now, reach x predicted chance x outcome value, minus cost; empty when no champion model covers it
+        chance:
+          type: number
+          format: double
+          description: Mean predicted chance of the outcome over the records the action reaches
+        model: { type: string, description: "The champion model behind chance, name@version" }
+        drivers:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/Driver"
         link: { type: string, description: "The page the started action lives on" }
         since:
           type: string
@@ -4363,6 +4419,10 @@ components:
           description: Buyers with a done order of this product and no review of that order
         photos: { type: integer }
         completeness: { type: number, format: double }
+        risk:
+          type: number
+          format: double
+          description: Mean predicted chance of a 1 or 2 star review over this product's open orders, from the low-score-risk champion
         flags:
           type: array
           items: { type: string, pattern: "^(no_review|low_score|few_photos|incomplete)$" }
@@ -4453,6 +4513,82 @@ components:
           items:
             type: object
             additionalProperties: { type: string }
+    DataBrain:
+      type: object
+      description: What CEAP has learned about a dataset family - the models it trained on the family's own outcomes, how well each predicts against the rule it replaces, and what moves each prediction
+      required: [id, state, models, loop]
+      properties:
+        id: { type: string }
+        state:
+          type: string
+          pattern: "^(ready|learning|unavailable)$"
+        reason: { type: string }
+        models:
+          type: array
+          items:
+            $ref: "#/components/schemas/LearnedModel"
+        loop:
+          type: array
+          description: The steps of the decide-act-learn loop with their last time and state
+          items:
+            type: object
+            required: [step, label, state]
+            properties:
+              step: { type: string, pattern: "^(notice|predict|decide|act|learn)$" }
+              label: { type: string }
+              state: { type: string, pattern: "^(done|running|waiting|blocked)$" }
+              at: { type: string, format: date-time }
+              note: { type: string }
+    LearnedModel:
+      type: object
+      required: [name, outcome, entity, state, examples, positives]
+      properties:
+        name: { type: string, example: low-score-risk }
+        outcome:
+          type: string
+          description: What the model predicts, in plain words
+          example: "The order gets a 1 or 2 star review"
+        entity: { type: string, example: order }
+        state:
+          type: string
+          pattern: "^(champion|rejected|training|no_labels)$"
+        reason: { type: string }
+        version: { type: integer }
+        trainedAt: { type: string, format: date-time }
+        examples: { type: integer, format: int64 }
+        positives: { type: integer, format: int64 }
+        auc: { type: number, format: double }
+        ruleAuc: { type: number, format: double }
+        liftAtTop:
+          type: number
+          format: double
+          description: Share of true outcomes in the model's top 10% over the same share for the rule's top 10%, minus 1
+        calibration:
+          type: number
+          format: double
+          description: Mean absolute gap between predicted and observed rates over 10 bins, 0 is perfect
+        drivers:
+          type: array
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/Driver"
+        actionIds:
+          type: array
+          items: { type: string }
+    Driver:
+      type: object
+      required: [feature, label, weight]
+      properties:
+        feature: { type: string }
+        label: { type: string, example: "Days from purchase to delivery" }
+        weight:
+          type: number
+          format: double
+          description: Share of the model's total gain from this feature, 0 to 1
+        direction:
+          type: string
+          pattern: "^(up|down|mixed)$"
+          description: Whether higher values raise or lower the predicted chance
     Error:
       type: object
       required: [code, message, details]

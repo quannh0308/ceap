@@ -11,6 +11,25 @@ import (
 
 var Tools = []Tool{
 	{
+		Name:        "data_brain",
+		Operation:   "GetDataBrain",
+		Description: "Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetDataBrain(ctx, gen.GetDataBrainRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetDataBrainResponse)
+		},
+	},
+	{
 		Name:        "data_home",
 		Operation:   "GetDataHome",
 		Description: "Read what a dataset family contains, how good its data is and the top suggested actions",

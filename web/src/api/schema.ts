@@ -513,6 +513,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/brain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop */
+        get: operations["getDataBrain"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/brain/learn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build labels from the family's own outcomes and train every model the family supports, then re-rank the actions */
+        post: operations["startBrainLearning"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/insights/run": {
         parameters: {
             query?: never;
@@ -2604,6 +2642,19 @@ export interface components {
             holdout?: number;
             programId?: string;
             needId?: string;
+            /**
+             * Format: double
+             * @description Expected good outcomes from running the action now, reach x predicted chance x outcome value, minus cost; empty when no champion model covers it
+             */
+            expectedValue?: number;
+            /**
+             * Format: double
+             * @description Mean predicted chance of the outcome over the records the action reaches
+             */
+            chance?: number;
+            /** @description The champion model behind chance, name@version */
+            model?: string;
+            drivers?: components["schemas"]["Driver"][];
             /** @description The page the started action lives on */
             link?: string;
             /**
@@ -2661,6 +2712,11 @@ export interface components {
             photos?: number;
             /** Format: double */
             completeness: number;
+            /**
+             * Format: double
+             * @description Mean predicted chance of a 1 or 2 star review over this product's open orders, from the low-score-risk champion
+             */
+            risk?: number;
             flags: string[];
             next?: {
                 label: string;
@@ -2729,6 +2785,70 @@ export interface components {
             sample: {
                 [key: string]: string;
             }[];
+        };
+        /** @description What CEAP has learned about a dataset family - the models it trained on the family's own outcomes, how well each predicts against the rule it replaces, and what moves each prediction */
+        DataBrain: {
+            id: string;
+            state: string;
+            reason?: string;
+            models: components["schemas"]["LearnedModel"][];
+            /** @description The steps of the decide-act-learn loop with their last time and state */
+            loop: {
+                step: string;
+                label: string;
+                state: string;
+                /** Format: date-time */
+                at?: string;
+                note?: string;
+            }[];
+        };
+        LearnedModel: {
+            /** @example low-score-risk */
+            name: string;
+            /**
+             * @description What the model predicts, in plain words
+             * @example The order gets a 1 or 2 star review
+             */
+            outcome: string;
+            /** @example order */
+            entity: string;
+            state: string;
+            reason?: string;
+            version?: number;
+            /** Format: date-time */
+            trainedAt?: string;
+            /** Format: int64 */
+            examples: number;
+            /** Format: int64 */
+            positives: number;
+            /** Format: double */
+            auc?: number;
+            /** Format: double */
+            ruleAuc?: number;
+            /**
+             * Format: double
+             * @description Share of true outcomes in the model's top 10% over the same share for the rule's top 10%, minus 1
+             */
+            liftAtTop?: number;
+            /**
+             * Format: double
+             * @description Mean absolute gap between predicted and observed rates over 10 bins, 0 is perfect
+             */
+            calibration?: number;
+            drivers?: components["schemas"]["Driver"][];
+            actionIds?: string[];
+        };
+        Driver: {
+            feature: string;
+            /** @example Days from purchase to delivery */
+            label: string;
+            /**
+             * Format: double
+             * @description Share of the model's total gain from this feature, 0 to 1
+             */
+            weight: number;
+            /** @description Whether higher values raise or lower the predicted chance */
+            direction?: string;
         };
         Error: {
             code: string;
@@ -3709,6 +3829,57 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getDataBrain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The models and the loop */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataBrain"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startBrainLearning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The models with their new training state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataBrain"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     runDatasetChecks: {

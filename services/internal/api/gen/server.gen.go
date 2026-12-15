@@ -1658,6 +1658,23 @@ type ContentRow struct {
 	Rows  int64  `json:"rows"`
 }
 
+// DataBrain What CEAP has learned about a dataset family - the models it trained on the family's own outcomes, how well each predicts against the rule it replaces, and what moves each prediction
+type DataBrain struct {
+	Id string `json:"id"`
+
+	// Loop The steps of the decide-act-learn loop with their last time and state
+	Loop []struct {
+		At    *time.Time `json:"at,omitempty"`
+		Label string     `json:"label"`
+		Note  *string    `json:"note,omitempty"`
+		State string     `json:"state"`
+		Step  string     `json:"step"`
+	} `json:"loop"`
+	Models []LearnedModel `json:"models"`
+	Reason *string        `json:"reason,omitempty"`
+	State  string         `json:"state"`
+}
+
 // DataFamily The main dataset and the tables linked to it by program joins or confirmed links
 type DataFamily struct {
 	Id string `json:"id"`
@@ -2076,6 +2093,19 @@ type DrillDown struct {
 	Sql        string     `json:"sql"`
 }
 
+// Driver defines model for Driver.
+type Driver struct {
+	// Direction Whether higher values raise or lower the predicted chance
+	Direction *string `json:"direction,omitempty"`
+	Feature   string  `json:"feature"`
+
+	// Label Example: Days from purchase to delivery
+	Label string `json:"label"`
+
+	// Weight Share of the model's total gain from this feature, 0 to 1
+	Weight float64 `json:"weight"`
+}
+
 // EnrichSummary What grounded enrich did in the run; a dry run calls the app only for the masked check
 type EnrichSummary struct {
 	Calls int `json:"calls"`
@@ -2309,6 +2339,37 @@ type KindStats struct {
 	Executed       int      `json:"executed"`
 	Kind           string   `json:"kind"`
 	SuccessRate    float64  `json:"successRate"`
+}
+
+// LearnedModel defines model for LearnedModel.
+type LearnedModel struct {
+	ActionIds *[]string `json:"actionIds,omitempty"`
+	Auc       *float64  `json:"auc,omitempty"`
+
+	// Calibration Mean absolute gap between predicted and observed rates over 10 bins, 0 is perfect
+	Calibration *float64  `json:"calibration,omitempty"`
+	Drivers     *[]Driver `json:"drivers,omitempty"`
+
+	// Entity Example: order
+	Entity   string `json:"entity"`
+	Examples int64  `json:"examples"`
+
+	// LiftAtTop Share of true outcomes in the model's top 10% over the same share for the rule's top 10%, minus 1
+	LiftAtTop *float64 `json:"liftAtTop,omitempty"`
+
+	// Name Example: low-score-risk
+	Name string `json:"name"`
+
+	// Outcome What the model predicts, in plain words
+	//
+	// Example: The order gets a 1 or 2 star review
+	Outcome   string     `json:"outcome"`
+	Positives int64      `json:"positives"`
+	Reason    *string    `json:"reason,omitempty"`
+	RuleAuc   *float64   `json:"ruleAuc,omitempty"`
+	State     string     `json:"state"`
+	TrainedAt *time.Time `json:"trainedAt,omitempty"`
+	Version   *int       `json:"version,omitempty"`
 }
 
 // Lift defines model for Lift.
@@ -2549,8 +2610,11 @@ type ProductRow struct {
 	Product        string   `json:"product"`
 	Revenue        *float64 `json:"revenue,omitempty"`
 	Reviews        int64    `json:"reviews"`
-	Score          *float64 `json:"score,omitempty"`
-	Units          int64    `json:"units"`
+
+	// Risk Mean predicted chance of a 1 or 2 star review over this product's open orders, from the low-score-risk champion
+	Risk  *float64 `json:"risk,omitempty"`
+	Score *float64 `json:"score,omitempty"`
+	Units int64    `json:"units"`
 }
 
 // ProgramCreated defines model for ProgramCreated.
@@ -3091,18 +3155,28 @@ type SuggestedAction struct {
 	// By Who the action asks - customers, the source system owner, or CEAP itself
 	By      string  `json:"by"`
 	Cadence *string `json:"cadence,omitempty"`
-	Count   int64   `json:"count"`
+
+	// Chance Mean predicted chance of the outcome over the records the action reaches
+	Chance  *float64  `json:"chance,omitempty"`
+	Count   int64     `json:"count"`
+	Drivers *[]Driver `json:"drivers,omitempty"`
 
 	// Evidence The version-pinned SQL or the profile fact behind the count
-	Evidence *string  `json:"evidence,omitempty"`
-	Holdout  *float64 `json:"holdout,omitempty"`
+	Evidence *string `json:"evidence,omitempty"`
+
+	// ExpectedValue Expected good outcomes from running the action now, reach x predicted chance x outcome value, minus cost; empty when no champion model covers it
+	ExpectedValue *float64 `json:"expectedValue,omitempty"`
+	Holdout       *float64 `json:"holdout,omitempty"`
 
 	// Id Example: campaign-reviews
 	Id   string `json:"id"`
 	Kind string `json:"kind"`
 
 	// Link The page the started action lives on
-	Link      *string `json:"link,omitempty"`
+	Link *string `json:"link,omitempty"`
+
+	// Model The champion model behind chance, name@version
+	Model     *string `json:"model,omitempty"`
 	NeedId    *string `json:"needId,omitempty"`
 	ProgramId *string `json:"programId,omitempty"`
 	Rank      int     `json:"rank"`
@@ -3436,6 +3510,12 @@ type ServerInterface interface {
 	// StartDatasetAction Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
 	// (POST /datasets/{id}/actions/{actionId}/start)
 	StartDatasetAction(w http.ResponseWriter, r *http.Request, id DatasetId, actionId string)
+	// GetDataBrain Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop
+	// (GET /datasets/{id}/brain)
+	GetDataBrain(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// StartBrainLearning Build labels from the family's own outcomes and train every model the family supports, then re-rank the actions
+	// (POST /datasets/{id}/brain/learn)
+	StartBrainLearning(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
 	// (GET /datasets/{id}/checks)
 	ListDatasetChecks(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -4037,6 +4117,58 @@ func (siw *ServerInterfaceWrapper) StartDatasetAction(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StartDatasetAction(w, r, id, actionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDataBrain operation middleware
+func (siw *ServerInterfaceWrapper) GetDataBrain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDataBrain(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartBrainLearning operation middleware
+func (siw *ServerInterfaceWrapper) StartBrainLearning(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartBrainLearning(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5623,6 +5755,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/actions/{actionId}/start", wrapper.StartDatasetAction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/status", wrapper.GetDatasetStatusColumns)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/status", wrapper.SetDatasetStatusColumns)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/brain", wrapper.GetDataBrain)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/brain/learn", wrapper.StartBrainLearning)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/insights/run", wrapper.RunDatasetChecks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/checks", wrapper.ListDatasetChecks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/needs", wrapper.ListDataNeeds)
@@ -6715,6 +6849,148 @@ func (response StartDatasetAction404JSONResponse) VisitStartDatasetActionRespons
 type StartDatasetAction409JSONResponse struct{ ConflictJSONResponse }
 
 func (response StartDatasetAction409JSONResponse) VisitStartDatasetActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataBrainRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetDataBrainResponseObject interface {
+	VisitGetDataBrainResponse(w http.ResponseWriter) error
+}
+
+type GetDataBrain200JSONResponse DataBrain
+
+func (response GetDataBrain200JSONResponse) VisitGetDataBrainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataBrain400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetDataBrain400JSONResponse) VisitGetDataBrainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataBrain401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetDataBrain401JSONResponse) VisitGetDataBrainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataBrain404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetDataBrain404JSONResponse) VisitGetDataBrainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBrainLearningRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type StartBrainLearningResponseObject interface {
+	VisitStartBrainLearningResponse(w http.ResponseWriter) error
+}
+
+type StartBrainLearning200JSONResponse DataBrain
+
+func (response StartBrainLearning200JSONResponse) VisitStartBrainLearningResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBrainLearning400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartBrainLearning400JSONResponse) VisitStartBrainLearningResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBrainLearning401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartBrainLearning401JSONResponse) VisitStartBrainLearningResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBrainLearning404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartBrainLearning404JSONResponse) VisitStartBrainLearningResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBrainLearning409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartBrainLearning409JSONResponse) VisitStartBrainLearningResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
@@ -10225,6 +10501,12 @@ type StrictServerInterface interface {
 	// StartDatasetAction Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
 	// (POST /datasets/{id}/actions/{actionId}/start)
 	StartDatasetAction(ctx context.Context, request StartDatasetActionRequestObject) (StartDatasetActionResponseObject, error)
+	// GetDataBrain Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop
+	// (GET /datasets/{id}/brain)
+	GetDataBrain(ctx context.Context, request GetDataBrainRequestObject) (GetDataBrainResponseObject, error)
+	// StartBrainLearning Build labels from the family's own outcomes and train every model the family supports, then re-rank the actions
+	// (POST /datasets/{id}/brain/learn)
+	StartBrainLearning(ctx context.Context, request StartBrainLearningRequestObject) (StartBrainLearningResponseObject, error)
 	// ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
 	// (GET /datasets/{id}/checks)
 	ListDatasetChecks(ctx context.Context, request ListDatasetChecksRequestObject) (ListDatasetChecksResponseObject, error)
@@ -10902,6 +11184,58 @@ func (sh *strictHandler) StartDatasetAction(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StartDatasetActionResponseObject); ok {
 		if err := validResponse.VisitStartDatasetActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDataBrain operation middleware
+func (sh *strictHandler) GetDataBrain(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetDataBrainRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDataBrain(ctx, request.(GetDataBrainRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDataBrain")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDataBrainResponseObject); ok {
+		if err := validResponse.VisitGetDataBrainResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartBrainLearning operation middleware
+func (sh *strictHandler) StartBrainLearning(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request StartBrainLearningRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartBrainLearning(ctx, request.(StartBrainLearningRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartBrainLearning")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartBrainLearningResponseObject); ok {
+		if err := validResponse.VisitStartBrainLearningResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
