@@ -10,7 +10,14 @@ from hypothesis import strategies as hs
 from pyspark.sql import SparkSession
 from sklearn.ensemble import HistGradientBoostingClassifier  # type: ignore[import-untyped]
 
-from ceap_jobs.brain.examples import FEATURES, build_base, build_examples, check_plan, example_table
+from ceap_jobs.brain.examples import (
+    FEATURES,
+    build_base,
+    build_examples,
+    check_plan,
+    example_table,
+    score_table,
+)
 from ceap_jobs.brain.job import learn_outcome, run
 from ceap_jobs.brain.judge import (
     bootstrap_gap_low,
@@ -47,7 +54,8 @@ def make_shop(n: int, seed: int = 3) -> dict[str, list[tuple[Any, ...]]]:
         low = (wait == 30 and rng.random() < 0.5) or (i % 7 == 0 and rng.random() < 0.95)
         created = bought + timedelta(days=10) if wait == 30 else delivered + timedelta(days=1)
         buyer = f"c{i}"
-        orders.append((f"o{i}", buyer, bought, delivered, bought + timedelta(days=12), int(low)))
+        shipped = None if i >= n - 30 else delivered
+        orders.append((f"o{i}", buyer, bought, shipped, bought + timedelta(days=12), int(low)))
         people.append((buyer, f"u{i % (n // 3)}", rng.choice(["SP", "RJ"])))
         reviews.append((f"o{i}", 1 if low else 5, "bad" if rng.random() < 0.4 else None, created))
         lines.append((f"o{i}", f"p{i % 7}", 50.0, 10.0))
@@ -212,14 +220,28 @@ def test_run_learns_and_records_versions(spark: SparkSession, shop: dict[str, An
     assert low["version"] == 1 and len(low["drivers"]) == 8
     assert ("MODEL#low-score-risk@b_orders", "CHAMPION") in db.items
     assert spark.catalog.tableExists(f"local.ceap.{example_table('b_orders', 'low-score-risk')}")
+    scores = spark.table(f"local.ceap.{score_table('b_orders', 'low-score-risk')}").collect()
+    assert len(scores) == 900 == low["scores"]["scored"]
+    summary = low["scores"]
+    assert summary["watch"] <= summary["open"] and summary["unreviewed"] == 0
+    assert 0 < summary["topCut"] < 1 and summary["products"] == 7
+    risk = spark.table("local.ceap.risk_b_orders_product").collect()
+    assert len(risk) == 7 and all(0 <= r["risk"] <= 1 for r in risk)
+    assert all(0 <= r["chance"] <= 1 and r["model_version"] == 1 for r in scores)
+    parts = spark.sql(
+        f"SELECT * FROM local.ceap.{score_table('b_orders', 'low-score-risk')}.partitions"
+    ).count()
+    assert parts == 1
     again = run(argv, db, spark, train_sklearn, draws=50)
     assert {m["name"]: m for m in again["models"]}["low-score-risk"]["version"] == 2
+    rerun = spark.table(f"local.ceap.{score_table('b_orders', 'low-score-risk')}").collect()
+    assert len(rerun) == 900 and {r["model_version"] for r in rerun} == {2}
     assert result["versions"]["b_orders"] == 2
 
 
 def test_learn_outcome_needs_labels() -> None:
-    out = learn_outcome([{"label": 0, "split": "train"}] * 10, train_sklearn)
-    assert out["state"] == "no_labels"
+    out, predict = learn_outcome([{"label": 0, "split": "train"}] * 10, train_sklearn)
+    assert out["state"] == "no_labels" and predict is None
 
 
 def test_check_plan_rejects_bad_names() -> None:

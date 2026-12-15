@@ -11,6 +11,8 @@ DAY = 86400
 REPURCHASE_DAYS = 180
 LOW_SCORE = 2
 UNDELIVERED = 1000.0
+OPEN_DAYS = 60
+TOP_SHARE = 0.1
 TRAIN_SHARE = 0.8
 OUTCOMES = ("low-score-risk", "review-writer", "repurchase")
 COLUMN = re.compile(r"^[A-Za-z_][A-Za-z0-9_ ]{0,127}$")
@@ -245,4 +247,36 @@ def build_examples(base: DataFrame, reviews: DataFrame | None, outcome: str) -> 
         sf.col("rule").cast("double").alias("rule"),
         *(sf.col(f).cast("double").alias(f) for f in FEATURES),
         split.alias("split"),
+    )
+
+
+def score_table(dataset: str, outcome: str) -> str:
+    return f"score_{dataset}_{outcome.replace('-', '_')}"
+
+
+def build_scoring(base: DataFrame, reviews: DataFrame | None) -> DataFrame:
+    now = base.agg(sf.max("ordered").alias("now")).collect()[0]["now"]
+    framed = gate_delivery(base.withColumn("label_time", sf.lit(now).cast("timestamp")))
+    recent = sf.col("ordered") >= sf.lit(now) - sf.expr(f"INTERVAL {OPEN_DAYS} DAYS")
+    if reviews is None:
+        framed = framed.withColumn("reviewed", sf.lit(False))
+    else:
+        seen = reviews.select("order", sf.lit(True).alias("reviewed"))
+        framed = framed.join(seen, "order", "left").fillna(False, subset=["reviewed"])
+    return framed.select(
+        sf.col("order").alias("entity_key"),
+        (sf.col("delivered").isNull() & recent).alias("open"),
+        sf.col("delivered").isNotNull().alias("delivered"),
+        "reviewed",
+        *(sf.col(f).cast("double").alias(f) for f in FEATURES),
+    )
+
+
+def read_order_products(spark: SparkSession, catalog: str, plan: Plan) -> DataFrame | None:
+    lines = plan.get("lines")
+    if not lines:
+        return None
+    return pinned(spark, catalog, lines).select(
+        c(lines["key"]).cast("string").alias("entity_key"),
+        c(lines["item"]).cast("string").alias("product"),
     )
