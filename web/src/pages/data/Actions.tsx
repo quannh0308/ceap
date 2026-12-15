@@ -4,7 +4,7 @@ import { count } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { DatasetQuestions } from '../DatasetQuestions';
-import { ActionStart, StateChip } from './ActionStart';
+import { ActionStart, describeOutput, StateChip } from './ActionStart';
 import { useActions, useBrain, type LearnedModel, type SuggestedAction } from './homeQueries';
 import { describeReach, WHO } from './homeWords';
 import { NotReady } from './NotReady';
@@ -39,6 +39,7 @@ function ActionCard({ id, action, position, total, open, onWhy }: CardProps) {
       </div>
       <strong className="action-title">{action.title}</strong>
       <span className="muted">{action.why} Reaches {describeReach(action)}.</span>
+      {describeOutput(action) && <span className="action-output">{describeOutput(action)}</span>}
       {action.expectedValue !== undefined && <span className="expected">{describeExpected(action)}</span>}
       <div className="action-card-foot">
         <ActionStart datasetId={id} action={action} primary={position === 1} />
@@ -91,6 +92,7 @@ function WhyPanel({ id, action, position, models, focus }: { id: string; action:
       <span id="why-panel" />
       <p className="rank-why">{describeRank(action, position)}</p>
       <p>{action.why}</p>
+      {describeOutput(action) && <p className="action-output">{describeOutput(action)}</p>}
       <WhyLearned action={action} models={models} />
       <WhyFacts action={action} />
       {action.evidence && <details className="evidence"><summary>Evidence</summary><pre><code>{action.evidence}</code></pre></details>}

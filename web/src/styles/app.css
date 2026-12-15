@@ -2398,3 +2398,7 @@ details > summary {
   gap: var(--space-1);
   padding: var(--space-2) 0;
 }
+
+.action-output {
+  font: var(--md-sys-typescale-body-medium);
+}

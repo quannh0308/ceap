@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { dateTime } from '../../lib/format';
-import { Button } from '../../ui/Button';
+import { Button, LinkButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { describeProblem } from '../../ui/Surfaces';
@@ -46,6 +46,14 @@ function useRunAction(datasetId: string, action: SuggestedAction, body: StartAct
   return { run, pending: start.isPending };
 }
 
+export function describeOutput(action: SuggestedAction): string | undefined {
+  if (action.kind === 'program' && action.by === 'customers') {
+    return `Makes a ${action.cadence ?? 'weekly'} list of these people for your campaign tool. CEAP sends nothing; your tool contacts them.`;
+  }
+  if (action.kind === 'campaign') return 'Sends each person one ask, and keeps a control group to measure what it changed.';
+  return undefined;
+}
+
 export function buildStartBody(action: SuggestedAction, body?: StartAction): StartAction {
   if (action.kind !== 'campaign') return body ?? {};
   return { ...body, cadence: body?.cadence ?? action.cadence ?? 'daily' };
@@ -65,6 +73,9 @@ export function ActionStart({ datasetId, action, primary, body }: ActionStartPro
   const { run, pending } = useRunAction(datasetId, action, request);
   if (action.state === 'running' || action.state === 'done') return <StartedState action={action} />;
   if (action.state === 'blocked') return <BlockedStart action={action} label={startLabel(action, request.cadence)} />;
+  if (action.kind === 'program' && action.link) {
+    return <div className="action-start"><LinkButton to={action.link} variant={primary ? 'filled' : 'tonal'} icon="add">{startLabel(action, request.cadence)}</LinkButton></div>;
+  }
   return (
     <div className="action-start">
       <Button variant={primary ? 'filled' : 'tonal'} icon="play" disabled={pending} onClick={run}>
