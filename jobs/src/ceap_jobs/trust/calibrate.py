@@ -16,14 +16,17 @@ def measure_brier(chances: Sequence[float], labels: Sequence[int]) -> float:
     return sum((p - y) ** 2 for p, y in zip(chances, labels, strict=True)) / len(chances)
 
 
+def split_bins(chances: Sequence[float], bins: int = BINS) -> list[list[int]]:
+    order = sorted(range(len(chances)), key=lambda i: (chances[i], i))
+    count = min(bins, len(order))
+    return [order[k * len(order) // count : (k + 1) * len(order) // count] for k in range(count)]
+
+
 def build_reliability(
     chances: Sequence[float], labels: Sequence[int], bins: int = BINS
 ) -> list[dict[str, Any]]:
-    order = sorted(range(len(chances)), key=lambda i: (chances[i], i))
-    size = max(1, len(order) // bins)
     table = []
-    for start in range(0, len(order), size):
-        part = order[start : start + size]
+    for part in split_bins(chances, bins):
         table.append(
             {
                 "predicted": round(sum(chances[i] for i in part) / len(part), 4),

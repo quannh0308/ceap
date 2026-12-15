@@ -170,3 +170,10 @@ def test_recipe_parts(spark: SparkSession) -> None:
     ).create()
     assert isinstance(read_snapshot(spark, "local.ceap.snap_probe"), int)
     assert read_snapshot(spark, "local.ceap.no_such_table") is None
+
+
+def test_reliability_has_ten_bins_whatever_the_row_count() -> None:
+    chances = [i / 1005 for i in range(1005)]
+    table = build_reliability(chances, [i % 2 for i in range(1005)])
+    assert len(table) == 10 and sum(b["examples"] for b in table) == 1005
+    assert len(build_reliability([0.2, 0.4], [0, 1])) == 2

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ceap_jobs.trust.calibrate import split_bins
 from ceap_jobs.trust.intervals import Interval, bootstrap_intervals
 from ceap_jobs.trust.stats import TOP_SHARE, measure_gain, rank_average, score_auc_fast
 
@@ -48,11 +49,8 @@ def bootstrap_gap_low(
 
 
 def measure_calibration(chances: Sequence[float], labels: Sequence[int], bins: int = 10) -> float:
-    order = sorted(range(len(chances)), key=lambda i: chances[i])
-    size = max(1, len(order) // bins)
     gaps = []
-    for start in range(0, len(order), size):
-        part = order[start : start + size]
+    for part in split_bins(chances, bins):
         predicted = sum(chances[i] for i in part) / len(part)
         observed = sum(labels[i] for i in part) / len(part)
         gaps.append(abs(predicted - observed))
