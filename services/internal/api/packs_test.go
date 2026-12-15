@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -40,7 +41,7 @@ func newPaysimFixture() (Deps, *memPacks) {
 		}},
 	}
 	stored := business.Stored{Dataset: "paysim", Result: business.Result{Reads: []business.Read{{Dataset: "paysim", Version: 1}},
-		Questions: []business.Fact{{Kind: "rate", Dataset: "paysim", Columns: []string{"type", "isFraud"}, Finding: "Fraud is 2.5x higher for cash withdrawal."}}}}
+		Questions: []business.Fact{{Kind: "rate", Dataset: "paysim", Columns: []string{"type", "isFraud"}, Finding: "Fraud is 2.5x higher for cash withdrawal."}}}, MinedAt: fixedNow}
 	choices := &memPacks{items: map[string]store.PackChoice{}}
 	return Deps{DatasetVersions: cat, Profiles: cat, Datasets: cat, Programs: &keyedPrograms{byID: map[string]program.Version{}}, Readouts: ReadoutDeps{Queries: &homeQueries{}},
 		Questions: &memQuestions{items: map[string]business.Stored{"paysim": stored}}, PackChoices: choices,
@@ -95,5 +96,22 @@ func TestBrainListsOnlyThePackOutcomesOnABankFamily(t *testing.T) {
 	}
 	if len(states) != 4 || states["fraud"] != "by_app" || states["dormant-account"] != "refused" || states["low-score-risk"] != "" {
 		t.Fatalf("models %v", states)
+	}
+	fraud := body["models"].([]any)[0].(map[string]any)
+	notice := body["loop"].([]any)[0].(map[string]any)
+	if fraud["positives"] != 57.0 || fraud["examples"] != 5000.0 || notice["state"] != "done" || strings.Contains(fraud["reason"].(string), "order") {
+		t.Fatalf("fraud %v, notice %v", fraud, notice)
+	}
+}
+
+func TestTheFraudProposalPointsAtTheFraudCheckApp(t *testing.T) {
+	deps, choices := newPaysimFixture()
+	choices.items["paysim"] = store.PackChoice{Packs: []string{"general@1.0.0", "bank@1.0.0"}}
+	deps.Questions.(*memQuestions).items["paysim"].Result.Questions[0] = business.Fact{Kind: "relation", Dataset: "paysim", Columns: []string{"isFraud", "type"},
+		Finding: "Fraud is 2.5x higher for cash withdrawal."}
+	_, body := serve(t, deps, http.MethodGet, "/datasets/paysim/proposals", "")
+	text := fmt.Sprint(body["proposals"])
+	if strings.Contains(text, "order key") || !strings.Contains(text, "install-fraud-check") || !strings.Contains(text, "the Fraud check app does") {
+		t.Fatalf("proposals %s", text)
 	}
 }

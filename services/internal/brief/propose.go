@@ -13,6 +13,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/packs"
 )
 
 const (
@@ -207,10 +208,15 @@ func acceptText(p Proposal, set CampaignSettings) Accept {
 		return Accept{Enabled: true, Text: "Accept starts: " + strings.Join(parts, "; ") + "."}
 	case len(running) > 0:
 		return Accept{Enabled: true, Text: "Accept records your decision and starts nothing new. Already running: " + strings.Join(running, "; ") + "."}
+	case len(skipped) > 0 && p.Goal.Outcome.App != "":
+		return Accept{Enabled: true, Text: fmt.Sprintf("Accept records your decision and starts nothing. %s.", p.Goal.Outcome.Reason)}
 	case len(skipped) > 0:
 		return Accept{Enabled: true, Text: fmt.Sprintf("Accept records your decision and starts nothing: %s is not something CEAP can start from here.", strings.Join(skipped, ", "))}
 	}
 	o := p.Goal.Outcome
+	if o.App != "" {
+		return Accept{Text: "Nothing to start yet: " + o.Reason + "."}
+	}
 	if o.Reason != "" && (o.State == OutcomeCannotLearn || o.State == OutcomeFailed) {
 		return Accept{Text: "Nothing to start yet: " + o.Reason + "."}
 	}
@@ -360,6 +366,8 @@ func deciderOf(name string, st brain.State) string {
 func noValueText(g Goal, decider string, served bool) string {
 	o := g.Outcome
 	switch {
+	case o.App != "":
+		return "No expected result from CEAP: " + packs.AppTitle(o.App) + " ranks these records once it is installed."
 	case o.State == OutcomeFailed || o.State == OutcomeCannotLearn:
 		return "No expected result yet: " + o.Reason + "."
 	case o.State == OutcomeLearnable:
@@ -382,7 +390,7 @@ func listRisks(p Proposal) []string {
 	if p.Expected.Decider == DeciderRule {
 		out = append(out, "The simple rule decides, because the learned model did not meet the bar.")
 	}
-	if o.State == OutcomeFailed || o.State == OutcomeCannotLearn {
+	if o.App == "" && (o.State == OutcomeFailed || o.State == OutcomeCannotLearn) {
 		out = append(out, "The outcome cannot be learned yet: "+o.Reason+".")
 	}
 	if len(p.Steps) == 0 {

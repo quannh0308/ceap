@@ -43,7 +43,7 @@ func Process(ctx context.Context, r ClaimReader, q readout.QueryRunner, f home.F
 		}
 	}
 	out.Claims = claims
-	return out
+	return LinkRead(f, out)
 }
 
 func checkClaim(ctx context.Context, q readout.QueryRunner, f home.Family, p brain.Plan, c *Claim) Outcome {
@@ -72,6 +72,14 @@ func goalCheck(o Outcome) Check {
 	counted := ""
 	if o.Examples > 0 {
 		counted = fmt.Sprintf("%s positives in %s examples, base rate %s", count(float64(o.Positives)), count(float64(o.Examples)), share(float64(o.Positives), float64(o.Examples)))
+	}
+	switch {
+	case o.App != "" && counted != "":
+		out.Result, out.Detail = Confirmed, fmt.Sprintf("%s; %s", counted, o.Reason)
+		return out
+	case o.App != "":
+		out.Result, out.Detail = Confirmed, o.Reason
+		return out
 	}
 	switch o.State {
 	case OutcomeBuiltIn:

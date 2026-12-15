@@ -66,7 +66,7 @@ func CandidateGoal(f home.Family, p brain.Plan, c Candidate) Goal {
 	case err != nil:
 		o.State, o.Reason = OutcomeFailed, err.Error()
 	case l.Key == "":
-		o.State, o.Reason = OutcomeCannotLearn, NoOrderKey
+		o.State, o.Reason = OutcomeCannotLearn, noKeyReason(p)
 	default:
 		o.Spec = &l
 	}
@@ -265,7 +265,7 @@ func ActionsFor(g Goal, actions []home.Action) []home.Action {
 	var out []home.Action
 	for n := range actions {
 		a := &actions[n]
-		if serves(g.Act, a) {
+		if serves(g.Act, a) || servesApp(g, a) {
 			out = append(out, *a)
 		}
 	}

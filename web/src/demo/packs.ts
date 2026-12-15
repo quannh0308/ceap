@@ -24,7 +24,7 @@ const PACKS: components['schemas']['RolePack'][] = [
 
 const FRAUD_ACTION: SuggestedAction = {
   id: 'install-fraud-check', kind: 'program', by: 'ceap', title: 'Hold risky cash withdrawals: install Fraud check',
-  why: "57 of 5,000 transactions are fraud (1.1%). CEAP's own models learn order outcomes only, so the Fraud check app learns this one. Fraud is 2.5x higher for cash withdrawal.",
+  why: "57 of 5,000 transactions are fraud (1.1%). CEAP's own models do not learn this outcome; the Fraud check app does. Fraud is 2.5x higher for cash withdrawal.",
   count: 5000, unit: 'transactions', rank: 1, state: 'suggested', link: '/apps/fraud-check',
 };
 
@@ -40,7 +40,7 @@ export function applyPacks(state: PackState, home: DataHome): DataHome {
   if (!state.paysim?.includes(BANK)) return out;
   return { ...out, actions: [FRAUD_ACTION, ...home.actions].slice(0, 3), answers: [
     { name: 'fraud', pack: BANK, label: 'The transaction is fraud', entity: 'transaction', state: 'can_learn', app: 'fraud-check', dataset: 'paysim',
-      reason: "57 of 5,000 transactions are fraud (1.1%). CEAP's own models learn order outcomes only, so the Fraud check app learns this one", next: 'Install the Fraud check app' },
+      reason: "57 of 5,000 transactions are fraud (1.1%). CEAP's own models do not learn this outcome; the Fraud check app does", next: 'Install the Fraud check app' },
     { name: 'dormant-account', pack: BANK, label: 'No transaction in the 180 days after the cutoff date', entity: 'account', state: 'refused',
       reason: 'each account has 1 transaction (4,999 accounts in 5,000 rows), so no account has a later transaction to predict', next: 'Nothing to do: this label cannot be tested fairly on this data' },
     { name: 'cross-sell', pack: BANK, label: 'The account gets a first card within 365 days after the cutoff date', entity: 'account', state: 'missing',

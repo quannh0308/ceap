@@ -66,7 +66,7 @@ func describeLabel(t business.Table, flag, entity string) (string, bool) {
 }
 
 func appNote(app string) string {
-	return "CEAP's own models learn order outcomes only, so the " + packs.AppTitle(app) + " app learns this one"
+	return "CEAP's own models do not learn this outcome; the " + packs.AppTitle(app) + " app does"
 }
 
 func pickStandsOut(questions []business.Fact) []business.Fact {
@@ -102,6 +102,12 @@ func findFlagFact(questions []business.Fact, flag string) (business.Fact, bool) 
 		return business.Fact{}, false
 	}
 	return questions[i], true
+}
+
+// CountLabels counts a 0/1 flag's positives and all examples in a table, from its profile.
+func CountLabels(t business.Table, flag string) (positives, examples int64, ok bool) {
+	n, ok := countPositives(t, flag)
+	return n, t.Rows, ok
 }
 
 func countPositives(t business.Table, flag string) (int64, bool) {

@@ -45,6 +45,7 @@ type Outcome struct {
 	Examples  int64  `json:"examples,omitempty"`
 	Positives int64  `json:"positives,omitempty"`
 	Basis     string `json:"basis,omitempty"`
+	App       string `json:"app,omitempty"`
 	Spec      *Label `json:"spec,omitempty"`
 }
 
@@ -176,7 +177,7 @@ func BuildOutcome(ctx context.Context, q readout.QueryRunner, f home.Family, p b
 	o.Examples, o.Positives = int64(nums[0]), int64(nums[1])
 	switch {
 	case l.Key == "":
-		o.State, o.Reason = OutcomeCannotLearn, NoOrderKey
+		o.State, o.Reason = OutcomeCannotLearn, noKeyReason(p)
 	case o.Positives < MinPositives || o.Examples-o.Positives < MinPositives:
 		o.State, o.Reason = OutcomeFailed, fmt.Sprintf("%s positives in %s examples; CEAP's models need %d of each", count(float64(o.Positives)), count(float64(o.Examples)), MinPositives)
 	}
@@ -185,6 +186,13 @@ func BuildOutcome(ctx context.Context, q readout.QueryRunner, f home.Family, p b
 
 // NoOrderKey is why a label on a table without the order key cannot be learned.
 const NoOrderKey = "CEAP's models learn order outcomes, and this table has no order key"
+
+func noKeyReason(p brain.Plan) string {
+	if p.Orders == nil {
+		return NoLearner
+	}
+	return NoOrderKey
+}
 
 // CheckBaseRate marks a learnable label whose base rate is above 95% or below 1% as one CEAP cannot learn from.
 func CheckBaseRate(o Outcome) Outcome {

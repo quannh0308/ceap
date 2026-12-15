@@ -56,8 +56,19 @@ func (s *Server) GetDataBrief(ctx context.Context, req gen.GetDataBriefRequestOb
 	if err := dataset.ValidateDatasetID(req.Id); err != nil {
 		return nil, err
 	}
-	st, err := s.readBriefStore(ctx, req.Id)
+	st, err := s.readLinkedBrief(ctx, req.Id)
 	return gen.GetDataBrief200JSONResponse(convertBrief(req.Id, st)), err
+}
+
+func (s *Server) readLinkedBrief(ctx context.Context, id string) (brief.Stored, error) {
+	st, err := s.readBriefStore(ctx, id)
+	if err != nil || len(st.Read.Goals) == 0 {
+		return st, err
+	}
+	if f, _, ferr := s.loadFamily(ctx, id); ferr == nil {
+		st.Read = brief.LinkRead(f, st.Read)
+	}
+	return st, nil
 }
 
 func (s *Server) PutDataBrief(ctx context.Context, req gen.PutDataBriefRequestObject) (gen.PutDataBriefResponseObject, error) {
@@ -130,7 +141,7 @@ func (s *Server) ListDataClaims(ctx context.Context, req gen.ListDataClaimsReque
 	if err := dataset.ValidateDatasetID(req.Id); err != nil {
 		return nil, err
 	}
-	st, err := s.readBriefStore(ctx, req.Id)
+	st, err := s.readLinkedBrief(ctx, req.Id)
 	b := convertBrief(req.Id, st)
 	return gen.ListDataClaims200JSONResponse(gen.DataClaims{Id: req.Id, Mode: b.Mode, State: b.State, Claims: b.Claims}), err
 }
@@ -149,13 +160,14 @@ func (s *Server) buildProposals(ctx context.Context, id string) (gen.DataProposa
 	if err != nil {
 		return gen.DataProposals{}, nil, err
 	}
+	st.Read = brief.LinkRead(x.Family, st.Read)
 	in := brief.Inputs{Family: x.Family, Plan: s.brainPlan(x.Family, st), Actions: actions, Claims: st.Read.Claims, Records: map[string]brief.Record{}}
 	if s.deps.Home.Blobs != nil {
 		if in.Brain, _, err = brain.ReadState(ctx, s.deps.Home.Blobs, x.Family.ID); err != nil {
 			return gen.DataProposals{}, nil, err
 		}
 	}
-	goals := brief.MergeGoals(st.Read.Goals, brief.DataGoals(x.Family, in.Plan, x.Questions, actions))
+	goals := brief.LinkApps(x.Family, brief.MergeGoals(st.Read.Goals, brief.DataGoals(x.Family, in.Plan, x.Questions, actions)))
 	if err := s.readRecords(ctx, x.Family.ID, goals, in.Records); err != nil {
 		return gen.DataProposals{}, nil, err
 	}
