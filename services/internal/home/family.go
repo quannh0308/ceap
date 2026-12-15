@@ -68,7 +68,7 @@ func plain(name string) string {
 
 func pick(t business.Table, keep func(c dataset.ColumnProfile) bool) string {
 	for i := range t.Columns {
-		if keep(t.Columns[i]) {
+		if !strings.HasSuffix(t.Columns[i].Name, dataset.HashSuffix) && keep(t.Columns[i]) {
 			return t.Columns[i].Name
 		}
 	}

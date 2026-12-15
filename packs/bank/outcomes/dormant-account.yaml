@@ -1,0 +1,7 @@
+name: dormant-account
+entity: account
+label: No transaction in the 180 days after the cutoff date
+needs: [transactions.account, transactions.transaction_time]
+labelTime: cutoff date plus 180 days
+learn: { via: accounts, milestone: 39b }
+rule: Days since the last transaction, longest first

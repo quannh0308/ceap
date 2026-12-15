@@ -5,6 +5,8 @@ import (
 	"math"
 	"regexp"
 	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/dataset"
 )
 
 var (
@@ -25,6 +27,7 @@ func pickRFM(t Table) (person, at, amount string, ok bool) {
 	for ic := range t.Columns {
 		c := &t.Columns[ic]
 		switch {
+		case strings.HasSuffix(c.Name, dataset.HashSuffix):
 		case person == "" && personName.MatchString(plain(c.Name)) && c.DistinctCount >= MinSupport:
 			person = c.Name
 		case amount == "" && c.Mean != nil && c.DistinctCount > 10 && amountName.MatchString(plain(c.Name)) && !strings.HasSuffix(c.Name, "_id"):

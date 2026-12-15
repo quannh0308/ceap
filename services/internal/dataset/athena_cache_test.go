@@ -36,7 +36,9 @@ func TestAthenaProfileReaderCachesAReadProfileForTenMinutes(t *testing.T) {
 }
 
 func TestAthenaProfileReaderDoesNotCacheAnEmptyProfile(t *testing.T) {
-	empty := func() *athena.GetQueryResultsOutput { return &athena.GetQueryResultsOutput{ResultSet: &types.ResultSet{}} }
+	empty := func() *athena.GetQueryResultsOutput {
+		return &athena.GetQueryResultsOutput{ResultSet: &types.ResultSet{}}
+	}
 	fake := &fakeAthena{states: succeededOnce, pages: []*athena.GetQueryResultsOutput{empty(), empty()}}
 	r := NewAthenaProfileReader(fake, "w", "c", noSleep)
 	for range 2 {

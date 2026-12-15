@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/llm"
+	"github.com/quannh0308/ceap/services/internal/packs"
 )
 
 const (
@@ -231,4 +233,26 @@ func (w Worder) WordQuestions(ctx context.Context, g Group, facts []Fact) error 
 		}
 	}
 	return nil
+}
+
+func ApplyWords(facts []Fact, active []packs.Pack) {
+	for ip := range active {
+		for column, codes := range active[ip].Words {
+			for i := range facts {
+				if slices.ContainsFunc(facts[i].Columns, func(c string) bool { return packs.Plain(c) == column }) {
+					replaceCodes(&facts[i], codes)
+				}
+			}
+		}
+	}
+}
+
+func replaceCodes(f *Fact, codes map[string]string) {
+	for _, code := range slices.Sorted(maps.Keys(codes)) {
+		f.Question = strings.ReplaceAll(f.Question, code, codes[code])
+		f.Finding = strings.ReplaceAll(f.Finding, code, codes[code])
+		for i := range f.Chart {
+			f.Chart[i].Label = strings.ReplaceAll(f.Chart[i].Label, code, codes[code])
+		}
+	}
 }

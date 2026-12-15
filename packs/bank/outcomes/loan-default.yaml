@@ -1,0 +1,8 @@
+name: loan-default
+entity: loan
+label: The loan is in default
+needs: [loans.loan]
+labelTime: end of the data
+learn: { via: refused }
+refused: Loan status is read once at the end of the data, so no example has a label time before its features.
+rule: Loan amount, largest first

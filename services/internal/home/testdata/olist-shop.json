@@ -1,0 +1,437 @@
+{
+ "Tags": [
+  {
+   "Dataset": "olist_orders_full",
+   "Column": "order_id",
+   "Role": "key",
+   "Confidence": 1,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_orders_full",
+   "Column": "customer_id",
+   "Role": "person",
+   "Confidence": 0.85,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_orders_full",
+   "Column": "order_status",
+   "Role": "status",
+   "Confidence": 0.85,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_orders_full",
+   "Column": "order_purchase_timestamp",
+   "Role": "time",
+   "Confidence": 0.95,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_orders_full",
+   "Column": "order_delivered_carrier_date",
+   "Role": "time",
+   "Confidence": 0.95,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_orders_full",
+   "Column": "order_delivered_customer_date",
+   "Role": "time",
+   "Confidence": 0.95,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_orders_full",
+   "Column": "order_estimated_delivery_date",
+   "Role": "time",
+   "Confidence": 0.95,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_order_items",
+   "Column": "order_id",
+   "Role": "key",
+   "Confidence": 1,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_order_items",
+   "Column": "order_item_id",
+   "Role": "key",
+   "Confidence": 1,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_order_items",
+   "Column": "product_id",
+   "Role": "item",
+   "Confidence": 0.85,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_order_items",
+   "Column": "seller_id",
+   "Role": "other",
+   "Confidence": 0.3,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_order_items",
+   "Column": "shipping_limit_date",
+   "Role": "time",
+   "Confidence": 0.95,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_order_items",
+   "Column": "price",
+   "Role": "amount",
+   "Confidence": 0.9,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_products",
+   "Column": "product_id",
+   "Role": "key",
+   "Confidence": 1,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_products",
+   "Column": "product_category_name",
+   "Role": "item",
+   "Confidence": 0.85,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_products",
+   "Column": "product_photos_qty",
+   "Role": "item",
+   "Confidence": 0.85,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_order_reviews",
+   "Column": "review_id",
+   "Role": "key",
+   "Confidence": 1,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_order_reviews",
+   "Column": "order_id",
+   "Role": "key",
+   "Confidence": 1,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_order_reviews",
+   "Column": "review_score",
+   "Role": "score",
+   "Confidence": 0.9,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_order_reviews",
+   "Column": "review_comment_message",
+   "Role": "other",
+   "Confidence": 0.3,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_order_reviews",
+   "Column": "review_creation_date",
+   "Role": "time",
+   "Confidence": 0.95,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_customers",
+   "Column": "customer_id",
+   "Role": "key",
+   "Confidence": 1,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_customers",
+   "Column": "customer_unique_id",
+   "Role": "person",
+   "Confidence": 0.85,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_customers",
+   "Column": "customer_city",
+   "Role": "person",
+   "Confidence": 0.85,
+   "Source": "rules"
+  },
+  {
+   "Dataset": "olist_customers",
+   "Column": "customer_state",
+   "Role": "person",
+   "Confidence": 0.85,
+   "Source": "rules"
+  }
+ ],
+ "Members": {
+  "olist_customers": "customers",
+  "olist_order_items": "lines",
+  "olist_order_reviews": "reviews",
+  "olist_orders_full": "orders",
+  "olist_products": "products"
+ },
+ "Shop": {
+  "Orders": "olist_orders_full",
+  "Lines": "olist_order_items",
+  "Products": "olist_products",
+  "People": "olist_customers",
+  "Reviews": "olist_order_reviews",
+  "OrderKey": "order_id",
+  "Status": "order_status",
+  "Done": "delivered",
+  "Buyer": "customer_id",
+  "OrderedAt": "order_purchase_timestamp",
+  "DeliveredAt": "order_delivered_customer_date",
+  "Item": "product_id",
+  "Amount": "price",
+  "Quantity": "",
+  "PeopleKey": "customer_id",
+  "Person": "customer_unique_id",
+  "Region": "customer_state",
+  "Category": "product_category_name",
+  "Photos": "product_photos_qty",
+  "Score": "review_score"
+ },
+ "Actions": [
+  "request-contact",
+  "segment-at_risk",
+  "status-columns",
+  "request-olist_orders_full",
+  "request-olist_products",
+  "campaign-questions",
+  "campaign-photos",
+  "campaign-reviews"
+ ],
+ "Home": {
+  "Sentence": "An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables.",
+  "Headline": [
+   {
+    "Label": "orders",
+    "Value": 99441,
+    "Unit": "count",
+    "Note": "Sep 2016 to Oct 2018"
+   },
+   {
+    "Label": "products",
+    "Value": 32951,
+    "Unit": "count",
+    "Note": "162 with no review"
+   },
+   {
+    "Label": "people",
+    "Value": 96096,
+    "Unit": "count",
+    "Note": "99,441 customer ids; one person can have several"
+   },
+   {
+    "Label": "complete",
+    "Value": 0.9972278607427364,
+    "Unit": "share",
+    "Note": ""
+   }
+  ],
+  "Contains": [
+   {
+    "Label": "Orders (status, purchase timestamp)",
+    "Dataset": "olist_orders_full",
+    "Rows": 99441
+   },
+   {
+    "Label": "Order lines (product id, price)",
+    "Dataset": "olist_order_items",
+    "Rows": 112650
+   },
+   {
+    "Label": "Products (category name, photos qty)",
+    "Dataset": "olist_products",
+    "Rows": 32951
+   },
+   {
+    "Label": "Reviews (score)",
+    "Dataset": "olist_order_reviews",
+    "Rows": 99224
+   },
+   {
+    "Label": "Customers (state)",
+    "Dataset": "olist_customers",
+    "Rows": 99441
+   }
+  ],
+  "Notes": [
+   "Only 3.1% of people bought more than once, so most sales come from first-time buyers."
+  ],
+  "Completeness": 0.9972278607427364,
+  "Issues": [
+   {
+    "ID": "empty:olist_orders_full:order_delivered_customer_date",
+    "Label": "No delivered customer date",
+    "Dataset": "olist_orders_full",
+    "Column": "order_delivered_customer_date",
+    "Count": 2965,
+    "Unit": "orders",
+    "Share": 0.02981667521444877,
+    "FixBy": "source",
+    "ActionID": "request-olist_orders_full",
+    "Severity": "high"
+   },
+   {
+    "ID": "empty:olist_orders_full:order_delivered_carrier_date",
+    "Label": "No delivered carrier date",
+    "Dataset": "olist_orders_full",
+    "Column": "order_delivered_carrier_date",
+    "Count": 1783,
+    "Unit": "orders",
+    "Share": 0.017930229985619613,
+    "FixBy": "source",
+    "ActionID": "request-olist_orders_full",
+    "Severity": "high"
+   },
+   {
+    "ID": "rollup:few_photos",
+    "Label": "1 photo or none",
+    "Dataset": "rollup_olist_orders_full_product",
+    "Column": "",
+    "Count": 16489,
+    "Unit": "products",
+    "Share": 0.5004096992504021,
+    "FixBy": "source",
+    "ActionID": "",
+    "Severity": "medium"
+   },
+   {
+    "ID": "check:olist_order_reviews:unique_key",
+    "Label": "Repeated keys",
+    "Dataset": "olist_order_reviews",
+    "Column": "",
+    "Count": 814,
+    "Unit": "reviews",
+    "Share": 0.008,
+    "FixBy": "ceap",
+    "ActionID": "status-columns",
+    "Severity": "medium"
+   },
+   {
+    "ID": "empty:olist_products:product_category_name",
+    "Label": "No category name",
+    "Dataset": "olist_products",
+    "Column": "product_category_name",
+    "Count": 610,
+    "Unit": "products",
+    "Share": 0.018512336499651,
+    "FixBy": "source",
+    "ActionID": "request-olist_products",
+    "Severity": "medium"
+   }
+  ],
+  "Actions": [
+   {
+    "ID": "request-contact",
+    "Kind": "data_request",
+    "By": "source",
+    "Title": "Add a contact column so CEAP can ask customers",
+    "Why": "No table has an email or phone column, so CEAP cannot send campaigns to the 96,096 people who bought. Ask the source owner to add one. Until then a test run without sending still works.",
+    "Evidence": "",
+    "Count": 96096,
+    "Unit": "people",
+    "Rank": 1,
+    "State": "suggested",
+    "Blocked": "",
+    "Cadence": "",
+    "Ask": "",
+    "Holdout": 0,
+    "ProgramID": "",
+    "NeedID": "measured:contact",
+    "Link": "/data/olist_customers/details/columns",
+    "Dataset": "olist_customers",
+    "Column": "contact",
+    "Segment": "",
+    "What": "an email or phone column for each customer",
+    "Columns": [
+     "contact"
+    ],
+    "Since": "0001-01-01T00:00:00Z",
+    "ExpectedValue": null,
+    "Chance": null,
+    "Model": "",
+    "OutcomeUnit": "",
+    "Decider": "",
+    "Drivers": null
+   },
+   {
+    "ID": "segment-at_risk",
+    "Kind": "program",
+    "By": "customers",
+    "Title": "Weekly win-back list for at risk customers",
+    "Why": "4,000 people are at risk: they bought before but not lately.",
+    "Evidence": "rfm",
+    "Count": 4000,
+    "Unit": "people",
+    "Rank": 2,
+    "State": "suggested",
+    "Blocked": "",
+    "Cadence": "weekly",
+    "Ask": "",
+    "Holdout": 0.1,
+    "ProgramID": "",
+    "NeedID": "",
+    "Link": "/programs/new?template=customer-value\u0026dataset=olist_orders_full",
+    "Dataset": "olist_orders_full",
+    "Column": "",
+    "Segment": "at_risk",
+    "What": "",
+    "Columns": null,
+    "Since": "0001-01-01T00:00:00Z",
+    "ExpectedValue": null,
+    "Chance": null,
+    "Model": "",
+    "OutcomeUnit": "",
+    "Decider": "",
+    "Drivers": null
+   },
+   {
+    "ID": "status-columns",
+    "Kind": "status_columns",
+    "By": "ceap",
+    "Title": "Write status columns on every record",
+    "Why": "CEAP can write quality flags, segment and next step next to each of the 99,441 orders.",
+    "Evidence": "",
+    "Count": 99441,
+    "Unit": "orders",
+    "Rank": 3,
+    "State": "suggested",
+    "Blocked": "",
+    "Cadence": "",
+    "Ask": "",
+    "Holdout": 0,
+    "ProgramID": "",
+    "NeedID": "",
+    "Link": "/data/olist_orders_full/details/adds",
+    "Dataset": "olist_orders_full",
+    "Column": "",
+    "Segment": "",
+    "What": "",
+    "Columns": null,
+    "Since": "0001-01-01T00:00:00Z",
+    "ExpectedValue": null,
+    "Chance": null,
+    "Model": "",
+    "OutcomeUnit": "",
+    "Decider": "",
+    "Drivers": null
+   }
+  ]
+ }
+}

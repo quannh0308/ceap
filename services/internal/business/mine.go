@@ -52,7 +52,8 @@ func Mine(ctx context.Context, q readout.QueryRunner, g Group) (Result, error) {
 	if len(facts) < MinFacts {
 		facts = append(facts, PatternFacts(g)...)
 	}
-	return Result{Questions: PickQuestions(facts), Reads: g.reads(), Probes: len(probes)}, nil
+	ApplyWords(facts, g.Packs)
+	return Result{Questions: PickQuestions(facts, FlagColumns(g)...), Reads: g.reads(), Probes: len(probes)}, nil
 }
 
 func toCells(rows []readout.Row) [][]string {
@@ -63,10 +64,28 @@ func toCells(rows []readout.Row) [][]string {
 	return out
 }
 
-func sortFacts(f []Fact) {
+func sortFacts(f []Fact, flags []string) {
+	top := 0.0
+	for i := range f {
+		if f[i].Kind == "concentration" {
+			top = max(top, f[i].Score)
+		}
+	}
+	rank := func(x Fact) (float64, int) {
+		if !readsAny(x, flags) {
+			return x.Score, 0
+		}
+		return max(x.Score, top), 1
+	}
 	slices.SortStableFunc(f, func(a, b Fact) int {
-		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(b.Support, a.Support))
+		sa, fa := rank(a)
+		sb, fb := rank(b)
+		return cmp.Or(cmp.Compare(sb, sa), cmp.Compare(fb, fa), cmp.Compare(b.Support, a.Support))
 	})
+}
+
+func readsAny(f Fact, columns []string) bool {
+	return slices.ContainsFunc(f.Columns, func(c string) bool { return slices.Contains(columns, c) })
 }
 
 func (g Group) reads() []Read {
@@ -79,8 +98,8 @@ func (g Group) reads() []Read {
 
 const MaxPerKind = 2
 
-func PickQuestions(facts []Fact) []Fact {
-	sortFacts(facts)
+func PickQuestions(facts []Fact, flags ...string) []Fact {
+	sortFacts(facts, flags)
 	kinds := map[string]int{}
 	var out, rest []Fact
 	for i := range facts {

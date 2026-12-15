@@ -1,0 +1,7 @@
+name: fraud
+entity: transaction
+label: The transaction is fraud
+needs: [transactions.fraud_flag, transactions.transaction_time, transactions.amount]
+labelTime: transaction time
+learn: { via: app, app: fraud-check }
+rule: Amount, largest first

@@ -13,6 +13,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/llm"
+	"github.com/quannh0308/ceap/services/internal/packs"
 )
 
 const (
@@ -21,6 +22,8 @@ const (
 	ModelRole     = 0.6
 	MinSimilarity = 0.25
 	MinMargin     = 0.1
+
+	PackRoleConfidence = 0.85
 )
 
 var roleTexts = map[string]string{
@@ -42,6 +45,9 @@ type RoleTag struct {
 	Role       string
 	Confidence float64
 	Source     string
+	Pack       string `json:",omitempty"`
+	PackRole   string `json:",omitempty"`
+	Reason     string `json:",omitempty"`
 }
 
 type VectorCache interface {
@@ -82,11 +88,49 @@ func ruleRole(t Table, c dataset.ColumnProfile) (role string, confidence float64
 	return "other", 0.3
 }
 
-func RuleRoles(t Table) []RoleTag {
+func RuleRoles(t Table, active ...packs.Pack) []RoleTag {
 	out := make([]RoleTag, 0, len(t.Columns))
 	for ic := range t.Columns {
-		role, conf := ruleRole(t, t.Columns[ic])
-		out = append(out, RoleTag{Dataset: t.Dataset, Column: t.Columns[ic].Name, Role: role, Confidence: conf, Source: "rules"})
+		c := t.Columns[ic]
+		if tag, ok := packRole(t, c, active); ok {
+			out = append(out, tag)
+			continue
+		}
+		role, conf := ruleRole(t, c)
+		out = append(out, RoleTag{Dataset: t.Dataset, Column: c.Name, Role: role, Confidence: conf, Source: "rules"})
+	}
+	return out
+}
+
+func packRole(t Table, c dataset.ColumnProfile, active []packs.Pack) (RoleTag, bool) {
+	if isKey(t, c.Name) {
+		return RoleTag{}, false
+	}
+	name := packs.Plain(strings.TrimSuffix(c.Name, dataset.HashSuffix))
+	for ip := range active {
+		p := &active[ip]
+		if !p.Domain() {
+			continue
+		}
+		for ir := range p.Roles {
+			if r := &p.Roles[ir]; r.Matches(name) {
+				reason := fmt.Sprintf("the column name matches the %s pack role %s", p.Name, r.Name)
+				return RoleTag{Dataset: t.Dataset, Column: c.Name, Role: r.Kind, Confidence: PackRoleConfidence, Source: "pack",
+					Pack: p.ID(), PackRole: r.Name, Reason: reason}, true
+			}
+		}
+	}
+	return RoleTag{}, false
+}
+
+func FlagColumns(g Group) []string {
+	var out []string
+	for _, t := range g.Tables {
+		for _, tag := range RuleRoles(t, g.Packs...) {
+			if tag.Role == "flag" && tag.Pack != "" {
+				out = append(out, tag.Column)
+			}
+		}
 	}
 	return out
 }
@@ -173,8 +217,32 @@ func buildRolePrompt(g Group, low []int, tags []RoleTag) string {
 		c, _ := g.Table(tags[i].Dataset).Column(tags[i].Column)
 		lines = append(lines, "- "+tags[i].Column+": "+describeForRole(c))
 	}
-	return "Give each column of a business dataset one role from this list: " + strings.Join(slices.Sorted(maps.Keys(roleTexts)), ", ") +
-		", other. Answer with JSON only, column name to role.\n" + strings.Join(lines, "\n")
+	return "Give each column of a business dataset one role from this list: " + strings.Join(slices.Sorted(maps.Keys(kindTexts(g))), ", ") +
+		", other. Answer with JSON only, column name to role.\n" + describePacks(g) + strings.Join(lines, "\n")
+}
+
+func kindTexts(g Group) map[string]string {
+	if !slices.ContainsFunc(g.Packs, packs.Pack.Domain) {
+		return roleTexts
+	}
+	out := maps.Clone(roleTexts)
+	out["entity"] = "id of a thing the table describes, such as an account, a card or a loan"
+	return out
+}
+
+func describePacks(g Group) string {
+	var b strings.Builder
+	for ip := range g.Packs {
+		p := &g.Packs[ip]
+		if !p.Domain() {
+			continue
+		}
+		b.WriteString("The data is " + strings.ToLower(strings.TrimSuffix(p.Summary, ".")) + ". Its column meanings:\n")
+		for ir := range p.Roles {
+			b.WriteString("- " + p.Roles[ir].Name + " (" + p.Roles[ir].Kind + "): " + p.Roles[ir].Describe + "\n")
+		}
+	}
+	return b.String()
 }
 
 func (rt RoleTagger) askRoles(ctx context.Context, g Group, tags []RoleTag) error {
@@ -187,6 +255,7 @@ func (rt RoleTagger) askRoles(ctx context.Context, g Group, tags []RoleTag) erro
 	if len(low) == 0 || rt.Converse == nil {
 		return nil
 	}
+	kinds := kindTexts(g)
 	reply, err := Worder{Converse: rt.Converse, Model: rt.Model}.askModel(ctx, buildRolePrompt(g, low, tags))
 	if err != nil {
 		return err
@@ -197,7 +266,7 @@ func (rt RoleTagger) askRoles(ctx context.Context, g Group, tags []RoleTag) erro
 		return nil
 	}
 	for _, i := range low {
-		if role := roles[tags[i].Column]; roleTexts[role] != "" {
+		if role := roles[tags[i].Column]; kinds[role] != "" {
 			tags[i].Role, tags[i].Confidence, tags[i].Source = role, ModelRole, "llm"
 		}
 	}
@@ -207,7 +276,7 @@ func (rt RoleTagger) askRoles(ctx context.Context, g Group, tags []RoleTag) erro
 func (rt RoleTagger) TagRoles(ctx context.Context, g Group) ([]RoleTag, error) {
 	var tags []RoleTag
 	for _, t := range g.Tables {
-		tags = append(tags, RuleRoles(t)...)
+		tags = append(tags, RuleRoles(t, g.Packs...)...)
 	}
 	if rt.Embed == nil || rt.Cache == nil {
 		return tags, nil

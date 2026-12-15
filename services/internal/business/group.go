@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/packs"
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
@@ -40,6 +41,7 @@ type Group struct {
 	Links  []Link
 	Model  *Model
 	Found  []FoundLink
+	Packs  []packs.Pack
 }
 
 type Versions interface {

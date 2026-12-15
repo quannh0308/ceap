@@ -1,0 +1,48 @@
+pack: general
+version: 1.0.0
+summary: Any table of records, events or things.
+roles:
+  - name: text
+    kind: text
+    describe: free text comment, description or message written by people
+  - name: amount
+    kind: amount
+    describe: money amount, price, total paid
+  - name: time
+    kind: time
+    describe: date and time of an event
+  - name: category
+    kind: category
+    describe: category, type, class or group label
+  - name: person
+    kind: person
+    describe: customer, user or person id
+  - name: item
+    kind: item
+    describe: product, item or stock code
+  - name: score
+    kind: score
+    describe: rating or score in stars
+  - name: status
+    kind: status
+    describe: status or state of a record
+  - name: flag
+    kind: flag
+    describe: yes or no flag
+  - name: entity
+    kind: entity
+    describe: id of a thing the table describes, such as an account or a device
+  - name: key
+    kind: key
+    describe: key that names one record
+  - name: other
+    kind: other
+    describe: a column with no other role
+tables:
+  - name: events
+    noun: event
+    needs: [time]
+  - name: entities
+    noun: record
+  - name: other
+    noun: row

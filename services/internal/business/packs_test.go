@@ -1,0 +1,118 @@
+package business
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/quannh0308/ceap/packs"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	cpacks "github.com/quannh0308/ceap/services/internal/packs"
+)
+
+func bankPacks(t *testing.T) []cpacks.Pack {
+	t.Helper()
+	all, err := cpacks.Load(packs.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, err := cpacks.Resolve(all, []string{"general@1.0.0", "bank@1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return active
+}
+
+func paysimTable() Table {
+	return Table{Dataset: "paysim", Version: 1, Rows: 5000, Key: []string{"step", "name_orig"}, Columns: []dataset.ColumnProfile{
+		col("step", "bigint", 700, 5000), col("type", "string", 5, 5000), col("amount", "double", 4990, 5000),
+		col("name_orig", "string", 4990, 5000), col("oldbalance_org", "double", 3000, 5000), col("name_dest", "string", 4900, 5000),
+		col("is_fraud", "bigint", 2, 5000), col("cccd__h", "string", 4990, 5000),
+	}}
+}
+
+func TestBankPackTagsPaySimInBankWords(t *testing.T) {
+	tags := RuleRoles(paysimTable(), bankPacks(t)...)
+	want := map[string][3]string{
+		"step": {"key", "", ""}, "type": {"category", "bank@1.0.0", "transaction_type"}, "amount": {"amount", "bank@1.0.0", "amount"},
+		"name_orig": {"key", "", ""}, "oldbalance_org": {"amount", "bank@1.0.0", "balance"}, "name_dest": {"entity", "bank@1.0.0", "account"},
+		"is_fraud": {"flag", "bank@1.0.0", "fraud_flag"}, "cccd__h": {"other", "bank@1.0.0", "citizen_id"},
+	}
+	for _, tag := range tags {
+		if got := [3]string{tag.Role, tag.Pack, tag.PackRole}; got != want[tag.Column] {
+			t.Errorf("%s: %v, want %v", tag.Column, got, want[tag.Column])
+		}
+	}
+	if tags[6].Reason != "the column name matches the bank pack role fraud_flag" || tags[6].Source != "pack" {
+		t.Errorf("reason = %+v", tags[6])
+	}
+}
+
+func TestWithoutADomainPackTagsStayTheRuleTags(t *testing.T) {
+	active := bankPacks(t)[:1]
+	for _, tag := range RuleRoles(paysimTable(), active...) {
+		if tag.Pack != "" || tag.Source != "rules" {
+			t.Errorf("%s: %+v", tag.Column, tag)
+		}
+	}
+}
+
+func TestFlagFactsRankAboveConcentrationFacts(t *testing.T) {
+	g := Group{Main: "paysim", Tables: []Table{paysimTable()}, Packs: bankPacks(t)}
+	flags := FlagColumns(g)
+	if len(flags) != 1 || flags[0] != "is_fraud" {
+		t.Fatalf("flags = %v", flags)
+	}
+	facts := []Fact{
+		{Kind: "concentration", Finding: "most rows are PAYMENT", Score: 4, Columns: []string{"type"}},
+		{Kind: "relation", Finding: "fraud is higher for CASH_OUT", Score: 2, Columns: []string{"is_fraud", "type"}},
+		{Kind: "skew", Finding: "amount is skewed", Score: 5, Columns: []string{"amount"}},
+	}
+	got := PickQuestions(facts, flags...)
+	if got[0].Kind != "skew" || got[1].Kind != "relation" || got[2].Kind != "concentration" {
+		t.Fatalf("order = %v %v %v", got[0].Kind, got[1].Kind, got[2].Kind)
+	}
+	plain := PickQuestions([]Fact{
+		{Kind: "concentration", Score: 4, Columns: []string{"type"}},
+		{Kind: "relation", Score: 2, Columns: []string{"is_fraud", "type"}},
+	})
+	if plain[0].Kind != "concentration" {
+		t.Fatalf("without flags the order must not change: %v", plain[0].Kind)
+	}
+}
+
+func TestApplyWordsUsesPackValueWords(t *testing.T) {
+	facts := []Fact{
+		{Question: "Why is fraud higher for CASH_OUT?", Finding: "CASH_OUT 2.5x", Columns: []string{"type"}, Chart: []Bar{{Label: "TRANSFER"}}},
+		{Finding: "CASH_OUT elsewhere", Columns: []string{"amount"}},
+	}
+	ApplyWords(facts, bankPacks(t))
+	if facts[0].Question != "Why is fraud higher for cash withdrawal?" || facts[0].Chart[0].Label != "transfer" || facts[1].Finding != "CASH_OUT elsewhere" {
+		t.Fatalf("facts = %+v", facts)
+	}
+}
+
+func TestHashedColumnsAreNeverThePersonKey(t *testing.T) {
+	tb := Table{Dataset: "t", Columns: []dataset.ColumnProfile{
+		col("customer_email__h", "string", 900, 1000), timeCol("paid_at"), {Name: "amount", Type: "double", DistinctCount: 500, Mean: ptr(10.0)},
+	}}
+	if person, _, _, ok := pickRFM(tb); ok || person != "" {
+		t.Fatalf("person = %q", person)
+	}
+}
+
+func TestTheModelMayGiveTheEntityKindOnlyWithADomainPack(t *testing.T) {
+	tb := Table{Dataset: "n", Columns: []dataset.ColumnProfile{col("zz", "string", 999, 1000)}}
+	conv := &fakeConverse{reply: `{"zz": "entity"}`}
+	tagger := RoleTagger{Embed: &countingEmbedder{}, Converse: conv, Model: "m", Cache: mapCache{}}
+	tags, err := tagger.TagRoles(t.Context(), Group{Main: "n", Tables: []Table{tb}, Packs: bankPacks(t)})
+	if err != nil || tags[0].Role != "entity" || tags[0].Source != "llm" {
+		t.Fatalf("tags = %+v err = %v", tags, err)
+	}
+	if !strings.Contains(conv.prompts[0], "balance (amount): account balance") || !strings.Contains(conv.prompts[0], "entity") {
+		t.Fatalf("prompt = %s", conv.prompts[0])
+	}
+	shop, _ := tagger.TagRoles(t.Context(), Group{Main: "n", Tables: []Table{tb}})
+	if shop[0].Role == "entity" || strings.Contains(conv.prompts[1], "entity") {
+		t.Fatalf("shop tags = %+v prompt = %s", shop, conv.prompts[1])
+	}
+}

@@ -119,7 +119,7 @@ func bestLags(scope, score string, ps [][2]string, sql string, rows [][]string) 
 		}
 		best = append(best, lagFacts(scope, score, p, sql, col)...)
 	}
-	sortFacts(best)
+	sortFacts(best, nil)
 	return best[:min(2, len(best))]
 }
 
