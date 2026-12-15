@@ -38,23 +38,23 @@ table bucket that IAM lets only the ingest role read (ruling of
   - [x] 3.4 Guard test: seeded raw values, a recording fake client per caller, zero hits
   - _Requirements: 6.1-6.6_
 
-- [ ] 4. Contract (0.5 day; after milestone 37)
-  - [ ] 4.1 `GET /packs`, `GET/PUT /families/{id}/packs`; `pack`, `packRole`, `reason`; `personal`; `answers`; MCP `list_packs`; `make generate`
+- [x] 4. Contract (0.5 day; after milestone 37)
+  - [x] 4.1 `GET /packs`, `GET/PUT /families/{id}/packs`; `pack`, `packRole`, `reason`; `personal`; `answers`; MCP `list_packs`; `make generate`
   - _Requirements: 2.4_
 
-- [ ] 5. Outcomes, Summary and wiring (1.5-2 days; after milestone 37)
-  - [ ] 5.1 `brain/plan.go`: shop outcomes only with the shop pack; pack outcomes with `Via` and `Missing`; the brain job skips `via`
-  - [ ] 5.2 `packs.Outcomes` states for fraud, dormant account, cross-sell and loan default; reasons
-  - [ ] 5.3 Fraud check suggestion in `home/actions.go`, with the fact and the small-sample risk
-  - [ ] 5.4 Summary cards "What stands out" and "What your data can answer"; hidden Products and Customers; `Brain.tsx` lists plan outcomes only
-  - [ ] 5.5 Pack confirm makes tags and questions stale; pack card on the Summary
-  - [ ] 5.6 Guarded client in `services/cmd/api/main.go`; packs routes and IAM
+- [x] 5. Outcomes, Summary and wiring (1.5-2 days; after milestone 37)
+  - [x] 5.1 `brain/plan.go`: shop outcomes only with the shop pack; pack outcomes with `Via` and `Missing`; the brain job skips `via`
+  - [x] 5.2 `packs.Outcomes` states for fraud, dormant account, cross-sell and loan default; reasons
+  - [x] 5.3 Fraud check suggestion in `home/actions.go`, with the fact and the small-sample risk
+  - [x] 5.4 Summary cards "What stands out" and "What your data can answer"; hidden Products and Customers; `Brain.tsx` lists plan outcomes only
+  - [x] 5.5 Pack confirm makes tags and questions stale; pack card on the Summary
+  - [x] 5.6 Guarded client in `services/cmd/api/main.go`; packs routes and IAM
   - _Requirements: 2.4, 2.5, 3.1-3.5, 4.1, 4.3, 4.4_
 
 - [ ] 6. Proof and docs (1 day; after milestone 37)
-  - [ ] 6.1 PaySim fixture on dev: bank pack suggested and confirmed, fraud fact first, Fraud check suggestion, dormant refused, no review model
-  - [ ] 6.2 Bank fixture on dev: every personal column found; the denial test and the guard test pass
-  - [ ] 6.3 Olist regression on dev
+  - [x] 6.1 PaySim fixture on dev: bank pack suggested and confirmed, fraud fact first, Fraud check suggestion, dormant refused, no review model
+  - [x] 6.2 Bank fixture on dev: every personal column found; the denial test and the guard test pass
+  - [x] 6.3 Olist regression on dev
   - [ ] 6.4 No-context review of the PaySim Summary
-  - [ ] 6.5 Docs 02, 04, 05, 06, 12, new 15, README; sources pinned; the law named as in Requirement 6.7; `make check` green
+  - [x] 6.5 Docs 02, 04, 05, 06, 12, new 15, README; sources pinned; the law named as in Requirement 6.7; `make check` green
   - _Requirements: 6.7, 7.1-7.5_

@@ -47,9 +47,9 @@ Lake Formation column grants do not protect data in CEAP's setup. Task 0 tested 
 
 So CEAP keeps raw personal values in a separate place:
 
-- **Personal table bucket** `ceap-<stage>-personal`, with its own KMS key. Each dataset with personal columns gets a table `ds_<id>` there with one row per distinct value: column, kind, normaliser, hash and value.
+- **Personal table bucket** `ceap-<stage>-personal`. It is encrypted with the stage key, the same key as the shared lake, because the Glue jobs write every object under that key. IAM, not the key, keeps other roles out. Each dataset with personal columns gets a table `ds_<id>` there with one row per distinct value: column, kind, normaliser, hash and value.
 - **Shared lake** `ceap-<stage>-tables`: each personal column is replaced by `<column>__h`, the HMAC-SHA256 (hex) of the normalised value. Equal values give equal hashes, so hashed columns still join.
-- **Ingest role** `ceap-<stage>-glue-ingest-<region>`: the only role with IAM rights on the personal bucket, its catalog, its KMS key and the hash key `ceap/<stage>/personal-key` in Secrets Manager. Every other role, including the shared Glue role, has rights on the shared lake only.
+- **Ingest role** `ceap-<stage>-glue-ingest-<region>`: the only role that writes the personal bucket and reads the hash key `ceap/<stage>/personal-key` in Secrets Manager. The hash key has its own KMS key, and only the ingest role may use it. Every other role, including the shared Glue role, has rights on the shared lake only.
 - A hashed value is still personal data (a pseudonym). Anyone who holds the key can guess low-entropy values such as birth dates and phone numbers, so the key grant stays this narrow.
 - Rotating the key needs a re-ingest of every dataset.
 
@@ -69,6 +69,15 @@ A campaign needs a real email address or phone number to send. After ingest, the
 - The **executor**, the role that sends, joins the hash to the personal table `personal.ceap.ds_<id>` and reads the raw value at send time. Its IAM rights on the personal bucket are read only (`s3tables:GetTableData`, `glue:GetTable` and `kms:Decrypt` through the key alias). It cannot read the hash key.
 
 The worker, agent, API, MCP, proposer, arbiter, Glue, anomaly and scorer roles still have no right on the personal bucket. The denial test checks this per role.
+
+### Proof on dev (2026-12-15)
+
+All numbers are from dev account 945304529654, read between 18:20Z and 19:00Z.
+
+- **PaySim fixture** (`paysim`, 5,000 rows): CEAP suggested the bank pack ("11 of 11 columns match the bank pack"), and it was confirmed with `PUT /families/paysim/packs`. The first mined fact is the fraud rate for `CASH_OUT`, now worded "cash withdrawal": 2.83% against 1.14% over all rows. "What your data can answer" shows fraud as Can learn ("57 of 5,000 transactions are fraud (1.1%)"), dormant account as Cannot test fairly ("each account has 1 transaction"), and cross-sell and loan default as needing a card table and a loan table. The first action is "Hold risky cash withdrawals: install Fraud check", with the small-sample risk. "What CEAP learned" lists the 4 bank templates and no review model. Products and Customers are hidden.
+- **Synthetic bank fixture** (`bank_clients`, 2,000 clients): the ingest found all 5 personal columns with the right kind: `ho_ten` name, `so_dien_thoai` phone, `cccd` citizen id, `birth_number` birth date code and `dia_chi` address. `client_id` and `branch` were not flagged. The shared table holds only `__h` columns. The personal table holds 2,000 phones, 2,000 citizen ids, 1,948 birth date codes, 1,431 names and 1,106 addresses (distinct values). Joining the 2,000 shared rows to the personal table on the phone hash, as the send step does, gives back 2,000 raw phones.
+- **Denial test:** passed. 9 roles got `implicitDeny` on all three actions. The ingest role got `allowed` on all three. The executor got `allowed` on the table data and the catalog, and `implicitDeny` on the hash key.
+- **Guard test:** passed in `make check` (34 seeded values, 6 caller input shapes, zero hits).
 
 ### Rules
 
