@@ -4644,6 +4644,9 @@ components:
         blocked:
           type: string
           description: Why the action cannot run yet, for example no contact column
+        note:
+          type: string
+          description: One line on how a running action runs, for example a campaign that runs as a test until a contact column exists
         cadence:
           type: string
           pattern: "^(daily|weekly)$"

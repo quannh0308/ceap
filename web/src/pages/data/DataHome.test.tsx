@@ -47,7 +47,7 @@ test('starting an action from the summary shows it running and counts it in the 
   const suggested = await screen.findByRole('region', { name: 'Suggested actions' });
   expect(await within(menu()).findByRole('link', { name: 'Actions 6' })).toBeInTheDocument();
   await userEvent.click(within(suggested).getByRole('button', { name: 'Start daily campaign' }));
-  expect(await screen.findByText('Daily review campaign: running')).toBeInTheDocument();
+  expect(await screen.findByText('Review campaign for products with none: running')).toBeInTheDocument();
   expect(await within(suggested).findByText('Running')).toBeInTheDocument();
   expect(within(suggested).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/data/olist_orders/actions');
   expect(await within(menu()).findByRole('link', { name: 'Actions 1 running' })).toBeInTheDocument();
@@ -98,7 +98,7 @@ test('products filter, search, sort and page, and the selection starts one campa
   await userEvent.click(boxes[1]);
   expect(screen.getByText('2 selected')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Start campaign for selected' }));
-  expect(await screen.findByText('Daily review campaign: running for 2 products')).toBeInTheDocument();
+  expect(await screen.findByText('Review campaign for products with none: running for 2 products')).toBeInTheDocument();
   expect(bodies).toEqual([{ cadence: 'daily', products: [expect.any(String), expect.any(String)] }]);
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'Revenue');
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'zzzz{Enter}');
@@ -166,7 +166,7 @@ test('actions are ranked, explain why and start with the chosen cadence', async 
 test('a blocked action says why and cannot start', async () => {
   renderApp('/data/online_retail/actions');
   const cards = within(await screen.findByRole('group', { name: 'Suggested actions' })).getAllByRole('listitem');
-  const blocked = cards.find((c) => c.textContent?.includes('Daily review campaign')) as HTMLElement;
+  const blocked = cards.find((c) => c.textContent?.includes('Review campaign for products with none')) as HTMLElement;
   expect(within(blocked).getByRole('button', { name: 'Start daily campaign' })).toBeDisabled();
   expect(blocked).toHaveTextContent("Can't start yet: no contact column");
 });
@@ -219,6 +219,7 @@ test('helpers group families, pick a campaign and format numbers', () => {
   expect(describeSince(base)).toMatch(/^On, last written Dec 1[45], 2026/);
   expect(describeSince({ ...base, kind: 'campaign' })).toMatch(/^Running since/);
   expect(describeSince({ ...base, since: undefined })).toBeUndefined();
+  expect(describeSince({ ...base, kind: 'campaign', note: 'Running as a test: no one is contacted until a contact column exists' })).toBe('Running as a test: no one is contacted until a contact column exists');
   expect(describeFix('customers', true)).toBe('Customers, once a contact column exists');
   expect(describeFix('source', true)).toBe('Data owner');
   expect(findMove('olist_products', '', 'olist_orders')).toBe('/data/olist_orders/details/tables?table=olist_products');

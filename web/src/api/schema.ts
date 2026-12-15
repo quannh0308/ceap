@@ -2855,6 +2855,8 @@ export interface components {
             state: string;
             /** @description Why the action cannot run yet, for example no contact column */
             blocked?: string;
+            /** @description One line on how a running action runs, for example a campaign that runs as a test until a contact column exists */
+            note?: string;
             cadence?: string;
             /** @description What a campaign asks customers to contribute */
             ask?: string;

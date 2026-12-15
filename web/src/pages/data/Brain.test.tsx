@@ -73,6 +73,8 @@ test('the act step and the summary line follow real state', () => {
   expect(describeActStep([])).toEqual({ state: 'waiting', note: undefined });
   expect(describeLearned(LOW, WATCH)).toBe('Orders not delivered when reviewed: the order gets a 1 or 2 star review 59.8% of the time, against 7.2% to 15.8% for the others. CEAP uses this to watch 52 open orders.');
   expect(describeLearned(LOW)).toMatch(/for the others\.$/);
+  const flat = { ...LOW, bands: [{ label: 'a', examples: 10, rate: 0.6 }, { label: 'b', examples: 10, rate: 0.417 }, { label: 'c', examples: 10, rate: 0.417 }] };
+  expect(describeLearned(flat)).toContain('against 41.7% for the others.');
   expect(describeLearned(MODEL)).toBeUndefined();
 });
 

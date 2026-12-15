@@ -36,6 +36,7 @@ const (
 	StateBlocked   = "blocked"
 
 	NoContact   = "No email or phone column yet. A test run without sending still works."
+	TestRun     = "Running as a test: no one is contacted until a contact column exists"
 	MinHoldout  = 0.1
 	CooldownDay = 30
 )
@@ -56,7 +57,7 @@ type Action struct {
 	Columns                            []string
 	Since                              time.Time
 	ExpectedValue, Chance              *float64
-	Model, OutcomeUnit, Decider        string
+	Model, OutcomeUnit, Decider, Note  string
 	Drivers                            []PredictionDriver
 }
 
@@ -244,13 +245,13 @@ func campaignActions(x Facts) []Action {
 		out = append(out, a)
 	}
 	if r != nil && r.Filters["few_photos"] > 0 && r.FewPhotoPeople > 0 {
-		a := campaign(ActionPhotos, "Weekly photo campaign", "photo", "weekly")
+		a := campaign(ActionPhotos, "Photo campaign for products with few photos", "photo", "weekly")
 		a.Count, a.Why = r.FewPhotoPeople, fmt.Sprintf("%s products have 1 photo or none; %s people bought them.", formatCount(r.Filters["few_photos"]), formatCount(r.FewPhotoPeople))
 		a.Evidence = "SELECT count(*) FROM " + q(r.Table) + " WHERE contains(flags, 'few_photos')"
 		out = append(out, a)
 	}
 	if r != nil && r.Buyers > 0 {
-		a := campaign(ActionQuestions, "Weekly product questions campaign", "question", "weekly")
+		a := campaign(ActionQuestions, "Product questions campaign", "question", "weekly")
 		a.Count, a.Why = r.Buyers, fmt.Sprintf("No table holds product questions yet; %s buyers of delivered orders could answer them.", formatCount(r.Buyers))
 		out = append(out, a)
 	}
@@ -267,7 +268,7 @@ func campaignActions(x Facts) []Action {
 }
 
 func reviewCampaign(x Facts) (Action, bool) {
-	a := campaign(ActionReviews, "Daily review campaign", "review", "daily")
+	a := campaign(ActionReviews, "Review campaign for products with none", "review", "daily")
 	if r := x.Rollup; r != nil && r.NoReviewPeople > 0 {
 		a.Count = r.NoReviewPeople
 		a.Why = fmt.Sprintf("%s people own %s products with no review.", formatCount(r.NoReviewPeople), formatCount(r.NoReviewProducts))
@@ -377,6 +378,8 @@ func describeRequest(r SourceRequest, names []string, count int64) (title, why s
 func resolveState(x Facts, a *Action) {
 	a.State = StateSuggested
 	switch {
+	case a.Kind == KindCampaign && x.Running[a.ProgramID] && a.Blocked == NoContact:
+		a.State, a.Since, a.Blocked, a.Note = StateRunning, x.Since[a.ProgramID], "", TestRun
 	case a.Kind == KindCampaign && x.Running[a.ProgramID]:
 		a.State, a.Since = StateRunning, x.Since[a.ProgramID]
 	case a.Kind == KindCampaign && a.Blocked != "":

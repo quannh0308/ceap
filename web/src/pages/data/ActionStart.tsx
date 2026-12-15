@@ -21,6 +21,7 @@ export function StateChip({ action }: { action: SuggestedAction }) {
 }
 
 export function describeSince(action: SuggestedAction): string | undefined {
+  if (action.note && action.state === 'running') return action.note;
   if (!action.since || action.state !== 'running') return undefined;
   const when = dateTime(action.since);
   return action.kind === 'status_columns' ? `On, last written ${when}` : `Running since ${when}`;

@@ -20,11 +20,11 @@ test('open the Olist family, read the summary, filter products, start a campaign
   await boxes.nth(0).check();
   await boxes.nth(1).check();
   await page.getByRole('button', { name: 'Start campaign for selected' }).click();
-  await expect(page.getByText('Daily review campaign: running for 2 products')).toBeVisible();
+  await expect(page.getByText('Review campaign for products with none: running for 2 products')).toBeVisible();
   await menu.getByRole('link', { name: /^Actions/ }).click();
   await expect(menu.getByRole('link', { name: 'Actions 1 running' })).toBeVisible();
   const first = page.getByRole('group', { name: 'Suggested actions' }).getByRole('listitem').first();
-  await expect(first).toContainText('Daily review campaign');
+  await expect(first).toContainText('Review campaign for products with none');
   await expect(first).toContainText('Running');
 });
 

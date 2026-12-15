@@ -260,7 +260,7 @@ func convertActions(all []home.Action) []gen.SuggestedAction {
 func convertAction(a home.Action) gen.SuggestedAction {
 	out := gen.SuggestedAction{Id: a.ID, Kind: a.Kind, By: a.By, Title: a.Title, Why: a.Why, Count: a.Count, Unit: a.Unit, Rank: a.Rank, State: a.State,
 		Evidence: optional(a.Evidence), Blocked: optional(a.Blocked), Cadence: optional(a.Cadence), Ask: optional(a.Ask),
-		ProgramId: optional(a.ProgramID), NeedId: optional(a.NeedID), Link: optional(a.Link)}
+		ProgramId: optional(a.ProgramID), NeedId: optional(a.NeedID), Link: optional(a.Link), Note: optional(a.Note)}
 	if a.Holdout > 0 {
 		out.Holdout = &a.Holdout
 	}

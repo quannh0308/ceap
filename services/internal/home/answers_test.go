@@ -36,3 +36,17 @@ func TestALinesTableKeyedByItemIsCountedAsOrderLines(t *testing.T) {
 		t.Fatalf("role %s", got)
 	}
 }
+
+func TestARunningCampaignWithoutContactsRunsAsATest(t *testing.T) {
+	x := olistFacts()
+	x.Running = map[string]bool{}
+	for _, a := range SuggestActions(x) {
+		if a.ID == ActionReviews {
+			x.Running[a.ProgramID] = true
+		}
+	}
+	got, _ := FindAction(SuggestActions(x), ActionReviews)
+	if HasContact(x.Family) || got.State != StateRunning || got.Blocked != "" || got.Note != TestRun || got.Title != "Review campaign for products with none" {
+		t.Fatalf("action %+v", got)
+	}
+}

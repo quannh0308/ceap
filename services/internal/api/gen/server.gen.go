@@ -3681,6 +3681,9 @@ type SuggestedAction struct {
 	Model  *string `json:"model,omitempty"`
 	NeedId *string `json:"needId,omitempty"`
 
+	// Note One line on how a running action runs, for example a campaign that runs as a test until a contact column exists
+	Note *string `json:"note,omitempty"`
+
 	// OutcomeUnit The plural noun for what expectedValue counts
 	//
 	// Example: reviews

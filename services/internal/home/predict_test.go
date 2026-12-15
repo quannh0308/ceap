@@ -83,7 +83,7 @@ func TestReviewCampaignUsesTheWriterChance(t *testing.T) {
 }
 
 func TestExpectedValueCountsOnlyTreatedPeople(t *testing.T) {
-	a := campaign(ActionReviews, "Daily review campaign", "review", "daily")
+	a := campaign(ActionReviews, "Review campaign for products with none", "review", "daily")
 	valueAction(&a, Prediction{Model: "m"}, 135, 0.4412, "people who write a review")
 	if got := *a.ExpectedValue; math.Abs(got-121*0.4412) > 1e-9 {
 		t.Fatalf("expected %v", got)

@@ -2,9 +2,11 @@
 package brain
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -19,6 +21,7 @@ const (
 	EntityOrder = "order"
 	EntityBuyer = "person's order"
 	GoalRule    = "The buyer's earlier orders, most first"
+	RepeatDays  = 180
 )
 
 var (
@@ -29,6 +32,8 @@ var (
 	titleName    = regexp.MustCompile(`title|subject|headline`)
 	createdName  = regexp.MustCompile(`creat|written|posted|date`)
 	describeName = regexp.MustCompile(`descr`)
+	invoiceName  = regexp.MustCompile(`^(invoice|invoiceno|invoiceid|orderid|orderno|ordernumber)$`)
+	buyerName    = regexp.MustCompile(`customer|buyer|client|user`)
 )
 
 // Outcome is one model the family can or cannot support, with the role it lacks.
@@ -79,6 +84,7 @@ type Table struct {
 	Category    string `json:"category,omitempty"`
 	Photos      string `json:"photos,omitempty"`
 	Description string `json:"description,omitempty"`
+	SpanDays    int    `json:"-"`
 }
 
 // Plan is what the brain job reads: the family tables at fixed versions and the outcomes to learn.
@@ -109,6 +115,9 @@ func PlanOutcomes(f home.Family) Plan {
 		t.Key, t.Person, t.Ordered, t.Delivered = s.OrderKey, s.Buyer, s.OrderedAt, s.DeliveredAt
 		t.Estimated = pickTime(f.Table(s.Orders), estimateName, s.DeliveredAt)
 		p.Orders = t
+	}
+	if p.Orders == nil {
+		p.Orders = invoiceOrders(f)
 	}
 	if t := pinned(f, s.Reviews); t != nil {
 		rt := f.Table(s.Reviews)
@@ -215,8 +224,41 @@ func (p Plan) missing(name string) string {
 	if p.Orders.Person == "" {
 		return "a buyer on each order"
 	}
+	if name == Repurchase && p.Orders.SpanDays > 0 && p.Orders.SpanDays < RepeatDays {
+		return fmt.Sprintf("%d days of data; the data covers %d days", RepeatDays, p.Orders.SpanDays)
+	}
 	return ""
 }
+
+// invoiceOrders reads a table with an invoice or order number and a time column as an orders table, as Online Retail is.
+func invoiceOrders(f home.Family) *Table {
+	for _, m := range f.Members {
+		key := pickColumn(m.Table, func(c dataset.ColumnProfile) bool {
+			return c.Type == "string" && invoiceName.MatchString(plain(c.Name)) && c.DistinctCount >= business.MinSupport
+		})
+		if key == "" || m.Time == "" {
+			continue
+		}
+		person := pickColumn(m.Table, func(c dataset.ColumnProfile) bool { return buyerName.MatchString(plain(c.Name)) })
+		return &Table{Dataset: m.Dataset, Version: m.Version, Key: key, Person: person, Ordered: m.Time, SpanDays: spanDays(m.Table, m.Time)}
+	}
+	return nil
+}
+
+func spanDays(t business.Table, column string) int {
+	c, ok := t.Column(column)
+	if !ok || c.Min == nil || c.Max == nil {
+		return 0
+	}
+	from, errA := time.Parse("2006-01-02", firstTen(*c.Min))
+	to, errB := time.Parse("2006-01-02", firstTen(*c.Max))
+	if errA != nil || errB != nil {
+		return 0
+	}
+	return int(to.Sub(from).Hours()/24) + 1
+}
+
+func firstTen(s string) string { return s[:min(10, len(s))] }
 
 func (p Plan) reviewMissing(has bool, what string) string {
 	if !has {

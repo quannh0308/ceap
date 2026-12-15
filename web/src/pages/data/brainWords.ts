@@ -179,7 +179,9 @@ export function describeLearned(model: LearnedModel, action?: SuggestedAction): 
   if (bands.length < 2) return undefined;
   const top = bands.reduce((a, b) => (b.rate > a.rate ? b : a));
   const rest = bands.filter((b) => b !== top).map((b) => b.rate);
-  const range = `${percent(Math.min(...rest))} to ${percent(Math.max(...rest))}`;
+  const low = percent(Math.min(...rest));
+  const high = percent(Math.max(...rest));
+  const range = low === high ? low : `${low} to ${high}`;
   const lead = `${nameUnit(model).replace(/^./, (c) => c.toUpperCase())} ${top.label}: ${model.outcome.toLowerCase()} ${percent(top.rate)} of the time, against ${range} for the others.`;
   if (!action) return lead;
   return `${lead} CEAP uses this to watch ${count(action.count)} open ${action.unit}.`;
