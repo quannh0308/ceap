@@ -49,27 +49,32 @@ func (s *Server) placeTables(ctx context.Context, datasets []dataset.Dataset) (m
 	for i := range datasets {
 		known[datasets[i].ID] = true
 	}
-	linked := map[string][]string{}
+	linked, explicit := map[string][]string{}, map[string]int{}
 	for i := range datasets {
 		id := datasets[i].ID
-		ids, err := s.findLinked(ctx, id, programs)
+		ids, named, err := s.findLinked(ctx, id, programs)
 		if err != nil {
 			return nil, err
 		}
 		linked[id] = slices.DeleteFunc(ids, func(o string) bool { return o == id || !known[o] })
+		explicit[id] = named
 	}
-	return home.PlaceTables(linked), nil
+	return home.PlaceTables(linked, explicit), nil
 }
 
-func (s *Server) findLinked(ctx context.Context, id string, programs []program.Version) ([]string, error) {
-	ids := business.GroupJoins(id, programs)
+func (s *Server) findLinked(ctx context.Context, id string, programs []program.Version) (ids []string, named int, err error) {
+	ids = business.GroupJoins(id, programs)
 	confirmed, err := s.readConfirmed(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	named = len(ids) + len(confirmed)
+	if slices.ContainsFunc(programs, func(p program.Version) bool { return p.DatasetID == id }) {
+		named++
 	}
 	stored, _, err := s.readStored(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	for _, r := range stored.Result.Reads {
 		confirmed = append(confirmed, r.Dataset)
@@ -79,7 +84,7 @@ func (s *Server) findLinked(ctx context.Context, id string, programs []program.V
 			ids = append(ids, c)
 		}
 	}
-	return ids, nil
+	return ids, named, nil
 }
 
 func (s *Server) ListPrograms(ctx context.Context, _ gen.ListProgramsRequestObject) (gen.ListProgramsResponseObject, error) {

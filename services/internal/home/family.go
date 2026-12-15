@@ -139,9 +139,11 @@ func nameFamily(g business.Group) string {
 // Placement is the family a table belongs to.
 type Placement struct{ Main, Name string }
 
-func PlaceTables(linked map[string][]string) map[string]Placement {
+func PlaceTables(linked map[string][]string, explicit map[string]int) map[string]Placement {
 	mains := slices.Collect(maps.Keys(linked))
-	slices.SortFunc(mains, func(a, b string) int { return cmp.Or(cmp.Compare(len(linked[b]), len(linked[a])), cmp.Compare(a, b)) })
+	slices.SortFunc(mains, func(a, b string) int {
+		return cmp.Or(cmp.Compare(explicit[b], explicit[a]), cmp.Compare(len(linked[b]), len(linked[a])), cmp.Compare(a, b))
+	})
 	out := map[string]Placement{}
 	for _, main := range mains {
 		if _, placed := out[main]; placed || len(linked[main]) == 0 {

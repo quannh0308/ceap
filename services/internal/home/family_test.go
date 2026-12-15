@@ -93,8 +93,9 @@ func TestPlaceTablesPutsEachTableInItsLargestFamily(t *testing.T) {
 	got := PlaceTables(map[string][]string{
 		"olist_orders_full": {"olist_customers", "olist_order_reviews", "olist_order_items", "olist_products"},
 		"olist_products":    {"olist_order_items"},
+		"olist_customers":   {"olist_orders_full", "olist_order_reviews", "olist_order_items", "olist_products"},
 		"paysim":            nil,
-	})
+	}, map[string]int{"olist_orders_full": 2})
 	for _, id := range []string{"olist_orders_full", "olist_customers", "olist_order_items", "olist_products"} {
 		if got[id] != (Placement{Main: "olist_orders_full", Name: "Olist"}) {
 			t.Fatalf("%s placed %+v", id, got[id])
