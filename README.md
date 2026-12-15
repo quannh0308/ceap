@@ -56,6 +56,7 @@ Not for:
   first screen.
 - Install it in your own AWS account: [install guide](docs/07-install-on-aws.md).
 - Read [why CEAP](docs/11-why-ceap.md) for what it does for a bank, a shop or a marketplace.
+- Read [how CEAP learns](docs/13-how-ceap-learns.md) for the terms every doc uses, for example test set, holdout (control group) and rule baseline.
 
 > **Status:** milestones 1-27 and 30-32 are built, tested and running on a
 > dev stage in AWS; milestone 26's landing-file cleanup and milestone 25's
@@ -76,18 +77,21 @@ Not for:
 > combined review request over orders, customers and reviews found the
 > 646 delivered orders with no review that Athena counts
 > ([real data](docs/12-real-data.md)).
+> Milestones 35 (data home) and 36 (a brain for the data home) are
+> done. Milestone 37 (brief and proposals) is specified, and milestone 38
+> (training recipe and trust) is in progress.
 > Milestone 33 is in progress: CEAP mines a dataset and the tables linked
 > to it for notable facts and asks about the strongest ones, for example
 > why 1-star Olist reviews come with deliveries 21.3 days after purchase
 > against 10.7 days for 5-star ones. Every number comes from SQL pinned to
 > the current version of each table. CEAP mines once per new version and
 > stores the result; each question opens a prefilled program, check or
-> data request, and RFM segments show champions, loyal, new, at risk and
-> dormant customers. CEAP also lists who could review the items that have
+> data request, and RFM segments (Champions, Loyal, New, At risk and
+> Dormant) group the customers. CEAP also lists who could review the items that have
 > none, ranked by need, recency and past reviews, words each question
-> with a grounded language model under the story guard, and proposes one
+> with a grounded language model under the number guard, and proposes one
 > drill-down query that runs only when a person clicks it. The list uses
-> the champion response model's score when one exists, column roles come
+> the score of the champion `response-propensity` model when one exists, column roles come
 > from rules, cached Titan embeddings and the model for unclear columns,
 > and a link CEAP found is joined for good with one click.
 
@@ -116,8 +120,9 @@ Every gap goes through the same seven steps.
    job reruns.
 5. **Execute**: one executor per action kind.
 6. **Capture**: answers, filled values and job results come back as events.
-7. **Measure**: did the gap close, and was the value right? Holdout per
-   program, masked checks for auto-fill.
+7. **Measure**: did the gap close, and was the value right? Each program
+   keeps a holdout (control group); auto-fill is checked on hidden known
+   values.
 
 | Action kind | Example |
 |---|---|
@@ -166,8 +171,9 @@ linked to it) on one Summary page:
   product and counts per customer group.
 - **How good it is:** the share of complete records and the top issues,
   each with who can fix it: the data owner, customers or CEAP.
-- **What to do:** the main point. Actions are ranked by how many records
-  they reach. One click starts a daily or weekly campaign that asks
+- **What to do:** the main point. Actions are ranked by expected value
+  once CEAP has learned the outcome, else by how many records they reach.
+  One click starts a daily or weekly campaign that asks
   customers for reviews, questions or photos, sends a data request to
   the data owner, or turns on status columns, a row per record with its
   next action.
@@ -180,11 +186,12 @@ questions campaign for 93,358 people, waits for a contact column. See
 
 ### A brain, not a rule book
 
-CEAP notices facts in your data, predicts outcomes from your own
-history, decides which action is worth most, acts and then learns from
-what happened. A model is used only when it beats the plain rule it
-replaces; when it does not, CEAP uses the rule, calibrated on your data,
-and says so.
+CEAP uses a model only when it beats the rule baseline it replaces on a
+time-based test set. Otherwise the rule decides, with band rates measured
+on your own training examples, and CEAP says so. CEAP notices facts in
+your data, predicts outcomes from your own history, ranks actions by
+expected value, acts and learns from what happened. See
+[how CEAP learns](docs/13-how-ceap-learns.md).
 
 ## First programs, on free public data
 
@@ -211,9 +218,11 @@ small seeded synthetic fixtures.
 - **Two doors, one service:** the REST API (OpenAPI 3.1) is the contract for
   the GUI and scripts. The MCP server is a thin adapter so AI agents can draft
   programs, preview runs and read results.
-- **Model training:** a weekly Step Functions workflow builds point-in-time
-  features, trains XGBoost on SageMaker, and promotes a model only when it
-  beats the current one at the same action budget.
+- **Model training:** two paths. A weekly Step Functions workflow builds
+  point-in-time features, trains XGBoost on SageMaker and promotes a
+  challenger only when it beats the champion model at the same action
+  budget. The brain Glue job trains one XGBoost model per outcome of a
+  dataset family and uses it only when it beats the rule baseline.
 - **Idle cost near zero:** no always-on endpoints or clusters.
 
 ## Tech stack
@@ -247,7 +256,7 @@ docs/       design docs and figures
 
 ![Milestones](docs/figures/fig5_timeline.png)
 
-27 milestones, each a feature with its own Kiro spec in
+37 milestones are planned, each a feature with its own Kiro spec in
 [.kiro/specs](.kiro/specs). Milestones 1-8 build the core loop for Auto-fill
 and Ask (Gate A). Milestones 9-13 add agents, models, fraud holds, data fixes
 and the full GUI. Milestones 14-17 add the [App Store](docs/08-app-store.md),
@@ -255,26 +264,32 @@ and 18 redesigns the GUI. Milestones 19-25 add
 [reliability and AI actions](docs/09-reliability-and-ai.md): idempotent app
 calls, queues, tracing, grounded Enrich (RAG), one evaluation harness, an
 operations agent and online scoring. Milestone 26 proves
-[scale and availability](docs/10-scale-and-availability.md). Milestone 27, built
-next, explains any dataset, finds what is wrong with it and proposes the fix.
+[scale and availability](docs/10-scale-and-availability.md). Milestone 27
+explains any dataset, finds what is wrong with it and proposes the fix.
+Milestones 28-37 cover the story, campaign lists, data requests, combined
+and real data, business questions, learned ranking, the data home, the
+brain and the brief.
 See the [implementation plan](docs/04-implementation-plan.md).
 
 ## Docs
 
 - [Why CEAP](docs/11-why-ceap.md): what CEAP does for a bank, a shop or a
   marketplace, in plain words.
-- [CEAP for a retail bank](docs/11-for-banks.md): day 1, week 1 and month
+- [CEAP for a retail bank](docs/14-for-banks.md): day 1, week 1 and month
   1 at a bank, what CEAP needs, what stays in your account, and the limits.
 - [Measured results](docs/proof/2026-12-13.md): the readouts behind the
   proof lines.
 - [Real data with several tables](docs/12-real-data.md): the Olist
   e-commerce tables on dev, their source and license, and how well they
   join.
+- [How CEAP learns](docs/13-how-ceap-learns.md): the learning terms
+  (label, test set, rule baseline, AUC, calibration, holdout) and the CEAP
+  part behind each one.
 - [Vision](docs/01-vision.md): the problem, the solution, the alternatives
   and the trade-offs.
 - [High-level design](docs/02-hld.md): architecture, program spec, data
   model, datasets, model training, API and MCP, tech stack and plan.
-- [Implementation plan](docs/04-implementation-plan.md): 27 milestones,
+- [Implementation plan](docs/04-implementation-plan.md): 37 milestones,
   gates, effort and the test plan per milestone.
 - [Entities](docs/05-entities.md): logic entities, data-store entities,
   lifecycles and the rules they keep.
