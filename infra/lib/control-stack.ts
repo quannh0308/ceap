@@ -193,7 +193,6 @@ export class ControlStack extends Stack {
   readonly slo: SloAlarms;
   readonly install: InstallSaga;
   readonly agent: OpsAgent;
-  readonly audit: AuditArchive;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
@@ -217,7 +216,6 @@ export class ControlStack extends Stack {
     const handler = this.createApiFunction(props);
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(buildQueueSendStatement(this.work.queue));
-    this.audit = new AuditArchive(this, 'Audit', { config, key: props.key, table: this.table, handler });
     this.wireApiEvents(props, handler);
     this.install = this.createInstallSaga(props, handler, removalPolicy);
     this.api = this.createHttpApi(props, handler);
@@ -314,6 +312,7 @@ export class ControlStack extends Stack {
   }
 
   private wireApiEvents(props: ControlStackProps, handler: lambda.Function): void {
+    new AuditArchive(this, 'Audit', { config: props.config, key: props.key, table: this.table, handler });
     this.programSchedules.buildApiStatements(props.config).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [apiFunctionArn(props.config)] }));
     addReceiptsRule(this, props.config, props.artifacts, handler);

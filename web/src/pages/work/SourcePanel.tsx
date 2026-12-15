@@ -11,7 +11,7 @@ const SourceContext = createContext<(id: string) => void>(() => {});
 
 export function formatPinned(value: number, unit: string): string {
   if (unit === 'share') return percent(value);
-  return count(value);
+  return Number.isInteger(value) ? count(value) : value.toLocaleString('en-US', { maximumFractionDigits: 1 });
 }
 
 export function SourceProvider({ children }: { children: ReactNode }) {
@@ -168,7 +168,7 @@ function PinBody({ pin }: { pin: Pin }) {
       {Source && <Source pin={pin} />}
       <Reads pin={pin} />
       {pin.kind !== 'job' && pin.links?.map((l) => <p key={l.to}><Link to={l.to}>{l.label}</Link></p>)}
-      <PinToReport block={{ kind: 'number', pin: pin.id, label: pin.label }} />
+      <PinToReport block={{ kind: 'number', pin: pin.id, label: pin.label, unit: unitOf(pin) }} />
     </>
   );
 }

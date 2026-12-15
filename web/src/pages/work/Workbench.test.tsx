@@ -101,6 +101,7 @@ test('helpers count states, format pinned values and read a pin unit', () => {
   expect(tallyStates([card('done'), card('done'), card('attention'), card('not_run')])).toEqual([{ state: 'done', n: 2 }, { state: 'attention', n: 1 }, { state: 'not_run', n: 1 }]);
   expect(formatPinned(0.9501, 'share')).toBe('95%');
   expect(formatPinned(443707, 'count')).toBe('443,707');
+  expect(formatPinned(31.105, 'count')).toBe('31.1');
   expect(unitOf({ ...sqlPin, value: 0.95 })).toBe('share');
   expect(unitOf({ ...sqlPin, params: { unit: 'count' } })).toBe('count');
 });

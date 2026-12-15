@@ -92,6 +92,7 @@ export function ReportPage() {
   return (
     <div className="page report-page">
       <p className="crumbs noprint"><Link to="/reports">Reports</Link></p>
+      <h1 className="visually-hidden">{title || 'Report'}</h1>
       <input className="report-title" aria-label="Report title" value={title} onChange={(e) => setTitle(e.target.value)} />
       <div className="memo-actions noprint">
         <Button onClick={() => store(false)} disabled={save.isPending}>Save</Button>

@@ -110,6 +110,7 @@ func checkNumber(b *Block, pins map[string]pin.Pin) error {
 	}
 	v, p := pin.Number(ptr(pins[b.Pin])), pins[b.Pin]
 	b.Value, b.Typed, b.Label = &v, false, cmpOr(b.Label, p.Label)
+	b.Unit = cmpOr(b.Unit, cmpOr(p.Params["unit"], "count"))
 	return nil
 }
 
