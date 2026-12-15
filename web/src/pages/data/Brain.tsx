@@ -70,13 +70,14 @@ function BandTable({ model }: { model: LearnedModel }) {
 function ModelCard({ model, titles }: { model: LearnedModel; titles: Record<string, string> }) {
   const state = MODEL_STATES[model.state] ?? { label: model.state, tone: 'neutral' as const };
   const ranks = (model.actionIds ?? []).map((a) => titles[a] ?? a);
+  const drivers = model.decider === 'rule' ? [] : model.drivers ?? [];
   const title = <>{model.outcome} <Chip tone={state.tone}>{state.label}</Chip></>;
   return (
     <li className={`model-card ${model.state}`}>
       <Card title={title} label={model.outcome}>
         <p>{describeModel(model)}</p>
         {describeRuleUse(model) && <p className="rule-use">{describeRuleUse(model)}</p>}
-        {model.decider !== 'rule' && (model.drivers ?? []).length > 0 && <><span className="who">What moves it</span><DriverBars drivers={model.drivers ?? []} label={`What moves: ${model.outcome}`} /></>}
+        {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${model.outcome}`} /></>}
         {ranks.length > 0 && <p className="muted">Ranks: {ranks.join(', ')}</p>}
         <Measures model={model} />
       </Card>
