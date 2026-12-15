@@ -78,7 +78,7 @@ function shorten(value: string): string {
   return value.length > 18 ? `${value.slice(0, 17)}…` : value;
 }
 
-export function buildTopValuesOption(values: TopValue[], colors: ChartColors): ChartOption {
+export function buildTopValuesOption(values: TopValue[], colors: ChartColors, format: (n: number) => string = compact): ChartOption {
   const top = values.slice(0, 10).reverse();
   return {
     animation: false,
@@ -91,7 +91,7 @@ export function buildTopValuesOption(values: TopValue[], colors: ChartColors): C
       data: top.map((v) => ({ name: labelValue(v.value), value: v.count })),
       barCategoryGap: '30%',
       itemStyle: { color: colors.accent, borderRadius: [0, 2, 2, 0], decal: NO_DECAL },
-      label: { show: true, position: 'right', color: colors.text, formatter: (p: { value: number }) => compact(p.value) },
+      label: { show: true, position: 'right', color: colors.text, formatter: (p: { value: number }) => format(p.value) },
     }],
   };
 }

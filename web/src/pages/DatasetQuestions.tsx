@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { type Draft, saveDraft } from '../lib/draft';
 import { Button } from '../ui/Button';
+import { count, percent } from '../lib/format';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
 import Chart from '../ui/Chart';
@@ -59,11 +60,23 @@ export function useQuestions(id: string) {
   });
 }
 
+export function isRateChart(q: DataQuestion): boolean {
+  return q.kind === 'relation' && q.chart.every((b) => b.value >= 0 && b.value <= 1) && q.chart.some((b) => !Number.isInteger(b.value));
+}
+
+const LONG_NUMBER = /\b\d+(?:\.\d+)?E[+-]?\d+\b|\b\d{4,}\.\d+\b|\b\d{5,}\b/g;
+const QUOTED = /("[^"]*"|\u201c[^\u201d]*\u201d)/;
+
+export function formatNumbers(text: string): string {
+  return text.split(QUOTED).map((part, i) => (i % 2 === 1 ? part : part.replace(LONG_NUMBER, (n) => count(Number(n))))).join('');
+}
+
 function QuestionChart({ q }: { q: DataQuestion }) {
   const colors = useChartColors();
   if (q.chart.length < 2) return null;
   const values = q.chart.map((b) => ({ value: b.label, count: b.value }));
-  return <Chart option={buildTopValuesOption(values, colors)} label={q.finding} height={q.chart.length * 26 + 30} />;
+  const format = isRateChart(q) ? percent : undefined;
+  return <Chart option={buildTopValuesOption(values, colors, format)} label={formatNumbers(q.finding)} height={q.chart.length * 26 + 30} />;
 }
 
 function draftFor(datasetId: string, next: DataQuestion['next']): Draft {
@@ -130,9 +143,9 @@ function DrillDown({ q, n, datasetId }: { q: DataQuestion; n: number; datasetId:
 function QuestionItem({ q, n, datasetId }: { q: DataQuestion; n: number; datasetId: string }) {
   return (
     <li className="question">
-      <h3>{q.worded ?? q.question}</h3>
-      {q.worded && <p className="question-mined">Mined as: {q.question}</p>}
-      <p>{q.finding}</p>
+      <h3>{formatNumbers(q.worded ?? q.question)}</h3>
+      {q.worded && <p className="question-mined">Mined as: {formatNumbers(q.question)}</p>}
+      <p>{formatNumbers(q.finding)}</p>
       <p>
         <Chip>{nameKind(q.kind)}</Chip> <Chip>{ACTION_NAMES[q.action] ?? q.action}</Chip>
       </p>
