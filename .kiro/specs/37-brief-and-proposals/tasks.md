@@ -25,8 +25,8 @@
   - [x] 4.1 Routes, IAM
   - [x] 4.2 Brief page, Proposals page, Summary top proposal
 
-- [ ] 5. Proof
-  - [ ] 5.1 Three datasets, both modes, one wrong claim each
+- [x] 5. Proof
+  - [x] 5.1 Three datasets, both modes, one wrong claim each
   - [ ] 5.2 No-context review
-  - [ ] 5.3 Docs 02, 04, 06, 12, README; `make check` green
+  - [x] 5.3 Docs 02, 04, 06, 12, README; `make check` green
   - _Requirements: 6.1-6.3_

@@ -2411,6 +2411,8 @@ details > summary {
 
 .action-output {
   font: var(--md-sys-typescale-body-medium);
+}
+
 .proposal-list,
 .claim-list {
   display: grid;
