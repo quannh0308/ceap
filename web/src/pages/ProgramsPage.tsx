@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { programStatus, readSpec, sortRuns, useProgram, useProgramIds, useProgramRuns, type RunSummary } from '../api/queries';
-import { goalTitle } from '../lib/sentences';
+import { useProgramTitle } from './programTitle';
 import { label, readableName } from '../lib/words';
 import { LinkButton } from '../ui/Button';
 import { Chip } from '../ui/Chip';
@@ -12,10 +12,10 @@ import { STATUS_LABELS } from './ProgramPage';
 function ProgramItem({ id }: { id: string }) {
   const program = useProgram(id);
   const runs = useProgramRuns(id);
+  const title = useProgramTitle(id, readSpec(program.data?.specYaml));
   if (program.isPending || runs.isPending) return <li><Card><Skeleton lines={2} /></Card></li>;
   if (program.isError) return <li><Card><ErrorState error={program.error} /></Card></li>;
   const items = sortRuns(runs.data?.items ?? []);
-  const title = goalTitle(readSpec(program.data.specYaml));
   const detail = `${readableName(id)}, uses ${readableName(program.data.datasetId)}`;
   if (items.length === 0) return <NotRunCard id={id} title={title} detail={detail} />;
   return <RunProgramCard id={id} title={title} detail={detail} items={items} />;

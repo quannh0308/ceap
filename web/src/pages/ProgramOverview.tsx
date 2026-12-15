@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { latestRealRun, realRunWindow, today, useDataset, useReadout, useRun, type Readout, type RunSummary } from '../api/queries';
+import { latestRealRun, realRunWindow, today, useDataset, useReadout, useRun, type ProgramSpec, type Readout, type RunSummary } from '../api/queries';
+import { describeAction } from '../lib/goal';
 import { count, day, percent } from '../lib/format';
-import { actedHeading, buildActedSegments, deliverySentence, valueSentence, buildEligibleSegments, eligibleHeading, describeFunnel, resultSentence, waitingSentence } from '../lib/sentences';
-import { label } from '../lib/words';
+import { goalTitle, actedHeading, buildActedSegments, deliverySentence, valueSentence, buildEligibleSegments, eligibleHeading, describeFunnel, resultSentence, waitingSentence } from '../lib/sentences';
+import { label, readableName } from '../lib/words';
 import { LinkButton } from '../ui/Button';
 import { Funnel, ResultBars } from '../ui/Charts';
 import { Chip } from '../ui/Chip';
@@ -119,10 +120,31 @@ export function SetupChecklist({ id, datasetId, runs }: { id: string; datasetId:
   );
 }
 
-export function ProgramOverview({ id, datasetId, runs }: { id: string; datasetId: string; runs: RunSummary[] }) {
+export function describeProgram(spec: ProgramSpec, datasetId: string): string[] {
+  const channels = [...new Set((spec.actions ?? []).map((a) => a.channel).filter((c): c is string => Boolean(c)))];
+  const actions = (spec.actions ?? []).map(describeAction).join(', else ');
+  const lines = [`${goalTitle(spec)}.`, `It reads ${readableName(datasetId)}.`];
+  if (actions) lines.push(`For each gap it finds, CEAP will ${actions}${channels.length > 0 ? ` by ${channels.map((c) => label(c).toLowerCase()).join(' or ')}` : ''}.`);
+  if (spec.holdout) lines.push(`It keeps ${percent(spec.holdout)} as the control group.`);
+  if (spec.rank?.model) lines.push(`The model ${readableName(spec.rank.model)} picks which records come first.`);
+  return lines;
+}
+
+function WhatItDoes({ spec, datasetId }: { spec: ProgramSpec; datasetId: string }) {
+  const [goal, ...rest] = describeProgram(spec, datasetId);
+  return (
+    <Card title="What this program does">
+      <p className="result-sentence">{goal}</p>
+      <p className="muted">{rest.join(' ')}</p>
+    </Card>
+  );
+}
+
+export function ProgramOverview({ id, datasetId, runs, spec }: { id: string; datasetId: string; runs: RunSummary[]; spec: ProgramSpec }) {
   const latest = latestRealRun(runs);
   return (
     <>
+      <WhatItDoes spec={spec} datasetId={datasetId} />
       {!latest && <SetupChecklist id={id} datasetId={datasetId} runs={runs} />}
       <Results id={id} runs={runs} />
       {latest && <LatestRun runId={latest.runId} />}

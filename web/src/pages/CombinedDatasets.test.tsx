@@ -12,8 +12,8 @@ beforeEach(() => {
   server.use(...buildDemoHandlers(API, state));
 });
 
-test('the program page lists the datasets it combines', async () => {
-  renderApp('/programs/catalog-fill');
+test('the program setup lists the datasets it combines', async () => {
+  renderApp('/programs/catalog-fill?tab=setup');
   expect(await screen.findByText('Catalog fill, uses Online retail combined with Olist orders')).toBeInTheDocument();
   const list = await screen.findByRole('list', { name: 'Combined datasets' });
   expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Online retail (main dataset)', 'Olist orders (joined as buyers)']);

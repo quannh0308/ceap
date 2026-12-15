@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { programStatus, readSpec, useProgram, useProgramRuns, type Program, type RunSummary } from '../api/queries';
-import { goalTitle } from '../lib/sentences';
+import { useProgramTitle } from './programTitle';
 import { readableName } from '../lib/words';
 import { Chip } from '../ui/Chip';
 import { Icon } from '../ui/Icon';
@@ -28,12 +28,12 @@ interface ViewProps {
 function TabContent({ tab, id, program, runs, title }: ViewProps & { tab: string; title: string }) {
   const spec = readSpec(program.specYaml);
   if (tab === 'runs') return <ProgramRuns id={id} runs={runs} title={title} handOff={readHandOffFormat(spec)} receiptDays={readReceiptDays(spec)} />;
-  if (tab === 'setup') return <ProgramSetup program={program} />;
+  if (tab === 'setup') return <><ProgramSetup program={program} /><CombinedDatasets datasetId={program.datasetId} joins={program.joins} /></>;
   if (tab === 'candidates') {
     const model = spec.rank?.model;
     return <><CandidatesCard programId={id} hasModel={Boolean(model)} />{model && <ModelCard name={model} programId={id} metric={spec.success ?? ''} datasetId={program.datasetId} />}</>;
   }
-  return <><CombinedDatasets datasetId={program.datasetId} joins={program.joins} /><ProgramOverview id={id} datasetId={program.datasetId} runs={runs} /></>;
+  return <ProgramOverview id={id} datasetId={program.datasetId} runs={runs} spec={spec} />;
 }
 
 function ProgramView({ id, program, runs }: ViewProps) {
@@ -41,7 +41,7 @@ function ProgramView({ id, program, runs }: ViewProps) {
   const tabs = buildTabs();
   const [tab, setTab] = useTab(tabs);
   const status = programStatus(runs);
-  const title = goalTitle(spec);
+  const title = useProgramTitle(id, spec);
   const ranked = spec.rank?.model ? ', ranked by a model' : '';
   const joined = Object.values(program.joins ?? {}).map(readableName);
   const combined = joined.length > 0 ? ` combined with ${joined.join(' and ')}` : '';

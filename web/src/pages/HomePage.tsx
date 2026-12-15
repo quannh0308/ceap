@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { programStatus, readSpec, realRunWindow, sortRuns, today, useProgram, useProgramIds, useProgramRuns, useReadout, useRuns, type RunSummary } from '../api/queries';
 import { count } from '../lib/format';
-import { goalTitle, resultSentence } from '../lib/sentences';
+import { resultSentence } from '../lib/sentences';
+import { useProgramTitle } from './programTitle';
 import { readableName } from '../lib/words';
 import { LinkButton } from '../ui/Button';
 import { Chip } from '../ui/Chip';
@@ -49,10 +50,10 @@ function LatestResult({ id, runs }: { id: string; runs: RunSummary[] }) {
 function ProgramCard({ id }: { id: string }) {
   const program = useProgram(id);
   const runs = useProgramRuns(id);
+  const title = useProgramTitle(id, readSpec(program.data?.specYaml));
   if (program.isPending || runs.isPending) return <li><Card><Skeleton /></Card></li>;
   if (program.isError) return <li><Card><ErrorState error={program.error} /></Card></li>;
   const items = sortRuns(runs.data?.items ?? []);
-  const title = goalTitle(readSpec(program.data.specYaml));
   const status = programStatus(items);
   if (status === 'new') return <NotRunCard id={id} title={title} elevated />;
   return (
