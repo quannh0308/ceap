@@ -34,6 +34,6 @@
 
 - [ ] 7. Proof
   - [x] 7.1 Olist learn run on dev; numbers in docs 12
-  - [ ] 7.2 No-context review of the brain page
+  - [x] 7.2 No-context review of the brain page; fixes: learning linked to actions, plain verdicts, honest Why panels, strict risk cut, grouped actions, learned line on the summary
   - [x] 7.3 Docs 02, 04, 06, README; `make check` green
   - _Requirements: 6.1, 6.2_

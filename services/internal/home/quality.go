@@ -170,7 +170,7 @@ func labelColumn(role, col string) string {
 	if p := rolePrefixes[role]; strings.HasPrefix(name, p) && len(name) > len(p) {
 		col = col[len(p):]
 	}
-	return strings.ReplaceAll(words(col), "lenght", "length")
+	return strings.ReplaceAll(words(col), "lenght", "length") //nolint:misspell // the public dataset spells its columns this way
 }
 
 func RequestAction(dataset string) string { return "request-" + dataset }

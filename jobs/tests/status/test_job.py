@@ -154,7 +154,8 @@ def test_summarize_scores_watches_only_open_orders_above_the_cut(spark: SparkSes
     from ceap_jobs.brain.job import summarize_scores
 
     data = [(0.1583, False, True, False)] * 18 + [(0.5982, True, False, False)] * 2
-    rows = spark.createDataFrame(data, "chance double, open boolean, delivered boolean, reviewed boolean")
+    schema = "chance double, open boolean, delivered boolean, reviewed boolean"
+    rows = spark.createDataFrame(data, schema)
     got = summarize_scores(rows)
     assert got["topCut"] == 0.1583
     assert (got["open"], got["watch"], got["watchChance"]) == (2, 2, 0.5982)

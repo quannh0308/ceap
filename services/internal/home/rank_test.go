@@ -197,8 +197,8 @@ func TestLabelColumnDropsTheTablePrefix(t *testing.T) {
 		{RoleProducts, "product_name_len"}:            "name len",
 		{RoleProducts, "product_"}:                    "product ",
 		{RoleLines, "order_item_id"}:                  "order item id",
-		{RoleProducts, "product_name_lenght"}:         "name length",
-		{RoleProducts, "product_description_lenght"}:  "description length",
+		{RoleProducts, "product_name_lenght"}:         "name length",        //nolint:misspell // dataset column spelling
+		{RoleProducts, "product_description_lenght"}:  "description length", //nolint:misspell // dataset column spelling
 	}
 	for in, want := range cases {
 		if got := labelColumn(in[0], in[1]); got != want {

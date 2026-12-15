@@ -2365,3 +2365,12 @@ details > summary {
   font: var(--md-sys-typescale-title-small);
   color: var(--md-sys-color-on-surface-variant);
 }
+
+#why-panel {
+  display: block;
+  scroll-margin-top: 80px;
+}
+
+.measures li > span:last-child {
+  white-space: nowrap;
+}

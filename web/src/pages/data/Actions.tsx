@@ -76,7 +76,7 @@ function WhyLearned({ action, models }: { action: SuggestedAction; models: Learn
     <div className="why-learned">
       <p>{describeLearning(action, models)}</p>
       {expected && <p className="expected">{expected}</p>}
-      {expected && <p className="muted arithmetic">{describeArithmetic(action)}. {describeChance(action)}, {describeSource(action)}.</p>}
+      {expected && <p className="muted arithmetic">{describeArithmetic(action)}. {describeChance(action)}{action.decider === 'rule' ? '' : `, ${describeSource(action)}`}.</p>}
       {(action.drivers ?? []).length > 0 && <DriverBars drivers={action.drivers ?? []} label="What moves the chance" />}
     </div>
   );

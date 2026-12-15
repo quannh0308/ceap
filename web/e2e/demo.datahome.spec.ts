@@ -23,7 +23,7 @@ test('open the Olist family, read the summary, filter products, start a campaign
   await expect(page.getByText('Daily review campaign: running for 2 products')).toBeVisible();
   await menu.getByRole('link', { name: /^Actions/ }).click();
   await expect(menu.getByRole('link', { name: 'Actions 1 running' })).toBeVisible();
-  const first = page.getByRole('list', { name: 'Suggested actions' }).getByRole('listitem').first();
+  const first = page.getByRole('group', { name: 'Suggested actions' }).getByRole('listitem').first();
   await expect(first).toContainText('Daily review campaign');
   await expect(first).toContainText('Running');
 });

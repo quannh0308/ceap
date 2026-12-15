@@ -11,14 +11,14 @@ test('open what CEAP learned, read a model, learn again and see the chance in th
   await menu.getByRole('link', { name: /^What CEAP learned/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'What CEAP learned' })).toBeVisible();
   const risk = page.getByRole('region', { name: 'The order gets a 1 or 2 star review' });
-  await expect(risk).toContainText('1.8x as many');
+  await expect(risk).toContainText('Good enough to use: finds 80% more');
   await expect(page.getByRole('region', { name: 'Learning loop' }).getByRole('listitem')).toHaveCount(5);
   await page.getByRole('button', { name: 'Learn again' }).click();
   await expect(page.getByText('CEAP is learning from the latest outcomes.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Learn again' })).toBeEnabled({ timeout: 10_000 });
   await expect(risk).toContainText('In use');
   await menu.getByRole('link', { name: /^Actions/ }).click();
-  await expect(page.getByRole('region', { name: 'Why this action' })).toContainText('About 42 reviews expected');
+  await expect(page.getByRole('region', { name: 'Why this action' })).toContainText('Expected: about 42 reviews');
 });
 
 test('the brain page fits a phone without sideways scroll', async ({ page }) => {
