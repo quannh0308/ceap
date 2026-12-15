@@ -28,7 +28,7 @@ func buildCharts(f Facts) []Chart {
 	for _, b := range f.Bands {
 		bars = append(bars, Bar{Label: b.Label, Value: b.Rate.Value, Highlight: f.Action != nil && f.Action.Band != nil && f.Action.Band.Label == b.Label})
 	}
-	return []Chart{{Title: "Rate of " + lower(f.Noun) + " per rule band", Pin: f.BandsPin, Note: "Band rates on the training examples, not calibrated chances.", Bars: bars}}
+	return []Chart{{Title: "Rate per rule band: " + lower(f.Outcome), Pin: f.BandsPin, Note: "Band rates on the training examples, not calibrated chances.", Bars: bars}}
 }
 
 func describeProposal(f Facts) string {

@@ -84,6 +84,8 @@ func (s *Server) pinHeadline(ctx context.Context, w *pin.Writer, x home.Facts, r
 		return complete, nil
 	case label == "people" && x.Customers != nil:
 		return s.pinCustomers(ctx, w, f, x.Customers)
+	case label == "products" && x.Rollup != nil && x.Rollup.Table != "" && w.Runner != nil && s.deps.Home.Blobs != nil:
+		return s.pinQuery(ctx, w, f, "products", `SELECT count(*) FROM "`+x.Rollup.Table+`"`)
 	case label == "products" && x.Rollup != nil && x.Rollup.Table != "":
 		p, err := w.Job(ctx, "products", "rollup", "product rollup of "+x.Rollup.BuiltAt, "products in the product rollup", familyReads(f),
 			map[string]string{"family": f.ID, "unit": "count", "runStarted": x.Rollup.BuiltAt, "sql": `SELECT count(*) FROM "` + x.Rollup.Table + `"`}, value)

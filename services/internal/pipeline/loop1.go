@@ -91,7 +91,11 @@ func (r *reader) clean(s Step) Card {
 	top := issues[0]
 	worst := r.job(top.Label, "rollup", r.runID(), "the largest quality issue: "+strings.ToLower(top.Label), r.reads(), float64(top.Count), top.Unit)
 	open := IssuesCount(r, len(issues))
-	text := fmt.Sprintf("%s open; Quality lists the %d largest. The largest: %s %s, %s.", plural(len(issues), "quality issue", "quality issues"), min(len(issues), home.MaxIssues), home.FormatCount(top.Count), top.Unit, strings.ToLower(top.Label))
+	shown := ""
+	if len(issues) > home.MaxIssues {
+		shown = fmt.Sprintf("; Quality lists the %d largest", home.MaxIssues)
+	}
+	text := fmt.Sprintf("%s open%s. The largest: %s %s, %s.", plural(len(issues), "quality issue", "quality issues"), shown, home.FormatCount(top.Count), top.Unit, strings.ToLower(top.Label))
 	counts := []Count{worst, open}
 	if masked > 0 {
 		counts = append(counts, personal)

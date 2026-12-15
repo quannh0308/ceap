@@ -3,6 +3,7 @@ package memo
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"regexp"
 	"strings"
 
@@ -70,10 +71,12 @@ func AskWords(ctx context.Context, conv llm.Converser, model string, draft Words
 		InferenceConfig: &types.InferenceConfiguration{MaxTokens: aws.Int32(maxTokens), Temperature: aws.Float32(0)},
 	})
 	if err != nil {
+		slog.Warn("memo words fell back", "reason", "call failed", "error", err)
 		return draft, WordsCEAP
 	}
 	var got Words
 	if json.Unmarshal([]byte(jsonObject.FindString(replyText(out))), &got) != nil {
+		slog.Warn("memo words fell back", "reason", "no JSON in the reply")
 		return draft, WordsCEAP
 	}
 	known := map[string]bool{}
@@ -81,6 +84,7 @@ func AskWords(ctx context.Context, conv llm.Converser, model string, draft Words
 		known[n.Pin] = true
 	}
 	if got.Problem == "" || got.Summary == "" || !CheckWords(got.Problem, known) || !CheckWords(got.Summary, known) {
+		slog.Warn("memo words fell back", "reason", "a digit or an unknown pin", "problem", got.Problem, "summary", got.Summary)
 		return draft, WordsCEAP
 	}
 	return got, WordsModel
