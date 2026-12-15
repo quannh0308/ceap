@@ -60,9 +60,10 @@ func LinkRead(f home.Family, r Read) Read {
 
 func appAnswers(f home.Family) []packs.Answer {
 	var out []packs.Answer
-	for _, a := range home.Answers(f) {
-		if a.State == packs.StateCanLearn && a.App != "" && a.Flag != "" {
-			out = append(out, a)
+	answers := home.Answers(f)
+	for i := range answers {
+		if a := &answers[i]; a.State == packs.StateCanLearn && a.App != "" && a.Flag != "" {
+			out = append(out, *a)
 		}
 	}
 	return out

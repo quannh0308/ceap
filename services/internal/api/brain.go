@@ -172,7 +172,9 @@ func countLabels(f home.Family, m gen.LearnedModel) gen.LearnedModel {
 	if m.State != "by_app" {
 		return m
 	}
-	for _, a := range home.Answers(f) {
+	answers := home.Answers(f)
+	for i := range answers {
+		a := &answers[i]
 		if n, rows, ok := home.CountLabels(f.Table(a.Dataset), a.Flag); ok && a.Name == m.Name {
 			m.Positives, m.Examples = n, rows
 		}

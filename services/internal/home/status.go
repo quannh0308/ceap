@@ -42,8 +42,8 @@ var packStatusColumns = map[string][]StatusColumn{"bank": {
 
 // DescribeStatusColumns lists the status columns in the words of the first active pack that has its own, else in the shop words.
 func DescribeStatusColumns(f Family) []StatusColumn {
-	for _, p := range f.Group.Packs {
-		if cols, ok := packStatusColumns[p.Name]; ok {
+	for i := range f.Group.Packs {
+		if cols, ok := packStatusColumns[f.Group.Packs[i].Name]; ok {
 			return cols
 		}
 	}
