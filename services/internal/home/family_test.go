@@ -105,3 +105,12 @@ func TestPlaceTablesPutsEachTableInItsLargestFamily(t *testing.T) {
 		t.Fatal("a table with no links has no family")
 	}
 }
+
+func TestAFraudFlagDoesNotMakeATableOfReviews(t *testing.T) {
+	g := paysimGroup()
+	flag := numCol("is_fraud", 2, 1000, 0)
+	g.Tables[0].Columns = append(g.Tables[0].Columns, flag)
+	if f := BuildFamily(g, nil); f.Members[0].Role == RoleReviews {
+		t.Fatalf("paysim read as reviews: %+v", f.Members[0])
+	}
+}

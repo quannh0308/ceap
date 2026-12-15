@@ -32,6 +32,7 @@ var (
 	categoryName = regexp.MustCompile(`categor|type|group|class`)
 	regionName   = regexp.MustCompile(`state|region|country|province`)
 	contactName  = regexp.MustCompile(`email|phone|mobile`)
+	scoreName    = regexp.MustCompile(`score|rating|review|star`)
 )
 
 // Member is one table of the family with the role it plays.
@@ -106,7 +107,7 @@ func classifyTable(t business.Table, s Shop) string {
 func classifyByColumns(t business.Table) string {
 	single := len(t.Key) == 1
 	switch {
-	case pick(t, business.IsScore) != "" && !single:
+	case pick(t, isReviewScore) != "" && !single:
 		return RoleReviews
 	case single && personName.MatchString(plain(t.Key[0])):
 		return RoleCustomers
@@ -120,6 +121,10 @@ func classifyByColumns(t business.Table) string {
 		return RoleEvents
 	}
 	return RoleOther
+}
+
+func isReviewScore(c dataset.ColumnProfile) bool {
+	return business.IsScore(c) && scoreName.MatchString(plain(c.Name))
 }
 
 func itemColumn(t business.Table) string {
