@@ -162,7 +162,8 @@ meaning is its **column role**, never its label.
 3. A value-based kind SHALL need at least 80% of sampled non-empty
    values to pass.
 4. Detected columns SHALL be proposed in the existing schema confirm.
-   A person SHALL confirm or remove each one.
+   A person SHALL confirm or remove each one. A removed column stays
+   hashed until ingest reads the confirmed schema (task 5.5).
 
 ### Requirement 6: Personal data, enforced
 
@@ -170,13 +171,17 @@ meaning is its **column role**, never its label.
    ingest and every later reader. CEAP SHALL hash only after it
    normalises. A normaliser change SHALL get a new version and needs a
    re-ingest.
-2. The ingest job SHALL write a hashed shadow column `<column>__h` for
-   each confirmed personal column.
-3. Lake Formation column grants SHALL deny every raw personal column
-   to the worker, agent and reader roles. Only the ingest role and the
-   action roles that need a contact column SHALL read raw values. A dev
-   test SHALL query a raw personal column as each role and expect a
-   denial.
+2. The ingest job SHALL detect personal columns itself, before any
+   other job reads the data. For each one it SHALL write the raw values
+   to the personal bucket and a hashed shadow column `<column>__h` to
+   the shared lake, in place of the raw column.
+3. Raw personal columns SHALL live in a separate personal table
+   bucket. The shared lake SHALL hold only their `__h` hash columns.
+   IAM SHALL let only the ingest role (and, from milestone 39b, the
+   match job) read the personal bucket. A dev test SHALL ask IAM, for
+   each of the worker, agent and reader roles, whether it may read a
+   personal table and expect a denial, and expect an allow for the
+   ingest role.
 4. The stage key SHALL be readable by the ingest role only in this
    milestone. Rotating it SHALL need a re-ingest, and the docs SHALL
    say so.

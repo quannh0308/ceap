@@ -15,7 +15,7 @@ Five parts. Each reuses an existing path and adds one thing.
 | Outcomes | brain plan (36), fraud-check program (11) | pack outcomes with a state, shop outcomes only with the shop pack | `services/internal/packs/outcomes.go`, `services/internal/brain/plan.go` |
 | Summary | mined facts (33), data home (35) | top facts, "What your data can answer", page hiding | `web/src/pages/data/` |
 | Personal data, detect | `PIIColumns`, masked profiles (3) | detectors, normalisers, schema confirm with kind and reason | `services/internal/personal`, `jobs/src/ceap_jobs/personal` |
-| Personal data, enforce | Lake Formation grants | hashed shadow columns, column grants, the guard | `infra/lib/personal-grants.ts`, `services/internal/llm/guard.go` |
+| Personal data, enforce | the S3 Tables lake, IAM | a personal table bucket, an ingest-only role, hashed shadow columns, the guard | `infra/lib/personal-grants.ts`, `services/internal/llm/guard.go` |
 
 Contract (task 4): `GET /packs`, `GET/PUT /families/{id}/packs`,
 optional `pack`, `packRole` and `reason` on column roles, optional
@@ -177,9 +177,9 @@ examples, so the action shows that risk.
 ## Part 4: Personal data, detect
 
 `personal.Detect` (Go, for tests and the API) and
-`ceap_jobs.personal.detect` (Python, in the profile job) run the same
-rules. The profile job reads up to 10,000 values, so raw values stay in
-Glue.
+`ceap_jobs.personal.detect` (Python) run the same rules. The ingest
+job runs the Python rules on up to 10,000 values per column, because it
+is the only job that reads raw values (Part 5).
 
 | Kind | Check | Normaliser v1 |
 |---|---|---|
@@ -192,45 +192,61 @@ Glue.
 | email, ip, birth_date, address | patterns and name rules | lower case, trim |
 
 At least 80% of sampled non-empty values must pass for a value-based
-kind. The result fills the existing `PIIColumns` proposal and adds
+kind. The ingest job writes each finding (column, kind, reason,
+normaliser, no values) to the shared table `personal_columns`. The
+proposer reads it, fills the existing `PIIColumns` proposal and adds
 `personal: {kind, reason, normaliser: "phone@1"}` per column. The
 person confirms it in the existing schema confirm.
 
 ## Part 5: Personal data, enforce
 
+### Why not Lake Formation column grants
+
+Task 0 tested Lake Formation column grants on dev on 2026-12-15. A
+grant that excluded `phone` did not stop the worker, agent or reader
+probe roles from reading `phone`. CEAP installs the S3 Tables
+integration with IAM access control (`docs/07-install-on-aws.md`,
+section 2): `IAM_ALLOWED_PRINCIPALS` holds `ALL` on the
+`s3tablescatalog` catalog, so IAM alone decides access and Lake
+Formation grants have no effect. Switching the account to Lake
+Formation mode is account-wide, so CEAP keeps IAM mode and separates
+the data instead.
+
+### Personal bucket
+
+- `data-stack.ts` adds a second table bucket `ceap-<stage>-personal`
+  with the namespace `ceap`. Each dataset with personal columns gets a
+  table `ds_<id>` there with `(column, kind, normaliser, hash, value,
+  _dataset_version)`, one row per distinct value.
+- The ingest job gets its own Glue role (`ingest-jobs.ts`). Only that
+  role has `s3tables` and Glue catalog rights on the personal bucket
+  and its catalog `s3tablescatalog/ceap-<stage>-personal`. Every other
+  role, including the shared Glue role, keeps rights on
+  `ceap-<stage>-tables` only, so IAM denies them the personal bucket.
+- `infra/lib/personal-grants.ts` builds those statements and a CDK
+  test proves that no other role's policy names the personal bucket.
+- An action that needs a contact value joins on `__h` through a role
+  that milestone 39b or later grants. In this milestone no such role
+  exists.
+
 ### Hash
 
-The ingest job (`jobs/src/ceap_jobs/ingest/job.py`) adds
-`<column>__h` for each confirmed personal column: HMAC-SHA256, hex, of
-the normalised value, with the stage key in Secrets Manager
+The ingest job (`jobs/src/ceap_jobs/ingest/job.py`) replaces each
+detected personal column with `<column>__h`: HMAC-SHA256, hex, of the
+normalised value, with the stage key in Secrets Manager
 `ceap/<stage>/personal-key`. In this milestone only the ingest role can
 read the key. Milestone 39b grants it to the match job. A key rotation
 needs a re-ingest of every family. Low-entropy values such as birth
 dates and phones can be guessed by anyone who holds the key, so the key
 grant stays this narrow.
 
-### Column grants
+### Denial test
 
-Lake Formation grants today are table wildcards with SELECT for the
-worker, the agent and the readers (`grantTables` in
-`infra/lib/lake-grants.ts`, called from `control-stack.ts` and
-`data-stack.ts`). A view is only a convention: the agent's tools can
-still query the raw table. So enforcement uses column grants:
-
-- `infra/lib/personal-grants.ts` adds a `TableWithColumns` grant with
-  `ColumnWildcard.ExcludedColumnNames` per personal column, for the
-  worker, agent and reader roles.
-- The ingest role and the action roles that need a contact column keep
-  their table grants.
-- The set of personal columns is data, known only after confirm. So
-  the confirm step writes the grant through the Lake Formation API
-  (`GrantPermissions` and `RevokePermissions`), not CDK. CDK grants the
-  API role `lakeformation:GrantPermissions` on the lake database only.
-
-The first task is a live test on dev: one S3 Tables table, one excluded
-column, one Athena query per role. If column grants do not work on the
-S3 Tables catalog, the milestone stops and asks for a decision. It does
-not fall back to views.
+`services/smoke/personal_test.go` asks IAM
+(`SimulatePrincipalPolicy`) whether the deployed worker, agent, reader
+and ingest roles may call `s3tables:GetTableData` and `glue:GetTable`
+on a personal table. Worker, agent and reader must get a denial, and
+ingest must get an allow.
 
 ### Guard
 
@@ -348,8 +364,8 @@ files above to be on `develop`.
 - Python: detectors and normalisers equal to Go on a shared case file
   (`packs/testdata/personal-cases.json`); `__h` equal for two spellings
   of one phone; bank fixture counts and typo rate.
-- Infra: personal grants exclude the confirmed columns per role.
+- Infra: only the ingest role names the personal bucket and the key.
 - Web: the two Summary cards, hidden pages, the pack card confirm.
-- Dev: the column grant test per role; PaySim and bank fixture loads;
+- Dev: the IAM denial test per role; PaySim and bank fixture loads;
   Olist regression; numbers in `docs/12-real-data.md`; a no-context
   review of the PaySim Summary.

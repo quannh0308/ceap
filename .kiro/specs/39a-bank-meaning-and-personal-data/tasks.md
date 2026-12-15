@@ -4,13 +4,16 @@ Effort is in focused days, as in `docs/04-implementation-plan.md`.
 Total: 7.5-9 days. Groups 0 to 3 touch no milestone 37 file and can start
 now. Groups 4 to 6 start after milestone 37 is on `develop`. One risk
 could double the total: Lake Formation column grants may not work on
-the S3 Tables catalog. Group 0 tests that first, and the milestone
-stops for a decision if it fails.
+the S3 Tables catalog. Group 0 tested that first. They do not work in
+CEAP's IAM access mode, so raw personal values move to a separate
+table bucket that IAM lets only the ingest role read (ruling of
+2026-12-15).
 
 ## Tasks
 
-- [ ] 0. Column grant test on dev (0.5 day; starts now)
-  - [ ] 0.1 One S3 Tables table, one excluded column, one Athena query per role (worker, agent, reader, ingest); record the result in `docs/15-company-data.md`
+- [x] 0. Column grant test on dev (0.5 day; starts now)
+  - [x] 0.1 One S3 Tables table, one excluded column, one Athena query per role: the excluded column was readable by every role, so the Lake Formation path is dropped
+  - [ ] 0.2 IAM denial test: worker, agent and reader denied on the personal bucket, ingest allowed; record the result in `docs/15-company-data.md`
   - _Requirements: 6.3_
 
 - [ ] 1. Packs and kinds (1.5-2 days; starts now)
@@ -24,13 +27,13 @@ stops for a decision if it fails.
 
 - [ ] 2. Personal data, detect (1 day; starts now)
   - [ ] 2.1 Detectors and normalisers v1 in Go and Python, on one shared case file
-  - [ ] 2.2 Profile job proposals with kind, reason and normaliser in the schema confirm
+  - [ ] 2.2 Ingest job findings in `personal_columns`; proposals with kind, reason and normaliser in the schema confirm
   - [ ] 2.3 Synthetic bank fixture `jobs/src/ceap_jobs/data/bank.py` and its test
   - _Requirements: 5.1-5.4_
 
 - [ ] 3. Personal data, enforce (1.5-2 days; starts now)
-  - [ ] 3.1 Stage key, ingest role only; `__h` shadow columns after normalising
-  - [ ] 3.2 Column grants written at confirm through the Lake Formation API; `personal-grants.ts` and its test
+  - [ ] 3.1 Stage key, ingest role only; raw values to the personal bucket, `__h` shadow columns after normalising
+  - [ ] 3.2 Personal table bucket and the ingest-only Glue role; `personal-grants.ts` and its test
   - [ ] 3.3 `llm.NewGuardedClient`; wire it in the proposer, MCP agent, MCP drafter and `rag-enrich` mains
   - [ ] 3.4 Guard test: seeded raw values, a recording fake client per caller, zero hits
   - _Requirements: 6.1-6.6_
