@@ -196,7 +196,10 @@ func checkShape(f home.Family, c Claim) (Claim, bool) {
 	case KindDefinition:
 		return shapeDefinition(f, c)
 	case KindGoal:
-		c.Condition = unqualify(f, c.Condition)
+		c.Condition, c.Text = unqualify(f, c.Condition), plainGoal(c.Text)
+		if c.Table == "" && c.Condition != "" && len(f.Members) == 1 {
+			c.Table = f.Members[0].Dataset
+		}
 		return shapeGoal(c), true
 	case KindLimit:
 		if !slices.Contains(SettingNames, c.Setting) {
@@ -256,6 +259,12 @@ func hasColumn(f home.Family, table, column string) bool {
 		return false
 	}
 	return slices.ContainsFunc(f.Table(table).Columns, func(c dataset.ColumnProfile) bool { return strings.EqualFold(c.Name, column) })
+}
+
+var wantPrefix = regexp.MustCompile(`(?i)^(we|i)\s+(want|would like|need)\s+(to\s+)?`)
+
+func plainGoal(text string) string {
+	return strings.TrimRight(wantPrefix.ReplaceAllString(strings.TrimSpace(text), ""), ".")
 }
 
 func unqualify(f home.Family, condition string) string {

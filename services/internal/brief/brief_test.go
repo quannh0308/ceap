@@ -597,3 +597,11 @@ func TestAGoalKeepsABuiltInOutcomeOnlyWhenItsWordsFit(t *testing.T) {
 		t.Fatalf("fraud kept %s", got.Outcome)
 	}
 }
+
+func TestGoalTextAndTableAreTidied(t *testing.T) {
+	f := paysim()
+	got := ValidateClaims("We want to catch more fraud.", f, []Claim{{Kind: KindGoal, Text: "We want to catch more fraud.", Sentence: "We want to catch more fraud.", Condition: `paysim.is_fraud = 1`}})
+	if len(got) != 1 || got[0].Text != "catch more fraud" || got[0].Table != "paysim" || got[0].Condition != "is_fraud = 1" {
+		t.Fatalf("goal = %+v", got)
+	}
+}
