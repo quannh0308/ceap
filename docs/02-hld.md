@@ -428,16 +428,27 @@ limits. Both inputs run through one pipeline in `services/internal/brief`.
   row of the table matches within the horizon (30 days by default).
   `CheckLabel` runs the rule validator, the version pin test and a leak
   screen that refuses a condition on a column the brain reads as a
-  feature. A pinned count gives the examples and positives. The brain job
+  feature. A pinned count gives the examples and positives. A label with a
+  base rate above 95% or below 1% is not learnable ("too few negatives" or
+  "too few positives"); a brief goal like that falls back to the built-in
+  outcome its words fit, and says so. The brain job
   then learns the label with the milestone 38 label checks and the same
   judge, against the rule of the buyer's earlier orders.
 - **Proposals:** one per goal, built from stored facts only: what CEAP
-  saw, the actions that serve the goal, the expected outcomes and who
-  ranks the records (model or rule), rule-based risks (small sample, the
-  rule decides, a contradicted claim the goal relies on, no contact
+  saw (statements with numbers, near copies dropped), the actions that
+  serve the goal, the expected outcomes and who ranks the records (model
+  or rule), rule-based risks (small sample, the rule decides, no contact
   column) and at most 3 questions for claims CEAP cannot test and limits
-  it cannot enforce. Cadence, holdout and cooldown limits are applied to
-  campaigns; other limits are shown as "cannot apply yet".
+  it cannot enforce. An action's expected outcomes count only for the goal
+  whose outcome they measure. Each proposal says what Accept starts, or
+  why it starts nothing; Accept is refused when no action serves the goal,
+  and an edit or accept whose cadence breaks a weekly limit is refused.
+  Proposals that start the same action name each other. A claim the data
+  contradicts is listed once per page, and each proposal that relies on it
+  carries a tag. Cadence, holdout and cooldown limits are applied to
+  campaigns and marked "does not apply" on proposals without one; other
+  limits are shown as "cannot apply yet". A repeat-buyer goal on data that
+  spans less than 180 days says so with the dates.
 - **Decisions:** accept starts the proposal's startable actions with the
   limits applied; edit stores a cadence and actions for a later accept;
   reject closes it. Every decision is stored for the learning loop.

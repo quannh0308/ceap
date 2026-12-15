@@ -92,16 +92,25 @@ page. Each page has its own address, so you can share a link to it.
   the actions, with the cadence your limits set), who ranks the records
   (a learned model or the simple rule), the outcome and whether CEAP can
   learn it, the risks, at most 3 questions only you can answer, your
-  limits (**Applied** or **Cannot apply yet**) and what CEAP assumes.
-  **Accept** starts the actions with your limits, **Edit** sets the
-  cadence first, **Reject** closes the proposal. Without a brief the page
+  limits (**Applied**, **Cannot apply yet** or **Does not apply here**) and
+  what CEAP assumes. On a phone, What CEAP saw, Risks and What CEAP assumes
+  start folded. One line above the buttons says what **Accept** starts
+  (for example "Accept starts: Review campaign, weekly, 135 people, as a
+  test: no one is contacted until a contact column exists"), and Accept
+  asks you to confirm. When nothing serves the goal, Accept is off and the
+  line says why. **Edit** appears only for a campaign and greys out a
+  cadence that breaks your limit. **Reject** closes the proposal. A
+  statement the data contradicts shows once, in a banner at the top, and
+  each proposal that relies on it has a tag. The decision history names
+  the actions it started. Without a brief the page
   says that CEAP works from the data alone. The menu count shows the open
   proposals.
 - **Brief** is a text box of up to 4,000 characters for what the data
   means, what you want and what CEAP must not do. **Save and check**
   stores a new version. CEAP then lists each statement it took, quoted,
-  with **Confirmed**, **Contradicted** or **Cannot check**, what the data
-  says and its numbers. **How CEAP checked** shows the pinned SQL. A
+  with **Confirmed**, **Contradicted** or **Cannot check** (a limit shows
+  **Applied** or **Cannot apply yet**, the same words as Proposals), what
+  the data says and its numbers. **How CEAP checked** shows the pinned SQL. A
   contradicted statement does not change how CEAP reads the data.
 - **Summary** answers three questions on one screen. A line at the top
   names the top proposal and links to it. The title and one
