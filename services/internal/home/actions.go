@@ -183,7 +183,11 @@ func PickTop(all []Action) []Action {
 	if customers < 0 {
 		customers = runnable(ByCustomers, "")
 	}
-	for _, i := range []int{customers, runnable(BySource, ""), runnable(ByCEAP, "")} {
+	source := slices.IndexFunc(all, func(a Action) bool { return a.By == BySource && a.State != StateBlocked && a.ExpectedValue != nil })
+	if source < 0 {
+		source = runnable(BySource, "")
+	}
+	for _, i := range []int{customers, source, runnable(ByCEAP, "")} {
 		picked[i] = true
 	}
 	delete(picked, -1)

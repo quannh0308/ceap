@@ -148,7 +148,7 @@ def summarize_scores(rows: DataFrame) -> dict[str, Any]:
     cut = rows.approxQuantile("chance", [1 - TOP_SHARE], 0.001)
     top = cut[0] if cut else 1.0
     open_rows = rows.where("open")
-    watch = open_rows.where(sf.col("chance") >= top)
+    watch = open_rows.where(sf.col("chance") > top)
     unreviewed = rows.where("delivered AND NOT reviewed")
     return {
         "scored": rows.count(),

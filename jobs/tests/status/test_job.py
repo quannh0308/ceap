@@ -140,3 +140,21 @@ def test_run_joins_the_pinned_risk_and_counts_the_top(
     assert result["risk"] == {"scored": 2, "high": 1, "topCut": 0.5}
     with pytest.raises(ValueError, match="not a score table"):
         run(args({**plan, "risk": {**risk, "table": "ds_x;x"}}), FakeDb(), spark)
+
+
+def test_count_risk_leaves_a_tie_at_the_cut_out(spark: SparkSession) -> None:
+    from ceap_jobs.status.job import count_risk
+
+    rows = spark.createDataFrame([(0.1583,), (0.1583,), (0.5982,), (0.07,)], "risk double")
+    got = count_risk({"risk": {"topCut": 0.1583}}, rows)
+    assert got == {"scored": 4, "high": 1, "topCut": 0.1583}
+
+
+def test_summarize_scores_watches_only_open_orders_above_the_cut(spark: SparkSession) -> None:
+    from ceap_jobs.brain.job import summarize_scores
+
+    data = [(0.1583, False, True, False)] * 18 + [(0.5982, True, False, False)] * 2
+    rows = spark.createDataFrame(data, "chance double, open boolean, delivered boolean, reviewed boolean")
+    got = summarize_scores(rows)
+    assert got["topCut"] == 0.1583
+    assert (got["open"], got["watch"], got["watchChance"]) == (2, 2, 0.5982)

@@ -1,6 +1,7 @@
 package home
 
 import (
+	"math"
 	"strings"
 	"testing"
 )
@@ -17,8 +18,23 @@ func TestWatchActionValuesOpenOrdersAtRisk(t *testing.T) {
 	if !ok || a.Count != 60 || a.By != BySource || a.Blocked != "" || len(a.Drivers) != TopDrivers {
 		t.Fatalf("watch %+v", a)
 	}
-	if *a.Chance != 0.5 || *a.ExpectedValue != 60*0.5-60*ContactCost || a.OutcomeUnit != "bad reviews caught" || a.Model != "low-score-risk@2" {
+	if *a.Chance != 0.5 || *a.ExpectedValue != 30 || a.OutcomeUnit != "bad reviews spotted early" || a.Model != "low-score-risk@2" {
 		t.Fatalf("value %+v", a)
+	}
+	if !strings.Contains(a.Why, "60 of 500 open orders have a chance above 40.0%") || !strings.Contains(a.Evidence, "chance > 0.4000") {
+		t.Fatalf("why %q evidence %q", a.Why, a.Evidence)
+	}
+}
+
+func TestWatchActionSaysAllWhenEveryOpenOrderIsAtRisk(t *testing.T) {
+	x := olistFacts()
+	p := lowScorePrediction(52, 52)
+	p.WatchChance = 0.5982
+	x.Predictions = map[string]Prediction{OutcomeLowScore: p}
+	a, _ := watchAction(x)
+	want := "All 52 open orders are not delivered yet; orders like these got a 1 or 2 star review 59.8% of the time."
+	if a.Why != want {
+		t.Fatalf("why %q", a.Why)
 	}
 }
 
@@ -60,8 +76,17 @@ func TestReviewCampaignUsesTheWriterChance(t *testing.T) {
 	x := olistFacts()
 	x.Predictions = map[string]Prediction{OutcomeWriter: {Model: "review-writer@1", UnreviewedChance: 0.4}}
 	a, ok := reviewCampaign(x)
-	if !ok || a.Chance == nil || *a.Chance != 0.4 || *a.ExpectedValue != float64(a.Count)*(0.4-ContactCost) || a.OutcomeUnit != "reviews" {
+	treated := a.Count - int64(math.Round(float64(a.Count)*MinHoldout))
+	if !ok || a.Chance == nil || *a.Chance != 0.4 || *a.ExpectedValue != float64(treated)*0.4 || a.OutcomeUnit != "reviews" {
 		t.Fatalf("campaign %+v", a)
+	}
+}
+
+func TestExpectedValueCountsOnlyTreatedPeople(t *testing.T) {
+	a := campaign(ActionReviews, "Daily review campaign", "review", "daily")
+	valueAction(&a, Prediction{Model: "m"}, 135, 0.4412, "people who write a review")
+	if got := *a.ExpectedValue; math.Abs(got-121*0.4412) > 1e-9 {
+		t.Fatalf("expected %v", got)
 	}
 }
 
@@ -87,7 +112,7 @@ func TestReviewCampaignCountsPeopleWithThePersonChance(t *testing.T) {
 
 func TestWatchActionSaysTheRuleDecides(t *testing.T) {
 	x := olistFacts()
-	p := lowScorePrediction(52, 52)
+	p := lowScorePrediction(52, 20)
 	p.Decider, p.Model, p.Drivers = "rule", "rule: delivery days", nil
 	x.Predictions = map[string]Prediction{OutcomeLowScore: p}
 	a, _ := watchAction(x)

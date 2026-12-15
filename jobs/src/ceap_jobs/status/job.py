@@ -176,7 +176,7 @@ def count_risk(plan: Plan, rows: DataFrame) -> dict[str, Any] | None:
         return None
     cut = float(risk["topCut"])
     got = rows.agg(
-        sf.count("risk").alias("scored"), sf.sum((sf.col("risk") >= cut).cast("int")).alias("high")
+        sf.count("risk").alias("scored"), sf.sum((sf.col("risk") > cut).cast("int")).alias("high")
     ).collect()[0]
     return {"scored": int(got["scored"]), "high": int(got["high"] or 0), "topCut": cut}
 

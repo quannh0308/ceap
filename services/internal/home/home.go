@@ -194,6 +194,6 @@ func judgeRelation(fact business.Fact) (string, bool) {
 		}
 	}
 	score, from, to := words(fact.Columns[0]), labelColumn(RoleOrders, fact.Columns[1]), labelColumn(RoleOrders, fact.Columns[2])
-	return fmt.Sprintf("Orders with %s %s took %.1f days from %s to %s, against %.1f days at score %s. A shorter wait is likely to lift the score.",
+	return fmt.Sprintf("Orders with %s %s took %.1f days from %s to %s, against %.1f days at score %s: slower orders got lower scores in this data.",
 		score, hi.Label, hi.Value, from, to, lo.Value, lo.Label), true
 }

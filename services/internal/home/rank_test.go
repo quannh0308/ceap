@@ -142,6 +142,15 @@ func TestPickTopHoldsOneActionPerAudience(t *testing.T) {
 	}
 }
 
+func TestPickTopPrefersTheValuedDataOwnerAction(t *testing.T) {
+	x := olistWithProductGaps()
+	x.Predictions = map[string]Prediction{OutcomeLowScore: lowScorePrediction(52, 52)}
+	top := PickTop(SuggestActions(x))
+	if !slices.ContainsFunc(top, func(a Action) bool { return a.ID == ActionWatchLate }) {
+		t.Fatalf("top %+v", top)
+	}
+}
+
 func TestPickTopNeverRepeatsAnAction(t *testing.T) {
 	bys := []string{ByCustomers, BySource, ByCEAP}
 	kinds := []string{KindCampaign, KindProgram, KindDataRequest}
@@ -188,6 +197,8 @@ func TestLabelColumnDropsTheTablePrefix(t *testing.T) {
 		{RoleProducts, "product_name_len"}:            "name len",
 		{RoleProducts, "product_"}:                    "product ",
 		{RoleLines, "order_item_id"}:                  "order item id",
+		{RoleProducts, "product_name_lenght"}:         "name length",
+		{RoleProducts, "product_description_lenght"}:  "description length",
 	}
 	for in, want := range cases {
 		if got := labelColumn(in[0], in[1]); got != want {

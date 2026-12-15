@@ -195,7 +195,7 @@ func TestNotesTurnARelationIntoAJudgement(t *testing.T) {
 		business.Fact{Kind: "relation", Columns: []string{"review_score", "order_purchase_timestamp", "order_delivered_customer_date"},
 			Chart: []business.Bar{{Label: "1", Value: 21.3}, {Label: "3", Value: 14}, {Label: "5", Value: 10.7}}})
 	notes := buildNotes(x)
-	want := "Orders with review score 1 took 21.3 days from purchase timestamp to delivered customer date, against 10.7 days at score 5. A shorter wait is likely to lift the score."
+	want := "Orders with review score 1 took 21.3 days from purchase timestamp to delivered customer date, against 10.7 days at score 5: slower orders got lower scores in this data."
 	if len(notes) != 2 || notes[0] != want {
 		t.Fatalf("notes %q", notes)
 	}
