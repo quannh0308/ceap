@@ -2372,9 +2372,8 @@ details > summary {
 }
 
 .measures li > span:last-child {
-  min-width: 0;
   text-align: right;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .trust-line {
