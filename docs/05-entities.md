@@ -37,7 +37,7 @@ lifecycle, whether or not it has its own row.
 | **Finding** | the result of one check on one dataset version; a `relation` finding comes from a combined program's run and counts rows with no match in a joined dataset | check, failing rows, share, up to 5 masked examples, previous count, fillable share, fit, joined dataset | 4,382 rows have no description, 92% fillable |
 | **Data need** | data the dataset does not have, or a role column empty on more than 5% of rows; required by a template, measured, or proposed by the language model | id (`template:`, `measured:` or `proposed:<column>`), what, why, unlocks, reach rows, effect, suggested column, status | "customer_id is empty on 243,007 rows (22.8%)", measured |
 | **Data request** | a data need sent to the dataset's owner, with the owner's answer | need, channel (`copy`), status (`open`, `accepted`, `declined`, `delivered`), sent at, rows and unlocks at the time of asking | open since 2026-12-13 |
-| **Fit** | the cheapest action kind that can close a finding, with a reason; computed when read | kind, label, reason, template, goal | Auto-fill with `catalog-fill` |
+| **Fit** | the cheapest action kind that can close a finding, with a reason; computed when read | kind, `label` (display text), reason, template, goal | Auto-fill with `catalog-fill` |
 
 ### Run: one pass of the flow
 
@@ -47,7 +47,7 @@ lifecycle, whether or not it has its own row.
 | **Approval** | a person's yes for a run before anything executes | run, approver, time, scope (`run` or `policy`) | approved by the admin user |
 | **Gap** | one thing missing or wrong on one subject, found in one run | run, subject, gap type, evidence | 85123A has no description in 38 rows |
 | **Proposal** | one action option scored for one gap: value, cost, confidence | gap, kind, value, cost, confidence | auto_fill: confidence 0.97, cost 0 |
-| **Action** | the chosen proposal for a gap, or a holdout marker; it is what executes | id, gap, kind, arm (`treated`, `holdout`), status, alternatives | auto_fill, treated, `done` |
+| **Action** | the chosen proposal for a gap, or a holdout (control group) marker; it is what executes | id, gap, kind, arm (`treated`, `holdout`), status, alternatives | auto_fill, treated, `done` |
 
 ### Learn: what came back and what it taught
 
@@ -57,7 +57,7 @@ lifecycle, whether or not it has its own row.
 | **Outcome** | the program's success metric for one gap, treated or held out | gap, arm, success, measured at | success: yes, after 2 days |
 | **Readout** | a flow output: the program's result over a window, treated vs holdout | program, window, rates, lift, confidence interval | answers per 1,000 asks: 212 vs 31 |
 | **Model** | a trained scorer for one program decision | name, target, features | `response-propensity` |
-| **Model version** | one trained copy with its metrics, champion or challenger | version, metrics, status (`candidate`, `champion`, `retired`) | v5, champion |
+| **Model version** | one trained copy with its metrics: the champion model or a challenger | version, metrics, status (`candidate`, `champion`, `rejected`, `retired`; the brain path also writes `no_labels`) | v5, champion |
 
 ## 2. Lifecycles
 
@@ -67,7 +67,7 @@ lifecycle, whether or not it has its own row.
 | Run | `started` -> `gaps_found` -> `actions_chosen` -> `arbitrated` -> `awaiting_approval` -> `executing` -> `capturing` -> `completed`, or `failed` | Step Functions; `awaiting_approval` waits for a person or a policy |
 | Action | `chosen` -> `held_out` or `queued` -> `executed` -> `result_captured`, or `failed` | arbiter, executor, result API |
 | Executor config | `unchecked` -> `ok` or `failing` | a test call when saved, and every failure |
-| Model version | `candidate` -> `champion` -> `retired` | the training workflow, by the promotion rule |
+| Model version | `candidate` -> `champion` or `rejected`; `champion` -> `retired`; the brain path writes `champion`, `rejected` or `no_labels` directly | the training workflow or the brain job, by the promotion rule |
 | Check (proposed) | `proposed` -> `accepted`, `edited` or `rejected` | the language model proposes; a person decides |
 | Finding | written -> replaced on the next run of its check -> read with the previous version's count | the checks and anomaly jobs; a rerun gives the same items |
 
@@ -154,8 +154,10 @@ erDiagram
 - A Run always points to one Program version, so a readout can be traced to
   the exact spec that produced it. It also records the version of every
   dataset it read, so a replay of a combined program reads the same rows.
-- A Model version becomes champion only by beating the current champion, or
-  the rule, at the same budget.
+- On the response model path, a Model version becomes the champion model
+  only by beating the current champion model at the same budget. On the
+  brain path, it becomes the champion model only by beating the rule
+  baseline on the test set; a rule change retires the champion model.
 - A Finding's examples never show a personal-data value.
 - A proposed Check runs only after a person accepts it, and only if its rule
   reads this dataset's columns and nothing else.

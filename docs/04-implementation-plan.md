@@ -45,11 +45,11 @@ days, tests included.
 | 5 | See the gaps | run a dry run from the CLI or API and see the gaps and proposed actions | 3 | 4 |
 | 6 | Fill gaps automatically | fill gaps from existing data, with a measured accuracy | 2-3 | 5 |
 | 7 | Ask the right person | send asks within budgets and capture the answers | 3-4 | 5 |
-| 8 | Prove it worked | read a holdout readout per program | 2-3 | 6, 7 |
+| 8 | Prove it worked | read a readout against the holdout (control group) per program | 2-3 | 6, 7 |
 | | **Gate A** | catalog fill shows its masked accuracy, and review request shows a holdout readout | | 8 |
 | 9 | Let agents help | ask an AI agent about data, gaps and results | 1-2 | 8 |
 | 10 | Learn from results | train, compare and promote a model per program | 3-4 | 8 |
-| | **Gate B** | the response model beats the rule at the same ask budget | | 10 |
+| | **Gate B** | the response model beats the rule baseline at the same ask budget | | 10 |
 | 11 | Stop fraud while checking | hold risky payments and ask the account holder | 3 | 10 |
 | 12 | Fix broken data | rerun a broken job, or route the gap to its owner | 2-3 | 8 |
 | 13 | Run it from the GUI | do every step in the GUI, and approve from an agent with a token | 3-4 | 9, 11, 12 |
@@ -74,11 +74,12 @@ days, tests included.
 | 31 | Combine datasets (built; the train workflow does not pass joins to the features job yet) | let one program read up to 4 more datasets in its gap SQL, record every version a run read, and count rows with no match in each joined dataset | 2-3 | 27 |
 | 32 | Real data with several tables (imported and measured; the combined program run open) | see CEAP work on a real public dataset made of related tables (Olist orders, customers, reviews, order lines and products), each READY with its meaning, with the key overlaps measured (`docs/12-real-data.md`) | 1-2 | 31 |
 | 33 | Answer business questions across combined data | see the questions CEAP asks itself from the roles of a dataset group (top items, active people, trust signals, who to ask for a review), each answered with version-pinned SQL, a chart and a suggested action | 3-4 | 31, 32 |
-| 34 | Learn what matters (specified) | see the questions your team acts on first, learned per account with a bandit that still tries new kinds, and ask lists ordered by who is likely to answer, measured against random order and a holdout | 4-5 | 23, 25, 33 |
+| 34 | Learn what matters (learned ranking; specified, not built) | see the questions your team acts on first, learned per account with a contextual bandit (Thompson sampling) that still tries new kinds, and ask lists ordered by who is likely to answer, measured against random order and a holdout | 4-5 | 23, 25, 33 |
 | | **Gate D** (not met; the ranking half needs real users) | the learned question order raises the share of questions acted on over the milestone 33 order, lower 95% bound above 0, over at least 800 sessions per arm and 14 days; and the propensity-ordered ask list beats random order on answer rate at the same budget, lower 95% bound above 0, over at least 500 asks per arm. Replayed or simulated data alone does not meet it | | 34 |
 | 35 | Data home, products and actions (done; Olist numbers on dev in `docs/12-real-data.md`) | open a dataset family and see on one screen what it contains, how good it is and what to do; browse every product with its sales, reviews and photos; start a daily or weekly campaign asking customers for reviews, questions or photos, ask the source owner for missing data, or let CEAP write status columns on every record | 3-4 | 29, 30, 31, 33 |
-| 36 | A brain for the data home (done; Olist numbers on dev in `docs/12-real-data.md`) | see what CEAP learned from your own history: which orders are about to get a bad review, who writes reviews, who comes back; every action ranked by the outcomes it is expected to bring, against the rule it replaces | 3-4 | 23, 33, 35 |
+| 36 | A brain for the data home (done; Olist numbers on dev in `docs/12-real-data.md`) | see what CEAP learned from your own history: which orders are about to get a bad review, who writes reviews, who comes back; every action ranked by expected value (the outcomes it should bring), with each model judged against the rule baseline it replaces | 3-4 | 23, 33, 35 |
 | 37 | Brief and proposals (specified) | give CEAP data alone, or data plus a short brief with what the data means, your goals and your limits; CEAP checks every claim against the data, learns each goal, and hands you one proposal per goal to accept, edit or reject | 3-4 | 27, 35, 36 |
+| 38 | Training recipe and trust (in progress) | see how each model was made (its recipe), whether its labels support a fair test, and how sure its result is: calibrated chances and 95% intervals | | 36 |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.
 
