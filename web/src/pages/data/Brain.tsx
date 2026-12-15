@@ -9,6 +9,13 @@ import { describeArrow, describeModel, isLearning, listMeasures, LOOP_STATES, MO
 import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel } from './homeQueries';
 import { NotReady } from './NotReady';
 
+const SHORT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+export function shortTime(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : SHORT.format(d);
+}
+
 export function DriverBars({ drivers, label }: { drivers: Driver[]; label: string }) {
   const top = Math.max(...drivers.map((d) => d.weight), 0.01);
   return (
@@ -72,7 +79,7 @@ function LearningLoop({ loop }: { loop: DataBrain['loop'] }) {
             <li key={s.step} className={`loop-step ${s.state}`}>
               <strong>{s.label}</strong>
               <Chip tone={state.tone}>{state.label}</Chip>
-              <span className="muted">{s.at ? dateTime(s.at) : 'Not yet'}</span>
+              <span className="muted">{s.at ? shortTime(s.at) : 'Not yet'}</span>
               {s.note && <span className="loop-note">{s.note}</span>}
             </li>
           );
@@ -100,10 +107,10 @@ function BrainBody({ id, brain }: { id: string; brain: DataBrain }) {
   return (
     <>
       {isLearning(brain) && <Banner tone="info" icon="schedule">CEAP is learning from the latest outcomes. This takes a few minutes.</Banner>}
+      <LearningLoop loop={brain.loop} />
       <ol className="model-cards" aria-label="Models">
         {brain.models.map((m) => <ModelCard key={m.name} model={m} titles={titles} />)}
       </ol>
-      <LearningLoop loop={brain.loop} />
     </>
   );
 }

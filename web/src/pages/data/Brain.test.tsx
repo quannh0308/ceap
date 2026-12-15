@@ -5,6 +5,7 @@ import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
 import { countInUse, describeChance, describeExpected, describeLift, describeModel, describeRisk, isLearning, listMeasures, roundAbout } from './brainWords';
+import { shortTime } from './Brain';
 import type { LearnedModel, SuggestedAction } from './homeQueries';
 
 useMockServer();
@@ -19,6 +20,11 @@ test.each([
   [-0.2, 'Its top 10% is no better than the simple rule yet.'],
 ])('describeLift(%s) puts the lift in plain words', (lift, words) => {
   expect(describeLift({ ...MODEL, liftAtTop: lift })).toBe(words);
+});
+
+test('shortTime keeps bad input as is', () => {
+  expect(shortTime('soon')).toBe('soon');
+  expect(shortTime('2026-12-10T08:30:00Z')).toMatch(/^Dec 10, /);
 });
 
 test('describeModel prefers the reason, then the lift, then the state', () => {

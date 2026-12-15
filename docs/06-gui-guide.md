@@ -76,10 +76,11 @@ previous version, Home lists it under "Needs you".
 ### A data home
 
 A dataset opens as the home of its family. A menu on the left leads to
-**Summary**, **Products**, **Customers**, **Quality** and **Actions**, then
+**Summary**, **Products**, **Customers**, **Quality**, **Actions** and
+**What CEAP learned**, then
 a **Details** group with **Tables and links**, **Columns and checks** and
 **Columns CEAP adds**. Products, Customers, Quality and Actions show a
-count. Under 900 px wide, the menu becomes a picker at the top of the
+count; What CEAP learned shows how many models are in use. Under 900 px wide, the menu becomes a picker at the top of the
 page. Each page has its own address, so you can share a link to it.
 
 - **Summary** answers three questions on one screen. The title and one
@@ -89,13 +90,16 @@ page. Each page has its own address, so you can share a link to it.
   up to 2 facts CEAP found. **Data quality** shows the share of complete
   records and up to 5 issues, each with its count and who can fix it:
   the data owner, customers or CEAP. **Suggested actions** shows the top 3
-  actions, each with a start button.
+  actions, each with a start button and, once CEAP has learned it, the
+  outcomes it expects, for example "About 42 reviews expected".
 - **Products** lists every product: units sold, orders, buyers, revenue,
   reviews, score, buyers with no review and photos. Chips filter by No
   review, Low score, Few photos or Incomplete, with a count on each. You
   can sort, search by product or category, and page through the list.
   Tick products and press **Start campaign for selected** to ask their
-  buyers. When no table lists products on order lines, the page says so
+  buyers. Once CEAP has learned which orders get a 1 or 2 star review, a
+  **Bad review risk** column shows that chance per product; hover it for
+  what it means. Without that model the column is hidden. When no table lists products on order lines, the page says so
   and shows no list.
 - **Customers** shows counts and shares only, never a personal value:
   people, repeat buyers, people active in the last 90 and 180 days, the
@@ -107,7 +111,19 @@ page. Each page has its own address, so you can share a link to it.
   most records first. Each card shows who acts (customers, the data owner
   or CEAP), how many records it reaches and its state: Suggested,
   Running, Done or Blocked. **Why** opens a panel with the fact behind
-  it, the evidence query and the start button.
+  it, the evidence query and the start button. When CEAP has learned the
+  outcome, the panel also shows the expected outcomes, the chance per
+  record and what moves that chance. Otherwise it says **Ranked by reach
+  until CEAP has learned this**.
+- **What CEAP learned** shows one card per model: what it predicts, how
+  much better its top 10% is than the simple rule, what moves it (up or
+  down arrows), which actions it ranks and its state: **In use**, **Not
+  used** (it did not beat the rule), **Learning** or **Waiting for
+  outcomes**. **How we measured** holds the exact numbers. **How CEAP
+  learns** shows the five steps, Notice, Predict, Decide, Act and Learn,
+  with the last time and state of each. **Learn again** retrains the
+  models on the latest outcomes and shows progress until it is done.
+  When the backend cannot answer yet, the page says it is not ready yet.
 
 How to start an action:
 

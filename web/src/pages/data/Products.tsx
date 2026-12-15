@@ -57,7 +57,7 @@ function Toolbar({ query, onChange }: { query: ProductQuery; onChange: (q: Produ
 function RiskCell({ risk }: { risk?: number }) {
   if (risk === undefined) return <td data-label="Bad review risk">{'\u2013'}</td>;
   const r = describeRisk(risk);
-  return <td data-label="Bad review risk"><Chip tone={r.tone} title={RISK_HINT}>{r.label}</Chip></td>;
+  return <td data-label="Bad review risk"><Chip tone={r.tone} title={`${r.label}. ${RISK_HINT}`}>{percent(risk)}</Chip></td>;
 }
 
 function ProductLine({ row, selected, onToggle, risk }: { row: ProductRow; selected: boolean; onToggle: () => void; risk: boolean }) {
@@ -83,7 +83,7 @@ function ProductTable({ rows, picked, onToggle }: { rows: ProductRow[]; picked: 
     <div className="table-wrap" tabIndex={0} role="region" aria-label="Products table">
       <table className="data-table product-table">
         <caption className="visually-hidden">Products</caption>
-        <thead><tr><th scope="col"><span className="visually-hidden">Select</span></th><th scope="col">Product</th><th scope="col" className="num">Sold</th><th scope="col" className="num">Revenue</th><th scope="col" className="num">Reviews</th><th scope="col" className="num">Score</th><th scope="col" className="num">Details filled</th>{risk && <th scope="col" title={RISK_HINT}>Bad review risk</th>}<th scope="col">Gaps</th><th scope="col">Next action</th></tr></thead>
+        <thead><tr><th scope="col"><span className="visually-hidden">Select</span></th><th scope="col">Product</th><th scope="col" className="num">Sold</th><th scope="col" className="num">Revenue</th><th scope="col" className="num">Reviews</th><th scope="col" className="num">Score</th><th scope="col" className="num">Details filled</th>{risk && <th scope="col" className="wrap-head" title={RISK_HINT}>Bad review risk</th>}<th scope="col">Gaps</th><th scope="col">Next action</th></tr></thead>
         <tbody>
           {rows.map((r) => <ProductLine key={r.product} row={r} selected={picked.has(r.product)} onToggle={() => onToggle(r.product)} risk={risk} />)}
           {rows.length === 0 && <tr><td colSpan={risk ? 10 : 9} className="table-empty">No product matches.</td></tr>}

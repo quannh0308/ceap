@@ -2227,10 +2227,7 @@ details > summary {
   color: var(--md-sys-color-on-surface-variant);
 }
 
-.driver-arrow.up {
-  color: var(--md-sys-color-error);
-}
-
+.driver-arrow.up,
 .driver-arrow.down {
   color: var(--md-sys-color-primary);
 }
@@ -2295,4 +2292,29 @@ details > summary {
   .loop-note {
     grid-column: 1 / -1;
   }
+}
+
+.model-cards .card-title,
+.brain .card-title {
+  font: var(--md-sys-typescale-title-medium);
+}
+
+.model-cards .card {
+  gap: var(--space-2);
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.driver-list li {
+  grid-template-columns: minmax(0, 1fr) minmax(64px, 30%);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.driver-list .meter {
+  margin-top: 0;
+}
+
+.product-table th.wrap-head {
+  min-width: 4.5em;
+  white-space: normal;
 }
