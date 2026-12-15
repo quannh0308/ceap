@@ -2340,12 +2340,16 @@ type KindStats struct {
 
 // LearnedModel defines model for LearnedModel.
 type LearnedModel struct {
-	ActionIds *[]string `json:"actionIds,omitempty"`
-	Auc       *float64  `json:"auc,omitempty"`
+	ActionIds *[]string   `json:"actionIds,omitempty"`
+	Auc       *float64    `json:"auc,omitempty"`
+	Bands     *[]RuleBand `json:"bands,omitempty"`
 
 	// Calibration Mean absolute gap between predicted and observed rates over 10 bins, 0 is perfect
-	Calibration *float64  `json:"calibration,omitempty"`
-	Drivers     *[]Driver `json:"drivers,omitempty"`
+	Calibration *float64 `json:"calibration,omitempty"`
+
+	// Decider What decides this outcome for actions, the model when it beat the rule, else the rule calibrated by band
+	Decider *string   `json:"decider,omitempty"`
+	Drivers *[]Driver `json:"drivers,omitempty"`
 
 	// Entity Example: order
 	Entity   string `json:"entity"`
@@ -2369,6 +2373,9 @@ type LearnedModel struct {
 	Positives   int64    `json:"positives"`
 	Reason      *string  `json:"reason,omitempty"`
 	RuleAuc     *float64 `json:"ruleAuc,omitempty"`
+
+	// RuleExamples Training rows the rule's band rates were measured on
+	RuleExamples *int64 `json:"ruleExamples,omitempty"`
 
 	// RuleLabel The rule the model is judged against, in plain words
 	//
@@ -2942,6 +2949,17 @@ type RouteTest struct {
 	Tools *int `json:"tools,omitempty"`
 }
 
+// RuleBand defines model for RuleBand.
+type RuleBand struct {
+	Examples int64 `json:"examples"`
+
+	// Label Example: not delivered when reviewed
+	Label string `json:"label"`
+
+	// Rate Share of the band's training rows with the outcome
+	Rate float64 `json:"rate"`
+}
+
 // Run defines model for Run.
 type Run struct {
 	ApprovedAt *time.Time `json:"approvedAt,omitempty"`
@@ -3171,8 +3189,11 @@ type SuggestedAction struct {
 	Cadence *string `json:"cadence,omitempty"`
 
 	// Chance Mean predicted chance of the outcome over the records the action reaches
-	Chance  *float64  `json:"chance,omitempty"`
-	Count   int64     `json:"count"`
+	Chance *float64 `json:"chance,omitempty"`
+	Count  int64    `json:"count"`
+
+	// Decider Whether the champion model or the calibrated rule set chance
+	Decider *string   `json:"decider,omitempty"`
 	Drivers *[]Driver `json:"drivers,omitempty"`
 
 	// Evidence The version-pinned SQL or the profile fact behind the count
@@ -3189,7 +3210,7 @@ type SuggestedAction struct {
 	// Link The page the started action lives on
 	Link *string `json:"link,omitempty"`
 
-	// Model The champion model behind chance, name@version
+	// Model What set chance: the champion model as name@version, or the rule as rule: <ruleLabel>
 	Model  *string `json:"model,omitempty"`
 	NeedId *string `json:"needId,omitempty"`
 

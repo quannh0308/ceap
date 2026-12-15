@@ -4349,7 +4349,11 @@ components:
           type: number
           format: double
           description: Mean predicted chance of the outcome over the records the action reaches
-        model: { type: string, description: "The champion model behind chance, name@version" }
+        model: { type: string, description: "What set chance: the champion model as name@version, or the rule as rule: <ruleLabel>" }
+        decider:
+          type: string
+          pattern: "^(model|rule)$"
+          description: Whether the champion model or the calibrated rule set chance
         outcomeUnit:
           type: string
           description: The plural noun for what expectedValue counts
@@ -4592,9 +4596,32 @@ components:
           maxItems: 8
           items:
             $ref: "#/components/schemas/Driver"
+        decider:
+          type: string
+          pattern: "^(model|rule)$"
+          description: What decides this outcome for actions, the model when it beat the rule, else the rule calibrated by band
+        ruleExamples:
+          type: integer
+          format: int64
+          description: Training rows the rule's band rates were measured on
+        bands:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/RuleBand"
         actionIds:
           type: array
           items: { type: string }
+    RuleBand:
+      type: object
+      required: [label, examples, rate]
+      properties:
+        label: { type: string, example: "not delivered when reviewed" }
+        examples: { type: integer, format: int64 }
+        rate:
+          type: number
+          format: double
+          description: Share of the band's training rows with the outcome
     Driver:
       type: object
       required: [feature, label, weight]

@@ -241,6 +241,7 @@ func convertAction(a home.Action) gen.SuggestedAction {
 		out.Holdout = &a.Holdout
 	}
 	out.ExpectedValue, out.Chance, out.Model, out.OutcomeUnit = a.ExpectedValue, a.Chance, optional(a.Model), optional(a.OutcomeUnit)
+	out.Decider = optional(a.Decider)
 	if len(a.Drivers) > 0 {
 		drivers := make([]gen.Driver, 0, len(a.Drivers))
 		for _, d := range a.Drivers {

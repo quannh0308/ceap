@@ -53,7 +53,7 @@ type Action struct {
 	Columns                            []string
 	Since                              time.Time
 	ExpectedValue, Chance              *float64
-	Model, OutcomeUnit                 string
+	Model, OutcomeUnit, Decider        string
 	Drivers                            []PredictionDriver
 }
 
@@ -264,7 +264,8 @@ func reviewCampaign(x Facts) (Action, bool) {
 		}
 	}
 	if p, ok := x.Predictions[OutcomeWriter]; ok && a.Count > 0 {
-		valueAction(&a, p, a.Count, p.UnreviewedChance, "reviews")
+		chance, unit := ChancePerPerson(p)
+		valueAction(&a, p, a.Count, chance, unit)
 	}
 	return a, a.Count > 0
 }

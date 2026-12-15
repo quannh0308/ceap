@@ -24,6 +24,8 @@ const (
 	GlueDPUHourUSD   = 0.44
 	GlueWorkers      = 2
 	MaxLearnUSD      = 2.0
+	DeciderModel     = "model"
+	DeciderRule      = "rule"
 )
 
 // Driver is one feature with its share of the model's gain and the way it moves the prediction.
@@ -36,20 +38,33 @@ type Driver struct {
 
 // Model is one learned outcome model as the brain job stores it.
 type Model struct {
-	Name        string   `json:"name"`
-	State       string   `json:"state"`
-	Reason      string   `json:"reason,omitempty"`
-	Version     int      `json:"version,omitempty"`
-	TrainedAt   string   `json:"trainedAt,omitempty"`
-	Examples    int64    `json:"examples"`
-	Positives   int64    `json:"positives"`
-	AUC         *float64 `json:"auc,omitempty"`
-	RuleAUC     *float64 `json:"ruleAuc,omitempty"`
-	GapLow      *float64 `json:"gapLow,omitempty"`
-	LiftAtTop   *float64 `json:"liftAtTop,omitempty"`
-	Calibration *float64 `json:"calibration,omitempty"`
-	Drivers     []Driver `json:"drivers,omitempty"`
-	Scores      *Scores  `json:"scores,omitempty"`
+	Name         string   `json:"name"`
+	State        string   `json:"state"`
+	Reason       string   `json:"reason,omitempty"`
+	Version      int      `json:"version,omitempty"`
+	TrainedAt    string   `json:"trainedAt,omitempty"`
+	Examples     int64    `json:"examples"`
+	Positives    int64    `json:"positives"`
+	AUC          *float64 `json:"auc,omitempty"`
+	RuleAUC      *float64 `json:"ruleAuc,omitempty"`
+	GapLow       *float64 `json:"gapLow,omitempty"`
+	LiftAtTop    *float64 `json:"liftAtTop,omitempty"`
+	Calibration  *float64 `json:"calibration,omitempty"`
+	Drivers      []Driver `json:"drivers,omitempty"`
+	Scores       *Scores  `json:"scores,omitempty"`
+	Decider      string   `json:"decider,omitempty"`
+	RuleVersion  int      `json:"ruleVersion,omitempty"`
+	RuleExamples int64    `json:"ruleExamples,omitempty"`
+	Bands        []Band   `json:"bands,omitempty"`
+}
+
+// Band is one band of the rule's values with the outcome rate measured on the training split.
+type Band struct {
+	Label    string  `json:"label"`
+	Low      float64 `json:"low"`
+	High     float64 `json:"high"`
+	Examples int64   `json:"examples"`
+	Rate     float64 `json:"rate"`
 }
 
 // Scores sums up what a champion predicted for the family's records when it was scored.
@@ -62,6 +77,8 @@ type Scores struct {
 	WatchChance      float64 `json:"watchChance"`
 	Unreviewed       int64   `json:"unreviewed"`
 	UnreviewedChance float64 `json:"unreviewedChance"`
+	UnreviewedPeople int64   `json:"unreviewedPeople,omitempty"`
+	PersonChance     float64 `json:"personChance,omitempty"`
 	Products         int64   `json:"products,omitempty"`
 	ProductTable     string  `json:"productTable,omitempty"`
 }
@@ -170,20 +187,42 @@ func writeState(ctx context.Context, b home.BlobStore, id string, s State, now t
 	return b.PutBlob(ctx, Key(id), LatestSK, body, now)
 }
 
-// Predictions turns the champions of a stored brain into what the action rules read.
+// DeciderOf says whether the model or the rule decides an outcome; "" when neither scored the records.
+func DeciderOf(m *Model) string {
+	switch {
+	case m.Scores == nil:
+		return ""
+	case m.Decider != "":
+		return m.Decider
+	case m.State == "champion":
+		return DeciderModel
+	}
+	return ""
+}
+
+// Predictions turns what decides each outcome of a stored brain, model or rule, into what the action rules read.
 func Predictions(s State) map[string]home.Prediction {
 	out := map[string]home.Prediction{}
 	for i := range s.Models {
 		m := &s.Models[i]
-		if m.State != "champion" || m.Scores == nil {
+		decider := DeciderOf(m)
+		if decider == "" {
 			continue
+		}
+		name := fmt.Sprintf("%s@%d", m.Name, m.Version)
+		if decider == DeciderRule {
+			name = "rule: " + outcomeLabels[m.Name].Rule
 		}
 		drivers := make([]home.PredictionDriver, 0, len(m.Drivers))
 		for _, d := range m.Drivers {
+			if decider == DeciderRule {
+				break
+			}
 			drivers = append(drivers, home.PredictionDriver{Feature: d.Feature, Label: d.Label, Direction: d.Direction, Weight: d.Weight})
 		}
 		sc := m.Scores
-		out[m.Name] = home.Prediction{Model: fmt.Sprintf("%s@%d", m.Name, m.Version), Version: m.Version, Drivers: drivers, TopCut: sc.TopCut,
+		out[m.Name] = home.Prediction{Model: name, Decider: decider, Version: m.Version, Drivers: drivers, TopCut: sc.TopCut,
+			People: sc.UnreviewedPeople, PersonChance: sc.PersonChance,
 			Open: sc.Open, Watch: sc.Watch, WatchChance: sc.WatchChance, Unreviewed: sc.Unreviewed, UnreviewedChance: sc.UnreviewedChance,
 			ScoreTable: sc.Table, ProductTable: sc.ProductTable}
 	}

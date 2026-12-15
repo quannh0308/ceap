@@ -1,6 +1,7 @@
 package home
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -72,5 +73,28 @@ func TestPlanRiskNeedsAScoreTable(t *testing.T) {
 	}
 	if PlanRisk(p, false) != nil || PlanRisk(Prediction{}, true) != nil {
 		t.Fatal("no risk without a scored champion")
+	}
+}
+
+func TestReviewCampaignCountsPeopleWithThePersonChance(t *testing.T) {
+	x := olistFacts()
+	x.Predictions = map[string]Prediction{OutcomeWriter: {Model: "rule: earlier reviews", Decider: "rule", UnreviewedChance: 0.4, People: 10, PersonChance: 0.6}}
+	a, ok := reviewCampaign(x)
+	if !ok || *a.Chance != 0.6 || a.OutcomeUnit != "people who write a review" || a.Decider != "rule" {
+		t.Fatalf("campaign %+v", a)
+	}
+}
+
+func TestWatchActionSaysTheRuleDecides(t *testing.T) {
+	x := olistFacts()
+	p := lowScorePrediction(52, 52)
+	p.Decider, p.Model, p.Drivers = "rule", "rule: delivery days", nil
+	x.Predictions = map[string]Prediction{OutcomeLowScore: p}
+	a, _ := watchAction(x)
+	if a.Decider != "rule" || a.ExpectedValue == nil || !strings.Contains(a.Why, "decided by the rule: delivery days") {
+		t.Fatalf("watch %+v", a)
+	}
+	if got := DecidedBy(lowScorePrediction(1, 1)); got != "decided by the model low-score-risk@2" {
+		t.Fatal(got)
 	}
 }

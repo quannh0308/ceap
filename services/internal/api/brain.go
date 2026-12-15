@@ -143,6 +143,17 @@ func fillModel(m *gen.LearnedModel, got *brain.Model) {
 		drivers = append(drivers, gen.Driver{Feature: d.Feature, Label: d.Label, Weight: d.Weight, Direction: optionalText(d.Direction)})
 	}
 	m.Drivers = &drivers
+	m.Decider = optionalText(brain.DeciderOf(got))
+	if got.RuleExamples > 0 {
+		m.RuleExamples = &got.RuleExamples
+	}
+	if len(got.Bands) > 0 {
+		bands := make([]gen.RuleBand, 0, len(got.Bands))
+		for _, b := range got.Bands {
+			bands = append(bands, gen.RuleBand{Label: b.Label, Examples: b.Examples, Rate: b.Rate})
+		}
+		m.Bands = &bands
+	}
 }
 
 func buildLoop(r home.Rollup, st brain.State) []loopStep {

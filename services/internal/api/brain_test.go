@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"net/http"
 	"testing"
 
@@ -108,5 +109,14 @@ func TestConvertActionCarriesValueChanceAndDrivers(t *testing.T) {
 	}
 	if plain := convertAction(home.Action{ID: "x"}); plain.Drivers != nil || plain.Model != nil {
 		t.Fatalf("plain %+v", plain)
+	}
+}
+
+func TestFillModelCarriesTheRuleBands(t *testing.T) {
+	var m gen.LearnedModel
+	fillModel(&m, &brain.Model{Name: brain.ReviewText, State: "rejected", Decider: brain.DeciderRule, RuleExamples: 80, Scores: &brain.Scores{Table: "t"},
+		Bands: []brain.Band{{Label: "0 earlier written reviews", Examples: 80, Rate: 0.4}}})
+	if *m.Decider != "rule" || *m.RuleExamples != 80 || len(*m.Bands) != 1 || (*m.Bands)[0].Rate != 0.4 {
+		t.Fatalf("model %+v", m)
 	}
 }

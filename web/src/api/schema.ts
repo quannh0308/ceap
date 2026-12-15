@@ -2652,8 +2652,10 @@ export interface components {
              * @description Mean predicted chance of the outcome over the records the action reaches
              */
             chance?: number;
-            /** @description The champion model behind chance, name@version */
+            /** @description What set chance: the champion model as name@version, or the rule as rule: <ruleLabel> */
             model?: string;
+            /** @description Whether the champion model or the calibrated rule set chance */
+            decider?: string;
             /**
              * @description The plural noun for what expectedValue counts
              * @example reviews
@@ -2860,7 +2862,26 @@ export interface components {
              */
             calibration?: number;
             drivers?: components["schemas"]["Driver"][];
+            /** @description What decides this outcome for actions, the model when it beat the rule, else the rule calibrated by band */
+            decider?: string;
+            /**
+             * Format: int64
+             * @description Training rows the rule's band rates were measured on
+             */
+            ruleExamples?: number;
+            bands?: components["schemas"]["RuleBand"][];
             actionIds?: string[];
+        };
+        RuleBand: {
+            /** @example not delivered when reviewed */
+            label: string;
+            /** Format: int64 */
+            examples: number;
+            /**
+             * Format: double
+             * @description Share of the band's training rows with the outcome
+             */
+            rate: number;
         };
         Driver: {
             feature: string;

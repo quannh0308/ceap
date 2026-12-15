@@ -242,3 +242,16 @@ func TestRecordOutcomeStoresBothArmsPerRun(t *testing.T) {
 		t.Fatal("find campaign")
 	}
 }
+
+func TestPredictionsUseTheRuleWhenItDecides(t *testing.T) {
+	scores := &Scores{Table: "score_o_review_writer", UnreviewedPeople: 40, PersonChance: 0.3}
+	s := State{Models: []Model{{Name: ReviewText, State: "rejected", Decider: DeciderRule, Version: 5, Scores: scores,
+		Drivers: []Driver{{Feature: "price", Weight: 1}}}}}
+	p, ok := Predictions(s)[ReviewText]
+	if !ok || p.Decider != DeciderRule || p.Model != "rule: The buyer's earlier written reviews" || len(p.Drivers) != 0 || p.People != 40 || p.PersonChance != 0.3 {
+		t.Fatalf("prediction %+v", p)
+	}
+	if DeciderOf(&Model{State: "champion"}) != "" || DeciderOf(&Model{State: "champion", Scores: scores}) != DeciderModel {
+		t.Fatal("decider")
+	}
+}
