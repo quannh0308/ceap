@@ -22,7 +22,8 @@ code. Everything is in one GitHub repo and one CDK app.
   stays under the program's `api_spend_usd_per_day`; the Enrich executor
   then writes the chosen fills like Auto-fill does.
 - **Data plane (Python, SQL):** Glue Spark jobs find gaps and build features
-  and batch scores. Athena serves profiles, metrics and holdout readouts.
+  and batch scores. Athena serves profiles, metrics and readouts against the holdout
+  (control group).
 - **Stores:** S3 Tables (Apache Iceberg) for the lake, partitioned by day.
   DynamoDB for actions, budgets and the model registry.
 - **Everything scales to zero** except small fixed items such as S3 storage
@@ -117,7 +118,7 @@ receipts: { window_days: 3 }
   `handoff/<program>/<runId>.jsonl` once (a conditional put, so a retry
   never writes twice). Each row has `runId`, `actionId`, `subject`,
   `reason`, `suggested`, `tier`, `expiresAt` and a signed `receiptToken`.
-- **The control group is never exported.** Holdout actions are left out
+- **The holdout is never exported.** Holdout actions are left out
   before the file is built; a property test checks it for any assignment.
 - **Receipts.** The campaign tool posts `POST /results` with
   `kind: receipt`, the row's token and `sent`, `skipped` or `failed`, or
@@ -225,7 +226,7 @@ in `services/internal/business`.
   `GET /datasets/{id}/questions` and MCP `list_questions` return them.
 - **Segments:** a table with a person, a time and an amount column gets
   RFM segments: each person's recency, frequency and spend in fifths,
-  counted as champions, loyal, new, at risk and dormant.
+  counted in the RFM segments Champions, Loyal, New, At risk and Dormant.
 - **Stored once per version:** after the anomaly step, the ingest
   workflow starts mining asynchronously and stores the result (questions,
   SQL, chart rows, scores, versions read) as `QUESTIONS#<id>` /
@@ -242,10 +243,10 @@ in `services/internal/business`.
   who own them in done orders with no review, ranked by item sales, then
   the latest delivery, then the person's past reviews. When a program
   with `success: answered` has a champion rank model, its batch scores
-  (`scores_<program>` at the champion version) rank people after item
+  (`scores_<program>` at the champion model version) rank people after item
   sales, and the prefilled spec gets a `rank:` block with that model; the
-  fact says how many of the people the champion scored, or that the order
-  is by rule. Its next step opens a prefilled review program (joins, gap
+  fact says how many of the people the champion model scored, or that the
+  order is by the rule. Its next step opens a prefilled review program (joins, gap
   SQL, 30-day cooldown).
 - **Pattern floor:** when mining finds fewer than 3 facts, the most
   common item and person values are added as questions.
@@ -354,16 +355,20 @@ that write no rows tried to delete files, which S3 Tables refuses
 (HTTP 403).
 
 **The brain (milestone 36).** For each outcome (a bad review, a written
-review, a repeat order) CEAP trains a model on past outcomes and judges
-it against a plain rule on the newest 20% of rows. The model decides
-only when it beats the rule clearly: AUC gap above 0 at the lower 95%
-bound and at least 10% more outcomes in its top 10%. Otherwise the rule
-decides, with each band of the rule given the outcome rate measured on
-the training rows. Either way actions get a chance and an expected
-value; a campaign's value counts people, with the chance that a person
-gives at least one review over their orders. A champion counts only
-against the current rule: when the rule changes, the old champion is
-retired on the next learn.
+review, a repeat order) CEAP trains a model on past examples and judges
+it against the rule baseline on a time-based test set: the newest 20% of
+examples by label time. The model becomes the champion model only when it
+beats the rule clearly. Its AUC gap must be above 0 at the lower 95%
+bound, and its top-10% gain over the rule (`liftAtTop`) must be at least
+0.10. Otherwise its status is `rejected`, and the rule decides with band
+rates: each band of the rule gets the outcome rate measured on the
+training examples. Either way each record gets a predicted probability
+(chance), and each action gets an expected value. A campaign's value
+counts people, with the chance that a person gives at least one review
+over their orders. A champion model counts only against the current
+rule: when the rule changes, the old champion model is retired on the
+next learn. The terms are in
+[how CEAP learns](13-how-ceap-learns.md).
 
 The API has 7 operations: `GET /datasets/{id}/home`, `/products`,
 `/customers`, `/actions` and `/status`, `POST
@@ -379,22 +384,24 @@ The 5 reads are also MCP tools: `data_home`, `list_products`,
 |---|---|
 | Scope | any program declares `rank.model` |
 | Trigger | EventBridge Scheduler weekly, or on demand |
-| Features | Glue Spark jobs, point in time, so no data from after the action leaks in |
+| Features | Glue Spark jobs, point in time, so no data from after the action leaks in (no data leakage); the Gate B test checks it |
 | Train | SageMaker training job, built-in XGBoost |
-| Evaluate | offline in the job, must beat the champion at a fixed action budget; the result is written as a candidate |
+| Evaluate | offline in the job on the newest 28 days (a time-based split), must beat the champion model at a fixed action budget; the result is written as a candidate |
 | Register, deploy | model file in S3, record in DynamoDB |
 | Score | Glue batch job daily for gaps; Go Lambda online for any program with `rank.serving: online` (milestone 25) |
 | Experiments | notebook toolkit for tuning, comparison and promotion |
 
-A model replaces a program's rule only after it beats the rule on the
-holdout. The README reports that lift.
+A model replaces a program's rule baseline only after it beats the rule
+on the test set at the same budget. The test set is offline evaluation
+data; the holdout is a group of people that actions leave out.
 
 **Evaluation (milestone 23).** Models, prompt versions and fill methods
 are all candidates in one registry (`CANDIDATE#<program>` in the state
 table). Each practice run scores every fill method on the same frozen
 set of hidden values, with a 95% bootstrap interval, coverage and cost
-per action. The first fill method of the spec is the champion; another
-method passes offline only when its lower bound is above the champion's
+per action. The first fill method of the spec is the champion method;
+another method passes offline only when its lower bound is above the
+champion method's
 upper bound and its cost per correct fill, times the expected daily
 fills, fits within the program's daily spend cap.
 Trained XGBoost versions are written as `model` candidates. The
@@ -402,14 +409,15 @@ Candidates tab and the MCP tools `list_candidates` and
 `explain_candidate` show the scorecards. In a live run, a fill method
 that passed offline runs as a challenger on a stable 20% of treated
 gaps; the holdout is split off first and keeps its share. Each arm runs
-one fill method. The readout shows champion, challenger and holdout, and
+one fill method. The readout shows the champion method, the challenger
+and the holdout, and
 applies the live rule: after 100 outcomes per arm, a challenger whose
-lift interval is above the champion's is promoted, otherwise it is
+lift interval is above the champion method's is promoted, otherwise it is
 retired.
 
 **Online scoring (milestone 25).** A program declares
 `rank.serving: online`. `POST /programs/{id}/score` on the scorer Lambda
-scores one subject with the champion's `trees.json`, held in memory per
+scores one subject with the champion model's `trees.json`, held in memory per
 model and checked again every 60 seconds, so a promotion is served within
 a minute. The daily score job writes each subject's batch feature vector
 to the state table (`FEATURES#<program>`); the scorer reads that row and
@@ -425,7 +433,7 @@ check per feature (`drift` in `GET /programs/{id}/candidates`). The
 preview of an online program adds `cost.online`: the monthly cost of
 scoring as many new records as the dataset holds now, at Lambda request
 and arm GB-second prices for a 512 MB, 20 ms score plus one DynamoDB read
-and one write, about $1.08 per million records. A champion with an `endpoint` field is
+and one write, about $1.08 per million records. A champion model with an `endpoint` field is
 scored on SageMaker Serverless Inference with one retry; no such model
 exists yet, so no endpoint is deployed.
 

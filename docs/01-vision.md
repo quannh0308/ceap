@@ -6,7 +6,8 @@
 gap-to-action platform on AWS. CEAP finds gaps in your data and closes each
 one with the cheapest action that works: fill it, fetch it, fix it, hold it,
 route it, or ask the right person. Every use case is one YAML program on one
-shared flow, and every program is measured against a holdout.
+shared flow, and every program is measured against a holdout (control
+group): people CEAP leaves alone on purpose.
 
 ## 1. What is the problem?
 
@@ -65,14 +66,16 @@ One flow with seven steps (figure 1). A program spec fills in each step.
 the core demo. Hold comes with the fraud program, Fix and Route with the
 data fix program, and Enrich last.
 
-**Where AI helps.** Models score each option: the chance a person answers,
-the fraud risk, the confidence of a filled value. An LLM (Bedrock) drafts
+**Where AI helps.** Models score each option with a predicted
+probability (chance), for example that a person answers or that a payment
+is fraud. Each filled value carries a confidence. An LLM (Bedrock) drafts
 program specs and question wording, and can auto-fill from text. Code
 decides which action runs, and when. The LLM never sees full tables.
 
 **Model training is generic.** Any program can declare a model. A weekly
-workflow trains it and promotes it only when it beats the current one.
-Details are in doc 02, high-level design.
+workflow trains it and promotes it only when it beats the champion model
+(the version in use) at the same budget. Details are in doc 02, high-level design, and the terms in doc 13, how
+CEAP learns.
 
 ## 3. What are the alternatives?
 

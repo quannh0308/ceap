@@ -37,7 +37,7 @@ Times are targets on the sample data, not measurements.
 | 3a | First look | reads the dataset page | shows "About this data" (what one row is, what it is good for, the top 3 gaps with counts), the column charts and "Data health": each finding with its fit, for example "CEAP can fill about 86% of these from other rows of the same stock code" | about 2 min after the confirm |
 | 4 | Set a goal | picks the Catalog fill template, or types "every product should have a description" | drafts the YAML program, shown as a form and as YAML side by side | about 5 min |
 | 5 | Preview | reads the dry run | lists the gaps, the chosen action per gap, the budget use and the cost; nothing runs | about 1 min |
-| 6 | Connect actions | verifies her email domain, adds a webhook and names the approvers; budgets and the holdout come from the program spec in stage 4 | checks each executor with a test call and disables any that fail | about 15 min |
+| 6 | Connect actions | verifies her email domain, adds a webhook and names the approvers; budgets and the holdout (control group) come from the program spec in stage 4 | checks each executor with a test call and disables any that fail | about 15 min |
 | 7 | Approve | approves the first run | executes the actions within the budgets and logs every one | 1 click |
 | 8 | Results | reads the readout | shows closed gaps, auto-fill accuracy on masked rows, and the lift against the holdout | hours to days |
 
@@ -76,7 +76,7 @@ estimated cost             $0.04 compute, 0 paid API calls
   `customer-value` and creates "Win back at-risk customers". Each run writes
   one file of customers to her S3 prefix; the bank's campaign tool sends the
   offers and posts a receipt per row. The readout compares the customers who
-  were sent an offer with the control group that got nothing.
+  were sent an offer with the holdout that got nothing.
 
 ## 4. The same journey without the GUI
 
@@ -94,7 +94,7 @@ estimated cost             $0.04 compute, 0 paid API calls
 | Problem | What CEAP does |
 |---|---|
 | No column is unique enough to be an entity key | asks Mia to pick one, or to combine two columns |
-| The LLM labels a column wrongly | Mia corrects it in stage 3; the correction is kept per dataset version |
+| The LLM gives a column the wrong role | Mia corrects it in stage 3; the correction is kept per dataset version |
 | A column looks like personal data | it is masked before any LLM call and hidden in previews |
 | The preview shows too many asks | the budget caps them; the rest wait for the next day or fall through to Route |
 | Auto-fill confidence is low | the value is not written; the gap falls through to Ask |
