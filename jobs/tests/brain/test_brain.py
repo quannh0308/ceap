@@ -1,0 +1,247 @@
+import json
+import random
+from datetime import datetime, timedelta
+from typing import Any
+
+import numpy as np
+import pytest
+from hypothesis import given
+from hypothesis import strategies as hs
+from pyspark.sql import SparkSession
+from sklearn.ensemble import HistGradientBoostingClassifier
+
+from ceap_jobs.brain.examples import FEATURES, build_base, build_examples, check_plan, example_table
+from ceap_jobs.brain.job import learn_outcome, run
+from ceap_jobs.brain.judge import (
+    bootstrap_gap_low,
+    count_top,
+    judge_challenger,
+    lift_at_top,
+    measure_calibration,
+    score_auc_fast,
+)
+from tests.checks.test_job import FakeDb
+
+START = datetime(2017, 1, 1)
+
+
+def write_table(
+    spark: SparkSession, name: str, rows: list[tuple[Any, ...]], cols: list[str]
+) -> None:
+    table = f"local.ceap.ds_{name}"
+    spark.sql(f"DROP TABLE IF EXISTS {table}")
+    df = spark.createDataFrame(
+        [(*r, v) for v in (1, 2) for r in rows], schema=[*cols, "_dataset_version"]
+    )
+    df.writeTo(table).using("iceberg").create()
+
+
+def make_shop(n: int, seed: int = 3) -> dict[str, list[tuple[Any, ...]]]:
+    rng = random.Random(seed)
+    orders, reviews, people, lines = [], [], [], []
+    for i in range(n):
+        bought = START + timedelta(days=i * 400 / n)
+        wait = rng.choice([3, 8, 30])
+        delivered = bought + timedelta(days=wait)
+        low = wait == 30 and rng.random() < 0.8
+        created = bought + timedelta(days=10) if wait == 30 else delivered + timedelta(days=1)
+        buyer = f"c{i}"
+        orders.append((f"o{i}", buyer, bought, delivered, bought + timedelta(days=12), int(low)))
+        people.append((buyer, f"u{i % (n // 3)}", rng.choice(["SP", "RJ"])))
+        reviews.append((f"o{i}", 1 if low else 5, "bad" if rng.random() < 0.4 else None, created))
+        lines.append((f"o{i}", f"p{i % 7}", 50.0, 10.0))
+    products = [(f"p{k}", f"cat{k % 3}", float(k), 100.0 * k) for k in range(7)]
+    return {
+        "orders": orders,
+        "reviews": reviews,
+        "people": people,
+        "lines": lines,
+        "products": products,
+    }
+
+
+def plan(prefix: str) -> dict[str, Any]:
+    return check_plan(
+        {
+            "dataset": f"{prefix}_orders",
+            "orders": {
+                "dataset": f"{prefix}_orders",
+                "version": 2,
+                "key": "order_id",
+                "person": "customer_id",
+                "ordered": "bought",
+                "delivered": "delivered",
+                "estimated": "estimated",
+            },
+            "reviews": {
+                "dataset": f"{prefix}_reviews",
+                "version": 2,
+                "key": "order_id",
+                "score": "score",
+                "text": "message",
+                "created": "created",
+            },
+            "people": {
+                "dataset": f"{prefix}_people",
+                "version": 2,
+                "key": "customer_id",
+                "person": "unique_id",
+                "region": "state",
+            },
+            "lines": {
+                "dataset": f"{prefix}_items",
+                "version": 2,
+                "key": "order_id",
+                "item": "product_id",
+                "amount": "price",
+                "freight": "freight",
+            },
+            "products": {
+                "dataset": f"{prefix}_products",
+                "version": 2,
+                "key": "product_id",
+                "category": "category",
+                "photos": "photos",
+                "description": "description",
+            },
+            "outcomes": [
+                {"name": "low-score-risk"},
+                {"name": "review-writer"},
+                {"name": "repurchase"},
+                {"name": "repurchase", "missing": "a buyer"},
+            ],
+        }
+    )
+
+
+@pytest.fixture(scope="module")
+def shop(spark: SparkSession) -> dict[str, Any]:
+    data = make_shop(900)
+    write_table(
+        spark,
+        "b_orders",
+        data["orders"],
+        ["order_id", "customer_id", "bought", "delivered", "estimated", "future_low"],
+    )
+    write_table(spark, "b_reviews", data["reviews"], ["order_id", "score", "message", "created"])
+    write_table(spark, "b_people", data["people"], ["customer_id", "unique_id", "state"])
+    write_table(spark, "b_items", data["lines"], ["order_id", "product_id", "price", "freight"])
+    write_table(
+        spark, "b_products", data["products"], ["product_id", "category", "photos", "description"]
+    )
+    return plan("b")
+
+
+def train_sklearn(x: list[list[float]], y: list[int]) -> tuple[Any, dict[str, float]]:
+    model = HistGradientBoostingClassifier(max_depth=3, random_state=1).fit(x, y)
+
+    def predict(rows: list[list[float]]) -> list[float]:
+        return [float(v) for v in model.predict_proba(rows)[:, 1]]
+
+    return predict, {f: float(i + 1) for i, f in enumerate(FEATURES)}
+
+
+def test_examples_split_by_time_and_pin_versions(spark: SparkSession, shop: dict[str, Any]) -> None:
+    base, reviews = build_base(spark, "local", shop)
+    rows = build_examples(base, reviews, "low-score-risk").collect()
+    assert len(rows) == 900
+    train = [r for r in rows if r["split"] == "train"]
+    test = [r for r in rows if r["split"] == "test"]
+    assert abs(len(train) / len(rows) - 0.8) < 0.01
+    assert max(r["label_time"] for r in train) <= min(r["label_time"] for r in test)
+
+
+def test_no_feature_reads_past_the_label_time(spark: SparkSession, shop: dict[str, Any]) -> None:
+    base, reviews = build_base(spark, "local", shop)
+    future = {
+        r["order_id"]: r["future_low"] for r in spark.table("local.ceap.ds_b_orders").collect()
+    }
+    for outcome in ("low-score-risk", "review-writer", "repurchase"):
+        rows = build_examples(base, reviews, outcome).collect()
+        for f in FEATURES:
+            values = [r[f] for r in rows]
+            truth = np.asarray([future[r["entity_key"]] for r in rows])
+            filled = np.asarray([v if v is not None else -1.0 for v in values])
+            assert 0.001 < score_auc_fast(filled, truth) < 0.999, f
+    low = build_examples(base, reviews, "low-score-risk").where("label = 1").collect()
+    assert all(r["days_to_delivery"] is None for r in low), (
+        "delivery after the review must stay unknown"
+    )
+
+
+def test_repurchase_needs_a_full_horizon(spark: SparkSession, shop: dict[str, Any]) -> None:
+    base, reviews = build_base(spark, "local", shop)
+    rows = build_examples(base, reviews, "repurchase").collect()
+    last = START + timedelta(days=400)
+    assert rows and all(r["label_time"] <= last for r in rows)
+    assert sum(r["label"] for r in rows) > 0
+
+
+def test_run_learns_and_records_versions(spark: SparkSession, shop: dict[str, Any]) -> None:
+    db = FakeDb()
+    argv = ["--plan", json.dumps(shop), "--state_table", "t", "--catalog", "local"]
+    result = run(argv, db, spark, train_sklearn, draws=50)
+    models = {m["name"]: m for m in result["models"]}
+    low = models["low-score-risk"]
+    assert low["state"] == "champion", low
+    assert low["version"] == 1 and len(low["drivers"]) == 8
+    assert ("MODEL#low-score-risk@b_orders", "CHAMPION") in db.items
+    assert spark.catalog.tableExists(f"local.ceap.{example_table('b_orders', 'low-score-risk')}")
+    again = run(argv, db, spark, train_sklearn, draws=50)
+    assert {m["name"]: m for m in again["models"]}["low-score-risk"]["version"] == 2
+    assert result["versions"]["b_orders"] == 2
+
+
+def test_learn_outcome_needs_labels() -> None:
+    out = learn_outcome([{"label": 0, "split": "train"}] * 10, train_sklearn)
+    assert out["state"] == "no_labels"
+
+
+def test_check_plan_rejects_bad_names() -> None:
+    p = plan("b")
+    p["orders"]["key"] = "x; drop"
+    with pytest.raises(ValueError):
+        check_plan(p)
+    with pytest.raises(ValueError):
+        check_plan(plan("b") | {"outcomes": [{"name": "nope"}]})
+
+
+def test_judge_rejects_a_model_no_better_than_the_rule() -> None:
+    rng = random.Random(1)
+    labels = [int(rng.random() < 0.2) for _ in range(500)]
+    rule = [y + rng.random() for y in labels]
+    j = judge_challenger(rule, rule, labels, draws=50)
+    assert j.state == "rejected" and "gap" in j.reason
+    better = [y * 2 + rng.random() for y in labels]
+    noisy = [rng.random() for _ in labels]
+    assert judge_challenger(better, noisy, labels, draws=50).state == "champion"
+
+
+def test_judge_rejects_a_small_lift() -> None:
+    labels = [1] * 50 + [0] * 450
+    model = [2.0] * 50 + [float(i) / 1000 for i in range(450)]
+    rule = [1.0] * 50 + [0.0] * 450
+    j = judge_challenger(
+        model, [r + (0.5 if i % 2 else 0) for i, r in enumerate(rule)], labels, draws=50
+    )
+    assert j.lift_at_top < 0.1 and j.state == "rejected"
+
+
+@given(hs.lists(hs.tuples(hs.floats(0, 1), hs.integers(0, 1)), min_size=2, max_size=60))
+def test_fast_auc_matches_the_plain_auc(pairs: list[tuple[float, int]]) -> None:
+    scores, labels = [p[0] for p in pairs], [p[1] for p in pairs]
+    pos = [s for s, y in pairs if y]
+    neg = [s for s, y in pairs if not y]
+    wins = sum(1.0 if p > n else 0.5 if p == n else 0.0 for p in pos for n in neg)
+    want = wins / (len(pos) * len(neg)) if pos and neg else 0.5
+    assert abs(score_auc_fast(np.asarray(scores), np.asarray(labels)) - want) < 1e-9
+
+
+def test_lift_count_and_calibration() -> None:
+    labels = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    assert count_top([9, 1, 1, 1, 1, 1, 1, 1, 1, 1], labels) == 1
+    assert lift_at_top([1] + [0] * 9, [0] * 9 + [1], labels) == 1.0
+    assert lift_at_top([0] * 10, [0] * 10, [0] * 10) == 0.0
+    assert measure_calibration([0.1] * 10, labels) == pytest.approx(0.18)
+    assert measure_calibration([], []) == 0.0
+    assert bootstrap_gap_low([1.0, 0.0], [0.0, 1.0], [1, 0], draws=20) <= 1.0

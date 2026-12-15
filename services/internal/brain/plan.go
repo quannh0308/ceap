@@ -1,0 +1,188 @@
+// Package brain plans, starts and reads the outcome models CEAP learns from a family's own history.
+package brain
+
+import (
+	"regexp"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/business"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/home"
+)
+
+const (
+	LowScore    = "low-score-risk"
+	ReviewText  = "review-writer"
+	Repurchase  = "repurchase"
+	EntityOrder = "order"
+	EntityBuyer = "person's order"
+)
+
+var (
+	estimateName = regexp.MustCompile(`estimat|promis|due`)
+	freightName  = regexp.MustCompile(`freight|shipping|delivery(cost|fee)`)
+	textName     = regexp.MustCompile(`message|comment|text|body`)
+	createdName  = regexp.MustCompile(`creat|written|posted|date`)
+	describeName = regexp.MustCompile(`descr`)
+)
+
+// Outcome is one model the family can or cannot support, with the role it lacks.
+type Outcome struct {
+	Name    string `json:"name"`
+	Label   string `json:"label"`
+	Entity  string `json:"entity"`
+	Missing string `json:"missing,omitempty"`
+}
+
+// Table is one pinned table of the brain plan and the columns the job reads from it.
+type Table struct {
+	Dataset     string `json:"dataset"`
+	Version     int    `json:"version"`
+	Key         string `json:"key"`
+	Person      string `json:"person,omitempty"`
+	Ordered     string `json:"ordered,omitempty"`
+	Delivered   string `json:"delivered,omitempty"`
+	Estimated   string `json:"estimated,omitempty"`
+	Score       string `json:"score,omitempty"`
+	Text        string `json:"text,omitempty"`
+	Created     string `json:"created,omitempty"`
+	Region      string `json:"region,omitempty"`
+	Item        string `json:"item,omitempty"`
+	Amount      string `json:"amount,omitempty"`
+	Freight     string `json:"freight,omitempty"`
+	Category    string `json:"category,omitempty"`
+	Photos      string `json:"photos,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+// Plan is what the brain job reads: the family tables at fixed versions and the outcomes to learn.
+type Plan struct {
+	Dataset  string    `json:"dataset"`
+	Orders   *Table    `json:"orders,omitempty"`
+	Reviews  *Table    `json:"reviews,omitempty"`
+	People   *Table    `json:"people,omitempty"`
+	Lines    *Table    `json:"lines,omitempty"`
+	Products *Table    `json:"products,omitempty"`
+	Outcomes []Outcome `json:"outcomes"`
+}
+
+var outcomeLabels = map[string]Outcome{
+	LowScore:   {Name: LowScore, Label: "The order gets a 1 or 2 star review", Entity: EntityOrder},
+	ReviewText: {Name: ReviewText, Label: "The buyer writes a review with text", Entity: EntityOrder},
+	Repurchase: {Name: Repurchase, Label: "The buyer orders again within 180 days", Entity: EntityBuyer},
+}
+
+// PlanOutcomes picks the outcomes the family's column roles support and the pinned tables the job reads.
+func PlanOutcomes(f home.Family) Plan {
+	s := f.Shop
+	p := Plan{Dataset: f.ID}
+	if t := pinned(f, s.Orders); t != nil && s.OrderedAt != "" {
+		t.Key, t.Person, t.Ordered, t.Delivered = s.OrderKey, s.Buyer, s.OrderedAt, s.DeliveredAt
+		t.Estimated = pickTime(f.Table(s.Orders), estimateName, s.DeliveredAt)
+		p.Orders = t
+	}
+	if t := pinned(f, s.Reviews); t != nil {
+		rt := f.Table(s.Reviews)
+		t.Key, t.Score = s.OrderKey, s.Score
+		t.Text = pickColumn(rt, func(c dataset.ColumnProfile) bool { return c.Type == "string" && textName.MatchString(plain(c.Name)) })
+		t.Created = pickTime(rt, createdName, "")
+		p.Reviews = t
+	}
+	if t := pinned(f, s.People); t != nil {
+		t.Key, t.Person, t.Region = s.PeopleKey, s.Person, s.Region
+		p.People = t
+	}
+	if t := pinned(f, s.Lines); t != nil && s.Item != "" {
+		t.Key, t.Item, t.Amount = s.OrderKey, s.Item, s.Amount
+		t.Freight = pickColumn(f.Table(s.Lines), func(c dataset.ColumnProfile) bool { return c.Mean != nil && freightName.MatchString(plain(c.Name)) })
+		p.Lines = t
+	}
+	if t := pinned(f, s.Products); t != nil {
+		t.Key, t.Category, t.Photos = s.Item, s.Category, s.Photos
+		t.Description = pickColumn(f.Table(s.Products), func(c dataset.ColumnProfile) bool { return describeName.MatchString(plain(c.Name)) })
+		p.Products = t
+	}
+	for _, name := range []string{LowScore, ReviewText, Repurchase} {
+		o := outcomeLabels[name]
+		o.Missing = p.missing(name)
+		p.Outcomes = append(p.Outcomes, o)
+	}
+	return p
+}
+
+// Supported lists the outcomes the plan can learn.
+func (p Plan) Supported() []string {
+	var out []string
+	for _, o := range p.Outcomes {
+		if o.Missing == "" {
+			out = append(out, o.Name)
+		}
+	}
+	return out
+}
+
+func (p Plan) Versions() map[string]int {
+	out := map[string]int{}
+	for _, t := range []*Table{p.Orders, p.Reviews, p.People, p.Lines, p.Products} {
+		if t != nil {
+			out[t.Dataset] = t.Version
+		}
+	}
+	return out
+}
+
+func (p Plan) missing(name string) string {
+	if p.Orders == nil {
+		return "an orders table with an order time"
+	}
+	switch name {
+	case LowScore:
+		return p.reviewMissing(p.Reviews != nil && p.Reviews.Score != "", "a review score")
+	case ReviewText:
+		return p.reviewMissing(p.Reviews != nil && p.Reviews.Text != "", "a review text")
+	}
+	if p.Orders.Person == "" {
+		return "a buyer on each order"
+	}
+	return ""
+}
+
+func (p Plan) reviewMissing(has bool, what string) string {
+	if !has {
+		return "a reviews table with " + what
+	}
+	if p.Reviews.Created == "" {
+		return "a review date"
+	}
+	return ""
+}
+
+func pinned(f home.Family, id string) *Table {
+	if id == "" {
+		return nil
+	}
+	t := f.Table(id)
+	if t.Dataset == "" {
+		return nil
+	}
+	return &Table{Dataset: t.Dataset, Version: t.Version}
+}
+
+func pickTime(t business.Table, re *regexp.Regexp, not string) string {
+	return pickColumn(t, func(c dataset.ColumnProfile) bool {
+		return c.Name != not && business.IsTime(c) && re.MatchString(plain(c.Name))
+	})
+}
+
+func pickColumn(t business.Table, keep func(c dataset.ColumnProfile) bool) string {
+	for i := range t.Columns {
+		if keep(t.Columns[i]) {
+			return t.Columns[i].Name
+		}
+	}
+	return ""
+}
+
+func plain(name string) string {
+	return strings.NewReplacer("_", "", " ", "").Replace(strings.ToLower(name))
+}
