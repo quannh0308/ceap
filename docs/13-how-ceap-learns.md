@@ -19,9 +19,9 @@ CEAP has two training paths. They share the model registry in the state table bu
 
 **Example.** One row of features plus its label. In CEAP: the Glue job writes the examples of each outcome to an Iceberg table (`example_table` in `brain/examples.py`).
 
-**Base rate.** The share of examples with label 1. A model is useful only when it ranks better than this share. In CEAP: the job counts `examples` and `positives` for each model (`learn_outcome` in `brain/job.py`). The docs and the GUI do not show the base rate as its own number yet.
+**Base rate.** The share of examples with label 1. A model is useful only when it ranks better than this share. In CEAP: the job counts `examples` and `positives` for each model (`learn_outcome` in `brain/job.py`). The base rate is not shown as its own number yet. Planned (milestone 38, training recipe and trust): CEAP reports it on every new version.
 
-**Class imbalance.** One label value is much rarer than the other, for example fraud or a 1-star review. It is normal for real outcomes. In CEAP: no class weights are set yet. The brain path asks for at least 20 positives (`MIN_POSITIVES`).
+**Class imbalance.** One label value is much rarer than the other, for example fraud or a 1-star review. It is normal for real outcomes. In CEAP: no class weights are set yet. The brain path asks for at least 20 positives (`MIN_POSITIVES`). Planned (milestone 38, training recipe and trust): `scale_pos_weight`, saved in the recipe, and no rejection for a base rate far from 50%.
 
 **Selection bias.** The examples differ from the records the model scores. In CEAP: the bad-review model trains only on reviewed orders but scores open orders (`label_outcome` and `build_scoring` in `brain/examples.py`).
 
@@ -33,7 +33,7 @@ CEAP has two training paths. They share the model registry in the state table bu
 
 **Data leakage.** A feature that holds information from after the label time. A model with leakage looks good offline and fails in use. In CEAP: the brain path uses delivery features only when the delivery came before the label time (`gate_delivery` in `brain/examples.py`). The response model path builds point-in-time features, so no event after the action time is used.
 
-**Leak check.** A test that proves no feature comes from after the label time. In CEAP: the Gate B test counts rows with an event at or after the action time and expects 0 (`jobs/tests/train/test_gate_b.py`). The brain path has no separate leak check yet.
+**Leak check.** A test that proves no feature comes from after the label time. In CEAP: the Gate B test counts rows with an event at or after the action time and expects 0 (`jobs/tests/train/test_gate_b.py`). The brain path has no separate leak check yet. Planned (milestone 38, training recipe and trust): no single feature may have an AUC above 0.98 on its own.
 
 **Rule baseline (the simple rule).** The fixed rule a model must beat. CEAP uses one rule baseline per outcome. In CEAP: `rule_column` in `brain/examples.py`. Delivery days rank bad-review risk, earlier written reviews rank review writers, and recency then earlier orders rank repeat buyers. `RULE_VERSION` = 2 in `brain/job.py` names the current rule.
 
@@ -55,9 +55,9 @@ CEAP has two training paths. They share the model registry in the state table bu
 
 **Calibration.** A model is well calibrated when its predicted probabilities match observed rates. Of the records with a chance of 0.3, about 30% should have the outcome.
 
-**Calibration error (ECE, 10 bins).** The mean gap between the mean predicted probability and the observed rate, over 10 equal-size bins. In CEAP: `measure_calibration` in `brain/judge.py`, saved as `calibration`. The promotion rule does not use it yet. Expected values use the chances as they are, so a poorly calibrated model makes them too high or too low.
+**Calibration error (ECE, 10 bins).** The mean gap between the mean predicted probability and the observed rate, over 10 equal-size bins. In CEAP: `measure_calibration` in `brain/judge.py`, saved as `calibration`. The promotion rule does not use it yet. Planned (milestone 38, training recipe and trust): a calibration map (isotonic regression, or Platt scaling below 1,000 test examples), and a champion model needs a calibration error of at most 0.05 after calibration. Expected values use the chances as they are, so a poorly calibrated model makes them too high or too low.
 
-**Brier score.** The mean squared gap between predicted probability and label. In CEAP: planned (milestone 38, training recipe and trust).
+**Brier score.** The mean squared gap between predicted probability and label. Lower is better. In CEAP: planned (milestone 38, training recipe and trust), before and after calibration on the test set.
 
 **Reliability table.** Predicted probability against observed rate per bin, the data behind a reliability diagram. In CEAP: planned (milestone 38, training recipe and trust).
 
@@ -65,7 +65,7 @@ CEAP has two training paths. They share the model registry in the state table bu
 
 **Provenance.** The record of what produced a model: input versions, code, settings. In CEAP: a brain model version saves `ruleVersion`. The family state saves the version of each input dataset (`build_state` in `brain/job.py`), and the next run overwrites it. Each run records the version of every dataset it read.
 
-**Training recipe.** Everything needed to train a model again: the label definition, the split, the features, the settings and the seed. In CEAP: in progress (milestone 38, training recipe and trust). Today the brain path fixes its settings in code: `max_depth` 4, `eta` 0.1, `subsample` 0.8, 200 rounds, seed 7 (`train_xgboost` in `brain/job.py`).
+**Training recipe (recipe).** Everything needed to train a model again: the label definition, the split, the features, the settings and the seed. In CEAP: in progress (milestone 38, training recipe and trust). Today the brain path fixes its settings in code: `max_depth` 4, `eta` 0.1, `subsample` 0.8, 200 rounds, seed 7 (`train_xgboost` in `brain/job.py`).
 
 **Champion model.** The model version in use for one decision. In CEAP: the `CHAMPION` pointer in the state table. Model statuses are `candidate`, `champion`, `rejected`, `retired` (`services/internal/model/registry.go`) and `no_labels` on the brain path (`learn_outcome` in `brain/job.py`).
 
