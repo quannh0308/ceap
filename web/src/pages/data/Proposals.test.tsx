@@ -39,7 +39,7 @@ test('a brief is checked: the wrong statement is contradicted with its numbers a
   expect(wrong).toHaveTextContent('customer_unique_id: 96,096');
   await userEvent.click(screen.getByRole('link', { name: 'See the proposals' }));
   const reviews = await screen.findByRole('region', { name: 'More reviews on products with none' });
-  expect(reviews).toHaveTextContent('Brief and data agree');
+  expect(reviews).toHaveTextContent('Brief and data');
   expect(reviews).toHaveTextContent('run weekly');
   expect(reviews).toHaveTextContent('Applied');
   const repeat = screen.getByRole('region', { name: 'More repeat buyers' });

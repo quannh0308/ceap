@@ -637,3 +637,9 @@ func TestAGoalWhoseLabelFailsFallsBackToTheBuiltInItsWordsFit(t *testing.T) {
 		t.Fatalf("outcome = %+v", o)
 	}
 }
+
+func TestPlainGoalKeepsTheHeadOfTheSentence(t *testing.T) {
+	if got := plainGoal("We want more good reviews: an order counts when it gets one."); got != "more good reviews" {
+		t.Fatal(got)
+	}
+}

@@ -13,7 +13,7 @@ export const KINDS: Record<string, string> = { definition: 'About the data', goa
 export const SOURCES: Record<string, { label: string; tone: Tone }> = {
   brief: { label: 'From your brief', tone: 'primary' },
   data: { label: 'Found in the data', tone: 'neutral' },
-  both: { label: 'Brief and data agree', tone: 'success' },
+  both: { label: 'Brief and data', tone: 'primary' },
 };
 
 export const PROPOSAL_STATES: Record<string, { label: string; tone: Tone }> = {

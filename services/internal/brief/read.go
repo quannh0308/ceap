@@ -301,7 +301,8 @@ func inferTable(f home.Family, condition string) string {
 var wantPrefix = regexp.MustCompile(`(?i)^(we|i)\s+(want|would like|need)\s+(to\s+)?`)
 
 func plainGoal(text string) string {
-	return strings.TrimRight(wantPrefix.ReplaceAllString(strings.TrimSpace(text), ""), ".")
+	head, _, _ := strings.Cut(wantPrefix.ReplaceAllString(strings.TrimSpace(text), ""), ":")
+	return strings.TrimRight(strings.TrimSpace(head), ".")
 }
 
 func unqualify(f home.Family, condition string) string {
