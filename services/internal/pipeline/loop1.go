@@ -164,7 +164,9 @@ func (r *reader) brainCount(label, output string, n int) Count {
 // routedOnly is a step whose outcomes all go to an app or are refused: that is a result, not missing work.
 func (r *reader) routedOnly(s Step) Card {
 	var via, refused []string
-	for _, a := range r.routedAnswers() {
+	answers := r.routedAnswers()
+	for i := range answers {
+		a := &answers[i]
 		if a.State == packs.StateRefused {
 			refused = append(refused, a.Label)
 		} else {
@@ -183,9 +185,9 @@ func (r *reader) routedOnly(s Step) Card {
 
 func (r *reader) routedAnswers() []packs.Answer {
 	var out []packs.Answer
-	for _, a := range r.in.Facts.Answers {
-		if (a.State == packs.StateCanLearn && a.Via == packs.ViaApp) || a.State == packs.StateRefused {
-			out = append(out, a)
+	for i := range r.in.Facts.Answers {
+		if a := &r.in.Facts.Answers[i]; (a.State == packs.StateCanLearn && a.Via == packs.ViaApp) || a.State == packs.StateRefused {
+			out = append(out, *a)
 		}
 	}
 	return out
