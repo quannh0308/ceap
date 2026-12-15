@@ -15,6 +15,7 @@ from ceap_jobs.brain.job import learn_outcome, run
 from ceap_jobs.brain.judge import (
     bootstrap_gap_low,
     count_top,
+    find_direction,
     judge_challenger,
     lift_at_top,
     measure_calibration,
@@ -43,7 +44,7 @@ def make_shop(n: int, seed: int = 3) -> dict[str, list[tuple[Any, ...]]]:
         bought = START + timedelta(days=i * 400 / n)
         wait = rng.choice([3, 8, 30])
         delivered = bought + timedelta(days=wait)
-        low = wait == 30 and rng.random() < 0.8
+        low = (wait == 30 and rng.random() < 0.5) or (i % 7 == 0 and rng.random() < 0.95)
         created = bought + timedelta(days=10) if wait == 30 else delivered + timedelta(days=1)
         buyer = f"c{i}"
         orders.append((f"o{i}", buyer, bought, delivered, bought + timedelta(days=12), int(low)))
@@ -163,10 +164,34 @@ def test_no_feature_reads_past_the_label_time(spark: SparkSession, shop: dict[st
             truth = np.asarray([future[r["entity_key"]] for r in rows])
             filled = np.asarray([v if v is not None else -1.0 for v in values])
             assert 0.001 < score_auc_fast(filled, truth) < 0.999, f
-    low = build_examples(base, reviews, "low-score-risk").where("label = 1").collect()
-    assert all(r["days_to_delivery"] is None for r in low), (
+    rows = build_examples(base, reviews, "low-score-risk").collect()
+    unknown = [r for r in rows if r["rule"] >= 1000]
+    assert len(unknown) > 200 and all(r["days_to_delivery"] is None for r in unknown), (
         "delivery after the review must stay unknown"
     )
+
+
+def test_low_score_rule_ranks_undelivered_orders_as_the_longest_wait(
+    spark: SparkSession, shop: dict[str, Any]
+) -> None:
+    base, reviews = build_base(spark, "local", shop)
+    rows = build_examples(base, reviews, "low-score-risk").collect()
+    rule = np.asarray([r["rule"] for r in rows])
+    labels = np.asarray([r["label"] for r in rows])
+    assert score_auc_fast(rule, labels) > 0.5
+    waits = [r["rule"] for r in rows if r["days_to_delivery"] is None]
+    known = [r["rule"] for r in rows if r["days_to_delivery"] is not None]
+    assert min(waits) > max(known)
+
+
+def test_direction_follows_the_label_rate() -> None:
+    late = [-20.0, -15.0, -10.0, -5.0, 0.0, 3.0, float("nan")] * 20
+    low = [0, 0, 0, 0, 1, 1, 1] * 20
+    assert find_direction(late, low) == "up"
+    assert find_direction([-v for v in late], low) == "down"
+    assert find_direction([1.0] * 10, [0, 1] * 5) == "mixed"
+    assert find_direction([float("nan")] * 4, [0, 1] * 2) == "mixed"
+    assert find_direction([0.0, 1.0, 2.0, 3.0] * 5, [1, 0, 0, 1] * 5) == "mixed"
 
 
 def test_repurchase_needs_a_full_horizon(spark: SparkSession, shop: dict[str, Any]) -> None:
@@ -183,7 +208,7 @@ def test_run_learns_and_records_versions(spark: SparkSession, shop: dict[str, An
     result = run(argv, db, spark, train_sklearn, draws=50)
     models = {m["name"]: m for m in result["models"]}
     low = models["low-score-risk"]
-    assert low["state"] == "champion", low
+    assert low["state"] == "champion", low["reason"]
     assert low["version"] == 1 and len(low["drivers"]) == 8
     assert ("MODEL#low-score-risk@b_orders", "CHAMPION") in db.items
     assert spark.catalog.tableExists(f"local.ceap.{example_table('b_orders', 'low-score-risk')}")

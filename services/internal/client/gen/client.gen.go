@@ -2360,10 +2360,20 @@ type LearnedModel struct {
 	// Outcome What the model predicts, in plain words
 	//
 	// Example: The order gets a 1 or 2 star review
-	Outcome   string     `json:"outcome"`
-	Positives int64      `json:"positives"`
-	Reason    *string    `json:"reason,omitempty"`
-	RuleAuc   *float64   `json:"ruleAuc,omitempty"`
+	Outcome string `json:"outcome"`
+
+	// OutcomeNoun The predicted outcome as a plural noun
+	//
+	// Example: bad reviews
+	OutcomeNoun *string  `json:"outcomeNoun,omitempty"`
+	Positives   int64    `json:"positives"`
+	Reason      *string  `json:"reason,omitempty"`
+	RuleAuc     *float64 `json:"ruleAuc,omitempty"`
+
+	// RuleLabel The rule the model is judged against, in plain words
+	//
+	// Example: Days from purchase to delivery, longest wait first
+	RuleLabel *string    `json:"ruleLabel,omitempty"`
 	State     string     `json:"state"`
 	TrainedAt *time.Time `json:"trainedAt,omitempty"`
 	Version   *int       `json:"version,omitempty"`
@@ -3173,10 +3183,15 @@ type SuggestedAction struct {
 	Link *string `json:"link,omitempty"`
 
 	// Model The champion model behind chance, name@version
-	Model     *string `json:"model,omitempty"`
-	NeedId    *string `json:"needId,omitempty"`
-	ProgramId *string `json:"programId,omitempty"`
-	Rank      int     `json:"rank"`
+	Model  *string `json:"model,omitempty"`
+	NeedId *string `json:"needId,omitempty"`
+
+	// OutcomeUnit The plural noun for what expectedValue counts
+	//
+	// Example: reviews
+	OutcomeUnit *string `json:"outcomeUnit,omitempty"`
+	ProgramId   *string `json:"programId,omitempty"`
+	Rank        int     `json:"rank"`
 
 	// Since For a running action, when it started or last wrote its output
 	Since *time.Time `json:"since,omitempty"`

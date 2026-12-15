@@ -33,6 +33,8 @@ type Outcome struct {
 	Name    string `json:"name"`
 	Label   string `json:"label"`
 	Entity  string `json:"entity"`
+	Rule    string `json:"rule,omitempty"`
+	Noun    string `json:"noun,omitempty"`
 	Missing string `json:"missing,omitempty"`
 }
 
@@ -69,9 +71,12 @@ type Plan struct {
 }
 
 var outcomeLabels = map[string]Outcome{
-	LowScore:   {Name: LowScore, Label: "The order gets a 1 or 2 star review", Entity: EntityOrder},
-	ReviewText: {Name: ReviewText, Label: "The buyer writes a review with text", Entity: EntityOrder},
-	Repurchase: {Name: Repurchase, Label: "The buyer orders again within 180 days", Entity: EntityBuyer},
+	LowScore: {Name: LowScore, Label: "The order gets a 1 or 2 star review", Entity: EntityOrder,
+		Rule: "Days from purchase to delivery, orders not delivered at review time first", Noun: "bad reviews"},
+	ReviewText: {Name: ReviewText, Label: "The buyer writes a review with text", Entity: EntityOrder,
+		Rule: "The buyer's earlier written reviews", Noun: "written reviews"},
+	Repurchase: {Name: Repurchase, Label: "The buyer orders again within 180 days", Entity: EntityBuyer,
+		Rule: "Most recent buyers first, then most frequent", Noun: "repeat orders"},
 }
 
 // PlanOutcomes picks the outcomes the family's column roles support and the pinned tables the job reads.

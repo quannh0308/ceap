@@ -5,7 +5,7 @@ import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, PageHeader, Skeleton } from '../../ui/Surfaces';
-import { describeArrow, describeModel, isLearning, listMeasures, LOOP_STATES, MODEL_STATES } from './brainWords';
+import { describeArrow, describeModel, isLearning, listMeasures, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
 import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel } from './homeQueries';
 import { NotReady } from './NotReady';
 
@@ -96,7 +96,7 @@ function LearnButton({ id, brain }: { id: string; brain: DataBrain }) {
   if (brain.state === 'unavailable') return null;
   return (
     <Button icon="play" variant="outlined" disabled={busy} onClick={() => learn.mutate(undefined, { onError: (e) => notify(`Could not start learning: ${describeProblem(e)}`) })}>
-      {busy ? 'Learning\u2026' : 'Learn again'}
+      {nameLearnButton(brain, busy)}
     </Button>
   );
 }

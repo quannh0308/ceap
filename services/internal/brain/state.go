@@ -16,6 +16,7 @@ const (
 	StateReady       = "ready"
 	StateLearning    = "learning"
 	StateUnavailable = "unavailable"
+	StateNotSetUp    = "not_set_up"
 	LatestSK         = "LATEST"
 	IndexPK          = "BRAIN#INDEX"
 	IndexSK          = "FAMILIES"

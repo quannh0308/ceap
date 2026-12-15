@@ -36,7 +36,7 @@ func models(body map[string]any) map[string]map[string]any {
 func TestGetDataBrainBeforeLearning(t *testing.T) {
 	h, _ := newBrainFixture()
 	code, body := serve(t, h.deps, http.MethodGet, "/datasets/shop_orders/brain", "")
-	if code != http.StatusOK || body["state"] != "unavailable" {
+	if code != http.StatusOK || body["state"] != "not_set_up" || models(body)[brain.LowScore]["outcomeNoun"] != "bad reviews" {
 		t.Fatalf("code %d body %v", code, body)
 	}
 	m := models(body)

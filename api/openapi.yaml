@@ -4350,6 +4350,10 @@ components:
           format: double
           description: Mean predicted chance of the outcome over the records the action reaches
         model: { type: string, description: "The champion model behind chance, name@version" }
+        outcomeUnit:
+          type: string
+          description: The plural noun for what expectedValue counts
+          example: reviews
         drivers:
           type: array
           maxItems: 3
@@ -4521,7 +4525,7 @@ components:
         id: { type: string }
         state:
           type: string
-          pattern: "^(ready|learning|unavailable)$"
+          pattern: "^(ready|learning|unavailable|not_set_up)$"
         reason: { type: string }
         models:
           type: array
@@ -4549,6 +4553,14 @@ components:
           description: What the model predicts, in plain words
           example: "The order gets a 1 or 2 star review"
         entity: { type: string, example: order }
+        ruleLabel:
+          type: string
+          description: The rule the model is judged against, in plain words
+          example: "Days from purchase to delivery, longest wait first"
+        outcomeNoun:
+          type: string
+          description: The predicted outcome as a plural noun
+          example: bad reviews
         state:
           type: string
           pattern: "^(champion|rejected|training|no_labels)$"

@@ -1,4 +1,5 @@
-from collections.abc import Callable, Mapping, Sequence
+import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,7 +11,7 @@ REJECTED = "rejected"
 DRAWS = 1000
 TOP_SHARE = 0.1
 MIN_LIFT = 0.10
-FLAT = 1e-4
+MIN_RHO = 0.01
 
 
 @dataclass(frozen=True)
@@ -100,27 +101,26 @@ def judge_challenger(
     return Judgement(auc, rule_auc, low, lift, calibration, CHAMPION, numbers)
 
 
-def find_direction(
-    predict: Callable[[list[list[float]]], Sequence[float]],
-    rows: Sequence[Sequence[float]],
-    column: int,
-) -> str:
-    values = sorted(r[column] for r in rows)
-    medians = [sorted(r[j] for r in rows)[len(rows) // 2] for j in range(len(rows[0]))]
-    low, high = list(medians), list(medians)
-    low[column], high[column] = values[len(values) // 4], values[(3 * len(values)) // 4]
-    a, b = predict([low, high])
-    if abs(b - a) < FLAT:
+def find_direction(values: Sequence[float], labels: Sequence[int]) -> str:
+    pairs = [(v, y) for v, y in zip(values, labels, strict=True) if not math.isnan(v)]
+    if len(pairs) < 2:
         return "mixed"
-    return "up" if b > a else "down"
+    x = rank_average(np.asarray([v for v, _ in pairs], float))
+    y = np.asarray([lab for _, lab in pairs], float)
+    if x.std() == 0 or y.std() == 0:
+        return "mixed"
+    rho = float(np.corrcoef(x, y)[0, 1])
+    if abs(rho) < MIN_RHO:
+        return "mixed"
+    return "up" if rho > 0 else "down"
 
 
 def rank_drivers(
     gains: Mapping[str, float],
     features: Sequence[str],
     labels: Mapping[str, str],
-    predict: Callable[[list[list[float]]], Sequence[float]],
     rows: Sequence[Sequence[float]],
+    outcomes: Sequence[int],
     top: int = 8,
 ) -> list[dict[str, object]]:
     total = sum(gains.values()) or 1.0
@@ -130,7 +130,7 @@ def rank_drivers(
             "feature": name,
             "label": labels.get(name, name),
             "weight": round(gain / total, 4),
-            "direction": find_direction(predict, rows, features.index(name)),
+            "direction": find_direction([r[features.index(name)] for r in rows], outcomes),
         }
         for name, gain in ranked
     ]

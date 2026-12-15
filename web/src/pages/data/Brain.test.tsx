@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { countInUse, describeChance, describeExpected, describeLift, describeModel, describeRisk, isLearning, listMeasures, roundAbout } from './brainWords';
+import { countInUse, describeChance, describeExpected, describeLift, describeModel, describeRisk, isLearning, listMeasures, nameLearnButton, roundAbout } from './brainWords';
 import { shortTime } from './Brain';
 import type { LearnedModel, SuggestedAction } from './homeQueries';
 
@@ -20,6 +20,16 @@ test.each([
   [-0.2, 'Its top 10% is no better than the simple rule yet.'],
 ])('describeLift(%s) puts the lift in plain words', (lift, words) => {
   expect(describeLift({ ...MODEL, liftAtTop: lift })).toBe(words);
+});
+
+test('the contract nouns name what the model and the action count', () => {
+  expect(describeLift({ ...MODEL, liftAtTop: 1.3, outcomeNoun: 'bad reviews' })).toBe('Its top 10% catches 2.3x as many bad reviews as the simple rule\u2019s top 10%.');
+  expect(describeExpected({ ...ACTION, expectedValue: 40, outcomeUnit: 'bad reviews prevented' })).toBe('About 40 bad reviews prevented expected');
+  expect(listMeasures({ ...MODEL, ruleLabel: 'Days to delivery' })[0]).toEqual(['Simple rule', 'Days to delivery']);
+  const brain = { id: 'd', state: 'not_set_up', models: [], loop: [] };
+  expect(nameLearnButton(brain, false)).toBe('Start learning');
+  expect(nameLearnButton({ ...brain, state: 'ready' }, false)).toBe('Learn again');
+  expect(nameLearnButton(brain, true)).toBe('Learning\u2026');
 });
 
 test('shortTime keeps bad input as is', () => {

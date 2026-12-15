@@ -38,7 +38,8 @@ export function describeLift(model: LearnedModel): string | undefined {
   if (model.liftAtTop === undefined) return undefined;
   const times = 1 + model.liftAtTop;
   if (times < 1.05) return 'Its top 10% is no better than the simple rule yet.';
-  return `Its top 10% catches ${times.toFixed(1)}x as many as the simple rule\u2019s top 10%.`;
+  const what = model.outcomeNoun ? ` ${model.outcomeNoun}` : '';
+  return `Its top 10% catches ${times.toFixed(1)}x as many${what} as the simple rule\u2019s top 10%.`;
 }
 
 export function describeModel(model: LearnedModel): string {
@@ -49,7 +50,7 @@ export function describeModel(model: LearnedModel): string {
 
 export function describeExpected(action: SuggestedAction): string | undefined {
   if (action.expectedValue === undefined) return undefined;
-  const noun = OUTCOME_NOUNS[action.ask ?? ''] ?? 'good outcomes';
+  const noun = action.outcomeUnit ?? OUTCOME_NOUNS[action.ask ?? ''] ?? 'good outcomes';
   return `About ${count(roundAbout(action.expectedValue))} ${noun} expected`;
 }
 
@@ -64,6 +65,11 @@ export function countInUse(brain?: DataBrain): string | undefined {
   return n > 0 ? `${count(n)} in use` : undefined;
 }
 
+export function nameLearnButton(brain: DataBrain, busy: boolean): string {
+  if (busy) return 'Learning\u2026';
+  return brain.state === 'not_set_up' ? 'Start learning' : 'Learn again';
+}
+
 export function isLearning(brain?: DataBrain): boolean {
   return brain?.state === 'learning' || (brain?.models.some((m) => m.state === 'training') ?? false);
 }
@@ -75,6 +81,7 @@ function describeAuc(model: LearnedModel): string | undefined {
 
 export function listMeasures(model: LearnedModel): [string, string][] {
   const rows: [string, string | undefined][] = [
+    ['Simple rule', model.ruleLabel],
     ['Examples', count(model.examples)],
     ['With the outcome', `${count(model.positives)} (${percent(model.examples > 0 ? model.positives / model.examples : 0)})`],
     ['AUC, model vs rule', describeAuc(model)],

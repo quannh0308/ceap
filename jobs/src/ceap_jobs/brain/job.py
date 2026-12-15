@@ -54,10 +54,6 @@ def clean(v: Any) -> float:
     return math.nan if v is None else float(v)
 
 
-def fill(row: list[float]) -> list[float]:
-    return [0.0 if math.isnan(v) else v for v in row]
-
-
 def learn_outcome(
     rows: Sequence[dict[str, Any]], train: Trainer, draws: int = 1000
 ) -> dict[str, Any]:
@@ -74,7 +70,7 @@ def learn_outcome(
     chances = list(predict(matrix))
     labels = [int(r["label"]) for r in test]
     j = judge_challenger(chances, [float(r["rule"] or 0.0) for r in test], labels, draws)
-    drivers = rank_drivers(gains, FEATURES, LABELS, predict, [fill(m) for m in matrix])
+    drivers = rank_drivers(gains, FEATURES, LABELS, matrix, labels)
     numbers = {"auc": j.auc, "ruleAuc": j.rule_auc, "gapLow": j.gap_low, "liftAtTop": j.lift_at_top}
     numbers = {k: round(v, 4) for k, v in (numbers | {"calibration": j.calibration}).items()}
     return out | numbers | {"state": j.state, "reason": j.reason, "drivers": drivers}

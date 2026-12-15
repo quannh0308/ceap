@@ -2654,6 +2654,11 @@ export interface components {
             chance?: number;
             /** @description The champion model behind chance, name@version */
             model?: string;
+            /**
+             * @description The plural noun for what expectedValue counts
+             * @example reviews
+             */
+            outcomeUnit?: string;
             drivers?: components["schemas"]["Driver"][];
             /** @description The page the started action lives on */
             link?: string;
@@ -2812,6 +2817,16 @@ export interface components {
             outcome: string;
             /** @example order */
             entity: string;
+            /**
+             * @description The rule the model is judged against, in plain words
+             * @example Days from purchase to delivery, longest wait first
+             */
+            ruleLabel?: string;
+            /**
+             * @description The predicted outcome as a plural noun
+             * @example bad reviews
+             */
+            outcomeNoun?: string;
             state: string;
             reason?: string;
             version?: number;

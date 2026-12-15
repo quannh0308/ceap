@@ -10,6 +10,7 @@ NAMESPACE = "ceap"
 DAY = 86400
 REPURCHASE_DAYS = 180
 LOW_SCORE = 2
+UNDELIVERED = 1000.0
 TRAIN_SHARE = 0.8
 OUTCOMES = ("low-score-risk", "review-writer", "repurchase")
 COLUMN = re.compile(r"^[A-Za-z_][A-Za-z0-9_ ]{0,127}$")
@@ -204,6 +205,11 @@ def gate_delivery(frame: DataFrame) -> DataFrame:
     )
 
 
+def score_wait() -> Column:
+    waited = (sf.col("label_time").cast("long") - sf.col("ordered").cast("long")) / DAY
+    return sf.coalesce(sf.col("days_to_delivery"), sf.lit(UNDELIVERED) + waited)
+
+
 def label_outcome(base: DataFrame, reviews: DataFrame | None, outcome: str) -> DataFrame:
     if outcome == "repurchase":
         horizon = sf.col("ordered") + sf.expr(f"INTERVAL {REPURCHASE_DAYS} DAYS")
@@ -223,8 +229,7 @@ def label_outcome(base: DataFrame, reviews: DataFrame | None, outcome: str) -> D
         labelled = joined.where(sf.col("score").isNotNull()).withColumn(
             "label", (sf.col("score") <= LOW_SCORE).cast("int")
         )
-        gated = gate_delivery(labelled)
-        return gated.withColumn("rule", sf.coalesce("days_to_delivery", sf.lit(0.0)))
+        return gate_delivery(labelled).withColumn("rule", score_wait())
     labelled = joined.withColumn("label", sf.coalesce("written", sf.lit(0)))
     return gate_delivery(labelled).withColumn("rule", sf.col("past_written"))
 

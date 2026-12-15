@@ -103,6 +103,7 @@ func (s *Server) readBrain(ctx context.Context, f home.Family) (gen.DataBrain, e
 	case st.Status != "":
 		out.State = st.Status
 	default:
+		out.State = brain.StateNotSetUp
 		out.Reason = optionalText(fmt.Sprintf("not learned yet; one run costs about %.2f USD", brain.EstimateCost(familyRows(f))))
 	}
 	for _, o := range p.Outcomes {
@@ -113,7 +114,7 @@ func (s *Server) readBrain(ctx context.Context, f home.Family) (gen.DataBrain, e
 }
 
 func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
-	m := gen.LearnedModel{Name: o.Name, Outcome: o.Label, Entity: o.Entity, State: "no_labels"}
+	m := gen.LearnedModel{Name: o.Name, Outcome: o.Label, Entity: o.Entity, State: "no_labels", RuleLabel: optionalText(o.Rule), OutcomeNoun: optionalText(o.Noun)}
 	if o.Missing != "" {
 		m.Reason = optionalText("needs " + o.Missing)
 		return m
