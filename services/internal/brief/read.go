@@ -32,6 +32,11 @@ var (
 	SettingNames = []string{"cadence", "budget", "cooldown", "holdout", "channel", "filter"}
 	Acts         = []string{"review", "photo", "question", "win_back", "data_request", "watch"}
 	spaces       = regexp.MustCompile(`\s+`)
+	outcomeWords = map[string]*regexp.Regexp{
+		brain.LowScore:   regexp.MustCompile(`bad|low|negative|poor|1 or 2|one or two`),
+		brain.ReviewText: regexp.MustCompile(`review`),
+		brain.Repurchase: regexp.MustCompile(`repeat|again|return|loyal|repurchas|come back`),
+	}
 )
 
 // Reader asks the stage model for the claims of a brief.
@@ -223,7 +228,7 @@ func shapeDefinition(f home.Family, c Claim) (Claim, bool) {
 
 func shapeGoal(c Claim) Claim {
 	c.Template = TemplateOutcome
-	if !slices.Contains(builtInOutcomes(), c.Outcome) {
+	if !slices.Contains(builtInOutcomes(), c.Outcome) || !outcomeWords[c.Outcome].MatchString(strings.ToLower(c.Text+" "+c.Sentence)) {
 		c.Outcome = ""
 	}
 	if !slices.Contains(Acts, c.Act) {

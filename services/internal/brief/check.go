@@ -88,7 +88,10 @@ func judgeIdentity(c Claim, rows, ids, against float64) Check {
 	if c.Against != "" {
 		what = c.Against + " values"
 	}
-	out := Check{Template: TemplateIdentity, Numbers: []Measured{{Name: "rows", Value: rows}, {Name: c.Column, Value: ids}, {Name: againstName(c), Value: against}}}
+	out := Check{Template: TemplateIdentity, Numbers: []Measured{{Name: "rows", Value: rows}, {Name: c.Column, Value: ids}}}
+	if c.Against != "" {
+		out.Numbers = append(out.Numbers, Measured{Name: c.Against, Value: against})
+	}
 	switch {
 	case ids == against:
 		out.Result, out.Detail = Confirmed, fmt.Sprintf("%s %s values match %s %s one to one", count(ids), c.Column, count(against), what)
@@ -100,13 +103,6 @@ func judgeIdentity(c Claim, rows, ids, against float64) Check {
 		out.Detail = fmt.Sprintf("only %s %s values for %s %s, so one %s value covers several", count(ids), c.Column, count(against), what, c.Column)
 	}
 	return out
-}
-
-func againstName(c Claim) string {
-	if c.Against == "" {
-		return "rows"
-	}
-	return c.Against
 }
 
 func readNumbers(rows []readout.Row) ([]float64, bool) {

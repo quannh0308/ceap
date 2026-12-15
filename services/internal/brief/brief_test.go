@@ -574,3 +574,26 @@ func TestValidateClaimsRepairsWhatWeakModelsGetWrong(t *testing.T) {
 		t.Fatal("empty kind")
 	}
 }
+
+func TestAGoalKeepsABuiltInOutcomeOnlyWhenItsWordsFit(t *testing.T) {
+	cases := map[string]string{
+		"catch more fraud":                   "",
+		"more reviews on products with none": brain.ReviewText,
+		"more repeat customers":              brain.Repurchase,
+		"fewer bad reviews":                  brain.LowScore,
+	}
+	for text, want := range cases {
+		for _, o := range []string{brain.Repurchase, brain.ReviewText, brain.LowScore} {
+			got := shapeGoal(Claim{Text: text, Outcome: o})
+			if got.Outcome != "" && got.Outcome != o {
+				t.Fatalf("%s: %s became %s", text, o, got.Outcome)
+			}
+			if o == want && got.Outcome != want {
+				t.Fatalf("%s: lost %s", text, want)
+			}
+		}
+	}
+	if got := shapeGoal(Claim{Text: "catch more fraud", Outcome: brain.Repurchase}); got.Outcome != "" {
+		t.Fatalf("fraud kept %s", got.Outcome)
+	}
+}
