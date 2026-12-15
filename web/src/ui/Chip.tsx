@@ -26,7 +26,7 @@ export function toneOf(status: string): Tone {
   return TONES[status] ?? 'neutral';
 }
 
-export function Chip({ tone = 'neutral', children, selected, onClick }: { tone?: Tone; children: ReactNode; selected?: boolean; onClick?: () => void }) {
+export function Chip({ tone = 'neutral', children, selected, onClick, title }: { tone?: Tone; children: ReactNode; selected?: boolean; onClick?: () => void; title?: string }) {
   if (onClick) {
     return (
       <button type="button" className={`chip chip-filter chip-${tone}`} aria-pressed={selected ?? false} onClick={onClick}>
@@ -34,7 +34,7 @@ export function Chip({ tone = 'neutral', children, selected, onClick }: { tone?:
       </button>
     );
   }
-  return <span className={`chip chip-${tone}`}>{children}</span>;
+  return <span className={`chip chip-${tone}`} title={title}>{children}</span>;
 }
 
 export function StatusChip({ status }: { status: string }) {

@@ -9,7 +9,7 @@ import { Chip, StatusChip, toneOf } from './Chip';
 import { DataTable } from './DataTable';
 import { Dialog } from './Dialog';
 import { SnackbarProvider, useSnackbar } from './Snackbar';
-import { Banner, Card, describeProblem, EmptyState, ErrorState, PageHeader, Skeleton } from './Surfaces';
+import { Banner, Card, describeProblem, EmptyState, ErrorState, Fold, PageHeader, Skeleton, SLOW_MS } from './Surfaces';
 import { TabPanel, Tabs, useTab } from './Tabs';
 import { IdText, RelativeTime, ShowMore } from './Text';
 
@@ -177,4 +177,15 @@ test('result bars show a third arm for a method on trial', () => {
   render(<ResultBars treated={{ label: 'Current method', rate: 0.3, successes: 3, outcomes: 10 }} trial={{ label: 'New method on trial', rate: 0.5, successes: 5, outcomes: 10 }} control={{ label: 'Control', rate: 0.1, successes: 1, outcomes: 10 }} />);
   expect(screen.getByText('New method on trial')).toBeInTheDocument();
   expect(screen.getAllByText(/of 10/)).toHaveLength(3);
+});
+
+test('a skeleton says it is still loading after five seconds, and folds open on click', async () => {
+  vi.useFakeTimers();
+  render(<Skeleton label="Loading x" />);
+  expect(screen.queryByText(/Still loading/)).not.toBeInTheDocument();
+  act(() => { vi.advanceTimersByTime(SLOW_MS); });
+  expect(screen.getByText(/Still loading/)).toBeInTheDocument();
+  vi.useRealTimers();
+  render(<Fold title="More">inside</Fold>);
+  expect(screen.getByText('More').closest('details')).not.toHaveAttribute('open');
 });

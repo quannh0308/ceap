@@ -11,7 +11,7 @@ import { useQuestions } from './DatasetQuestions';
 type ColumnRole = components['schemas']['ColumnRole'];
 type GroupLink = components['schemas']['GroupLink'];
 
-const SOURCE_NAMES: Record<string, string> = { rules: 'Rules', embedding: 'Titan embedding', llm: 'Language model' };
+const SOURCE_NAMES: Record<string, string> = { rules: 'Rules', embedding: 'Similar columns', llm: 'Language model' };
 const LINK_NAMES: Record<string, string> = { program: 'Joined by a program', confirmed: 'Confirmed by a person', found: 'Found by CEAP' };
 
 export function percentOf(x: number): string {
@@ -32,9 +32,9 @@ export function TaggedRoles({ id }: { id: string }) {
   return (
     <Card title="Roles CEAP tagged">
       <p className="muted">
-        Rules read each column's name, type and values. Columns the rules are unsure of are compared with role
-        descriptions by Titan embeddings, cached per column; the language model tags only what is still unclear. Fix a
-        wrong role with the meanings above.
+        Rules read each column's name, type and values. When the rules are unsure, CEAP compares the column with
+        columns it already knows; the language model tags only what is still unclear. Fix a wrong role with the
+        meanings above.
       </p>
       <DataTable caption="Tagged roles" columns={roleColumns} rows={roles} rowKey={(r) => r.column} />
     </Card>

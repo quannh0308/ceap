@@ -16,7 +16,7 @@ type Review = components['schemas']['CheckReview'];
 
 export const APPROVERS_ONLY = 'Only approvers can review checks.';
 
-const KIND_NAMES: Record<string, string> = { expected: 'Expected rows', rule: 'Rule every row meets' };
+const KIND_NAMES: Record<string, string> = { expected: 'Normal, not an error', rule: 'Rule every row meets' };
 
 export function describeMatches(c: DatasetCheck): string {
   if (c.matches == null || !c.rows) return 'Not measured yet.';
@@ -62,7 +62,7 @@ function EditForm({ check, busy, onSave, onCancel }: { check: DatasetCheck; busy
       <label className="field">Kind
         <select value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="rule">Rule every row meets</option>
-          <option value="expected">Expected rows (normal, not errors)</option>
+          <option value="expected">Normal, not an error</option>
         </select>
       </label>
       <label className="field">In plain words<textarea value={explain} maxLength={400} onChange={(e) => setExplain(e.target.value)} /></label>

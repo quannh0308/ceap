@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { count } from '../../lib/format';
 import { Button } from '../../ui/Button';
-import { Card, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { Card, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { DatasetQuestions } from '../DatasetQuestions';
 import { ActionStart, StateChip } from './ActionStart';
 import { useActions, type SuggestedAction } from './homeQueries';
 import { describeReach, WHO } from './homeWords';
@@ -50,8 +51,8 @@ function WhyFacts({ action }: { action: SuggestedAction }) {
   return (
     <ul className="value-list">
       <li><span>Records reached</span><span>{describeReach(action)}</span></li>
-      {held !== undefined && <li><span>Held out to prove it works</span><span>{count(held)}</span></li>}
-      {action.blocked && <li><span>Blocked by</span><span>{action.blocked}</span></li>}
+      {held !== undefined && <li><span title="CEAP leaves these people out on purpose, so it can show what the campaign changed">Kept as a comparison group</span><span>{count(held)}</span></li>}
+      {action.blocked && <li><span>Can't start yet</span><span>{action.blocked}</span></li>}
     </ul>
   );
 }
@@ -71,8 +72,7 @@ function WhyPanel({ id, action }: { id: string; action: SuggestedAction }) {
   );
 }
 
-export function Actions() {
-  const { id = '' } = useParams();
+function ActionList({ id }: { id: string }) {
   const list = useActions(id);
   const [openId, setOpenId] = useState<string | null>(null);
   if (list.isPending) return <Skeleton label="Loading actions" />;
@@ -81,14 +81,22 @@ export function Actions() {
   const open = actions.find((a) => a.id === openId) ?? actions[0];
   if (!open) return <NotReady what="The action list" reason="CEAP has no action to suggest for this data yet." />;
   return (
+    <div className="actions-layout">
+      <ol className="action-cards" aria-label="Suggested actions">
+        {actions.map((a, i) => <ActionCard key={a.id} id={id} action={a} position={i + 1} total={actions.length} open={a.id === open.id} onWhy={() => { setOpenId(a.id); showPanel(); }} />)}
+      </ol>
+      <WhyPanel key={open.id} id={id} action={open} />
+    </div>
+  );
+}
+
+export function Actions() {
+  const { id = '' } = useParams();
+  return (
     <div className="data-page">
-      <PageHeader title="Actions" subtitle="What to do next, ranked by how many records it helps." />
-      <div className="actions-layout">
-        <ol className="action-cards" aria-label="Suggested actions">
-          {actions.map((a, i) => <ActionCard key={a.id} id={id} action={a} position={i + 1} total={actions.length} open={a.id === open.id} onWhy={() => { setOpenId(a.id); showPanel(); }} />)}
-        </ol>
-        <WhyPanel key={open.id} id={id} action={open} />
-      </div>
+      <PageHeader title="Actions" subtitle="What to do next. Actions that can run come first, then the ones that wait on a fix." />
+      <ActionList id={id} />
+      <Fold title="Questions CEAP asked about this data"><DatasetQuestions id={id} /></Fold>
     </div>
   );
 }

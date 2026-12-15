@@ -1,11 +1,17 @@
 export interface FamilyGroup<T> {
   main: string | null;
+  name?: string;
   members: T[];
 }
 
 interface ProgramLink {
   dataset: string;
   joins?: Record<string, string>;
+}
+
+interface Placed {
+  id: string;
+  family?: { id: string; name: string };
 }
 
 function collectFamilies(programs: ProgramLink[]): Map<string, Set<string>> {
@@ -18,16 +24,34 @@ function collectFamilies(programs: ProgramLink[]): Map<string, Set<string>> {
   return families;
 }
 
-export function groupFamilies<T extends { id: string }>(datasets: T[], programs: ProgramLink[]): FamilyGroup<T>[] {
+function addPlaced<T extends Placed>(datasets: T[], families: Map<string, Set<string>>, names: Map<string, string>): void {
+  for (const d of datasets) {
+    if (!d.family) continue;
+    const members = families.get(d.family.id) ?? new Set([d.family.id]);
+    members.add(d.id);
+    families.set(d.family.id, members);
+    names.set(d.family.id, d.family.name);
+  }
+}
+
+export function groupFamilies<T extends Placed>(datasets: T[], programs: ProgramLink[]): FamilyGroup<T>[] {
   const byId = new Map(datasets.map((d) => [d.id, d]));
+  const names = new Map<string, string>();
+  const families = collectFamilies(programs);
+  addPlaced(datasets, families, names);
   const placed = new Set<string>();
   const groups: FamilyGroup<T>[] = [];
-  for (const [main, members] of [...collectFamilies(programs)].sort(([a], [b]) => a.localeCompare(b))) {
+  const ordered = [...families].sort(([a, x], [b, y]) => Number(names.has(b)) - Number(names.has(a)) || y.size - x.size || a.localeCompare(b));
+  for (const [main, members] of ordered) {
     if (!byId.has(main) || placed.has(main)) continue;
     const rows = [main, ...[...members].filter((m) => m !== main && !placed.has(m))].map((m) => byId.get(m)).filter((d): d is T => d !== undefined);
     rows.forEach((d) => placed.add(d.id));
-    groups.push({ main, members: rows });
+    groups.push({ main, name: names.get(main), members: rows });
   }
   const other = datasets.filter((d) => !placed.has(d.id));
   return other.length > 0 ? [...groups, { main: null, members: other }] : groups;
+}
+
+export function findFamily<T extends Placed>(groups: FamilyGroup<T>[], id: string): FamilyGroup<T> | undefined {
+  return groups.find((g) => g.main !== null && g.members.some((m) => m.id === id));
 }

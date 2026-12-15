@@ -13,7 +13,7 @@ beforeEach(() => {
 });
 
 test('the overview shows questions mined from the data, with the SQL behind them', async () => {
-  const { container } = renderApp('/data/online_retail_full/details/tables');
+  const { container } = renderApp('/data/online_retail_full/actions');
   const card = (await screen.findByRole('heading', { name: 'Questions CEAP asked about this data' })).closest('section') as HTMLElement;
   expect(await within(card).findByText(/United Kingdom/, { selector: 'h3' })).toBeInTheDocument();
   expect(within(card).getByText(/It read online_retail_full v\d+ and ran 1 queries/)).toBeInTheDocument();
@@ -24,13 +24,13 @@ test('the overview shows questions mined from the data, with the SQL behind them
 test('while CEAP mines again the card says so', async () => {
   server.use(http.get(`${API}/datasets/:id/questions`, ({ params }) =>
     HttpResponse.json({ id: params.id, status: 'mining', probes: 0, reads: [], questions: [] })));
-  renderApp('/data/online_retail_full/details/tables');
+  renderApp('/data/online_retail_full/actions');
   expect(await screen.findByText(/CEAP is mining this data again/)).toBeInTheDocument();
   expect(screen.queryByText(/No fact stood out/)).not.toBeInTheDocument();
 });
 
 test('a question opens a prefilled program, check or data request', async () => {
-  renderApp('/data/online_retail_full/details/tables');
+  renderApp('/data/online_retail_full/actions');
   const card = (await screen.findByRole('heading', { name: 'Questions CEAP asked about this data' })).closest('section') as HTMLElement;
   const buttons = await within(card).findAllByRole('button', { name: /Start a program|Review the checks|Ask the owner/ });
   expect(buttons.length).toBeGreaterThan(0);
@@ -58,7 +58,7 @@ test('a worded question leads and keeps the mined sentence under it', async () =
   server.use(http.get(`${API}/datasets/online_retail_full/questions`, () => HttpResponse.json({ datasetId: 'olist', status: 'ready', probes: 1, reads: [], questions: [
     { kind: 'relation', dataset: 'olist', columns: ['a'], question: 'Mined question?', worded: 'Plain question?', finding: 'f', score: 1, support: 1, sql: 'SELECT 1', action: 'explain', chart: [], next: { kind: 'check', label: 'Check' } },
   ] })));
-  renderApp('/data/online_retail_full/details/tables');
+  renderApp('/data/online_retail_full/actions');
   expect(await screen.findByRole('heading', { name: 'Plain question?' })).toBeInTheDocument();
   expect(screen.getByText('Mined as: Mined question?')).toBeInTheDocument();
 });
@@ -72,7 +72,7 @@ test('a proposed drill-down runs only after a person clicks it, and its rows sho
     http.get(`${API}/datasets/online_retail_full/questions`, () => HttpResponse.json(body(false))),
     http.post(`${API}/datasets/online_retail_full/questions/0/drill`, () => { posts++; return HttpResponse.json(body(true)); }),
   );
-  renderApp('/data/online_retail_full/details/tables');
+  renderApp('/data/online_retail_full/actions');
   const run = await screen.findByRole('button', { name: 'Run this query' });
   expect(posts).toBe(0);
   await userEvent.click(run);

@@ -14,7 +14,7 @@ export function listCustomerNumbers(c: DatasetCustomers): { label: string; value
     c.active180 !== undefined && { label: 'Active in 180 days', value: count(c.active180) },
     c.maxOrders !== undefined && { label: 'Most orders by one person', value: count(c.maxOrders) },
     c.topRegion && { label: 'Top region', value: `${c.topRegion.label} (${percent(c.topRegion.share)})` },
-    c.contactable !== undefined && { label: 'Can be contacted', value: count(c.contactable) },
+    c.contactable !== undefined && { label: c.contactable === 0 ? 'Can be contacted (no email or phone column yet)' : 'Can be contacted', value: count(c.contactable) },
   ];
   return rows.filter((r): r is { label: string; value: string } => Boolean(r));
 }
@@ -30,6 +30,7 @@ function SegmentBar({ segments }: { segments: DatasetCustomers['segments'] }) {
 function Segments({ id, data, actions }: { id: string; data: DatasetCustomers; actions: SuggestedAction[] }) {
   return (
     <Card title="Value segments" variant="elevated">
+      <p className="muted" title="Recency, frequency and spend: each person gets a score from 1 to 5 on each">Grouped by when people last bought, how often they buy and how much they spend.</p>
       <SegmentBar segments={data.segments} />
       <ul className="segment-list">
         {data.segments.map((s, i) => {

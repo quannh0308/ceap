@@ -4,7 +4,7 @@ import { count } from '../../lib/format';
 import { readableName } from '../../lib/words';
 import { Icon } from '../../ui/Icon';
 import { ErrorState, Skeleton } from '../../ui/Surfaces';
-import { groupFamilies } from './families';
+import { findFamily, groupFamilies } from './families';
 import { useActions, useCustomers, useDataHome, useProducts, type DataHome, type DatasetProducts, type SuggestedAction } from './homeQueries';
 
 interface Section {
@@ -53,10 +53,18 @@ function useSections(id: string): Section[] {
   ];
 }
 
-function useOtherData(id: string): { id: string; label: string }[] {
+interface MenuData {
+  tables: string[];
+  others: { id: string; label: string }[];
+}
+
+function useMenuData(id: string): MenuData {
   const items = useDatasets().data?.items ?? [];
   const programs = useProgramList().data?.items ?? [];
-  return groupFamilies(items, programs).flatMap((g) => (g.main ? [g.members[0]] : g.members)).filter((d) => d.id !== id).map((d) => ({ id: d.id, label: readableName(d.id) }));
+  const groups = groupFamilies(items, programs);
+  const own = findFamily(groups, id);
+  const others = groups.filter((g) => g !== own).flatMap((g) => (g.main ? [{ id: g.main, label: g.name ?? readableName(g.main) }] : g.members.map((d) => ({ id: d.id, label: readableName(d.id) }))));
+  return { tables: own?.members.map((m) => m.id) ?? [], others };
 }
 
 function MenuLink({ id, section }: { id: string; section: Section }) {
@@ -68,14 +76,26 @@ function MenuLink({ id, section }: { id: string; section: Section }) {
   );
 }
 
+function TableLinks({ id, tables }: { id: string; tables: string[] }) {
+  if (tables.length < 2) return null;
+  return (
+    <>
+      <div className="data-menu-group">Tables in this family</div>
+      {tables.map((t) => <Link key={t} to={`/data/${id}/details/tables?table=${encodeURIComponent(t)}`} className="data-menu-link sub">{readableName(t)}</Link>)}
+    </>
+  );
+}
+
 function DataMenu({ id, name, tables, sections }: { id: string; name: string; tables?: number; sections: Section[] }) {
-  const others = useOtherData(id);
+  const { tables: members, others } = useMenuData(id);
+  const size = Math.max(tables ?? 0, members.length);
   return (
     <nav className="data-menu" aria-label="Data sections">
-      <div className="data-menu-group">{name}{tables && tables > 1 ? ` (${tables} tables)` : ''}</div>
+      <div className="data-menu-group">{name}{size > 1 ? ` (${size} tables)` : ''}</div>
       {sections.filter((s) => !s.sub).map((s) => <MenuLink key={s.path} id={id} section={s} />)}
       <div className="data-menu-group">Details</div>
       {sections.filter((s) => s.sub).map((s) => <MenuLink key={s.path} id={id} section={s} />)}
+      <TableLinks id={id} tables={members} />
       {others.length > 0 && <div className="data-menu-group">Other data</div>}
       {others.map((o) => <Link key={o.id} to={`/data/${o.id}`} className="data-menu-link">{o.label}</Link>)}
     </nav>
@@ -100,10 +120,10 @@ function SectionPicker({ id, sections }: { id: string; sections: Section[] }) {
   );
 }
 
-function DataHomeFrame({ id }: { id: string }) {
+function DataHomeFrame({ id, family }: { id: string; family?: string }) {
   const home = useDataHome(id).data;
   const sections = useSections(id);
-  const name = home?.family.name ?? readableName(id);
+  const name = family ?? home?.family.name ?? readableName(id);
   return (
     <div className="data-home">
       <DataMenu id={id} name={name} tables={home?.family.tables.length} sections={sections} />
@@ -116,13 +136,24 @@ function DataHomeFrame({ id }: { id: string }) {
   );
 }
 
+export function findMove(id: string, search: string, main?: string): string | undefined {
+  const tab = new URLSearchParams(search).get('tab');
+  if (tab !== null && tab in OLD_TABS) return OLD_TABS[tab] ? `/data/${id}/${OLD_TABS[tab]}` : `/data/${id}`;
+  return main && main !== id ? `/data/${main}/details/tables?table=${encodeURIComponent(id)}` : undefined;
+}
+
+function useFamilyOf(id: string): { id: string; name: string } | undefined {
+  return useDatasets().data?.items.find((d) => d.id === id)?.family;
+}
+
 export function DataHomeLayout() {
   const { id = '' } = useParams();
   const { search } = useLocation();
   const dataset = useDataset(id);
-  const tab = new URLSearchParams(search).get('tab');
-  if (tab !== null && tab in OLD_TABS) return <Navigate to={OLD_TABS[tab] ? `/data/${id}/${OLD_TABS[tab]}` : `/data/${id}`} replace />;
+  const family = useFamilyOf(id);
+  const moved = findMove(id, search, family?.id);
+  if (moved) return <Navigate to={moved} replace />;
   if (dataset.isPending) return <div className="page"><Skeleton /></div>;
   if (dataset.isError) return <div className="page"><ErrorState error={dataset.error} onRetry={() => void dataset.refetch()} /></div>;
-  return <DataHomeFrame id={id} />;
+  return <DataHomeFrame id={id} family={family?.name} />;
 }

@@ -109,9 +109,9 @@ test('the overview says what the data is and charts every column', async () => {
   const { container } = renderApp('/data/online_retail/details/tables');
   expect(await screen.findByText(/3,000 sales lines of an online shop/)).toBeInTheDocument();
   const roles = screen.getByLabelText('Column roles');
-  expect(within(roles).getByText('Key: StockCode')).toBeInTheDocument();
-  expect(within(roles).getByText('Time: InvoiceDate')).toBeInTheDocument();
-  expect(within(roles).getByText('Personal data: Customer ID')).toBeInTheDocument();
+  expect(within(roles).getByText(/^One per /)).toBeInTheDocument();
+  expect(within(roles).getByText(/^Dated by /)).toBeInTheDocument();
+  expect(within(roles).getByText(/^Hidden, personal: /)).toBeInTheDocument();
   const spread = await screen.findByRole('table', { name: 'Rows of Quantity by range' });
   expect(within(spread).getByRole('row', { name: 'Below 1 61' })).toBeInTheDocument();
   expect(within(spread).getByRole('row', { name: 'Above 48 57' })).toBeInTheDocument();
@@ -189,7 +189,7 @@ test('the full retail data shows its real gaps, with no chart of personal data',
   expect(screen.getByText('9,668 below -3 and 10,197 above 108, in grey.')).toBeInTheDocument();
   expect(screen.queryByRole('table', { name: /customer_id/ })).not.toBeInTheDocument();
   expect(await screen.findByText(/checks found rows to look at/)).toBeInTheDocument();
-  expect(charts).toHaveLength(11);
+  expect(charts).toHaveLength(9);
   await expectNoSeriousIssues(container);
 });
 

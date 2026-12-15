@@ -6,11 +6,26 @@ export const WHO: Record<string, string> = { customers: 'Ask customers', source:
 
 export const FIX_BY: Record<string, string> = { customers: 'Customers', source: 'Data owner', ceap: 'CEAP' };
 
+export const SEVERITY: Record<string, { label: string; tone: Tone; hint: string }> = {
+  high: { label: 'High', tone: 'error', hint: 'Key dates, contacts and ids: other steps need them' },
+  medium: { label: 'Medium', tone: 'warning', hint: 'Useful details that make the data better' },
+  low: { label: 'Low', tone: 'neutral', hint: 'Optional text people often leave out' },
+};
+
+export function lacksContact(actions: SuggestedAction[]): boolean {
+  return actions.some((a) => a.id === 'request-contact' && a.state !== 'done');
+}
+
+export function describeFix(fixBy: string, noContact: boolean): string {
+  const who = FIX_BY[fixBy] ?? fixBy;
+  return fixBy === 'customers' && noContact ? `${who}, once a contact column exists` : who;
+}
+
 export const STATES: Record<string, { label: string; tone: Tone }> = {
   suggested: { label: 'Suggested', tone: 'neutral' },
   running: { label: 'Running', tone: 'primary' },
   done: { label: 'Done', tone: 'success' },
-  blocked: { label: 'Blocked', tone: 'warning' },
+  blocked: { label: "Can't start yet", tone: 'warning' },
 };
 
 export const FILTERS: Record<string, string> = {
@@ -40,12 +55,14 @@ export const SORTS: Record<string, string> = {
 const START_LABELS: Record<string, string> = {
   data_request: 'Send data request',
   status_columns: 'Turn on',
+  contact: 'Ask for a contact column',
   check: 'Add a check',
   program: 'Set up',
 };
 
 export function startLabel(action: SuggestedAction, cadence = action.cadence ?? 'daily'): string {
   if (action.kind === 'campaign') return `Start ${cadence} campaign`;
+  if (action.id === 'request-contact') return START_LABELS.contact;
   return START_LABELS[action.kind] ?? 'Start';
 }
 

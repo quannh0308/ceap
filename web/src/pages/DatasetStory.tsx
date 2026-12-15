@@ -108,7 +108,7 @@ function MarkExpectedButton({ datasetId, finding }: { datasetId: string; finding
   if (finding.fit?.kind !== 'explain') return null;
   return (
     <div>
-      <Button variant="text" icon="check" disabled={!canReview || mark.isPending} onClick={() => mark.mutate(finding.checkId)}>Mark as expected</Button>
+      <Button variant="text" icon="check" disabled={!canReview || mark.isPending} onClick={() => mark.mutate(finding.checkId)}>This is normal</Button>
       {!canReview && <p className="muted">{APPROVERS_ONLY}</p>}
     </div>
   );

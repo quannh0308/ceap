@@ -66,7 +66,7 @@ test('editing a check validates the rule on the server', async () => {
   await userEvent.click(within(second).getByRole('button', { name: 'Save and accept' }));
   const accepted = await screen.findByRole('list', { name: 'Accepted checks' });
   expect(accepted).toHaveTextContent('Product codes have five characters or more.');
-  expect(accepted).toHaveTextContent('Expected rows');
+  expect(accepted).toHaveTextContent('Normal, not an error');
 });
 
 test('a person outside the approvers sees the review actions disabled', async () => {
@@ -78,11 +78,11 @@ test('a person outside the approvers sees the review actions disabled', async ()
 test('mark as expected on an explain-only finding shows a snackbar and turns it expected', async () => {
   renderApp('/data/online_retail_full/details/tables', { token: token(['approvers']) });
   const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
-  const buttons = within(health).getAllByRole('button', { name: 'Mark as expected' });
+  const buttons = within(health).getAllByRole('button', { name: 'This is normal' });
   expect(buttons).toHaveLength(3);
   await userEvent.click(buttons[2]);
   expect(await screen.findByText('Marked as expected. It shows as Expected from now on.')).toBeInTheDocument();
-  expect(await within(health).findAllByRole('button', { name: 'Mark as expected' })).toHaveLength(2);
+  expect(await within(health).findAllByRole('button', { name: 'This is normal' })).toHaveLength(2);
 });
 
 test('approver rights come from the token groups', () => {

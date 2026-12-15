@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { count } from '../../lib/format';
+import { count, percent } from '../../lib/format';
+import { labelCategory } from './categories';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Card, describeProblem, PageHeader, Skeleton } from '../../ui/Surfaces';
-import { FIRST_PAGE, useProducts, useStartAction, type DatasetProducts, type ProductQuery, type ProductRow } from './homeQueries';
+import { FIRST_PAGE, useActions, useProducts, useStartAction, type DatasetProducts, type ProductQuery, type ProductRow } from './homeQueries';
 import { FILTERS, FLAGS, SORTS } from './homeWords';
 import { describeState, NotReady } from './NotReady';
 
@@ -55,14 +56,15 @@ function Toolbar({ query, onChange }: { query: ProductQuery; onChange: (q: Produ
 function ProductLine({ row, selected, onToggle }: { row: ProductRow; selected: boolean; onToggle: () => void }) {
   return (
     <tr className={selected ? 'selected' : undefined}>
-      <td><input type="checkbox" aria-label={`Select ${shortProduct(row.product)}`} checked={selected} onChange={onToggle} /></td>
-      <th scope="row" data-label="Product"><span title={row.product}>{shortProduct(row.product)}</span><span className="muted product-category">{row.category}</span></th>
+      <td><input type="checkbox" aria-label={`Select ${labelCategory(row.category)} ${shortProduct(row.product)}`.trim()} checked={selected} onChange={onToggle} /></td>
+      <th scope="row" data-label="Product"><span className="product-category">{labelCategory(row.category) || 'No category'}</span><code className="column-code" title={row.product}>{shortProduct(row.product)}</code></th>
       <td data-label="Sold" className="num">{count(row.units)}</td>
       <td data-label="Revenue" className="num">{row.revenue === undefined ? '\u2013' : dollars(row.revenue)}</td>
       <td data-label="Reviews" className="num">{count(row.reviews)}</td>
       <td data-label="Score" className="num">{row.score === undefined ? '\u2013' : row.score.toFixed(1)}</td>
-      <td data-label="Flags"><span className="chip-row">{row.flags.length === 0 ? <Chip tone="success">Complete</Chip> : row.flags.map((f) => <Chip key={f} tone={FLAGS[f]?.tone ?? 'warning'}>{FLAGS[f]?.label ?? f}</Chip>)}</span></td>
-      <td data-label="Next action">{row.next?.label ?? 'None'}</td>
+      <td data-label="Details filled" className="num">{percent(row.completeness)}</td>
+      <td data-label="Gaps"><span className="chip-row">{row.flags.map((f) => <Chip key={f} tone={FLAGS[f]?.tone ?? 'warning'}>{FLAGS[f]?.label ?? f}</Chip>)}</span></td>
+      <td data-label="Next action">{row.next?.label ?? ''}</td>
     </tr>
   );
 }
@@ -72,10 +74,10 @@ function ProductTable({ rows, picked, onToggle }: { rows: ProductRow[]; picked: 
     <div className="table-wrap" tabIndex={0} role="region" aria-label="Products table">
       <table className="data-table product-table">
         <caption className="visually-hidden">Products</caption>
-        <thead><tr><th scope="col"><span className="visually-hidden">Select</span></th><th scope="col">Product</th><th scope="col" className="num">Sold</th><th scope="col" className="num">Revenue</th><th scope="col" className="num">Reviews</th><th scope="col" className="num">Score</th><th scope="col">Flags</th><th scope="col">Next action</th></tr></thead>
+        <thead><tr><th scope="col"><span className="visually-hidden">Select</span></th><th scope="col">Product</th><th scope="col" className="num">Sold</th><th scope="col" className="num">Revenue</th><th scope="col" className="num">Reviews</th><th scope="col" className="num">Score</th><th scope="col" className="num">Details filled</th><th scope="col">Gaps</th><th scope="col">Next action</th></tr></thead>
         <tbody>
           {rows.map((r) => <ProductLine key={r.product} row={r} selected={picked.has(r.product)} onToggle={() => onToggle(r.product)} />)}
-          {rows.length === 0 && <tr><td colSpan={8} className="table-empty">No product matches.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={9} className="table-empty">No product matches.</td></tr>}
         </tbody>
       </table>
     </div>
@@ -93,18 +95,24 @@ function Pager({ data, query, onChange }: { data: DatasetProducts; query: Produc
   );
 }
 
+function useBlockedCampaign(id: string, chosen: ProductRow[]): string | undefined {
+  const campaign = useActions(id).data?.actions.find((a) => a.id === pickCampaign(chosen));
+  return campaign?.state === 'blocked' ? campaign.blocked : undefined;
+}
+
 function BulkBar({ id, rows, picked, onDone }: { id: string; rows: ProductRow[]; picked: Set<string>; onDone: () => void }) {
   const start = useStartAction(id);
   const notify = useSnackbar();
-  const chosen = rows.filter((r) => picked.has(r.product));
+  const blocked = useBlockedCampaign(id, rows.filter((r) => picked.has(r.product)));
   const run = () => start.mutate(
-    { actionId: pickCampaign(chosen), body: { cadence: 'daily', products: [...picked] } },
+    { actionId: pickCampaign(rows.filter((r) => picked.has(r.product))), body: { cadence: 'daily', products: [...picked] } },
     { onSuccess: (a) => { notify(`${a.title}: running for ${count(picked.size)} products`); onDone(); }, onError: (e) => notify(`Could not start: ${describeProblem(e)}`) },
   );
   return (
     <div className={picked.size > 0 ? 'bulk-bar active' : 'bulk-bar'} aria-live="polite">
       <span>{picked.size === 0 ? 'Select products to ask their buyers.' : `${count(picked.size)} selected`}</span>
-      <Button icon="play" disabled={picked.size === 0 || start.isPending} onClick={run}>Start campaign for selected</Button>
+      <Button icon="play" variant={blocked ? 'outlined' : 'filled'} disabled={picked.size === 0 || start.isPending || blocked !== undefined} onClick={run}>Start campaign for selected</Button>
+      {blocked && <span className="action-blocked">Can't start yet: {blocked}</span>}
     </div>
   );
 }

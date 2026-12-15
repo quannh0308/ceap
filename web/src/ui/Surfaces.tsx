@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 
@@ -36,10 +36,23 @@ export function Banner({ tone, icon, children, action }: { tone: 'success' | 'wa
   );
 }
 
+export const SLOW_MS = 5000;
+
+function useSlow(): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return slow;
+}
+
 export function Skeleton({ lines = 3, label = 'Loading' }: { lines?: number; label?: string }) {
+  const slow = useSlow();
   return (
     <div className="skeleton" role="status" aria-label={label}>
       {Array.from({ length: lines }, (_, i) => <span key={i} className="skeleton-line" />)}
+      {slow && <span className="skeleton-slow">Still loading... CEAP may be counting a large table.</span>}
     </div>
   );
 }
@@ -82,5 +95,14 @@ export function PageHeader({ title, subtitle, actions, children }: { title: Reac
       </div>
       {actions && <div className="page-actions">{actions}</div>}
     </header>
+  );
+}
+
+export function Fold({ title, open = false, children }: { title: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="fold" open={open}>
+      <summary className="fold-summary">{title}</summary>
+      <div className="fold-body">{children}</div>
+    </details>
   );
 }

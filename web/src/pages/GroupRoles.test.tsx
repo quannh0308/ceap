@@ -14,7 +14,7 @@ test('the columns tab shows tagged roles with confidence and who tagged them', a
   renderApp('/data/online_retail_full?tab=columns');
   const card = (await screen.findByRole('heading', { name: 'Roles CEAP tagged' })).closest('section') as HTMLElement;
   expect(within(card).getByText('71%')).toBeInTheDocument();
-  expect(within(card).getByText('Titan embedding')).toBeInTheDocument();
+  expect(within(card).getByText('Similar columns')).toBeInTheDocument();
 });
 
 test('a found link is joined with one click', async () => {

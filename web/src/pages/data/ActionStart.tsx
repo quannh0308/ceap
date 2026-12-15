@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { dateTime } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
@@ -18,10 +19,17 @@ export function StateChip({ action }: { action: SuggestedAction }) {
   return <Chip tone={state.tone}>{state.label}</Chip>;
 }
 
+export function describeSince(action: SuggestedAction): string | undefined {
+  if (!action.since || action.state !== 'running') return undefined;
+  const when = dateTime(action.since);
+  return action.kind === 'status_columns' ? `On, last written ${when}` : `Running since ${when}`;
+}
+
 function StartedState({ action }: { action: SuggestedAction }) {
+  const since = describeSince(action);
   return (
     <div className="action-start">
-      <StateChip action={action} />
+      {since ? <span className="action-since">{since}</span> : <StateChip action={action} />}
       {action.link && <Link to={action.link} className="action-open">Open</Link>}
     </div>
   );
@@ -42,17 +50,25 @@ export function buildStartBody(action: SuggestedAction, body?: StartAction): Sta
   return { ...body, cadence: body?.cadence ?? action.cadence ?? 'daily' };
 }
 
+function BlockedStart({ action, label }: { action: SuggestedAction; label: string }) {
+  return (
+    <div className="action-start">
+      <Button variant="outlined" icon="info" disabled aria-describedby={`blocked-${action.id}`}>{label}</Button>
+      <span id={`blocked-${action.id}`} className="action-blocked">Can't start yet: {action.blocked ?? 'not possible yet'}</span>
+    </div>
+  );
+}
+
 export function ActionStart({ datasetId, action, primary, body }: ActionStartProps) {
   const request = buildStartBody(action, body);
   const { run, pending } = useRunAction(datasetId, action, request);
   if (action.state === 'running' || action.state === 'done') return <StartedState action={action} />;
-  const blocked = action.state === 'blocked';
+  if (action.state === 'blocked') return <BlockedStart action={action} label={startLabel(action, request.cadence)} />;
   return (
     <div className="action-start">
-      <Button variant={primary ? 'filled' : 'tonal'} icon="play" disabled={blocked || pending} onClick={run}>
+      <Button variant={primary ? 'filled' : 'tonal'} icon="play" disabled={pending} onClick={run}>
         {startLabel(action, request.cadence)}
       </Button>
-      {blocked && <span className="action-blocked">Blocked: {action.blocked ?? 'not possible yet'}</span>}
     </div>
   );
 }

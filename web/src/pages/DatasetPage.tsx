@@ -1,23 +1,28 @@
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApi } from '../api/context';
-import { useDatasets } from '../api/queries';
+import { useDatasets, useProgramList } from '../api/queries';
 import { readData } from '../api/result';
 import { count } from '../lib/format';
 import { label, readableName } from '../lib/words';
 import { Chip, StatusChip } from '../ui/Chip';
-import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
+import { Banner, Card, ErrorState, Fold, PageHeader, Skeleton } from '../ui/Surfaces';
+import { findFamily, groupFamilies } from './data/families';
 import { UsedByPrograms } from './CombinedDatasets';
 import { RelativeTime, ShowMore } from '../ui/Text';
 import { DatasetChecks } from './DatasetChecks';
 import { DatasetColumns, exampleValue } from './DatasetColumns';
 import { DatasetNeeds } from './DatasetNeeds';
 import { DatasetStory } from './DatasetStory';
-import { DatasetQuestions } from './DatasetQuestions';
 import { GroupLinks, TaggedRoles } from './GroupRoles';
 import { DefaultAppNotes, useDisabledDefaults } from './DefaultAppNotes';
 import type { ColumnProfile, Dataset } from './schemaForm';
+
+export function describeDistinct(c: { distinctCount: number; rowCount: number; nullCount?: number }): string {
+  const exact = c.distinctCount <= 1000;
+  return `${exact ? '' : 'about '}${count(c.distinctCount)} different values`;
+}
 
 function Explanation({ dataset }: { dataset: Dataset }) {
   const text = dataset.schema.reasons.join(' ');
@@ -37,9 +42,9 @@ function WhatItIs({ dataset }: { dataset: Dataset }) {
     <Card title="What this data is">
       <p>{describeData(dataset)}</p>
       <div className="chip-row" aria-label="Column roles">
-        {entityKey.map((c) => <Chip key={`k-${c}`} tone="primary">Key: {c}</Chip>)}
-        {timeColumn && <Chip>Time: {timeColumn}</Chip>}
-        {piiColumns.map((c) => <Chip key={`p-${c}`} tone="warning">Personal data: {c}</Chip>)}
+        {entityKey.map((c) => <Chip key={`k-${c}`} tone="primary" title="Each record is about one value of this column">One per {readableName(c)}</Chip>)}
+        {timeColumn && <Chip title="The column that dates each record">Dated by {readableName(timeColumn)}</Chip>}
+        {piiColumns.map((c) => <Chip key={`p-${c}`} tone="warning" title="CEAP never shows these values">Hidden, personal: {readableName(c)}</Chip>)}
       </div>
     </Card>
   );
@@ -53,12 +58,12 @@ function ColumnCharts({ columns, hidden }: { columns: ColumnProfile[]; hidden: b
 }
 
 function ReadyCards({ dataset }: { dataset: Dataset }) {
+  const confirmed = dataset.schema.status === 'CONFIRMED';
   return (
     <>
-      <DatasetStory id={dataset.id} enabled />
-      {dataset.schema.status === 'CONFIRMED' && <DatasetQuestions id={dataset.id} />}
-      {dataset.schema.status === 'CONFIRMED' && <GroupLinks id={dataset.id} />}
-      {dataset.schema.status === 'CONFIRMED' && <DatasetNeeds id={dataset.id} />}
+      <Fold title="About this data" open><DatasetStory id={dataset.id} enabled /></Fold>
+      {confirmed && <Fold title="Links to other tables"><GroupLinks id={dataset.id} /></Fold>}
+      {confirmed && <Fold title="What the data is missing"><DatasetNeeds id={dataset.id} /></Fold>}
     </>
   );
 }
@@ -76,14 +81,16 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
         </Banner>
       ))}
       {dataset.status === 'READY' && <ReadyCards dataset={dataset} />}
-      <WhatItIs dataset={dataset} />
-      <ColumnCharts columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} />
-      <Card title="Sample values">
-        <ul className="plain-list" aria-label="Sample values">
-          {columns.map((c) => <li key={c.name}><strong>{c.name}</strong>: {exampleValue(c, dataset.schema.piiColumns.includes(c.name)) || 'empty'} <span className="muted">({count(c.distinctCount)} different values)</span></li>)}
-        </ul>
-      </Card>
-      <Explanation dataset={dataset} />
+      <Fold title="Columns at a glance" open={dataset.status !== 'READY'}>
+        <WhatItIs dataset={dataset} />
+        <ColumnCharts columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} />
+        <Card title="Sample values">
+          <ul className="plain-list" aria-label="Sample values">
+            {columns.map((c) => <li key={c.name}><strong>{readableName(c.name)}</strong> <code className="column-code">{c.name}</code>: {exampleValue(c, dataset.schema.piiColumns.includes(c.name)) || 'empty'} <span className="muted">({describeDistinct(c)})</span></li>)}
+          </ul>
+        </Card>
+      </Fold>
+      {dataset.schema.reasons.length > 0 && <Fold title="Why CEAP read it this way"><Explanation dataset={dataset} /></Fold>}
     </>
   );
 }
@@ -129,7 +136,7 @@ type DetailSection = 'tables' | 'columns';
 
 function SectionContent({ section, dataset, columns }: { section: DetailSection; dataset: Dataset; columns: ColumnProfile[] }) {
   if (section === 'columns') return <><ColumnsTab dataset={dataset} columns={columns} /><DatasetChecks id={dataset.id} /></>;
-  return <><Overview dataset={dataset} columns={columns} /><UsedByPrograms datasetId={dataset.id} /></>;
+  return <><Overview dataset={dataset} columns={columns} /><Fold title="Programs that use it"><UsedByPrograms datasetId={dataset.id} /></Fold></>;
 }
 
 function DatasetView({ dataset, section }: { dataset: Dataset; section: DetailSection }) {
@@ -139,16 +146,33 @@ function DatasetView({ dataset, section }: { dataset: Dataset; section: DetailSe
   return (
     <div className="data-page">
       <PageHeader title={readableName(dataset.id)} subtitle={<Subtitle dataset={dataset} updatedAt={summary?.updatedAt} />}>
-        <div className="chip-row"><StatusChip status={dataset.status} /><StatusChip status={dataset.schema.status} /></div>
+        <div className="chip-row"><StatusChip status={dataset.status} />{dataset.schema.status === 'CONFIRMED' ? <Chip tone="success" title="A person checked how CEAP reads the columns">Columns checked</Chip> : <StatusChip status={dataset.schema.status} />}</div>
       </PageHeader>
+      <TablePicker current={dataset.id} section={section} />
       {profile.isFetching && <Skeleton />}
       <SectionContent section={section} dataset={dataset} columns={columns} />
     </div>
   );
 }
 
-export function DatasetPage({ section = 'tables' }: { section?: DetailSection }) {
+function TablePicker({ current, section }: { current: string; section: DetailSection }) {
   const { id = '' } = useParams();
+  const programs = useProgramList().data?.items ?? [];
+  const family = findFamily(groupFamilies(useDatasets().data?.items ?? [], programs), id);
+  if (!family || family.members.length < 2) return null;
+  return (
+    <nav className="chip-row table-picker" aria-label="Tables in this family">
+      {family.members.map((m) => (
+        <Link key={m.id} to={`/data/${id}/details/${section}?table=${encodeURIComponent(m.id)}`} className={m.id === current ? 'chip chip-primary' : 'chip chip-neutral'} aria-current={m.id === current ? 'page' : undefined}>{readableName(m.id)}</Link>
+      ))}
+    </nav>
+  );
+}
+
+export function DatasetPage({ section = 'tables' }: { section?: DetailSection }) {
+  const params = useParams();
+  const [search] = useSearchParams();
+  const id = search.get('table') ?? params.id ?? '';
   const api = useApi();
   const dataset = useQuery({
     queryKey: ['dataset', id],

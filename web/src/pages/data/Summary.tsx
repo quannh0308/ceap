@@ -5,7 +5,7 @@ import { Chip } from '../../ui/Chip';
 import { Card, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { ActionStart } from './ActionStart';
 import { useDataHome, type DataHome } from './homeQueries';
-import { FIX_BY, WHO } from './homeWords';
+import { describeFix, lacksContact, SEVERITY, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 
 type Headline = DataHome['headline'][number];
@@ -33,14 +33,20 @@ function Contents({ home }: { home: DataHome }) {
       <ul className="value-list">
         {home.contains.map((c) => <li key={c.dataset}><span>{c.label}</span><span className="muted">{count(c.rows)}</span></li>)}
       </ul>
-      {(home.notes ?? []).length > 0 && <p className="muted">{(home.notes ?? []).slice(0, 2).join(' ')}</p>}
+      {(home.notes ?? []).length > 0 && <ul className="plain-list notes">{(home.notes ?? []).slice(0, 2).map((n) => <li key={n}>{n}</li>)}</ul>}
       <LinkButton to={`/data/${home.id}/products`} variant="outlined">See products</LinkButton>
     </Card>
   );
 }
 
+export function SeverityChip({ severity }: { severity?: string }) {
+  const s = severity ? SEVERITY[severity] : undefined;
+  return s ? <Chip tone={s.tone} title={s.hint}>{s.label}</Chip> : null;
+}
+
 function Quality({ home }: { home: DataHome }) {
   const issues = home.quality.issues.slice(0, 5);
+  const noContact = lacksContact(home.actions);
   const title = <>Data quality {issues.length > 0 && <Chip tone="warning">{issues.length} {issues.length === 1 ? 'issue' : 'issues'}</Chip>}</>;
   return (
     <Card title={title} label="Data quality">
@@ -48,7 +54,7 @@ function Quality({ home }: { home: DataHome }) {
       <ul className="issue-list">
         {issues.map((i) => (
           <li key={i.id}>
-            <div className="issue-row"><span>{i.label}</span><span className="issue-fix">Fix: {FIX_BY[i.fixBy] ?? i.fixBy}</span></div>
+            <div className="issue-row"><span>{i.label}{i.severity && <>{' '}<SeverityChip severity={i.severity} /></>}</span><span className="issue-fix">Fix: {describeFix(i.fixBy, noContact)}</span></div>
             <div className="meter" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.round(i.share * 100))}%` }} /></div>
             <span className="muted issue-count">{count(i.count)} {i.unit}</span>
           </li>

@@ -17,9 +17,14 @@ export function groupUsers(programs: { id: string; dataset: string }[]): Map<str
   return users;
 }
 
+export function linkTable(d: DatasetSummary): string {
+  const main = d.family?.id;
+  return main && main !== d.id ? `/data/${main}/details/tables?table=${encodeURIComponent(d.id)}` : `/data/${d.id}`;
+}
+
 function buildColumns(users: Map<string, string[]>): Column<DatasetSummary>[] {
   return [
-    { key: 'name', header: 'Name', render: (d) => <Link to={`/data/${d.id}`}>{readableName(d.id)}</Link> },
+    { key: 'name', header: 'Name', render: (d) => <Link to={linkTable(d)}>{readableName(d.id)}</Link> },
     { key: 'rows', header: 'Rows', numeric: true, render: (d) => count(d.rowCount) },
     { key: 'status', header: 'Status', render: (d) => <StatusChip status={d.status} /> },
     { key: 'updated', header: 'Updated', render: (d) => <RelativeTime iso={d.updatedAt} /> },
@@ -36,7 +41,7 @@ function DataBody({ items, loaded }: { items: DatasetSummary[]; loaded: boolean 
   return (
     <>
       {groupFamilies(items, list).map((g) => {
-        const title = g.main ? `${readableName(g.main)} (${g.members.length} ${g.members.length === 1 ? 'table' : 'tables'})` : 'Other data';
+        const title = g.main ? `${g.name ?? readableName(g.main)} (${g.members.length} ${g.members.length === 1 ? 'table' : 'tables'})` : 'Other data';
         return (
           <section key={g.main ?? 'other'} className="data-family" aria-label={title}>
             <h2 className="data-family-title">{title}</h2>

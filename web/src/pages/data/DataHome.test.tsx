@@ -5,11 +5,15 @@ import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
 import { rankActions } from './Actions';
-import { groupFamilies } from './families';
+import { findFamily, groupFamilies } from './families';
+import { labelCategory } from './categories';
+import { findMove } from './DataHomeLayout';
+import { describeWritten } from './StatusColumns';
+import { describeFix, lacksContact } from './homeWords';
 import { describeState } from './NotReady';
 import { pickCampaign, shortProduct } from './Products';
 import { formatHeadline } from './Summary';
-import { buildStartBody } from './ActionStart';
+import { buildStartBody, describeSince } from './ActionStart';
 import { listCustomerNumbers } from './Customers';
 
 useMockServer();
@@ -148,7 +152,7 @@ test('actions are ranked, explain why and start with the chosen cadence', async 
   await userEvent.click(within(cards[3]).getByRole('button', { name: 'Why' }));
   const why = screen.getByRole('region', { name: 'Why this action' });
   expect(why).toHaveTextContent('Why: Ask buyers for photos');
-  expect(why).toHaveTextContent('Held out to prove it works1,649');
+  expect(why).toHaveTextContent('Kept as a comparison group1,649');
   await userEvent.click(within(why).getByText('Evidence'));
   expect(within(why).getByText(/photos <= 1/)).toBeInTheDocument();
   await userEvent.click(within(why).getByRole('radio', { name: 'Daily' }));
@@ -164,17 +168,17 @@ test('a blocked action says why and cannot start', async () => {
   const cards = within(await screen.findByRole('list', { name: 'Suggested actions' })).getAllByRole('listitem');
   const blocked = cards.find((c) => c.textContent?.includes('Daily review campaign')) as HTMLElement;
   expect(within(blocked).getByRole('button', { name: 'Start daily campaign' })).toBeDisabled();
-  expect(blocked).toHaveTextContent('Blocked: no contact column');
+  expect(blocked).toHaveTextContent("Can't start yet: no contact column");
 });
 
 test('status columns turn on and show counts and a sample', async () => {
   const { container } = renderApp('/data/olist_orders/details/adds');
-  const toggle = await screen.findByRole('switch', { name: 'Write status columns' });
+  const toggle = await screen.findByRole('switch', { name: 'Rewrite them after each data change' });
   expect(toggle).toHaveAttribute('aria-checked', 'false');
   expect(screen.getByText('next_action').closest('li')).toHaveTextContent('What CEAP would do next for this order.');
   await userEvent.click(toggle);
   expect(await screen.findByText('Status columns turned on')).toBeInTheDocument();
-  expect(await screen.findByText(/CEAP writes them to ceap.status_olist_orders/)).toBeInTheDocument();
+  expect(await screen.findByText(/^On, last written/)).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Records per next action' })).toHaveTextContent('Ask review141');
   expect(within(screen.getByRole('table', { name: 'Sample rows' })).getAllByRole('row')).toHaveLength(21);
   await expectNoSeriousIssues(container);
@@ -197,7 +201,7 @@ test('pages say not ready yet when the server cannot answer', async () => {
 
 test('the data list groups datasets by family', async () => {
   renderApp('/data');
-  expect(await screen.findByRole('heading', { name: 'Olist orders (1 table)' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Olist store (1 table)' })).toBeInTheDocument();
   const other = screen.getByRole('region', { name: 'Other data' });
   expect(within(other).getByRole('link', { name: 'Online retail full' })).toBeInTheDocument();
 });
@@ -205,6 +209,23 @@ test('the data list groups datasets by family', async () => {
 test('helpers group families, pick a campaign and format numbers', () => {
   const groups = groupFamilies([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], [{ dataset: 'a', joins: { x: 'b' } }, { dataset: 'b' }, { dataset: 'z' }]);
   expect(groups).toEqual([{ main: 'a', members: [{ id: 'a' }, { id: 'b' }] }, { main: null, members: [{ id: 'c' }, { id: 'd' }] }]);
+  const placed = groupFamilies([{ id: 'o' }, { id: 'p', family: { id: 'o', name: 'Shop' } }, { id: 'o2', family: { id: 'o', name: 'Shop' } }, { id: 'q' }], [{ dataset: 'q', joins: { x: 'p' } }]);
+  expect(placed[0]).toEqual({ main: 'o', name: 'Shop', members: [{ id: 'o' }, { id: 'p', family: { id: 'o', name: 'Shop' } }, { id: 'o2', family: { id: 'o', name: 'Shop' } }] });
+  expect(findFamily(placed, 'o2')?.main).toBe('o');
+  expect(labelCategory('moveis_decoracao')).toBe('Furniture and decor');
+  expect(labelCategory('some_new_thing')).toBe('Some new thing');
+  expect(labelCategory()).toBe('');
+  const base = { id: 's', kind: 'status_columns', by: 'ceap', title: 't', why: 'w', count: 1, unit: 'u', rank: 1, state: 'running', since: '2026-12-14T23:11:04Z' };
+  expect(describeSince(base)).toMatch(/^On, last written Dec 1[45], 2026/);
+  expect(describeSince({ ...base, kind: 'campaign' })).toMatch(/^Running since/);
+  expect(describeSince({ ...base, since: undefined })).toBeUndefined();
+  expect(describeFix('customers', true)).toBe('Customers, once a contact column exists');
+  expect(describeFix('source', true)).toBe('Data owner');
+  expect(findMove('olist_products', '', 'olist_orders')).toBe('/data/olist_orders/details/tables?table=olist_products');
+  expect(findMove('olist_orders', '', 'olist_orders')).toBeUndefined();
+  expect(findMove('x', '?tab=checks')).toBe('/data/x/quality');
+  expect(describeWritten({ id: 'x', enabled: false, entity: 'e', columns: [], counts: [], sample: [], rows: 0 })).toMatch(/^Turn them on/);
+  expect(lacksContact([{ ...base, id: 'request-contact', state: 'suggested' }])).toBe(true);
   expect(pickCampaign([{ next: { label: 'x', actionId: 'campaign-photos' } }, { next: { label: 'y', actionId: 'request-x' } }] as never)).toBe('campaign-photos');
   expect(pickCampaign([])).toBe('campaign-reviews');
   expect(shortProduct('abc')).toBe('abc');
