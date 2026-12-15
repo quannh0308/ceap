@@ -43,8 +43,8 @@
   - _Requirements: 1.1-1.4, 2.1-2.5, 3.2-3.4, 4.1-4.3, 5.5, 6.3_
 
 - [ ] 7. Proof
-  - [ ] 7.1 Deploy to both dev accounts; Olist numbers match Athena
-  - [ ] 7.2 Online retail and PaySim pages
-  - [ ] 7.3 No-context usability review on the Summary
+  - [x] 7.1 Deploy to dev (945304529654; the other dev account is closed); Olist numbers match Athena (430 people for the top product: 431 customer ids, 430 people)
+  - [x] 7.2 Online retail and PaySim pages (both say why there is no product summary; online retail lists items on order lines in one table, so a single-table rollup is a follow-up)
+  - [x] 7.3 No-context usability review on the Summary (top 10 problems fixed at 21e896f)
   - [x] 7.4 Docs 02, 04, 06, 12, README; `make check` green
   - _Requirements: 7.1-7.3_
