@@ -9,7 +9,7 @@ const dataset = process.env.CEAP_E2E_DATASET ?? 'online_retail_full';
 const program = process.env.CEAP_E2E_PROGRAM ?? 'catalog-fill';
 const PAGES = ['/', '/data', `/data/${dataset}`, `/data/${dataset}?tab=columns`, `/data/${dataset}?tab=checks`, '/data/new',
   '/programs', `/programs/${program}`, `/programs/${program}?tab=runs`, `/programs/${program}?tab=setup`, '/programs/new',
-  '/apps', '/apps/slack-ask', '/settings/models', '/settings/agents', '/settings/about'];
+  '/apps', '/apps/slack-ask', '/models', '/reports', '/settings/agents', '/settings/about'];
 
 async function signIn(page: Page) {
   await page.goto('/');
