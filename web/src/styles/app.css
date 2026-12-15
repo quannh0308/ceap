@@ -2501,3 +2501,16 @@ details > summary {
   flex-direction: column;
   gap: var(--space-1);
 }
+
+@media (min-width: 900px) {
+  .top-proposal {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  .top-proposal-does {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+}
