@@ -168,19 +168,19 @@ func flagGoals(f home.Family, facts []business.Fact) []Goal {
 	return out
 }
 
-var averageFinding = regexp.MustCompile(`^Average .+ is ([0-9.]+) for (.+) "(.+)" \(([0-9,]+) rows\) against ([0-9.]+) over all (.+) rows\.$`)
+var flagFinding = regexp.MustCompile(`^([0-9.]+)% of the ([0-9,]+) (.+) are .+, against ([0-9.]+)% over all (.+)\.$`)
 
 func flagFact(x *business.Fact, col string) string {
-	m := averageFinding.FindStringSubmatch(x.Finding)
+	m := flagFinding.FindStringSubmatch(x.Finding)
 	if m == nil {
 		return factText(x)
 	}
-	in, all := parseRate(m[1]), parseRate(m[5])
+	in, all := parseRate(m[1]), parseRate(m[4])
 	if all <= 0 {
 		return factText(x)
 	}
-	return fmt.Sprintf("%s is %.1f times as common for %s %q: %.1f%% of %s rows, against %.1f%% over all %s rows.",
-		sentenceCase(readable(col)), in/all, m[2], m[3], in*100, m[4], all*100, m[6])
+	return fmt.Sprintf("%s is %.1f times as common in %s: %s%% of %s, against %s%% over all %s.",
+		sentenceCase(readable(col)), cmp.Or(x.Score, in/all), m[3], m[1], m[2], m[4], m[5])
 }
 
 func parseRate(v string) float64 {

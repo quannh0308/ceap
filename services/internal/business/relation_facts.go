@@ -252,7 +252,32 @@ func rateFacts(t Table, score, cat, sql string, rows [][]string) []Fact {
 	return []Fact{{
 		Kind: "relation", Dataset: t.Dataset, Columns: []string{score, cat},
 		Question: fmt.Sprintf("Why is %s %.1fx higher when %s is %q?", words(score), top/all, words(cat), rows[0][0]),
-		Finding:  fmt.Sprintf("Average %s is %.4f for %s %q (%s rows) against %.4f over all %s rows.", words(score), top, words(cat), rows[0][0], count(int64(n)), all, t.Dataset),
+		Finding:  rateFinding(t, score, cat, rows[0][0], int64(n), top, all),
 		Score:    top / all, Support: hits, SQL: sql, Chart: bars, Action: "program",
 	}}
+}
+
+func rateFinding(t Table, score, cat, value string, n int64, top, all float64) string {
+	if !isFlagColumn(t, score) {
+		return fmt.Sprintf("Average %s is %.4f for %s %q (%s rows) against %.4f over all %s rows.", words(score), top, words(cat), value, count(n), all, t.Dataset)
+	}
+	return fmt.Sprintf("%s of the %s rows with %s %q are %s, against %s over all %s rows.",
+		percent(top), count(n), words(cat), value, flagWord(score), percent(all), t.Dataset)
+}
+
+func isFlagColumn(t Table, name string) bool {
+	for i := range t.Columns {
+		if c := &t.Columns[i]; c.Name == name {
+			return c.DistinctCount == 2 && c.Min != nil && c.Max != nil && *c.Min == "0" && *c.Max == "1"
+		}
+	}
+	return false
+}
+
+func flagWord(col string) string {
+	w := words(col)
+	if rest, ok := strings.CutPrefix(w, "is "); ok {
+		return rest
+	}
+	return "flagged " + w
 }

@@ -63,6 +63,7 @@ type Pack struct {
 	Roles        []Role                       `yaml:"roles"`
 	Tables       []TableRole                  `yaml:"tables"`
 	Words        map[string]map[string]string `yaml:"words"`
+	Nouns        map[string]string            `yaml:"nouns"`
 	Signals      []string                     `yaml:"signals"`
 	OutcomeFiles []string                     `yaml:"outcomes"`
 	Outcomes     []Outcome                    `yaml:"-"`
@@ -192,4 +193,19 @@ func Resolve(all map[string]Pack, ids []string) ([]Pack, error) {
 		out = append(out, p)
 	}
 	return out, nil
+}
+
+// Noun names one row of a table with these columns, from the first table role whose needed roles all match.
+func (p *Pack) Noun(columns []string) string {
+	for _, t := range p.Tables {
+		if len(t.Needs) > 0 && !slices.ContainsFunc(t.Needs, func(need string) bool { return !p.matchesAny(need, columns) }) {
+			return t.Noun
+		}
+	}
+	return ""
+}
+
+func (p *Pack) matchesAny(role string, columns []string) bool {
+	r, ok := p.Role(role)
+	return ok && slices.ContainsFunc(columns, func(c string) bool { return r.Matches(Plain(c)) })
 }

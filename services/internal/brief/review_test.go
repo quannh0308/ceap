@@ -172,15 +172,15 @@ func TestAcceptOnARunningCampaignStartsNothingNew(t *testing.T) {
 }
 
 func TestFlagFactsSayHowManyTimesAsCommon(t *testing.T) {
-	x := business.Fact{Finding: `Average is fraud is 0.0283 for type "CASH_OUT" (1,060 rows) against 0.0114 over all paysim rows.`}
-	if got := flagFact(&x, "is_fraud"); got != `Fraud is 2.5 times as common for type "CASH_OUT": 2.8% of 1,060 rows, against 1.1% over all paysim rows.` {
+	x := business.Fact{Score: 2.48, Finding: "2.8% of the 1,060 cash withdrawals are fraud, against 1.1% over all transactions."}
+	if got := flagFact(&x, "is_fraud"); got != "Fraud is 2.5 times as common in cash withdrawals: 2.8% of 1,060, against 1.1% over all transactions." {
 		t.Fatal(got)
 	}
 	y := business.Fact{Question: "Why?"}
 	if got := flagFact(&y, "is_fraud"); got != "Why?" {
 		t.Fatal(got)
 	}
-	z := business.Fact{Finding: `Average is fraud is 0.5 for type "A" (3 rows) against 0 over all t rows.`}
+	z := business.Fact{Finding: `50.0% of the 3 rows with type "A" are fraud, against 0.0% over all t rows.`}
 	if got := flagFact(&z, "is_fraud"); got != z.Finding {
 		t.Fatal(got)
 	}

@@ -54,7 +54,7 @@ func Mine(ctx context.Context, q readout.QueryRunner, g Group) (Result, error) {
 	if len(facts) < MinFacts {
 		facts = append(facts, PatternFacts(g)...)
 	}
-	ApplyWords(facts, g.Packs)
+	ApplyWords(g, facts)
 	return Result{Questions: PickQuestions(facts, FlagColumns(g)...), Reads: g.reads(), Probes: len(probes), Packs: packIDs(g.Packs)}, nil
 }
 

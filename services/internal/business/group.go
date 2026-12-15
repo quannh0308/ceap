@@ -182,3 +182,11 @@ func (g Group) Table(id string) Table {
 	}
 	return Table{}
 }
+
+func (t Table) names() []string {
+	out := make([]string, 0, len(t.Columns))
+	for i := range t.Columns {
+		out = append(out, t.Columns[i].Name)
+	}
+	return out
+}

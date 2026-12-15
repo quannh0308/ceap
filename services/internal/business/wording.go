@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -235,11 +236,12 @@ func (w Worder) WordQuestions(ctx context.Context, g Group, facts []Fact) error 
 	return nil
 }
 
-func ApplyWords(facts []Fact, active []packs.Pack) {
-	for ip := range active {
-		for column, codes := range active[ip].Words {
+func ApplyWords(g Group, facts []Fact) {
+	for ip := range g.Packs {
+		for column, codes := range g.Packs[ip].Words {
 			for i := range facts {
 				if slices.ContainsFunc(facts[i].Columns, func(c string) bool { return packs.Plain(c) == column }) {
+					nameRows(&facts[i], codes, g.Packs[ip].Noun(g.Table(facts[i].Dataset).names()))
 					replaceCodes(&facts[i], codes)
 				}
 			}
@@ -255,4 +257,18 @@ func replaceCodes(f *Fact, codes map[string]string) {
 			f.Chart[i].Label = strings.ReplaceAll(f.Chart[i].Label, code, codes[code])
 		}
 	}
+}
+
+var (
+	flagGroup = regexp.MustCompile(`of the ([0-9,]+) rows with [^"]+ "([^"]+)" are `)
+	allRows   = regexp.MustCompile(`over all \S+ rows\.$`)
+)
+
+func nameRows(f *Fact, codes map[string]string, noun string) {
+	m := flagGroup.FindStringSubmatch(f.Finding)
+	if m == nil || noun == "" || codes[m[2]] == "" {
+		return
+	}
+	f.Finding = strings.Replace(f.Finding, m[0], "of the "+m[1]+" "+codes[m[2]]+"s are ", 1)
+	f.Finding = allRows.ReplaceAllString(f.Finding, "over all "+noun+"s.")
 }

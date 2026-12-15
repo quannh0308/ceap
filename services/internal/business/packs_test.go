@@ -85,7 +85,7 @@ func TestApplyWordsUsesPackValueWords(t *testing.T) {
 		{Question: "Why is fraud higher for CASH_OUT?", Finding: "CASH_OUT 2.5x", Columns: []string{"type"}, Chart: []Bar{{Label: "TRANSFER"}}},
 		{Finding: "CASH_OUT elsewhere", Columns: []string{"amount"}},
 	}
-	ApplyWords(facts, bankPacks(t))
+	ApplyWords(Group{Packs: bankPacks(t)}, facts)
 	if facts[0].Question != "Why is fraud higher for cash withdrawal?" || facts[0].Chart[0].Label != "transfer" || facts[1].Finding != "CASH_OUT elsewhere" {
 		t.Fatalf("facts = %+v", facts)
 	}
@@ -114,5 +114,22 @@ func TestTheModelMayGiveTheEntityKindOnlyWithADomainPack(t *testing.T) {
 	shop, _ := tagger.TagRoles(t.Context(), Group{Main: "n", Tables: []Table{tb}})
 	if shop[0].Role == "entity" || strings.Contains(conv.prompts[1], "entity") {
 		t.Fatalf("shop tags = %+v prompt = %s", shop, conv.prompts[1])
+	}
+}
+
+func TestFlagRateFactsReadAsPlainSharesWithPackNouns(t *testing.T) {
+	zero, one := "0", "1"
+	tb := Table{Dataset: "paysim", Columns: []dataset.ColumnProfile{
+		{Name: "is_fraud", Type: "bigint", DistinctCount: 2, Min: &zero, Max: &one},
+		{Name: "type", Type: "string", DistinctCount: 5}, {Name: "step", Type: "bigint"}, {Name: "amount", Type: "double"},
+	}}
+	rows := [][]string{{"CASH_OUT", "1060", "0.0283", "0.0114"}, {"PAYMENT", "900", "0.001", "0.0114"}}
+	facts := rateFacts(tb, "is_fraud", "type", "SQL", rows)
+	if len(facts) != 1 || facts[0].Finding != `2.8% of the 1,060 rows with type "CASH_OUT" are fraud, against 1.1% over all paysim rows.` {
+		t.Fatalf("facts = %+v", facts)
+	}
+	ApplyWords(Group{Tables: []Table{tb}, Packs: bankPacks(t)}, facts)
+	if facts[0].Finding != "2.8% of the 1,060 cash withdrawals are fraud, against 1.1% over all transactions." {
+		t.Fatal(facts[0].Finding)
 	}
 }
