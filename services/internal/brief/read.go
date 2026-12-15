@@ -90,6 +90,8 @@ func BuildPrompt(text string, f home.Family) string {
 		"- goal: what the person wants more or less of; text, outcome = one of " + strings.Join(builtInOutcomes(), ", ") +
 		" when it fits, else table and condition (SQL condition on columns of that one table that marks a success row; put any time window in horizon_days, not in the condition); act = one of " + strings.Join(Acts, ", ") + ".\n" +
 		"- limit: setting = one of " + strings.Join(SettingNames, ", ") + ", value (for cadence: daily or weekly).\n" +
+		"A goal without a fitting outcome must have table and condition, for example " +
+		`{"kind": "goal", "text": "more large orders", "table": "orders", "condition": "\"total\" > 100", "horizon_days": 30}` + ".\n" +
 		"SQL conditions use double-quoted column names, comparisons, and, or, not, in, like, is null, coalesce, length, lower, trim.\n" +
 		`Answer with JSON only: {"claims": [{"kind": "...", "text": "...", "sentence": "...", "template": "...", "table": "...", "column": "...", "against": "...", ` +
 		`"scope": "...", "condition": "...", "outcome": "...", "horizon_days": 0, "act": "...", "setting": "...", "value": "..."}]}` +
