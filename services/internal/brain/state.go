@@ -213,7 +213,7 @@ func Predictions(s State) map[string]home.Prediction {
 		}
 		name := fmt.Sprintf("%s@%d", m.Name, m.Version)
 		if decider == DeciderRule {
-			name = "rule: " + outcomeLabels[m.Name].Rule
+			name = "rule: " + RuleOf(m.Name)
 		}
 		drivers := make([]home.PredictionDriver, 0, len(m.Drivers))
 		for _, d := range m.Drivers {
@@ -229,4 +229,12 @@ func Predictions(s State) map[string]home.Prediction {
 			ScoreTable: sc.Table, ProductTable: sc.ProductTable}
 	}
 	return out
+}
+
+// RuleOf names the rule baseline of an outcome; a goal's own outcome uses the buyer's earlier orders.
+func RuleOf(name string) string {
+	if o, ok := outcomeLabels[name]; ok {
+		return o.Rule
+	}
+	return GoalRule
 }

@@ -790,6 +790,122 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /datasets/{id}/brief:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getDataBrief
+      x-mcp-tool: read_brief
+      x-mcp-access: read
+      summary: Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
+      responses:
+        "200":
+          description: The brief, or data-only mode when there is none
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataBrief"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: putDataBrief
+      summary: Save a new version of the brief; CEAP reads it into claims, checks each against the data and proposes goals again
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BriefInput"
+      responses:
+        "200":
+          description: The new brief version, being read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataBrief"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /datasets/{id}/claims:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: listDataClaims
+      x-mcp-tool: list_claims
+      x-mcp-access: read
+      summary: List the claims CEAP took from the brief, each with the pinned check that confirmed or contradicted it and the numbers
+      responses:
+        "200":
+          description: The claims of the latest brief
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataClaims"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /datasets/{id}/proposals:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: listDataProposals
+      x-mcp-tool: list_proposals
+      x-mcp-access: read
+      summary: List one proposal per goal - what CEAP saw, what it would do, the expected result and who decides it, risks and open questions
+      responses:
+        "200":
+          description: The proposals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataProposals"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /datasets/{id}/proposals/{goal}/decision:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - name: goal
+        in: path
+        required: true
+        schema: { type: string, maxLength: 80, pattern: "^[a-z0-9-]{1,80}$" }
+    post:
+      operationId: decideDataProposal
+      summary: Accept, edit or reject a proposal; accept starts its actions with the brief's limits applied
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoalDecisionInput"
+      responses:
+        "200":
+          description: The proposal with its new state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoalProposal"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /datasets/{id}/insights/run:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -4562,6 +4678,198 @@ components:
               state: { type: string, pattern: "^(done|running|waiting|blocked)$" }
               at: { type: string, format: date-time }
               note: { type: string }
+    BriefInput:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 4000 }
+    BriefVersion:
+      type: object
+      required: [version, savedAt, chars]
+      properties:
+        version: { type: integer }
+        author: { type: string }
+        savedAt: { type: string, format: date-time }
+        chars: { type: integer }
+    DataBrief:
+      type: object
+      description: The brief a person wrote about a dataset family; without one CEAP runs in data-only mode
+      required: [id, mode, state, versions, claims]
+      properties:
+        id: { type: string }
+        mode: { type: string, pattern: "^(data_only|brief)$" }
+        state: { type: string, pattern: "^(none|reading|ready|failed)$" }
+        reason: { type: string }
+        text: { type: string }
+        version: { type: integer }
+        author: { type: string }
+        savedAt: { type: string, format: date-time }
+        versions:
+          type: array
+          items: { $ref: "#/components/schemas/BriefVersion" }
+        claims:
+          type: array
+          items: { $ref: "#/components/schemas/Claim" }
+    Measured:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string }
+        value: { type: number }
+    ClaimCheck:
+      type: object
+      description: The pinned check of one claim; every number comes from its query
+      required: [result, template, detail, numbers]
+      properties:
+        result: { type: string, pattern: "^(confirmed|contradicted|cannot_test)$" }
+        template: { type: string, pattern: "^(identity|rule|outcome|setting|none)$" }
+        detail: { type: string }
+        numbers:
+          type: array
+          items: { $ref: "#/components/schemas/Measured" }
+        sql: { type: string }
+    Claim:
+      type: object
+      description: One statement taken from a brief, with the sentence it came from
+      required: [id, kind, text, sentence, columns, check]
+      properties:
+        id: { type: string }
+        kind: { type: string, pattern: "^(definition|goal|limit)$" }
+        text: { type: string }
+        sentence: { type: string }
+        table: { type: string }
+        columns:
+          type: array
+          items: { type: string }
+        check: { $ref: "#/components/schemas/ClaimCheck" }
+    DataClaims:
+      type: object
+      required: [id, mode, state, claims]
+      properties:
+        id: { type: string }
+        mode: { type: string, pattern: "^(data_only|brief)$" }
+        state: { type: string, pattern: "^(none|reading|ready|failed)$" }
+        claims:
+          type: array
+          items: { $ref: "#/components/schemas/Claim" }
+    GoalOutcome:
+      type: object
+      description: The outcome a goal is measured by, and whether the brain can learn it
+      required: [name, label, state]
+      properties:
+        name: { type: string }
+        label: { type: string }
+        state: { type: string, pattern: "^(built_in|learnable|learned|cannot_learn|failed)$" }
+        reason: { type: string }
+        sql: { type: string }
+        examples: { type: integer, format: int64 }
+        positives: { type: integer, format: int64 }
+    ProposalFact:
+      type: object
+      required: [text, source]
+      properties:
+        text: { type: string }
+        source: { type: string, pattern: "^(data|brief|both)$" }
+    ProposalAction:
+      type: object
+      required: [id, title, kind, count, unit, state]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        kind: { type: string }
+        count: { type: integer, format: int64 }
+        unit: { type: string }
+        cadence: { type: string }
+        state: { type: string }
+    ProposalExpected:
+      type: object
+      required: [decider, text]
+      properties:
+        decider: { type: string, pattern: "^(model|rule|none)$" }
+        value: { type: number }
+        noun: { type: string }
+        text: { type: string }
+    ProposalLimit:
+      type: object
+      required: [text, setting, enforced]
+      properties:
+        text: { type: string }
+        setting: { type: string, pattern: "^(cadence|budget|cooldown|holdout|channel|filter|none)$" }
+        value: { type: string }
+        enforced: { type: boolean }
+        reason: { type: string }
+    GoalDecision:
+      type: object
+      required: [decision, at]
+      properties:
+        decision: { type: string, pattern: "^(accept|edit|reject)$" }
+        at: { type: string, format: date-time }
+        actor: { type: string }
+        note: { type: string }
+        cadence: { type: string }
+        started:
+          type: array
+          items: { type: string }
+    GoalProposal:
+      type: object
+      description: One goal with its evidence, the actions CEAP would run, the expected result and who decides it, risks and open questions
+      required: [goal, title, source, state, outcome, saw, actions, expected, risks, questions, limits, assumptions, decisions]
+      properties:
+        goal: { type: string }
+        title: { type: string }
+        source: { type: string, pattern: "^(brief|data|both)$" }
+        state: { type: string, pattern: "^(open|accepted|edited|rejected)$" }
+        summary: { type: string }
+        outcome: { $ref: "#/components/schemas/GoalOutcome" }
+        saw:
+          type: array
+          items: { $ref: "#/components/schemas/ProposalFact" }
+        actions:
+          type: array
+          items: { $ref: "#/components/schemas/ProposalAction" }
+        expected: { $ref: "#/components/schemas/ProposalExpected" }
+        risks:
+          type: array
+          items: { type: string }
+        questions:
+          type: array
+          maxItems: 3
+          items: { type: string }
+        limits:
+          type: array
+          items: { $ref: "#/components/schemas/ProposalLimit" }
+        assumptions:
+          type: array
+          items: { type: string }
+        claims:
+          type: array
+          description: Ids of the claims this goal relies on
+          items: { type: string }
+        decisions:
+          type: array
+          items: { $ref: "#/components/schemas/GoalDecision" }
+    DataProposals:
+      type: object
+      required: [id, mode, state, proposals]
+      properties:
+        id: { type: string }
+        mode: { type: string, pattern: "^(data_only|brief)$" }
+        state: { type: string, pattern: "^(none|reading|ready|failed)$" }
+        reason: { type: string }
+        proposals:
+          type: array
+          items: { $ref: "#/components/schemas/GoalProposal" }
+    GoalDecisionInput:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, pattern: "^(accept|edit|reject)$" }
+        note: { type: string, maxLength: 500 }
+        cadence: { type: string, pattern: "^(daily|weekly)$" }
+        actions:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 80 }
     LearnedModel:
       type: object
       required: [name, outcome, entity, state, examples, positives]

@@ -1,0 +1,332 @@
+package brief
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/brain"
+	"github.com/quannh0308/ceap/services/internal/business"
+	"github.com/quannh0308/ceap/services/internal/home"
+)
+
+const (
+	MaxDataGoals  = 5
+	MaxExtraGoals = 2
+
+	ActWatch       = "watch"
+	ActReview      = "review"
+	ActPhoto       = "photo"
+	ActQuestion    = "question"
+	ActWinBack     = "win_back"
+	ActDataRequest = "data_request"
+)
+
+// Goal is a measurable aim with the outcome it is judged by, the actions that serve it and where it came from.
+type Goal struct {
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Source      string   `json:"source"`
+	Act         string   `json:"act,omitempty"`
+	Outcome     Outcome  `json:"outcome"`
+	Facts       []string `json:"facts,omitempty"`
+	Assumptions []string `json:"assumptions,omitempty"`
+	Claims      []string `json:"claims,omitempty"`
+	Columns     []string `json:"columns,omitempty"`
+	Summary     string   `json:"summary,omitempty"`
+	Origin      string   `json:"origin,omitempty"`
+}
+
+var actOfOutcome = map[string]string{brain.LowScore: ActWatch, brain.ReviewText: ActReview, brain.Repurchase: ActWinBack}
+
+// Candidate is a goal another part of CEAP offers, such as a role pack, with its own label as a table and a condition.
+type Candidate struct {
+	Name        string
+	Entity      string
+	Label       string
+	Table       string
+	Condition   string
+	HorizonDays int
+	Rule        string
+	Noun        string
+	Act         string
+	Source      string
+	Origin      string
+}
+
+// CandidateGoal checks a candidate's label on its own and turns it into a goal, failed with the reason when the label is not accepted.
+func CandidateGoal(f home.Family, p brain.Plan, c Candidate) Goal {
+	g := Goal{ID: Slug(c.Name), Title: sentenceCase(c.Label), Source: cmpOr(c.Source, SourceData), Act: c.Act, Origin: c.Origin}
+	o := Outcome{Name: g.ID, Label: c.Label, State: OutcomeLearnable}
+	l, sql, err := CheckLabel(f, p, c.Table, c.Condition, c.HorizonDays)
+	o.SQL = sql
+	switch {
+	case err != nil:
+		o.State, o.Reason = OutcomeFailed, err.Error()
+	case l.Key == "":
+		o.State, o.Reason = OutcomeCannotLearn, "the brain learns order outcomes, and this table has no order key"
+	default:
+		o.Spec = &l
+	}
+	g.Outcome = o
+	g.Columns = conditionColumns(f, c.Table, c.Condition)
+	return g
+}
+
+// DataGoals proposes CEAP's own goals from the outcomes the family supports, the facts it mined and offered candidates, best first.
+func DataGoals(f home.Family, p brain.Plan, facts []business.Fact, actions []home.Action, candidates ...Candidate) []Goal {
+	var out []Goal
+	for _, c := range candidates {
+		out = append(out, CandidateGoal(f, p, c))
+	}
+	for _, o := range p.Outcomes {
+		if g, ok := outcomeGoal(f, o, facts); ok {
+			out = append(out, g)
+		}
+	}
+	if !slices.ContainsFunc(out, func(g Goal) bool { return g.Act == ActWinBack }) {
+		if g, ok := segmentGoal(f, facts); ok {
+			out = append(out, g)
+		}
+	}
+	out = append(out, flagGoals(f, facts)...)
+	if g, ok := fillGoal(actions); ok {
+		out = append(out, g)
+	}
+	RankGoals(out, actions)
+	return out[:min(len(out), MaxDataGoals)]
+}
+
+func outcomeGoal(f home.Family, o brain.Outcome, facts []business.Fact) (Goal, bool) {
+	if o.Missing != "" {
+		return Goal{}, false
+	}
+	s := f.Shop
+	g := Goal{Source: SourceData, Act: actOfOutcome[o.Name], Outcome: Outcome{Name: o.Name, Label: o.Label, State: OutcomeBuiltIn}}
+	switch o.Name {
+	case brain.LowScore:
+		g.ID, g.Title = "cut-bad-reviews", "Fewer bad reviews"
+		g.Facts = pickFacts(facts, "relation", s.Score)
+		g.Assumptions = []string{"A 1 or 2 star review is a bad review.", "A late delivery is something the shop can act on."}
+		g.Columns = []string{s.Score, s.DeliveredAt, s.OrderKey}
+	case brain.ReviewText:
+		g.ID, g.Title = "more-reviews", "More reviews on products with none"
+		g.Facts = pickFacts(facts, "target", s.Item)
+		g.Assumptions = []string{"A review with text helps the next buyer more than stars alone.", "Asking the buyer is the cheapest way to get one."}
+		g.Columns = []string{s.Item, s.OrderKey, s.Buyer}
+	case brain.Repurchase:
+		g.ID, g.Title = "more-repeat-buyers", "More repeat buyers"
+		g.Facts = append(pickFacts(facts, "repeat", s.Person), pickFacts(facts, "segment", "")...)
+		g.Assumptions = []string{"A second order within 180 days counts as a repeat.", personAssumption(s)}
+		g.Columns = []string{s.Buyer, s.PeopleKey, s.Person}
+	default:
+		return Goal{}, false
+	}
+	return g, true
+}
+
+func personAssumption(s home.Shop) string {
+	if s.Person != "" && s.Person != s.Buyer {
+		return fmt.Sprintf("%s names one person; %s does not.", s.Person, s.Buyer)
+	}
+	return "Each buyer id names one person."
+}
+
+func segmentGoal(f home.Family, facts []business.Fact) (Goal, bool) {
+	seg := pickFacts(facts, "segment", "")
+	if len(seg) == 0 {
+		return Goal{}, false
+	}
+	o := Outcome{Name: brain.Repurchase, Label: "The buyer orders again within 180 days", State: OutcomeCannotLearn, Reason: "needs an orders table with an order time"}
+	return Goal{ID: "more-repeat-buyers", Title: "More repeat buyers", Source: SourceData, Act: ActWinBack, Outcome: o, Facts: seg,
+		Assumptions: []string{"Customers who bought recently and often are worth keeping.", "Each customer id names one person."}}, true
+}
+
+func flagGoals(f home.Family, facts []business.Fact) []Goal {
+	var out []Goal
+	for i := range facts {
+		x := &facts[i]
+		if x.Kind != "relation" || len(x.Columns) == 0 || !isFlag(f, x.Dataset, x.Columns[0]) {
+			continue
+		}
+		col := x.Columns[0]
+		id := "catch-" + Slug(col)
+		if slices.ContainsFunc(out, func(g Goal) bool { return g.ID == id }) {
+			continue
+		}
+		o := Outcome{Name: id, Label: fmt.Sprintf("The row has %s = 1", col), State: OutcomeCannotLearn,
+			Reason: "the brain learns order outcomes, and this family has no orders table with an order time"}
+		out = append(out, Goal{ID: id, Title: "Catch more " + readable(col) + " rows", Source: SourceData, Act: ActWatch, Outcome: o,
+			Facts: []string{factText(x)}, Columns: []string{col}, Assumptions: []string{fmt.Sprintf("%s = 1 marks a row worth catching.", col)}})
+	}
+	return out
+}
+
+func isFlag(f home.Family, table, col string) bool {
+	for _, t := range f.Tags {
+		if t.Dataset == table && t.Column == col {
+			return t.Role == "flag"
+		}
+	}
+	return strings.HasPrefix(col, "is_")
+}
+
+func fillGoal(actions []home.Action) (Goal, bool) {
+	var facts []string
+	for _, a := range actions {
+		if a.Kind == home.KindDataRequest && a.ID != home.ActionContact {
+			facts = append(facts, a.Title+".")
+		}
+	}
+	if len(facts) == 0 {
+		return Goal{}, false
+	}
+	o := Outcome{Name: "complete-data", Label: "The empty columns get filled", State: OutcomeCannotLearn, Reason: "measured on the quality page, not learned"}
+	return Goal{ID: "complete-data", Title: "Fill the empty columns", Source: SourceData, Act: ActDataRequest, Outcome: o, Facts: facts,
+		Assumptions: []string{"The source owner can fill these columns."}}, true
+}
+
+func pickFacts(facts []business.Fact, kind, column string) []string {
+	var out []string
+	for i := range facts {
+		x := &facts[i]
+		if x.Kind == kind && (column == "" || slices.Contains(x.Columns, column)) && len(out) < 2 {
+			out = append(out, factText(x))
+		}
+	}
+	return out
+}
+
+func factText(x *business.Fact) string {
+	if x.Worded != "" {
+		return x.Worded
+	}
+	return x.Question
+}
+
+func readable(col string) string { return strings.ReplaceAll(col, "_", " ") }
+
+// RankGoals orders goals by the expected value of their actions, then by the records they reach.
+func RankGoals(goals []Goal, actions []home.Action) {
+	slices.SortStableFunc(goals, func(a, b Goal) int {
+		va, ra := goalWorth(a, actions)
+		vb, rb := goalWorth(b, actions)
+		return cmp.Or(cmp.Compare(vb, va), cmp.Compare(rb, ra))
+	})
+}
+
+func goalWorth(g Goal, actions []home.Action) (float64, int64) {
+	var value float64
+	var reach int64
+	for _, a := range ActionsFor(g, actions) {
+		if a.ExpectedValue != nil {
+			value = max(value, *a.ExpectedValue)
+		}
+		reach = max(reach, a.Count)
+	}
+	return value, reach
+}
+
+// ActionsFor lists the suggested actions that serve a goal.
+func ActionsFor(g Goal, actions []home.Action) []home.Action {
+	var out []home.Action
+	for _, a := range actions {
+		if serves(g.Act, a) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func serves(act string, a home.Action) bool {
+	switch act {
+	case ActWatch:
+		return a.Kind == "check"
+	case ActReview:
+		return a.ID == "campaign-reviews"
+	case ActPhoto:
+		return a.ID == "campaign-photos"
+	case ActQuestion:
+		return a.ID == "campaign-questions"
+	case ActWinBack:
+		return strings.HasPrefix(a.ID, home.SegmentPrefix)
+	case ActDataRequest:
+		return a.Kind == home.KindDataRequest && a.ID != home.ActionContact
+	}
+	return false
+}
+
+// MergeGoals puts the brief's feasible goals first, then at most two of CEAP's own, then the brief goals CEAP cannot measure.
+func MergeGoals(fromBrief, fromData []Goal) []Goal {
+	if len(fromBrief) == 0 {
+		return fromData
+	}
+	var ready, blocked []Goal
+	data := slices.Clone(fromData)
+	for _, g := range fromBrief {
+		if i := slices.IndexFunc(data, func(d Goal) bool { return sameGoal(g, d) }); i >= 0 {
+			g = joinGoals(g, data[i])
+			data = slices.Delete(data, i, i+1)
+		}
+		if g.Outcome.State == OutcomeFailed {
+			blocked = append(blocked, g)
+			continue
+		}
+		ready = append(ready, g)
+	}
+	return slices.Concat(ready, data[:min(len(data), MaxExtraGoals)], blocked)
+}
+
+func sameGoal(b, d Goal) bool {
+	return b.Outcome.Name == d.Outcome.Name || b.Act != "" && b.Act == d.Act
+}
+
+func joinGoals(b, d Goal) Goal {
+	b.Source = SourceBoth
+	b.Facts = slices.Concat(b.Facts, d.Facts)
+	b.Columns = slices.Concat(b.Columns, d.Columns)
+	b.Assumptions = d.Assumptions
+	if b.Act == "" {
+		b.Act = d.Act
+	}
+	if b.Outcome.State == OutcomeFailed && d.Outcome.State == OutcomeBuiltIn {
+		b.Outcome = d.Outcome
+	}
+	return b
+}
+
+// BriefGoal turns a checked goal claim into a goal.
+func BriefGoal(c Claim, o Outcome, f home.Family) Goal {
+	act := c.Act
+	if act == "" {
+		act = actOfOutcome[o.Name]
+	}
+	g := Goal{ID: o.Name, Title: sentenceCase(c.Text), Source: SourceBrief, Act: act, Outcome: o, Claims: []string{c.ID}}
+	if o.Spec != nil {
+		g.Columns = append(g.Columns, o.Spec.Key)
+		g.Columns = append(g.Columns, conditionColumns(f, o.Spec.Table, o.Spec.Condition)...)
+	}
+	if _, ok := actOfOutcome[o.Name]; ok {
+		g.ID = Slug(c.Text)
+	}
+	return g
+}
+
+func conditionColumns(f home.Family, table, condition string) []string {
+	var out []string
+	for _, c := range f.Table(table).Columns {
+		if mentions(condition, c.Name) {
+			out = append(out, c.Name)
+		}
+	}
+	return out
+}
+
+func sentenceCase(s string) string {
+	s = strings.TrimRight(strings.TrimSpace(s), ".")
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}

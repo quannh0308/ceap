@@ -16,6 +16,7 @@ const (
 	Repurchase  = "repurchase"
 	EntityOrder = "order"
 	EntityBuyer = "person's order"
+	GoalRule    = "The buyer's earlier orders, most first"
 )
 
 var (
@@ -36,6 +37,17 @@ type Outcome struct {
 	Rule    string `json:"rule,omitempty"`
 	Noun    string `json:"noun,omitempty"`
 	Missing string `json:"missing,omitempty"`
+	Custom  *Custom `json:"custom,omitempty"`
+}
+
+// Custom is a goal's own outcome: an order counts when a row of the table matches the condition within the horizon.
+type Custom struct {
+	Table       string `json:"table"`
+	Version     int    `json:"version"`
+	Key         string `json:"key,omitempty"`
+	Time        string `json:"time,omitempty"`
+	Condition   string `json:"condition"`
+	HorizonDays int    `json:"horizonDays"`
 }
 
 // Table is one pinned table of the brain plan and the columns the job reads from it.
@@ -113,6 +125,20 @@ func PlanOutcomes(f home.Family) Plan {
 		o := outcomeLabels[name]
 		o.Missing = p.missing(name)
 		p.Outcomes = append(p.Outcomes, o)
+	}
+	return p
+}
+
+// WithGoals adds the goals' own outcomes to the plan, each with a rule baseline of the buyer's earlier orders.
+func (p Plan) WithGoals(goals []Outcome) Plan {
+	if p.Orders == nil {
+		return p
+	}
+	for _, g := range goals {
+		if g.Custom != nil && g.Custom.Key != "" {
+			g.Rule = GoalRule
+			p.Outcomes = append(p.Outcomes, g)
+		}
 	}
 	return p
 }

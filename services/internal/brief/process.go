@@ -1,0 +1,96 @@
+package brief
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/brain"
+	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/readout"
+)
+
+// ClaimReader turns a brief into claims; the stage model does it in production.
+type ClaimReader interface {
+	ReadClaims(ctx context.Context, text string, f home.Family) ([]Claim, error)
+}
+
+// Process reads the latest brief into claims, checks each against the data and turns goal claims into goals.
+func Process(ctx context.Context, r ClaimReader, q readout.QueryRunner, f home.Family, s Stored, now time.Time) Read {
+	v, ok := s.Latest()
+	if !ok {
+		return Read{State: StateNone, Claims: []Claim{}}
+	}
+	out := Read{Version: v.Version, State: StateReady, ReadAt: now.UTC()}
+	claims, err := r.ReadClaims(ctx, v.Text, f)
+	if err != nil {
+		return Read{Version: v.Version, State: StateFailed, Error: err.Error(), Claims: []Claim{}, ReadAt: now.UTC()}
+	}
+	p := brain.PlanOutcomes(f)
+	outcomes := make([]Outcome, len(claims))
+	var wg sync.WaitGroup
+	for i := range claims {
+		wg.Go(func() { outcomes[i] = checkClaim(ctx, q, f, p, &claims[i]) })
+	}
+	wg.Wait()
+	for i, c := range claims {
+		if c.Kind == KindGoal {
+			out.Goals = append(out.Goals, BriefGoal(c, outcomes[i], f))
+		}
+	}
+	out.Claims = claims
+	return out
+}
+
+func checkClaim(ctx context.Context, q readout.QueryRunner, f home.Family, p brain.Plan, c *Claim) Outcome {
+	switch c.Kind {
+	case KindDefinition:
+		c.Check = CheckDefinition(ctx, q, f, *c)
+	case KindGoal:
+		o := BuildOutcome(ctx, q, f, p, *c)
+		c.Check = goalCheck(o)
+		return o
+	case KindLimit:
+		l := ReadLimits([]Claim{*c})[0]
+		c.Check = Check{Result: CannotTest, Template: TemplateSetting, Detail: l.Reason, Numbers: []Measured{}}
+		if l.Enforced {
+			c.Check.Result = Confirmed
+		}
+	}
+	return Outcome{}
+}
+
+func goalCheck(o Outcome) Check {
+	out := Check{Template: TemplateOutcome, Numbers: []Measured{}, SQL: o.SQL}
+	if o.Examples > 0 {
+		out.Numbers = []Measured{{Name: "examples", Value: float64(o.Examples)}, {Name: "positives", Value: float64(o.Positives)}}
+	}
+	switch o.State {
+	case OutcomeBuiltIn:
+		out.Result, out.Detail = Confirmed, "CEAP already learns this outcome: "+o.Label
+	case OutcomeLearnable:
+		out.Result = Confirmed
+		out.Detail = fmt.Sprintf("the label marks %s of %s orders (%s); the brain can learn it", count(float64(o.Positives)), count(float64(o.Examples)), share(float64(o.Positives), float64(o.Examples)))
+	default:
+		out.Result, out.Detail = CannotTest, o.Reason
+		if o.Examples > 0 {
+			out.Detail = fmt.Sprintf("%s; the label marks %s of %s rows", o.Reason, count(float64(o.Positives)), count(float64(o.Examples)))
+		}
+	}
+	return out
+}
+
+// GoalOutcomes lists the goals' own outcomes the brain can learn, for its plan.
+func GoalOutcomes(goals []Goal) []brain.Outcome {
+	var out []brain.Outcome
+	for _, g := range goals {
+		o := g.Outcome
+		if o.Spec == nil || o.State != OutcomeLearnable && o.State != OutcomeLearned {
+			continue
+		}
+		spec := *o.Spec
+		out = append(out, brain.Outcome{Name: o.Name, Label: o.Label, Entity: brain.EntityOrder, Noun: "goal results", Custom: &spec})
+	}
+	return out
+}

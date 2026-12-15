@@ -242,6 +242,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "list_claims",
+		Operation:   "ListDataClaims",
+		Description: "List the claims CEAP took from the brief, each with the pinned check that confirmed or contradicted it and the numbers",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListDataClaims(ctx, gen.ListDataClaimsRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListDataClaimsResponse)
+		},
+	},
+	{
 		Name:        "list_data_needs",
 		Operation:   "ListDataNeeds",
 		Description: "List the data a dataset is missing, why it matters and what it unlocks, ranked by reach and effect",
@@ -320,6 +339,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "list_proposals",
+		Operation:   "ListDataProposals",
+		Description: "List one proposal per goal - what CEAP saw, what it would do, the expected result and who decides it, risks and open questions",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListDataProposals(ctx, gen.ListDataProposalsRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListDataProposalsResponse)
+		},
+	},
+	{
 		Name:        "list_questions",
 		Operation:   "ListDatasetQuestions",
 		Description: "Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table",
@@ -356,6 +394,25 @@ var Tools = []Tool{
 				return describeError(err), nil
 			}
 			return recordResponse(resp.VisitPostProgramPreviewResponse)
+		},
+	},
+	{
+		Name:        "read_brief",
+		Operation:   "GetDataBrief",
+		Description: "Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetDataBrief(ctx, gen.GetDataBriefRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetDataBriefResponse)
 		},
 	},
 	{

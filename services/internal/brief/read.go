@@ -1,0 +1,242 @@
+package brief
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime/types"
+
+	"github.com/quannh0308/ceap/services/internal/brain"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/llm"
+)
+
+const (
+	MaxClaims  = 12
+	maxTokens  = 1500
+	maxText    = 200
+	maxHorizon = 365
+)
+
+var (
+	ErrBadBrief  = errors.New("brief is not valid")
+	SettingNames = []string{"cadence", "budget", "cooldown", "holdout", "channel", "filter"}
+	Acts         = []string{"review", "photo", "question", "win_back", "data_request", "watch"}
+	spaces       = regexp.MustCompile(`\s+`)
+)
+
+// Reader asks the stage model for the claims of a brief.
+type Reader struct {
+	Converse llm.Converser
+	Model    string
+}
+
+// ReadClaims asks the stage model for the brief's claims and keeps only those that pass ValidateClaims.
+func (r Reader) ReadClaims(ctx context.Context, text string, f home.Family) ([]Claim, error) {
+	out, err := r.Converse.Converse(ctx, &bedrockruntime.ConverseInput{
+		ModelId:         aws.String(r.Model),
+		Messages:        []types.Message{{Role: types.ConversationRoleUser, Content: []types.ContentBlock{&types.ContentBlockMemberText{Value: BuildPrompt(text, f)}}}},
+		InferenceConfig: &types.InferenceConfiguration{MaxTokens: aws.Int32(maxTokens), Temperature: aws.Float32(0)},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read brief of %s with %s: %w", f.ID, r.Model, err)
+	}
+	return ValidateClaims(text, f, ParseClaims(replyText(out))), nil
+}
+
+func replyText(out *bedrockruntime.ConverseOutput) string {
+	msg, ok := out.Output.(*types.ConverseOutputMemberMessage)
+	if !ok || len(msg.Value.Content) == 0 {
+		return ""
+	}
+	text, _ := msg.Value.Content[0].(*types.ContentBlockMemberText)
+	if text == nil {
+		return ""
+	}
+	return text.Value
+}
+
+// BuildPrompt gives the stage model the brief, the family schema with roles and the claim shapes it may return.
+func BuildPrompt(text string, f home.Family) string {
+	var schema []string
+	for _, m := range f.Members {
+		cols := make([]string, 0, len(m.Columns))
+		for _, c := range m.Columns {
+			cols = append(cols, c.Name+" ("+c.Type+roleNote(f, m.Dataset, c.Name)+")")
+		}
+		schema = append(schema, fmt.Sprintf("Table %s: %s", m.Dataset, strings.Join(cols, ", ")))
+	}
+	return "A person wrote a brief about a business dataset. Split it into claims. Use only tables and columns of the schema, " +
+		"and copy for each claim the exact sentence of the brief it came from.\n" +
+		"Kinds:\n" +
+		"- definition with template identity: a column identifies one thing; table, column, and against = the column that really names that thing, or empty when it means one row.\n" +
+		"- definition with template rule: a condition that holds on every row; table, scope (SQL condition, may be empty), condition (SQL condition).\n" +
+		"- definition with template none: anything else.\n" +
+		"- goal: what the person wants more or less of; text, outcome = one of " + strings.Join(builtInOutcomes(), ", ") +
+		" when it fits, else table and condition (SQL condition that marks a success row) and horizon_days; act = one of " + strings.Join(Acts, ", ") + ".\n" +
+		"- limit: setting = one of " + strings.Join(SettingNames, ", ") + ", value (for cadence: daily or weekly).\n" +
+		"SQL conditions use double-quoted column names, comparisons, and, or, not, in, like, is null, coalesce, length, lower, trim.\n" +
+		`Answer with JSON only: {"claims": [{"kind": "...", "text": "...", "sentence": "...", "template": "...", "table": "...", "column": "...", "against": "...", ` +
+		`"scope": "...", "condition": "...", "outcome": "...", "horizon_days": 0, "act": "...", "setting": "...", "value": "..."}]}` +
+		"\n\nSchema:\n" + strings.Join(schema, "\n") + "\n\nBrief:\n" + text
+}
+
+func roleNote(f home.Family, table, column string) string {
+	for _, t := range f.Tags {
+		if t.Dataset == table && t.Column == column && t.Role != "" {
+			return ", role " + t.Role
+		}
+	}
+	return ""
+}
+
+func builtInOutcomes() []string {
+	return []string{brain.LowScore, brain.ReviewText, brain.Repurchase}
+}
+
+type wireClaim struct {
+	Kind        string `json:"kind"`
+	Text        string `json:"text"`
+	Sentence    string `json:"sentence"`
+	Template    string `json:"template"`
+	Table       string `json:"table"`
+	Column      string `json:"column"`
+	Against     string `json:"against"`
+	Scope       string `json:"scope"`
+	Condition   string `json:"condition"`
+	Outcome     string `json:"outcome"`
+	HorizonDays int    `json:"horizon_days"`
+	Act         string `json:"act"`
+	Setting     string `json:"setting"`
+	Value       any    `json:"value"`
+}
+
+// ParseClaims reads the model's JSON reply; a reply it cannot read gives no claims.
+func ParseClaims(reply string) []Claim {
+	start, end := strings.Index(reply, "{"), strings.LastIndex(reply, "}")
+	if start < 0 || end <= start {
+		return nil
+	}
+	var w struct {
+		Claims []wireClaim `json:"claims"`
+	}
+	if json.Unmarshal([]byte(reply[start:end+1]), &w) != nil {
+		return nil
+	}
+	out := make([]Claim, 0, len(w.Claims))
+	for _, c := range w.Claims {
+		out = append(out, Claim{Kind: c.Kind, Text: llm.CleanText(c.Text, maxText), Sentence: strings.TrimSpace(c.Sentence), Template: c.Template,
+			Table: c.Table, Column: strings.Trim(c.Column, `"`), Against: strings.Trim(c.Against, `"`), Scope: c.Scope, Condition: c.Condition,
+			Outcome: c.Outcome, HorizonDays: c.HorizonDays, Act: c.Act, Setting: c.Setting, Value: fmt.Sprint(orEmpty(c.Value))})
+	}
+	return out
+}
+
+func orEmpty(v any) any {
+	if v == nil {
+		return ""
+	}
+	return v
+}
+
+// ValidateClaims drops claims whose sentence is not in the brief or that name a table or column the family lacks.
+func ValidateClaims(text string, f home.Family, claims []Claim) []Claim {
+	brief := normalize(text)
+	var out []Claim
+	for _, c := range claims {
+		if len(out) == MaxClaims {
+			break
+		}
+		if c.Sentence == "" || !strings.Contains(brief, normalize(c.Sentence)) {
+			continue
+		}
+		if fixed, ok := checkShape(f, c); ok {
+			fixed.ID = fmt.Sprintf("c%d", len(out)+1)
+			out = append(out, fixed)
+		}
+	}
+	return out
+}
+
+func checkShape(f home.Family, c Claim) (Claim, bool) {
+	if c.Text == "" {
+		c.Text = llm.CleanText(c.Sentence, maxText)
+	}
+	if c.Table != "" && f.Table(c.Table).Dataset == "" {
+		return Claim{}, false
+	}
+	if slices.ContainsFunc(c.Columns(), func(col string) bool { return !hasColumn(f, c.Table, col) }) {
+		return Claim{}, false
+	}
+	switch c.Kind {
+	case KindDefinition:
+		return shapeDefinition(f, c)
+	case KindGoal:
+		return shapeGoal(c), true
+	case KindLimit:
+		if !slices.Contains(SettingNames, c.Setting) {
+			c.Setting = TemplateNone
+		}
+		c.Template = TemplateSetting
+		return c, true
+	}
+	return Claim{}, false
+}
+
+func shapeDefinition(f home.Family, c Claim) (Claim, bool) {
+	switch c.Template {
+	case TemplateIdentity:
+		if c.Table == "" || c.Column == "" {
+			return Claim{}, false
+		}
+		if c.Against == "" {
+			c.Against = personColumn(f, c.Table, c.Column)
+		}
+	case TemplateRule:
+		if c.Table == "" || c.Condition == "" {
+			return Claim{}, false
+		}
+	default:
+		c.Template = TemplateNone
+	}
+	return c, true
+}
+
+func shapeGoal(c Claim) Claim {
+	c.Template = TemplateOutcome
+	if !slices.Contains(builtInOutcomes(), c.Outcome) {
+		c.Outcome = ""
+	}
+	if !slices.Contains(Acts, c.Act) {
+		c.Act = ""
+	}
+	c.HorizonDays = min(max(c.HorizonDays, 0), maxHorizon)
+	return c
+}
+
+func personColumn(f home.Family, table, column string) string {
+	s := f.Shop
+	if table == s.People && s.Person != "" && s.Person != column {
+		return s.Person
+	}
+	return ""
+}
+
+func hasColumn(f home.Family, table, column string) bool {
+	if table == "" {
+		return false
+	}
+	return slices.ContainsFunc(f.Table(table).Columns, func(c dataset.ColumnProfile) bool { return strings.EqualFold(c.Name, column) })
+}
+
+func normalize(s string) string {
+	return strings.ToLower(spaces.ReplaceAllString(strings.TrimSpace(strings.Trim(s, `"`)), " "))
+}

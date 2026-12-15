@@ -551,6 +551,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks */
+        get: operations["getDataBrief"];
+        /** Save a new version of the brief; CEAP reads it into claims, checks each against the data and proposes goals again */
+        put: operations["putDataBrief"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** List the claims CEAP took from the brief, each with the pinned check that confirmed or contradicted it and the numbers */
+        get: operations["listDataClaims"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** List one proposal per goal - what CEAP saw, what it would do, the expected result and who decides it, risks and open questions */
+        get: operations["listDataProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/proposals/{goal}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                goal: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept, edit or reject a proposal; accept starts its actions with the brief's limits applied */
+        post: operations["decideDataProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/insights/run": {
         parameters: {
             query?: never;
@@ -2822,6 +2900,138 @@ export interface components {
                 note?: string;
             }[];
         };
+        BriefInput: {
+            text: string;
+        };
+        BriefVersion: {
+            version: number;
+            author?: string;
+            /** Format: date-time */
+            savedAt: string;
+            chars: number;
+        };
+        /** @description The brief a person wrote about a dataset family; without one CEAP runs in data-only mode */
+        DataBrief: {
+            id: string;
+            mode: string;
+            state: string;
+            reason?: string;
+            text?: string;
+            version?: number;
+            author?: string;
+            /** Format: date-time */
+            savedAt?: string;
+            versions: components["schemas"]["BriefVersion"][];
+            claims: components["schemas"]["Claim"][];
+        };
+        Measured: {
+            name: string;
+            value: number;
+        };
+        /** @description The pinned check of one claim; every number comes from its query */
+        ClaimCheck: {
+            result: string;
+            template: string;
+            detail: string;
+            numbers: components["schemas"]["Measured"][];
+            sql?: string;
+        };
+        /** @description One statement taken from a brief, with the sentence it came from */
+        Claim: {
+            id: string;
+            kind: string;
+            text: string;
+            sentence: string;
+            table?: string;
+            columns: string[];
+            check: components["schemas"]["ClaimCheck"];
+        };
+        DataClaims: {
+            id: string;
+            mode: string;
+            state: string;
+            claims: components["schemas"]["Claim"][];
+        };
+        /** @description The outcome a goal is measured by, and whether the brain can learn it */
+        GoalOutcome: {
+            name: string;
+            label: string;
+            state: string;
+            reason?: string;
+            sql?: string;
+            /** Format: int64 */
+            examples?: number;
+            /** Format: int64 */
+            positives?: number;
+        };
+        ProposalFact: {
+            text: string;
+            source: string;
+        };
+        ProposalAction: {
+            id: string;
+            title: string;
+            kind: string;
+            /** Format: int64 */
+            count: number;
+            unit: string;
+            cadence?: string;
+            state: string;
+        };
+        ProposalExpected: {
+            decider: string;
+            value?: number;
+            noun?: string;
+            text: string;
+        };
+        ProposalLimit: {
+            text: string;
+            setting: string;
+            value?: string;
+            enforced: boolean;
+            reason?: string;
+        };
+        GoalDecision: {
+            decision: string;
+            /** Format: date-time */
+            at: string;
+            actor?: string;
+            note?: string;
+            cadence?: string;
+            started?: string[];
+        };
+        /** @description One goal with its evidence, the actions CEAP would run, the expected result and who decides it, risks and open questions */
+        GoalProposal: {
+            goal: string;
+            title: string;
+            source: string;
+            state: string;
+            summary?: string;
+            outcome: components["schemas"]["GoalOutcome"];
+            saw: components["schemas"]["ProposalFact"][];
+            actions: components["schemas"]["ProposalAction"][];
+            expected: components["schemas"]["ProposalExpected"];
+            risks: string[];
+            questions: string[];
+            limits: components["schemas"]["ProposalLimit"][];
+            assumptions: string[];
+            /** @description Ids of the claims this goal relies on */
+            claims?: string[];
+            decisions: components["schemas"]["GoalDecision"][];
+        };
+        DataProposals: {
+            id: string;
+            mode: string;
+            state: string;
+            reason?: string;
+            proposals: components["schemas"]["GoalProposal"][];
+        };
+        GoalDecisionInput: {
+            decision: string;
+            note?: string;
+            cadence?: string;
+            actions?: string[];
+        };
         LearnedModel: {
             /** @example low-score-risk */
             name: string;
@@ -4032,6 +4242,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataBrain"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getDataBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The brief, or data-only mode when there is none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataBrief"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putDataBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BriefInput"];
+            };
+        };
+        responses: {
+            /** @description The new brief version, being read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataBrief"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listDataClaims: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claims of the latest brief */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataClaims"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listDataProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataProposals"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    decideDataProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                goal: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description The proposal with its new state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalProposal"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -1461,6 +1461,19 @@ type AutofillSummary struct {
 	MinConfidence  float64        `json:"minConfidence"`
 }
 
+// BriefInput defines model for BriefInput.
+type BriefInput struct {
+	Text string `json:"text"`
+}
+
+// BriefVersion defines model for BriefVersion.
+type BriefVersion struct {
+	Author  *string   `json:"author,omitempty"`
+	Chars   int       `json:"chars"`
+	SavedAt time.Time `json:"savedAt"`
+	Version int       `json:"version"`
+}
+
 // BudgetDecision defines model for BudgetDecision.
 type BudgetDecision struct {
 	Decision string   `json:"decision"`
@@ -1558,6 +1571,27 @@ type CheckReviewKind string
 type ChecksAccepted struct {
 	Id      string `json:"id"`
 	Version int    `json:"version"`
+}
+
+// Claim One statement taken from a brief, with the sentence it came from
+type Claim struct {
+	// Check The pinned check of one claim; every number comes from its query
+	Check    ClaimCheck `json:"check"`
+	Columns  []string   `json:"columns"`
+	Id       string     `json:"id"`
+	Kind     string     `json:"kind"`
+	Sentence string     `json:"sentence"`
+	Table    *string    `json:"table,omitempty"`
+	Text     string     `json:"text"`
+}
+
+// ClaimCheck The pinned check of one claim; every number comes from its query
+type ClaimCheck struct {
+	Detail   string     `json:"detail"`
+	Numbers  []Measured `json:"numbers"`
+	Result   string     `json:"result"`
+	Sql      *string    `json:"sql,omitempty"`
+	Template string     `json:"template"`
 }
 
 // ColumnProfile defines model for ColumnProfile.
@@ -1678,6 +1712,28 @@ type DataBrain struct {
 	State  string         `json:"state"`
 }
 
+// DataBrief The brief a person wrote about a dataset family; without one CEAP runs in data-only mode
+type DataBrief struct {
+	Author   *string        `json:"author,omitempty"`
+	Claims   []Claim        `json:"claims"`
+	Id       string         `json:"id"`
+	Mode     string         `json:"mode"`
+	Reason   *string        `json:"reason,omitempty"`
+	SavedAt  *time.Time     `json:"savedAt,omitempty"`
+	State    string         `json:"state"`
+	Text     *string        `json:"text,omitempty"`
+	Version  *int           `json:"version,omitempty"`
+	Versions []BriefVersion `json:"versions"`
+}
+
+// DataClaims defines model for DataClaims.
+type DataClaims struct {
+	Claims []Claim `json:"claims"`
+	Id     string  `json:"id"`
+	Mode   string  `json:"mode"`
+	State  string  `json:"state"`
+}
+
 // DataFamily The main dataset and the tables linked to it by program joins or confirmed links
 type DataFamily struct {
 	Id string `json:"id"`
@@ -1776,6 +1832,15 @@ type DataOwnerInput struct {
 
 // DataOwnerInputChannel defines model for DataOwnerInput.Channel.
 type DataOwnerInputChannel string
+
+// DataProposals defines model for DataProposals.
+type DataProposals struct {
+	Id        string         `json:"id"`
+	Mode      string         `json:"mode"`
+	Proposals []GoalProposal `json:"proposals"`
+	Reason    *string        `json:"reason,omitempty"`
+	State     string         `json:"state"`
+}
 
 // DataQuestion defines model for DataQuestion.
 type DataQuestion struct {
@@ -2272,6 +2337,58 @@ type GapRow struct {
 	Subject  string  `json:"subject"`
 }
 
+// GoalDecision defines model for GoalDecision.
+type GoalDecision struct {
+	Actor    *string   `json:"actor,omitempty"`
+	At       time.Time `json:"at"`
+	Cadence  *string   `json:"cadence,omitempty"`
+	Decision string    `json:"decision"`
+	Note     *string   `json:"note,omitempty"`
+	Started  *[]string `json:"started,omitempty"`
+}
+
+// GoalDecisionInput defines model for GoalDecisionInput.
+type GoalDecisionInput struct {
+	Actions  *[]string `json:"actions,omitempty"`
+	Cadence  *string   `json:"cadence,omitempty"`
+	Decision string    `json:"decision"`
+	Note     *string   `json:"note,omitempty"`
+}
+
+// GoalOutcome The outcome a goal is measured by, and whether the brain can learn it
+type GoalOutcome struct {
+	Examples  *int64  `json:"examples,omitempty"`
+	Label     string  `json:"label"`
+	Name      string  `json:"name"`
+	Positives *int64  `json:"positives,omitempty"`
+	Reason    *string `json:"reason,omitempty"`
+	Sql       *string `json:"sql,omitempty"`
+	State     string  `json:"state"`
+}
+
+// GoalProposal One goal with its evidence, the actions CEAP would run, the expected result and who decides it, risks and open questions
+type GoalProposal struct {
+	Actions     []ProposalAction `json:"actions"`
+	Assumptions []string         `json:"assumptions"`
+
+	// Claims Ids of the claims this goal relies on
+	Claims    *[]string        `json:"claims,omitempty"`
+	Decisions []GoalDecision   `json:"decisions"`
+	Expected  ProposalExpected `json:"expected"`
+	Goal      string           `json:"goal"`
+	Limits    []ProposalLimit  `json:"limits"`
+
+	// Outcome The outcome a goal is measured by, and whether the brain can learn it
+	Outcome   GoalOutcome    `json:"outcome"`
+	Questions []string       `json:"questions"`
+	Risks     []string       `json:"risks"`
+	Saw       []ProposalFact `json:"saw"`
+	Source    string         `json:"source"`
+	State     string         `json:"state"`
+	Summary   *string        `json:"summary,omitempty"`
+	Title     string         `json:"title"`
+}
+
 // GroupLink defines model for GroupLink.
 type GroupLink struct {
 	Column  string `json:"column"`
@@ -2452,6 +2569,12 @@ type McpServerRequest struct {
 	// Secret The bearer token of the target MCP server; stored in Secrets Manager and never returned
 	Secret *string `json:"secret,omitempty"`
 	Url    string  `json:"url"`
+}
+
+// Measured defines model for Measured.
+type Measured struct {
+	Name  string  `json:"name"`
+	Value float32 `json:"value"`
 }
 
 // Model defines model for Model.
@@ -2788,6 +2911,17 @@ type ProposalKind string
 // ProposalStatus defines model for Proposal.Status.
 type ProposalStatus string
 
+// ProposalAction defines model for ProposalAction.
+type ProposalAction struct {
+	Cadence *string `json:"cadence,omitempty"`
+	Count   int64   `json:"count"`
+	Id      string  `json:"id"`
+	Kind    string  `json:"kind"`
+	State   string  `json:"state"`
+	Title   string  `json:"title"`
+	Unit    string  `json:"unit"`
+}
+
 // ProposalDecision defines model for ProposalDecision.
 type ProposalDecision struct {
 	Decision ProposalDecisionDecision `json:"decision"`
@@ -2795,6 +2929,29 @@ type ProposalDecision struct {
 
 // ProposalDecisionDecision defines model for ProposalDecision.Decision.
 type ProposalDecisionDecision string
+
+// ProposalExpected defines model for ProposalExpected.
+type ProposalExpected struct {
+	Decider string   `json:"decider"`
+	Noun    *string  `json:"noun,omitempty"`
+	Text    string   `json:"text"`
+	Value   *float32 `json:"value,omitempty"`
+}
+
+// ProposalFact defines model for ProposalFact.
+type ProposalFact struct {
+	Source string `json:"source"`
+	Text   string `json:"text"`
+}
+
+// ProposalLimit defines model for ProposalLimit.
+type ProposalLimit struct {
+	Enforced bool    `json:"enforced"`
+	Reason   *string `json:"reason,omitempty"`
+	Setting  string  `json:"setting"`
+	Text     string  `json:"text"`
+	Value    *string `json:"value,omitempty"`
+}
 
 // ProposalList defines model for ProposalList.
 type ProposalList struct {
@@ -3552,6 +3709,9 @@ type PostDatasetsJSONRequestBody = DatasetRegistration
 // StartDatasetActionJSONRequestBody defines body for StartDatasetAction for application/json ContentType.
 type StartDatasetActionJSONRequestBody = StartAction
 
+// PutDataBriefJSONRequestBody defines body for PutDataBrief for application/json ContentType.
+type PutDataBriefJSONRequestBody = BriefInput
+
 // ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
 type ReviewDatasetCheckJSONRequestBody = CheckReview
 
@@ -3566,6 +3726,9 @@ type RequestDataNeedJSONRequestBody = NeedRequestInput
 
 // SetDataOwnerJSONRequestBody defines body for SetDataOwner for application/json ContentType.
 type SetDataOwnerJSONRequestBody = DataOwnerInput
+
+// DecideDataProposalJSONRequestBody defines body for DecideDataProposal for application/json ContentType.
+type DecideDataProposalJSONRequestBody = GoalDecisionInput
 
 // PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
 type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
@@ -3828,6 +3991,25 @@ type ClientInterface interface {
 	// Corresponds with POST /datasets/{id}/brain/learn (the `StartBrainLearning` operationId).
 	StartBrainLearning(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDataBrief Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
+	//
+	// Corresponds with GET /datasets/{id}/brief (the `GetDataBrief` operationId).
+	GetDataBrief(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutDataBriefWithBody Save a new version of the brief; CEAP reads it into claims, checks each against the data and proposes goals again
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /datasets/{id}/brief (the `PutDataBrief` operationId).
+	PutDataBriefWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutDataBrief Save a new version of the brief; CEAP reads it into claims, checks each against the data and proposes goals again
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /datasets/{id}/brief (the `PutDataBrief` operationId).
+	PutDataBrief(ctx context.Context, id DatasetId, body PutDataBriefJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
 	//
 	// Corresponds with GET /datasets/{id}/checks (the `ListDatasetChecks` operationId).
@@ -3846,6 +4028,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
 	ReviewDatasetCheck(ctx context.Context, id DatasetId, checkId string, body ReviewDatasetCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDataClaims List the claims CEAP took from the brief, each with the pinned check that confirmed or contradicted it and the numbers
+	//
+	// Corresponds with GET /datasets/{id}/claims (the `ListDataClaims` operationId).
+	ListDataClaims(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDatasetCustomers Read people counts, repeat and active buyers and value segments for a dataset family
 	//
@@ -3942,6 +4129,25 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
 	GetDatasetProfile(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDataProposals List one proposal per goal - what CEAP saw, what it would do, the expected result and who decides it, risks and open questions
+	//
+	// Corresponds with GET /datasets/{id}/proposals (the `ListDataProposals` operationId).
+	ListDataProposals(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideDataProposalWithBody Accept, edit or reject a proposal; accept starts its actions with the brief's limits applied
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /datasets/{id}/proposals/{goal}/decision (the `DecideDataProposal` operationId).
+	DecideDataProposalWithBody(ctx context.Context, id DatasetId, goal string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideDataProposal Accept, edit or reject a proposal; accept starts its actions with the brief's limits applied
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /datasets/{id}/proposals/{goal}/decision (the `DecideDataProposal` operationId).
+	DecideDataProposal(ctx context.Context, id DatasetId, goal string, body DecideDataProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDatasetQuestions Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
 	//
@@ -4633,6 +4839,55 @@ func (c *Client) StartBrainLearning(ctx context.Context, id DatasetId, reqEditor
 	return c.Client.Do(req)
 }
 
+// GetDataBrief Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
+//
+// Corresponds with GET /datasets/{id}/brief (the `GetDataBrief` operationId).
+func (c *Client) GetDataBrief(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDataBriefRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutDataBriefWithBody Save a new version of the brief; CEAP reads it into claims, checks each against the data and proposes goals again
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /datasets/{id}/brief (the `PutDataBrief` operationId).
+func (c *Client) PutDataBriefWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutDataBriefRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutDataBrief Save a new version of the brief; CEAP reads it into claims, checks each against the data and proposes goals again
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /datasets/{id}/brief (the `PutDataBrief` operationId).
+func (c *Client) PutDataBrief(ctx context.Context, id DatasetId, body PutDataBriefJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutDataBriefRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListDatasetChecks List the built-in, proposed and accepted checks of a dataset
 //
 // Corresponds with GET /datasets/{id}/checks (the `ListDatasetChecks` operationId).
@@ -4672,6 +4927,21 @@ func (c *Client) ReviewDatasetCheckWithBody(ctx context.Context, id DatasetId, c
 // Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
 func (c *Client) ReviewDatasetCheck(ctx context.Context, id DatasetId, checkId string, body ReviewDatasetCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReviewDatasetCheckRequest(c.Server, id, checkId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDataClaims List the claims CEAP took from the brief, each with the pinned check that confirmed or contradicted it and the numbers
+//
+// Corresponds with GET /datasets/{id}/claims (the `ListDataClaims` operationId).
+func (c *Client) ListDataClaims(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDataClaimsRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -4928,6 +5198,55 @@ func (c *Client) ListDatasetProducts(ctx context.Context, id DatasetId, params *
 // Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
 func (c *Client) GetDatasetProfile(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDatasetProfileRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDataProposals List one proposal per goal - what CEAP saw, what it would do, the expected result and who decides it, risks and open questions
+//
+// Corresponds with GET /datasets/{id}/proposals (the `ListDataProposals` operationId).
+func (c *Client) ListDataProposals(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDataProposalsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideDataProposalWithBody Accept, edit or reject a proposal; accept starts its actions with the brief's limits applied
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /datasets/{id}/proposals/{goal}/decision (the `DecideDataProposal` operationId).
+func (c *Client) DecideDataProposalWithBody(ctx context.Context, id DatasetId, goal string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideDataProposalRequestWithBody(c.Server, id, goal, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideDataProposal Accept, edit or reject a proposal; accept starts its actions with the brief's limits applied
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /datasets/{id}/proposals/{goal}/decision (the `DecideDataProposal` operationId).
+func (c *Client) DecideDataProposal(ctx context.Context, id DatasetId, goal string, body DecideDataProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideDataProposalRequest(c.Server, id, goal, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6486,6 +6805,87 @@ func NewStartBrainLearningRequest(server string, id DatasetId) (*http.Request, e
 	return req, nil
 }
 
+// NewGetDataBriefRequest constructs an http.Request for the GetDataBrief method
+func NewGetDataBriefRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/brief"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutDataBriefRequest calls the generic PutDataBrief builder with application/json body
+func NewPutDataBriefRequest(server string, id DatasetId, body PutDataBriefJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutDataBriefRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPutDataBriefRequestWithBody constructs an http.Request for the PutDataBrief method, with any body, and a specified content type
+func NewPutDataBriefRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/brief"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListDatasetChecksRequest constructs an http.Request for the ListDatasetChecks method
 func NewListDatasetChecksRequest(server string, id DatasetId) (*http.Request, error) {
 	var err error
@@ -6570,6 +6970,40 @@ func NewReviewDatasetCheckRequestWithBody(server string, id DatasetId, checkId s
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListDataClaimsRequest constructs an http.Request for the ListDataClaims method
+func NewListDataClaimsRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/claims"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -7126,6 +7560,94 @@ func NewGetDatasetProfileRequest(server string, id DatasetId) (*http.Request, er
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListDataProposalsRequest constructs an http.Request for the ListDataProposals method
+func NewListDataProposalsRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/proposals"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDecideDataProposalRequest calls the generic DecideDataProposal builder with application/json body
+func NewDecideDataProposalRequest(server string, id DatasetId, goal string, body DecideDataProposalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideDataProposalRequestWithBody(server, id, goal, "application/json", bodyReader)
+}
+
+// NewDecideDataProposalRequestWithBody constructs an http.Request for the DecideDataProposal method, with any body, and a specified content type
+func NewDecideDataProposalRequestWithBody(server string, id DatasetId, goal string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "goal", goal, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/proposals/" + pathParam1 + "/decision"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -8836,6 +9358,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /datasets/{id}/brain/learn (the `StartBrainLearning` operationId).
 	StartBrainLearningWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*StartBrainLearningResponse, error)
 
+	// GetDataBriefWithResponse Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/brief (the `GetDataBrief` operationId).
+	GetDataBriefWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDataBriefResponse, error)
+
+	// PutDataBriefWithBodyWithResponse Save a new version of the brief; CEAP reads it into claims, checks each against the data and proposes goals again
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /datasets/{id}/brief (the `PutDataBrief` operationId).
+	PutDataBriefWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutDataBriefResponse, error)
+
+	// PutDataBriefWithResponse Save a new version of the brief; CEAP reads it into claims, checks each against the data and proposes goals again
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /datasets/{id}/brief (the `PutDataBrief` operationId).
+	PutDataBriefWithResponse(ctx context.Context, id DatasetId, body PutDataBriefJSONRequestBody, reqEditors ...RequestEditorFn) (*PutDataBriefResponse, error)
+
 	// ListDatasetChecksWithResponse List the built-in, proposed and accepted checks of a dataset
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -8856,6 +9399,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /datasets/{id}/checks/{checkId} (the `ReviewDatasetCheck` operationId).
 	ReviewDatasetCheckWithResponse(ctx context.Context, id DatasetId, checkId string, body ReviewDatasetCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewDatasetCheckResponse, error)
+
+	// ListDataClaimsWithResponse List the claims CEAP took from the brief, each with the pinned check that confirmed or contradicted it and the numbers
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/claims (the `ListDataClaims` operationId).
+	ListDataClaimsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDataClaimsResponse, error)
 
 	// GetDatasetCustomersWithResponse Read people counts, repeat and active buyers and value segments for a dataset family
 	//
@@ -8968,6 +9518,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /datasets/{id}/profile (the `GetDatasetProfile` operationId).
 	GetDatasetProfileWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetProfileResponse, error)
+
+	// ListDataProposalsWithResponse List one proposal per goal - what CEAP saw, what it would do, the expected result and who decides it, risks and open questions
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/proposals (the `ListDataProposals` operationId).
+	ListDataProposalsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDataProposalsResponse, error)
+
+	// DecideDataProposalWithBodyWithResponse Accept, edit or reject a proposal; accept starts its actions with the brief's limits applied
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/proposals/{goal}/decision (the `DecideDataProposal` operationId).
+	DecideDataProposalWithBodyWithResponse(ctx context.Context, id DatasetId, goal string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideDataProposalResponse, error)
+
+	// DecideDataProposalWithResponse Accept, edit or reject a proposal; accept starts its actions with the brief's limits applied
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/proposals/{goal}/decision (the `DecideDataProposal` operationId).
+	DecideDataProposalWithResponse(ctx context.Context, id DatasetId, goal string, body DecideDataProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideDataProposalResponse, error)
 
 	// ListDatasetQuestionsWithResponse Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
 	//
@@ -10476,6 +11047,130 @@ func (r StartBrainLearningResponse) ContentType() string {
 	return ""
 }
 
+type GetDataBriefResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataBrief
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDataBriefResponse) GetJSON200() *DataBrief {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetDataBriefResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetDataBriefResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDataBriefResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDataBriefResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDataBriefResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDataBriefResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDataBriefResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutDataBriefResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataBrief
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutDataBriefResponse) GetJSON200() *DataBrief {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutDataBriefResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutDataBriefResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutDataBriefResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PutDataBriefResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutDataBriefResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutDataBriefResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutDataBriefResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListDatasetChecksResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -10615,6 +11310,68 @@ func (r ReviewDatasetCheckResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReviewDatasetCheckResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDataClaimsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataClaims
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDataClaimsResponse) GetJSON200() *DataClaims {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListDataClaimsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDataClaimsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDataClaimsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDataClaimsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDataClaimsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDataClaimsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDataClaimsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -11471,6 +12228,137 @@ func (r GetDatasetProfileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDatasetProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDataProposalsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataProposals
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDataProposalsResponse) GetJSON200() *DataProposals {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListDataProposalsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListDataProposalsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListDataProposalsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDataProposalsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDataProposalsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDataProposalsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDataProposalsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideDataProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GoalProposal
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DecideDataProposalResponse) GetJSON200() *GoalProposal {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DecideDataProposalResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DecideDataProposalResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DecideDataProposalResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DecideDataProposalResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideDataProposalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideDataProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideDataProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideDataProposalResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13938,6 +14826,45 @@ func (c *ClientWithResponses) StartBrainLearningWithResponse(ctx context.Context
 	return ParseStartBrainLearningResponse(rsp)
 }
 
+// GetDataBriefWithResponse Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/brief (the `GetDataBrief` operationId).
+func (c *ClientWithResponses) GetDataBriefWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDataBriefResponse, error) {
+	rsp, err := c.GetDataBrief(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDataBriefResponse(rsp)
+}
+
+// PutDataBriefWithBodyWithResponse Save a new version of the brief; CEAP reads it into claims, checks each against the data and proposes goals again
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /datasets/{id}/brief (the `PutDataBrief` operationId).
+func (c *ClientWithResponses) PutDataBriefWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutDataBriefResponse, error) {
+	rsp, err := c.PutDataBriefWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutDataBriefResponse(rsp)
+}
+
+// PutDataBriefWithResponse Save a new version of the brief; CEAP reads it into claims, checks each against the data and proposes goals again
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /datasets/{id}/brief (the `PutDataBrief` operationId).
+func (c *ClientWithResponses) PutDataBriefWithResponse(ctx context.Context, id DatasetId, body PutDataBriefJSONRequestBody, reqEditors ...RequestEditorFn) (*PutDataBriefResponse, error) {
+	rsp, err := c.PutDataBrief(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutDataBriefResponse(rsp)
+}
+
 // ListDatasetChecksWithResponse List the built-in, proposed and accepted checks of a dataset
 //
 // Returns a wrapper object for the known response body format(s).
@@ -13975,6 +14902,19 @@ func (c *ClientWithResponses) ReviewDatasetCheckWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseReviewDatasetCheckResponse(rsp)
+}
+
+// ListDataClaimsWithResponse List the claims CEAP took from the brief, each with the pinned check that confirmed or contradicted it and the numbers
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/claims (the `ListDataClaims` operationId).
+func (c *ClientWithResponses) ListDataClaimsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDataClaimsResponse, error) {
+	rsp, err := c.ListDataClaims(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDataClaimsResponse(rsp)
 }
 
 // GetDatasetCustomersWithResponse Read people counts, repeat and active buyers and value segments for a dataset family
@@ -14183,6 +15123,45 @@ func (c *ClientWithResponses) GetDatasetProfileWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseGetDatasetProfileResponse(rsp)
+}
+
+// ListDataProposalsWithResponse List one proposal per goal - what CEAP saw, what it would do, the expected result and who decides it, risks and open questions
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/proposals (the `ListDataProposals` operationId).
+func (c *ClientWithResponses) ListDataProposalsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDataProposalsResponse, error) {
+	rsp, err := c.ListDataProposals(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDataProposalsResponse(rsp)
+}
+
+// DecideDataProposalWithBodyWithResponse Accept, edit or reject a proposal; accept starts its actions with the brief's limits applied
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/proposals/{goal}/decision (the `DecideDataProposal` operationId).
+func (c *ClientWithResponses) DecideDataProposalWithBodyWithResponse(ctx context.Context, id DatasetId, goal string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideDataProposalResponse, error) {
+	rsp, err := c.DecideDataProposalWithBody(ctx, id, goal, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideDataProposalResponse(rsp)
+}
+
+// DecideDataProposalWithResponse Accept, edit or reject a proposal; accept starts its actions with the brief's limits applied
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/proposals/{goal}/decision (the `DecideDataProposal` operationId).
+func (c *ClientWithResponses) DecideDataProposalWithResponse(ctx context.Context, id DatasetId, goal string, body DecideDataProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideDataProposalResponse, error) {
+	rsp, err := c.DecideDataProposal(ctx, id, goal, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideDataProposalResponse(rsp)
 }
 
 // ListDatasetQuestionsWithResponse Read the stored questions CEAP asked about a dataset and the datasets linked to it, mined once per new version of each table
@@ -15688,6 +16667,100 @@ func ParseStartBrainLearningResponse(rsp *http.Response) (*StartBrainLearningRes
 	return response, nil
 }
 
+// ParseGetDataBriefResponse parses an HTTP response from a GetDataBriefWithResponse call
+func ParseGetDataBriefResponse(rsp *http.Response) (*GetDataBriefResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDataBriefResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataBrief
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutDataBriefResponse parses an HTTP response from a PutDataBriefWithResponse call
+func ParsePutDataBriefResponse(rsp *http.Response) (*PutDataBriefResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutDataBriefResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataBrief
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListDatasetChecksResponse parses an HTTP response from a ListDatasetChecksWithResponse call
 func ParseListDatasetChecksResponse(rsp *http.Response) (*ListDatasetChecksResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -15797,6 +16870,53 @@ func ParseReviewDatasetCheckResponse(rsp *http.Response) (*ReviewDatasetCheckRes
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDataClaimsResponse parses an HTTP response from a ListDataClaimsWithResponse call
+func ParseListDataClaimsResponse(rsp *http.Response) (*ListDataClaimsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDataClaimsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataClaims
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 
@@ -16473,6 +17593,107 @@ func ParseGetDatasetProfileResponse(rsp *http.Response) (*GetDatasetProfileRespo
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDataProposalsResponse parses an HTTP response from a ListDataProposalsWithResponse call
+func ParseListDataProposalsResponse(rsp *http.Response) (*ListDataProposalsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDataProposalsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataProposals
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideDataProposalResponse parses an HTTP response from a DecideDataProposalWithResponse call
+func ParseDecideDataProposalResponse(rsp *http.Response) (*DecideDataProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideDataProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GoalProposal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
