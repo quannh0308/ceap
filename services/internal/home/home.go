@@ -57,7 +57,8 @@ func BuildHome(x Facts) Home {
 	}
 	h.Notes = buildNotes(x)
 	h.StandsOut, h.Answers, h.Pages = pickStandsOut(x.Questions), x.Answers, FindPages(f)
-	h.Actions = PickTop(SuggestActions(x))
+	all := SuggestActions(x)
+	h.Actions = all[:min(TopActions, len(all))]
 	return h
 }
 
@@ -202,3 +203,14 @@ func judgeRelation(fact business.Fact) (string, bool) {
 	return fmt.Sprintf("Orders with %s %s took %.1f days from %s to %s, against %.1f days at score %s: slower orders got lower scores in this data.",
 		score, hi.Label, hi.Value, from, to, lo.Value, lo.Label), true
 }
+
+// DescribeSpan says what the main table counts and the time it covers, such as "99,441 orders, Sep 2016 to Oct 2018".
+func DescribeSpan(f Family) string {
+	out := formatCount(mainRows(f)) + " " + mainUnit(f)
+	if from, to, ok := timeSpan(f); ok {
+		out += ", " + from + " to " + to
+	}
+	return out
+}
+
+func FormatCount(n int64) string { return formatCount(n) }

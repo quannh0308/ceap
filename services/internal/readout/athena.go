@@ -35,18 +35,33 @@ func NewAthenaRunner(client chooser.AthenaAPI, workgroup, catalog string, sleep 
 }
 
 func (r *AthenaRunner) RunQuery(ctx context.Context, sql string, params []string) ([]Row, error) {
+	rows, _, err := r.runQuery(ctx, sql, params)
+	return rows, err
+}
+
+// RunQueryID runs a query and also says which Athena query ran it, for the pin of its result.
+func (r *AthenaRunner) RunQueryID(ctx context.Context, sql string) (rows [][]string, queryID string, err error) {
+	found, id, err := r.runQuery(ctx, sql, nil)
+	for _, row := range found {
+		rows = append(rows, row)
+	}
+	return rows, id, err
+}
+
+func (r *AthenaRunner) runQuery(ctx context.Context, sql string, params []string) ([]Row, string, error) {
 	start, err := r.client.StartQueryExecution(ctx, &athena.StartQueryExecutionInput{
 		QueryString: aws.String(sql), WorkGroup: aws.String(r.workgroup), ExecutionParameters: params,
 		QueryExecutionContext: &types.QueryExecutionContext{Catalog: aws.String(r.catalog), Database: aws.String(database)},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("start readout query: %w: %w", ErrQueryFailed, err)
+		return nil, "", fmt.Errorf("start readout query: %w: %w", ErrQueryFailed, err)
 	}
 	id := aws.ToString(start.QueryExecutionId)
 	if err := r.waitForQuery(ctx, id); err != nil {
-		return nil, err
+		return nil, id, err
 	}
-	return r.collectRows(ctx, id)
+	rows, err := r.collectRows(ctx, id)
+	return rows, id, err
 }
 
 func (r *AthenaRunner) waitForQuery(ctx context.Context, id string) error {

@@ -118,10 +118,30 @@ func SuggestActions(x Facts) []Action {
 	if a, ok := fraudAction(x); ok {
 		out = slices.Insert(out, 0, a)
 	}
+	out = putTopFirst(out)
 	for i := range out {
 		out[i].Rank = i + 1
 	}
 	return out
+}
+
+func putTopFirst(all []Action) []Action {
+	top := PickTop(all)
+	slices.SortStableFunc(top, func(a, b Action) int { return boolOrder(a.State == StateBlocked) - boolOrder(b.State == StateBlocked) })
+	out := append([]Action{}, top...)
+	for i := range all {
+		if !slices.ContainsFunc(top, func(t Action) bool { return t.ID == all[i].ID }) {
+			out = append(out, all[i])
+		}
+	}
+	return out
+}
+
+func boolOrder(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func tierOf(a Action) int {

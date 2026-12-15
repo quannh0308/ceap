@@ -244,3 +244,14 @@ func TestPlanRollupCountsEmptyRecordsOfEachRequest(t *testing.T) {
 		t.Fatalf("counted rollup %+v", r)
 	}
 }
+
+func TestSummaryAndActionsShowTheSameTopActionsInOrder(t *testing.T) {
+	for _, x := range []Facts{olistWithProductGaps(), olistFacts()} {
+		all, h := SuggestActions(x), BuildHome(x)
+		for i, a := range h.Actions {
+			if all[i].ID != a.ID || all[i].Rank != i+1 {
+				t.Fatalf("summary %d is %s, actions list has %s", i, a.ID, all[i].ID)
+			}
+		}
+	}
+}

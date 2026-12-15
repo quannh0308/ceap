@@ -10,6 +10,7 @@ import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
 import { anomalyJobName } from './anomaly-job';
+import { NAMESPACE } from './data-stack';
 import { GLUE_TIMEOUT_MINUTES, SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
@@ -39,6 +40,7 @@ export interface IngestWorkflowProps {
   profileJobName: string;
   proposer: lambda.IFunction;
   apiFunctionArn: string;
+  tableBucketArn: string;
   removalPolicy: RemovalPolicy;
 }
 
@@ -97,6 +99,7 @@ export class IngestWorkflow extends Construct {
       .next(catchInto(this.markStatus(props, 'MarkProfiling', 'PROFILING', {})))
       .next(catchInto(this.runJob(props.profileJobName, 'RunProfile', { '--summary_uri': buildSummaryUri(props.artifacts) })))
       .next(catchInto(this.readSummary(props)))
+      .next(catchInto(this.keepSnapshots(props)))
       .next(catchInto(this.markStatus(props, 'MarkReady', 'READY', READY_COUNTS)))
       .next(this.proposeSchema(props, checks))
       .next(checks);
@@ -114,6 +117,24 @@ export class IngestWorkflow extends Construct {
     checks.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.input %}' });
     checks.next(next);
     return checks;
+  }
+
+  // A pin reads its numbers again on the snapshot it stored, so S3 Tables must never expire a dataset table's snapshots.
+  private keepSnapshots(props: IngestWorkflowProps): tasks.CallAwsService {
+    return tasks.CallAwsService.jsonata(this, 'KeepSnapshots', {
+      service: 's3tables',
+      action: 'putTableMaintenanceConfiguration',
+      iamResources: [`${props.tableBucketArn}/table/*`],
+      iamAction: 's3tables:PutTableMaintenanceConfiguration',
+      parameters: {
+        TableBucketARN: props.tableBucketArn,
+        Namespace: NAMESPACE,
+        Name: "{% 'ds_' & $id %}",
+        Type: 'icebergSnapshotManagement',
+        Value: { Status: 'disabled' },
+      },
+      outputs: '{% $states.input %}',
+    });
   }
 
   private mineQuestions(props: IngestWorkflowProps, next: sfn.IChainable): sfn.TaskStateBase {
