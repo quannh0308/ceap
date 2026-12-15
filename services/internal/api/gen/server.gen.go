@@ -2577,7 +2577,7 @@ type McpServerRequest struct {
 // Measured defines model for Measured.
 type Measured struct {
 	Name  string  `json:"name"`
-	Value float32 `json:"value"`
+	Value float64 `json:"value"`
 }
 
 // Model defines model for Model.
@@ -2938,7 +2938,7 @@ type ProposalExpected struct {
 	Decider string   `json:"decider"`
 	Noun    *string  `json:"noun,omitempty"`
 	Text    string   `json:"text"`
-	Value   *float32 `json:"value,omitempty"`
+	Value   *float64 `json:"value,omitempty"`
 }
 
 // ProposalFact defines model for ProposalFact.

@@ -103,8 +103,9 @@ type Inputs struct {
 func Assemble(in Inputs, goals []Goal) []Proposal {
 	limits := ReadLimits(in.Claims)
 	out := make([]Proposal, 0, len(goals))
-	for _, g := range goals {
-		out = append(out, assembleOne(in, g, limits))
+	for n := range goals {
+		g := &goals[n]
+		out = append(out, assembleOne(in, *g, limits))
 	}
 	return out
 }
@@ -117,13 +118,16 @@ func assembleOne(in Inputs, g Goal, limits []Limit) Proposal {
 		p.Saw = append(p.Saw, Seen{Text: f, Source: SourceData})
 	}
 	relied := reliedClaims(g, in.Claims)
-	for _, c := range relied {
+	for n := range relied {
+		c := &relied[n]
 		p.Saw = append(p.Saw, Seen{Text: fmt.Sprintf("The brief says %q; the data: %s.", c.Sentence, c.Check.Detail), Source: SourceBoth})
 		p.Goal.Claims = appendNew(p.Goal.Claims, c.ID)
 	}
 	cadence := limitValue(limits, "cadence")
-	for _, a := range ActionsFor(g, in.Actions) {
-		p.Steps = append(p.Steps, toStep(a, cadence))
+	served := ActionsFor(g, in.Actions)
+	for n := range served {
+		a := &served[n]
+		p.Steps = append(p.Steps, toStep(*a, cadence))
 	}
 	p.Expected = expect(g, in)
 	p.Risks = listRisks(p, in, relied)
@@ -165,13 +169,14 @@ func learnedOutcome(o Outcome, st brain.State) Outcome {
 
 func reliedClaims(g Goal, claims []Claim) []Claim {
 	var out []Claim
-	for _, c := range claims {
+	for n := range claims {
+		c := &claims[n]
 		if c.Kind != KindDefinition || c.Check.Result == CannotTest {
 			continue
 		}
 		if slices.Contains(g.Claims, c.ID) || slices.ContainsFunc(c.Columns(), func(col string) bool { return slices.Contains(g.Columns, col) }) ||
-			conditionTouches(c, g.Columns) {
-			out = append(out, c)
+			conditionTouches(*c, g.Columns) {
+			out = append(out, *c)
 		}
 	}
 	return out
@@ -196,7 +201,9 @@ func toStep(a home.Action, cadence string) Step {
 
 func expect(g Goal, in Inputs) Expected {
 	best := Expected{Decider: DeciderNone}
-	for _, a := range ActionsFor(g, in.Actions) {
+	served := ActionsFor(g, in.Actions)
+	for n := range served {
+		a := &served[n]
 		if a.ExpectedValue == nil || best.Value != nil && *best.Value >= *a.ExpectedValue {
 			continue
 		}
@@ -248,7 +255,8 @@ func listRisks(p Proposal, in Inputs, relied []Claim) []string {
 	if p.Expected.Decider == DeciderRule {
 		out = append(out, "The simple rule decides, because the learned model did not beat it.")
 	}
-	for _, c := range relied {
+	for n := range relied {
+		c := &relied[n]
 		if c.Check.Result == Contradicted {
 			out = append(out, fmt.Sprintf("The brief says %q, but the data says %s. CEAP keeps the data's reading.", c.Sentence, c.Check.Detail))
 		}
@@ -271,7 +279,8 @@ func hasAction(actions []home.Action, id string) bool {
 
 func listQuestions(claims []Claim, limits []Limit) []string {
 	var out []string
-	for _, c := range claims {
+	for n := range claims {
+		c := &claims[n]
 		if c.Kind == KindDefinition && c.Check.Result == CannotTest {
 			out = append(out, fmt.Sprintf("How can CEAP check %q against the data?", c.Sentence))
 		}
@@ -287,16 +296,24 @@ func listQuestions(claims []Claim, limits []Limit) []string {
 func summarize(p Proposal) string {
 	parts := []string{p.Goal.Title + "."}
 	if len(p.Steps) > 0 {
-		parts = append(parts, "CEAP would start "+strings.ToLower(p.Steps[0].Title)+".")
+		parts = append(parts, startText(p.Steps[0]))
 	}
 	parts = append(parts, p.Expected.Text)
 	return strings.Join(parts, " ")
 }
 
+func startText(s Step) string {
+	if s.Cadence != "" {
+		return fmt.Sprintf("CEAP would start %s, run %s.", strings.ToLower(s.Title), s.Cadence)
+	}
+	return "CEAP would start " + strings.ToLower(s.Title) + "."
+}
+
 // ReadLimits maps each limit claim to a setting CEAP can enforce, or says it cannot yet.
 func ReadLimits(claims []Claim) []Limit {
 	var out []Limit
-	for _, c := range claims {
+	for n := range claims {
+		c := &claims[n]
 		if c.Kind != KindLimit {
 			continue
 		}
@@ -310,7 +327,7 @@ func ReadLimits(claims []Claim) []Limit {
 	return out
 }
 
-func enforce(l Limit) (bool, string) {
+func enforce(l Limit) (enforced bool, reason string) {
 	switch l.Setting {
 	case "cadence":
 		if l.Value == "daily" || l.Value == "weekly" {

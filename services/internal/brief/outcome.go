@@ -99,12 +99,12 @@ func mentions(condition, col string) bool {
 }
 
 // BuildLabel turns a goal claim's table and condition into a label on the brain's orders, or says why it cannot.
-func BuildLabel(f home.Family, p brain.Plan, c Claim) (Label, string, error) {
+func BuildLabel(f home.Family, p brain.Plan, c Claim) (label Label, sql string, err error) {
 	return CheckLabel(f, p, c.Table, c.Condition, c.HorizonDays)
 }
 
 // CheckLabel runs a label through the read-only validator, the version pin and the leak screen; an error is the reason it is not accepted.
-func CheckLabel(f home.Family, p brain.Plan, table, condition string, horizonDays int) (Label, string, error) {
+func CheckLabel(f home.Family, p brain.Plan, table, condition string, horizonDays int) (label Label, sql string, err error) {
 	t := f.Table(table)
 	if t.Dataset == "" {
 		return Label{}, "", fmt.Errorf("%w: no table for the goal", check.ErrBadRule)
@@ -120,7 +120,7 @@ func CheckLabel(f home.Family, p brain.Plan, table, condition string, horizonDay
 		l.Key = p.Orders.Key
 		l.Time = timeOf(t)
 	}
-	sql := labelSQL(f, p, l)
+	sql = labelSQL(f, p, l)
 	if err := PinnedTo(sql, f.Versions()); err != nil {
 		return Label{}, "", err
 	}
@@ -128,8 +128,9 @@ func CheckLabel(f home.Family, p brain.Plan, table, condition string, horizonDay
 }
 
 func timeOf(t business.Table) string {
-	for _, c := range t.Columns {
-		if business.IsTime(c) {
+	for n := range t.Columns {
+		c := &t.Columns[n]
+		if business.IsTime(*c) {
 			return c.Name
 		}
 	}

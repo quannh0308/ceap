@@ -4715,7 +4715,7 @@ components:
       required: [name, value]
       properties:
         name: { type: string }
-        value: { type: number }
+        value: { type: number, format: double }
     ClaimCheck:
       type: object
       description: The pinned check of one claim; every number comes from its query
@@ -4786,7 +4786,7 @@ components:
       required: [decider, text]
       properties:
         decider: { type: string, pattern: "^(model|rule|none)$" }
-        value: { type: number }
+        value: { type: number, format: double }
         noun: { type: string }
         text: { type: string }
     ProposalLimit:

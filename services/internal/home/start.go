@@ -1,6 +1,7 @@
 package home
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -88,7 +89,7 @@ func campaignSpec(f Family, a Action, run string) string {
 	return fmt.Sprintf("program: %s\ndataset: %s\njoins:\n%sgaps: gaps.sql\nsubject: %s\nschedule: %s\n"+
 		"eligibility:\n  cooldown_days: %d\nactions:\n  - kind: ask\n    who: customer\n    channel: email\n"+
 		"choose: best_value_minus_cost\narbitration:\n  priority: 30\n  budget:\n    asks_per_person_per_day: 1\n"+
-		"holdout: %.2f\nsuccess: answered\n", ProgramID(a.ID, f.ID), s.Orders, strings.Join(lines, ""), s.OrderKey, run, CooldownDay, max(a.Holdout, MinHoldout))
+		"holdout: %.2f\nsuccess: answered\n", ProgramID(a.ID, f.ID), s.Orders, strings.Join(lines, ""), s.OrderKey, run, cmp.Or(a.CooldownDays, CooldownDay), max(a.Holdout, MinHoldout))
 }
 
 func campaignGaps(f Family, ask, filter string) string {

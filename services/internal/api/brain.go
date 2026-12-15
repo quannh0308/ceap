@@ -25,11 +25,11 @@ type loopStep = struct {
 }
 
 func (s *Server) GetDataBrain(ctx context.Context, req gen.GetDataBrainRequestObject) (gen.GetDataBrainResponseObject, error) {
-	f, _, err := s.loadFamily(ctx, req.Id)
+	x, actions, err := s.suggestActions(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.readBrain(ctx, f)
+	out, err := s.readBrain(ctx, x.Family, actions)
 	return gen.GetDataBrain200JSONResponse(out), err
 }
 
@@ -41,14 +41,21 @@ func (s *Server) StartBrainLearning(ctx context.Context, req gen.StartBrainLearn
 	if s.deps.Home.Blobs == nil || s.deps.Home.Brain == nil || s.deps.Home.BrainJob == "" {
 		return nil, ErrBrainJobMissing
 	}
-	p := brain.PlanOutcomes(f)
+	p, err := s.planFor(ctx, f)
+	if err != nil {
+		return nil, err
+	}
 	if len(p.Supported()) == 0 {
 		return nil, &dataset.FieldError{Field: "id", Reason: "the family has no outcome to learn: " + missingRoles(p)}
 	}
 	if _, err := brain.StartLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Brain, s.deps.Home.BrainJob, p, familyRows(f), s.deps.Now().UTC()); err != nil {
 		return nil, err
 	}
-	out, err := s.readBrain(ctx, f)
+	_, actions, err := s.suggestActions(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.readBrain(ctx, f, actions)
 	return gen.StartBrainLearning200JSONResponse(out), err
 }
 
@@ -67,7 +74,10 @@ func (s *Server) LearnBrains(ctx context.Context) error {
 			slog.WarnContext(ctx, "weekly learn skipped a family", "dataset", id, "error", err)
 			continue
 		}
-		p := brain.PlanOutcomes(f)
+		p, err := s.planFor(ctx, f)
+		if err != nil {
+			return err
+		}
 		if _, err := brain.StartLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Brain, s.deps.Home.BrainJob, p, familyRows(f), s.deps.Now().UTC()); err != nil {
 			return fmt.Errorf("weekly learn of %s: %w", id, err)
 		}
@@ -79,12 +89,19 @@ func (s *Server) refreshBrain(ctx context.Context, f home.Family) error {
 	if s.deps.Home.Blobs == nil || s.deps.Home.Brain == nil || s.deps.Home.BrainJob == "" {
 		return nil
 	}
-	_, err := brain.RefreshLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Brain, s.deps.Home.BrainJob, brain.PlanOutcomes(f), familyRows(f), s.deps.Now().UTC())
+	p, err := s.planFor(ctx, f)
+	if err != nil {
+		return err
+	}
+	_, err = brain.RefreshLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Brain, s.deps.Home.BrainJob, p, familyRows(f), s.deps.Now().UTC())
 	return err
 }
 
-func (s *Server) readBrain(ctx context.Context, f home.Family) (gen.DataBrain, error) {
-	p := brain.PlanOutcomes(f)
+func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Action) (gen.DataBrain, error) {
+	p, err := s.planFor(ctx, f)
+	if err != nil {
+		return gen.DataBrain{}, err
+	}
 	out := gen.DataBrain{Id: f.ID, State: brain.StateUnavailable, Models: []gen.LearnedModel{}}
 	var st brain.State
 	var rollup home.Rollup
@@ -109,7 +126,7 @@ func (s *Server) readBrain(ctx context.Context, f home.Family) (gen.DataBrain, e
 	for _, o := range p.Outcomes {
 		out.Models = append(out.Models, describeModel(o, st))
 	}
-	out.Loop = buildLoop(rollup, st)
+	out.Loop = buildLoop(rollup, st, actions)
 	return out, nil
 }
 
@@ -157,7 +174,7 @@ func fillModel(m *gen.LearnedModel, got *brain.Model) {
 	}
 }
 
-func buildLoop(r home.Rollup, st brain.State) []loopStep {
+func buildLoop(r home.Rollup, st brain.State, actions []home.Action) []loopStep {
 	notice := loopStep{Step: "notice", Label: "Notice facts in the data", State: "waiting"}
 	if t := parseBuiltAt(r.BuiltAt); t != nil {
 		notice.State, notice.At = "done", t
@@ -177,7 +194,7 @@ func buildLoop(r home.Rollup, st brain.State) []loopStep {
 	}
 	return []loopStep{
 		notice, predict, decide,
-		{Step: "act", Label: "Run campaigns and data requests", State: "waiting"},
+		buildActStep(actions),
 		learn,
 	}
 }
@@ -204,4 +221,38 @@ func (s *Server) readPredictions(ctx context.Context, id string) (map[string]hom
 	}
 	st, _, err := brain.ReadState(ctx, s.deps.Home.Blobs, id)
 	return brain.Predictions(st), err
+}
+
+// buildActStep says which actions are on, from the actions themselves, so every client sees the same loop.
+func buildActStep(actions []home.Action) loopStep {
+	act := loopStep{Step: "act", Label: "Run campaigns and data requests", State: "waiting"}
+	var parts []string
+	checks := 0
+	for n := range actions {
+		a := &actions[n]
+		switch {
+		case a.State == home.StateRunning || a.State == home.StateDone:
+			parts = append(parts, onText(a))
+			act.State = "done"
+		case a.Kind == "check" && a.State == home.StateSuggested:
+			checks++
+		}
+	}
+	if checks == 1 {
+		parts = append(parts, "1 check suggested")
+	}
+	if checks > 1 {
+		parts = append(parts, fmt.Sprintf("%d checks suggested", checks))
+	}
+	if len(parts) > 0 {
+		act.Note = optionalText(strings.Join(parts, "; "))
+	}
+	return act
+}
+
+func onText(a *home.Action) string {
+	if a.Kind == home.KindStatus {
+		return "Status columns on"
+	}
+	return a.Title + ": on"
 }

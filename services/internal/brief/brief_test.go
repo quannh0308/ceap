@@ -81,9 +81,9 @@ func (f *fakeBlobs) PutBlob(_ context.Context, pk, sk string, body []byte, _ tim
 	return nil
 }
 
-func (f *fakeBlobs) GetBlob(_ context.Context, pk, sk string) ([]byte, bool, error) {
-	body, ok := f.items[pk+"/"+sk]
-	return body, ok, nil
+func (f *fakeBlobs) GetBlob(_ context.Context, pk, sk string) (body []byte, found bool, err error) {
+	body, found = f.items[pk+"/"+sk]
+	return body, found, nil
 }
 
 type fakeReader struct {
@@ -329,8 +329,8 @@ func TestDataGoalsComeFromOutcomesAndFactsRankedByValue(t *testing.T) {
 func TestBriefGoalsComeFirstThenAtMostTwoOfCEAPs(t *testing.T) {
 	f := olist()
 	data := DataGoals(f, brain.PlanOutcomes(f), olistFacts(), olistActions())
-	review := BriefGoal(Claim{ID: "c2", Text: "more reviews on products with none", Act: ActReview}, Outcome{Name: brain.ReviewText, State: OutcomeBuiltIn}, f)
-	failed := BriefGoal(Claim{ID: "c4", Text: "fewer returns"}, Outcome{Name: "goal-fewer-returns", State: OutcomeFailed, Reason: "no table"}, f)
+	review := GoalOf(Claim{ID: "c2", Text: "more reviews on products with none", Act: ActReview}, Outcome{Name: brain.ReviewText, State: OutcomeBuiltIn}, f)
+	failed := GoalOf(Claim{ID: "c4", Text: "fewer returns"}, Outcome{Name: "goal-fewer-returns", State: OutcomeFailed, Reason: "no table"}, f)
 	got := MergeGoals([]Goal{failed, review}, data)
 	if len(got) != 4 || got[0].ID != "more-reviews-on-products-with-none" || got[0].Source != SourceBoth || got[3].ID != "goal-fewer-returns" {
 		t.Fatalf("merged = %+v", got)
@@ -373,7 +373,7 @@ func TestAssembleBuildsOneProposalPerGoal(t *testing.T) {
 	claims[0].Check = Check{Result: Contradicted, Detail: "99,441 customer_id values belong to 96,096 customer_unique_id values"}
 	claims = append(claims, Claim{ID: "c4", Kind: KindDefinition, Sentence: "reviews are honest", Check: Check{Result: CannotTest}},
 		Claim{ID: "c5", Kind: KindLimit, Sentence: "budget 200", Setting: "budget", Value: "200"})
-	review := BriefGoal(claims[1], Outcome{Name: brain.ReviewText, State: OutcomeBuiltIn}, f)
+	review := GoalOf(claims[1], Outcome{Name: brain.ReviewText, State: OutcomeBuiltIn}, f)
 	goals := MergeGoals([]Goal{review}, DataGoals(f, brain.PlanOutcomes(f), olistFacts(), olistActions()))
 	st := brain.State{Models: []brain.Model{{Name: brain.Repurchase, State: "rejected", Examples: 300, Decider: "rule", Scores: &brain.Scores{}}}}
 	rec := map[string]Record{"cut-bad-reviews": {State: ProposalRejected}}
@@ -388,7 +388,7 @@ func TestAssembleBuildsOneProposalPerGoal(t *testing.T) {
 	if !strings.Contains(strings.Join(p.Risks, " "), "No contact column") || len(p.Questions) != 2 {
 		t.Fatalf("risks %v questions %v", p.Risks, p.Questions)
 	}
-	if !strings.Contains(p.Summary, "About 51 written reviews") {
+	if !strings.Contains(p.Summary, "run weekly. About 51 written reviews") {
 		t.Fatalf("summary = %q", p.Summary)
 	}
 	if got[1].State != ProposalRejected {

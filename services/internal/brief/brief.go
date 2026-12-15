@@ -188,7 +188,8 @@ func GoalsKey(id string) string { return "GOALS#" + id }
 // WriteGoals stores the family's current goals under GOALS#<family>.
 func WriteGoals(ctx context.Context, b home.BlobStore, id, mode string, goals []Goal, now time.Time) error {
 	r := GoalRecord{Mode: mode, Goals: make([]GoalEntry, 0, len(goals))}
-	for _, g := range goals {
+	for n := range goals {
+		g := &goals[n]
 		r.Goals = append(r.Goals, GoalEntry{ID: g.ID, Title: g.Title, Source: g.Source, Origin: g.Origin, Outcome: g.Outcome.Name, State: g.Outcome.State})
 	}
 	body, err := json.Marshal(r)

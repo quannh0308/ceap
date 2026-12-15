@@ -31,12 +31,12 @@ var (
 
 // Outcome is one model the family can or cannot support, with the role it lacks.
 type Outcome struct {
-	Name    string `json:"name"`
-	Label   string `json:"label"`
-	Entity  string `json:"entity"`
-	Rule    string `json:"rule,omitempty"`
-	Noun    string `json:"noun,omitempty"`
-	Missing string `json:"missing,omitempty"`
+	Name    string  `json:"name"`
+	Label   string  `json:"label"`
+	Entity  string  `json:"entity"`
+	Rule    string  `json:"rule,omitempty"`
+	Noun    string  `json:"noun,omitempty"`
+	Missing string  `json:"missing,omitempty"`
 	Custom  *Custom `json:"custom,omitempty"`
 }
 

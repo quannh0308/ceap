@@ -77,8 +77,9 @@ func CandidateGoal(f home.Family, p brain.Plan, c Candidate) Goal {
 // DataGoals proposes CEAP's own goals from the outcomes the family supports, the facts it mined and offered candidates, best first.
 func DataGoals(f home.Family, p brain.Plan, facts []business.Fact, actions []home.Action, candidates ...Candidate) []Goal {
 	var out []Goal
-	for _, c := range candidates {
-		out = append(out, CandidateGoal(f, p, c))
+	for n := range candidates {
+		c := &candidates[n]
+		out = append(out, CandidateGoal(f, p, *c))
 	}
 	for _, o := range p.Outcomes {
 		if g, ok := outcomeGoal(f, o, facts); ok {
@@ -86,7 +87,7 @@ func DataGoals(f home.Family, p brain.Plan, facts []business.Fact, actions []hom
 		}
 	}
 	if !slices.ContainsFunc(out, func(g Goal) bool { return g.Act == ActWinBack }) {
-		if g, ok := segmentGoal(f, facts); ok {
+		if g, ok := segmentGoal(facts); ok {
 			out = append(out, g)
 		}
 	}
@@ -133,7 +134,7 @@ func personAssumption(s home.Shop) string {
 	return "Each buyer id names one person."
 }
 
-func segmentGoal(f home.Family, facts []business.Fact) (Goal, bool) {
+func segmentGoal(facts []business.Fact) (Goal, bool) {
 	seg := pickFacts(facts, "segment", "")
 	if len(seg) == 0 {
 		return Goal{}, false
@@ -174,7 +175,8 @@ func isFlag(f home.Family, table, col string) bool {
 
 func fillGoal(actions []home.Action) (Goal, bool) {
 	var facts []string
-	for _, a := range actions {
+	for n := range actions {
+		a := &actions[n]
 		if a.Kind == home.KindDataRequest && a.ID != home.ActionContact {
 			facts = append(facts, a.Title+".")
 		}
@@ -216,10 +218,10 @@ func RankGoals(goals []Goal, actions []home.Action) {
 	})
 }
 
-func goalWorth(g Goal, actions []home.Action) (float64, int64) {
-	var value float64
-	var reach int64
-	for _, a := range ActionsFor(g, actions) {
+func goalWorth(g Goal, actions []home.Action) (value float64, reach int64) {
+	served := ActionsFor(g, actions)
+	for n := range served {
+		a := &served[n]
 		if a.ExpectedValue != nil {
 			value = max(value, *a.ExpectedValue)
 		}
@@ -231,15 +233,16 @@ func goalWorth(g Goal, actions []home.Action) (float64, int64) {
 // ActionsFor lists the suggested actions that serve a goal.
 func ActionsFor(g Goal, actions []home.Action) []home.Action {
 	var out []home.Action
-	for _, a := range actions {
+	for n := range actions {
+		a := &actions[n]
 		if serves(g.Act, a) {
-			out = append(out, a)
+			out = append(out, *a)
 		}
 	}
 	return out
 }
 
-func serves(act string, a home.Action) bool {
+func serves(act string, a *home.Action) bool {
 	switch act {
 	case ActWatch:
 		return a.Kind == "check"
@@ -264,7 +267,8 @@ func MergeGoals(fromBrief, fromData []Goal) []Goal {
 	}
 	var ready, blocked []Goal
 	data := slices.Clone(fromData)
-	for _, g := range fromBrief {
+	for n := range fromBrief {
+		g := fromBrief[n]
 		if i := slices.IndexFunc(data, func(d Goal) bool { return sameGoal(g, d) }); i >= 0 {
 			g = joinGoals(g, data[i])
 			data = slices.Delete(data, i, i+1)
@@ -296,8 +300,8 @@ func joinGoals(b, d Goal) Goal {
 	return b
 }
 
-// BriefGoal turns a checked goal claim into a goal.
-func BriefGoal(c Claim, o Outcome, f home.Family) Goal {
+// GoalOf turns a checked goal claim into a goal.
+func GoalOf(c Claim, o Outcome, f home.Family) Goal {
 	act := c.Act
 	if act == "" {
 		act = actOfOutcome[o.Name]
@@ -315,7 +319,8 @@ func BriefGoal(c Claim, o Outcome, f home.Family) Goal {
 
 func conditionColumns(f home.Family, table, condition string) []string {
 	var out []string
-	for _, c := range f.Table(table).Columns {
+	for n := range f.Table(table).Columns {
+		c := &f.Table(table).Columns[n]
 		if mentions(condition, c.Name) {
 			out = append(out, c.Name)
 		}

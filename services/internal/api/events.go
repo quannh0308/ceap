@@ -19,6 +19,7 @@ type ScheduledRunner interface {
 	MineQuestions(ctx context.Context, datasetID string) (business.Stored, error)
 	RefreshHome(ctx context.Context, datasetID, programID string) error
 	LearnBrains(ctx context.Context) error
+	ReadBrief(ctx context.Context, datasetID string) error
 }
 
 // LearnBrainsEvent is what the weekly schedule sends to relearn every family.
@@ -60,6 +61,7 @@ func routeScheduled(ctx context.Context, raw json.RawMessage, runs ScheduledRunn
 		mineQuestionsEvent
 		RefreshHomeEvent
 		LearnBrainsEvent
+		readBriefEvent
 	}
 	if json.Unmarshal(raw, &e) != nil {
 		return false, nil
@@ -76,6 +78,8 @@ func routeScheduled(ctx context.Context, raw json.RawMessage, runs ScheduledRunn
 		return true, runs.RefreshHome(ctx, e.RefreshHome, e.RefreshProgram)
 	case e.LearnBrains != "":
 		return true, runs.LearnBrains(ctx)
+	case e.ReadBrief != "":
+		return true, runs.ReadBrief(ctx, e.ReadBrief)
 	}
 	return false, nil
 }

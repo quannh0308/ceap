@@ -11,8 +11,13 @@ import (
 )
 
 type fakeScheduledRuns struct {
-	started, files, mined, refreshed []string
-	learned                          int
+	started, files, mined, refreshed, briefs []string
+	learned                                  int
+}
+
+func (f *fakeScheduledRuns) ReadBrief(_ context.Context, id string) error {
+	f.briefs = append(f.briefs, id)
+	return nil
 }
 
 func (f *fakeScheduledRuns) LearnBrains(context.Context) error {
@@ -82,5 +87,13 @@ func TestRouteEventsStartsTheWeeklyLearn(t *testing.T) {
 	route := RouteEvents(nil, runs)
 	if _, err := route(context.Background(), json.RawMessage(`{"learnBrains":"weekly"}`)); err != nil || runs.learned != 1 {
 		t.Fatalf("learn brains: %d %v", runs.learned, err)
+	}
+}
+
+func TestRouteEventsReadsABrief(t *testing.T) {
+	runs := &fakeScheduledRuns{}
+	route := RouteEvents(nil, runs)
+	if _, err := route(context.Background(), json.RawMessage(`{"readBrief":"olist"}`)); err != nil || len(runs.briefs) != 1 || runs.briefs[0] != "olist" {
+		t.Fatalf("briefs %v err %v", runs.briefs, err)
 	}
 }

@@ -34,9 +34,9 @@ func Process(ctx context.Context, r ClaimReader, q readout.QueryRunner, f home.F
 		wg.Go(func() { outcomes[i] = checkClaim(ctx, q, f, p, &claims[i]) })
 	}
 	wg.Wait()
-	for i, c := range claims {
-		if c.Kind == KindGoal {
-			out.Goals = append(out.Goals, BriefGoal(c, outcomes[i], f))
+	for i := range claims {
+		if claims[i].Kind == KindGoal {
+			out.Goals = append(out.Goals, GoalOf(claims[i], outcomes[i], f))
 		}
 	}
 	out.Claims = claims
@@ -84,7 +84,8 @@ func goalCheck(o Outcome) Check {
 // GoalOutcomes lists the goals' own outcomes the brain can learn, for its plan.
 func GoalOutcomes(goals []Goal) []brain.Outcome {
 	var out []brain.Outcome
-	for _, g := range goals {
+	for n := range goals {
+		g := &goals[n]
 		o := g.Outcome
 		if o.Spec == nil || o.State != OutcomeLearnable && o.State != OutcomeLearned {
 			continue

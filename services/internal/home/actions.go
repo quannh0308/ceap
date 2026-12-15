@@ -48,6 +48,7 @@ type Action struct {
 	Rank                               int
 	State, Blocked, Cadence, Ask       string
 	Holdout                            float64
+	CooldownDays                       int
 	ProgramID, NeedID, Link            string
 	Dataset, Column, Segment, What     string
 	Columns                            []string

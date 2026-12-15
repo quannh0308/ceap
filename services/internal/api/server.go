@@ -11,6 +11,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/brief"
 	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/config"
@@ -82,6 +83,8 @@ type Deps struct {
 	Needs           NeedStore
 	Sender          NeedSender
 	Home            HomeDeps
+	Briefs          brief.ClaimReader
+	BriefLater      BriefLater
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

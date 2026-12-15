@@ -2926,6 +2926,7 @@ export interface components {
         };
         Measured: {
             name: string;
+            /** Format: double */
             value: number;
         };
         /** @description The pinned check of one claim; every number comes from its query */
@@ -2980,6 +2981,7 @@ export interface components {
         };
         ProposalExpected: {
             decider: string;
+            /** Format: double */
             value?: number;
             noun?: string;
             text: string;

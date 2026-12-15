@@ -69,7 +69,8 @@ func BuildPrompt(text string, f home.Family) string {
 	var schema []string
 	for _, m := range f.Members {
 		cols := make([]string, 0, len(m.Columns))
-		for _, c := range m.Columns {
+		for k := range m.Columns {
+			c := &m.Columns[k]
 			cols = append(cols, c.Name+" ("+c.Type+roleNote(f, m.Dataset, c.Name)+")")
 		}
 		schema = append(schema, fmt.Sprintf("Table %s: %s", m.Dataset, strings.Join(cols, ", ")))
@@ -132,7 +133,8 @@ func ParseClaims(reply string) []Claim {
 		return nil
 	}
 	out := make([]Claim, 0, len(w.Claims))
-	for _, c := range w.Claims {
+	for n := range w.Claims {
+		c := &w.Claims[n]
 		out = append(out, Claim{Kind: c.Kind, Text: llm.CleanText(c.Text, maxText), Sentence: strings.TrimSpace(c.Sentence), Template: c.Template,
 			Table: c.Table, Column: strings.Trim(c.Column, `"`), Against: strings.Trim(c.Against, `"`), Scope: c.Scope, Condition: c.Condition,
 			Outcome: c.Outcome, HorizonDays: c.HorizonDays, Act: c.Act, Setting: c.Setting, Value: fmt.Sprint(orEmpty(c.Value))})
@@ -151,14 +153,15 @@ func orEmpty(v any) any {
 func ValidateClaims(text string, f home.Family, claims []Claim) []Claim {
 	brief := normalize(text)
 	var out []Claim
-	for _, c := range claims {
+	for n := range claims {
+		c := &claims[n]
 		if len(out) == MaxClaims {
 			break
 		}
 		if c.Sentence == "" || !strings.Contains(brief, normalize(c.Sentence)) {
 			continue
 		}
-		if fixed, ok := checkShape(f, c); ok {
+		if fixed, ok := checkShape(f, *c); ok {
 			fixed.ID = fmt.Sprintf("c%d", len(out)+1)
 			out = append(out, fixed)
 		}

@@ -40,6 +40,9 @@ var wantTools = map[string]string{
 	"list_actions":      "ListDatasetActions",
 	"status_columns":    "GetDatasetStatusColumns",
 	"data_brain":        "GetDataBrain",
+	"read_brief":        "GetDataBrief",
+	"list_claims":       "ListDataClaims",
+	"list_proposals":    "ListDataProposals",
 }
 
 func findTool(t failer, name string) *Tool {

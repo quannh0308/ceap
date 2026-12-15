@@ -151,10 +151,10 @@ func findNeed(needs []need.Need, id string) (need.Need, bool) {
 
 func mapHomeError(err error, body gen.Error) (int, gen.Error, bool) {
 	switch {
-	case errors.Is(err, ErrActionNotFound):
+	case errors.Is(err, ErrActionNotFound), errors.Is(err, ErrProposalNotFound):
 		body.Code = "not_found"
 		return http.StatusNotFound, body, true
-	case errors.Is(err, home.ErrNotStartable):
+	case errors.Is(err, home.ErrNotStartable), errors.Is(err, ErrBriefStoreMissing):
 		body.Code = "conflict"
 		return http.StatusConflict, body, true
 	case errors.Is(err, home.ErrBadProduct):
