@@ -274,15 +274,9 @@
 <body>
 <header class="top">
   <span class="brand">CEAP</span>
-  <button class="switch" id="orgbtn" aria-haspopup="menu" aria-expanded="false" aria-label="Organization">Example Group ▾</button>
   <button class="picker" id="picker" aria-label="Unit"><span>▤</span><span class="path" id="pathtext">Example Group</span><span class="sep">▾</span></button>
   <span class="mock">Mockup, milestone 41</span>
   <button class="theme" id="theme" aria-label="Change theme">Theme: auto</button>
-  <div class="menu" id="orgmenu" role="menu" aria-label="Organizations">
-    <button role="menuitem" aria-current="true">Example Group</button>
-    <button role="menuitem">Example Group sandbox</button>
-    <p class="muted" style="margin:6px 10px">The switcher shows only when you belong to two or more organizations.</p>
-  </div>
 </header>
 <div class="shell">
   <nav class="rail" aria-label="Main">
@@ -322,6 +316,8 @@
   <h1>Organization</h1>
   <p class="lead">One tree of units. A role on a unit holds on its whole subtree. The kind is a free label; CEAP decides nothing by it.</p>
   <div class="tabs" role="tablist"><a href="#tree" class="on">Tree</a><a href="#members">Members</a><a href="#roles">Roles</a><a href="#limits">Limits</a><a href="#ownership">Ownership</a><a href="#sharing">Sharing</a></div>
+  <div class="row" style="margin-bottom:12px"><span class="seg" role="group" aria-label="View the tree as"><button type="button" data-view="root" aria-pressed="true">Admin of Example Group</button><button type="button" data-view="care" aria-pressed="false">Admin of Customer care</button></span></div>
+  <div id="tree-root">
   <div class="row" style="margin-bottom:12px"><button class="btn fill">Add a unit below Example Group</button><button class="btn">Move a unit</button></div>
   <ul class="tree">
     <li><div class="unit"><div><span class="nm">Example Group</span><span class="kind">organization</span>
@@ -346,6 +342,25 @@
       </ul>
     </li>
   </ul>
+  </div>
+  <div id="tree-care" hidden>
+  <div class="row" style="margin-bottom:12px"><button class="btn fill">Add a unit below Customer care</button></div>
+  <ul class="tree">
+    <li><div class="unit"><div><span class="nm">Example Group</span><span class="kind">organization</span>
+      <div class="nums"><span>Above your reach: name only</span></div></div></div>
+      <ul>
+        <li><div class="unit"><div><span class="nm">Retail</span><span class="kind">business unit</span>
+          <div class="nums"><span>Above your reach: name only</span></div></div></div>
+          <ul>
+            <li><div class="unit cur"><div><span class="nm">Customer care</span><span class="kind">team</span>
+              <div class="nums"><span>2 members</span><span>2 datasets</span><span>198,665 rows</span><span>1 model</span></div></div><button class="pin" data-pin="care">pin</button></div></li>
+          </ul>
+        </li>
+      </ul>
+    </li>
+  </ul>
+  <p class="muted">An admin of Customer care sees the units above it as names only, and no sibling team. Payments and Orders and delivery are not shown.</p>
+  </div>
   <div class="note" style="margin-top:16px">Access checks: <b>Log</b>. CEAP checks every request and logs what it would refuse, and refuses nothing yet. 3 requests would have been refused in the last 7 days. <a href="#audit">Read them</a>, then switch to <b>On</b>.</div>
 </section>
 
@@ -355,7 +370,7 @@
   <h1>Members of Customer care</h1>
   <p class="lead">Retail › Customer care. Roles held above this unit show where they come from.</p>
   <div class="tabs"><a href="#tree">Tree</a><a href="#members" class="on">Members</a><a href="#roles">Roles</a><a href="#limits">Limits</a><a href="#ownership">Ownership</a><a href="#sharing">Sharing</a></div>
-  <div class="row" style="margin-bottom:12px"><button class="btn fill">Add a member</button><button class="btn">Add a machine client</button></div>
+  <div class="row" style="margin-bottom:12px"><button class="btn fill">Add a member</button></div>
   <div class="card">
     <table class="stack">
       <thead><tr><th>Person</th><th>Role here</th><th>Comes from</th><th></th></tr></thead>
@@ -364,7 +379,6 @@
         <tr><td data-l="Person">tuan@example.com</td><td data-l="Role here"><span class="chip info">scientist</span></td><td data-l="Comes from">Customer care</td><td><button class="btn">Change</button></td></tr>
         <tr><td data-l="Person">linh@example.com</td><td data-l="Role here"><span class="chip info">admin</span></td><td data-l="Comes from"><span class="from">from Example Group</span></td><td></td></tr>
         <tr><td data-l="Person">khoa@example.com</td><td data-l="Role here"><span class="chip info">viewer</span></td><td data-l="Comes from"><span class="from">from Retail</span></td><td></td></tr>
-        <tr><td data-l="Person">reviews-bot (client)</td><td data-l="Role here"><span class="chip info">analyst</span></td><td data-l="Comes from">Customer care</td><td><button class="btn">Change</button></td></tr>
       </tbody>
     </table>
     <p class="muted" style="margin-top:8px">A change holds on the person's next request, within 60 seconds. No sign-out is needed. Names are invented.</p>
@@ -596,14 +610,16 @@ function openPicker() {
     <p class="muted">Only units in your reach show here. The pick filters Home, Data, Models and Reports to its subtree, and the link keeps it as <code>?unit=</code>.</p>`, window.innerWidth <= 900);
 }
 document.getElementById('picker').onclick = openPicker;
-const orgbtn = document.getElementById('orgbtn'), orgmenu = document.getElementById('orgmenu');
-orgbtn.onclick = e => { e.stopPropagation(); const on = !orgmenu.classList.contains('on'); orgmenu.classList.toggle('on', on); orgbtn.setAttribute('aria-expanded', on); };
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.getElementById('tree-root').hidden = b.dataset.view !== 'root';
+  document.getElementById('tree-care').hidden = b.dataset.view !== 'care';
+});
 document.addEventListener('click', e => {
-  if (!e.target.closest('#orgmenu') && e.target !== orgbtn) { orgmenu.classList.remove('on'); orgbtn.setAttribute('aria-expanded', 'false'); }
   const p = e.target.closest('.pin'); if (p) { e.stopPropagation(); openDrawer(`<div class="crumbs">Source</div><h2>Where this number comes from</h2><pre>${(SRC[p.dataset.pin] || SRC.rows).replace(/</g, '&lt;')}</pre><p class="muted">Rollups are derived pins over each unit's own pins.</p>`); return; }
   const u = e.target.closest('[data-unit]'); if (u) { cur = u.dataset.unit; render(); closeDrawer(); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDrawer(); orgmenu.classList.remove('on'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
 const themes = ['auto', 'light', 'dark']; let ti = 0;
 function setTheme(t) { ti = themes.indexOf(t); if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; document.getElementById('theme').textContent = 'Theme: ' + t; }
 document.getElementById('theme').onclick = () => setTheme(themes[(ti + 1) % 3]);
