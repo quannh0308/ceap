@@ -3615,6 +3615,8 @@ export interface components {
             coldStart: components["schemas"]["StepCard"][];
             production: components["schemas"]["StepCard"][];
             lineage?: components["schemas"]["Lineage"];
+            /** @description One lineage per champion model */
+            lineages?: components["schemas"]["Lineage"][];
         };
         StepCard: {
             loop: number;

@@ -63,6 +63,11 @@ func (s *Server) GetPipeline(ctx context.Context, req gen.GetPipelineRequestObje
 		converted := convertLineage(l)
 		out.Lineage = &converted
 	}
+	all := []gen.Lineage{}
+	for _, l := range pipeline.TraceChampions(p.Family, in.Brain, in.Actions) {
+		all = append(all, convertLineage(l))
+	}
+	out.Lineages = &all
 	return gen.GetPipeline200JSONResponse(out), nil
 }
 

@@ -233,7 +233,7 @@ func TestLineageRunsFromTheRecipeToTheActionsThatUseTheModel(t *testing.T) {
 	if strings.Join(kinds, ",") != "source,source,features,model,action" {
 		t.Fatal(kinds)
 	}
-	if labels[0] != "orders v1" || l.Nodes[0].Note != "snapshot 51" || labels[2] != "2 features" || labels[3] != "review-writer v9 (champion)" {
+	if labels[0] != "orders, version 1" || l.Nodes[0].Note != "snapshot 51" || labels[2] != "2 features" || labels[3] != "review-writer, version 9 (champion)" {
 		t.Fatal(labels)
 	}
 	if l.Nodes[4].Note != "blocked: no contact column" || !strings.HasSuffix(l.Nodes[4].Link, "open=campaign-reviews") {

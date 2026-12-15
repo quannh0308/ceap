@@ -39,14 +39,14 @@ func TraceModel(family string, m *brain.Model, actions []home.Action) Lineage {
 		out.Nodes = append(out.Nodes, Node{Kind: NodeSource, ID: family, Label: "source not recorded", Note: "this version has no recipe", Link: "/data/" + family + "/details/tables"})
 	}
 	for _, d := range rec.Data {
-		out.Nodes = append(out.Nodes, Node{Kind: NodeSource, ID: fmt.Sprintf("%s@%d", d.Dataset, d.Version), Label: fmt.Sprintf("%s v%d", d.Dataset, d.Version),
-			Note: "snapshot " + d.Snapshot, Link: "/data/" + family + "/details/tables"})
+		out.Nodes = append(out.Nodes, Node{Kind: NodeSource, ID: fmt.Sprintf("%s@%d", d.Dataset, d.Version), Label: fmt.Sprintf("%s, version %d", d.Dataset, d.Version),
+			Note: "snapshot " + d.Snapshot, Link: "/data/" + family + "/details/tables?table=" + d.Dataset})
 	}
 	if len(rec.Features) > 0 {
 		out.Nodes = append(out.Nodes, Node{Kind: NodeFeatures, ID: ref + "#features", Label: plural(len(rec.Features), "feature", "features"),
 			Note: strings.Join(rec.Features, ", "), Link: "/data/" + family + "/brain"})
 	}
-	out.Nodes = append(out.Nodes, Node{Kind: NodeModel, ID: ref, Label: fmt.Sprintf("%s v%d (%s)", m.Name, m.Version, describeModel(m)), Link: "/data/" + family + "/brain"})
+	out.Nodes = append(out.Nodes, Node{Kind: NodeModel, ID: ref, Label: fmt.Sprintf("%s, version %d (%s)", m.Name, m.Version, describeModel(m)), Link: "/data/" + family + "/brain?model=" + m.Name})
 	for i := range actions {
 		if a := &actions[i]; usesModel(a, m, ref) {
 			out.Nodes = append(out.Nodes, Node{Kind: NodeAction, ID: a.ID, Label: a.Title, Note: describeAction(a), Link: "/data/" + family + "/actions?open=" + a.ID})
@@ -63,6 +63,17 @@ func TraceChampion(family string, s brain.State, actions []home.Action) (Lineage
 		}
 	}
 	return Lineage{}, false
+}
+
+// TraceChampions is one lineage per champion model of a family.
+func TraceChampions(family string, s brain.State, actions []home.Action) []Lineage {
+	var out []Lineage
+	for i := range s.Models {
+		if m := &s.Models[i]; m.State == stateChampion {
+			out = append(out, TraceModel(family, m, actions))
+		}
+	}
+	return out
 }
 
 // FindModel finds a model by its ref, such as "review-writer@olist_orders_full".

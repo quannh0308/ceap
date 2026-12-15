@@ -5630,6 +5630,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/StepCard" }
         lineage: { $ref: "#/components/schemas/Lineage" }
+        lineages:
+          type: array
+          description: One lineage per champion model
+          items: { $ref: "#/components/schemas/Lineage" }
     StepCard:
       type: object
       required: [loop, number, name, does, state, text, counts]

@@ -3226,9 +3226,12 @@ type PinnedCount struct {
 
 // Pipeline defines model for Pipeline.
 type Pipeline struct {
-	ColdStart  []StepCard `json:"coldStart"`
-	Id         string     `json:"id"`
-	Lineage    *Lineage   `json:"lineage,omitempty"`
+	ColdStart []StepCard `json:"coldStart"`
+	Id        string     `json:"id"`
+	Lineage   *Lineage   `json:"lineage,omitempty"`
+
+	// Lineages One lineage per champion model
+	Lineages   *[]Lineage `json:"lineages,omitempty"`
 	Name       string     `json:"name"`
 	Production []StepCard `json:"production"`
 

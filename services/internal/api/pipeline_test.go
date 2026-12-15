@@ -124,7 +124,7 @@ func TestRerunPinRunsTheSameSQLOnTheStoredSnapshot(t *testing.T) {
 func TestLineageSearchAndCapabilities(t *testing.T) {
 	h, _ := newPipelineFixture(t)
 	code, body := serve(t, h.deps, http.MethodGet, "/lineage?model=repurchase@shop_orders", "")
-	if code != http.StatusOK || body["nodes"].([]any)[0].(map[string]any)["label"] != "shop_orders v1" {
+	if code != http.StatusOK || body["nodes"].([]any)[0].(map[string]any)["label"] != "shop_orders, version 1" {
 		t.Fatalf("code %d lineage %v", code, body)
 	}
 	if code, _ := serve(t, h.deps, http.MethodGet, "/lineage?model=nothing@shop_orders", ""); code != http.StatusNotFound {
