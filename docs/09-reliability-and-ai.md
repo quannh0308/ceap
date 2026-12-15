@@ -13,7 +13,8 @@ tracing on every Lambda and state machine, JSON logs with `traceId`,
 dashboard `ceap-<stage>`, the `appkit/contracttest` kit run in CI on all
 three first-party Lambda apps, and installs of Lambda apps as the saga
 `ceap-<stage>-install`. Milestones 22-25 are
-specified. Read doc 02,
+specified. Milestone 38 (training recipe and trust) is built
+(2026-12-15); section 6 describes it. Read doc 02,
 high-level design, and doc 08, App Store, first.
 
 **Summary:** Seven milestones (19-25) after the GUI redesign. Milestones
@@ -140,7 +141,53 @@ holdout.
 
 Spec: `.kiro/specs/34-learned-ranking`.
 
-## 6. Plan
+## 6. Trust in every model (milestone 38, built)
+
+Milestone 38 is built (2026-12-15): every new model version on both
+training paths saves how it was made and how far to trust it. The terms
+and field names are in [how CEAP learns](13-how-ceap-learns.md).
+
+- **Label checks before training.** Six checks run first: `positives`
+  and `negatives` (at least 10 of each in the train split and the test
+  set), `top10` (a top-10% list can hold 5 positives), `maturity` (every
+  example had its full follow-up time), `entities` (no entity in both
+  splits) and `leak` (no single feature has an AUC above 0.98). A failure
+  sets the state `failed_checks`. On the response model path the state
+  machine then stops before SageMaker, so no training is paid for.
+- **Calibrated chances.** An isotonic calibration map is fitted on the
+  calibration slice, the newest 15% of the train split. Platt scaling
+  replaces it when the test set has fewer than 1,000 examples. Each
+  version saves its calibration error (ECE, 10 bins) and Brier score
+  before and after calibration, and a reliability table.
+- **A stricter promotion bar.** A challenger also needs a calibration
+  error of at most 0.05 after calibration. On the brain path the full bar
+  is a top-10% gain over the rule of at least 10%, an AUC gap whose low
+  end is above 0, and that calibration error.
+- **How sure the result is.** Bootstrap 95% intervals (1,000 draws) of
+  the AUC, the AUC gap and the top-10% gain are saved and shown on each
+  model card.
+- **A recipe on every version.** Data with versions and snapshot ids,
+  features, label, split, settings, seed, class weight
+  (`scale_pos_weight`), rule, promotion bar and code versions.
+
+Live results on dev, 2026-12-15, Olist version 9 (`GET
+/datasets/olist_orders_full/brain`):
+
+| Model | State | Calibration error before and after | Top-10% gain, 95% interval |
+|---|---|---|---|
+| review-writer | champion model | 0.1023 to 0.0173 | +18.1% to +32.1% |
+| low-score-risk | rejected: "lift < 0.10" | 0.2389 to 0.0207 | +0.66% to +5.82% |
+| repurchase | rejected: "gap not above 0" | 0.3541 to 0.0062 | -32.5% to +10.7% |
+
+The `response-propensity` model of `olist-review-request` (version 4)
+has state `failed_checks`: its replay labels are 98.65% positive, so the
+train split holds 6 negatives and the test set 2, under the 10 needed.
+
+**Limits.** The response model path serves raw scores: its calibration
+gates promotion only. Versions saved before milestone 38 show "Recipe
+not recorded". The brain path has no drift check yet.
+
+## 7. Plan
 
 | # | Effort (days) | Depends on |
 |---|---|---|
@@ -153,14 +200,14 @@ Spec: `.kiro/specs/34-learned-ranking`.
 | 25 | 3-4 | 23 |
 | 34 | 4-5 | 23, 25, 33 |
 
-Specs are in `.kiro/specs/19-*` to `.kiro/specs/25-*` and `.kiro/specs/34-*`.
+Specs are in `.kiro/specs/19-*` to `.kiro/specs/25-*` and `.kiro/specs/34-*`; milestone 38 is in `.kiro/specs/38-recipe-and-trust`.
 
 **Risks:** S3 Vectors and Bedrock model choices may change; the specs name
 the role (embedding model, small text model) and pin the model id in
 config. The agent milestone is the most open; it ships behind its own
 enable switch and starts with read-only proposals.
 
-## 7. Open decisions
+## 8. Open decisions
 
 1. **Reference text for Enrich:** public product descriptions from the UCI
    data, or an outside public catalog.

@@ -79,7 +79,7 @@ days, tests included.
 | 35 | Data home, products and actions (done; Olist numbers on dev in `docs/12-real-data.md`) | open a dataset family and see on one screen what it contains, how good it is and what to do; browse every product with its sales, reviews and photos; start a daily or weekly campaign asking customers for reviews, questions or photos, ask the source owner for missing data, or let CEAP write status columns on every record | 3-4 | 29, 30, 31, 33 |
 | 36 | A brain for the data home (done; Olist numbers on dev in `docs/12-real-data.md`) | see what CEAP learned from your own history: which orders are about to get a bad review, who writes reviews, who comes back; every action ranked by expected value (the outcomes it should bring), with each model judged against the rule baseline it replaces | 3-4 | 23, 33, 35 |
 | 37 | Brief and proposals (specified) | give CEAP data alone, or data plus a short brief with what the data means, your goals and your limits; CEAP checks every claim against the data, learns each goal, and hands you one proposal per goal to accept, edit or reject | 3-4 | 27, 35, 36 |
-| 38 | Training recipe and trust (in progress) | see how each model was made (its recipe), whether its labels support a fair test, and how sure its result is: calibrated chances and 95% intervals | | 36 |
+| 38 | Training recipe and trust (built 2026-12-15; Olist numbers on dev in `docs/13-how-ceap-learns.md`) | see how each model was made (its recipe), whether its labels support a fair test, and how sure its result is: calibrated chances and 95% intervals | | 36 |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.
 
@@ -146,6 +146,7 @@ Gate A.
 | 32 | quoted line breaks in CSV, confirm with no time column | | five Olist tables READY on dev; key overlaps from Athena |
 | 34 | priors, rewards, decay, exploration guard, replay weights, ask-list arms | every arm with a fact is shown within 20 sessions; a person's arm never depends on the score | replay scorecard on the simulated click model; Olist ask list ranked vs random vs holdout on replay |
 | 35 | family roles, home numbers, product rollup, customer counts, action rules and ranking, start idempotency, status columns | every number is version-pinned; starting twice makes one program; a campaign without a contact column is blocked | Olist Summary, Products and Actions on dev against Athena; no-context usability review |
+| 38 | label checks (a replay with 98.7% positives fails the negatives check), isotonic and Platt calibration, calibration error, Brier score, reliability table, bootstrap intervals, recipe fields | the fast top-10% count equals the plain count for any scores | Olist learn on dev saves a recipe and trust on every version; `response-propensity` stops at `FailedChecks` before SageMaker |
 
 ## 5. Risks
 

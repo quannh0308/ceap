@@ -329,6 +329,17 @@ decides, with these band rates on the 78,938 training orders:
 | delivered in 21 to 70 days | 6,963 | 15.8% |
 | not delivered when reviewed | 9,315 | 59.8% |
 
+**After milestone 38.** Version 9 of each model (dev, 14:09Z on
+2026-12-15, git `93db8ca`) gave the same decisions. All three models
+passed the six label checks. Each now has an isotonic calibration map, and
+the promotion bar adds a calibration error of at most 0.05 after
+calibration. The review-writer model stays the champion model, with a
+top-10% gain over the rule of +20% and a calibration error of 0.017. The
+bad-review model is rejected with a gain of 2.8%, and the repeat-order
+model is rejected because the low end of its AUC gap is not above 0.
+[How CEAP learns](13-how-ceap-learns.md) lists the recipe, the
+calibration and the 95% intervals of each version.
+
 Every judged version stores the rule version it was judged against. The
 older bad-review champion model (version 2, judged against the earlier
 rule) was retired on this learn, so the registry names no champion model

@@ -78,8 +78,10 @@ Not for:
 > 646 delivered orders with no review that Athena counts
 > ([real data](docs/12-real-data.md)).
 > Milestones 35 (data home) and 36 (a brain for the data home) are
-> done. Milestone 37 (brief and proposals) is specified, and milestone 38
-> (training recipe and trust) is in progress.
+> done. Milestone 37 (brief and proposals) is specified. Milestone 38
+> (training recipe and trust) is built: every new model version runs six
+> label checks before it trains, saves its recipe, and gets calibrated
+> chances and 95% intervals ([how CEAP learns](docs/13-how-ceap-learns.md)).
 > Milestone 33 is in progress: CEAP mines a dataset and the tables linked
 > to it for notable facts and asks about the strongest ones, for example
 > why 1-star Olist reviews come with deliveries 21.3 days after purchase
@@ -193,6 +195,21 @@ your data, predicts outcomes from your own history, ranks actions by
 expected value, acts and learns from what happened. See
 [how CEAP learns](docs/13-how-ceap-learns.md).
 
+Before it trains, CEAP checks that the labels support a fair test: enough
+positives and negatives, labels old enough to be known, no record in both
+train and test, and no feature that gives the answer away. A model also
+needs calibrated chances, so that a 30% chance comes true about 30% of
+the time. CEAP fits an isotonic calibration map on held-back training
+examples, and the calibration error after it must be at most 0.05. Each
+model card shows the recipe that made the model and 95% intervals on its
+results. On the real Olist data (2026-12-15, version 9) the review-writer
+model passed, with a top-10% gain over the rule of +20% and a calibration
+error of 0.017. The bad-review and repeat-order models did not, so the
+rule decides there. Limits: the ranking models of programs still serve
+raw scores (their calibration only gates promotion), models trained
+before milestone 38 show "Recipe not recorded", and the brain has no
+drift check yet.
+
 ## First programs, on free public data
 
 | Program | Dataset | Actions | Success metric |
@@ -256,7 +273,7 @@ docs/       design docs and figures
 
 ![Milestones](docs/figures/fig5_timeline.png)
 
-37 milestones are planned, each a feature with its own Kiro spec in
+38 milestones are planned, each a feature with its own Kiro spec in
 [.kiro/specs](.kiro/specs). Milestones 1-8 build the core loop for Auto-fill
 and Ask (Gate A). Milestones 9-13 add agents, models, fraud holds, data fixes
 and the full GUI. Milestones 14-17 add the [App Store](docs/08-app-store.md),
@@ -266,9 +283,9 @@ calls, queues, tracing, grounded Enrich (RAG), one evaluation harness, an
 operations agent and online scoring. Milestone 26 proves
 [scale and availability](docs/10-scale-and-availability.md). Milestone 27
 explains any dataset, finds what is wrong with it and proposes the fix.
-Milestones 28-37 cover the story, campaign lists, data requests, combined
+Milestones 28-38 cover the story, campaign lists, data requests, combined
 and real data, business questions, learned ranking, the data home, the
-brain and the brief.
+brain, the brief, and the training recipe and trust.
 See the [implementation plan](docs/04-implementation-plan.md).
 
 ## Docs
@@ -283,13 +300,13 @@ See the [implementation plan](docs/04-implementation-plan.md).
   e-commerce tables on dev, their source and license, and how well they
   join.
 - [How CEAP learns](docs/13-how-ceap-learns.md): the learning terms
-  (label, test set, rule baseline, AUC, calibration, holdout) and the CEAP
+  (label, test set, rule baseline, AUC, calibration, recipe, holdout) and the CEAP
   part behind each one.
 - [Vision](docs/01-vision.md): the problem, the solution, the alternatives
   and the trade-offs.
 - [High-level design](docs/02-hld.md): architecture, program spec, data
   model, datasets, model training, API and MCP, tech stack and plan.
-- [Implementation plan](docs/04-implementation-plan.md): 37 milestones,
+- [Implementation plan](docs/04-implementation-plan.md): 38 milestones,
   gates, effort and the test plan per milestone.
 - [Entities](docs/05-entities.md): logic entities, data-store entities,
   lifecycles and the rules they keep.

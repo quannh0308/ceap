@@ -7,6 +7,8 @@ CEAP has two training paths. They share the model registry in the state table bu
 - **The response model path (milestone 10, model training):** a weekly Step Functions workflow (`infra/lib/train-states.ts`) trains XGBoost on SageMaker for a program that declares `rank.model`. Code: `jobs/src/ceap_jobs/train/job.py`, `services/internal/model/registry.go`.
 - **The brain path (milestone 36, a brain for the data home):** a Glue job (`jobs/glue/brain.py`) trains XGBoost inside the job, one model per outcome of a dataset family. Code: `jobs/src/ceap_jobs/brain/`.
 
+Milestone 38 (training recipe and trust) is built since 2026-12-15. Both paths now save two records on every new model version. A `Recipe` says how the version was made. A `ModelTrust` says whether its labels support a fair test and how sure its result is. Both paths share the code in `jobs/src/ceap_jobs/trust/`. The live numbers below come from `GET /datasets/olist_orders_full/brain` on dev at 14:09Z on 2026-12-15, version 9 of each Olist model.
+
 ## Data and labels
 
 **Ground truth.** The outcome that really happened, as the data records it. In CEAP: a review score, a written review or a repeat order on the brain path; an answer, a fill or a confirmed payment on the response model path.
@@ -19,59 +21,81 @@ CEAP has two training paths. They share the model registry in the state table bu
 
 **Example.** One row of features plus its label. In CEAP: the Glue job writes the examples of each outcome to an Iceberg table (`example_table` in `brain/examples.py`).
 
-**Base rate.** The share of examples with label 1. A model is useful only when it ranks better than this share. In CEAP: the job counts `examples` and `positives` for each model (`learn_outcome` in `brain/job.py`). The base rate is not shown as its own number yet. Planned (milestone 38, training recipe and trust): CEAP reports it on every new version.
+**Base rate.** The share of examples with label 1. A model is useful only when it ranks better than this share. In CEAP: every new version saves it as `baseRate` in its `ModelTrust` (`check_labels` in `jobs/src/ceap_jobs/trust/checks.py`), and the Recipe fold of the model card shows it. Olist version 9: low-score-risk 14.7%, review-writer 41.3%, repurchase 3.0%.
 
-**Class imbalance.** One label value is much rarer than the other, for example fraud or a 1-star review. It is normal for real outcomes. In CEAP: no class weights are set yet. The brain path asks for at least 20 positives (`MIN_POSITIVES`). Planned (milestone 38, training recipe and trust): `scale_pos_weight`, saved in the recipe, and no rejection for a base rate far from 50%.
+**Class imbalance.** One label value is much rarer than the other, for example fraud or a 1-star review. It is normal for real outcomes. In CEAP: both paths set the XGBoost class weight `scale_pos_weight` to negatives divided by positives in the train split (`weigh_classes` in `trust/recipe.py`) and save it as `classWeight.scalePosWeight` in the recipe. Olist version 9: 5.3444 for low-score-risk, 1.3751 for review-writer and 31.4548 for repurchase. CEAP never rejects a version for a base rate far from 50%. The label checks count positives and negatives instead.
 
-**Selection bias.** The examples differ from the records the model scores. In CEAP: the bad-review model trains only on reviewed orders but scores open orders (`label_outcome` and `build_scoring` in `brain/examples.py`).
+**Selection bias.** The examples differ from the records the model scores. In CEAP: the bad-review model trains only on reviewed orders but scores open orders (`label_outcome` and `build_scoring` in `brain/examples.py`). The recipe saves each known bias as `label.bias`, and the model card shows it as "Known selection bias".
+
+**Label checks.** Tests on the labels that must pass before CEAP trains a model, so that the test is fair. CEAP runs six checks on every new version (`check_labels` in `trust/checks.py`):
+
+- `positives` and `negatives`: at least 10 examples of each label value (`MIN_CLASS`) in the train split and in the test set.
+- `top10`: a top-10% list of the test set can hold at least 5 positives (`MIN_TOP`).
+- `maturity`: every example had its full follow-up time before the data ends. Repurchase needs 180 days (`horizonDays`). The other outcomes are known when the example is made.
+- `entities`: no entity key is in both the train split and the test set.
+- `leak`: the leak check (see below).
+
+A version that fails any check gets the state `failed_checks` and a reason that names the checks, and CEAP trains no model for it. The checks and their details are saved in `ModelTrust.checks` (`name`, `passed`, `detail`). On the brain path `learn_outcome` in `brain/job.py` runs them. On the response model path the features job runs them (`jobs/src/ceap_jobs/features/job.py`), and the train state machine stops at `FailedChecks` before SageMaker starts, so no training is paid for. On 2026-12-15 all three Olist version 9 models passed all six checks. The `response-propensity` model (program `olist-review-request`) version 4 failed with "negatives (6 in the train split; 2 in the test set; need 10 in each)": its replay labels are 98.65% positive.
 
 ## Training and evaluation
 
-**Time-based split.** Train on older examples, test on newer ones, so the test looks like the future. In CEAP: the brain path ranks examples by `label_time` and puts the oldest 80% (`TRAIN_SHARE` = 0.8) in training (`build_examples` in `brain/examples.py`). The response model path tests on the last 28 days (`VALIDATION_DAYS`), or the newest 20% when no example is older (`split_by_time` in `train/job.py`).
+**Time-based split.** Train on older examples, test on newer ones, so the test looks like the future. In CEAP: the brain path ranks examples by `label_time` and puts the oldest 80% (`TRAIN_SHARE` = 0.8) in training (`build_examples` in `brain/examples.py`). The response model path tests on the last 28 days (`VALIDATION_DAYS`), or the newest 20% when no example is older (`split_by_time` in `train/job.py`). The recipe saves the split as `split` (`rule`, `cutoff`, and `train`, `calibration` and `test`, each with `rows`, `from` and `to`). For Olist version 9 the test set starts on 2018-06-08 for low-score-risk and review-writer and on 2018-08-18 for repurchase.
+
+**Calibration slice.** The newest 15% of the train split (`CALIBRATION_SHARE` = 0.15). CEAP trains the model on the rest of the train split and fits the calibration map (see Calibration below) on this slice, so the test set stays unseen. Both paths use it. Olist version 9 low-score-risk: 67,098 train, 11,840 calibration and 19,735 test examples.
 
 **Test set.** The examples kept out of training and used for offline evaluation. On the brain path it is the newest 20% of examples by label time. CEAP never calls the test set a holdout. A holdout is a group of people (see below).
 
 **Data leakage.** A feature that holds information from after the label time. A model with leakage looks good offline and fails in use. In CEAP: the brain path uses delivery features only when the delivery came before the label time (`gate_delivery` in `brain/examples.py`). The response model path builds point-in-time features, so no event after the action time is used.
 
-**Leak check.** A test that proves no feature comes from after the label time. In CEAP: the Gate B test counts rows with an event at or after the action time and expects 0 (`jobs/tests/train/test_gate_b.py`). The brain path has no separate leak check yet. Planned (milestone 38, training recipe and trust): no single feature may have an AUC above 0.98 on its own.
+**Leak check.** A test that proves no feature comes from after the label time. In CEAP: the label check `leak` on both paths. It scores each feature alone on the train split, and the best single-feature AUC (in either direction) must be at most 0.98 (`MAX_SINGLE_AUC` in `trust/checks.py`). Olist version 9: the best single features scored 0.570 (low-score-risk, `days_to_delivery`), 0.529 (review-writer, `price`) and 0.540 (repurchase, `past_orders`). On the response model path the Gate B test also counts rows with an event at or after the action time and expects 0 (`jobs/tests/train/test_gate_b.py`).
 
 **Rule baseline (the simple rule).** The fixed rule a model must beat. CEAP uses one rule baseline per outcome. In CEAP: `rule_column` in `brain/examples.py`. Delivery days rank bad-review risk, earlier written reviews rank review writers, and recency then earlier orders rank repeat buyers. `RULE_VERSION` = 2 in `brain/job.py` names the current rule.
 
 **Band rates.** The rule baseline splits examples into at most 10 bands. Each band gets the outcome rate measured on its training examples. When the rule decides, a record gets the rate of its band. Band rates are not model calibration. In CEAP: `build_bands` and `predict_by_band` in `jobs/src/ceap_jobs/brain/bands.py`.
 
-**Predicted probability (chance).** The model or rule output for one record: how likely the outcome is. The GUI calls it the chance. In CEAP: the `chance` column of each score table (`write_scores` in `brain/job.py`). For a person with several orders, `chance_per_person` in `brain/bands.py` gives the chance of at least one outcome.
+**Predicted probability (chance).** The model or rule output for one record: how likely the outcome is. The GUI calls it the chance. In CEAP: the `chance` column of each score table (`write_scores` in `brain/job.py`). On the brain path a champion model writes calibrated chances, and the rule writes its band rates. The response model path serves raw scores. For a person with several orders, `chance_per_person` in `brain/bands.py` gives the chance of at least one outcome.
 
 **Propensity.** The predicted probability of a response, for example that a person answers an ask. In CEAP: the `response-propensity` model on the response model path.
 
 **AUC (ROC AUC).** The chance that the model ranks a random positive example above a random negative one. 0.5 is a random order and 1.0 is a perfect order. In CEAP: `score_auc_fast` in `jobs/src/ceap_jobs/brain/judge.py`, saved as `auc` and `ruleAuc`.
 
-**AUC gap lower bound.** The 2.5% point of the model AUC minus the rule AUC over 1,000 bootstrap draws of the test set. In CEAP: `bootstrap_gap_low` in `brain/judge.py`, saved as `gapLow`.
+**AUC gap lower bound.** The 2.5% point of the model AUC minus the rule AUC over 1,000 bootstrap draws of the test set. In CEAP: `bootstrap_gap_low` in `brain/judge.py`, saved as `gapLow`, and the low end of `intervals.aucGap` (see Bootstrap 95% interval below).
 
-**Top-10% gain over the rule.** How many more positives the model puts in its top 10% than the rule puts in its top 10%, as a share. The GUI calls it "Top 10% lift over the rule". In CEAP: `lift_at_top` in `brain/judge.py`, saved as `liftAtTop`. The brain path needs at least 0.10 (`MIN_LIFT`).
+**Top-10% gain over the rule.** How many more positives the model puts in its top 10% than the rule puts in its top 10%, as a share. The GUI uses the same words. In CEAP: `lift_at_top` in `brain/judge.py`, saved as `liftAtTop`. The brain path needs at least 0.10 (`MIN_LIFT`).
 
 **Lift at top k.** The standard term: the positive rate in the top k against the base rate. CEAP does not report it. `liftAtTop` compares with the rule baseline, not with the base rate, so the two numbers differ.
 
-**Value at budget (response model path).** The positive rate of the top k records, where k is the program's daily budget. The response model path compares a new version with the champion model at the same k and saves the relative gain as `lift` (`evaluate_candidate` in `train/job.py`). A new version needs at least the program's `minLift` (job default 0.02).
+**Value at budget (response model path).** The positive rate of the top k records, where k is the program's daily budget. The response model path compares a new version with the champion model at the same k and saves the relative gain as `lift` (`evaluate_candidate` in `train/job.py`). A new version needs at least the program's `minLift` (job default 0.02) and a calibration error of at most 0.05 after calibration (`decide_promotion` in `train/job.py`).
 
-**Calibration.** A model is well calibrated when its predicted probabilities match observed rates. Of the records with a chance of 0.3, about 30% should have the outcome.
+**Calibration.** A model is well calibrated when its predicted probabilities match observed rates. Of the records with a chance of 0.3, about 30% should have the outcome. A **calibration map** turns raw model scores into calibrated chances. In CEAP: both paths fit the map on the calibration slice with isotonic regression, a step function that never lowers a higher score below a lower one (`fit_isotonic` in `trust/calibrate.py`). When the test set has fewer than 1,000 examples, CEAP uses Platt scaling, a logistic fit on the score, instead (`fit_calibration`). The method is saved as `calibrationMethod`. All three Olist version 9 models use isotonic regression.
 
-**Calibration error (ECE, 10 bins).** The mean gap between the mean predicted probability and the observed rate, over 10 equal-size bins. In CEAP: `measure_calibration` in `brain/judge.py`, saved as `calibration`. The promotion rule does not use it yet. Planned (milestone 38, training recipe and trust): a calibration map (isotonic regression, or Platt scaling below 1,000 test examples), and a champion model needs a calibration error of at most 0.05 after calibration. Expected values use the chances as they are, so a poorly calibrated model makes them too high or too low.
+**Calibration error (ECE, 10 bins).** The expected calibration error: the mean gap between the mean predicted probability and the observed rate, over 10 equal-size bins of the test set. In CEAP: `measure_calibration` in `brain/judge.py` and `measure_ece` in `train/job.py`. Each version saves `calibrationBefore` (raw scores) and `calibrationAfter` (calibrated chances) in its `ModelTrust`. The `calibration` field of a learned model is the error after calibration. A challenger becomes the champion model only when its calibration error after calibration is at most 0.05 (`MAX_CALIBRATION`), on both paths. Olist version 9, before and after calibration: low-score-risk 0.2389 to 0.0207, review-writer 0.1023 to 0.0173, repurchase 0.3541 to 0.0062.
 
-**Brier score.** The mean squared gap between predicted probability and label. Lower is better. In CEAP: planned (milestone 38, training recipe and trust), before and after calibration on the test set.
+**Brier score.** The mean squared gap between predicted probability and label. Lower is better. In CEAP: `measure_brier` in `trust/calibrate.py`, saved as `brierBefore` and `brierAfter` on the test set. Olist version 9, before and after calibration: low-score-risk 0.1584 to 0.0915, review-writer 0.2440 to 0.2334, repurchase 0.1697 to 0.0258.
 
-**Reliability table.** Predicted probability against observed rate per bin, the data behind a reliability diagram. In CEAP: planned (milestone 38, training recipe and trust).
+**Reliability table.** Predicted probability against observed rate per bin, the data behind a reliability diagram. In CEAP: `build_reliability` in `trust/calibrate.py` writes 10 equal-size bins of the test set after calibration, saved as `reliability` (`predicted`, `observed`, `examples`). The model card shows it as "Reliability table on the test set, after calibration".
+
+**Bootstrap 95% interval.** A range that holds the true value with about 95% confidence. CEAP draws the test set again with replacement 1,000 times (seed 7), measures each draw and keeps the 2.5% and 97.5% points. In CEAP: `bootstrap_intervals` in `trust/intervals.py`, saved as `intervals` with `auc`, `aucGap` and `liftAtTop`, each with `low` and `high`. On the response model path the gap and the gain compare with the champion model, or with the action order for a first model. Olist version 9:
+
+| Model | AUC | AUC gap over the rule | Top-10% gain over the rule |
+|---|---|---|---|
+| low-score-risk | 0.7086 to 0.7336 | 0.044 to 0.0679 | +0.66% to +5.82% |
+| review-writer | 0.568 to 0.5847 | 0.0577 to 0.0742 | +18.1% to +32.1% |
+| repurchase | 0.5341 to 0.5939 | -0.0151 to 0.0432 | -32.5% to +10.7% |
 
 **Explainability and feature importance.** Which features move the model. CEAP shows global feature importance: each feature's share of XGBoost total gain, plus a direction (up, down or mixed) from a Spearman rank correlation. It does not explain one prediction (no per-prediction SHAP). In CEAP: `rank_drivers` and `find_direction` in `brain/judge.py`, top 8 features. The GUI shows them as "What moves the chance".
 
-**Provenance.** The record of what produced a model: input versions, code, settings. In CEAP: a brain model version saves `ruleVersion`. The family state saves the version of each input dataset (`build_state` in `brain/job.py`), and the next run overwrites it. Each run records the version of every dataset it read.
+**Provenance.** The record of what produced a model: input versions, code, settings. In CEAP: the recipe of each version (below). It names every dataset read with its version and Iceberg snapshot id (`data`, the snapshot as text) and the code (`code`: `gitSha`, `xgboost`, `python`, `numpy`). Each brain version also saves `ruleVersion`.
 
-**Training recipe (recipe).** Everything needed to train a model again: the label definition, the split, the features, the settings and the seed. In CEAP: in progress (milestone 38, training recipe and trust). Today the brain path fixes its settings in code: `max_depth` 4, `eta` 0.1, `subsample` 0.8, 200 rounds, seed 7 (`train_xgboost` in `brain/job.py`).
+**Training recipe (recipe).** Everything needed to train a model again: the data read, the features, the label definition, the split, the settings, the seed and the bar it was judged against. In CEAP: the `Recipe` record on every new version, on both paths (`path` is `brain` or `sagemaker`; `jobs/src/ceap_jobs/trust/recipe.py`). Its fields are `data`, `features`, `label` (`definition`, `thresholds`, `horizonDays`, `bias`), `split`, `hyperparameters`, `seed`, `classWeight`, `rule` (`name`, `version`), `judge` (`measure`, `minLiftAtTop`, `minLift`, `minGapLow`, `maxCalibration`, `budget`, `draws`) and `code`. The brain path trains with `max_depth` 4, `eta` 0.1, `subsample` 0.8, `colsample_bytree` 0.8, `min_child_weight` 5, 200 rounds and seed 7 (`HYPERPARAMETERS` in `brain/job.py`). The response model path passes seed 7 and `scale_pos_weight` to SageMaker (`infra/lib/train-states.ts`). Olist versions 8 and 9 gave the same metrics, so a rerun from the same recipe reproduces the result. The model card shows the recipe in its **Recipe** fold. A version saved before milestone 38 has no recipe, and its card says "Recipe not recorded".
 
-**Champion model.** The model version in use for one decision. In CEAP: the `CHAMPION` pointer in the state table. Model statuses are `candidate`, `champion`, `rejected`, `retired` (`services/internal/model/registry.go`) and `no_labels` on the brain path (`learn_outcome` in `brain/job.py`).
+**Model card.** The GUI card for one model version. In CEAP: the cards on **What CEAP learned** (brain path) and on the program page and Settings, Models (response model path). Each card shows a trust line, the 95% intervals, the reliability table and the Recipe fold (`web/src/pages/Trust.tsx`). The trust line says "Not trusted" and names each failed check, or says that the chances are calibrated, with the calibration error.
 
-**Challenger.** A new model version or method that competes with the champion. In CEAP: a brain path version becomes the champion model only when its AUC gap lower bound is above 0 and its top-10% gain over the rule is at least 0.10 (`judge_challenger` in `brain/judge.py`). Otherwise its status is `rejected`, and the rule decides when no champion model exists. A champion model is `retired` when the rule baseline changes (`settle_champion` in `brain/job.py`). For fill methods, a challenger runs live on 20% of treated gaps (milestone 23, evaluation).
+**Champion model.** The model version in use for one decision. In CEAP: the `CHAMPION` pointer in the state table. Model statuses are `candidate`, `champion`, `rejected`, `retired`, `failed_checks` (`services/internal/model/registry.go`) and `no_labels`. Both paths write `failed_checks` and `no_labels`.
 
-**No labels.** The status of a brain path model with fewer than 200 examples (`MIN_EXAMPLES`) or fewer than 20 positives. The response model path stops with `not_enough_labels` below 500 labelled rows (`MIN_LABELS` in `train/job.py`).
+**Challenger.** A new model version or method that competes with the champion. In CEAP: a brain path version becomes the champion model only when it meets the promotion bar (`judge_challenger` and `find_failure` in `brain/judge.py`). Its AUC gap lower bound must be above 0, its top-10% gain over the rule at least 0.10, and its calibration error after calibration at most 0.05. Olist version 9: review-writer is the champion model (top-10% gain +20%, calibration error 0.017). low-score-risk is `rejected` with "lift < 0.10" (top-10% gain 2.8%), and repurchase is `rejected` with "gap not above 0". Otherwise its status is `rejected`, and the rule decides when no champion model exists. A champion model is `retired` when the rule baseline changes (`settle_champion` in `brain/job.py`). For fill methods, a challenger runs live on 20% of treated gaps (milestone 23, evaluation).
+
+**No labels.** The status of a brain path model with fewer than 200 examples (`MIN_EXAMPLES`) or fewer than 20 positives. On the response model path a version gets `no_labels` below 500 labelled rows (`MIN_LABELS` in `train/job.py`), and the train state machine stops before SageMaker.
 
 ## Trust
 
@@ -93,7 +117,7 @@ CEAP has two training paths. They share the model registry in the state table bu
 
 **Uplift.** The extra outcome an action causes: the treated rate minus the holdout rate. An uplift model predicts it per person. In CEAP: each campaign run saves its treated and holdout counts and answers (`CampaignOutcome` in `services/internal/brain/outcome.go`), and the readout shows the difference. An uplift model is planned, no milestone yet.
 
-**Expected value.** The outcomes an action should bring: treated records times the chance. In CEAP: `valueAction` in `services/internal/home/predict.go`. Treated records are the reach minus the holdout. Actions rank by expected value when CEAP has learned the outcome, otherwise by reach.
+**Expected value.** The outcomes an action should bring: treated records times the chance. In CEAP: `valueAction` in `services/internal/home/predict.go`. Treated records are the reach minus the holdout. Actions rank by expected value when CEAP has learned the outcome, otherwise by reach. On the brain path the chance is calibrated when a champion model sets it, and a band rate when the rule sets it.
 
 **Contextual bandit and Thompson sampling.** A contextual bandit learns which option to show from feedback and context, and still tries new options. Thompson sampling picks each option by a draw from its estimated reward. In CEAP: planned (milestone 34, learned ranking), for the question order.
 
@@ -108,6 +132,13 @@ CEAP has two training paths. They share the model registry in the state table bu
 **Number guard.** Model text is kept only when every number and quoted value in it appears in the facts that CEAP computed. Otherwise CEAP shows its own facts. In CEAP: `GroundStory` in `services/internal/dataset/facts.go` for the dataset story, and `IsWordingGrounded` in `services/internal/business/wording.go` for questions.
 
 **Meaning guard.** A worded question is kept only when its column words belong to the fact's columns, their roles or a short synonym list. In CEAP: `services/internal/business/meaning.go`.
+
+## Known limits (milestone 38)
+
+- **The response model path serves raw scores.** CEAP records its calibration and uses the calibration error in the promotion bar. It does not apply the calibration map when it serves scores, because that path only ranks records inside a budget.
+- **Older versions have no recipe.** A version saved before milestone 38 has no `Recipe` or `ModelTrust`. A brain version saved before git `93db8ca` stored the snapshot id as a number, and the API drops that recipe. The card then shows "Recipe not recorded".
+- **No drift check on the brain path yet.** Only the response model path checks PSI.
+- **One unpinned read.** The `olist-review-request` program reads `olist_orders_full` without a pinned version, so its recipe shows the data as v0.
 
 ## Terms CEAP does not use
 

@@ -123,11 +123,23 @@ page. Each page has its own address, so you can share a link to it.
   top-10% gain over the simple rule (more outcomes in its top 10% than
   in the rule's top 10%), what moves it (up or
   down arrows), which actions it ranks and its state: **In use**, **Not
-  used** (it did not beat the rule), **Learning** or **Waiting for
-  outcomes**. When the model loses, the card says why in plain words and
+  used** (it did not beat the rule), **Learning**, **Waiting for
+  outcomes** or **Failed checks** (the labels failed a label check, so
+  CEAP trained no model and keeps the simple rule). Under the state a
+  trust line says whether the labels passed all label checks and how far
+  off the chances are after calibration (the calibration error), or names
+  each failed check. When the model loses, the card says why in plain words and
   that CEAP uses the rule here, measured on how many records. **How we
   measured** holds the exact numbers and, for a rule, its band rates:
-  the outcome rate of each band, measured on the training examples. **How CEAP
+  the outcome rate of each band, measured on the training examples. It
+  also shows the 95% intervals of the AUC, the AUC gap over the rule and
+  the top-10% gain over the rule, and the **Reliability table on the test
+  set, after calibration**: 10 rows of chance, observed rate and examples.
+  The **Recipe** fold lists how the model was made: training path, data
+  read with versions and snapshot ids, features, label, known selection
+  bias, split, base rate, class weighting, hyperparameters, seed, rule
+  baseline, promotion bar, calibration and code versions. A model trained
+  before milestone 38 shows "Recipe not recorded". **How CEAP
   learns** shows the five steps, Notice, Predict, Decide, Act and Learn,
   with the last time and state of each. **Learn again** retrains the
   models on the latest outcomes and shows progress until it is done.
@@ -382,7 +394,12 @@ each ranking model a program uses, what it does, how much better its
 top records are at the same budget than those of the champion model (or
 of the simple rule when there is no champion model), and "Not trained
 yet." for a
-model with no versions. Train now shows only once a program has outcomes
+model with no versions. Each model card has the same trust line, 95%
+intervals, reliability table and Recipe fold as the cards on What CEAP
+learned, and a program page shows the same card for its model. A version
+whose labels failed a check shows "Not trusted" with
+the check and its detail, for example "negatives check failed (6 in the
+train split; 2 in the test set; need 10 in each)". Train now shows only once a program has outcomes
 to learn from. **Agent access** explains what an AI agent may do without a
 person, lists your agent tokens with what each allows and how many uses are
 left, and creates a token for one program with plain choices ("Start a real

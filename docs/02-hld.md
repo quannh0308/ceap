@@ -360,8 +360,9 @@ review, a repeat order) CEAP trains a model on past examples and judges
 it against the rule baseline on a time-based test set: the newest 20% of
 examples by label time. The model becomes the champion model only when it
 beats the rule clearly. Its AUC gap must be above 0 at the lower 95%
-bound, and its top-10% gain over the rule (`liftAtTop`) must be at least
-0.10. Otherwise its status is `rejected`, and the rule decides with band
+bound, its top-10% gain over the rule (`liftAtTop`) must be at least
+0.10, and its calibration error after calibration must be at most 0.05.
+Otherwise its status is `rejected`, and the rule decides with band
 rates: each band of the rule gets the outcome rate measured on the
 training examples. Either way each record gets a predicted probability
 (chance), and each action gets an expected value. A campaign's value
@@ -370,6 +371,23 @@ over their orders. A champion model counts only against the current
 rule: when the rule changes, the old champion model is retired on the
 next learn. The terms are in
 [how CEAP learns](13-how-ceap-learns.md).
+
+**Recipe and trust (milestone 38).** Before it trains, the brain runs
+six label checks on each outcome: enough positives and negatives in the
+train split and the test set, enough positives for a top-10% list,
+label maturity, no entity in both splits, and no feature that predicts
+the label alone (AUC above 0.98). A failure sets the state
+`failed_checks`, and no model is trained. A passing model is fitted on
+the train split minus its newest 15%, the calibration slice. An isotonic
+calibration map, fitted on that slice, turns its scores into calibrated
+chances. Each version saves a `Recipe` (data and snapshot ids, features,
+label, split, settings, seed, class weight, rule, promotion bar, code
+versions) and a `ModelTrust` (base rate, checks, calibration error and
+Brier score before and after calibration, a reliability table and
+bootstrap 95% intervals). On Olist version 9 (2026-12-15) the
+`review-writer` model is the champion model, with calibration error
+0.0173 after calibration; the other two are `rejected` and the rule
+decides. See [how CEAP learns](13-how-ceap-learns.md) for each field.
 
 The API has 7 operations: `GET /datasets/{id}/home`, `/products`,
 `/customers`, `/actions` and `/status`, `POST
@@ -386,10 +404,11 @@ The 5 reads are also MCP tools: `data_home`, `list_products`,
 | Scope | any program declares `rank.model` |
 | Trigger | EventBridge Scheduler weekly, or on demand |
 | Features | Glue Spark jobs, point in time, so no data from after the action leaks in (no data leakage); the Gate B test checks it |
-| Train | SageMaker training job, built-in XGBoost |
-| Evaluate | offline in the job on the newest 28 days (a time-based split), must beat the champion model at a fixed action budget; the result is written as a candidate |
+| Label checks | the features job runs the six label checks of milestone 38 and writes a manifest; on a failure the state machine records `failed_checks` or `no_labels` and stops at `FailedChecks` before SageMaker |
+| Train | SageMaker training job, built-in XGBoost, seed 7, `scale_pos_weight` from the manifest |
+| Evaluate | offline in the job on the newest 28 days (a time-based split), must beat the champion model at a fixed action budget and have a calibration error of at most 0.05 after calibration; the result is written as a candidate with its `Recipe` and `ModelTrust` |
 | Register, deploy | model file in S3, record in DynamoDB |
-| Score | Glue batch job daily for gaps; Go Lambda online for any program with `rank.serving: online` (milestone 25) |
+| Score | Glue batch job daily for gaps; Go Lambda online for any program with `rank.serving: online` (milestone 25); both serve raw scores, not calibrated chances |
 | Experiments | notebook toolkit for tuning, comparison and promotion |
 
 A model replaces a program's rule baseline only after it beats the rule
@@ -516,6 +535,12 @@ ceap/
   a person accepted, and a learned anomaly scan, then proposes the cheapest
   action for each finding. Two default-installed apps, `data-insights` and
   `anomaly-watch`, provide the checks and charts.
+- **Training recipe and trust (milestone 38, built):** both training
+  paths run six label checks before they train, calibrate chances with
+  isotonic regression, gate promotion on a calibration error of at most
+  0.05 and save a recipe and bootstrap 95% intervals on every version.
+  Details under "The brain" in section 4, datasets and test data, and in
+  doc 13, how CEAP learns.
 - **Scale and availability (milestone 26):** targets, today's limits,
   behaviour under high load and failure modes are in doc 10, with the
   load tests and game days that prove them.

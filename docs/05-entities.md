@@ -57,7 +57,7 @@ lifecycle, whether or not it has its own row.
 | **Outcome** | the program's success metric for one gap, treated or held out | gap, arm, success, measured at | success: yes, after 2 days |
 | **Readout** | a flow output: the program's result over a window, treated vs holdout | program, window, rates, lift, confidence interval | answers per 1,000 asks: 212 vs 31 |
 | **Model** | a trained scorer for one program decision | name, target, features | `response-propensity` |
-| **Model version** | one trained copy with its metrics: the champion model or a challenger | version, metrics, status (`candidate`, `champion`, `rejected`, `retired`; the brain path also writes `no_labels`) | v5, champion |
+| **Model version** | one trained copy with its metrics: the champion model or a challenger | version, metrics, status (`candidate`, `champion`, `rejected`, `retired`, `failed_checks`, `no_labels`), reason, recipe, trust (milestone 38) | v5, champion |
 
 ## 2. Lifecycles
 
@@ -67,7 +67,7 @@ lifecycle, whether or not it has its own row.
 | Run | `started` -> `gaps_found` -> `actions_chosen` -> `arbitrated` -> `awaiting_approval` -> `executing` -> `capturing` -> `completed`, or `failed` | Step Functions; `awaiting_approval` waits for a person or a policy |
 | Action | `chosen` -> `held_out` or `queued` -> `executed` -> `result_captured`, or `failed` | arbiter, executor, result API |
 | Executor config | `unchecked` -> `ok` or `failing` | a test call when saved, and every failure |
-| Model version | `candidate` -> `champion` or `rejected`; `champion` -> `retired`; the brain path writes `champion`, `rejected` or `no_labels` directly | the training workflow or the brain job, by the promotion rule |
+| Model version | `candidate` -> `champion` or `rejected`; `champion` -> `retired`; a version whose labels fail a check is written as `failed_checks` and one with too few labels as `no_labels`, and neither is trained; the brain path writes `champion`, `rejected`, `failed_checks` or `no_labels` directly | the training workflow or the brain job, by the promotion rule |
 | Check (proposed) | `proposed` -> `accepted`, `edited` or `rejected` | the language model proposes; a person decides |
 | Finding | written -> replaced on the next run of its check -> read with the previous version's count | the checks and anomaly jobs; a rerun gives the same items |
 
@@ -159,6 +159,8 @@ erDiagram
   there is none) at the same budget. On the
   brain path, it becomes the champion model only by beating the rule
   baseline on the test set; a rule change retires the champion model.
+  On both paths it also needs passed label checks and a calibration
+  error of at most 0.05 after calibration.
 - A Finding's examples never show a personal-data value.
 - A proposed Check runs only after a person accepts it, and only if its rule
   reads this dataset's columns and nothing else.
