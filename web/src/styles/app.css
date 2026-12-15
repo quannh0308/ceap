@@ -2476,3 +2476,11 @@ details > summary {
   width: 100%;
   min-height: 8rem;
 }
+
+.top-proposal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}

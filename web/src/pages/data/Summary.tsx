@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { count, percent } from '../../lib/format';
 import { LinkButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
@@ -108,11 +108,11 @@ function TopProposal({ id }: { id: string }) {
   if (!top) return null;
   const source = SOURCES[top.source] ?? SOURCES.data;
   return (
-    <Card title={<>Top proposal: {top.title} <Chip tone={source.tone}>{source.label}</Chip></>} label="Top proposal" variant="elevated">
-      {top.summary && <p className="verdict">{top.summary}</p>}
-      {top.risks[0] && <p className="muted">Risk: {top.risks[0]}</p>}
-      <LinkButton to={`/data/${id}/proposals`} variant="outlined">See all proposals</LinkButton>
-    </Card>
+    <section className="top-proposal" aria-label="Top proposal">
+      <span className="who">Top proposal</span>{' '}
+      <Link to={`/data/${id}/proposals`}>{top.title}</Link>{' '}
+      <Chip tone={source.tone}>{source.label}</Chip>
+    </section>
   );
 }
 
