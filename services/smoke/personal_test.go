@@ -63,7 +63,8 @@ func simulate(ctx context.Context, cfg aws.Config, role string, actions, resourc
 		return simulation{}, fmt.Errorf("simulate %s: %d %s", role, resp.StatusCode, raw)
 	}
 	var out simulation
-	return out, xml.Unmarshal(raw, &out)
+	err = xml.Unmarshal(raw, &out)
+	return out, err
 }
 
 func TestOnlyTheIngestRoleReadsPersonalData(t *testing.T) {
