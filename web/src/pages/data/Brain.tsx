@@ -5,7 +5,7 @@ import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, PageHeader, Skeleton } from '../../ui/Surfaces';
-import { describeActStep, describeArrow, describeBandCaption, describeExpected, describeModel, describeRuleUse, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
+import { describeArrow, describeBandCaption, describeExpected, describeModel, describeRuleUse, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
 import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel, type SuggestedAction } from './homeQueries';
 import { NotReady } from './NotReady';
 import { TrustDetails, TrustLine } from '../Trust';
@@ -97,14 +97,12 @@ function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; ac
   );
 }
 
-function LearningLoop({ loop, actions }: { loop: DataBrain['loop']; actions: SuggestedAction[] }) {
+function LearningLoop({ loop }: { loop: DataBrain['loop'] }) {
   if (loop.length === 0) return null;
-  const act = describeActStep(actions);
   return (
     <Card title="How CEAP learns" label="Learning loop">
       <ol className="loop-steps">
-        {loop.map((step) => {
-          const s = step.step === 'act' ? { ...step, state: act.state, note: act.note } : step;
+        {loop.map((s) => {
           const state = LOOP_STATES[s.state] ?? { label: s.state, tone: 'neutral' as const };
           return (
             <li key={s.step} className={`loop-step ${s.state}`}>
@@ -138,7 +136,7 @@ function BrainBody({ id, brain }: { id: string; brain: DataBrain }) {
   return (
     <>
       {isLearning(brain) && <Banner tone="info" icon="schedule">CEAP is learning from the latest outcomes. This takes a few minutes.</Banner>}
-      <LearningLoop loop={brain.loop} actions={actions} />
+      <LearningLoop loop={brain.loop} />
       <ol className="model-cards" aria-label="Models">
         {brain.models.map((m) => <ModelCard key={m.name} id={id} model={m} actions={actions} />)}
       </ol>

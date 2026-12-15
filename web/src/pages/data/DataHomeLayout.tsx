@@ -6,6 +6,8 @@ import { Icon } from '../../ui/Icon';
 import { ErrorState, Skeleton } from '../../ui/Surfaces';
 import { findFamily, groupFamilies } from './families';
 import { countInUse } from './brainWords';
+import { useBrief, useProposals } from './briefQueries';
+import { countOpen } from './proposalWords';
 import { useActions, useBrain, useCustomers, useDataHome, useProducts, type DataHome, type DatasetProducts, type SuggestedAction } from './homeQueries';
 
 interface Section {
@@ -42,7 +44,10 @@ function countIssues(home?: DataHome): string | undefined {
 
 function useSections(id: string): Section[] {
   const people = useCustomers(id).data;
+  const brief = useBrief(id).data;
   return [
+    { path: 'proposals', label: 'Proposals', count: countOpen(useProposals(id).data?.proposals) },
+    { path: 'brief', label: 'Brief', count: brief?.mode === 'brief' ? `v${brief.version ?? 1}` : undefined },
     { path: '', label: 'Summary' },
     { path: 'products', label: 'Products', count: countProducts(useProducts(id).data) },
     { path: 'customers', label: 'Customers', count: readyCount(people, people?.people) },

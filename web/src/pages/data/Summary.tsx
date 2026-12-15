@@ -8,6 +8,8 @@ import { useBrain, useDataHome, type DataHome } from './homeQueries';
 import { describeFix, lacksContact, SEVERITY, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { describeExpected, describeLearned, findModel } from './brainWords';
+import { useProposals } from './briefQueries';
+import { SOURCES } from './proposalWords';
 
 type Headline = DataHome['headline'][number];
 
@@ -101,6 +103,19 @@ function Learned({ home }: { home: DataHome }) {
   );
 }
 
+function TopProposal({ id }: { id: string }) {
+  const top = useProposals(id).data?.proposals[0];
+  if (!top) return null;
+  const source = SOURCES[top.source] ?? SOURCES.data;
+  return (
+    <Card title={<>Top proposal: {top.title} <Chip tone={source.tone}>{source.label}</Chip></>} label="Top proposal" variant="elevated">
+      {top.summary && <p className="verdict">{top.summary}</p>}
+      {top.risks[0] && <p className="muted">Risk: {top.risks[0]}</p>}
+      <LinkButton to={`/data/${id}/proposals`} variant="outlined">See all proposals</LinkButton>
+    </Card>
+  );
+}
+
 export function Summary() {
   const { id = '' } = useParams();
   const home = useDataHome(id);
@@ -109,6 +124,7 @@ export function Summary() {
   return (
     <div className="data-page summary">
       <PageHeader title={home.data.family.name} subtitle={home.data.sentence} />
+      <TopProposal id={id} />
       <Headlines items={home.data.headline} />
       <Learned home={home.data} />
       <div className="summary-cards">

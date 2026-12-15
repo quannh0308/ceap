@@ -11,6 +11,8 @@ import { DatasetPage } from './pages/DatasetPage';
 import { DataPage } from './pages/DataPage';
 import { Actions } from './pages/data/Actions';
 import { Brain } from './pages/data/Brain';
+import { Brief } from './pages/data/Brief';
+import { Proposals } from './pages/data/Proposals';
 import { Customers } from './pages/data/Customers';
 import { DataHomeLayout } from './pages/data/DataHomeLayout';
 import { Products } from './pages/data/Products';
@@ -47,6 +49,8 @@ function renderDataHome() {
       <Route path="quality" element={<Quality />} />
       <Route path="actions" element={<Actions />} />
       <Route path="brain" element={<Brain />} />
+      <Route path="brief" element={<Brief />} />
+      <Route path="proposals" element={<Proposals />} />
       <Route path="details" element={<Navigate to="tables" replace />} />
       <Route path="details/tables" element={<DatasetPage section="tables" />} />
       <Route path="details/columns" element={<DatasetPage section="columns" />} />
