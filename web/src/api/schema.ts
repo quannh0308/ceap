@@ -2781,6 +2781,15 @@ export interface components {
             }[];
             /** Format: int64 */
             rows: number;
+            /** @description Records with a low-score risk from the champion model, and how many are in its top 10% */
+            risk?: {
+                /** Format: int64 */
+                scored: number;
+                /** Format: int64 */
+                high: number;
+                /** Format: double */
+                topCut: number;
+            };
             /** @description Records per next action */
             counts: {
                 nextAction: string;

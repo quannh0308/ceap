@@ -22,6 +22,7 @@ var StatusColumns = []struct{ Name, Description string }{
 	{"last_asked_at", "When a campaign last chose this record"},
 	{"campaign", "The campaign that last chose this record"},
 	{"campaign_state", "The state of that campaign action"},
+	{"risk", "Chance of a 1 or 2 star review on this order, from the low-score model; empty without one"},
 	{"written_at", "When CEAP wrote this row"},
 }
 
@@ -44,6 +45,20 @@ type StatusResult struct {
 	Sample      []map[string]string `json:"sample"`
 	LastWritten string              `json:"lastWritten"`
 	Versions    map[string]int      `json:"versions"`
+	Risk        *RiskCounts         `json:"risk,omitempty"`
+}
+
+type RiskCounts struct {
+	Scored int64   `json:"scored"`
+	High   int64   `json:"high"`
+	TopCut float64 `json:"topCut"`
+}
+
+// RiskPlan names the pinned score table the status job joins as the risk column.
+type RiskPlan struct {
+	Table   string  `json:"table"`
+	Version int     `json:"version"`
+	TopCut  float64 `json:"topCut"`
 }
 
 func StatusKey(id string) string { return "STATUS#" + id }

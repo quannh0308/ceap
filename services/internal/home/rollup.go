@@ -50,6 +50,7 @@ type Plan struct {
 	Flags    []Flag      `json:"flags,omitempty"`
 	Programs []string    `json:"programs,omitempty"`
 	Empty    []PlanTable `json:"empty,omitempty"`
+	Risk     *RiskPlan   `json:"risk,omitempty"`
 }
 
 type Flag struct {

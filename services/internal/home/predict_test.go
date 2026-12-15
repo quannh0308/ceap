@@ -63,3 +63,14 @@ func TestReviewCampaignUsesTheWriterChance(t *testing.T) {
 		t.Fatalf("campaign %+v", a)
 	}
 }
+
+func TestPlanRiskNeedsAScoreTable(t *testing.T) {
+	p := lowScorePrediction(1, 1)
+	p.Version = 4
+	if r := PlanRisk(p, true); r == nil || r.Table != p.ScoreTable || r.Version != 4 || r.TopCut != 0.4 {
+		t.Fatalf("risk %+v", r)
+	}
+	if PlanRisk(p, false) != nil || PlanRisk(Prediction{}, true) != nil {
+		t.Fatal("no risk without a scored champion")
+	}
+}

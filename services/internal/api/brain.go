@@ -187,6 +187,9 @@ func familyRows(f home.Family) int64 {
 }
 
 func (s *Server) readPredictions(ctx context.Context, id string) (map[string]home.Prediction, error) {
+	if s.deps.Home.Blobs == nil {
+		return nil, nil
+	}
 	st, _, err := brain.ReadState(ctx, s.deps.Home.Blobs, id)
 	return brain.Predictions(st), err
 }

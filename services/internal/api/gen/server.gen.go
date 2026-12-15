@@ -3144,11 +3144,18 @@ type StatusColumns struct {
 	Enabled bool `json:"enabled"`
 
 	// Entity The record the columns describe, the key column of the main dataset
-	Entity      string              `json:"entity"`
-	Id          string              `json:"id"`
-	LastWritten *time.Time          `json:"lastWritten,omitempty"`
-	Rows        int64               `json:"rows"`
-	Sample      []map[string]string `json:"sample"`
+	Entity      string     `json:"entity"`
+	Id          string     `json:"id"`
+	LastWritten *time.Time `json:"lastWritten,omitempty"`
+
+	// Risk Records with a low-score risk from the champion model, and how many are in its top 10%
+	Risk *struct {
+		High   int64   `json:"high"`
+		Scored int64   `json:"scored"`
+		TopCut float64 `json:"topCut"`
+	} `json:"risk,omitempty"`
+	Rows   int64               `json:"rows"`
+	Sample []map[string]string `json:"sample"`
 
 	// Table The table CEAP writes, readable with SQL next to the source table
 	Table *string `json:"table,omitempty"`

@@ -183,7 +183,7 @@ func Predictions(s State) map[string]home.Prediction {
 			drivers = append(drivers, home.PredictionDriver{Feature: d.Feature, Label: d.Label, Direction: d.Direction, Weight: d.Weight})
 		}
 		sc := m.Scores
-		out[m.Name] = home.Prediction{Model: fmt.Sprintf("%s@%d", m.Name, m.Version), Drivers: drivers, TopCut: sc.TopCut,
+		out[m.Name] = home.Prediction{Model: fmt.Sprintf("%s@%d", m.Name, m.Version), Version: m.Version, Drivers: drivers, TopCut: sc.TopCut,
 			Open: sc.Open, Watch: sc.Watch, WatchChance: sc.WatchChance, Unreviewed: sc.Unreviewed, UnreviewedChance: sc.UnreviewedChance,
 			ScoreTable: sc.Table, ProductTable: sc.ProductTable}
 	}

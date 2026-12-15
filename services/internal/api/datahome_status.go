@@ -79,7 +79,14 @@ func (s *Server) startStatusJob(ctx context.Context, f home.Family) error {
 			programs = append(programs, pid)
 		}
 	}
-	return s.deps.Home.Jobs.StartJob(ctx, s.deps.Home.StatusJob, home.PlanStatus(f, programs))
+	plan := home.PlanStatus(f, programs)
+	preds, err := s.readPredictions(ctx, f.ID)
+	if err != nil {
+		return err
+	}
+	low, ok := preds[home.OutcomeLowScore]
+	plan.Risk = home.PlanRisk(low, ok && f.Shop.Orders == f.ID)
+	return s.deps.Home.Jobs.StartJob(ctx, s.deps.Home.StatusJob, plan)
 }
 
 type statusColumn = struct {
@@ -116,6 +123,13 @@ func (s *Server) readStatusColumns(ctx context.Context, f home.Family) (gen.Stat
 	}
 	if r.Sample != nil {
 		out.Sample = r.Sample
+	}
+	if r.Risk != nil {
+		out.Risk = &struct {
+			High   int64   `json:"high"`
+			Scored int64   `json:"scored"`
+			TopCut float64 `json:"topCut"`
+		}{r.Risk.High, r.Risk.Scored, r.Risk.TopCut}
 	}
 	return out, nil
 }

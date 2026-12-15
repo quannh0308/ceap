@@ -4502,6 +4502,14 @@ components:
               name: { type: string }
               description: { type: string }
         rows: { type: integer, format: int64 }
+        risk:
+          type: object
+          description: Records with a low-score risk from the champion model, and how many are in its top 10%
+          required: [scored, high, topCut]
+          properties:
+            scored: { type: integer, format: int64 }
+            high: { type: integer, format: int64 }
+            topCut: { type: number, format: double }
         counts:
           type: array
           description: Records per next action

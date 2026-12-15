@@ -369,21 +369,23 @@ func TestStatusColumnsTurnOnAndRead(t *testing.T) {
 	h := newHomeFixture()
 	h.storeRollup(t)
 	code, body := serve(t, h.deps, http.MethodGet, "/datasets/shop_orders/status", "")
-	if code != http.StatusOK || body["enabled"] != false || body["entity"] != "order_id" || len(body["columns"].([]any)) != 8 {
+	if code != http.StatusOK || body["enabled"] != false || body["entity"] != "order_id" || len(body["columns"].([]any)) != 9 {
 		t.Fatalf("status %d body %v", code, body)
 	}
+	h.blobs.items["BRAIN#shop_orders/LATEST"] = []byte(`{"status":"ready","models":[{"name":"low-score-risk","state":"champion","version":2,` +
+		`"examples":1,"positives":1,"scores":{"table":"score_shop_orders_low_score_risk","topCut":0.3,"open":5,"watch":1}}]}`)
 	code, body = serve(t, h.deps, http.MethodPut, "/datasets/shop_orders/status", `{"enabled":true}`)
 	if code != http.StatusOK || body["enabled"] != true || len(h.jobs.jobs) != 1 || h.jobs.jobs[0] != "ceap-dev-status" {
 		t.Fatalf("status %d body %v jobs %v", code, body, h.jobs.jobs)
 	}
 	plan := h.jobs.plans[0]
-	if plan.Table != "status_shop_orders" || plan.Orders == nil || len(plan.Flags) == 0 {
+	if plan.Table != "status_shop_orders" || plan.Orders == nil || len(plan.Flags) == 0 || plan.Risk == nil || plan.Risk.Version != 2 {
 		t.Fatalf("plan %+v", plan)
 	}
 	h.blobs.items["STATUS#shop_orders/RESULT"] = []byte(`{"table":"status_shop_orders","rows":1000,"counts":[{"nextAction":"none","rows":1000}],` +
-		`"sample":[{"record_key":"o1"}],"lastWritten":"2026-12-14T10:00:00Z"}`)
+		`"sample":[{"record_key":"o1"}],"lastWritten":"2026-12-14T10:00:00Z","risk":{"scored":900,"high":90,"topCut":0.3}}`)
 	_, body = serve(t, h.deps, http.MethodGet, "/datasets/shop_orders/status", "")
-	if body["rows"] != 1000.0 || body["table"] != "status_shop_orders" || len(body["sample"].([]any)) != 1 || body["lastWritten"] == nil {
+	if body["risk"].(map[string]any)["high"] != 90.0 || body["rows"] != 1000.0 || body["table"] != "status_shop_orders" || len(body["sample"].([]any)) != 1 || body["lastWritten"] == nil {
 		t.Fatalf("body %v", body)
 	}
 	code, _ = serve(t, h.deps, http.MethodPost, "/datasets/shop_orders/actions/status-columns/start", `{}`)

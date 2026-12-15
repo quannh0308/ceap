@@ -16,6 +16,7 @@ const (
 // Prediction is what one champion model says about the family's records, from the brain job's score summary.
 type Prediction struct {
 	Model            string
+	Version          int
 	Drivers          []PredictionDriver
 	TopCut           float64
 	Open, Watch      int64
@@ -52,4 +53,11 @@ func watchAction(x Facts) (Action, bool) {
 	a.Why = fmt.Sprintf("%s of %s open orders are in the model's top 10%% risk of a 1 or 2 star review.", formatCount(p.Watch), formatCount(p.Open))
 	valueAction(&a, p, p.Watch, p.WatchChance, "bad reviews caught")
 	return a, true
+}
+
+func PlanRisk(p Prediction, ok bool) *RiskPlan {
+	if !ok || p.ScoreTable == "" {
+		return nil
+	}
+	return &RiskPlan{Table: p.ScoreTable, Version: p.Version, TopCut: p.TopCut}
 }

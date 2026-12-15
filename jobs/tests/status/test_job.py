@@ -119,3 +119,24 @@ def test_run_asks_for_a_review_of_an_unreviewed_done_order(
 def test_run_rejects_a_bad_program_id(plan: dict[str, Any]) -> None:
     with pytest.raises(SystemExit):
         run(args({**plan, "programs": ["Bad Id"]}), FakeDb())
+
+
+def test_run_joins_the_pinned_risk_and_counts_the_top(
+    spark: SparkSession, plan: dict[str, Any]
+) -> None:
+    old = "record_key string, quality_flags array<string>, segment string, next_action string, "
+    old += "last_asked_at timestamp, campaign string, campaign_state string, written_at timestamp"
+    spark.createDataFrame([], old).writeTo("local.ceap.status_s_orders").using(
+        "iceberg"
+    ).createOrReplace()
+    spark.createDataFrame(
+        [("o1", 0.9, 2), ("o2", 0.1, 2), ("o3", 0.8, 1)],
+        "entity_key string, chance double, model_version int",
+    ).writeTo("local.ceap.score_s_orders_low_score_risk").using("iceberg").createOrReplace()
+    risk = {"table": "score_s_orders_low_score_risk", "version": 2, "topCut": 0.5}
+    result = run(args({**plan, "risk": risk}), FakeDb(), spark)
+    rows = {r["record_key"]: r["risk"] for r in spark.table("local.ceap.status_s_orders").collect()}
+    assert rows == {"o1": 0.9, "o2": 0.1, "o3": None}
+    assert result["risk"] == {"scored": 2, "high": 1, "topCut": 0.5}
+    with pytest.raises(ValueError, match="not a score table"):
+        run(args({**plan, "risk": {**risk, "table": "ds_x;x"}}), FakeDb(), spark)

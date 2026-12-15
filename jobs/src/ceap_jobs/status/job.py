@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -30,8 +31,10 @@ STATUS_COLUMNS = (
     "last_asked_at",
     "campaign",
     "campaign_state",
+    "risk",
     "written_at",
 )
+SCORE_TABLE = re.compile(r"^score_[a-z][a-z0-9_]{1,80}$")
 
 
 def rfm_case() -> Column:
@@ -151,7 +154,36 @@ def join_outcomes(spark: SparkSession, catalog: str, plan: Plan, rows: DataFrame
         )
     else:
         rows = rows.join(campaigns, "record_key", "left")
-    return finish_records(rows)
+    return finish_records(join_risk(spark, catalog, plan, rows))
+
+
+def join_risk(spark: SparkSession, catalog: str, plan: Plan, rows: DataFrame) -> DataFrame:
+    risk = plan.get("risk")
+    if not risk:
+        return rows.withColumn("risk", sf.lit(None).cast("double"))
+    if not SCORE_TABLE.match(risk["table"]):
+        raise ValueError(f"table {risk['table']!r} is not a score table")
+    scores = spark.table(f"{catalog}.{NAMESPACE}.{risk['table']}").where(
+        sf.col("model_version") == sf.lit(int(risk["version"]))
+    )
+    picked = scores.select(sf.col("entity_key").alias("record_key"), sf.col("chance").alias("risk"))
+    return rows.join(picked, "record_key", "left")
+
+
+def count_risk(plan: Plan, rows: DataFrame) -> dict[str, Any] | None:
+    risk = plan.get("risk")
+    if not risk:
+        return None
+    cut = float(risk["topCut"])
+    got = rows.agg(
+        sf.count("risk").alias("scored"), sf.sum((sf.col("risk") >= cut).cast("int")).alias("high")
+    ).collect()[0]
+    return {"scored": int(got["scored"]), "high": int(got["high"] or 0), "topCut": cut}
+
+
+def add_risk_column(spark: SparkSession, table: str) -> None:
+    if spark.catalog.tableExists(table) and "risk" not in spark.table(table).columns:
+        spark.sql(f"ALTER TABLE {table} ADD COLUMNS (risk double)")
 
 
 def finish_records(rows: DataFrame) -> DataFrame:
@@ -174,6 +206,7 @@ def finish_records(rows: DataFrame) -> DataFrame:
         "last_asked_at",
         "campaign",
         "campaign_state",
+        "risk",
         now.alias("written_at"),
     )
 
@@ -205,6 +238,8 @@ def build_result(plan: Plan, rows: DataFrame, now: datetime) -> dict[str, Any]:
         "lastWritten": stamp,
         "versions": versions,
     }
+    if (risk := count_risk(plan, rows)) is not None:
+        body["risk"] = risk
     return {
         "pk": {"S": f"STATUS#{plan['dataset']}"},
         "sk": {"S": SORT_KEY},
@@ -231,7 +266,9 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> d
         "ceap-status", Catalog(args.catalog, args.catalog_id, args.warehouse)
     )
     rows = build_records(spark, args.catalog, plan).cache()
-    write_rollup(spark, rows, f"{args.catalog}.{NAMESPACE}.{plan['table']}", "record_key")
+    table = f"{args.catalog}.{NAMESPACE}.{plan['table']}"
+    add_risk_column(spark, table)
+    write_rollup(spark, rows, table, "record_key")
     item = build_result(plan, rows, datetime.now(UTC))
     db.put_item(TableName=args.state_table, Item=item)
     rows.unpersist()
