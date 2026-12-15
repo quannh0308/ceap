@@ -66,8 +66,7 @@ full table. See [install on AWS](07-install-on-aws.md).
   online scoring).
 - CEAP builds value tiers, RFM segments and campaign lists (milestones 29
   and 33). It picks the customers; your campaign tool contacts them.
-- The demo has a five-step retail bank tour on synthetic payments; the
-  rest of the demo data is a gift shop.
+- The demo has a five-step retail bank tour on synthetic payments.
 
 ## Next step
 
