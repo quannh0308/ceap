@@ -31,7 +31,7 @@ function TabContent({ tab, id, program, runs, title }: ViewProps & { tab: string
   if (tab === 'setup') return <ProgramSetup program={program} />;
   if (tab === 'candidates') {
     const model = spec.rank?.model;
-    return <><CandidatesCard programId={id} hasModel={Boolean(model)} />{model && <ModelCard name={model} programId={id} metric={spec.success ?? ''} />}</>;
+    return <><CandidatesCard programId={id} hasModel={Boolean(model)} />{model && <ModelCard name={model} programId={id} metric={spec.success ?? ''} datasetId={program.datasetId} />}</>;
   }
   return <><CombinedDatasets datasetId={program.datasetId} joins={program.joins} /><ProgramOverview id={id} datasetId={program.datasetId} runs={runs} /></>;
 }

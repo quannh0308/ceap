@@ -25,6 +25,9 @@ test('models explain themselves and offer Train now only with outcomes', async (
   renderApp('/settings/models');
   const card = await screen.findByRole('region', { name: 'response-propensity' });
   expect(card).toHaveTextContent('Finds 12% more successes at the same budget than the model it replaced');
+  const learned = within(card).getByRole('link', { name: 'What CEAP learned' });
+  expect(learned.getAttribute('href')).toMatch(/^\/data\/[a-z_]+\/brain$/);
+  expect(screen.getByText(/These are program models/)).toBeInTheDocument();
   await userEvent.click(await within(card).findByRole('button', { name: 'Train now' }));
   expect(await screen.findByText(/Training started/)).toBeInTheDocument();
   server.use(http.get(`${API}/programs/review-request/runs`, () => HttpResponse.json({ items: [] })));

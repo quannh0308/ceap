@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi, useAppConfig } from '../api/context';
 import { BANK_TOUR, readTourReached } from '../components/tour';
 import { readSpec, useProgramIds, usePrograms } from '../api/queries';
@@ -23,10 +23,16 @@ function ModelsSection() {
   if (loading || programs.some((p) => p.isPending)) return <Skeleton />;
   const models = programs.flatMap((p) => {
     const spec = readSpec(p.data?.specYaml);
-    return p.data && spec.rank?.model ? [{ name: spec.rank.model, programId: p.data.id, metric: spec.success ?? '' }] : [];
+    return p.data && spec.rank?.model ? [{ name: spec.rank.model, programId: p.data.id, metric: spec.success ?? '', datasetId: p.data.datasetId }] : [];
   });
-  if (models.length === 0) return <EmptyState title="No models yet" text="A program can rank its records with a model. None does yet." />;
-  return <>{models.map((m) => <ModelCard key={m.name} {...m} />)}</>;
+  const intro = (
+    <p className="muted">
+      These are program models: each ranks the records of one program. The models CEAP learns from a dataset's own outcomes are on that dataset's{' '}
+      What CEAP learned page, under <Link to="/data">Data</Link>.
+    </p>
+  );
+  if (models.length === 0) return <>{intro}<EmptyState title="No program models yet" text="A program can rank its records with a model. None does yet." /></>;
+  return <>{intro}{models.map((m) => <ModelCard key={m.name} {...m} />)}</>;
 }
 
 function AboutSection() {

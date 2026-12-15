@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { realRunWindow, today, useProgramRuns, useReadout } from '../api/queries';
 import { describeError, readData } from '../api/result';
@@ -67,13 +68,26 @@ function TrainAction({ name, programId }: { name: string; programId: string }) {
   );
 }
 
-export function ModelCard({ name, programId, metric }: { name: string; programId: string; metric: string }) {
+interface ModelCardProps { name: string; programId: string; metric: string; datasetId?: string }
+
+function LearnedLink({ datasetId }: { datasetId?: string }) {
+  if (!datasetId) return null;
+  return (
+    <p className="muted">
+      This model ranks records inside one program. The models CEAP learns from {readableName(datasetId)}'s own outcomes are on{' '}
+      <Link to={`/data/${datasetId}/brain`}>What CEAP learned</Link>.
+    </p>
+  );
+}
+
+export function ModelCard({ name, programId, metric, datasetId }: ModelCardProps) {
   const model = useModel(name);
   if (model.isPending) return <Card title={readableName(name)}><Skeleton lines={2} /></Card>;
   if (model.isError) return <Card title={readableName(name)}><ErrorState error={model.error} onRetry={() => void model.refetch()} /></Card>;
   return (
     <Card title={readableName(name)} label={name}>
       <ModelBody model={model.data} name={name} programId={programId} metric={metric} />
+      <LearnedLink datasetId={datasetId} />
     </Card>
   );
 }
