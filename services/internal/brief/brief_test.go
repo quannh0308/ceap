@@ -388,7 +388,7 @@ func TestAssembleBuildsOneProposalPerGoal(t *testing.T) {
 	if !strings.Contains(strings.Join(p.Risks, " "), "No contact column") || len(p.Questions) != 2 {
 		t.Fatalf("risks %v questions %v", p.Risks, p.Questions)
 	}
-	if !strings.Contains(p.Summary, "run weekly. About 51 written reviews") {
+	if !strings.Contains(p.Summary, "run weekly. About 51 written reviews expected among the treated records") {
 		t.Fatalf("summary = %q", p.Summary)
 	}
 	if got[1].State != ProposalRejected {

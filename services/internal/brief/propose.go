@@ -217,11 +217,11 @@ func expect(g Goal, in Inputs) Expected {
 		best.Text = noValueText(g, best.Decider)
 		return best
 	}
-	who := "a learned model"
+	who := "a learned model ranks the records"
 	if best.Decider == DeciderRule {
-		who = "the simple rule, because the model did not beat it"
+		who = "the simple rule ranks the records, because the learned model did not meet the bar"
 	}
-	best.Text = fmt.Sprintf("About %s %s, ranked by %s.", strconv.FormatFloat(*best.Value, 'f', 0, 64), cmpOr(best.Noun, "results"), who)
+	best.Text = fmt.Sprintf("About %s %s expected among the treated records; %s.", strconv.FormatFloat(*best.Value, 'f', 0, 64), cmpOr(best.Noun, "outcomes"), who)
 	return best
 }
 
@@ -253,7 +253,7 @@ func listRisks(p Proposal, in Inputs, relied []Claim) []string {
 		out = append(out, fmt.Sprintf("Small sample: %d examples, under %d.", o.Examples, SmallSample))
 	}
 	if p.Expected.Decider == DeciderRule {
-		out = append(out, "The simple rule decides, because the learned model did not beat it.")
+		out = append(out, "The simple rule decides, because the learned model did not meet the bar.")
 	}
 	for n := range relied {
 		c := &relied[n]
