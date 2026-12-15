@@ -28,10 +28,10 @@ const OLIST_TABLES = [
 const REVIEW_SQL = "SELECT count(DISTINCT customer_id) FROM ceap.rollup_olist_orders_product WHERE reviews = 0 AND buyers > 0 -- versions: olist_orders 1, olist_order_items 1";
 
 const OLIST_ACTIONS: SuggestedAction[] = [
-  { id: 'campaign-reviews', kind: 'campaign', by: 'customers', title: 'Daily review campaign', why: '135 people own 141 products with no review.', evidence: REVIEW_SQL, count: 135, unit: 'people', rank: 1, state: 'suggested', cadence: 'daily', ask: 'review', holdout: 0.1 },
+  { id: 'campaign-reviews', kind: 'campaign', by: 'customers', title: 'Daily review campaign', why: '135 people own 141 products with no review.', evidence: REVIEW_SQL, count: 135, unit: 'people', rank: 1, state: 'suggested', cadence: 'daily', ask: 'review', holdout: 0.1, chance: 0.31, expectedValue: 42, model: 'review-likely@2', drivers: [{ feature: 'past_reviews', label: 'Reviews this buyer wrote before', weight: 0.41, direction: 'up' }, { feature: 'days_since_delivery', label: 'Days since delivery', weight: 0.27, direction: 'down' }, { feature: 'order_value', label: 'Order value', weight: 0.14, direction: 'up' }] },
   { id: 'request-customer_email', kind: 'data_request', by: 'source', title: 'Send customer emails', why: 'No customer can be reached today.', evidence: 'olist_customers has no contact column.', count: 99441, unit: 'customers', rank: 2, state: 'suggested' },
   { id: 'request-order_delivered_customer_date', kind: 'data_request', by: 'source', title: 'Send missing delivery dates', why: '3% of orders have no delivery date.', evidence: 'SELECT count(*) FROM ceap.ds_olist_orders WHERE order_delivered_customer_date IS NULL -- version 1', count: 2965, unit: 'orders', rank: 3, state: 'suggested' },
-  { id: 'campaign-photos', kind: 'campaign', by: 'customers', title: 'Ask buyers for photos', why: 'Half of the products have only 1 photo.', evidence: 'SELECT count(*) FROM ceap.rollup_olist_orders_product WHERE photos <= 1', count: 16489, unit: 'products', rank: 4, state: 'suggested', cadence: 'weekly', ask: 'photo', holdout: 0.1 },
+  { id: 'campaign-photos', kind: 'campaign', by: 'customers', title: 'Ask buyers for photos', why: 'Half of the products have only 1 photo.', evidence: 'SELECT count(*) FROM ceap.rollup_olist_orders_product WHERE photos <= 1', count: 16489, unit: 'products', rank: 4, state: 'suggested', cadence: 'weekly', ask: 'photo', holdout: 0.1, chance: 0.025, expectedValue: 412, model: 'review-likely@2', drivers: [{ feature: 'past_reviews', label: 'Reviews this buyer wrote before', weight: 0.41, direction: 'up' }, { feature: 'category', label: 'Product category', weight: 0.1, direction: 'mixed' }] },
   { id: 'status-columns', kind: 'status_columns', by: 'ceap', title: 'Write status columns on every order', why: 'Quality, segment, next action and last ask on each order.', count: 99441, unit: 'orders', rank: 5, state: 'suggested' },
   { id: 'check-review-before-delivery', kind: 'check', by: 'ceap', title: 'Flag reviews written before delivery', why: 'They may be early or fake.', evidence: 'SELECT count(*) FROM reviews r JOIN orders o USING (order_id) WHERE r.review_creation_date < o.order_delivered_customer_date', count: 5127, unit: 'reviews', rank: 6, state: 'suggested' },
 ];
@@ -149,7 +149,8 @@ export function buildDemoProduct(filter: string, i: number): ProductRow {
   const photos = flags.includes('few_photos') ? 1 : 2 + (i % 4);
   const completeness = flags.includes('incomplete') ? 0.6 : 1;
   const base = { product: hexOf(i + filter.length * 100000), category: CATEGORIES[i % CATEGORIES.length], units, orders: units, buyers: units, revenue: units * (40 + (i % 9) * 11) };
-  return { ...base, reviews, score: pickScore(flags, reviews, i), noReviewBuyers, photos, completeness, flags, next: pickNext(flags, noReviewBuyers) };
+  const risk = Math.round((0.04 + ((i * 37) % 29) / 100) * 1000) / 1000;
+  return { ...base, reviews, score: pickScore(flags, reviews, i), noReviewBuyers, photos, completeness, risk, flags, next: pickNext(flags, noReviewBuyers) };
 }
 
 export function buildDemoProducts(id: string, url: URL): DatasetProducts {

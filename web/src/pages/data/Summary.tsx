@@ -7,6 +7,7 @@ import { ActionStart } from './ActionStart';
 import { useDataHome, type DataHome } from './homeQueries';
 import { describeFix, lacksContact, SEVERITY, WHO } from './homeWords';
 import { NotReady } from './NotReady';
+import { describeExpected } from './brainWords';
 
 type Headline = DataHome['headline'][number];
 
@@ -73,7 +74,7 @@ function Suggested({ home }: { home: DataHome }) {
           <li key={a.id} className="suggested">
             <span className="who">{WHO[a.by] ?? a.by}</span>
             <strong>{a.title}</strong>
-            <span className="muted">{a.why}</span>
+            <span className="muted">{a.why}{a.expectedValue !== undefined && <>{' '}<span className="expected">{describeExpected(a)}.</span></>}</span>
             <ActionStart datasetId={home.id} action={a} primary={i === 0} />
           </li>
         ))}

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
 import type { components } from '../../api/schema';
+import { isLearning } from './brainWords';
 
 export type DataHome = components['schemas']['DataHome'];
 export type SuggestedAction = components['schemas']['SuggestedAction'];
@@ -11,6 +12,11 @@ export type ProductRow = components['schemas']['ProductRow'];
 export type DatasetCustomers = components['schemas']['DatasetCustomers'];
 export type StatusColumns = components['schemas']['StatusColumns'];
 export type StartAction = components['schemas']['StartAction'];
+export type DataBrain = components['schemas']['DataBrain'];
+export type LearnedModel = components['schemas']['LearnedModel'];
+export type Driver = components['schemas']['Driver'];
+
+export const BRAIN_POLL_MS = 1500;
 
 export interface ProductQuery {
   sort: string;
@@ -50,6 +56,25 @@ export function useActions(id: string) {
 export function useStatusColumns(id: string) {
   const api = useApi();
   return useQuery({ queryKey: ['data-status', id], queryFn: async () => readData(await api.GET('/datasets/{id}/status', { params: { path: { id } } })) });
+}
+
+export function useBrain(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['data-brain', id],
+    queryFn: async () => readData(await api.GET('/datasets/{id}/brain', { params: { path: { id } } })),
+    refetchInterval: (query) => (isLearning(query.state.data) ? BRAIN_POLL_MS : false),
+    retry: false,
+  });
+}
+
+export function useLearnAgain(id: string) {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => readData(await api.POST('/datasets/{id}/brain/learn', { params: { path: { id } } })),
+    onSuccess: (brain) => client.setQueryData(['data-brain', id], brain),
+  });
 }
 
 function useRefreshHome(id: string): () => Promise<void> {

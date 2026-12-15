@@ -10,6 +10,7 @@ import { AppsPage } from './pages/AppsPage';
 import { DatasetPage } from './pages/DatasetPage';
 import { DataPage } from './pages/DataPage';
 import { Actions } from './pages/data/Actions';
+import { Brain } from './pages/data/Brain';
 import { Customers } from './pages/data/Customers';
 import { DataHomeLayout } from './pages/data/DataHomeLayout';
 import { Products } from './pages/data/Products';
@@ -37,6 +38,24 @@ function Redirect({ to }: { to: (id: string) => string }) {
   return <Navigate to={to(id)} replace />;
 }
 
+function renderDataHome() {
+  return (
+    <Route path="/data/:id" element={<DataHomeLayout />}>
+      <Route index element={<Summary />} />
+      <Route path="products" element={<Products />} />
+      <Route path="customers" element={<Customers />} />
+      <Route path="quality" element={<Quality />} />
+      <Route path="actions" element={<Actions />} />
+      <Route path="brain" element={<Brain />} />
+      <Route path="details" element={<Navigate to="tables" replace />} />
+      <Route path="details/tables" element={<DatasetPage section="tables" />} />
+      <Route path="details/columns" element={<DatasetPage section="columns" />} />
+      <Route path="details/adds" element={<StatusColumns />} />
+      <Route path="*" element={<Redirect to={(id) => `/data/${id}`} />} />
+    </Route>
+  );
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -44,18 +63,7 @@ export function AppRoutes() {
         <Route path="/" element={<HomePage />} />
         <Route path="/data" element={<DataPage />} />
         <Route path="/data/new" element={<UploadPage />} />
-        <Route path="/data/:id" element={<DataHomeLayout />}>
-          <Route index element={<Summary />} />
-          <Route path="products" element={<Products />} />
-          <Route path="customers" element={<Customers />} />
-          <Route path="quality" element={<Quality />} />
-          <Route path="actions" element={<Actions />} />
-          <Route path="details" element={<Navigate to="tables" replace />} />
-          <Route path="details/tables" element={<DatasetPage section="tables" />} />
-          <Route path="details/columns" element={<DatasetPage section="columns" />} />
-          <Route path="details/adds" element={<StatusColumns />} />
-          <Route path="*" element={<Redirect to={(id) => `/data/${id}`} />} />
-        </Route>
+        {renderDataHome()}
         <Route path="/programs" element={<ProgramsPage />} />
         <Route path="/programs/new" element={<NewProgramPage />} />
         <Route path="/programs/:id" element={<ProgramPage />} />

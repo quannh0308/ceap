@@ -8,6 +8,8 @@ import { ActionStart, StateChip } from './ActionStart';
 import { useActions, type SuggestedAction } from './homeQueries';
 import { describeReach, WHO } from './homeWords';
 import { NotReady } from './NotReady';
+import { DriverBars } from './Brain';
+import { describeChance, describeExpected, NOT_LEARNED } from './brainWords';
 
 export function showPanel(): void {
   if (!window.matchMedia?.('(max-width: 1099px)').matches) return;
@@ -27,6 +29,7 @@ function ActionCard({ id, action, position, total, open, onWhy }: { id: string; 
       </div>
       <strong className="action-title">{action.title}</strong>
       <span className="muted">{action.why} Reaches {describeReach(action)}.</span>
+      {action.expectedValue !== undefined && <span className="expected">{describeExpected(action)}</span>}
       <div className="action-card-foot">
         <ActionStart datasetId={id} action={action} primary={position === 1} />
         <Button variant="text" aria-expanded={open} onClick={onWhy}>Why</Button>
@@ -57,6 +60,18 @@ function WhyFacts({ action }: { action: SuggestedAction }) {
   );
 }
 
+function WhyLearned({ action }: { action: SuggestedAction }) {
+  const expected = describeExpected(action);
+  if (!expected) return <p className="muted">{NOT_LEARNED}</p>;
+  return (
+    <div className="why-learned">
+      <p className="expected">{expected}</p>
+      <p className="muted">{describeChance(action)}, from what CEAP learned.</p>
+      {(action.drivers ?? []).length > 0 && <DriverBars drivers={action.drivers ?? []} label="What moves the chance" />}
+    </div>
+  );
+}
+
 function WhyPanel({ id, action }: { id: string; action: SuggestedAction }) {
   const [cadence, setCadence] = useState(action.cadence ?? 'daily');
   const campaign = action.kind === 'campaign';
@@ -64,6 +79,7 @@ function WhyPanel({ id, action }: { id: string; action: SuggestedAction }) {
     <Card title={`Why: ${action.title}`} label="Why this action" variant="elevated">
       <span id="why-panel" />
       <p>{action.why}</p>
+      <WhyLearned action={action} />
       <WhyFacts action={action} />
       {action.evidence && <details className="evidence"><summary>Evidence</summary><pre><code>{action.evidence}</code></pre></details>}
       {campaign && action.state === 'suggested' && <CadencePicker value={cadence} onChange={setCadence} />}

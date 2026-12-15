@@ -5,7 +5,8 @@ import { readableName } from '../../lib/words';
 import { Icon } from '../../ui/Icon';
 import { ErrorState, Skeleton } from '../../ui/Surfaces';
 import { findFamily, groupFamilies } from './families';
-import { useActions, useCustomers, useDataHome, useProducts, type DataHome, type DatasetProducts, type SuggestedAction } from './homeQueries';
+import { countInUse } from './brainWords';
+import { useActions, useBrain, useCustomers, useDataHome, useProducts, type DataHome, type DatasetProducts, type SuggestedAction } from './homeQueries';
 
 interface Section {
   path: string;
@@ -47,6 +48,7 @@ function useSections(id: string): Section[] {
     { path: 'customers', label: 'Customers', count: readyCount(people, people?.people) },
     { path: 'quality', label: 'Quality', count: countIssues(useDataHome(id).data) },
     { path: 'actions', label: 'Actions', count: countActions(useActions(id).data?.actions ?? []) },
+    { path: 'brain', label: 'What CEAP learned', count: countInUse(useBrain(id).data) },
     { path: 'details/tables', label: 'Tables and links', sub: true },
     { path: 'details/columns', label: 'Columns and checks', sub: true },
     { path: 'details/adds', label: 'Columns CEAP adds', sub: true },
