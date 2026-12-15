@@ -87,14 +87,14 @@ func TestOnlyTheIngestRoleReadsPersonalData(t *testing.T) {
 		{"glue:GetTable", catalog},
 		{"secretsmanager:GetSecretValue", secret},
 	}
-	readers := []string{"worker", "agent", "api", "mcp", "proposer", "arbiter", "executor", "glue", "anomaly", "scorer"}
-	for _, name := range append(readers, "glue-ingest") {
+	readers := []string{"worker", "agent", "api", "mcp", "proposer", "arbiter", "glue", "anomaly", "scorer"}
+	for _, name := range append(readers, "glue-ingest", "executor") {
 		role := fmt.Sprintf("arn:aws:iam::%s:role/ceap-%s-%s-%s", account, stage, name, cfg.Region)
-		want := "implicitDeny"
-		if name == "glue-ingest" {
-			want = "allowed"
-		}
 		for _, c := range checks {
+			want := "implicitDeny"
+			if name == "glue-ingest" || (name == "executor" && c.action != "secretsmanager:GetSecretValue") {
+				want = "allowed"
+			}
 			time.Sleep(time.Second)
 			got, err := simulate(ctx, cfg, role, []string{c.action}, []string{c.resource})
 			if err != nil {

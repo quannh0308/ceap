@@ -39,8 +39,8 @@ test('the personal key is a generated secret encrypted with the stage key', () =
   });
 });
 
-test('only the ingest role can reach the personal bucket, its catalog and the key', () => {
-  expect(findRolesNaming('ceap-test-personal')).toEqual(['ceap-test-glue-ingest-eu-west-1']);
+test('only the ingest role can reach the personal bucket, its catalog and the key; the executor only reads it to send', () => {
+  expect(findRolesNaming('ceap-test-personal').sort()).toEqual(['ceap-test-executor-eu-west-1', 'ceap-test-glue-ingest-eu-west-1']);
   const secret = Object.keys(data.findResources('AWS::SecretsManager::Secret', { Properties: { Name: personalKeyName(testConfig) } }))[0];
   expect(findRolesNaming(secret)).toEqual(['ceap-test-glue-ingest-eu-west-1']);
   const bucket = Object.keys(data.findResources('AWS::S3Tables::TableBucket', { Properties: { TableBucketName: 'ceap-test-personal' } }))[0];
@@ -61,5 +61,19 @@ test('the ingest job runs as the ingest role and gets the personal arguments', (
   data.hasResourceProperties('AWS::Glue::Job', {
     Name: 'ceap-test-profile',
     Role: Match.objectLike({ 'Fn::GetAtt': [Match.not(Match.stringLikeRegexp('IngestRole')), 'Arn'] }),
+  });
+});
+
+test('the executor reads the personal bucket to send and never writes it or reads the key', () => {
+  const control = Template.fromStack(stacks.control);
+  const policies = Object.values(control.findResources('AWS::IAM::Policy')).filter((p) => JSON.stringify(p.Properties.PolicyDocument).includes('ceap-test-personal'));
+  expect(policies).toHaveLength(1);
+  const text = JSON.stringify(policies[0].Properties.PolicyDocument);
+  expect(text).toContain('s3tables:GetTableData');
+  expect(text).toContain('alias/ceap-test-personal');
+  for (const write of ['s3tables:*', 'glue:CreateTable', 'glue:UpdateTable', 'personal-key']) expect(text).not.toContain(write);
+  control.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'ceap-test-executor',
+    Environment: { Variables: Match.objectLike({ CEAP_PERSONAL_CATALOG: 's3tablescatalog/ceap-test-personal' }) },
   });
 });

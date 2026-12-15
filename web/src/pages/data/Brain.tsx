@@ -148,12 +148,14 @@ export function Brain() {
   const { id = '' } = useParams();
   const brain = useBrain(id);
   const header = (actions?: ReactNode) => <PageHeader title="What CEAP learned" subtitle="CEAP learns from this data's own outcomes, tests each model against a simple rule, and ranks actions with the winner." actions={actions} />;
+  const programModels = <p className="muted">Programs train their own models too. <Link to="/settings/models">See program models in Settings</Link>.</p>;
   if (brain.isPending) return <Skeleton label="Loading what CEAP learned" />;
   if (brain.isError) return <div className="data-page">{header()}<NotReady what="Learning" reason="CEAP is still setting up learning for this data. Check back soon." /></div>;
   return (
     <div className="data-page brain">
       {header(<LearnButton id={id} brain={brain.data} />)}
       <BrainBody id={id} brain={brain.data} />
+      {programModels}
     </div>
   );
 }

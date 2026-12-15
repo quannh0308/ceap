@@ -42,22 +42,32 @@ function countIssues(home?: DataHome): string | undefined {
   return issues > 0 ? plural(issues, 'issue') : undefined;
 }
 
+function countBrief(brief?: { mode: string; version?: number }): string | undefined {
+  return brief?.mode === 'brief' ? `v${brief.version ?? 1}` : undefined;
+}
+
+export function hidePages(sections: Section[], pages?: DataHome['pages']): Section[] {
+  if (!pages) return sections;
+  return sections.filter((s) => (s.path !== 'products' || pages.products) && (s.path !== 'customers' || pages.customers));
+}
+
 function useSections(id: string): Section[] {
   const people = useCustomers(id).data;
   const brief = useBrief(id).data;
-  return [
+  const home = useDataHome(id).data;
+  return hidePages([
     { path: 'proposals', label: 'Proposals', count: countOpen(useProposals(id).data?.proposals) },
-    { path: 'brief', label: 'Brief', count: brief?.mode === 'brief' ? `v${brief.version ?? 1}` : undefined },
+    { path: 'brief', label: 'Brief', count: countBrief(brief) },
     { path: '', label: 'Summary' },
     { path: 'products', label: 'Products', count: countProducts(useProducts(id).data) },
     { path: 'customers', label: 'Customers', count: readyCount(people, people?.people) },
-    { path: 'quality', label: 'Quality', count: countIssues(useDataHome(id).data) },
+    { path: 'quality', label: 'Quality', count: countIssues(home) },
     { path: 'actions', label: 'Actions', count: countActions(useActions(id).data?.actions ?? []) },
     { path: 'brain', label: 'What CEAP learned', count: countInUse(useBrain(id).data) },
     { path: 'details/tables', label: 'Tables and links', sub: true },
     { path: 'details/columns', label: 'Columns and checks', sub: true },
     { path: 'details/adds', label: 'Columns CEAP adds', sub: true },
-  ];
+  ], home?.pages);
 }
 
 interface MenuData {

@@ -27,7 +27,7 @@ var (
 	customerFilled = regexp.MustCompile(`review|comment|score|answer|rating`)
 	freeText       = regexp.MustCompile(`comment|title|message|description|note|text`)
 	severityRank   = map[string]int{SeverityHigh: 0, SeverityMedium: 1, SeverityLow: 2}
-	ceapChecks     = map[string]string{"unique_key": "Repeated keys", "relation": "Values that contradict each other", "anomaly": "Unusual records"}
+	ceapChecks     = map[string]string{"unique_key": "Repeated keys", "relation": "Rows with no matching row in a linked table", "anomaly": "Unusual records"}
 	rolePrefixes   = map[string]string{RoleOrders: "order_", RoleProducts: "product_", RoleCustomers: "customer_", RoleReviews: "review_"}
 )
 

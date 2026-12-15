@@ -1,5 +1,6 @@
 import { http, HttpResponse, type HttpHandler, type JsonBodyType } from 'msw';
 import type { components } from '../api/schema';
+import { applyPacks, buildPackHandlers, type PackState } from './packs';
 
 type DataHome = components['schemas']['DataHome'];
 type SuggestedAction = components['schemas']['SuggestedAction'];
@@ -11,10 +12,11 @@ type StatusColumns = components['schemas']['StatusColumns'];
 export interface HomeState {
   started: Record<string, { cadence?: string; products?: string[] }>;
   status: Record<string, boolean>;
+  packs: PackState;
 }
 
 export function createHomeState(): HomeState {
-  return { started: {}, status: {} };
+  return { started: {}, status: {}, packs: {} };
 }
 
 const OLIST_TABLES = [
@@ -101,7 +103,7 @@ export function listDemoActions(state: HomeState, id: string, rows: number): Sug
 
 export function buildDemoHome(state: HomeState, id: string, rows: number): DataHome {
   const actions = listDemoActions(state, id, rows);
-  return id === 'olist_orders' ? buildOlistHome(actions) : buildPlainHome(id, nameOf(id), rows, actions);
+  return applyPacks(state.packs, id === 'olist_orders' ? buildOlistHome(actions) : buildPlainHome(id, nameOf(id), rows, actions));
 }
 
 function nameOf(id: string): string {
@@ -235,6 +237,7 @@ export function buildHomeHandlers(base: string, state: HomeState, rowsOf: (id: s
     return body === undefined ? missing() : HttpResponse.json(body);
   };
   return [
+    ...buildPackHandlers(base, state.packs),
     http.get(`${base}/datasets/:id/home`, ({ params }) => withRows(String(params.id), (rows) => buildDemoHome(state, String(params.id), rows))),
     http.get(`${base}/datasets/:id/actions`, ({ params }) => withRows(String(params.id), (rows) => ({ id: String(params.id), actions: listDemoActions(state, String(params.id), rows) }))),
     http.get(`${base}/datasets/:id/products`, ({ params, request }) => withRows(String(params.id), () => pickProducts(String(params.id), new URL(request.url)))),

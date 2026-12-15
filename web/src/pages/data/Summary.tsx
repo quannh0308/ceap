@@ -9,7 +9,9 @@ import { describeFix, lacksContact, SEVERITY, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { describeExpected, describeLearned, findModel } from './brainWords';
 import { useProposals } from './briefQueries';
-import { SOURCES } from './proposalWords';
+import { PROPOSAL_STATES, SOURCES } from './proposalWords';
+import { CanAnswer, StandsOut } from './CanAnswer';
+import { PackCard } from './PackCard';
 
 type Headline = DataHome['headline'][number];
 
@@ -37,7 +39,7 @@ function Contents({ home }: { home: DataHome }) {
         {home.contains.map((c) => <li key={c.dataset}><span>{c.label}</span><span className="muted">{count(c.rows)}</span></li>)}
       </ul>
       {(home.notes ?? []).length > 0 && <ul className="plain-list notes">{(home.notes ?? []).slice(0, 2).map((n) => <li key={n}>{n}</li>)}</ul>}
-      <LinkButton to={`/data/${home.id}/products`} variant="outlined">See products</LinkButton>
+      {home.pages?.products !== false && <LinkButton to={`/data/${home.id}/products`} variant="outlined">See products</LinkButton>}
     </Card>
   );
 }
@@ -107,12 +109,15 @@ function TopProposal({ id }: { id: string }) {
   const top = useProposals(id).data?.proposals[0];
   if (!top) return null;
   const source = SOURCES[top.source] ?? SOURCES.data;
+  const state = PROPOSAL_STATES[top.state] ?? PROPOSAL_STATES.open;
+  const action = top.actions[0];
+  const title = <>Top proposal: {top.title} <Chip tone={state.tone}>{state.label}</Chip> <Chip tone={source.tone}>{source.label}</Chip></>;
   return (
-    <section className="top-proposal" aria-label="Top proposal">
-      <span className="who">Top proposal</span>{' '}
-      <Link to={`/data/${id}/proposals`}>{top.title}</Link>{' '}
-      <Chip tone={source.tone}>{source.label}</Chip>
-    </section>
+    <Card title={title} label="Top proposal">
+      {action && <p>{action.title}: {count(action.count)} {action.unit}.</p>}
+      {top.expected.text && <p className="muted">{top.expected.text}</p>}
+      <Link to={`/data/${id}/proposals`}>All proposals</Link>
+    </Card>
   );
 }
 
@@ -124,8 +129,11 @@ export function Summary() {
   return (
     <div className="data-page summary">
       <PageHeader title={home.data.family.name} subtitle={home.data.sentence} />
-      <TopProposal id={id} />
       <Headlines items={home.data.headline} />
+      <TopProposal id={id} />
+      <StandsOut home={home.data} />
+      <CanAnswer home={home.data} />
+      <PackCard id={id} />
       <Learned home={home.data} />
       <div className="summary-cards">
         <Contents home={home.data} />

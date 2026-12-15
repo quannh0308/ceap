@@ -33,6 +33,7 @@ import { OpsDashboard } from './ops-dashboard';
 import { WorkQueue, buildQueueSendStatement } from './work-queue';
 import { SloAlarms, buildAlarmReadStatement } from './slo-alarms';
 import { OpsAgent } from './ops-agent';
+import { buildPersonalReadStatements, personalCatalog } from './personal-grants';
 import { StageConfig } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
 
@@ -70,6 +71,9 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/datasets/{id}/questions', apigw.HttpMethod.GET],
   ['/datasets/{id}/questions/{n}/drill', apigw.HttpMethod.POST],
   ['/datasets/{id}/links', apigw.HttpMethod.POST],
+  ['/packs', apigw.HttpMethod.GET],
+  ['/families/{id}/packs', apigw.HttpMethod.GET],
+  ['/families/{id}/packs', apigw.HttpMethod.PUT],
   ['/datasets/{id}/home', apigw.HttpMethod.GET],
   ['/datasets/{id}/products', apigw.HttpMethod.GET],
   ['/datasets/{id}/customers', apigw.HttpMethod.GET],
@@ -492,7 +496,7 @@ export class ControlStack extends Stack {
       bus: this.bus,
       answerKeyArn: this.ask.answerKey.secretArn,
       configSetName: this.ask.configSet.configurationSetName,
-    });
+    }).concat(buildPersonalReadStatements(config));
     return new lambda.Function(this, 'Executor', {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
@@ -515,6 +519,7 @@ export class ControlStack extends Stack {
         CEAP_ASKS_CONFIG_SET: this.ask.configSet.configurationSetName,
         CEAP_ATHENA_WORKGROUP: props.workgroup,
         CEAP_TABLE_CATALOG: props.tableCatalog,
+        CEAP_PERSONAL_CATALOG: personalCatalog(config),
       },
     });
   }

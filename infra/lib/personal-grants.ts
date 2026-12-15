@@ -85,3 +85,26 @@ export function buildPersonalStatements(config: StageConfig, store: PersonalStor
     new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey'], resources: [store.key.keyArn] }),
   ];
 }
+
+export function personalCatalog(config: StageConfig): string {
+  return `${TABLE_CATALOG}/${personalBucketName(config)}`;
+}
+
+export function buildPersonalReadStatements(config: StageConfig): iam.PolicyStatement[] {
+  const bucketArn = `arn:aws:s3tables:${config.region}:${config.account}:bucket/${personalBucketName(config)}`;
+  const arn = (resource: string) => `arn:aws:glue:${config.region}:${config.account}:${resource}`;
+  const catalog = personalCatalog(config);
+  return [
+    new iam.PolicyStatement({ actions: ['s3tables:GetTable', 's3tables:GetTableMetadataLocation', 's3tables:GetTableData'], resources: [`${bucketArn}/table/*`] }),
+    new iam.PolicyStatement({ actions: ['s3tables:GetTableBucket', 's3tables:GetNamespace'], resources: [bucketArn] }),
+    new iam.PolicyStatement({
+      actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable'],
+      resources: [arn(`catalog/${catalog}`), arn(`database/${catalog}/*`), arn(`table/${catalog}/*`)],
+    }),
+    new iam.PolicyStatement({
+      actions: ['kms:Decrypt'],
+      resources: ['*'],
+      conditions: { 'ForAnyValue:StringEquals': { 'kms:ResourceAliases': `alias/${personalBucketName(config)}` } },
+    }),
+  ];
+}
