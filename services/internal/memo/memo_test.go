@@ -159,6 +159,8 @@ func TestModelWordsAreKeptOnlyWhenSafe(t *testing.T) {
 		name, reply, want string
 	}{
 		{"placeholders only", `{"problem": "Bad reviews come in ` + base + ` of ` + examples + ` examples.", "summary": "Act on late orders."}`, WordsModel},
+		{"label tokens", `{"problem": "{label:0}: ` + base + `.", "summary": "Act on {label:3}."}`, WordsModel},
+		{"unknown label", `{"problem": "{label:9}: ` + base + `.", "summary": "Act."}`, WordsCEAP},
 		{"a digit", `{"problem": "Bad reviews come in 14.7% of orders.", "summary": "Act."}`, WordsCEAP},
 		{"unknown pin", `{"problem": "Bad reviews come in ` + Tag(strings.Repeat("0", 64)) + `.", "summary": "Act."}`, WordsCEAP},
 		{"swapped auc", `{"problem": "The model scores 0.665 and the rule 0.721.", "summary": "Act."}`, WordsCEAP},
@@ -174,9 +176,12 @@ func TestModelWordsAreKeptOnlyWhenSafe(t *testing.T) {
 		if c.want == WordsCEAP && got.Parts[0].Text != m.Parts[0].Text {
 			t.Errorf("%s: fallback text %q", c.name, got.Parts[0].Text)
 		}
-		if !strings.Contains(conv.asked, "Write no digits") {
+		if !strings.Contains(conv.asked, "Write no digits") || strings.Contains(conv.asked, "1 or 2 star") {
 			t.Errorf("%s: prompt %q", c.name, conv.asked)
 		}
+	}
+	if got := build(t, lateOrders(), &fakeConv{reply: `{"problem": "{label:0}: ` + base + `.", "summary": "Act on {label:3}."}`}); !strings.HasPrefix(got.Parts[0].Text, "The order gets a 1 or 2 star review: ") {
+		t.Errorf("labels come back: %q", got.Parts[0].Text)
 	}
 	if got := build(t, lateOrders(), &fakeConv{err: errors.New("throttled")}); got.Words != WordsCEAP {
 		t.Error("an error keeps CEAP's text")

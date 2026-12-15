@@ -36,9 +36,17 @@ func (b Builder) Build(ctx context.Context, f Facts) (Memo, error) {
 		{Key: "ask", Title: "Ask", Text: describeAsk(f)},
 	}
 	draft := Words{Problem: m.Parts[0].Text, Summary: describeSummary(f, iv, extra)}
-	words, by := AskWords(ctx, b.Conv, b.Model, draft, m.Numbers)
+	words, by := AskWords(ctx, b.Conv, b.Model, draft, m.Numbers, labelsOf(f))
 	m.Parts[0].Text, m.Summary, m.Words = words.Problem, words.Summary, by
 	return m, nil
+}
+
+func labelsOf(f Facts) []string {
+	out := []string{f.Outcome, f.Title}
+	for _, band := range f.Bands {
+		out = append(out, band.Label)
+	}
+	return out
 }
 
 func collectNumbers(f Facts) []Number {

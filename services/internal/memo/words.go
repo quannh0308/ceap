@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -22,6 +23,7 @@ const (
 
 var (
 	placeholder = regexp.MustCompile(`\{pin:([0-9a-f]{64})\}`)
+	labelTag    = regexp.MustCompile(`\{label:(\d+)\}`)
 	anyDigit    = regexp.MustCompile(`\d`)
 	jsonObject  = regexp.MustCompile(`(?s)\{.*\}`)
 )
@@ -61,10 +63,40 @@ type Words struct {
 }
 
 // AskWords asks the stage model to word CEAP's own texts and keeps them only when both pass CheckWords.
-func AskWords(ctx context.Context, conv llm.Converser, model string, draft Words, numbers []Number) (words Words, by string) {
+func AskWords(ctx context.Context, conv llm.Converser, model string, draft Words, numbers []Number, labels []string) (words Words, by string) {
 	if conv == nil {
 		return draft, WordsCEAP
 	}
+	hidden := Words{Problem: hideLabels(draft.Problem, labels), Summary: hideLabels(draft.Summary, labels)}
+	shown := make([]Number, len(numbers))
+	for i, n := range numbers {
+		n.Label = hideLabels(n.Label, labels)
+		shown[i] = n
+	}
+	got, ok := askModel(ctx, conv, model, hidden, shown, len(labels))
+	if !ok {
+		return draft, WordsCEAP
+	}
+	return Words{Problem: showLabels(got.Problem, labels), Summary: showLabels(got.Summary, labels)}, WordsModel
+}
+
+func hideLabels(text string, labels []string) string {
+	for i, l := range labels {
+		if l != "" {
+			text = strings.ReplaceAll(text, l, "{label:"+strconv.Itoa(i)+"}")
+		}
+	}
+	return text
+}
+
+func showLabels(text string, labels []string) string {
+	return labelTag.ReplaceAllStringFunc(text, func(tag string) string {
+		i, _ := strconv.Atoi(labelTag.FindStringSubmatch(tag)[1])
+		return labels[i]
+	})
+}
+
+func askModel(ctx context.Context, conv llm.Converser, model string, draft Words, numbers []Number, labels int) (Words, bool) {
 	out, err := conv.Converse(ctx, &bedrockruntime.ConverseInput{
 		ModelId:         aws.String(model),
 		Messages:        []types.Message{{Role: types.ConversationRoleUser, Content: []types.ContentBlock{&types.ContentBlockMemberText{Value: buildPrompt(draft, numbers)}}}},
@@ -72,28 +104,38 @@ func AskWords(ctx context.Context, conv llm.Converser, model string, draft Words
 	})
 	if err != nil {
 		slog.Warn("memo words fell back", "reason", "call failed", "error", err)
-		return draft, WordsCEAP
+		return Words{}, false
 	}
 	var got Words
 	if json.Unmarshal([]byte(jsonObject.FindString(replyText(out))), &got) != nil {
 		slog.Warn("memo words fell back", "reason", "no JSON in the reply")
-		return draft, WordsCEAP
+		return Words{}, false
 	}
 	known := map[string]bool{}
 	for _, n := range numbers {
 		known[n.Pin] = true
 	}
-	if got.Problem == "" || got.Summary == "" || !CheckWords(got.Problem, known) || !CheckWords(got.Summary, known) {
+	ok := got.Problem != "" && got.Summary != "" && checkLabels(got.Problem, labels) && checkLabels(got.Summary, labels)
+	if !ok || !CheckWords(labelTag.ReplaceAllString(got.Problem, ""), known) || !CheckWords(labelTag.ReplaceAllString(got.Summary, ""), known) {
 		slog.Warn("memo words fell back", "reason", "a digit or an unknown pin", "problem", got.Problem, "summary", got.Summary)
-		return draft, WordsCEAP
+		return Words{}, false
 	}
-	return got, WordsModel
+	return got, true
+}
+
+func checkLabels(text string, n int) bool {
+	for _, m := range labelTag.FindAllStringSubmatch(text, -1) {
+		if i, err := strconv.Atoi(m[1]); err != nil || i >= n {
+			return false
+		}
+	}
+	return true
 }
 
 func buildPrompt(draft Words, numbers []Number) string {
 	var b strings.Builder
 	b.WriteString("You word one page for a busy leader. Rewrite the two texts below in short, plain sentences.\n")
-	b.WriteString("Rules: keep every {pin:<id>} token exactly as written, where its number goes. Write no digits at all. Add no number, no claim and no token of your own.\n")
+	b.WriteString("Rules: keep every {pin:<id>} and {label:<n>} token exactly as written, where its number or name goes. Write no digits at all. Add no number, no claim and no token of your own.\n")
 	b.WriteString("Answer with JSON only: {\"problem\": \"...\", \"summary\": \"...\"}\n\nThe pinned numbers, for meaning only:\n")
 	for _, n := range numbers {
 		b.WriteString("- " + Tag(n.Pin) + ": " + n.Label + "\n")
