@@ -22,10 +22,11 @@ holds payments that its model flags and asks the account holder to
 confirm them. A practice run shows how many payments it would hold, at
 what cost, and changes nothing. An approver starts the first real run.
 
-**Month 1.** Every program keeps a control group that CEAP leaves alone on
-purpose. The result page compares the two groups, so you can show a
-measured change, not an anecdote. A model replaces the simple rule only
-after it beats the rule on the same budget.
+**Month 1.** Every program keeps a holdout (control group) that CEAP
+leaves alone on purpose. The result page compares the two groups, so you
+can show a measured change, not an anecdote. A model replaces the simple
+rule (the rule baseline) only after it beats the rule at the same budget
+on newer data it did not train on.
 
 What runs today was measured on public data, not on a bank's data. On the
 PaySim fixture (synthetic mobile money payments) the fraud-check smoke
@@ -61,12 +62,12 @@ full table. See [install on AWS](07-install-on-aws.md).
 - CEAP does not score credit or decide loans.
 - CEAP does not replace your fraud system. It holds and confirms payments
   that its model flags, with a person in the loop.
-- Runs are daily. Online scoring for any program is *(coming)* in
-  milestone 25.
-- CEAP does not build customer segments, value tiers or campaign lists
-  today. That is *(coming)* in milestone 29.
-- The guided bank walkthrough in the demo is *(coming)*: the demo data is
-  a gift shop today.
+- Runs are daily. Online scores run in shadow beside them (milestone 25,
+  online scoring).
+- CEAP builds value tiers, RFM segments and campaign lists (milestones 29
+  and 33). It picks the customers; your campaign tool contacts them.
+- The demo has a five-step retail bank tour on synthetic payments; the
+  rest of the demo data is a gift shop.
 
 ## Next step
 

@@ -66,18 +66,18 @@ platform, your CRM or your fraud system. It decides who, why and how many,
 within budgets and with an approver for every real run, and hands the list
 to the tool you already use. The tool tells CEAP what it sent, by an API
 call or a file next to the list. A customer with no receipt counts as
-unknown, never as reached, and the control group is never in the list.
+unknown, never as reached, and the holdout is never in the list.
 
 ### 3. Prove it worked
 
-Every program leaves a small control group alone on purpose. CEAP then
+Every program leaves a small holdout (control group) alone on purpose. CEAP then
 compares the records it acted on with the ones it did not, using your own
 later data, not the delivery tool's report.
 
 - **Measured on real runs** ([readouts of 2026-12-13](proof/2026-12-13.md)):
   1,016 of 1,036 product descriptions present and right, against 0 of 147
-  in the control group (UCI Online Retail II, 1,067,371 rows). Asked
-  customers answered 61.6% of the time, the control group 5.7%: 56 points
+  in the holdout (UCI Online Retail II, 1,067,371 rows). Asked
+  customers answered 61.6% of the time, the holdout 5.7%: 56 points
   more (Olist orders, with the answers replayed from the data, not sent to
   real people).
 - **Measured at scale** ([scale and availability](10-scale-and-availability.md)):
@@ -89,13 +89,14 @@ later data, not the delivery tool's report.
   for copying from a matching row, for $0.0002 a fill. The operations agent
   named the expected cause of 13 of 16 recorded failures, for $0.0058 in
   total. A person accepts or dismisses each of its proposals.
-- When a model ranks who to act on first, it replaces the simple rule only
-  after it beats the rule on the same budget.
+- When a model ranks who to act on first, it replaces the simple rule (the
+  rule baseline) only after it beats the rule at the same budget on newer
+  data it did not train on. See [how CEAP learns](13-how-ceap-learns.md).
 
 ## Three teams, one loop
 
 **A retail bank.** Hold payments a fraud model flags and confirm them with
-the account holder, measured against a control group. Every Monday, the
+the account holder, measured against a holdout. Every Monday, the
 customers about to leave, handed to the bank's campaign tool as one file,
 with the result measured from later data against customers who got nothing.
 
@@ -124,7 +125,7 @@ CEAP's core.
   day, holds and job reruns. ([code](../services/internal/arbiter/budget.go))
 - **Changes are audited**: app installs and settings, accepted checks and
   the operations agent's proposals. ([code](../services/internal/store/audit.go))
-- **A control group is always kept**, so every result is compared with
+- **A holdout is always kept**, so every result is compared with
   records CEAP left alone. ([code](../services/internal/chooser/holdout.go))
 
 ## What CEAP is not
@@ -134,11 +135,12 @@ CEAP's core.
 - Not a credit or lending decision engine.
 - Not real-time today: runs are daily. Fraud checks can score one payment
   on request (p95 at most 300 ms on dev,
-  [milestone 11](../.kiro/specs/11-stop-fraud-while-checking/tasks.md)); online scoring for any program is
-  *(coming)* in [milestone 25](09-reliability-and-ai.md).
+  [milestone 11](../.kiro/specs/11-stop-fraud-while-checking/tasks.md)); online scoring for any program runs
+  in shadow first ([milestone 25, online scoring](09-reliability-and-ai.md)).
 - Not a customer segmentation tool: it puts customers in five value tiers
-  by simple rules (milestone 29) to build campaign lists, not a model of
-  customer value.
+  by fixed rules (milestone 29, lists for your campaigns) and in RFM
+  segments (milestone 33, business questions) to build campaign lists. It
+  has no model of customer value.
 
 ## Try it
 

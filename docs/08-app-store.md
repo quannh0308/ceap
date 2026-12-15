@@ -7,7 +7,8 @@ without changing the core: program templates, new channels and methods for
 the six action kinds, data connectors, models and readout panels. Apps are
 installed per stage from a catalog and enabled per program. App code runs
 outside the core, as its own Lambda or behind a signed HTTPS endpoint, so an
-app can never skip the arbiter's budgets, the approval step or the holdout.
+app can never skip the arbiter's budgets, the approval step or the holdout
+(control group).
 
 ![App Store](figures/fig8_appstore.png)
 
@@ -172,7 +173,7 @@ MCP tool installs, enables or uninstalls.
 
 **Default apps.** A manifest with `default: true` is installed by the stage
 on its own. No deploy step seeds it: the API treats a default app with no
-install item as installed by `ceap`, and the App Store labels it
+install item as installed by `ceap`, and the App Store marks it
 "Installed by default". Uninstalling it writes a `disabled` install item;
 installing it again replaces that item. When a default app is off, the
 dataset page says which cards are gone and links to the app.
@@ -215,7 +216,7 @@ provides:
 `customer-value` is a declarative template app. Its template, "Win back
 at-risk customers", finds customers who moved their whole balance out, hands
 them to the customer's campaign tool as one `hand_off` file per run, and
-measures success with an outcome query against the control group. The App
+measures success with an outcome query against the holdout. The App
 Store pack "Know your best and most at-risk customers" lists it and says
 plainly that CEAP picks the customers and the campaign tool contacts them.
 Two more templates, "Reward top customers" and "Wake up dormant customers",

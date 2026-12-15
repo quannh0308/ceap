@@ -30,7 +30,7 @@ about 22-30 focused days, with Gate C after milestone 23.
 - **Retries can repeat side effects.** The executor stores one result per
   action, but an app that times out and is retried can post the same Slack
   message twice. Before milestone 19, only `github-route` was idempotent,
-  through a label.
+  through a GitHub issue label.
 - **Long work runs on the API path.** A connector run must finish inside
   the API Lambda's 29 seconds, so only small files work.
 - **One request crosses many services** (API, executor, app Lambda,
@@ -63,7 +63,7 @@ Milestone 30 adds one more proposal from the same schema call: up to 5
 columns a dataset usually has but lacks. Like proposed checks, each one
 waits for a person to accept or reject it, and no extra model call is made.
 
-The safety model stays the same: budgets, approvals, the control group and
+The safety model stays the same: budgets, approvals, the holdout (control group) and
 the audit log apply to every new path. The agent can only propose; a
 person or an approval token decides.
 
@@ -105,25 +105,29 @@ how much new infrastructure a reader must learn.
   before the online score is used. Built in milestone 25: shadow scores,
   a daily agreement record and a weekly PSI check per feature.
 
-## 5. Learn what matters (milestone 34)
+## 5. Learn what matters (milestone 34, planned)
 
-Milestone 33 orders questions by a fixed interestingness score. That
-score says what is unusual, not what a team acts on. Milestone 34 adds
-two learned orders. Each is a milestone 23 candidate and must beat the
-order it replaces against a control.
+Milestone 34 (learned ranking) is specified, not built: no bandit code
+exists yet. Milestone 33 orders questions by a fixed interestingness
+score. That score says what is unusual, not what a team acts on.
+Milestone 34 will add two learned orders. Each will be a milestone 23
+(evaluation) candidate and must beat the order it replaces against a
+holdout.
 
-- **Question ranking.** CEAP records when a person opens, expands, acts
-  on or dismisses a question, with no question text or row values. A
-  Thompson-sampling bandit over question kind and dataset role, started
-  from the interestingness score and stored per account, reorders the
-  questions. A guard shows a new kind in 1 of 5 sessions and every kind
-  at least once in 20. A replay test with inverse-propensity weights
-  checks a policy on logged or simulated sessions first.
+- **Question ranking.** CEAP will record when a person opens, expands,
+  acts on or dismisses a question, with no question text or row values.
+  A contextual bandit with Thompson sampling, over question kind and
+  dataset role, will reorder the questions. It starts from the
+  interestingness score and is stored per account. An exploration guard
+  shows a new kind in 1 of 5 sessions and every kind at least once in
+  20. A replay test with inverse-propensity weights checks a policy on
+  logged or simulated sessions first.
 - **Ask lists.** When a question says "ask these people" (for example
   the 135 Olist customers who own products with no review), the
-  propensity champion orders them. The milestone 8 holdout is drawn
-  before ranking, and 20% of the daily budget goes to people in random
-  order, so the lift of the model is measured at the same budget.
+  champion `response-propensity` model will order them. The milestone 8
+  holdout is drawn before ranking, and 20% of the daily budget goes to
+  people in random order, so the gain of the model over random order is
+  measured at the same budget.
 - **Gate D.** The learned order must raise the share of questions acted
   on, over at least 800 sessions per arm and 14 days; the ranked list
   must beat random order on answer rate over at least 500 asks per arm.
