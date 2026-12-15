@@ -1,3 +1,4 @@
+import { AuditArchive } from './audit-archive';
 import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps, Validations } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
@@ -80,6 +81,16 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/lineage', apigw.HttpMethod.GET],
   ['/search', apigw.HttpMethod.GET],
   ['/about/capabilities', apigw.HttpMethod.GET],
+  ['/models', apigw.HttpMethod.GET],
+  ['/memos', apigw.HttpMethod.GET],
+  ['/memos', apigw.HttpMethod.POST],
+  ['/memos/{id}', apigw.HttpMethod.GET],
+  ['/memos/{id}', apigw.HttpMethod.PUT],
+  ['/reports', apigw.HttpMethod.GET],
+  ['/reports', apigw.HttpMethod.POST],
+  ['/reports/{id}', apigw.HttpMethod.GET],
+  ['/reports/{id}', apigw.HttpMethod.PUT],
+  ['/audit', apigw.HttpMethod.GET],
   ['/datasets/{id}/home', apigw.HttpMethod.GET],
   ['/datasets/{id}/products', apigw.HttpMethod.GET],
   ['/datasets/{id}/customers', apigw.HttpMethod.GET],
@@ -182,6 +193,7 @@ export class ControlStack extends Stack {
   readonly slo: SloAlarms;
   readonly install: InstallSaga;
   readonly agent: OpsAgent;
+  readonly audit: AuditArchive;
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
@@ -205,6 +217,7 @@ export class ControlStack extends Stack {
     const handler = this.createApiFunction(props);
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(buildQueueSendStatement(this.work.queue));
+    this.audit = new AuditArchive(this, 'Audit', { config, key: props.key, table: this.table, handler });
     this.wireApiEvents(props, handler);
     this.install = this.createInstallSaga(props, handler, removalPolicy);
     this.api = this.createHttpApi(props, handler);
@@ -247,6 +260,7 @@ export class ControlStack extends Stack {
         },
       ],
       billing: dynamodb.Billing.onDemand(),
+      dynamoStream: dynamodb.StreamViewType.NEW_IMAGE,
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
       encryption: dynamodb.TableEncryptionV2.customerManagedKey(key),
       removalPolicy: pickRemovalPolicy(config),

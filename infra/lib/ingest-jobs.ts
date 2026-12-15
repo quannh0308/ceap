@@ -247,6 +247,11 @@ export function buildRunStatements(config: StageConfig): iam.PolicyStatement[] {
       resources: [arn('dynamodb', `table/${stateTableName(config)}`)],
       conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${FINDING_PREFIX}*`, TAXI_DATASET_KEY, ...ONLINE_PREFIXES, ...HOME_PREFIXES] } },
     }),
+    new iam.PolicyStatement({
+      actions: ['dynamodb:PutItem'],
+      resources: [arn('dynamodb', `table/${stateTableName(config)}`)],
+      conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [`AUDIT#${config.stage}`] } },
+    }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [arn('events', `event-bus/${busName(config)}`)] }),
   ];
 }
