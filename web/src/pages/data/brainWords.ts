@@ -42,9 +42,33 @@ export function describeLift(model: LearnedModel): string | undefined {
   return `Its top 10% catches ${times.toFixed(1)}x as many${what} as the simple rule\u2019s top 10%.`;
 }
 
+export function shortRule(model: LearnedModel): string {
+  return (model.ruleLabel ?? 'the simple rule').split(',')[0].toLowerCase();
+}
+
+export function describeLoss(model: LearnedModel): string {
+  const rule = `Not better enough than the rule (${shortRule(model)})`;
+  if (model.liftAtTop === undefined) return `${rule}.`;
+  const noun = model.outcomeNoun ?? 'outcomes';
+  const share = percent(Math.abs(model.liftAtTop));
+  const finds = model.liftAtTop >= 0 ? `${share} more` : `${share} fewer`;
+  return `${rule}: its top 10% finds ${finds} ${noun}; it needs 10%.`;
+}
+
+function nameUnit(model: LearnedModel): string {
+  return model.entity === 'order' ? 'orders' : 'examples';
+}
+
+export function describeRuleUse(model: LearnedModel): string | undefined {
+  if (model.decider !== 'rule') return undefined;
+  const measured = model.ruleExamples === undefined ? '' : `, measured on ${count(model.ruleExamples)} ${nameUnit(model)}`;
+  return `CEAP uses the rule here: ${model.ruleLabel ?? 'the simple rule'}${measured}.`;
+}
+
 export function describeModel(model: LearnedModel): string {
-  if (model.reason) return model.reason;
+  if (model.state === 'rejected') return describeLoss(model);
   if (model.state === 'champion') return describeLift(model) ?? MODEL_STATES.champion.text;
+  if (model.reason && model.state === 'no_labels') return model.reason;
   return MODEL_STATES[model.state]?.text ?? model.state;
 }
 
@@ -55,7 +79,14 @@ export function describeExpected(action: SuggestedAction): string | undefined {
 }
 
 export function describeChance(action: SuggestedAction): string | undefined {
-  return action.chance === undefined ? undefined : `${percent(action.chance)} chance each`;
+  if (action.chance === undefined) return undefined;
+  const each = action.unit === 'people' ? 'per person' : 'each';
+  return `${percent(action.chance)} chance ${each}`;
+}
+
+export function describeSource(action: SuggestedAction): string {
+  if (action.decider === 'rule' && action.model) return `decided by the ${action.model}`;
+  return 'from what CEAP learned';
 }
 
 export const NOT_LEARNED = 'Ranked by reach until CEAP has learned this.';
@@ -82,6 +113,7 @@ function describeAuc(model: LearnedModel): string | undefined {
 export function listMeasures(model: LearnedModel): [string, string][] {
   const rows: [string, string | undefined][] = [
     ['Simple rule', model.ruleLabel],
+    ['Decided by', model.decider === undefined ? undefined : model.decider === 'rule' ? 'The rule, calibrated by band' : 'The model'],
     ['Examples', count(model.examples)],
     ['With the outcome', `${count(model.positives)} (${percent(model.examples > 0 ? model.positives / model.examples : 0)})`],
     ['AUC, model vs rule', describeAuc(model)],

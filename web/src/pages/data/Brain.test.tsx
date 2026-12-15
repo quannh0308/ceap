@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { countInUse, describeChance, describeExpected, describeLift, describeModel, describeRisk, isLearning, listMeasures, nameLearnButton, roundAbout } from './brainWords';
+import { countInUse, describeChance, describeExpected, describeLift, describeLoss, describeModel, describeRuleUse, describeSource, describeRisk, isLearning, listMeasures, nameLearnButton, roundAbout } from './brainWords';
 import { shortTime } from './Brain';
 import type { LearnedModel, SuggestedAction } from './homeQueries';
 
@@ -37,8 +37,17 @@ test('shortTime keeps bad input as is', () => {
   expect(shortTime('2026-12-10T08:30:00Z')).toMatch(/^Dec 10, /);
 });
 
-test('describeModel prefers the reason, then the lift, then the state', () => {
-  expect(describeModel({ ...MODEL, state: 'rejected', reason: 'Kept the rule.' })).toBe('Kept the rule.');
+test('describeModel says why the rule won in plain words, never the raw measures', () => {
+  const lost = { ...MODEL, state: 'rejected', reason: 'AUC 0.729 vs rule 0.665, gap low 0.051, lift 0.03: lift < 0.10', liftAtTop: 0.03, outcomeNoun: 'bad reviews', ruleLabel: 'Days from purchase to delivery, orders not delivered at review time first' };
+  expect(describeModel(lost)).toBe('Not better enough than the rule (days from purchase to delivery): its top 10% finds 3% more bad reviews; it needs 10%.');
+  expect(describeLoss({ ...MODEL, liftAtTop: -0.2 })).toBe('Not better enough than the rule (the simple rule): its top 10% finds 20% fewer outcomes; it needs 10%.');
+  expect(describeLoss(MODEL)).toBe('Not better enough than the rule (the simple rule).');
+  expect(describeModel({ ...MODEL, state: 'no_labels', reason: 'needs a reviews table' })).toBe('needs a reviews table');
+  expect(describeRuleUse({ ...lost, decider: 'rule', ruleExamples: 79000 })).toBe('CEAP uses the rule here: Days from purchase to delivery, orders not delivered at review time first, measured on 79,000 orders.');
+  expect(describeRuleUse({ ...MODEL, entity: 'buyer', decider: 'rule', ruleExamples: 5 })).toBe('CEAP uses the rule here: the simple rule, measured on 5 examples.');
+  expect(describeRuleUse(MODEL)).toBeUndefined();
+  expect(listMeasures({ ...MODEL, decider: 'rule' })).toContainEqual(['Decided by', 'The rule, calibrated by band']);
+  expect(listMeasures({ ...MODEL, decider: 'model' })).toContainEqual(['Decided by', 'The model']);
   expect(describeModel(MODEL)).toBe('CEAP uses it to rank actions.');
   expect(describeModel({ ...MODEL, state: 'no_labels' })).toBe('CEAP needs real outcomes before it can learn this.');
   expect(describeModel({ ...MODEL, state: 'odd' })).toBe('odd');
@@ -52,7 +61,10 @@ test('expected value and chance read as plain sentences, and stay empty without 
   expect(describeExpected({ ...ACTION, expectedValue: 412 })).toBe('About 410 reviews expected');
   expect(describeExpected({ ...ACTION, ask: undefined, expectedValue: 5 })).toBe('About 5 good outcomes expected');
   expect(describeExpected(ACTION)).toBeUndefined();
-  expect(describeChance({ ...ACTION, chance: 0.31 })).toBe('31% chance each');
+  expect(describeChance({ ...ACTION, chance: 0.31 })).toBe('31% chance per person');
+  expect(describeChance({ ...ACTION, unit: 'orders', chance: 0.31 })).toBe('31% chance each');
+  expect(describeSource({ ...ACTION, decider: 'rule', model: 'rule: delivery days' })).toBe('decided by the rule: delivery days');
+  expect(describeSource(ACTION)).toBe('from what CEAP learned');
   expect(describeChance(ACTION)).toBeUndefined();
 });
 
@@ -126,7 +138,7 @@ test('the Why panel and the cards show the learned chance, or say they rank by r
   expect(within(cards).getAllByRole('listitem')[0]).toHaveTextContent('About 42 reviews expected');
   const why = screen.getByRole('region', { name: 'Why this action' });
   expect(why).toHaveTextContent('About 42 reviews expected');
-  expect(why).toHaveTextContent('31% chance each, from what CEAP learned.');
+  expect(why).toHaveTextContent('31% chance per person, from what CEAP learned.');
   expect(within(why).getByRole('list', { name: 'What moves the chance' })).toHaveTextContent('Days since delivery, lowers the chance');
   await userEvent.click(within(within(cards).getAllByRole('listitem')[1]).getByRole('button', { name: 'Why' }));
   expect(screen.getByRole('region', { name: 'Why this action' })).toHaveTextContent('Ranked by reach until CEAP has learned this.');

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
-import { dateTime } from '../../lib/format';
+import { count, dateTime, percent } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, PageHeader, Skeleton } from '../../ui/Surfaces';
-import { describeArrow, describeModel, isLearning, listMeasures, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
+import { describeArrow, describeModel, describeRuleUse, isLearning, listMeasures, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
 import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel } from './homeQueries';
 import { NotReady } from './NotReady';
 
@@ -48,7 +48,22 @@ function Measures({ model }: { model: LearnedModel }) {
         {rows.map(([k, v]) => <li key={k}><span>{k}</span><span>{v}</span></li>)}
         {model.trainedAt && <li><span>Learned</span><span>{dateTime(model.trainedAt)}</span></li>}
       </ul>
+      {model.decider === 'rule' && <BandTable model={model} />}
     </details>
+  );
+}
+
+function BandTable({ model }: { model: LearnedModel }) {
+  const bands = model.bands ?? [];
+  if (bands.length === 0) return null;
+  return (
+    <table className="band-table">
+      <caption>Outcome rate by rule band, training split</caption>
+      <thead><tr><th scope="col">Band</th><th scope="col">Examples</th><th scope="col">Rate</th></tr></thead>
+      <tbody>
+        {bands.map((b) => <tr key={b.label}><td>{b.label}</td><td>{count(b.examples)}</td><td>{percent(b.rate)}</td></tr>)}
+      </tbody>
+    </table>
   );
 }
 
@@ -60,6 +75,7 @@ function ModelCard({ model, titles }: { model: LearnedModel; titles: Record<stri
     <li className={`model-card ${model.state}`}>
       <Card title={title} label={model.outcome}>
         <p>{describeModel(model)}</p>
+        {describeRuleUse(model) && <p className="rule-use">{describeRuleUse(model)}</p>}
         {(model.drivers ?? []).length > 0 && <><span className="who">What moves it</span><DriverBars drivers={model.drivers ?? []} label={`What moves: ${model.outcome}`} /></>}
         {ranks.length > 0 && <p className="muted">Ranks: {ranks.join(', ')}</p>}
         <Measures model={model} />

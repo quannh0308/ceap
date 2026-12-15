@@ -9,7 +9,7 @@ import { useActions, type SuggestedAction } from './homeQueries';
 import { describeReach, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { DriverBars } from './Brain';
-import { describeChance, describeExpected, NOT_LEARNED } from './brainWords';
+import { describeChance, describeExpected, describeSource, NOT_LEARNED } from './brainWords';
 
 export function showPanel(): void {
   if (!window.matchMedia?.('(max-width: 1099px)').matches) return;
@@ -66,7 +66,7 @@ function WhyLearned({ action }: { action: SuggestedAction }) {
   return (
     <div className="why-learned">
       <p className="expected">{expected}</p>
-      <p className="muted">{describeChance(action)}, from what CEAP learned.</p>
+      <p className="muted">{describeChance(action)}, {describeSource(action)}.</p>
       {(action.drivers ?? []).length > 0 && <DriverBars drivers={action.drivers ?? []} label="What moves the chance" />}
     </div>
   );

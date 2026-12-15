@@ -2318,3 +2318,9 @@ details > summary {
   min-width: 4.5em;
   white-space: normal;
 }
+
+.band-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.875rem; }
+.band-table caption { text-align: left; color: var(--md-sys-color-on-surface-variant, inherit); padding-bottom: 4px; }
+.band-table th, .band-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--md-sys-color-outline-variant, #ccc); }
+.band-table td:not(:first-child), .band-table th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.rule-use { font-weight: 500; }
