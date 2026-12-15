@@ -91,10 +91,7 @@ func TestOnlyTheIngestRoleReadsPersonalData(t *testing.T) {
 	for _, name := range append(readers, "glue-ingest", "executor") {
 		role := fmt.Sprintf("arn:aws:iam::%s:role/ceap-%s-%s-%s", account, stage, name, cfg.Region)
 		for _, c := range checks {
-			want := "implicitDeny"
-			if name == "glue-ingest" || (name == "executor" && c.action != "secretsmanager:GetSecretValue") {
-				want = "allowed"
-			}
+			want := wantDecision(name, c.action)
 			time.Sleep(time.Second)
 			got, err := simulate(ctx, cfg, role, []string{c.action}, []string{c.resource})
 			if err != nil {
@@ -107,6 +104,13 @@ func TestOnlyTheIngestRoleReadsPersonalData(t *testing.T) {
 			t.Logf("%s %s on the personal bucket: %s", name, c.action, decision)
 		}
 	}
+}
+
+func wantDecision(role, action string) string {
+	if role == "glue-ingest" || (role == "executor" && action != "secretsmanager:GetSecretValue") {
+		return "allowed"
+	}
+	return "implicitDeny"
 }
 
 func findDecision(s simulation, action, resource string) string {

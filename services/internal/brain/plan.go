@@ -33,16 +33,21 @@ var (
 
 // Outcome is one model the family can or cannot support, with the role it lacks.
 type Outcome struct {
-	Name    string  `json:"name"`
-	Label   string  `json:"label"`
-	Entity  string  `json:"entity"`
-	Rule    string  `json:"rule,omitempty"`
-	Noun    string  `json:"noun,omitempty"`
-	Missing string  `json:"missing,omitempty"`
-	Custom  *Custom `json:"custom,omitempty"`
-	Via     string  `json:"via,omitempty"`
-	App     string  `json:"app,omitempty"`
-	Reason  string  `json:"reason,omitempty"`
+	Name    string       `json:"name"`
+	Label   string       `json:"label"`
+	Entity  string       `json:"entity"`
+	Rule    string       `json:"rule,omitempty"`
+	Noun    string       `json:"noun,omitempty"`
+	Missing string       `json:"missing,omitempty"`
+	Custom  *Custom      `json:"custom,omitempty"`
+	Pack    *PackOutcome `json:"pack,omitempty"`
+}
+
+// PackOutcome is a pack template another path learns or that cannot be tested fairly; the brain job skips it.
+type PackOutcome struct {
+	Via    string `json:"via"`
+	App    string `json:"app,omitempty"`
+	Reason string `json:"reason"`
 }
 
 // Custom is a goal's own outcome: an order counts when a row of the table matches the condition within the horizon.
@@ -144,15 +149,18 @@ func shopActive(f home.Family) bool {
 
 func packOutcomes(f home.Family) []Outcome {
 	var out []Outcome
-	for _, a := range home.Answers(f) {
-		o := Outcome{Name: a.Name, Label: a.Label, Entity: a.Entity, Reason: a.Reason}
+	answers := home.Answers(f)
+	for i := range answers {
+		a := &answers[i]
+		o := Outcome{Name: a.Name, Label: a.Label, Entity: a.Entity}
 		switch a.State {
 		case packs.StateCanLearn:
-			o.Via, o.App = a.Via, a.App
+			o.Pack = &PackOutcome{Via: a.Via, App: a.App, Reason: a.Reason}
 		case packs.StateRefused:
-			o.Via = packs.ViaRefused
+			o.Pack = &PackOutcome{Via: packs.ViaRefused, Reason: a.Reason}
 		default:
 			o.Missing = a.Missing
+			o.Pack = &PackOutcome{Reason: a.Reason}
 		}
 		out = append(out, o)
 	}
@@ -177,7 +185,7 @@ func (p Plan) WithGoals(goals []Outcome) Plan {
 func (p Plan) Supported() []string {
 	var out []string
 	for _, o := range p.Outcomes {
-		if o.Missing == "" && o.Via == "" {
+		if o.Missing == "" && o.Pack == nil {
 			out = append(out, o.Name)
 		}
 	}

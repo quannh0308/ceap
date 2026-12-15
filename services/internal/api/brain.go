@@ -1,7 +1,6 @@
 package api
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -134,15 +133,15 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 
 func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
 	m := gen.LearnedModel{Name: o.Name, Outcome: o.Label, Entity: o.Entity, State: "no_labels", RuleLabel: optionalText(o.Rule), OutcomeNoun: optionalText(o.Noun)}
-	switch {
-	case o.Via == packs.ViaRefused:
-		m.State, m.Reason = "refused", optionalText(o.Reason)
+	switch p := o.Pack; {
+	case p != nil && p.Via == packs.ViaRefused:
+		m.State, m.Reason = "refused", optionalText(p.Reason)
 		return m
-	case o.Via != "":
-		m.State, m.Reason = "by_app", optionalText("learned by the "+packs.AppTitle(o.App)+" app: "+o.Reason)
+	case p != nil && p.Via != "":
+		m.State, m.Reason = "by_app", optionalText("learned by the "+packs.AppTitle(p.App)+" app: "+p.Reason)
 		return m
-	case o.Missing != "" && o.Reason != "":
-		m.Reason = optionalText(o.Reason)
+	case p != nil:
+		m.Reason = optionalText(p.Reason)
 		return m
 	case o.Missing != "":
 		m.Reason = optionalText("needs " + o.Missing)
@@ -214,7 +213,11 @@ func buildLoop(r home.Rollup, st brain.State, actions []home.Action) []loopStep 
 func missingRoles(p brain.Plan) string {
 	var parts []string
 	for _, o := range p.Outcomes {
-		parts = append(parts, o.Name+" "+cmp.Or(o.Reason, "needs "+o.Missing))
+		reason := "needs " + o.Missing
+		if o.Pack != nil {
+			reason = o.Pack.Reason
+		}
+		parts = append(parts, o.Name+" "+reason)
 	}
 	return strings.Join(parts, "; ")
 }

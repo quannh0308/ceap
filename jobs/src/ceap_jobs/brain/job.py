@@ -330,9 +330,9 @@ def learn_one(
         return {"name": outcome["name"], "state": "no_labels", "examples": 0, "positives": 0} | {
             "reason": f"needs {outcome['missing']}"
         }
-    if outcome.get("via"):
+    if outcome.get("pack"):
         return {"name": outcome["name"], "state": "no_labels", "examples": 0, "positives": 0} | {
-            "reason": outcome.get("reason") or f"learned through {outcome['via']}"
+            "reason": outcome["pack"].get("reason", "")
         }
     labelled = None
     if is_goal(outcome["name"]):

@@ -33,8 +33,8 @@ func bankFacts() []TableFacts {
 
 func byName(answers []Answer) map[string]Answer {
 	out := map[string]Answer{}
-	for _, a := range answers {
-		out[a.Name] = a
+	for i := range answers {
+		out[answers[i].Name] = answers[i]
 	}
 	return out
 }

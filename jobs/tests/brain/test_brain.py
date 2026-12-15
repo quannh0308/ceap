@@ -450,6 +450,7 @@ def test_failed_checks_are_recorded_and_the_rule_decides(
 
 def test_learn_one_skips_an_outcome_another_path_learns() -> None:
     ctx = {"dataset": "paysim", "catalog": "c"}
-    outcome = {"name": "fraud", "via": "app", "reason": "the isFraud column labels every transaction"}
+    reason = "the isFraud column labels every transaction"
+    outcome = {"name": "fraud", "pack": {"via": "app", "reason": reason}}
     got = learn_one(None, ctx, outcome, {})  # type: ignore[arg-type]
-    assert got == {"name": "fraud", "state": "no_labels", "examples": 0, "positives": 0, "reason": outcome["reason"]}
+    assert got == {"name": "fraud", "state": "no_labels", "examples": 0, "positives": 0, "reason": reason}

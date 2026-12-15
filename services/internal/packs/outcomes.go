@@ -111,7 +111,7 @@ func refuse(o *Outcome, t TableFacts) string {
 	return ""
 }
 
-func findTable(p *Pack, o *Outcome, tables []TableFacts) (TableFacts, string) {
+func findTable(p *Pack, o *Outcome, tables []TableFacts) (first TableFacts, missing string) {
 	byTable := map[string][]string{}
 	var order []string
 	for _, need := range o.Needs {
@@ -121,7 +121,6 @@ func findTable(p *Pack, o *Outcome, tables []TableFacts) (TableFacts, string) {
 		}
 		byTable[table] = append(byTable[table], role)
 	}
-	var first TableFacts
 	for i, name := range order {
 		roles := byTable[name]
 		if tr, ok := tableRole(p, name); ok {
