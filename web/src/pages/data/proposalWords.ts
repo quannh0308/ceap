@@ -64,9 +64,16 @@ export function baseRate(positives: number, examples: number): string {
   return `${((positives / examples) * 100).toFixed(1)}%`;
 }
 
+const BY_APP = / app does\b/;
+
+function nameOutcomeState(o: GoalProposal['outcome']): string {
+  if (BY_APP.test(o.reason ?? '')) return "An app learns this outcome, not CEAP's own models";
+  return OUTCOME_STATES[o.state] ?? o.state;
+}
+
 export function describeOutcome(p: GoalProposal): string {
   const o = p.outcome;
-  const state = OUTCOME_STATES[o.state] ?? o.state;
+  const state = nameOutcomeState(o);
   const counted = o.examples && o.positives !== undefined && !o.reason?.includes('positives in')
     ? ` (${count(o.positives)} positives in ${count(o.examples)} examples, base rate ${baseRate(o.positives, o.examples)}${o.basis ? `, ${o.basis}` : ''})`
     : '';

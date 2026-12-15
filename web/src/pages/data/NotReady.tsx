@@ -36,7 +36,7 @@ export function NotReady({ what, reason, action, titled = false, failed = reason
   return (
     <div ref={ref}>
       {unconfirmed
-        ? <EmptyState heading={heading} icon="info" title="CEAP has not read this data yet" text={`CEAP reads the data only after you confirm what each column means. ${what} comes after that.`} action={<LinkButton to={`/data/${id}/details/columns`}>{CONFIRM_FIRST}</LinkButton>} />
+        ? <EmptyState heading={heading} icon="info" title="CEAP has not read this data yet" text={`CEAP reads the data only after you confirm what each column means, then builds ${what.charAt(0).toLowerCase()}${what.slice(1)}.`} action={<LinkButton to={`/data/${id}/details/columns`}>{CONFIRM_FIRST}</LinkButton>} />
         : <EmptyState heading={heading} icon="schedule" title={`${what} is not ready yet`} text={reason ?? 'CEAP has not built this page for this data yet. Check back soon.'} action={action} />}
     </div>
   );

@@ -142,3 +142,8 @@ test('proposal words', () => {
   expect(startedTitles({ decision: 'accept', at: 'x', started: ['a', 'b'] }, { actions: [{ id: 'a', title: 'Review campaign' }] } as GoalProposal)).toEqual(['Review campaign', 'b']);
   expect(countOpen([])).toBeUndefined();
 });
+
+test('an outcome an app learns says so, not that it cannot be learned', () => {
+  const p = { outcome: { name: 'g', label: 'catch more fraud', state: 'cannot_learn', reason: "CEAP's own models do not learn fraud; the Fraud check app does, so act on this goal through that app", examples: 5000, positives: 57 } } as GoalProposal;
+  expect(describeOutcome(p)).toMatch(/^catch more fraud\. An app learns this outcome, not CEAP's own models \(57 positives in 5,000 examples/);
+});
