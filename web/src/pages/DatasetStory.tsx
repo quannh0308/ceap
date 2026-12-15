@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
@@ -59,7 +59,7 @@ export function AboutThisData({ story }: { story: Insights['story'] }) {
   );
 }
 
-function FixButton({ datasetId, finding }: { datasetId: string; finding: Finding }) {
+export function FixButton({ datasetId, finding }: { datasetId: string; finding: Finding }) {
   const navigate = useNavigate();
   const fit = finding.fit;
   if (!fit || (!fit.template && !fit.goal)) return null;
@@ -70,18 +70,24 @@ function FixButton({ datasetId, finding }: { datasetId: string; finding: Finding
   return <Button variant="outlined" icon="add" onClick={open}>Fix it with a program</Button>;
 }
 
+export function FitChips({ finding }: { finding: Finding }) {
+  return (
+    <div className="chip-row">
+      <Chip>{SOURCES[finding.source] ?? finding.source}</Chip>
+      {finding.fit && <Chip tone={FIT_TONES[finding.fit.kind] ?? 'primary'}>{finding.fit.label}</Chip>}
+    </div>
+  );
+}
+
 function HealthRow({ datasetId, finding }: { datasetId: string; finding: Finding }) {
   const trend = describeTrend(finding);
+  const normal = finding.fit?.kind === 'explain' || finding.fit?.kind === 'expected';
   return (
     <li className="health-row">
       <p className="health-sentence">{finding.sentence ?? finding.explain}</p>
       <p className="muted">{describeShare(finding.share)}{trend && `, ${trend}`}</p>
-      <div className="chip-row">
-        <Chip>{SOURCES[finding.source] ?? finding.source}</Chip>
-        {finding.fit && <Chip tone={FIT_TONES[finding.fit.kind] ?? 'primary'}>{finding.fit.label}</Chip>}
-      </div>
-      {finding.fit && <p className="muted">{finding.fit.reason}</p>}
-      <FixButton datasetId={datasetId} finding={finding} />
+      <div className="chip-row"><Chip>{SOURCES[finding.source] ?? finding.source}</Chip></div>
+      {normal && <p className="muted">{finding.fit?.reason}</p>}
       <MarkExpectedButton datasetId={datasetId} finding={finding} />
     </li>
   );
@@ -114,6 +120,11 @@ function MarkExpectedButton({ datasetId, finding }: { datasetId: string; finding
   );
 }
 
+function QualityLink() {
+  const { id = '' } = useParams();
+  return <p><Link to={`/data/${id}/quality`}>See what to do about each issue on Quality</Link></p>;
+}
+
 const HealthChart = lazy(() => import('./HealthChart'));
 
 export function DataHealth({ insights }: { insights: Insights }) {
@@ -124,6 +135,7 @@ export function DataHealth({ insights }: { insights: Insights }) {
       <p className="muted">{findings.length === 0 ? `All ${insights.checksRun} checks pass.` : `${findings.length} of ${insights.checksRun} checks found rows to look at, most rows first.`}</p>
       {findings.length > 0 && <Suspense fallback={<Skeleton label="Loading chart" />}><HealthChart findings={findings} /></Suspense>}
       <ul className="plain-list health-list" aria-label="Findings">{findings.map((f) => <HealthRow key={f.checkId} datasetId={insights.id} finding={f} />)}</ul>
+      {findings.length > 0 && <QualityLink />}
     </Card>
   );
 }

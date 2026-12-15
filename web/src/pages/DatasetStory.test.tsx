@@ -32,18 +32,19 @@ test('the dataset overview opens with the story and the data health card', async
   expect(rows).toHaveLength(7);
   expect(rows[0]).toHaveTextContent('22.8% of all rows');
   expect(rows[6]).toHaveTextContent('Under 0.1% of all rows');
-  expect(rows[0]).toHaveTextContent('Explain only');
-  expect(rows[2]).toHaveTextContent('Expected');
-  expect(rows[5]).toHaveTextContent('Auto-fill');
-  expect(rows[5]).toHaveTextContent('CEAP can fill about 86% of these from other rows of the same stock code.');
+  expect(rows[5]).not.toHaveTextContent('Auto-fill');
+  expect(within(health).queryByRole('button', { name: 'Fix it with a program' })).not.toBeInTheDocument();
+  expect(within(health).getByRole('link', { name: 'See what to do about each issue on Quality' })).toHaveAttribute('href', '/data/online_retail_full/quality');
   expect(await within(health).findByRole('table')).toHaveTextContent('Rows affected per finding');
   await expectNoSeriousIssues(container);
 });
 
-test('fix it with a program opens the new program flow with the template', async () => {
-  renderApp('/data/online_retail_full/details/tables');
-  const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
-  const buttons = within(health).getAllByRole('button', { name: 'Fix it with a program' });
+test('quality offers fix it with a program once, for issues its list does not cover', async () => {
+  renderApp('/data/online_retail_full/quality');
+  const more = (await screen.findByRole('heading', { name: 'More fixes CEAP can run' })).closest('section') as HTMLElement;
+  expect(more).toHaveTextContent('Auto-fill');
+  expect(more).toHaveTextContent('CEAP can fill about 86% of these from other rows of the same stock code.');
+  const buttons = within(more).getAllByRole('button', { name: 'Fix it with a program' });
   await userEvent.click(buttons[0]);
   expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}')).toEqual({ step: 1, datasetId: 'online_retail_full', template: 'catalog-fill' });
 });
