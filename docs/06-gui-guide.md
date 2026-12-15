@@ -113,13 +113,17 @@ page. Each page has its own address, so you can share a link to it.
   Running, Done or Blocked. **Why** opens a panel with the fact behind
   it, the evidence query and the start button. When CEAP has learned the
   outcome, the panel also shows the expected outcomes, the chance per
-  record and what moves that chance. Otherwise it says **Ranked by reach
+  record (per person for campaigns), what set it (the model, or the
+  rule when the rule won) and what moves that chance. Otherwise it says **Ranked by reach
   until CEAP has learned this**.
 - **What CEAP learned** shows one card per model: what it predicts, how
   much better its top 10% is than the simple rule, what moves it (up or
   down arrows), which actions it ranks and its state: **In use**, **Not
   used** (it did not beat the rule), **Learning** or **Waiting for
-  outcomes**. **How we measured** holds the exact numbers. **How CEAP
+  outcomes**. When the model loses, the card says why in plain words and
+  that CEAP uses the rule here, measured on how many records. **How we
+  measured** holds the exact numbers and, for a rule, the outcome rate
+  of each band of the rule. **How CEAP
   learns** shows the five steps, Notice, Predict, Decide, Act and Learn,
   with the last time and state of each. **Learn again** retrains the
   models on the latest outcomes and shows progress until it is done.

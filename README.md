@@ -178,6 +178,14 @@ questions campaign for 93,358 people, waits for a contact column. See
 [real data](docs/12-real-data.md) for the numbers and the
 [GUI guide](docs/06-gui-guide.md#a-data-home) for how to start an action.
 
+### A brain, not a rule book
+
+CEAP notices facts in your data, predicts outcomes from your own
+history, decides which action is worth most, acts and then learns from
+what happened. A model is used only when it beats the plain rule it
+replaces; when it does not, CEAP uses the rule, calibrated on your data,
+and says so.
+
 ## First programs, on free public data
 
 | Program | Dataset | Actions | Success metric |

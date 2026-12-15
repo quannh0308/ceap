@@ -353,6 +353,18 @@ and partitioned by `bucket(1, key)`. Without a partition, Spark tasks
 that write no rows tried to delete files, which S3 Tables refuses
 (HTTP 403).
 
+**The brain (milestone 36).** For each outcome (a bad review, a written
+review, a repeat order) CEAP trains a model on past outcomes and judges
+it against a plain rule on the newest 20% of rows. The model decides
+only when it beats the rule clearly: AUC gap above 0 at the lower 95%
+bound and at least 10% more outcomes in its top 10%. Otherwise the rule
+decides, with each band of the rule given the outcome rate measured on
+the training rows. Either way actions get a chance and an expected
+value; a campaign's value counts people, with the chance that a person
+gives at least one review over their orders. A champion counts only
+against the current rule: when the rule changes, the old champion is
+retired on the next learn.
+
 The API has 7 operations: `GET /datasets/{id}/home`, `/products`,
 `/customers`, `/actions` and `/status`, `POST
 /datasets/{id}/actions/{actionId}/start` and `PUT /datasets/{id}/status`.
