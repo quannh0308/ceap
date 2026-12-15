@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/personal"
 )
 
 func (s *Datasets) GetDatasetVersion(ctx context.Context, id string, version int) (dataset.Dataset, error) {
@@ -84,7 +85,7 @@ func readStatus(item map[string]types.AttributeValue) dataset.Status {
 
 func buildSchemaItem(s dataset.Schema) schemaItem {
 	return schemaItem{
-		Source: s.Source, EntityKey: s.EntityKey, TimeColumn: s.TimeColumn, PIIColumns: s.PIIColumns,
+		Source: s.Source, EntityKey: s.EntityKey, TimeColumn: s.TimeColumn, PIIColumns: s.PIIColumns, Personal: buildPersonalItems(s.Personal),
 		Meanings: s.Meanings, Reasons: s.Reasons, SuggestedKey: s.SuggestedKey,
 		Summary: s.Summary, About: s.About, GoodFor: s.GoodFor, RowNoun: s.RowNoun,
 	}
@@ -97,6 +98,7 @@ func convertSchema(item datasetItem) (dataset.Schema, error) {
 	}
 	if b := item.Schema; b != nil {
 		s.Source, s.EntityKey, s.TimeColumn, s.PIIColumns = b.Source, b.EntityKey, b.TimeColumn, b.PIIColumns
+		s.Personal = convertPersonalItems(b.Personal)
 		s.Meanings, s.Reasons, s.SuggestedKey = b.Meanings, b.Reasons, b.SuggestedKey
 		s.Summary, s.About, s.GoodFor, s.RowNoun = b.Summary, b.About, b.GoodFor, b.RowNoun
 	}
@@ -109,4 +111,30 @@ func convertSchema(item datasetItem) (dataset.Schema, error) {
 	}
 	s.ConfirmedAt = at
 	return s, nil
+}
+
+type personalItem struct {
+	Column     string `dynamodbav:"column"`
+	Kind       string `dynamodbav:"kind"`
+	Reason     string `dynamodbav:"reason"`
+	Normaliser string `dynamodbav:"normaliser"`
+}
+
+func buildPersonalItems(found []personal.Finding) []personalItem {
+	items := make([]personalItem, len(found))
+	for i, f := range found {
+		items[i] = personalItem(f)
+	}
+	return items
+}
+
+func convertPersonalItems(items []personalItem) []personal.Finding {
+	if len(items) == 0 {
+		return nil
+	}
+	found := make([]personal.Finding, len(items))
+	for i, it := range items {
+		found[i] = personal.Finding(it)
+	}
+	return found
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/llm"
+	"github.com/quannh0308/ceap/services/internal/personal"
 )
 
 type SchemaStatus string
@@ -31,6 +32,7 @@ type Schema struct {
 	EntityKey    []string
 	TimeColumn   string
 	PIIColumns   []string
+	Personal     []personal.Finding
 	Meanings     map[string]string
 	Reasons      []string
 	Summary      string

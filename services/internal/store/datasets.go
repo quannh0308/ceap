@@ -52,6 +52,7 @@ type schemaItem struct {
 	EntityKey    []string          `dynamodbav:"entityKey,omitempty"`
 	TimeColumn   string            `dynamodbav:"timeColumn,omitempty"`
 	PIIColumns   []string          `dynamodbav:"piiColumns,omitempty"`
+	Personal     []personalItem    `dynamodbav:"personal,omitempty"`
 	Meanings     map[string]string `dynamodbav:"meanings,omitempty"`
 	Reasons      []string          `dynamodbav:"reasons,omitempty"`
 	Summary      string            `dynamodbav:"summary,omitempty"`

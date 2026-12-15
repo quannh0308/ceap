@@ -34,6 +34,7 @@ type ProposeDeps struct {
 	Counter  RuleCounter
 	Apps     []string
 	Needs    NeedSaver
+	Personal PersonalReader
 }
 
 type NeedSaver interface {
@@ -115,6 +116,7 @@ func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []Co
 	in.Facts = json.RawMessage(facts)
 	labels, reason := askLabeler(ctx, d, in)
 	schema := MergeProposal(rules, labels, reason == "")
+	applyPersonal(&schema, d.readPersonal(ctx, v))
 	if reason != "" {
 		schema.Reasons = append(schema.Reasons, reason)
 		return schema, nil

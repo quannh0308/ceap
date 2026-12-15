@@ -50,7 +50,7 @@ func ConfirmSchema(ctx context.Context, repo Repository, profiles ProfileReader,
 	}
 	s := Schema{
 		Status: SchemaConfirmed, Source: latest.Schema.Source, EntityKey: req.EntityKey, TimeColumn: req.TimeColumn,
-		PIIColumns: req.PIIColumns, Meanings: req.Meanings, Reasons: latest.Schema.Reasons, Summary: latest.Schema.Summary,
+		PIIColumns: req.PIIColumns, Personal: keepConfirmedPersonal(latest.Schema.Personal, req.PIIColumns), Meanings: req.Meanings, Reasons: latest.Schema.Reasons, Summary: latest.Schema.Summary,
 		About: latest.Schema.About, GoodFor: latest.Schema.GoodFor, RowNoun: latest.Schema.RowNoun,
 		ConfirmedBy: actor, ConfirmedAt: now.UTC().Truncate(time.Second),
 	}
