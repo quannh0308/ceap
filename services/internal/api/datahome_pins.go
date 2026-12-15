@@ -19,7 +19,11 @@ func (s *Server) pinHome(ctx context.Context, x home.Facts, out *gen.DataHome) e
 	for i := range out.Headline {
 		hl := &out.Headline[i]
 		job, output := headlineSource(f, x, hl.Label)
-		p, err := w.Job(ctx, hl.Label, job, runOf(f), output, reads, map[string]string{"family": f.ID}, hl.Value)
+		unit := "count"
+		if hl.Unit != nil {
+			unit = *hl.Unit
+		}
+		p, err := w.Job(ctx, hl.Label, job, runOf(f), output, reads, map[string]string{"family": f.ID, "unit": unit}, hl.Value)
 		if err != nil {
 			return err
 		}

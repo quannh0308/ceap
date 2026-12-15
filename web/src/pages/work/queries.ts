@@ -1,0 +1,63 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useApi } from '../../api/context';
+import { readData } from '../../api/result';
+import type { components } from '../../api/schema';
+
+export type Pipeline = components['schemas']['Pipeline'];
+export type StepCard = components['schemas']['StepCard'];
+export type PinnedCount = components['schemas']['PinnedCount'];
+export type Pin = components['schemas']['Pin'];
+export type Lineage = components['schemas']['Lineage'];
+export type SearchHit = components['schemas']['SearchHit'];
+export type Capability = components['schemas']['Capability'];
+
+export function usePipeline(id: string, enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['pipeline', id],
+    queryFn: async () => readData(await api.GET('/families/{id}/pipeline', { params: { path: { id } } })),
+    enabled: enabled && id !== '',
+  });
+}
+
+export function usePin(id: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['pin', id],
+    queryFn: async () => readData(await api.GET('/pins/{id}', { params: { path: { id: id ?? '' } } })),
+    enabled: id !== null,
+    staleTime: Infinity,
+  });
+}
+
+export function useRerun(id: string) {
+  const api = useApi();
+  return useMutation({ mutationFn: async () => readData(await api.POST('/pins/{id}/rerun', { params: { path: { id } } })) });
+}
+
+export function useCapabilities() {
+  const api = useApi();
+  return useQuery({ queryKey: ['capabilities'], queryFn: async () => readData(await api.GET('/about/capabilities')), staleTime: Infinity });
+}
+
+export function useSearch(q: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['search', q],
+    queryFn: async () => readData(await api.GET('/search', { params: { query: { q } } })),
+    enabled: q.trim() !== '',
+    placeholderData: (previous) => previous,
+  });
+}
+
+export const STATE_WORDS: Record<string, string> = {
+  done: 'Done',
+  attention: 'Needs attention',
+  not_run: 'Not run',
+  failed: 'Failed',
+  blocked: 'Blocked',
+};
+
+export function needsPerson(card: StepCard): boolean {
+  return card.state === 'attention' || card.state === 'failed' || card.state === 'blocked';
+}

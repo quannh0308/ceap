@@ -27,6 +27,9 @@ import { RunPage } from './pages/RunPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SnackbarProvider } from './ui/Snackbar';
 import { UploadPage } from './pages/UploadPage';
+import { ModelsPage } from './pages/work/ModelsPage';
+import { PipelinePage } from './pages/work/Pipeline';
+import { ReportsPage } from './pages/work/ReportsPage';
 
 export interface AppProps {
   config: AppConfig;
@@ -44,6 +47,7 @@ function renderDataHome() {
   return (
     <Route path="/data/:id" element={<DataHomeLayout />}>
       <Route index element={<Summary />} />
+      <Route path="pipeline" element={<PipelinePage />} />
       <Route path="products" element={<Products />} />
       <Route path="customers" element={<Customers />} />
       <Route path="quality" element={<Quality />} />
@@ -82,7 +86,9 @@ export function AppRoutes() {
         <Route path="/datasets" element={<Navigate to="/data" replace />} />
         <Route path="/datasets/new" element={<Navigate to="/data/new" replace />} />
         <Route path="/datasets/:id" element={<Redirect to={(id) => `/data/${id}`} />} />
-        <Route path="/models" element={<Navigate to="/settings/models" replace />} />
+        <Route path="/models" element={<ModelsPage />} />
+        <Route path="/settings/models" element={<Navigate to="/models" replace />} />
+        <Route path="/reports" element={<ReportsPage />} />
         <Route path="/tokens" element={<Navigate to="/settings/agents" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

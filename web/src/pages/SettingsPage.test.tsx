@@ -11,27 +11,30 @@ useMockServer();
 
 beforeEach(() => server.use(...buildDemoHandlers(API, seedDemoRuns(createDemoState()))));
 
-test('one navigation with four destinations and settings in the top bar', async () => {
+test('one navigation with six places, More for the phone, and settings in the top bar', async () => {
   const { container } = renderApp('/settings');
   const nav = screen.getByRole('navigation', { name: 'Main' });
-  expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Data', 'Programs', 'Apps']);
+  expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/', '/data', '/models', '/programs', '/reports', '/apps']);
+  expect(within(nav).getByRole('link', { name: 'Reports' }).className).toContain('nav-extra');
+  await userEvent.click(within(nav).getByRole('button', { name: 'More' }));
+  expect(within(screen.getByRole('menu', { name: 'More places' })).getAllByRole('menuitem').map((a) => a.textContent?.trim())).toEqual(['Reports', 'Apps', 'Settings']);
   expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   expect(screen.queryByText(/Stage \d/)).not.toBeInTheDocument();
-  expect(await screen.findByRole('region', { name: 'response-propensity' })).toHaveTextContent('Picks the records most likely to answer first');
+  expect(await screen.findByText(/An AI agent can read your programs/)).toBeInTheDocument();
   await expectNoSeriousIssues(container);
 });
 
 test('models explain themselves and offer Train now only with outcomes', async () => {
-  renderApp('/settings/models');
+  renderApp('/models');
   const card = await screen.findByRole('region', { name: 'response-propensity' });
   expect(card).toHaveTextContent('Finds 12% more successes at the same budget than the model it replaced');
   const learned = within(card).getByRole('link', { name: 'What CEAP learned' });
   expect(learned.getAttribute('href')).toMatch(/^\/data\/[a-z_]+\/brain$/);
-  expect(screen.getByText(/These are program models/)).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Program models' })).toBeInTheDocument();
   await userEvent.click(await within(card).findByRole('button', { name: 'Train now' }));
   expect(await screen.findByText(/Training started/)).toBeInTheDocument();
   server.use(http.get(`${API}/programs/review-request/runs`, () => HttpResponse.json({ items: [] })));
-  renderApp('/settings/models');
+  renderApp('/models');
   expect((await screen.findAllByText(/Train now appears once this program has outcomes/)).length).toBeGreaterThan(0);
   expect(describeModel(null, 'answered')[1]).toMatch(/not in use yet/);
   expect(describeModel({ name: 'm', program: 'p', versions: [], champion: { version: 1, status: 'champion', trainedAt: '', metrics: { k: 1, valueAtBudget: 1, championValue: 1, lift: -0.1, precisionAtK: 0, auc: 0 } } }, 'x')[1]).toMatch(/does not beat/);
@@ -58,8 +61,9 @@ test('about shows the stage and version, and old paths redirect', async () => {
   renderApp('/settings/about');
   expect(await screen.findByText('Working')).toBeInTheDocument();
   expect(screen.getByText('demo', { selector: 'dd' })).toBeInTheDocument();
-  renderApp('/models');
-  expect((await screen.findAllByRole('tab', { name: 'Models', selected: true })).length).toBeGreaterThan(0);
+  expect(await screen.findByRole('row', { name: /Loop 2, 2 Shadow inference/ })).toHaveTextContent('Not built yet');
+  renderApp('/settings/models');
+  expect((await screen.findAllByRole('heading', { level: 1, name: 'Models' })).length).toBeGreaterThan(0);
 });
 
 test('signed out shows the welcome page with the promise, steps, proof, packs and both actions', async () => {

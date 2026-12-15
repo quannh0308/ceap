@@ -1,0 +1,105 @@
+import { useQueries } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { useApi } from '../../api/context';
+import { useDatasets, useProgramList } from '../../api/queries';
+import { readData } from '../../api/result';
+import { count } from '../../lib/format';
+import { Card, Skeleton } from '../../ui/Surfaces';
+import type { AttentionItem } from '../Attention';
+import { groupFamilies } from '../data/families';
+import { useProposals } from '../data/briefQueries';
+import { useDataHome } from '../data/homeQueries';
+import { PinnedValue } from './SourcePanel';
+import { needsPerson, STATE_WORDS, type Pipeline } from './queries';
+
+export type View = 'scientist' | 'leader';
+const VIEW_KEY = 'ceap.viewAs';
+
+export function readView(): View {
+  return window.localStorage.getItem(VIEW_KEY) === 'leader' ? 'leader' : 'scientist';
+}
+
+export function saveView(v: View): void {
+  window.localStorage.setItem(VIEW_KEY, v);
+}
+
+export function ViewAs({ view, onChange }: { view: View; onChange: (v: View) => void }) {
+  return (
+    <div className="segmented" role="group" aria-label="View as">
+      <span className="segmented-label muted">View as</span>
+      {(['scientist', 'leader'] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={view === v} className="segmented-item" onClick={() => onChange(v)}>{v === 'scientist' ? 'Scientist' : 'Leader'}</button>
+      ))}
+    </div>
+  );
+}
+
+export function useFamilyMains(): string[] {
+  const datasets = useDatasets().data?.items ?? [];
+  const programs = useProgramList().data?.items ?? [];
+  const ready = datasets.filter((d) => d.status === 'READY');
+  return groupFamilies(ready, programs).flatMap((g) => (g.main ? [g.main] : g.members.map((m) => m.id)));
+}
+
+export function stepItems(p: Pipeline): AttentionItem[] {
+  return [...p.coldStart, ...p.production].filter(needsPerson).map((c) => ({
+    key: `step-${p.id}-${c.loop}-${c.number}`,
+    text: `${p.name}, loop ${c.loop} step ${c.number} ${c.name} (${STATE_WORDS[c.state].toLowerCase()}): ${c.text}${c.next ? ` ${c.next}` : ''}`,
+    to: `/data/${p.id}/pipeline`,
+  }));
+}
+
+export function useStepItems(): AttentionItem[] {
+  const api = useApi();
+  const mains = useFamilyMains();
+  const pipelines = useQueries({
+    queries: mains.map((id) => ({ queryKey: ['pipeline', id], queryFn: async () => readData(await api.GET('/families/{id}/pipeline', { params: { path: { id } } })) })),
+  });
+  return pipelines.flatMap((q) => (q.data ? stepItems(q.data) : []));
+}
+
+function OpenProposals({ id }: { id: string }) {
+  const proposals = useProposals(id).data?.proposals ?? [];
+  const open = proposals.filter((p) => p.state === 'open');
+  if (open.length === 0) return <p className="muted">No proposal waits for a decision.</p>;
+  return (
+    <ul className="plain-list">
+      {open.slice(0, 3).map((p) => <li key={p.goal}><Link to={`/data/${id}/proposals`}>{p.title}</Link></li>)}
+      {open.length > 3 && <li className="muted">and {count(open.length - 3)} more</li>}
+    </ul>
+  );
+}
+
+function FamilyBrief({ id }: { id: string }) {
+  const home = useDataHome(id);
+  if (home.isPending) return <Card><Skeleton lines={2} label="Reading the summary" /></Card>;
+  if (!home.data) return null;
+  const h = home.data;
+  return (
+    <Card title={h.family.name} variant="elevated">
+      <p className="leader-meaning">{h.sentence}</p>
+      <ul className="leader-numbers">
+        {h.headline.slice(0, 4).map((n) => (
+          <li key={n.label}>
+            <span className="leader-number"><PinnedValue value={n.value} unit={n.unit ?? 'count'} pin={n.pin} label={n.label} /></span>
+            <span className="muted">{n.unit === 'share' ? 'of records ' : ''}{n.label}</span>
+          </li>
+        ))}
+      </ul>
+      <h3 className="source-heading">Waiting for a decision</h3>
+      <OpenProposals id={id} />
+      <p><Link to={`/data/${id}`}>Open the summary</Link> · <Link to={`/data/${id}/pipeline`}>See how CEAP read it</Link></p>
+    </Card>
+  );
+}
+
+export function LeaderHome() {
+  const mains = useFamilyMains();
+  if (mains.length === 0) return <p className="muted">No data yet. Add a dataset under Data.</p>;
+  return (
+    <section aria-label="What your data says" className="leader-grid">
+      {mains.slice(0, 4).map((id) => <FamilyBrief key={id} id={id} />)}
+      <p className="muted">Click a number to see the SQL or job behind it. <Link to="/models">See every model</Link>.</p>
+    </section>
+  );
+}

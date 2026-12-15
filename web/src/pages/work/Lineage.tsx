@@ -1,0 +1,21 @@
+import { Link } from 'react-router-dom';
+import type { Lineage } from './queries';
+
+const KIND_WORDS: Record<string, string> = { source: 'Source table', features: 'Features', model: 'Model', action: 'Action' };
+
+export function LineageStrip({ lineage }: { lineage: Lineage }) {
+  return (
+    <>
+      <ol className="lineage" aria-label={`Lineage of ${lineage.model}`}>
+        {lineage.nodes.map((n) => (
+          <li key={n.id} className={`lineage-node lineage-${n.kind}`}>
+            <span className="lineage-kind">{KIND_WORDS[n.kind]}</span>
+            <Link to={n.link} title={n.note}>{n.label}</Link>
+            {n.note && n.kind !== 'features' && <span className="lineage-note muted">{n.note}</span>}
+          </li>
+        ))}
+      </ol>
+      <p className="muted">Each node opens its page. The source tables and features come from the model's recipe.</p>
+    </>
+  );
+}

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { programStatus, readSpec, realRunWindow, sortRuns, today, useProgram, useProgramIds, useProgramRuns, useReadout, useRuns, type RunSummary } from '../api/queries';
 import { count } from '../lib/format';
@@ -10,6 +11,7 @@ import { Icon } from '../ui/Icon';
 import { Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { Attention } from './Attention';
 import { NotRunCard } from './NotRunCard';
+import { LeaderHome, readView, saveView, useStepItems, ViewAs, type View } from './work/HomeViews';
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 
@@ -84,17 +86,17 @@ function FirstTime() {
   );
 }
 
-export function HomePage() {
+function ScientistHome() {
   const { loading, ids } = useProgramIds();
+  const steps = useStepItems();
   const now = new Date();
+  if (loading) return <Skeleton />;
   return (
-    <div className="page">
-      <PageHeader title={greet(now.getHours())} subtitle="Understand your data, act on what is wrong, and prove it worked against a control group." />
-      {loading && <Skeleton />}
-      {!loading && ids.length === 0 && <FirstTime />}
-      {!loading && ids.length > 0 && (
+    <>
+      <Attention programIds={ids} more={steps} />
+      {ids.length === 0 && <FirstTime />}
+      {ids.length > 0 && (
         <>
-          <Attention programIds={ids} />
           <section aria-labelledby="your-programs">
             <div className="section-header">
               <h2 id="your-programs">Your programs</h2>
@@ -105,6 +107,21 @@ export function HomePage() {
           <p className="muted"><Icon name="schedule" size={18} /> Results update every day at 02:00 UTC, next in {hoursToNextUpdate(now)} h.</p>
         </>
       )}
+    </>
+  );
+}
+
+export function HomePage() {
+  const [view, setView] = useState<View>(readView);
+  const choose = (v: View) => {
+    saveView(v);
+    setView(v);
+  };
+  return (
+    <div className="page">
+      <PageHeader title={greet(new Date().getHours())} subtitle="Understand your data, act on what is wrong, and prove it worked against a control group."
+        actions={<ViewAs view={view} onChange={choose} />} />
+      {view === 'leader' ? <LeaderHome /> : <ScientistHome />}
     </div>
   );
 }

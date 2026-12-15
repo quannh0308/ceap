@@ -102,8 +102,8 @@ function useAttention(ids: string[]): AttentionItem[] {
   ];
 }
 
-export function Attention({ programIds }: { programIds: string[] }) {
-  const items = useAttention(programIds);
+export function Attention({ programIds, more = [] }: { programIds: string[]; more?: AttentionItem[] }) {
+  const items = [...more, ...useAttention(programIds)];
   const proposals = useProposals();
   const paused = proposals.data?.paused ?? false;
   if (items.length === 0) return <p className="muted"><Icon name="check" size={18} /> Nothing needs you right now.</p>;

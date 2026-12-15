@@ -8,6 +8,7 @@ import { findFamily, groupFamilies } from './families';
 import { countInUse } from './brainWords';
 import { useBrief, useProposals } from './briefQueries';
 import { countOpen } from './proposalWords';
+import { needsPerson, usePipeline, type Pipeline } from '../work/queries';
 import { useActions, useBrain, useCustomers, useDataHome, useProducts, type DataHome, type DatasetProducts, type SuggestedAction } from './homeQueries';
 
 interface Section {
@@ -42,6 +43,11 @@ function countIssues(home?: DataHome): string | undefined {
   return issues > 0 ? plural(issues, 'issue') : undefined;
 }
 
+function countSteps(p?: Pipeline): string | undefined {
+  const n = p ? [...p.coldStart, ...p.production].filter(needsPerson).length : 0;
+  return n > 0 ? `${count(n)} need you` : undefined;
+}
+
 function countBrief(brief?: { mode: string; version?: number }): string | undefined {
   return brief?.mode === 'brief' ? `v${brief.version ?? 1}` : undefined;
 }
@@ -56,6 +62,7 @@ function useSections(id: string): Section[] {
   const brief = useBrief(id).data;
   const home = useDataHome(id).data;
   return hidePages([
+    { path: 'pipeline', label: 'Pipeline', count: countSteps(usePipeline(id).data) },
     { path: 'proposals', label: 'Proposals', count: countOpen(useProposals(id).data?.proposals) },
     { path: 'brief', label: 'Brief', count: countBrief(brief) },
     { path: '', label: 'Summary' },

@@ -1,3 +1,4 @@
+import { pinDemo } from './workbench';
 import { http, HttpResponse, type HttpHandler, type JsonBodyType } from 'msw';
 import type { components } from '../api/schema';
 import { applyPacks, buildPackHandlers, type PackState } from './packs';
@@ -103,7 +104,8 @@ export function listDemoActions(state: HomeState, id: string, rows: number): Sug
 
 export function buildDemoHome(state: HomeState, id: string, rows: number): DataHome {
   const actions = listDemoActions(state, id, rows);
-  return applyPacks(state.packs, id === 'olist_orders' ? buildOlistHome(actions) : buildPlainHome(id, nameOf(id), rows, actions));
+  const home = applyPacks(state.packs, id === 'olist_orders' ? buildOlistHome(actions) : buildPlainHome(id, nameOf(id), rows, actions));
+  return { ...home, headline: home.headline.map((h) => ({ ...h, pin: pinDemo(id, h.label, h.value, h.unit ?? 'count') })) };
 }
 
 function nameOf(id: string): string {

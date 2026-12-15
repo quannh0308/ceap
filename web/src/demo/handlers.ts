@@ -14,6 +14,7 @@ import { buildAgentHandlers, createAgentState, type AgentState } from './agent';
 import { buildHomeHandlers, createHomeState, type HomeState } from './home';
 import { buildBrainHandlers, createBrainState, type BrainState } from './brain';
 import { buildBriefHandlers, createBriefState, type BriefState } from './briefs';
+import { buildWorkbenchHandlers } from './workbench';
 
 type SchemaConfirmation = components['schemas']['SchemaConfirmation'];
 
@@ -139,5 +140,5 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
 }
 
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildDatasetHandlers(base, state), ...buildQuestionHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildNeedHandlers(base, (state.needs ??= createNeedState())), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState())), ...buildHomeHandlers(base, (state.home ??= createHomeState()), (id) => state.datasets[id]?.rowCount), ...buildBrainHandlers(base, (state.brain ??= createBrainState()), (id) => id in state.datasets), ...buildBriefHandlers(base, (state.briefs ??= createBriefState()), (id) => id in state.datasets)];
+  return [...buildDatasetHandlers(base, state), ...buildQuestionHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildNeedHandlers(base, (state.needs ??= createNeedState())), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState())), ...buildHomeHandlers(base, (state.home ??= createHomeState()), (id) => state.datasets[id]?.rowCount), ...buildBrainHandlers(base, (state.brain ??= createBrainState()), (id) => id in state.datasets), ...buildBriefHandlers(base, (state.briefs ??= createBriefState()), (id) => id in state.datasets), ...buildWorkbenchHandlers(base, (id) => state.datasets[id]?.rowCount, () => ({ datasets: Object.keys(state.datasets), programs: Object.keys(state.programs) }))];
 }

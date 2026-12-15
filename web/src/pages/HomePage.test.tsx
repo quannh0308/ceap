@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../demo/handlers';
 import { seedDemoRuns } from '../demo/runs';
@@ -33,7 +34,7 @@ test('home shows what needs you, then a card per program with its result', async
 test('a program that has not run offers a practice run, and the header offers a new program', async () => {
   server.use(...buildDemoHandlers(API));
   const { container } = renderApp('/');
-  const button = await screen.findByRole('link', { name: 'Start a practice run' }, { timeout: 3000 });
+  const [button] = await screen.findAllByRole('link', { name: 'Start a practice run' }, { timeout: 3000 });
   expect(screen.getAllByRole('link', { name: 'Start a practice run' }).map((a) => a.getAttribute('href'))).toContain('/programs/catalog-fill?tab=runs');
   expect(button.closest('li')).toHaveTextContent('Not run yet');
   expect(screen.queryByText(/records acted on in the last 7 days/)).not.toBeInTheDocument();
@@ -45,8 +46,8 @@ test('a program that has not run offers a practice run, and the header offers a 
 test('a first-time person sees three steps and one button', async () => {
   server.use(http.get(`${API}/programs`, () => HttpResponse.json({ items: [] })), ...buildDemoHandlers(API));
   renderApp('/');
-  expect(await screen.findByRole('heading', { name: 'Start here' })).toBeInTheDocument();
-  expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  const start = await screen.findByRole('heading', { name: 'Start here' });
+  expect(within(start.closest('section') as HTMLElement).getAllByRole('listitem')).toHaveLength(3);
   expect(screen.getByRole('link', { name: 'Set up your first program' })).toHaveAttribute('href', '/programs/new');
 });
 
@@ -81,4 +82,24 @@ test('open data requests older than 30 days make one attention item', () => {
   expect(findStaleRequestItems([old], now)).toEqual([{ key: 'stale-requests', text: '2 data requests have waited for the data owner for more than 30 days', to: '/data/retail' }]);
   expect(findStaleRequestItems([{ ...old, needs: [old.needs[0]] }], now)[0].text).toMatch(/^One data request has/);
   expect(findStaleRequestItems([{ ...old, needs: [old.needs[2]] }], now)).toEqual([]);
+});
+
+test('home shows blocked and failing pipeline steps, so it never says nothing needs you while a step waits', async () => {
+  server.use(http.get(`${API}/programs`, () => HttpResponse.json({ items: [] })), ...buildDemoHandlers(API));
+  renderApp('/');
+  const needs = await screen.findByRole('heading', { name: /Needs you/ });
+  const [step] = await within(needs.closest('section') as HTMLElement).findAllByText(/loop 1 step 3 Clean and resolve \(needs attention\)/);
+  expect(step.closest('a')).toHaveAttribute('href', expect.stringMatching(/^\/data\/[a-z_]+\/pipeline$/));
+  expect(screen.queryByText(/Nothing needs you/)).not.toBeInTheDocument();
+});
+
+test('view as leader leads with the meaning line and pinned headline numbers, and the browser keeps the choice', async () => {
+  window.localStorage.clear();
+  server.use(...buildDemoHandlers(API));
+  renderApp('/');
+  await userEvent.click(await screen.findByRole('button', { name: 'Leader' }));
+  expect(window.localStorage.getItem('ceap.viewAs')).toBe('leader');
+  expect(await screen.findAllByRole('button', { name: /show the source/ })).not.toHaveLength(0);
+  expect(screen.queryByRole('heading', { name: 'Your programs' })).not.toBeInTheDocument();
+  window.localStorage.clear();
 });
