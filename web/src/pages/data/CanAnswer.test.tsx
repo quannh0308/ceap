@@ -33,6 +33,7 @@ test('the words helpers name packs, links and pages', () => {
   expect(capitalise('')).toBe('');
   expect(answerLink({ name: 'x', pack: 'bank@1.0.0', label: 'x', entity: 'x', state: 'missing', reason: 'r', next: 'n', app: 'fraud-check' })).toBeUndefined();
   const sections = [{ path: 'products', label: 'Products' }, { path: 'customers', label: 'Customers' }, { path: '', label: 'Summary' }];
-  expect(hidePages(sections).map((s) => s.label)).toEqual(['Products', 'Customers', 'Summary']);
+  expect(hidePages(sections).map((s) => s.label)).toEqual(['Summary']);
+  expect(hidePages(sections, { products: true, customers: true }).map((s) => s.label)).toEqual(['Products', 'Customers', 'Summary']);
   expect(hidePages(sections, { products: false, customers: true }).map((s) => s.label)).toEqual(['Customers', 'Summary']);
 });

@@ -53,8 +53,7 @@ function countBrief(brief?: { mode: string; version?: number }): string | undefi
 }
 
 export function hidePages(sections: Section[], pages?: DataHome['pages']): Section[] {
-  if (!pages) return sections;
-  return sections.filter((s) => (s.path !== 'products' || pages.products) && (s.path !== 'customers' || pages.customers));
+  return sections.filter((s) => (s.path !== 'products' || pages?.products) && (s.path !== 'customers' || pages?.customers));
 }
 
 function useSections(id: string): Section[] {

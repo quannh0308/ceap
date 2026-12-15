@@ -25,9 +25,10 @@ type Table struct {
 }
 
 type Notes struct {
-	About   string
-	Meaning map[string]string
-	PII     []string
+	About    string
+	Meaning  map[string]string
+	PII      []string
+	Personal map[string]string
 }
 
 type Link struct {
@@ -104,7 +105,7 @@ func LoadTable(ctx context.Context, s Sources, id string) (Table, error) {
 		return Table{}, fmt.Errorf("load table %s: %w", id, err)
 	}
 	return Table{Dataset: id, Version: d.Version, Rows: d.RowCount, Key: d.Schema.EntityKey, Time: d.Schema.TimeColumn,
-		Columns: cols, Notes: &Notes{About: d.Schema.Summary, Meaning: d.Schema.Meanings, PII: d.Schema.PIIColumns}}, nil
+		Columns: cols, Notes: &Notes{About: d.Schema.Summary, Meaning: d.Schema.Meanings, PII: d.Schema.PIIColumns, Personal: personalKinds(d.Schema)}}, nil
 }
 
 func LoadGroup(ctx context.Context, s Sources, id string) (Group, error) {
@@ -187,6 +188,14 @@ func (t Table) names() []string {
 	out := make([]string, 0, len(t.Columns))
 	for i := range t.Columns {
 		out = append(out, t.Columns[i].Name)
+	}
+	return out
+}
+
+func personalKinds(s dataset.Schema) map[string]string {
+	out := map[string]string{}
+	for _, p := range s.Personal {
+		out[p.Column] = p.Kind
 	}
 	return out
 }

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
@@ -196,7 +196,7 @@ test('pages say not ready yet when the server cannot answer', async () => {
   renderApp('/data/olist_orders');
   expect(await screen.findByText('The summary is not ready yet')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'See the tables' })).toHaveAttribute('href', '/data/olist_orders/details/tables');
-  expect(within(menu()).getByRole('link', { name: 'Products' })).toBeInTheDocument();
+  expect(within(menu()).queryByRole('link', { name: 'Products' })).not.toBeInTheDocument();
   for (const [path, text] of [['products', 'The product list'], ['customers', 'The customer view'], ['actions', 'The action list'], ['details/adds', 'Status columns']]) {
     renderApp(`/data/olist_orders/${path}`);
     expect((await screen.findAllByText(`${text} is not ready yet`)).length).toBeGreaterThan(0);
@@ -258,4 +258,13 @@ test('every page of data with unconfirmed columns says to confirm them first, un
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     unmount();
   }
+});
+
+test('the questions fold asks to confirm the columns first when the data is not confirmed', async () => {
+  server.use(http.get(`${API}/datasets/:id/questions`, () => HttpResponse.json({ code: 'not_found', message: 'no version with a confirmed schema', details: [] }, { status: 404 })));
+  renderApp('/data/online_retail/actions');
+  fireEvent.click((await screen.findAllByText('Questions CEAP asked about this data'))[0]);
+  const card = await screen.findByRole('region', { name: 'Questions CEAP asked about this data' });
+  expect(await within(card).findByRole('link', { name: 'Confirm what each column means first' })).toHaveAttribute('href', '/data/online_retail/details/columns');
+  expect(screen.queryByText(/no version with a confirmed schema/)).not.toBeInTheDocument();
 });

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useApi } from '../api/context';
+import { useDataset } from '../api/queries';
+import { NotReady } from './data/NotReady';
 import { type Draft, saveDraft } from '../lib/draft';
 import { Button } from '../ui/Button';
 import { count, percent } from '../lib/format';
@@ -162,11 +164,17 @@ function QuestionItem({ q, n, datasetId }: { q: DataQuestion; n: number; dataset
   );
 }
 
+function QuestionsFailed({ error, status }: { error: unknown; status?: string }) {
+  if (status !== undefined && status !== 'CONFIRMED') return <NotReady what="The questions" failed titled />;
+  return <ErrorState error={error} />;
+}
+
 export function DatasetQuestions({ id }: { id: string }) {
   const { data, isPending, error } = useQuestions(id);
+  const status = useDataset(id).data?.schema.status;
   const title = 'Questions CEAP asked about this data';
   if (isPending) return <Card title={title}><Skeleton lines={4} /></Card>;
-  if (error || !data) return <Card title={title}><ErrorState error={error} /></Card>;
+  if (error || !data) return <Card title={title}><QuestionsFailed error={error} status={status} /></Card>;
   const tables = data.reads.map((r) => `${r.dataset} v${r.version}`).join(', ');
   return (
     <Card title={title}>

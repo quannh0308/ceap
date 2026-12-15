@@ -129,3 +129,28 @@ func TestBankStatusColumnsTalkAboutTransactionsNotReviews(t *testing.T) {
 		t.Fatalf("shop status columns %+v", got)
 	}
 }
+
+func TestAPersonalPhoneKindIsAContactAndBankStatusColumnsSayFraudRisk(t *testing.T) {
+	g := business.Group{Main: "bank_clients", Tables: []business.Table{{Dataset: "bank_clients", Version: 1, Rows: 2000,
+		Columns: []dataset.ColumnProfile{{Name: "client_id"}, {Name: "so_dien_thoai__h"}},
+		Notes:   &business.Notes{Personal: map[string]string{"so_dien_thoai__h": "phone"}}}}}
+	if !HasContact(BuildFamily(g, nil)) {
+		t.Fatal("a hashed column whose personal kind is phone is a contact route")
+	}
+	g.Tables[0].Notes = nil
+	if HasContact(BuildFamily(g, nil)) {
+		t.Fatal("so_dien_thoai has no contact word in its name")
+	}
+	all, err := cpacks.Load(packs.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, _ := cpacks.Resolve(all, []string{"general@1.0.0", "bank@1.0.0"})
+	p := paysimGroup()
+	p.Tables[0].Rows = 5000
+	p.Tables[0].Columns = append(p.Tables[0].Columns, dataset.ColumnProfile{Name: "amount"})
+	p.Packs = active
+	if got := statusWhy(BuildFamily(p, nil)); got != "CEAP can write quality flags, the fraud risk from the Fraud check app and the next step next to each of the 5,000 transactions." {
+		t.Fatal(got)
+	}
+}

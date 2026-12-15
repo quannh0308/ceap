@@ -88,16 +88,25 @@ func ProgramID(actionID, datasetID string) string {
 	return strings.TrimRight(id, "-")
 }
 
-// HasContact is true when a table has an email or phone column, raw or hashed; a send reads hashed values from the personal store.
+// HasContact is true when a table has an email or phone column, raw or hashed, by its name or by the personal kind ingest found; a send reads hashed values from the personal store.
 func HasContact(f Family) bool {
 	for _, m := range f.Members {
 		for i := range m.Columns {
-			if contactName.MatchString(plain(strings.TrimSuffix(m.Columns[i].Name, dataset.HashSuffix))) {
+			if isContact(m, m.Columns[i].Name) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+func isContact(m Member, name string) bool {
+	if m.Notes != nil {
+		if kind := m.Notes.Personal[name]; kind == "phone" || kind == "email" {
+			return true
+		}
+	}
+	return contactName.MatchString(plain(strings.TrimSuffix(name, dataset.HashSuffix)))
 }
 
 func SuggestActions(x Facts) []Action {
@@ -109,7 +118,7 @@ func SuggestActions(x Facts) []Action {
 		out = append(out, a)
 	}
 	out = append(out, Action{ID: ActionStatus, Kind: KindStatus, By: ByCEAP, Title: "Write status columns on every record",
-		Why:   fmt.Sprintf("CEAP can write quality flags, segment and next step next to each of the %s %s.", formatCount(mainRows(x.Family)), mainUnit(x.Family)),
+		Why:   statusWhy(x.Family),
 		Count: mainRows(x.Family), Unit: mainUnit(x.Family), Dataset: x.Family.ID, Link: "/data/" + x.Family.ID + "/details/adds"})
 	for i := range out {
 		resolveState(x, &out[i])
@@ -436,4 +445,26 @@ func requestState(needs map[string]string, a *Action) string {
 		return StateDone
 	}
 	return StateRunning
+}
+
+// statusWhy names what the status columns hold; a bank family gets no customer segment, and its risk comes from Fraud check.
+func statusWhy(f Family) string {
+	if slices.ContainsFunc(f.Group.Packs, func(p packs.Pack) bool { return p.Name == "bank" }) {
+		return fmt.Sprintf("CEAP can write quality flags, the fraud risk from the Fraud check app and the next step next to each of the %s %s.", formatCount(mainRows(f)), packNoun(f))
+	}
+	return fmt.Sprintf("CEAP can write quality flags, segment and next step next to each of the %s %s.", formatCount(mainRows(f)), mainUnit(f))
+}
+
+func packNoun(f Family) string {
+	main := f.Table(f.ID)
+	names := make([]string, 0, len(main.Columns))
+	for i := range main.Columns {
+		names = append(names, main.Columns[i].Name)
+	}
+	for ip := range f.Group.Packs {
+		if noun := f.Group.Packs[ip].Noun(names); noun != "" {
+			return noun + "s"
+		}
+	}
+	return mainUnit(f)
 }
