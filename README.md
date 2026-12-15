@@ -37,9 +37,7 @@ Not for:
 ### Safe by design
 
 - Runs in your own AWS account. Your data does not leave it. ([source](docs/07-install-on-aws.md))
-- Personal data is masked before a language model sees any sample. ([source](services/internal/llm/prompt.go))
-- Raw personal columns (names, phones, citizen ids, cards) stay in a separate store that only the loading job writes and the send step reads; shared tables hold hashes, and a guard refuses any model call that holds a personal value. ([source](docs/15-company-data.md))
-- Role packs make CEAP read a bank's payments in bank words and show only the outcomes the data supports, for example fraud through the Fraud check app. ([source](packs/bank/pack.yaml))
+- Raw personal values (names, phones, citizen ids) stay in a separate store that only the loading job writes and the send step reads. Shared tables hold hashes, and a guard refuses any model call that holds a personal value. ([source](docs/15-company-data.md))
 - A person approves the first real run of every program version. ([source](services/internal/gap/live.go))
 - Budgets cap every action, for example asks per person per day. ([source](services/internal/arbiter/budget.go))
 - App changes, accepted checks and agent proposals are written to an audit log. ([source](services/internal/store/audit.go))
@@ -199,6 +197,14 @@ On the real Olist data, the Summary shows 99,441 orders, 32,951 products
 questions campaign for 93,358 people, waits for a contact column. See
 [real data](docs/12-real-data.md) for the numbers and the
 [GUI guide](docs/06-gui-guide.md#a-data-home) for how to start an action.
+
+**Bank data.** A role pack tells CEAP what a domain's columns mean. On the
+PaySim payments sample CEAP suggests the bank pack ("11 of 11 columns match
+the bank pack"). Once you confirm it, the Summary leads with the fraud fact
+(2.8% of cash withdrawals are fraud, against 1.1% overall), shows what the
+data can answer (fraud: can learn, through the Fraud check app; dormant
+accounts: cannot test fairly, because each account has 1 transaction) and
+hides the product pages. See [company data](docs/15-company-data.md).
 
 ### A brain, not a rule book
 
