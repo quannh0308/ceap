@@ -397,7 +397,7 @@ func TestAssembleBuildsOneProposalPerGoal(t *testing.T) {
 	if p.Steps[0].Cadence != "weekly" || p.Expected.Decider != "model" || *p.Expected.Value != 51 || p.State != ProposalOpen {
 		t.Fatalf("review proposal = %+v", p)
 	}
-	if !strings.Contains(strings.Join(p.Risks, " "), "No contact column") || len(p.Questions) != 2 {
+	if p.Steps[0].Note != TestRun || strings.Contains(strings.Join(p.Risks, " "), "No contact column") || len(p.Questions) != 2 {
 		t.Fatalf("risks %v questions %v", p.Risks, p.Questions)
 	}
 	if !strings.Contains(p.Summary, "CEAP would start the review campaign, weekly. About 51 written reviews expected among the treated records") {

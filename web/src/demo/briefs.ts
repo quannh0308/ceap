@@ -51,7 +51,7 @@ const REVIEWS: GoalProposal = {
   saw: [{ text: '162 product id values have no review; 141 people own 120 of them in 150 orders with no review.', source: 'data' }],
   actions: [{ id: 'campaign-reviews', title: 'Review campaign', kind: 'campaign', count: 135, unit: 'people', cadence: 'daily', state: 'suggested', note: 'as a test: no one is contacted until a contact column exists' }],
   expected: { decider: 'model', value: 51, noun: 'people who write a review', text: 'About 51 people who write a review expected among the treated records; a learned model ranks the records.' },
-  risks: ['No contact column yet, so campaigns run as a test: no one is contacted until a contact column exists.'], questions: [], limits: [],
+  risks: [], questions: [], limits: [],
   assumptions: ['A review with text helps the next buyer more than stars alone.', 'Asking the buyer is the cheapest way to get one.'], decisions: [],
   accept: { enabled: true, text: 'Accept starts: Review campaign, daily, 135 people, as a test: no one is contacted until a contact column exists.' },
 };

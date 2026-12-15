@@ -93,8 +93,9 @@ page. Each page has its own address, so you can share a link to it.
   (a learned model or the simple rule), the outcome and whether CEAP can
   learn it, the risks, at most 3 questions only you can answer, your
   limits (**Applied**, **Cannot apply yet** or **Does not apply here**) and
-  what CEAP assumes. On a phone, What CEAP saw, Risks and What CEAP assumes
-  start folded. One line above the buttons says what **Accept** starts
+  what CEAP assumes. Risks and What CEAP assumes start folded; What CEAP
+  saw starts folded on a phone. A campaign that cannot contact anyone yet
+  says "Runs as a test: no one is contacted until a contact column exists". One line above the buttons says what **Accept** starts
   (for example "Accept starts: Review campaign, weekly, 135 people, as a
   test: no one is contacted until a contact column exists"), and Accept
   asks you to confirm. When nothing serves the goal, Accept is off and the

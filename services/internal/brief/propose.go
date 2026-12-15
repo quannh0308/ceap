@@ -169,7 +169,7 @@ func assembleOne(in Inputs, g Goal, limits []Limit) Proposal {
 	}
 	p.Limits = applyLimits(limits, p.Steps)
 	p.Expected = expect(p.Goal, in)
-	p.Risks = listRisks(p, in)
+	p.Risks = listRisks(p)
 	p.Questions = listQuestions(in.Claims, limits)
 	p.Summary = cmpOr(g.Summary, summarize(p))
 	p.Accept = acceptText(p, Settings(limits))
@@ -373,7 +373,7 @@ func noValueText(g Goal, decider string, served bool) string {
 	return "No action reports an expected result yet."
 }
 
-func listRisks(p Proposal, in Inputs) []string {
+func listRisks(p Proposal) []string {
 	var out []string
 	o := p.Goal.Outcome
 	if o.Examples > 0 && o.Examples < SmallSample {
@@ -381,9 +381,6 @@ func listRisks(p Proposal, in Inputs) []string {
 	}
 	if p.Expected.Decider == DeciderRule {
 		out = append(out, "The simple rule decides, because the learned model did not meet the bar.")
-	}
-	if slices.ContainsFunc(p.Steps, func(s Step) bool { return s.Kind == home.KindCampaign }) && hasAction(in.Actions, home.ActionContact) {
-		out = append(out, "No contact column yet, so campaigns run "+TestRun+".")
 	}
 	if o.State == OutcomeFailed || o.State == OutcomeCannotLearn {
 		out = append(out, "The outcome cannot be learned yet: "+o.Reason+".")

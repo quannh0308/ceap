@@ -14,14 +14,14 @@ function isPhone(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches;
 }
 
-function Section({ title, size, children }: { title: string; size: number; children: ReactNode }) {
+function Section({ title, size, open, children }: { title: string; size: number; open: boolean; children: ReactNode }) {
   if (size === 0) return null;
-  return <Fold title={`${title} (${size})`} open={!isPhone()}>{children}</Fold>;
+  return <Fold title={`${title} (${size})`} open={open}>{children}</Fold>;
 }
 
-function Bullets({ title, items }: { title: string; items: string[] }) {
+function Bullets({ title, items, open = false }: { title: string; items: string[]; open?: boolean }) {
   return (
-    <Section title={title} size={items.length}>
+    <Section title={title} size={items.length} open={open}>
       <ul className="plain-list">{items.map((t) => <li key={t}>{t}</li>)}</ul>
     </Section>
   );
@@ -29,7 +29,7 @@ function Bullets({ title, items }: { title: string; items: string[] }) {
 
 function Saw({ proposal }: { proposal: GoalProposal }) {
   return (
-    <Section title="What CEAP saw" size={proposal.saw.length}>
+    <Section title="What CEAP saw" size={proposal.saw.length} open={!isPhone()}>
       <ul className="plain-list">
         {proposal.saw.map((f) => <li key={f.text}>{f.text} <Chip tone={SOURCES[f.source]?.tone}>{SOURCES[f.source]?.label ?? f.source}</Chip></li>)}
       </ul>
@@ -159,7 +159,7 @@ export function ProposalCard({ id, proposal, contradicted = [] }: { id: string; 
         <p>{DECIDERS[proposal.expected.decider] ?? proposal.expected.decider}.{!proposal.summary && ` ${proposal.expected.text}`}</p>
         <p className="muted">Outcome: {describeOutcome(proposal)}</p>
         <Limits proposal={proposal} />
-        <Bullets title="Questions only you can answer" items={proposal.questions} />
+        <Bullets title="Questions only you can answer" items={proposal.questions} open />
         <Saw proposal={proposal} />
         <Bullets title="Risks" items={proposal.risks} />
         <Bullets title="What CEAP assumes" items={proposal.assumptions} />

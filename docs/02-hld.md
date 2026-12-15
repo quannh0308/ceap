@@ -437,8 +437,9 @@ limits. Both inputs run through one pipeline in `services/internal/brief`.
 - **Proposals:** one per goal, built from stored facts only: what CEAP
   saw (statements with numbers, near copies dropped), the actions that
   serve the goal, the expected outcomes and who ranks the records (model
-  or rule), rule-based risks (small sample, the rule decides, no contact
-  column) and at most 3 questions for claims CEAP cannot test and limits
+  or rule), rule-based risks (small sample, the rule decides, an outcome
+  CEAP cannot learn), a test-run note on campaigns without a contact
+  column, and at most 3 questions for claims CEAP cannot test and limits
   it cannot enforce. An action's expected outcomes count only for the goal
   whose outcome they measure. Each proposal says what Accept starts, or
   why it starts nothing; Accept is refused when no action serves the goal,
