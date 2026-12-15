@@ -453,4 +453,10 @@ def test_learn_one_skips_an_outcome_another_path_learns() -> None:
     reason = "the isFraud column labels every transaction"
     outcome = {"name": "fraud", "pack": {"via": "app", "reason": reason}}
     got = learn_one(None, ctx, outcome, {})  # type: ignore[arg-type]
-    assert got == {"name": "fraud", "state": "no_labels", "examples": 0, "positives": 0, "reason": reason}
+    assert got == {
+        "name": "fraud",
+        "state": "no_labels",
+        "examples": 0,
+        "positives": 0,
+        "reason": reason,
+    }
