@@ -106,6 +106,21 @@ func packRole(t Table, c dataset.ColumnProfile, active []packs.Pack) (RoleTag, b
 	if isKey(t, c.Name) {
 		return RoleTag{}, false
 	}
+	return MatchPackRole(t, c, active)
+}
+
+// PackRoles tags every column a domain pack role names, key columns included, for the outcome templates.
+func PackRoles(t Table, active []packs.Pack) []RoleTag {
+	var out []RoleTag
+	for ic := range t.Columns {
+		if tag, ok := MatchPackRole(t, t.Columns[ic], active); ok {
+			out = append(out, tag)
+		}
+	}
+	return out
+}
+
+func MatchPackRole(t Table, c dataset.ColumnProfile, active []packs.Pack) (RoleTag, bool) {
 	name := packs.Plain(strings.TrimSuffix(c.Name, dataset.HashSuffix))
 	for ip := range active {
 		p := &active[ip]

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/packs"
 )
 
 var ErrBrainJobMissing = errors.New("this stage has no brain job")
@@ -132,7 +134,17 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 
 func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
 	m := gen.LearnedModel{Name: o.Name, Outcome: o.Label, Entity: o.Entity, State: "no_labels", RuleLabel: optionalText(o.Rule), OutcomeNoun: optionalText(o.Noun)}
-	if o.Missing != "" {
+	switch {
+	case o.Via == packs.ViaRefused:
+		m.State, m.Reason = "refused", optionalText(o.Reason)
+		return m
+	case o.Via != "":
+		m.State, m.Reason = "by_app", optionalText("learned by the "+packs.AppTitle(o.App)+" app: "+o.Reason)
+		return m
+	case o.Missing != "" && o.Reason != "":
+		m.Reason = optionalText(o.Reason)
+		return m
+	case o.Missing != "":
 		m.Reason = optionalText("needs " + o.Missing)
 		return m
 	}
@@ -202,7 +214,7 @@ func buildLoop(r home.Rollup, st brain.State, actions []home.Action) []loopStep 
 func missingRoles(p brain.Plan) string {
 	var parts []string
 	for _, o := range p.Outcomes {
-		parts = append(parts, o.Name+" needs "+o.Missing)
+		parts = append(parts, o.Name+" "+cmp.Or(o.Reason, "needs "+o.Missing))
 	}
 	return strings.Join(parts, "; ")
 }

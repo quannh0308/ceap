@@ -397,6 +397,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the role packs CEAP ships, with their pack roles and outcome templates */
+        get: operations["listPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read the active packs of a family and the pack CEAP suggests */
+        get: operations["getFamilyPacks"];
+        /** Confirm the active packs of a family; the roles and questions are mined again */
+        put: operations["setFamilyPacks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/home": {
         parameters: {
             query?: never;
@@ -1497,9 +1534,19 @@ export interface components {
             /** @description One plain sentence on what the data is, from the proposal */
             summary?: string | null;
             suggestedKey: string[];
+            /** @description Columns that hold personal data, with their kind and the normaliser used before hashing */
+            personal?: components["schemas"]["PersonalColumn"][];
             confirmedBy: string | null;
             /** Format: date-time */
             confirmedAt: string | null;
+        };
+        PersonalColumn: {
+            column: string;
+            /** @example phone */
+            kind: string;
+            reason: string;
+            /** @example phone@1 */
+            normaliser: string;
         };
         SchemaConfirmation: {
             version: number;
@@ -1620,7 +1667,12 @@ export interface components {
             /** Format: double */
             confidence: number;
             /** @enum {string} */
-            source: "rules" | "embedding" | "llm";
+            source: "rules" | "embedding" | "llm" | "pack";
+            /** @example bank@1.0.0 */
+            pack?: string;
+            /** @example balance */
+            packRole?: string;
+            reason?: string;
         };
         GroupLink: {
             dataset: string;
@@ -2629,6 +2681,87 @@ export interface components {
             /** @enum {string} */
             reason: "score_above_threshold" | "score_below_threshold" | "holdout" | "program_not_approved" | "hold_budget_exhausted" | "scoring_error";
         };
+        PackList: {
+            packs: components["schemas"]["RolePack"][];
+        };
+        RolePack: {
+            /** @example bank@1.0.0 */
+            id: string;
+            /** @example bank */
+            name: string;
+            /** @example 1.0.0 */
+            version: string;
+            summary: string;
+            /** @description True for a domain pack a person confirms, false for general and shop, which are the default */
+            domain: boolean;
+            roles: components["schemas"]["PackRole"][];
+            outcomes: components["schemas"]["OutcomeTemplate"][];
+        };
+        PackRole: {
+            /** @example balance */
+            name: string;
+            /** @example amount */
+            kind: string;
+            describe: string;
+            /** @description The personal kind of the role */
+            personal?: string;
+        };
+        OutcomeTemplate: {
+            /** @example fraud */
+            name: string;
+            /** @example The transaction is fraud */
+            label: string;
+            /** @example transaction */
+            entity: string;
+        };
+        FamilyPacks: {
+            id: string;
+            /** @description The active packs; a family with no confirmed choice reads general and shop */
+            packs: string[];
+            confirmed: boolean;
+            confirmedBy?: string;
+            /** Format: date-time */
+            confirmedAt?: string;
+            suggestion?: components["schemas"]["PackSuggestion"];
+        };
+        PackSuggestion: {
+            /** @example bank@1.0.0 */
+            pack: string;
+            /** @example 11 of 11 columns match the bank pack */
+            reason: string;
+        };
+        PackConfirmation: {
+            packs: string[];
+        };
+        DataAnswer: {
+            /** @example fraud */
+            name: string;
+            /** @example bank@1.0.0 */
+            pack: string;
+            /** @example The transaction is fraud */
+            label: string;
+            /** @example transaction */
+            entity: string;
+            /** @enum {string} */
+            state: "can_learn" | "missing" | "refused";
+            reason: string;
+            /** @example Install the Fraud check app */
+            next: string;
+            /** @example fraud-check */
+            app?: string;
+            dataset?: string;
+        };
+        /** @description Which family pages apply, from the column roles */
+        FamilyPages: {
+            products: boolean;
+            customers: boolean;
+        };
+        StandOut: {
+            kind: string;
+            dataset: string;
+            question: string;
+            finding: string;
+        };
         DataHome: {
             id: string;
             /** @example An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables. */
@@ -2640,6 +2773,11 @@ export interface components {
             notes?: string[];
             quality: components["schemas"]["QualitySummary"];
             actions: components["schemas"]["SuggestedAction"][];
+            /** @description The top mined facts, flag facts first */
+            standsOut?: components["schemas"]["StandOut"][];
+            /** @description The outcome templates of the active packs, each in the state the data allows */
+            answers?: components["schemas"]["DataAnswer"][];
+            pages?: components["schemas"]["FamilyPages"];
         };
         /** @description The main dataset and the tables linked to it by program joins or confirmed links */
         DataFamily: {
@@ -4011,6 +4149,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatasetQuestions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    listPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The packs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getFamilyPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The active packs and the suggestion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyPacks"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    setFamilyPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackConfirmation"];
+            };
+        };
+        responses: {
+            /** @description The confirmed packs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyPacks"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -48,7 +48,11 @@ func (s *Server) loadFamily(ctx context.Context, id string) (home.Family, busine
 	if err != nil {
 		return home.Family{}, business.Stored{}, err
 	}
-	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Confirmed: confirmed}
+	active, err := s.activePacks(ctx, id)
+	if err != nil {
+		return home.Family{}, business.Stored{}, err
+	}
+	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Confirmed: confirmed, Packs: active}
 	f, err := home.LoadFamily(ctx, src, id, stored.Result)
 	if errors.Is(err, business.ErrNoReadyVersion) {
 		return home.Family{}, business.Stored{}, fmt.Errorf("data home of %s: %w", id, dataset.ErrNotFound)
@@ -57,8 +61,11 @@ func (s *Server) loadFamily(ctx context.Context, id string) (home.Family, busine
 }
 
 func (s *Server) collectFacts(ctx context.Context, f home.Family, stored business.Stored) (home.Facts, error) {
-	x := home.Facts{Family: f, Questions: stored.Result.Questions}
+	x := home.Facts{Family: f, Questions: stored.Result.Questions, Answers: home.Answers(f)}
 	var err error
+	if x.Installed, err = s.listInstalled(ctx); err != nil {
+		return home.Facts{}, err
+	}
 	if x.Rollup, err = s.refreshRollup(ctx, f); err != nil {
 		return home.Facts{}, err
 	}
@@ -198,7 +205,24 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	}
 	notes := append([]string{}, h.Notes...)
 	out.Notes = &notes
+	out.StandsOut, out.Answers = convertStandsOut(h.StandsOut), convertAnswers(h.Answers)
+	out.Pages = &gen.FamilyPages{Products: h.Pages.Products, Customers: h.Pages.Customers}
 	return gen.GetDataHome200JSONResponse(out), nil
+}
+
+func (s *Server) listInstalled(ctx context.Context) ([]string, error) {
+	if s.deps.AppRegistry == nil {
+		return nil, nil
+	}
+	all, err := s.deps.AppRegistry.ListInstalls(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(all))
+	for i := range all {
+		out = append(out, all[i].AppID)
+	}
+	return out, nil
 }
 
 func convertFamily(f home.Family) gen.DataFamily {

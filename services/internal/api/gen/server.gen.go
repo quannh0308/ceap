@@ -281,6 +281,7 @@ func (e CheckReviewKind) Valid() bool {
 const (
 	Embedding ColumnRoleSource = "embedding"
 	Llm       ColumnRoleSource = "llm"
+	Pack      ColumnRoleSource = "pack"
 	Rules     ColumnRoleSource = "rules"
 )
 
@@ -290,6 +291,8 @@ func (e ColumnRoleSource) Valid() bool {
 	case Embedding:
 		return true
 	case Llm:
+		return true
+	case Pack:
 		return true
 	case Rules:
 		return true
@@ -319,6 +322,27 @@ func (e ConnectorRunStatus) Valid() bool {
 	case ConnectorRunStatusRunning:
 		return true
 	case ConnectorRunStatusUploaded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DataAnswerState.
+const (
+	CanLearn DataAnswerState = "can_learn"
+	Missing  DataAnswerState = "missing"
+	Refused  DataAnswerState = "refused"
+)
+
+// Valid indicates whether the value is a known member of the DataAnswerState enum.
+func (e DataAnswerState) Valid() bool {
+	switch e {
+	case CanLearn:
+		return true
+	case Missing:
+		return true
+	case Refused:
 		return true
 	default:
 		return false
@@ -1622,11 +1646,18 @@ type ColumnProfile struct {
 
 // ColumnRole defines model for ColumnRole.
 type ColumnRole struct {
-	Column     string           `json:"column"`
-	Confidence float64          `json:"confidence"`
-	Dataset    string           `json:"dataset"`
-	Role       string           `json:"role"`
-	Source     ColumnRoleSource `json:"source"`
+	Column     string  `json:"column"`
+	Confidence float64 `json:"confidence"`
+	Dataset    string  `json:"dataset"`
+
+	// Pack Example: bank@1.0.0
+	Pack *string `json:"pack,omitempty"`
+
+	// PackRole Example: balance
+	PackRole *string          `json:"packRole,omitempty"`
+	Reason   *string          `json:"reason,omitempty"`
+	Role     string           `json:"role"`
+	Source   ColumnRoleSource `json:"source"`
 }
 
 // ColumnRoleSource defines model for ColumnRole.Source.
@@ -1698,6 +1729,33 @@ type ContentRow struct {
 	Rows  int64  `json:"rows"`
 }
 
+// DataAnswer defines model for DataAnswer.
+type DataAnswer struct {
+	// App Example: fraud-check
+	App     *string `json:"app,omitempty"`
+	Dataset *string `json:"dataset,omitempty"`
+
+	// Entity Example: transaction
+	Entity string `json:"entity"`
+
+	// Label Example: The transaction is fraud
+	Label string `json:"label"`
+
+	// Name Example: fraud
+	Name string `json:"name"`
+
+	// Next Example: Install the Fraud check app
+	Next string `json:"next"`
+
+	// Pack Example: bank@1.0.0
+	Pack   string          `json:"pack"`
+	Reason string          `json:"reason"`
+	State  DataAnswerState `json:"state"`
+}
+
+// DataAnswerState defines model for DataAnswer.State.
+type DataAnswerState string
+
 // DataBrain What CEAP has learned about a dataset family - the models it trained on the family's own outcomes, how well each predicts against the rule it replaces, and what moves each prediction
 type DataBrain struct {
 	Id string `json:"id"`
@@ -1754,8 +1812,11 @@ type DataFamily struct {
 
 // DataHome defines model for DataHome.
 type DataHome struct {
-	Actions  []SuggestedAction `json:"actions"`
-	Contains []ContentRow      `json:"contains"`
+	Actions []SuggestedAction `json:"actions"`
+
+	// Answers The outcome templates of the active packs, each in the state the data allows
+	Answers  *[]DataAnswer `json:"answers,omitempty"`
+	Contains []ContentRow  `json:"contains"`
 
 	// Family The main dataset and the tables linked to it by program joins or confirmed links
 	Family   DataFamily `json:"family"`
@@ -1763,11 +1824,17 @@ type DataHome struct {
 	Id       string     `json:"id"`
 
 	// Notes At most 2 short facts from the mined questions, every number from a query
-	Notes   *[]string      `json:"notes,omitempty"`
+	Notes *[]string `json:"notes,omitempty"`
+
+	// Pages Which family pages apply, from the column roles
+	Pages   *FamilyPages   `json:"pages,omitempty"`
 	Quality QualitySummary `json:"quality"`
 
 	// Sentence Example: An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables.
 	Sentence string `json:"sentence"`
+
+	// StandsOut The top mined facts, flag facts first
+	StandsOut *[]StandOut `json:"standsOut,omitempty"`
 }
 
 // DataNeed defines model for DataNeed.
@@ -2232,6 +2299,24 @@ type ExecutorConfigRequest struct {
 	Fix   *FixConfigRequest   `json:"fix,omitempty"`
 	Hold  *HoldConfigRequest  `json:"hold,omitempty"`
 	Route *RouteConfigRequest `json:"route,omitempty"`
+}
+
+// FamilyPacks defines model for FamilyPacks.
+type FamilyPacks struct {
+	Confirmed   bool       `json:"confirmed"`
+	ConfirmedAt *time.Time `json:"confirmedAt,omitempty"`
+	ConfirmedBy *string    `json:"confirmedBy,omitempty"`
+	Id          string     `json:"id"`
+
+	// Packs The active packs; a family with no confirmed choice reads general and shop
+	Packs      []string        `json:"packs"`
+	Suggestion *PackSuggestion `json:"suggestion,omitempty"`
+}
+
+// FamilyPages Which family pages apply, from the column roles
+type FamilyPages struct {
+	Customers bool `json:"customers"`
+	Products  bool `json:"products"`
 }
 
 // FamilyRef The family a table belongs to - its main dataset and the name every page shows
@@ -2730,6 +2815,51 @@ type OnlineScore struct {
 	Subject      string  `json:"subject"`
 }
 
+// OutcomeTemplate defines model for OutcomeTemplate.
+type OutcomeTemplate struct {
+	// Entity Example: transaction
+	Entity string `json:"entity"`
+
+	// Label Example: The transaction is fraud
+	Label string `json:"label"`
+
+	// Name Example: fraud
+	Name string `json:"name"`
+}
+
+// PackConfirmation defines model for PackConfirmation.
+type PackConfirmation struct {
+	Packs []string `json:"packs"`
+}
+
+// PackList defines model for PackList.
+type PackList struct {
+	Packs []RolePack `json:"packs"`
+}
+
+// PackRole defines model for PackRole.
+type PackRole struct {
+	Describe string `json:"describe"`
+
+	// Kind Example: amount
+	Kind string `json:"kind"`
+
+	// Name Example: balance
+	Name string `json:"name"`
+
+	// Personal The personal kind of the role
+	Personal *string `json:"personal,omitempty"`
+}
+
+// PackSuggestion defines model for PackSuggestion.
+type PackSuggestion struct {
+	// Pack Example: bank@1.0.0
+	Pack string `json:"pack"`
+
+	// Reason Example: 11 of 11 columns match the bank pack
+	Reason string `json:"reason"`
+}
+
 // Payment defines model for Payment.
 type Payment struct {
 	Amount         float64     `json:"amount"`
@@ -2745,6 +2875,18 @@ type Payment struct {
 
 // PaymentType defines model for Payment.Type.
 type PaymentType string
+
+// PersonalColumn defines model for PersonalColumn.
+type PersonalColumn struct {
+	Column string `json:"column"`
+
+	// Kind Example: phone
+	Kind string `json:"kind"`
+
+	// Normaliser Example: phone@1
+	Normaliser string `json:"normaliser"`
+	Reason     string `json:"reason"`
+}
 
 // PresignedPost defines model for PresignedPost.
 type PresignedPost struct {
@@ -3204,6 +3346,24 @@ type ResultSubmissionKind string
 // ResultSubmissionScope For an opt-out, this program only or every program; program when not set
 type ResultSubmissionScope string
 
+// RolePack defines model for RolePack.
+type RolePack struct {
+	// Domain True for a domain pack a person confirms, false for general and shop, which are the default
+	Domain bool `json:"domain"`
+
+	// Id Example: bank@1.0.0
+	Id string `json:"id"`
+
+	// Name Example: bank
+	Name     string            `json:"name"`
+	Outcomes []OutcomeTemplate `json:"outcomes"`
+	Roles    []PackRole        `json:"roles"`
+	Summary  string            `json:"summary"`
+
+	// Version Example: 1.0.0
+	Version string `json:"version"`
+}
+
 // RouteConfig defines model for RouteConfig.
 type RouteConfig struct {
 	AllowedTools *[]string  `json:"allowedTools,omitempty"`
@@ -3388,8 +3548,11 @@ type Schema struct {
 	ConfirmedBy *string           `json:"confirmedBy"`
 	EntityKey   []string          `json:"entityKey"`
 	Meanings    map[string]string `json:"meanings"`
-	PiiColumns  []string          `json:"piiColumns"`
-	Reasons     []string          `json:"reasons"`
+
+	// Personal Columns that hold personal data, with their kind and the normaliser used before hashing
+	Personal   *[]PersonalColumn `json:"personal,omitempty"`
+	PiiColumns []string          `json:"piiColumns"`
+	Reasons    []string          `json:"reasons"`
 
 	// Source llm, rules, previous or user
 	Source       *string      `json:"source"`
@@ -3430,6 +3593,14 @@ type Scorecard struct {
 	P95Ms         *float64  `json:"p95Ms,omitempty"`
 	Rows          int       `json:"rows"`
 	Value         float64   `json:"value"`
+}
+
+// StandOut defines model for StandOut.
+type StandOut struct {
+	Dataset  string `json:"dataset"`
+	Finding  string `json:"finding"`
+	Kind     string `json:"kind"`
+	Question string `json:"question"`
 }
 
 // StartAction defines model for StartAction.
@@ -3760,6 +3931,9 @@ type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
 // SetDatasetStatusColumnsJSONRequestBody defines body for SetDatasetStatusColumns for application/json ContentType.
 type SetDatasetStatusColumnsJSONRequestBody SetDatasetStatusColumnsJSONBody
 
+// SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
+type SetFamilyPacksJSONRequestBody = PackConfirmation
+
 // PostProgramsJSONRequestBody defines body for PostPrograms for application/json ContentType.
 type PostProgramsJSONRequestBody = ProgramSubmission
 
@@ -3930,6 +4104,12 @@ type ServerInterface interface {
 	// SetDatasetStatusColumns Turn the per-record status columns on or off; on writes them now and after every ingest and program run
 	// (PUT /datasets/{id}/status)
 	SetDatasetStatusColumns(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
+	// (GET /families/{id}/packs)
+	GetFamilyPacks(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// SetFamilyPacks Confirm the active packs of a family; the roles and questions are mined again
+	// (PUT /families/{id}/packs)
+	SetFamilyPacks(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -3939,6 +4119,9 @@ type ServerInterface interface {
 	// PostModelTraining Start the training workflow for a model now
 	// (POST /models/{name}/train)
 	PostModelTraining(w http.ResponseWriter, r *http.Request, name string)
+	// ListPacks List the role packs CEAP ships, with their pack roles and outcome templates
+	// (GET /packs)
+	ListPacks(w http.ResponseWriter, r *http.Request)
 	// ListPrograms List the latest version of each program with its last run status, at most 20
 	// (GET /programs)
 	ListPrograms(w http.ResponseWriter, r *http.Request)
@@ -5281,6 +5464,58 @@ func (siw *ServerInterfaceWrapper) SetDatasetStatusColumns(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// GetFamilyPacks operation middleware
+func (siw *ServerInterfaceWrapper) GetFamilyPacks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFamilyPacks(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetFamilyPacks operation middleware
+func (siw *ServerInterfaceWrapper) SetFamilyPacks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetFamilyPacks(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
 
@@ -5338,6 +5573,20 @@ func (siw *ServerInterfaceWrapper) PostModelTraining(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PostModelTraining(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPacks operation middleware
+func (siw *ServerInterfaceWrapper) ListPacks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPacks(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6244,6 +6493,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/questions", wrapper.ListDatasetQuestions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/links", wrapper.ConfirmDatasetLink)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/questions/{n}/drill", wrapper.AcceptQuestionDrill)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/packs", wrapper.ListPacks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/packs", wrapper.GetFamilyPacks)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/packs", wrapper.SetFamilyPacks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/home", wrapper.GetDataHome)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/products", wrapper.ListDatasetProducts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/customers", wrapper.GetDatasetCustomers)
@@ -9419,6 +9671,163 @@ func (response SetDatasetStatusColumns404JSONResponse) VisitSetDatasetStatusColu
 	return err
 }
 
+type GetFamilyPacksRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetFamilyPacksResponseObject interface {
+	VisitGetFamilyPacksResponse(w http.ResponseWriter) error
+}
+
+type GetFamilyPacks200JSONResponse FamilyPacks
+
+func (response GetFamilyPacks200JSONResponse) VisitGetFamilyPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFamilyPacks400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetFamilyPacks400JSONResponse) VisitGetFamilyPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFamilyPacks401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetFamilyPacks401JSONResponse) VisitGetFamilyPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFamilyPacks404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetFamilyPacks404JSONResponse) VisitGetFamilyPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFamilyPacks502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response GetFamilyPacks502JSONResponse) VisitGetFamilyPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFamilyPacksRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *SetFamilyPacksJSONRequestBody
+}
+
+type SetFamilyPacksResponseObject interface {
+	VisitSetFamilyPacksResponse(w http.ResponseWriter) error
+}
+
+type SetFamilyPacks200JSONResponse FamilyPacks
+
+func (response SetFamilyPacks200JSONResponse) VisitSetFamilyPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFamilyPacks400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetFamilyPacks400JSONResponse) VisitSetFamilyPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFamilyPacks401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetFamilyPacks401JSONResponse) VisitSetFamilyPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFamilyPacks404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SetFamilyPacks404JSONResponse) VisitSetFamilyPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFamilyPacks502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response SetFamilyPacks502JSONResponse) VisitSetFamilyPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHealthRequestObject struct {
 }
 
@@ -9564,6 +9973,41 @@ func (response PostModelTraining409JSONResponse) VisitPostModelTrainingResponse(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPacksRequestObject struct {
+}
+
+type ListPacksResponseObject interface {
+	VisitListPacksResponse(w http.ResponseWriter) error
+}
+
+type ListPacks200JSONResponse PackList
+
+func (response ListPacks200JSONResponse) VisitListPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPacks401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListPacks401JSONResponse) VisitListPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11417,6 +11861,12 @@ type StrictServerInterface interface {
 	// SetDatasetStatusColumns Turn the per-record status columns on or off; on writes them now and after every ingest and program run
 	// (PUT /datasets/{id}/status)
 	SetDatasetStatusColumns(ctx context.Context, request SetDatasetStatusColumnsRequestObject) (SetDatasetStatusColumnsResponseObject, error)
+	// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
+	// (GET /families/{id}/packs)
+	GetFamilyPacks(ctx context.Context, request GetFamilyPacksRequestObject) (GetFamilyPacksResponseObject, error)
+	// SetFamilyPacks Confirm the active packs of a family; the roles and questions are mined again
+	// (PUT /families/{id}/packs)
+	SetFamilyPacks(ctx context.Context, request SetFamilyPacksRequestObject) (SetFamilyPacksResponseObject, error)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -11426,6 +11876,9 @@ type StrictServerInterface interface {
 	// PostModelTraining Start the training workflow for a model now
 	// (POST /models/{name}/train)
 	PostModelTraining(ctx context.Context, request PostModelTrainingRequestObject) (PostModelTrainingResponseObject, error)
+	// ListPacks List the role packs CEAP ships, with their pack roles and outcome templates
+	// (GET /packs)
+	ListPacks(ctx context.Context, request ListPacksRequestObject) (ListPacksResponseObject, error)
 	// ListPrograms List the latest version of each program with its last run status, at most 20
 	// (GET /programs)
 	ListPrograms(ctx context.Context, request ListProgramsRequestObject) (ListProgramsResponseObject, error)
@@ -12790,6 +13243,65 @@ func (sh *strictHandler) SetDatasetStatusColumns(w http.ResponseWriter, r *http.
 	}
 }
 
+// GetFamilyPacks operation middleware
+func (sh *strictHandler) GetFamilyPacks(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetFamilyPacksRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFamilyPacks(ctx, request.(GetFamilyPacksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFamilyPacks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFamilyPacksResponseObject); ok {
+		if err := validResponse.VisitGetFamilyPacksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetFamilyPacks operation middleware
+func (sh *strictHandler) SetFamilyPacks(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request SetFamilyPacksRequestObject
+
+	request.Id = id
+
+	var body SetFamilyPacksJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetFamilyPacks(ctx, request.(SetFamilyPacksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetFamilyPacks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetFamilyPacksResponseObject); ok {
+		if err := validResponse.VisitSetFamilyPacksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealth operation middleware
 func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthRequestObject
@@ -12859,6 +13371,30 @@ func (sh *strictHandler) PostModelTraining(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PostModelTrainingResponseObject); ok {
 		if err := validResponse.VisitPostModelTrainingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPacks operation middleware
+func (sh *strictHandler) ListPacks(w http.ResponseWriter, r *http.Request) {
+	var request ListPacksRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPacks(ctx, request.(ListPacksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPacks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPacksResponseObject); ok {
+		if err := validResponse.VisitListPacksResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

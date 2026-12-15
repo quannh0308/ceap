@@ -435,6 +435,82 @@
     "Decider": "",
     "Drivers": null
    }
-  ]
+  ],
+  "StandsOut": [
+   {
+    "Kind": "target",
+    "Dataset": "",
+    "Columns": null,
+    "Question": "",
+    "Finding": "162 product id values have no review.",
+    "Score": 0,
+    "Support": 135,
+    "SQL": "WITH target",
+    "Action": "",
+    "Chart": null,
+    "Next": {
+     "Kind": "",
+     "Label": "",
+     "Template": "",
+     "Goal": "",
+     "Rule": "",
+     "Spec": "",
+     "Gaps": ""
+    },
+    "Worded": "",
+    "Drill": null
+   },
+   {
+    "Kind": "",
+    "Dataset": "",
+    "Columns": null,
+    "Question": "",
+    "Finding": "Second.",
+    "Score": 0,
+    "Support": 0,
+    "SQL": "",
+    "Action": "",
+    "Chart": null,
+    "Next": {
+     "Kind": "",
+     "Label": "",
+     "Template": "",
+     "Goal": "",
+     "Rule": "",
+     "Spec": "",
+     "Gaps": ""
+    },
+    "Worded": "",
+    "Drill": null
+   },
+   {
+    "Kind": "",
+    "Dataset": "",
+    "Columns": null,
+    "Question": "",
+    "Finding": "Third.",
+    "Score": 0,
+    "Support": 0,
+    "SQL": "",
+    "Action": "",
+    "Chart": null,
+    "Next": {
+     "Kind": "",
+     "Label": "",
+     "Template": "",
+     "Goal": "",
+     "Rule": "",
+     "Spec": "",
+     "Gaps": ""
+    },
+    "Worded": "",
+    "Drill": null
+   }
+  ],
+  "Answers": null,
+  "Pages": {
+   "Products": true,
+   "Customers": true
+  }
  }
 }

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/quannh0308/ceap/services/internal/packs"
 	"github.com/quannh0308/ceap/services/internal/readout"
 )
 
@@ -19,6 +20,7 @@ type Result struct {
 	WordingError string
 	Roles        []RoleTag
 	Links        []FoundLink
+	Packs        []string `json:",omitempty"`
 }
 
 type Read struct {
@@ -53,7 +55,15 @@ func Mine(ctx context.Context, q readout.QueryRunner, g Group) (Result, error) {
 		facts = append(facts, PatternFacts(g)...)
 	}
 	ApplyWords(facts, g.Packs)
-	return Result{Questions: PickQuestions(facts, FlagColumns(g)...), Reads: g.reads(), Probes: len(probes)}, nil
+	return Result{Questions: PickQuestions(facts, FlagColumns(g)...), Reads: g.reads(), Probes: len(probes), Packs: packIDs(g.Packs)}, nil
+}
+
+func packIDs(active []packs.Pack) []string {
+	out := make([]string, 0, len(active))
+	for ip := range active {
+		out = append(out, active[ip].ID())
+	}
+	return out
 }
 
 func toCells(rows []readout.Row) [][]string {

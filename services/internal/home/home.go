@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/business"
+	"github.com/quannh0308/ceap/services/internal/packs"
 )
 
 const (
@@ -35,6 +36,9 @@ type Home struct {
 	Completeness float64
 	Issues       []Issue
 	Actions      []Action
+	StandsOut    []business.Fact
+	Answers      []packs.Answer
+	Pages        Pages
 }
 
 var roleLabels = map[string]string{
@@ -52,6 +56,7 @@ func BuildHome(x Facts) Home {
 		h.Contains = append(h.Contains, Content{Label: describeMember(f, m), Dataset: m.Dataset, Rows: m.Rows})
 	}
 	h.Notes = buildNotes(x)
+	h.StandsOut, h.Answers, h.Pages = pickStandsOut(x.Questions), x.Answers, FindPages(f)
 	h.Actions = PickTop(SuggestActions(x))
 	return h
 }

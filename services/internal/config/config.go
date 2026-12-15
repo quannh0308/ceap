@@ -18,16 +18,17 @@ var stagePattern = regexp.MustCompile(StageRule)
 var ErrInvalidStage = errors.New("invalid stage")
 
 type Config struct {
-	Stage         string
-	TableName     string
-	BusName       string
-	Version       string
-	LandingBucket string
-	Workgroup     string
-	TableCatalog  string
-	ActionsStream string
-	RunMachine    string
-	TrainMachine  string
+	Stage           string
+	TableName       string
+	BusName         string
+	Version         string
+	LandingBucket   string
+	Workgroup       string
+	TableCatalog    string
+	PersonalCatalog string
+	ActionsStream   string
+	RunMachine      string
+	TrainMachine    string
 
 	ArtifactsBucket string
 	ResultsStream   string
@@ -211,6 +212,7 @@ func LoadExecutorConfig(getenv func(string) string) (Config, error) {
 		ConfigSet:       values["CEAP_ASKS_CONFIG_SET"],
 		Workgroup:       values["CEAP_ATHENA_WORKGROUP"],
 		TableCatalog:    values["CEAP_TABLE_CATALOG"],
+		PersonalCatalog: getenv("CEAP_PERSONAL_CATALOG"),
 	}, nil
 }
 

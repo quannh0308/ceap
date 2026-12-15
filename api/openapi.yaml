@@ -562,6 +562,66 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /packs:
+    get:
+      operationId: listPacks
+      x-mcp-tool: list_packs
+      x-mcp-access: read
+      summary: List the role packs CEAP ships, with their pack roles and outcome templates
+      responses:
+        "200":
+          description: The packs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /families/{id}/packs:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getFamilyPacks
+      summary: Read the active packs of a family and the pack CEAP suggests
+      responses:
+        "200":
+          description: The active packs and the suggestion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyPacks"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+    put:
+      operationId: setFamilyPacks
+      summary: Confirm the active packs of a family; the roles and questions are mined again
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackConfirmation"
+      responses:
+        "200":
+          description: The confirmed packs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyPacks"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
   /datasets/{id}/home:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -2418,11 +2478,24 @@ components:
           type: array
           items:
             type: string
+        personal:
+          type: array
+          description: Columns that hold personal data, with their kind and the normaliser used before hashing
+          items:
+            $ref: "#/components/schemas/PersonalColumn"
         confirmedBy:
           type: [string, "null"]
         confirmedAt:
           type: [string, "null"]
           format: date-time
+    PersonalColumn:
+      type: object
+      required: [column, kind, reason, normaliser]
+      properties:
+        column: { type: string }
+        kind: { type: string, example: phone }
+        reason: { type: string }
+        normaliser: { type: string, example: "phone@1" }
     SchemaConfirmation:
       type: object
       required: [version, entityKey, timeColumn, piiColumns]
@@ -2630,7 +2703,10 @@ components:
         confidence: { type: number, format: double }
         source:
           type: string
-          enum: [rules, embedding, llm]
+          enum: [rules, embedding, llm, pack]
+        pack: { type: string, example: "bank@1.0.0" }
+        packRole: { type: string, example: balance }
+        reason: { type: string }
     GroupLink:
       type: object
       required: [dataset, column, overlap, nameMatch, source]
@@ -4328,6 +4404,107 @@ components:
         reason:
           type: string
           enum: [score_above_threshold, score_below_threshold, holdout, program_not_approved, hold_budget_exhausted, scoring_error]
+    PackList:
+      type: object
+      required: [packs]
+      properties:
+        packs:
+          type: array
+          items:
+            $ref: "#/components/schemas/RolePack"
+    RolePack:
+      type: object
+      required: [id, name, version, summary, domain, roles, outcomes]
+      properties:
+        id: { type: string, example: "bank@1.0.0" }
+        name: { type: string, example: bank }
+        version: { type: string, example: "1.0.0" }
+        summary: { type: string }
+        domain:
+          type: boolean
+          description: True for a domain pack a person confirms, false for general and shop, which are the default
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackRole"
+        outcomes:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutcomeTemplate"
+    PackRole:
+      type: object
+      required: [name, kind, describe]
+      properties:
+        name: { type: string, example: balance }
+        kind: { type: string, example: amount }
+        describe: { type: string }
+        personal: { type: string, description: The personal kind of the role, when it holds personal data }
+    OutcomeTemplate:
+      type: object
+      required: [name, label, entity]
+      properties:
+        name: { type: string, example: fraud }
+        label: { type: string, example: The transaction is fraud }
+        entity: { type: string, example: transaction }
+    FamilyPacks:
+      type: object
+      required: [id, packs, confirmed]
+      properties:
+        id: { type: string }
+        packs:
+          type: array
+          description: The active packs; a family with no confirmed choice reads general and shop
+          items: { type: string, example: "bank@1.0.0" }
+        confirmed: { type: boolean }
+        confirmedBy: { type: string }
+        confirmedAt: { type: string, format: date-time }
+        suggestion:
+          $ref: "#/components/schemas/PackSuggestion"
+    PackSuggestion:
+      type: object
+      required: [pack, reason]
+      properties:
+        pack: { type: string, example: "bank@1.0.0" }
+        reason: { type: string, example: "11 of 11 columns match the bank pack" }
+    PackConfirmation:
+      type: object
+      required: [packs]
+      properties:
+        packs:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { type: string, pattern: "^[a-z]+@[0-9]+\\.[0-9]+\\.[0-9]+$" }
+    DataAnswer:
+      type: object
+      required: [name, pack, label, entity, state, reason, next]
+      properties:
+        name: { type: string, example: fraud }
+        pack: { type: string, example: "bank@1.0.0" }
+        label: { type: string, example: The transaction is fraud }
+        entity: { type: string, example: transaction }
+        state:
+          type: string
+          enum: [can_learn, missing, refused]
+        reason: { type: string }
+        next: { type: string, example: Install the Fraud check app }
+        app: { type: string, example: fraud-check }
+        dataset: { type: string }
+    FamilyPages:
+      type: object
+      required: [products, customers]
+      description: Which family pages apply, from the column roles
+      properties:
+        products: { type: boolean }
+        customers: { type: boolean }
+    StandOut:
+      type: object
+      required: [kind, dataset, question, finding]
+      properties:
+        kind: { type: string }
+        dataset: { type: string }
+        question: { type: string }
+        finding: { type: string }
     DataHome:
       type: object
       required: [id, family, sentence, headline, contains, quality, actions]
@@ -4358,6 +4535,19 @@ components:
           maxItems: 3
           items:
             $ref: "#/components/schemas/SuggestedAction"
+        standsOut:
+          type: array
+          maxItems: 3
+          description: The top mined facts, flag facts first
+          items:
+            $ref: "#/components/schemas/StandOut"
+        answers:
+          type: array
+          description: The outcome templates of the active packs, each in the state the data allows
+          items:
+            $ref: "#/components/schemas/DataAnswer"
+        pages:
+          $ref: "#/components/schemas/FamilyPages"
     DataFamily:
       type: object
       description: The main dataset and the tables linked to it by program joins or confirmed links
@@ -4909,7 +5099,7 @@ components:
           example: bad reviews
         state:
           type: string
-          pattern: "^(champion|rejected|training|no_labels|failed_checks)$"
+          pattern: "^(champion|rejected|training|no_labels|failed_checks|by_app|refused)$"
         reason: { type: string }
         version: { type: integer }
         trainedAt: { type: string, format: date-time }

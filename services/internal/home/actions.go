@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/business"
+	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/packs"
 )
 
 const (
@@ -71,6 +73,8 @@ type Facts struct {
 	StatusOn  bool
 
 	Predictions map[string]Prediction
+	Answers     []packs.Answer
+	Installed   []string
 
 	StatusWritten time.Time
 }
@@ -83,10 +87,13 @@ func ProgramID(actionID, datasetID string) string {
 	return strings.TrimRight(id, "-")
 }
 
+// HasContact is true when a table has an email or phone column, raw or hashed; a send reads hashed values from the personal store.
 func HasContact(f Family) bool {
 	for _, m := range f.Members {
-		if pick(m.Table, named(contactName)) != "" {
-			return true
+		for i := range m.Columns {
+			if contactName.MatchString(plain(strings.TrimSuffix(m.Columns[i].Name, dataset.HashSuffix))) {
+				return true
+			}
 		}
 	}
 	return false
@@ -107,6 +114,9 @@ func SuggestActions(x Facts) []Action {
 		resolveState(x, &out[i])
 	}
 	out = rankActions(out)
+	if a, ok := fraudAction(x); ok {
+		out = slices.Insert(out, 0, a)
+	}
 	for i := range out {
 		out[i].Rank = i + 1
 	}

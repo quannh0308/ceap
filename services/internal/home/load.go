@@ -29,7 +29,7 @@ func LoadFamily(ctx context.Context, src business.Sources, id string, mined busi
 	tags := mined.Roles
 	if len(tags) == 0 {
 		for _, t := range g.Tables {
-			tags = append(tags, business.RuleRoles(t)...)
+			tags = append(tags, business.RuleRoles(t, g.Packs...)...)
 		}
 	}
 	return BuildFamily(g, tags), nil

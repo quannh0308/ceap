@@ -19,7 +19,7 @@ from ceap_jobs.brain.examples import (
     example_table,
     score_table,
 )
-from ceap_jobs.brain.job import RULE_VERSION, learn_outcome, retrain_from_recipe, run
+from ceap_jobs.brain.job import RULE_VERSION, learn_one, learn_outcome, retrain_from_recipe, run
 from ceap_jobs.brain.judge import (
     bootstrap_gap_low,
     count_top,
@@ -446,3 +446,10 @@ def test_failed_checks_are_recorded_and_the_rule_decides(
     assert {d["dataset"] for d in recipe["data"]} >= {"b_orders", "b_reviews"}
     assert all(d["snapshot"].isdigit() for d in recipe["data"])
     assert json.loads(item["trust"]["S"])["checks"]
+
+
+def test_learn_one_skips_an_outcome_another_path_learns() -> None:
+    ctx = {"dataset": "paysim", "catalog": "c"}
+    outcome = {"name": "fraud", "via": "app", "reason": "the isFraud column labels every transaction"}
+    got = learn_one(None, ctx, outcome, {})  # type: ignore[arg-type]
+    assert got == {"name": "fraud", "state": "no_labels", "examples": 0, "positives": 0, "reason": outcome["reason"]}

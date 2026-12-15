@@ -61,7 +61,7 @@ func buildAskDeps(ctx context.Context, awsCfg aws.Config, cfg config.Config, db 
 	}
 	return ask.Deps{
 		Sender: channels, Actions: store.NewActions(db, cfg.TableName), Records: writer, Secrets: secrets, Stage: cfg.Stage,
-		Contacts: &ask.AthenaContacts{Rows: rows, Catalog: cfg.TableCatalog},
+		Contacts: &ask.AthenaContacts{Rows: rows, Catalog: cfg.TableCatalog, Personal: cfg.PersonalCatalog, Raw: true},
 		Events:   bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 		Links:    ask.NewLinkBuilder(cfg.APIURL, key, time.Now),
 		Sleep:    dataset.SleepContext, Jitter: addJitter, Now: time.Now,

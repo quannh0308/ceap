@@ -3,6 +3,7 @@ package ask
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -56,6 +57,30 @@ func TestAthenaContactsErrors(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	if _, err := (&AthenaContacts{Rows: &fakeRows{rows: [][]string{{"x"}}}}).ReadAddresses(context.Background(), liveRun, src); !errors.Is(err, errContactsRows) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAthenaContactsReadHashedColumnsFromThePersonalStore(t *testing.T) {
+	src := store.Contacts{Dataset: "bank_clients", Key: "client_id", Address: "email__h"}
+	rows := &fakeRows{rows: [][]string{{"c1", "an@example.com"}}}
+	send := &AthenaContacts{Rows: rows, Catalog: "s3tablescatalog/ceap-dev-tables", Personal: "s3tablescatalog/ceap-dev-personal", Raw: true}
+	got, err := send.ReadAddresses(context.Background(), liveRun, src)
+	if err != nil || got["c1"] != "an@example.com" {
+		t.Fatalf("addresses %v, err %v", got, err)
+	}
+	want := `SELECT g.subject, max(p.value) FROM "s3tablescatalog/ceap-dev-tables"."ceap"."gaps" g ` +
+		`JOIN "s3tablescatalog/ceap-dev-tables"."ceap"."ds_bank_clients" c ON CAST(c.client_id AS varchar) = g.subject ` +
+		`JOIN "s3tablescatalog/ceap-dev-personal"."ceap"."ds_bank_clients" p ON p.hash = c.email__h AND p.column_name = 'email' ` +
+		`WHERE g.program = ? AND g.run_day = CAST(? AS DATE) AND g.run_id = ? AND g.eligible GROUP BY g.subject`
+	if rows.sql != want {
+		t.Fatalf("sql %s", rows.sql)
+	}
+	keys := &fakeRows{}
+	if _, err := (&AthenaContacts{Rows: keys, Catalog: "c"}).ReadAddresses(context.Background(), liveRun, src); err != nil || strings.Contains(keys.sql, "personal") {
+		t.Fatalf("a key read touched the personal store: %s, %v", keys.sql, err)
+	}
+	if _, err := (&AthenaContacts{Rows: &fakeRows{}, Catalog: "c", Raw: true}).ReadAddresses(context.Background(), liveRun, src); !errors.Is(err, ErrBadContacts) {
 		t.Fatalf("err = %v", err)
 	}
 }

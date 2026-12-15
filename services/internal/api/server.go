@@ -80,6 +80,7 @@ type Deps struct {
 	Worder          business.QuestionWorder
 	Roles           business.RoleReader
 	Groups          GroupStore
+	PackChoices     PackStore
 	Needs           NeedStore
 	Sender          NeedSender
 	Home            HomeDeps
@@ -296,6 +297,13 @@ func convertSchema(s dataset.Schema) gen.Schema {
 		SuggestedKey: copyList(s.SuggestedKey), ConfirmedBy: toPointer(s.ConfirmedBy),
 	}
 	maps.Copy(out.Meanings, s.Meanings)
+	if len(s.Personal) > 0 {
+		found := make([]gen.PersonalColumn, 0, len(s.Personal))
+		for _, p := range s.Personal {
+			found = append(found, gen.PersonalColumn{Column: p.Column, Kind: p.Kind, Reason: p.Reason, Normaliser: p.Normaliser})
+		}
+		out.Personal = &found
+	}
 	if s.Status == "" {
 		out.Status = gen.SchemaStatus(dataset.SchemaNone)
 	}

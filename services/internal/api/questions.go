@@ -72,7 +72,14 @@ func (s *Server) ListDatasetQuestions(ctx context.Context, req gen.ListDatasetQu
 		return nil, err
 	}
 	current, err := business.IsCurrent(ctx, s.deps.DatasetVersions, st)
-	if err != nil || (ok && current) {
+	if err != nil {
+		return nil, err
+	}
+	active, err := s.activePacks(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	if ok && current && samePacks(st.Result.Packs, packIDs(active)) {
 		return gen.ListDatasetQuestions200JSONResponse(convertStored(req.Id, st, business.StatusReady)), err
 	}
 	if err := s.startMining(ctx, req.Id); err != nil {
@@ -104,8 +111,12 @@ func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored,
 	if err != nil {
 		return business.Stored{}, err
 	}
+	active, err := s.activePacks(ctx, id)
+	if err != nil {
+		return business.Stored{}, err
+	}
 	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Worder: s.deps.Worder,
-		Models: s.deps.Models.Registry, Roles: s.deps.Roles, Confirmed: confirmed}
+		Models: s.deps.Models.Registry, Roles: s.deps.Roles, Confirmed: confirmed, Packs: active}
 	st := s.deps.Questions
 	if st == nil {
 		st = discardQuestions{}
@@ -209,7 +220,8 @@ func convertDrill(d *business.Drill) *gen.DrillDown {
 func convertRoleTags(tags []business.RoleTag) *[]gen.ColumnRole {
 	out := make([]gen.ColumnRole, 0, len(tags))
 	for _, t := range tags {
-		out = append(out, gen.ColumnRole{Dataset: t.Dataset, Column: t.Column, Role: t.Role, Confidence: t.Confidence, Source: gen.ColumnRoleSource(t.Source)})
+		out = append(out, gen.ColumnRole{Dataset: t.Dataset, Column: t.Column, Role: t.Role, Confidence: t.Confidence, Source: gen.ColumnRoleSource(t.Source),
+			Pack: optional(t.Pack), PackRole: optional(t.PackRole), Reason: optional(t.Reason)})
 	}
 	return &out
 }

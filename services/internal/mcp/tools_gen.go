@@ -319,6 +319,24 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "list_packs",
+		Operation:   "ListPacks",
+		Description: "List the role packs CEAP ships, with their pack roles and outcome templates",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{},"required":[],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+			}
+			if err := decodeArgs(args, &in); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListPacks(ctx, gen.ListPacksRequestObject{})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListPacksResponse)
+		},
+	},
+	{
 		Name:        "list_products",
 		Operation:   "ListDatasetProducts",
 		Description: "Read one page of the per-product summary that CEAP builds across the dataset family",

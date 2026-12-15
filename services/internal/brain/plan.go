@@ -3,11 +3,13 @@ package brain
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/packs"
 )
 
 const (
@@ -38,6 +40,9 @@ type Outcome struct {
 	Noun    string  `json:"noun,omitempty"`
 	Missing string  `json:"missing,omitempty"`
 	Custom  *Custom `json:"custom,omitempty"`
+	Via     string  `json:"via,omitempty"`
+	App     string  `json:"app,omitempty"`
+	Reason  string  `json:"reason,omitempty"`
 }
 
 // Custom is a goal's own outcome: an order counts when a row of the table matches the condition within the horizon.
@@ -121,12 +126,37 @@ func PlanOutcomes(f home.Family) Plan {
 		t.Description = pickColumn(f.Table(s.Products), func(c dataset.ColumnProfile) bool { return describeName.MatchString(plain(c.Name)) })
 		p.Products = t
 	}
-	for _, name := range []string{LowScore, ReviewText, Repurchase} {
-		o := outcomeLabels[name]
-		o.Missing = p.missing(name)
-		p.Outcomes = append(p.Outcomes, o)
+	if shopActive(f) {
+		for _, name := range []string{LowScore, ReviewText, Repurchase} {
+			o := outcomeLabels[name]
+			o.Missing = p.missing(name)
+			p.Outcomes = append(p.Outcomes, o)
+		}
 	}
+	p.Outcomes = append(p.Outcomes, packOutcomes(f)...)
 	return p
+}
+
+func shopActive(f home.Family) bool {
+	g := f.Group.Packs
+	return len(g) == 0 || slices.ContainsFunc(g, func(p packs.Pack) bool { return p.Name == "shop" })
+}
+
+func packOutcomes(f home.Family) []Outcome {
+	var out []Outcome
+	for _, a := range home.Answers(f) {
+		o := Outcome{Name: a.Name, Label: a.Label, Entity: a.Entity, Reason: a.Reason}
+		switch a.State {
+		case packs.StateCanLearn:
+			o.Via, o.App = a.Via, a.App
+		case packs.StateRefused:
+			o.Via = packs.ViaRefused
+		default:
+			o.Missing = a.Missing
+		}
+		out = append(out, o)
+	}
+	return out
 }
 
 // WithGoals adds the goals' own outcomes to the plan, each with a rule baseline of the buyer's earlier orders.
@@ -147,7 +177,7 @@ func (p Plan) WithGoals(goals []Outcome) Plan {
 func (p Plan) Supported() []string {
 	var out []string
 	for _, o := range p.Outcomes {
-		if o.Missing == "" {
+		if o.Missing == "" && o.Via == "" {
 			out = append(out, o.Name)
 		}
 	}

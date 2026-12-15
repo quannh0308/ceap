@@ -278,6 +278,7 @@ func (e CheckReviewKind) Valid() bool {
 const (
 	Embedding ColumnRoleSource = "embedding"
 	Llm       ColumnRoleSource = "llm"
+	Pack      ColumnRoleSource = "pack"
 	Rules     ColumnRoleSource = "rules"
 )
 
@@ -287,6 +288,8 @@ func (e ColumnRoleSource) Valid() bool {
 	case Embedding:
 		return true
 	case Llm:
+		return true
+	case Pack:
 		return true
 	case Rules:
 		return true
@@ -316,6 +319,27 @@ func (e ConnectorRunStatus) Valid() bool {
 	case ConnectorRunStatusRunning:
 		return true
 	case ConnectorRunStatusUploaded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DataAnswerState.
+const (
+	CanLearn DataAnswerState = "can_learn"
+	Missing  DataAnswerState = "missing"
+	Refused  DataAnswerState = "refused"
+)
+
+// Valid indicates whether the value is a known member of the DataAnswerState enum.
+func (e DataAnswerState) Valid() bool {
+	switch e {
+	case CanLearn:
+		return true
+	case Missing:
+		return true
+	case Refused:
 		return true
 	default:
 		return false
@@ -1619,11 +1643,18 @@ type ColumnProfile struct {
 
 // ColumnRole defines model for ColumnRole.
 type ColumnRole struct {
-	Column     string           `json:"column"`
-	Confidence float64          `json:"confidence"`
-	Dataset    string           `json:"dataset"`
-	Role       string           `json:"role"`
-	Source     ColumnRoleSource `json:"source"`
+	Column     string  `json:"column"`
+	Confidence float64 `json:"confidence"`
+	Dataset    string  `json:"dataset"`
+
+	// Pack Example: bank@1.0.0
+	Pack *string `json:"pack,omitempty"`
+
+	// PackRole Example: balance
+	PackRole *string          `json:"packRole,omitempty"`
+	Reason   *string          `json:"reason,omitempty"`
+	Role     string           `json:"role"`
+	Source   ColumnRoleSource `json:"source"`
 }
 
 // ColumnRoleSource defines model for ColumnRole.Source.
@@ -1695,6 +1726,33 @@ type ContentRow struct {
 	Rows  int64  `json:"rows"`
 }
 
+// DataAnswer defines model for DataAnswer.
+type DataAnswer struct {
+	// App Example: fraud-check
+	App     *string `json:"app,omitempty"`
+	Dataset *string `json:"dataset,omitempty"`
+
+	// Entity Example: transaction
+	Entity string `json:"entity"`
+
+	// Label Example: The transaction is fraud
+	Label string `json:"label"`
+
+	// Name Example: fraud
+	Name string `json:"name"`
+
+	// Next Example: Install the Fraud check app
+	Next string `json:"next"`
+
+	// Pack Example: bank@1.0.0
+	Pack   string          `json:"pack"`
+	Reason string          `json:"reason"`
+	State  DataAnswerState `json:"state"`
+}
+
+// DataAnswerState defines model for DataAnswer.State.
+type DataAnswerState string
+
 // DataBrain What CEAP has learned about a dataset family - the models it trained on the family's own outcomes, how well each predicts against the rule it replaces, and what moves each prediction
 type DataBrain struct {
 	Id string `json:"id"`
@@ -1751,8 +1809,11 @@ type DataFamily struct {
 
 // DataHome defines model for DataHome.
 type DataHome struct {
-	Actions  []SuggestedAction `json:"actions"`
-	Contains []ContentRow      `json:"contains"`
+	Actions []SuggestedAction `json:"actions"`
+
+	// Answers The outcome templates of the active packs, each in the state the data allows
+	Answers  *[]DataAnswer `json:"answers,omitempty"`
+	Contains []ContentRow  `json:"contains"`
 
 	// Family The main dataset and the tables linked to it by program joins or confirmed links
 	Family   DataFamily `json:"family"`
@@ -1760,11 +1821,17 @@ type DataHome struct {
 	Id       string     `json:"id"`
 
 	// Notes At most 2 short facts from the mined questions, every number from a query
-	Notes   *[]string      `json:"notes,omitempty"`
+	Notes *[]string `json:"notes,omitempty"`
+
+	// Pages Which family pages apply, from the column roles
+	Pages   *FamilyPages   `json:"pages,omitempty"`
 	Quality QualitySummary `json:"quality"`
 
 	// Sentence Example: An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables.
 	Sentence string `json:"sentence"`
+
+	// StandsOut The top mined facts, flag facts first
+	StandsOut *[]StandOut `json:"standsOut,omitempty"`
 }
 
 // DataNeed defines model for DataNeed.
@@ -2229,6 +2296,24 @@ type ExecutorConfigRequest struct {
 	Fix   *FixConfigRequest   `json:"fix,omitempty"`
 	Hold  *HoldConfigRequest  `json:"hold,omitempty"`
 	Route *RouteConfigRequest `json:"route,omitempty"`
+}
+
+// FamilyPacks defines model for FamilyPacks.
+type FamilyPacks struct {
+	Confirmed   bool       `json:"confirmed"`
+	ConfirmedAt *time.Time `json:"confirmedAt,omitempty"`
+	ConfirmedBy *string    `json:"confirmedBy,omitempty"`
+	Id          string     `json:"id"`
+
+	// Packs The active packs; a family with no confirmed choice reads general and shop
+	Packs      []string        `json:"packs"`
+	Suggestion *PackSuggestion `json:"suggestion,omitempty"`
+}
+
+// FamilyPages Which family pages apply, from the column roles
+type FamilyPages struct {
+	Customers bool `json:"customers"`
+	Products  bool `json:"products"`
 }
 
 // FamilyRef The family a table belongs to - its main dataset and the name every page shows
@@ -2727,6 +2812,51 @@ type OnlineScore struct {
 	Subject      string  `json:"subject"`
 }
 
+// OutcomeTemplate defines model for OutcomeTemplate.
+type OutcomeTemplate struct {
+	// Entity Example: transaction
+	Entity string `json:"entity"`
+
+	// Label Example: The transaction is fraud
+	Label string `json:"label"`
+
+	// Name Example: fraud
+	Name string `json:"name"`
+}
+
+// PackConfirmation defines model for PackConfirmation.
+type PackConfirmation struct {
+	Packs []string `json:"packs"`
+}
+
+// PackList defines model for PackList.
+type PackList struct {
+	Packs []RolePack `json:"packs"`
+}
+
+// PackRole defines model for PackRole.
+type PackRole struct {
+	Describe string `json:"describe"`
+
+	// Kind Example: amount
+	Kind string `json:"kind"`
+
+	// Name Example: balance
+	Name string `json:"name"`
+
+	// Personal The personal kind of the role
+	Personal *string `json:"personal,omitempty"`
+}
+
+// PackSuggestion defines model for PackSuggestion.
+type PackSuggestion struct {
+	// Pack Example: bank@1.0.0
+	Pack string `json:"pack"`
+
+	// Reason Example: 11 of 11 columns match the bank pack
+	Reason string `json:"reason"`
+}
+
 // Payment defines model for Payment.
 type Payment struct {
 	Amount         float64     `json:"amount"`
@@ -2742,6 +2872,18 @@ type Payment struct {
 
 // PaymentType defines model for Payment.Type.
 type PaymentType string
+
+// PersonalColumn defines model for PersonalColumn.
+type PersonalColumn struct {
+	Column string `json:"column"`
+
+	// Kind Example: phone
+	Kind string `json:"kind"`
+
+	// Normaliser Example: phone@1
+	Normaliser string `json:"normaliser"`
+	Reason     string `json:"reason"`
+}
 
 // PresignedPost defines model for PresignedPost.
 type PresignedPost struct {
@@ -3201,6 +3343,24 @@ type ResultSubmissionKind string
 // ResultSubmissionScope For an opt-out, this program only or every program; program when not set
 type ResultSubmissionScope string
 
+// RolePack defines model for RolePack.
+type RolePack struct {
+	// Domain True for a domain pack a person confirms, false for general and shop, which are the default
+	Domain bool `json:"domain"`
+
+	// Id Example: bank@1.0.0
+	Id string `json:"id"`
+
+	// Name Example: bank
+	Name     string            `json:"name"`
+	Outcomes []OutcomeTemplate `json:"outcomes"`
+	Roles    []PackRole        `json:"roles"`
+	Summary  string            `json:"summary"`
+
+	// Version Example: 1.0.0
+	Version string `json:"version"`
+}
+
 // RouteConfig defines model for RouteConfig.
 type RouteConfig struct {
 	AllowedTools *[]string  `json:"allowedTools,omitempty"`
@@ -3385,8 +3545,11 @@ type Schema struct {
 	ConfirmedBy *string           `json:"confirmedBy"`
 	EntityKey   []string          `json:"entityKey"`
 	Meanings    map[string]string `json:"meanings"`
-	PiiColumns  []string          `json:"piiColumns"`
-	Reasons     []string          `json:"reasons"`
+
+	// Personal Columns that hold personal data, with their kind and the normaliser used before hashing
+	Personal   *[]PersonalColumn `json:"personal,omitempty"`
+	PiiColumns []string          `json:"piiColumns"`
+	Reasons    []string          `json:"reasons"`
 
 	// Source llm, rules, previous or user
 	Source       *string      `json:"source"`
@@ -3427,6 +3590,14 @@ type Scorecard struct {
 	P95Ms         *float64  `json:"p95Ms,omitempty"`
 	Rows          int       `json:"rows"`
 	Value         float64   `json:"value"`
+}
+
+// StandOut defines model for StandOut.
+type StandOut struct {
+	Dataset  string `json:"dataset"`
+	Finding  string `json:"finding"`
+	Kind     string `json:"kind"`
+	Question string `json:"question"`
 }
 
 // StartAction defines model for StartAction.
@@ -3756,6 +3927,9 @@ type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
 
 // SetDatasetStatusColumnsJSONRequestBody defines body for SetDatasetStatusColumns for application/json ContentType.
 type SetDatasetStatusColumnsJSONRequestBody SetDatasetStatusColumnsJSONBody
+
+// SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
+type SetFamilyPacksJSONRequestBody = PackConfirmation
 
 // PostProgramsJSONRequestBody defines body for PostPrograms for application/json ContentType.
 type PostProgramsJSONRequestBody = ProgramSubmission
@@ -4213,6 +4387,25 @@ type ClientInterface interface {
 	// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
 	SetDatasetStatusColumns(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
+	//
+	// Corresponds with GET /families/{id}/packs (the `GetFamilyPacks` operationId).
+	GetFamilyPacks(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetFamilyPacksWithBody Confirm the active packs of a family; the roles and questions are mined again
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
+	SetFamilyPacksWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetFamilyPacks Confirm the active packs of a family; the roles and questions are mined again
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
+	SetFamilyPacks(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetHealth Check that the stage is up and the token works
 	//
 	// Corresponds with GET /health (the `GetHealth` operationId).
@@ -4227,6 +4420,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 	PostModelTraining(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPacks List the role packs CEAP ships, with their pack roles and outcome templates
+	//
+	// Corresponds with GET /packs (the `ListPacks` operationId).
+	ListPacks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPrograms List the latest version of each program with its last run status, at most 20
 	//
@@ -5391,6 +5589,55 @@ func (c *Client) SetDatasetStatusColumns(ctx context.Context, id DatasetId, body
 	return c.Client.Do(req)
 }
 
+// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
+//
+// Corresponds with GET /families/{id}/packs (the `GetFamilyPacks` operationId).
+func (c *Client) GetFamilyPacks(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFamilyPacksRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetFamilyPacksWithBody Confirm the active packs of a family; the roles and questions are mined again
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
+func (c *Client) SetFamilyPacksWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetFamilyPacksRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetFamilyPacks Confirm the active packs of a family; the roles and questions are mined again
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
+func (c *Client) SetFamilyPacks(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetFamilyPacksRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetHealth Check that the stage is up and the token works
 //
 // Corresponds with GET /health (the `GetHealth` operationId).
@@ -5426,6 +5673,21 @@ func (c *Client) GetModel(ctx context.Context, name string, reqEditors ...Reques
 // Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 func (c *Client) PostModelTraining(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostModelTrainingRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPacks List the role packs CEAP ships, with their pack roles and outcome templates
+//
+// Corresponds with GET /packs (the `ListPacks` operationId).
+func (c *Client) ListPacks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPacksRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -7876,6 +8138,87 @@ func NewSetDatasetStatusColumnsRequestWithBody(server string, id DatasetId, cont
 	return req, nil
 }
 
+// NewGetFamilyPacksRequest constructs an http.Request for the GetFamilyPacks method
+func NewGetFamilyPacksRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/packs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetFamilyPacksRequest calls the generic SetFamilyPacks builder with application/json body
+func NewSetFamilyPacksRequest(server string, id DatasetId, body SetFamilyPacksJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetFamilyPacksRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetFamilyPacksRequestWithBody constructs an http.Request for the SetFamilyPacks method, with any body, and a specified content type
+func NewSetFamilyPacksRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/packs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetHealthRequest constructs an http.Request for the GetHealth method
 func NewGetHealthRequest(server string) (*http.Request, error) {
 	var err error
@@ -7964,6 +8307,33 @@ func NewPostModelTrainingRequest(server string, name string) (*http.Request, err
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListPacksRequest constructs an http.Request for the ListPacks method
+func NewListPacksRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/packs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -9610,6 +9980,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
 	SetDatasetStatusColumnsWithResponse(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDatasetStatusColumnsResponse, error)
 
+	// GetFamilyPacksWithResponse Read the active packs of a family and the pack CEAP suggests
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/packs (the `GetFamilyPacks` operationId).
+	GetFamilyPacksWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFamilyPacksResponse, error)
+
+	// SetFamilyPacksWithBodyWithResponse Confirm the active packs of a family; the roles and questions are mined again
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
+	SetFamilyPacksWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetFamilyPacksResponse, error)
+
+	// SetFamilyPacksWithResponse Confirm the active packs of a family; the roles and questions are mined again
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
+	SetFamilyPacksWithResponse(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*SetFamilyPacksResponse, error)
+
 	// GetHealthWithResponse Check that the stage is up and the token works
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -9630,6 +10021,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 	PostModelTrainingWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*PostModelTrainingResponse, error)
+
+	// ListPacksWithResponse List the role packs CEAP ships, with their pack roles and outcome templates
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /packs (the `ListPacks` operationId).
+	ListPacksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPacksResponse, error)
 
 	// ListProgramsWithResponse List the latest version of each program with its last run status, at most 20
 	//
@@ -12738,6 +13136,144 @@ func (r SetDatasetStatusColumnsResponse) ContentType() string {
 	return ""
 }
 
+type GetFamilyPacksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FamilyPacks
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFamilyPacksResponse) GetJSON200() *FamilyPacks {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetFamilyPacksResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetFamilyPacksResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetFamilyPacksResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetFamilyPacksResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFamilyPacksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFamilyPacksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFamilyPacksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFamilyPacksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetFamilyPacksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FamilyPacks
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetFamilyPacksResponse) GetJSON200() *FamilyPacks {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetFamilyPacksResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetFamilyPacksResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetFamilyPacksResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r SetFamilyPacksResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r SetFamilyPacksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetFamilyPacksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetFamilyPacksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetFamilyPacksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetHealthResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -12897,6 +13433,54 @@ func (r PostModelTrainingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostModelTrainingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPacksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PackList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPacksResponse) GetJSON200() *PackList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListPacksResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPacksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPacksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPacksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPacksResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15276,6 +15860,45 @@ func (c *ClientWithResponses) SetDatasetStatusColumnsWithResponse(ctx context.Co
 	return ParseSetDatasetStatusColumnsResponse(rsp)
 }
 
+// GetFamilyPacksWithResponse Read the active packs of a family and the pack CEAP suggests
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/packs (the `GetFamilyPacks` operationId).
+func (c *ClientWithResponses) GetFamilyPacksWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFamilyPacksResponse, error) {
+	rsp, err := c.GetFamilyPacks(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFamilyPacksResponse(rsp)
+}
+
+// SetFamilyPacksWithBodyWithResponse Confirm the active packs of a family; the roles and questions are mined again
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
+func (c *ClientWithResponses) SetFamilyPacksWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetFamilyPacksResponse, error) {
+	rsp, err := c.SetFamilyPacksWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetFamilyPacksResponse(rsp)
+}
+
+// SetFamilyPacksWithResponse Confirm the active packs of a family; the roles and questions are mined again
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
+func (c *ClientWithResponses) SetFamilyPacksWithResponse(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*SetFamilyPacksResponse, error) {
+	rsp, err := c.SetFamilyPacks(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetFamilyPacksResponse(rsp)
+}
+
 // GetHealthWithResponse Check that the stage is up and the token works
 //
 // Returns a wrapper object for the known response body format(s).
@@ -15313,6 +15936,19 @@ func (c *ClientWithResponses) PostModelTrainingWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParsePostModelTrainingResponse(rsp)
+}
+
+// ListPacksWithResponse List the role packs CEAP ships, with their pack roles and outcome templates
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /packs (the `ListPacks` operationId).
+func (c *ClientWithResponses) ListPacksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPacksResponse, error) {
+	rsp, err := c.ListPacks(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPacksResponse(rsp)
 }
 
 // ListProgramsWithResponse List the latest version of each program with its last run status, at most 20
@@ -17998,6 +18634,114 @@ func ParseSetDatasetStatusColumnsResponse(rsp *http.Response) (*SetDatasetStatus
 	return response, nil
 }
 
+// ParseGetFamilyPacksResponse parses an HTTP response from a GetFamilyPacksWithResponse call
+func ParseGetFamilyPacksResponse(rsp *http.Response) (*GetFamilyPacksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFamilyPacksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FamilyPacks
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetFamilyPacksResponse parses an HTTP response from a SetFamilyPacksWithResponse call
+func ParseSetFamilyPacksResponse(rsp *http.Response) (*SetFamilyPacksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetFamilyPacksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FamilyPacks
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetHealthResponse parses an HTTP response from a GetHealthWithResponse call
 func ParseGetHealthResponse(rsp *http.Response) (*GetHealthResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -18112,6 +18856,39 @@ func ParsePostModelTrainingResponse(rsp *http.Response) (*PostModelTrainingRespo
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPacksResponse parses an HTTP response from a ListPacksWithResponse call
+func ParseListPacksResponse(rsp *http.Response) (*ListPacksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPacksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PackList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	}
 

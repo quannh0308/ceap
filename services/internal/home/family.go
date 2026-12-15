@@ -111,6 +111,8 @@ func classifyByColumns(t business.Table) string {
 		return RoleReviews
 	case single && personName.MatchString(plain(t.Key[0])):
 		return RoleCustomers
+	case single && itemName.MatchString(plain(t.Key[0])) && t.Time != "":
+		return RoleLines
 	case single && itemName.MatchString(plain(t.Key[0])):
 		return RoleProducts
 	case itemColumn(t) != "":

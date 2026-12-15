@@ -5,13 +5,19 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
-const contactsSQL = `SELECT g.subject, max(CAST(c.%[3]s AS varchar)) FROM %[1]s g JOIN %[2]s c ON CAST(c.%[4]s AS varchar) = g.subject ` +
-	`WHERE g.program = ? AND g.run_day = CAST(? AS DATE) AND g.run_id = ? AND g.eligible GROUP BY g.subject`
+const (
+	contactsSQL = `SELECT g.subject, max(CAST(c.%[3]s AS varchar)) FROM %[1]s g JOIN %[2]s c ON CAST(c.%[4]s AS varchar) = g.subject ` +
+		`WHERE g.program = ? AND g.run_day = CAST(? AS DATE) AND g.run_id = ? AND g.eligible GROUP BY g.subject`
+	personalSQL = `SELECT g.subject, max(p.value) FROM %[1]s g JOIN %[2]s c ON CAST(c.%[4]s AS varchar) = g.subject ` +
+		`JOIN %[5]s p ON p.hash = c.%[3]s AND p.column_name = '%[6]s' ` +
+		`WHERE g.program = ? AND g.run_day = CAST(? AS DATE) AND g.run_id = ? AND g.eligible GROUP BY g.subject`
+)
 
 var (
 	ErrBadContacts  = errors.New("bad contact source")
@@ -25,9 +31,13 @@ type QueryRunner interface {
 	QueryRows(ctx context.Context, sql string, params []string) ([][]string, error)
 }
 
+// AthenaContacts reads one contact per subject. With Raw set, a hashed address column is read back as raw values
+// from the Personal catalog, which only the send role may read; without it, the hash itself is the contact key.
 type AthenaContacts struct {
-	Rows    QueryRunner
-	Catalog string
+	Rows     QueryRunner
+	Catalog  string
+	Personal string
+	Raw      bool
 }
 
 func (c *AthenaContacts) buildQuery(run store.Run, src store.Contacts) (sql string, params []string, err error) {
@@ -39,7 +49,15 @@ func (c *AthenaContacts) buildQuery(run store.Run, src store.Contacts) (sql stri
 	gaps := `"` + c.Catalog + `"."ceap"."gaps"`
 	table := `"` + c.Catalog + `"."ceap"."ds_` + src.Dataset + `"`
 	params = []string{"'" + run.ProgramID + "'", "'" + run.RunDay + "'", "'" + run.RunID + "'"}
-	return fmt.Sprintf(contactsSQL, gaps, table, src.Address, src.Key), params, nil
+	raw, hashed := strings.CutSuffix(src.Address, dataset.HashSuffix)
+	if !hashed || !c.Raw {
+		return fmt.Sprintf(contactsSQL, gaps, table, src.Address, src.Key), params, nil
+	}
+	if c.Personal == "" {
+		return "", nil, fmt.Errorf("contacts %+v for run %s: a hashed contact column needs the personal store: %w", src, run.RunID, ErrBadContacts)
+	}
+	personal := `"` + c.Personal + `"."ceap"."ds_` + src.Dataset + `"`
+	return fmt.Sprintf(personalSQL, gaps, table, src.Address, src.Key, personal, raw), params, nil
 }
 
 func (c *AthenaContacts) ReadAddresses(ctx context.Context, run store.Run, src store.Contacts) (map[string]string, error) {

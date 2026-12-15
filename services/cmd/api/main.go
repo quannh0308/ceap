@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/quannh0308/ceap/services/internal/candidate"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
@@ -166,7 +167,7 @@ func main() {
 		Programs: store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(),
 		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage), NewSigningKey: app.NewSigningKey, AppDeployer: buildAppDeployer(awsCfg), Installer: buildInstaller(awsCfg, cfg.InstallMachine),
 		AppEnables: store.NewEnables(db, cfg.TableName), Audit: store.NewAudit(db, cfg.TableName, cfg.Stage),
-		Drafter:         llm.NewBedrockDrafter(bedrockruntime.NewFromConfig(awsCfg), cfg.BedrockModelID),
+		Drafter:         llm.NewBedrockDrafter(guardBedrock(awsCfg, "drafter"), cfg.BedrockModelID),
 		DatasetVersions: datasets,
 		Runs:            store.NewRuns(db, cfg.TableName), Catalog: store.NewCatalog(db, cfg.TableName),
 		Tokens: &api.DynamoTokens{Client: db, Table: cfg.TableName}, Approvers: api.ExecutorApprovers{Configs: store.NewExecutors(db, cfg.TableName)},
@@ -179,8 +180,8 @@ func main() {
 		ActionDetails: actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
 		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine)},
 		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient), ReceiptFiles: result.S3Files{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
-		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg), Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Miner: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction}, Briefs: brief.Reader{Converse: bedrockruntime.NewFromConfig(awsCfg), Model: brief.Model}, BriefLater: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction},
-		Worder: buildWorder(awsCfg, cfg), Roles: buildRoleTagger(awsCfg, cfg, store.NewGroups(db, cfg.TableName)), Groups: store.NewGroups(db, cfg.TableName),
+		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg), Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Miner: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction}, Briefs: brief.Reader{Converse: guardBedrock(awsCfg, "brief"), Model: brief.Model}, BriefLater: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction},
+		Worder: buildWorder(awsCfg, cfg), Roles: buildRoleTagger(awsCfg, cfg, store.NewGroups(db, cfg.TableName)), Groups: store.NewGroups(db, cfg.TableName), PackChoices: store.NewPacks(db, cfg.TableName),
 		CheckStore: store.NewChecks(db, cfg.TableName), Needs: store.NewNeeds(db, cfg.TableName), Sender: buildNeedSender(awsCfg, cfg, db), Agent: store.NewAgentStore(db, cfg.TableName, cfg.Stage, store.DefaultAgentBudgetUSD),
 		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Schedules: buildProgramSchedules(awsCfg, cfg), Home: buildHomeDeps(awsCfg, cfg, store.NewBlobs(db, cfg.TableName)),
 	}
@@ -226,8 +227,12 @@ func buildRoleTagger(awsCfg aws.Config, cfg config.Config, cache business.Vector
 	return business.RoleTagger{Embed: w.Embed, Converse: w.Converse, Model: w.Model, Cache: cache}
 }
 
+func guardBedrock(awsCfg aws.Config, caller string) *llm.GuardedClient {
+	return llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), caller, slog.Default())
+}
+
 func buildWorder(awsCfg aws.Config, cfg config.Config) business.Worder {
-	client := bedrockruntime.NewFromConfig(awsCfg)
+	client := guardBedrock(awsCfg, "wording")
 	return business.Worder{
 		Embed:    titanEmbedder{ragenrich.BedrockEmbedder{Client: client, Model: business.EmbeddingModel}},
 		Converse: client, Model: cfg.BedrockModelID,

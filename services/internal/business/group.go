@@ -56,6 +56,7 @@ type Sources struct {
 	Models    Champions
 	Roles     RoleReader
 	Confirmed []string
+	Packs     []packs.Pack
 }
 
 type RoleReader interface {
@@ -116,7 +117,7 @@ func LoadGroup(ctx context.Context, s Sources, id string) (Group, error) {
 	if err != nil {
 		return Group{}, err
 	}
-	g := Group{Main: id, Tables: append([]Table{main}, joined...), Found: found}
+	g := Group{Main: id, Tables: append([]Table{main}, joined...), Found: found, Packs: s.Packs}
 	g.Links = FindLinks(g.Tables)
 	for i := range g.Found {
 		g.Found[i].Column = linkColumn(g, g.Found[i].Dataset)

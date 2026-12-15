@@ -330,6 +330,10 @@ def learn_one(
         return {"name": outcome["name"], "state": "no_labels", "examples": 0, "positives": 0} | {
             "reason": f"needs {outcome['missing']}"
         }
+    if outcome.get("via"):
+        return {"name": outcome["name"], "state": "no_labels", "examples": 0, "positives": 0} | {
+            "reason": outcome.get("reason") or f"learned through {outcome['via']}"
+        }
     labelled = None
     if is_goal(outcome["name"]):
         labelled = label_goal_examples(spark, catalog, ctx["base"], outcome)
