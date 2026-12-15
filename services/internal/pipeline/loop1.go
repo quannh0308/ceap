@@ -38,7 +38,11 @@ func (r *reader) ingest(s Step) Card {
 	var total int64
 	for _, m := range r.in.Facts.Family.Members {
 		read := []pin.Read{{Dataset: m.Dataset, Version: m.Version}}
-		rows = append(rows, r.job("rows of "+m.Dataset, "ingest", fmt.Sprintf("%s@%d", m.Dataset, m.Version), "rows", read, float64(m.Rows), "count"))
+		if id, ok := r.in.RowPins[m.Dataset]; ok {
+			rows = append(rows, Count{Label: "rows of " + m.Dataset, Value: float64(m.Rows), Unit: "count", Pin: id})
+		} else {
+			rows = append(rows, r.job("rows of "+m.Dataset, "ingest", fmt.Sprintf("%s@%d", m.Dataset, m.Version), "rows", read, float64(m.Rows), "count"))
+		}
 		total += m.Rows
 	}
 	n := len(rows)

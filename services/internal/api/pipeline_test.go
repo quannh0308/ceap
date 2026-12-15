@@ -32,10 +32,13 @@ func (m *memPins) GetPin(_ context.Context, id string) (body []byte, found bool,
 type pinQueries struct {
 	*homeQueries
 	rows [][]string
+	ran  *[]string
 }
 
 func (p pinQueries) RunQueryID(_ context.Context, sql string) (rows [][]string, queryID string, err error) {
-	p.sqls = append(p.sqls, sql)
+	if p.ran != nil {
+		*p.ran = append(*p.ran, sql)
+	}
 	return p.rows, "q-1", nil
 }
 
@@ -151,5 +154,28 @@ func TestDataHomeNumbersCarryPins(t *testing.T) {
 		if _, ok := pins.items[a.(map[string]any)["evidencePin"].(string)]; !ok {
 			t.Fatalf("action %v has no stored pin", a)
 		}
+	}
+}
+
+func TestTableRowsAreSQLPinsCountedOncePerVersion(t *testing.T) {
+	h, pins := newPipelineFixture(t)
+	var ran []string
+	h.deps.Readouts.Queries = pinQueries{homeQueries: h.queries, rows: [][]string{{"1000"}}, ran: &ran}
+	_, body := serve(t, h.deps, http.MethodGet, "/families/shop_orders/pipeline", "")
+	tables := body["coldStart"].([]any)[1].(map[string]any)["counts"].([]any)[0].(map[string]any)["pin"].(string)
+	var derived pin.Pin
+	if err := json.Unmarshal(pins.items[tables], &derived); err != nil || len(derived.Inputs) != 5 {
+		t.Fatalf("derived %+v %v", derived, err)
+	}
+	var rows pin.Pin
+	if err := json.Unmarshal(pins.items[derived.Inputs[0]], &rows); err != nil || rows.Kind != pin.KindSQL || !strings.Contains(rows.SQL, "WHERE _dataset_version = 1") {
+		t.Fatalf("rows pin %+v %v", rows, err)
+	}
+	if n := len(ran); n != 10 {
+		t.Fatalf("5 tables need a snapshot and a count each, ran %d", n)
+	}
+	serve(t, h.deps, http.MethodGet, "/families/shop_orders/pipeline", "")
+	if len(ran) != 10 {
+		t.Fatalf("a second read runs no query, ran %d", len(ran))
 	}
 }

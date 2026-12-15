@@ -50,7 +50,11 @@ func (s *Server) GetPipeline(ctx context.Context, req gen.GetPipelineRequestObje
 	if err != nil {
 		return nil, err
 	}
-	p, err := pipeline.Read(ctx, s.pinWriter(in.Facts.Family), &in)
+	w := s.pinWriter(in.Facts.Family)
+	if in.RowPins, err = s.pinRows(ctx, w, in.Facts.Family); err != nil {
+		return nil, err
+	}
+	p, err := pipeline.Read(ctx, w, &in)
 	if err != nil {
 		return nil, err
 	}

@@ -27,6 +27,7 @@ type Input struct {
 	Goals    int
 	Findings int
 	Now      time.Time
+	RowPins  map[string]string
 }
 
 // Count is one live number on a card, with the pin that says where it comes from.
