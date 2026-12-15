@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 test('open the Olist family, read the summary, filter products, start a campaign and see it running', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/data');
-  await page.getByRole('region', { name: 'Olist orders (1 table)' }).getByRole('link', { name: 'Olist orders' }).click();
+  await page.getByRole('region', { name: 'Olist store (1 table)' }).getByRole('link', { name: 'Olist orders' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Olist store' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Suggested actions' }).getByRole('button', { name: 'Start daily campaign' })).toBeVisible();
   const summary = await page.locator('.summary').boundingBox();
