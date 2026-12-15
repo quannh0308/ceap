@@ -6,6 +6,7 @@ import type { components } from '../api/schema';
 import { isApprover } from '../auth/jwt';
 import { useSession } from '../auth/session';
 import { count, percent } from '../lib/format';
+import { readableName } from '../lib/words';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { useSnackbar } from '../ui/Snackbar';
@@ -99,7 +100,7 @@ function CheckRow({ check, datasetId, canReview }: { check: DatasetCheck; datase
       <p className="health-sentence">{check.explain}</p>
       <div className="chip-row">
         <Chip>{KIND_NAMES[check.kind] ?? check.kind}</Chip>
-        {check.column && <Chip>Column: {check.column}</Chip>}
+        {check.column && <Chip title={check.column}>Column: {readableName(check.column)}</Chip>}
       </div>
       {check.source === 'proposed' && <p className="muted">{describeMatches(check)}</p>}
       {check.rule && <details className="check-rule"><summary>Show the rule</summary><code>{check.rule}</code></details>}
@@ -132,7 +133,7 @@ export function DatasetChecks({ id }: { id: string }) {
     <>
       <ProposedCard checks={proposed} datasetId={id} />
       <Card title="Accepted">
-        {accepted.length === 0 ? <p className="muted">No accepted checks yet. Accept a proposed check, or mark a finding as expected.</p> : <CheckList label="Accepted checks" checks={accepted} datasetId={id} />}
+        {accepted.length === 0 ? <p className="muted">No accepted checks yet. Accept a proposed check, or mark a finding as normal.</p> : <CheckList label="Accepted checks" checks={accepted} datasetId={id} />}
       </Card>
       <Card title="Built-in">
         <p className="muted">These run on every version and cannot be changed here.</p>

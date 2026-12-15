@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,7 +114,7 @@ func TestStatusColumnsShowWhenTheyWereLastWritten(t *testing.T) {
 	at := time.Date(2026, 12, 14, 23, 11, 4, 0, time.UTC)
 	x.StatusWritten = at
 	st, _ := FindAction(SuggestActions(x), ActionStatus)
-	if st.State != StateRunning || !st.Since.Equal(at) {
+	if st.State != StateRunning || !st.Since.Equal(at) || !strings.HasPrefix(st.Why, "CEAP writes quality flags") {
 		t.Fatalf("written status columns are on: %+v", st)
 	}
 	x.Since = map[string]time.Time{"campaign-photos-olist-orders-full": at}

@@ -16,7 +16,8 @@ interface ActionStartProps {
 
 export function StateChip({ action }: { action: SuggestedAction }) {
   const state = STATES[action.state] ?? STATES.suggested;
-  return <Chip tone={state.tone}>{state.label}</Chip>;
+  const on = action.kind === 'status_columns' && action.state === 'running';
+  return <Chip tone={state.tone}>{on ? 'On' : state.label}</Chip>;
 }
 
 export function describeSince(action: SuggestedAction): string | undefined {

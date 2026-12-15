@@ -94,7 +94,7 @@ function useMarkExpected(datasetId: string) {
   return useMutation({
     mutationFn: async (checkId: string) => readData(await api.POST('/datasets/{id}/findings/{checkId}/expected', { params: { path: { id: datasetId, checkId } } })),
     onSuccess: () => {
-      snack('Marked as expected. It shows as Expected from now on.');
+      snack('Marked as normal. It shows as normal from now on.');
       void queries.invalidateQueries({ queryKey: ['insights', datasetId] });
       void queries.invalidateQueries({ queryKey: ['checks', datasetId] });
     },

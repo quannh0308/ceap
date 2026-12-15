@@ -81,7 +81,7 @@ test('mark as expected on an explain-only finding shows a snackbar and turns it 
   const buttons = within(health).getAllByRole('button', { name: 'This is normal' });
   expect(buttons).toHaveLength(3);
   await userEvent.click(buttons[2]);
-  expect(await screen.findByText('Marked as expected. It shows as Expected from now on.')).toBeInTheDocument();
+  expect(await screen.findByText('Marked as normal. It shows as normal from now on.')).toBeInTheDocument();
   expect(await within(health).findAllByRole('button', { name: 'This is normal' })).toHaveLength(2);
 });
 

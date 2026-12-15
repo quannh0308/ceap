@@ -1891,6 +1891,12 @@ details > summary {
   color: var(--md-sys-color-on-primary-container);
 }
 
+.bulk-bar .btn:disabled,
+.bulk-bar .action-blocked {
+  color: var(--md-sys-color-inverse-on-surface);
+  border-color: var(--md-sys-color-inverse-on-surface);
+}
+
 .segment-bar {
   display: flex;
   height: 14px;

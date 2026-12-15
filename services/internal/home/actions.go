@@ -341,6 +341,7 @@ func resolveState(x Facts, a *Action) {
 		a.State = requestState(x.Needs, a)
 	case a.Kind == KindStatus && (x.StatusOn || !x.StatusWritten.IsZero()):
 		a.State, a.Since = StateRunning, x.StatusWritten
+		a.Why = strings.Replace(a.Why, "CEAP can write", "CEAP writes", 1)
 	}
 }
 
