@@ -13,29 +13,29 @@ table bucket that IAM lets only the ingest role read (ruling of
 
 - [x] 0. Column grant test on dev (0.5 day; starts now)
   - [x] 0.1 One S3 Tables table, one excluded column, one Athena query per role: the excluded column was readable by every role, so the Lake Formation path is dropped
-  - [ ] 0.2 IAM denial test: worker, agent and reader denied on the personal bucket, ingest allowed; record the result in `docs/15-company-data.md`
+  - [x] 0.2 IAM denial test: worker, agent and reader denied on the personal bucket, ingest allowed; record the result in `docs/15-company-data.md`
   - _Requirements: 6.3_
 
-- [ ] 1. Packs and kinds (1.5-2 days; starts now)
-  - [ ] 1.1 Pack format, `packs.Load`, `packs.Validate`, `go:embed`; general, shop and bank packs; released bytes test
-  - [ ] 1.2 `Pack`, `PackRole` and `Reason` on `RoleTag`; the `entity` kind; `personal` skipped as person and item key in `rfm.go` and `family.go`
-  - [ ] 1.3 Words and prompts from the active packs in `roles.go` and `wording.go`; value words
-  - [ ] 1.4 `PACKS#<family>`, `packs.Suggest` with the 0.15 margin; test on Olist, PaySim and Online Retail
-  - [ ] 1.5 Shop regression on Olist: tags, facts, actions and outcomes equal to a stored copy
-  - [ ] 1.6 Flag facts ranked above concentration facts in `PickQuestions`
+- [x] 1. Packs and kinds (1.5-2 days; starts now)
+  - [x] 1.1 Pack format, `packs.Load`, `packs.Validate`, `go:embed`; general, shop and bank packs; released bytes test
+  - [x] 1.2 `Pack`, `PackRole` and `Reason` on `RoleTag`; the `entity` kind; `personal` skipped as person and item key in `rfm.go` and `family.go`
+  - [x] 1.3 Words and prompts from the active packs in `roles.go` and `wording.go`; value words
+  - [x] 1.4 `PACKS#<family>`, `packs.Suggest` with the 0.15 margin; test on Olist, PaySim and Online Retail
+  - [x] 1.5 Shop regression on Olist: tags, family roles, actions and the home equal to a stored copy (facts and brain outcomes: rechecked live in 6.3)
+  - [x] 1.6 Flag facts ranked above concentration facts in `PickQuestions`
   - _Requirements: 1.1-1.7, 2.1-2.3, 2.6, 4.2_
 
-- [ ] 2. Personal data, detect (1 day; starts now)
-  - [ ] 2.1 Detectors and normalisers v1 in Go and Python, on one shared case file
-  - [ ] 2.2 Ingest job findings in `personal_columns`; proposals with kind, reason and normaliser in the schema confirm
-  - [ ] 2.3 Synthetic bank fixture `jobs/src/ceap_jobs/data/bank.py` and its test
+- [x] 2. Personal data, detect (1 day; starts now)
+  - [x] 2.1 Detectors and normalisers v1 in Go and Python, on one shared case file
+  - [x] 2.2 Ingest job findings in `personal_columns`; proposals with kind, reason and normaliser in the schema confirm
+  - [x] 2.3 Synthetic bank fixture `jobs/src/ceap_jobs/data/bank.py` and its test
   - _Requirements: 5.1-5.4_
 
-- [ ] 3. Personal data, enforce (1.5-2 days; starts now)
-  - [ ] 3.1 Stage key, ingest role only; raw values to the personal bucket, `__h` shadow columns after normalising
-  - [ ] 3.2 Personal table bucket and the ingest-only Glue role; `personal-grants.ts` and its test
-  - [ ] 3.3 `llm.NewGuardedClient`; wire it in the proposer, MCP agent, MCP drafter and `rag-enrich` mains
-  - [ ] 3.4 Guard test: seeded raw values, a recording fake client per caller, zero hits
+- [x] 3. Personal data, enforce (1.5-2 days; starts now)
+  - [x] 3.1 Stage key, ingest role only; raw values to the personal bucket, `__h` shadow columns after normalising
+  - [x] 3.2 Personal table bucket and the ingest-only Glue role; `personal-grants.ts` and its test
+  - [x] 3.3 `llm.NewGuardedClient`; wire it in the proposer, MCP agent, MCP drafter and `rag-enrich` mains
+  - [x] 3.4 Guard test: seeded raw values, a recording fake client per caller, zero hits
   - _Requirements: 6.1-6.6_
 
 - [ ] 4. Contract (0.5 day; after milestone 37)
