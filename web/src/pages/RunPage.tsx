@@ -8,7 +8,7 @@ import type { components } from '../api/schema';
 import { cents, count, money, percent } from '../lib/format';
 import { actedHeading, buildActedSegments, buildEligibleSegments, eligibleHeading, countNotEligible, goalTitle } from '../lib/sentences';
 import { label, readableName } from '../lib/words';
-import { Button } from '../ui/Button';
+import { Button, LinkButton } from '../ui/Button';
 import { Funnel } from '../ui/Charts';
 import { Chip, StatusChip } from '../ui/Chip';
 import { DataTable, type Column } from '../ui/DataTable';
@@ -45,16 +45,67 @@ function describeCost(modelUsd?: number): string {
   return `Estimated cloud cost of this run. Includes ${cents(modelUsd)} for the language models.`;
 }
 
-function ActionChip({ gap }: { gap: SampleGap }) {
+interface NoFitFix { text: string; button: string; to: (programId: string) => string }
+
+const SETUP = (programId: string) => `/programs/${programId}?tab=setup`;
+
+const NO_FIT_FIXES: Record<string, NoFitFix> = {
+  channel_not_connected: { text: 'CEAP has no channel to send through. Connect one, or add a contact column to the data.', button: 'Connect a channel', to: SETUP },
+  executor_missing: { text: 'The action has no app or connection to carry it out.', button: 'Connect the action', to: SETUP },
+  app_not_installed: { text: 'The app that does this action is not installed.', button: 'Open Apps', to: () => '/apps' },
+  app_failed: { text: 'The app did not answer. Try again, or check the app.', button: 'Open Apps', to: () => '/apps' },
+  not_worth_cost: { text: 'The action costs more than a fix is worth. Lower its cost or raise its value.', button: 'Open setup', to: SETUP },
+  over_budget: { text: 'Today\u2019s budget ran out. These wait for the next day, or raise the budget.', button: 'Change the budget', to: SETUP },
+  over_run_limit: { text: 'One run may make only so many calls. The rest wait for the next run.', button: 'Open setup', to: SETUP },
+  no_record: { text: 'No row to look the value up from. Add the table that holds it.', button: 'Open setup', to: SETUP },
+};
+
+export function listNoFitReasons(preview: Preview): { reason: string; count: number; fix?: NoFitFix }[] {
+  if ((preview.proposed.none ?? 0) === 0) return [];
+  return Object.entries(preview.notes)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([reason, n]) => ({ reason, count: n, fix: NO_FIT_FIXES[reason] }));
+}
+
+function NoFitCard({ run, preview }: { run: Run; preview: Preview }) {
+  const reasons = listNoFitReasons(preview);
+  const none = preview.proposed.none ?? 0;
+  if (none === 0) return null;
+  return (
+    <Card title="Why no action fits">
+      <p>{count(none)} records got no action.{reasons.length === 0 && ' CEAP recorded no reason for them.'}</p>
+      {reasons.length > 0 && (
+        <ul className="plain-list no-fit-list" aria-label="Reasons">
+          {reasons.map((r) => (
+            <li key={r.reason} className="no-fit">
+              <strong>{label(r.reason)}: {count(r.count)}</strong>
+              {r.fix && <span className="muted">{r.fix.text}</span>}
+              {r.fix && <LinkButton to={r.fix.to(run.programId)} variant="outlined">{r.fix.button}</LinkButton>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+export function describeNoFit(preview: Preview): string {
+  const reasons = Object.entries(preview.notes).filter(([, n]) => n > 0);
+  if (reasons.length !== 1 || reasons[0][1] < (preview.proposed.none ?? 0)) return label('none');
+  return `${label('none')}: ${label(reasons[0][0]).toLowerCase()}`;
+}
+
+function ActionChip({ gap, none }: { gap: SampleGap; none: string }) {
   if (!gap.eligible) return <Chip>Left out by a rule</Chip>;
-  if (!gap.proposed || gap.proposed === 'none') return <Chip tone="warning">{label('none')}</Chip>;
+  if (!gap.proposed || gap.proposed === 'none') return <Chip tone="warning">{none}</Chip>;
   return <Chip tone="primary">{label(gap.proposed)}</Chip>;
 }
 
-const SAMPLE_COLUMNS: Column<SampleGap>[] = [
+const sampleColumns = (none: string): Column<SampleGap>[] => [
   { key: 'record', header: 'Record', render: (g) => (g.subject.length > 12 ? <IdText id={g.subject} what="record key" /> : g.subject) },
   { key: 'missing', header: 'What was missing', render: (g) => g.field.replace(/_/g, ' ') },
-  { key: 'action', header: 'Action', render: (g) => <ActionChip gap={g} /> },
+  { key: 'action', header: 'Action', render: (g) => <ActionChip gap={g} none={none} /> },
   { key: 'change', header: 'What CEAP would do', render: (g) => <ChangeCell gap={g} /> },
 ];
 
@@ -121,13 +172,16 @@ function RunBody({ run, preview }: { run: Run; preview: Preview }) {
           <p>Over the rate limit: {count(run.counts?.overRateLimit ?? 0)} waited for their turn on the channel. None were dropped.</p>
         )}
       </Card>
-      <Card title="What it did">
-        <ul className="chip-row">{kinds.map(([k, v]) => <li key={k}><Chip tone="primary">{label(k)}: {count(v)}</Chip></li>)}</ul>
-      </Card>
+      <NoFitCard run={run} preview={preview} />
+      {kinds.length > 0 && (
+        <Card title="What it did">
+          <ul className="chip-row">{kinds.map(([k, v]) => <li key={k}><Chip tone="primary">{label(k)}: {count(v)}</Chip></li>)}</ul>
+        </Card>
+      )}
       <GroundedCard run={run} />
       <RunHandOffCard run={run} />
       <Card title="Example records">
-        <DataTable caption="Example records" columns={SAMPLE_COLUMNS} rows={preview.sample} rowKey={(g) => g.gapId} empty="This run has no example records." />
+        <DataTable caption="Example records" columns={sampleColumns(describeNoFit(preview))} rows={preview.sample} rowKey={(g) => g.gapId} empty="This run has no example records." />
       </Card>
     </>
   );

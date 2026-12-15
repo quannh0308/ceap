@@ -5,7 +5,7 @@ import { buildDemoHandlers, createDemoState, type DemoState } from '../demo/hand
 import { seedDemoRuns } from '../demo/runs';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
-import { buildOnlineStat, describeChange } from './RunPage';
+import { buildOnlineStat, describeChange, describeNoFit, listNoFitReasons } from './RunPage';
 
 useMockServer();
 
@@ -140,4 +140,20 @@ test('a program scored online shows the monthly cost of online scoring', () => {
   expect(stat.value).toBe('$1.08');
   expect(stat.caption).toMatch(/1,000,000 records a month/);
   expect(buildOnlineStat({ scoresPerMonth: 2000, usdPerMonth: 0 })[0].value).toBe('Under $0.01');
+});
+
+test('a run where no action fits names each reason and its fix', async () => {
+  renderApp('/runs/r-seed-2');
+  const card = (await screen.findByRole('heading', { name: 'Why no action fits' })).closest('section') as HTMLElement;
+  expect(within(card).getByText('28 records got no action.')).toBeInTheDocument();
+  const reasons = within(card).getByRole('list', { name: 'Reasons' });
+  expect(within(reasons).getAllByRole('listitem').map((li) => li.querySelector('strong')?.textContent)).toEqual(['Costs more than it is worth: 33', 'The channel is not connected: 12']);
+  expect(within(reasons).getByRole('link', { name: 'Connect a channel' })).toHaveAttribute('href', '/programs/catalog-fill?tab=setup');
+});
+
+test('the example rows name the reason when one reason covers every record with no action', () => {
+  const preview = { proposed: { none: 646, ask: 0 }, notes: { channel_not_connected: 646 } } as unknown as Parameters<typeof describeNoFit>[0];
+  expect(describeNoFit(preview)).toBe('No action fits: the channel is not connected');
+  expect(describeNoFit({ ...preview, notes: { channel_not_connected: 10, not_worth_cost: 5 } })).toBe('No action fits');
+  expect(listNoFitReasons({ ...preview, proposed: { ask: 3 } })).toEqual([]);
 });

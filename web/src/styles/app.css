@@ -2390,3 +2390,11 @@ details > summary {
   text-align: right;
   overflow-wrap: anywhere;
 }
+
+.no-fit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+}
