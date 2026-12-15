@@ -143,6 +143,9 @@ func (s *Server) RefreshHome(ctx context.Context, datasetID, programID string) e
 	if _, err := s.refreshRollup(ctx, f); err != nil {
 		return err
 	}
+	if err := s.refreshBrain(ctx, f); err != nil {
+		return err
+	}
 	if s.deps.Home.Blobs == nil {
 		return nil
 	}

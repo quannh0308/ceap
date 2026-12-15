@@ -10,7 +10,15 @@ import (
 	"github.com/quannh0308/ceap/services/internal/business"
 )
 
-type fakeScheduledRuns struct{ started, files, mined, refreshed []string }
+type fakeScheduledRuns struct {
+	started, files, mined, refreshed []string
+	learned                          int
+}
+
+func (f *fakeScheduledRuns) LearnBrains(context.Context) error {
+	f.learned++
+	return nil
+}
 
 func (f *fakeScheduledRuns) RefreshHome(_ context.Context, datasetID, programID string) error {
 	f.refreshed = append(f.refreshed, datasetID+"|"+programID)
@@ -66,5 +74,13 @@ func TestRouteEventsStartsAScheduledRunOrServesHTTP(t *testing.T) {
 	}
 	if _, err := route(context.Background(), json.RawMessage(`[1]`)); err == nil {
 		t.Fatal("want an error for an unknown event")
+	}
+}
+
+func TestRouteEventsStartsTheWeeklyLearn(t *testing.T) {
+	runs := &fakeScheduledRuns{}
+	route := RouteEvents(nil, runs)
+	if _, err := route(context.Background(), json.RawMessage(`{"learnBrains":"weekly"}`)); err != nil || runs.learned != 1 {
+		t.Fatalf("learn brains: %d %v", runs.learned, err)
 	}
 }

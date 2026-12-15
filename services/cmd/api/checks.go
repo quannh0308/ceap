@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 
 	"github.com/quannh0308/ceap/services/internal/api"
+	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/home"
@@ -50,10 +51,24 @@ func (g glueJobs) StartJob(ctx context.Context, job string, plan home.Plan) erro
 	return nil
 }
 
+func (g glueJobs) StartBrain(ctx context.Context, job string, plan brain.Plan) error {
+	body, err := json.Marshal(plan)
+	if err != nil {
+		return fmt.Errorf("encode the brain plan of %s: %w", plan.Dataset, err)
+	}
+	if _, err := g.client.StartJobRun(ctx, &glue.StartJobRunInput{JobName: aws.String(job), Arguments: map[string]string{"--plan": string(body)}}); err != nil {
+		return fmt.Errorf("start %s on %s: %w", job, plan.Dataset, err)
+	}
+	return nil
+}
+
 func buildHomeDeps(awsCfg aws.Config, cfg config.Config, blobs home.BlobStore) api.HomeDeps {
-	deps := api.HomeDeps{Blobs: blobs, RollupJob: cfg.RollupJob, StatusJob: cfg.StatusJob}
+	deps := api.HomeDeps{Blobs: blobs, RollupJob: cfg.RollupJob, StatusJob: cfg.StatusJob, BrainJob: cfg.BrainJob}
 	if cfg.RollupJob != "" || cfg.StatusJob != "" {
 		deps.Jobs = glueJobs{client: glue.NewFromConfig(awsCfg)}
+	}
+	if cfg.BrainJob != "" {
+		deps.Brain = glueJobs{client: glue.NewFromConfig(awsCfg)}
 	}
 	return deps
 }

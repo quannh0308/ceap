@@ -18,6 +18,12 @@ type ScheduledRunner interface {
 	CaptureReceiptsFile(ctx context.Context, key string) error
 	MineQuestions(ctx context.Context, datasetID string) (business.Stored, error)
 	RefreshHome(ctx context.Context, datasetID, programID string) error
+	LearnBrains(ctx context.Context) error
+}
+
+// LearnBrainsEvent is what the weekly schedule sends to relearn every family.
+type LearnBrainsEvent struct {
+	LearnBrains string `json:"learnBrains"`
 }
 
 // RefreshHomeEvent asks the API function to rebuild the data home tables after an ingest or a program run.
@@ -36,22 +42,8 @@ type receiptsFileEvent struct {
 
 func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context, raw json.RawMessage) (any, error) {
 	return func(ctx context.Context, raw json.RawMessage) (any, error) {
-		var scheduled gap.ScheduledRun
-		if json.Unmarshal(raw, &scheduled) == nil && scheduled.ScheduledRun != "" {
-			return nil, runs.StartScheduledRun(ctx, scheduled.ScheduledRun)
-		}
-		var file receiptsFileEvent
-		if json.Unmarshal(raw, &file) == nil && file.ReceiptsFile != "" {
-			return nil, runs.CaptureReceiptsFile(ctx, file.ReceiptsFile)
-		}
-		var mine mineQuestionsEvent
-		if json.Unmarshal(raw, &mine) == nil && mine.MineQuestions != "" {
-			_, err := runs.MineQuestions(ctx, mine.MineQuestions)
+		if handled, err := routeScheduled(ctx, raw, runs); handled {
 			return nil, err
-		}
-		var refresh RefreshHomeEvent
-		if json.Unmarshal(raw, &refresh) == nil && (refresh.RefreshHome != "" || refresh.RefreshProgram != "") {
-			return nil, runs.RefreshHome(ctx, refresh.RefreshHome, refresh.RefreshProgram)
 		}
 		var req events.APIGatewayV2HTTPRequest
 		if err := json.Unmarshal(raw, &req); err != nil {
@@ -59,4 +51,31 @@ func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context
 		}
 		return proxy(ctx, req)
 	}
+}
+
+func routeScheduled(ctx context.Context, raw json.RawMessage, runs ScheduledRunner) (bool, error) {
+	var e struct {
+		gap.ScheduledRun
+		receiptsFileEvent
+		mineQuestionsEvent
+		RefreshHomeEvent
+		LearnBrainsEvent
+	}
+	if json.Unmarshal(raw, &e) != nil {
+		return false, nil
+	}
+	switch {
+	case e.ScheduledRun.ScheduledRun != "":
+		return true, runs.StartScheduledRun(ctx, e.ScheduledRun.ScheduledRun)
+	case e.ReceiptsFile != "":
+		return true, runs.CaptureReceiptsFile(ctx, e.ReceiptsFile)
+	case e.MineQuestions != "":
+		_, err := runs.MineQuestions(ctx, e.MineQuestions)
+		return true, err
+	case e.RefreshHome != "" || e.RefreshProgram != "":
+		return true, runs.RefreshHome(ctx, e.RefreshHome, e.RefreshProgram)
+	case e.LearnBrains != "":
+		return true, runs.LearnBrains(ctx)
+	}
+	return false, nil
 }

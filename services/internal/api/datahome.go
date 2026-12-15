@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -25,6 +26,8 @@ type HomeDeps struct {
 	Jobs      home.JobStarter
 	RollupJob string
 	StatusJob string
+	Brain     brain.JobStarter
+	BrainJob  string
 }
 
 func customersKey(id string) string { return "CUSTOMERS#" + id }

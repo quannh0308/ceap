@@ -9,6 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 
+	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/home"
 )
@@ -80,6 +81,24 @@ func TestGlueJobsPassesThePlan(t *testing.T) {
 		t.Fatal("no job names, no runner")
 	}
 	if d := buildHomeDeps(aws.Config{}, config.Config{RollupJob: "r", StatusJob: "s"}, nil); d.Jobs == nil || d.RollupJob != "r" || d.StatusJob != "s" {
+		t.Fatalf("deps %+v", d)
+	}
+}
+
+func TestGlueJobsStartsTheBrain(t *testing.T) {
+	fake := &fakeGlueStarter{}
+	plan := brain.Plan{Dataset: "olist", Outcomes: []brain.Outcome{{Name: brain.LowScore}}}
+	if err := (glueJobs{client: fake}).StartBrain(context.Background(), "ceap-dev-brain", plan); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(fake.in.Arguments["--plan"], `"name":"low-score-risk"`) {
+		t.Fatalf("in %+v", fake.in)
+	}
+	fake.err = errors.New("boom")
+	if err := (glueJobs{client: fake}).StartBrain(context.Background(), "j", plan); err == nil {
+		t.Fatal("want error")
+	}
+	if d := buildHomeDeps(aws.Config{}, config.Config{BrainJob: "b"}, nil); d.Brain == nil || d.BrainJob != "b" {
 		t.Fatalf("deps %+v", d)
 	}
 }

@@ -33,7 +33,7 @@ func olistFamily() home.Family {
 			col("review_comment_message", "string"), col("review_creation_date", "timestamp")}},
 		{Dataset: "olist_customers", Version: 1, Columns: []dataset.ColumnProfile{col("customer_id", "string"), col("customer_unique_id", "string"), col("customer_state", "string")}},
 		{Dataset: "olist_order_items", Version: 1, Columns: []dataset.ColumnProfile{col("order_id", "string"), col("product_id", "string"), num("price"), num("freight_value")}},
-		{Dataset: "olist_products", Version: 1, Columns: []dataset.ColumnProfile{col("product_id", "string"), col("product_category_name", "string"), num("product_description_lenght")}},
+		{Dataset: "olist_products", Version: 1, Columns: []dataset.ColumnProfile{col("product_id", "string"), col("product_category_name", "string"), num("product_description_size")}},
 	}
 	f := home.Family{ID: "olist_orders_full", Shop: home.Shop{Orders: "olist_orders_full", Reviews: "olist_order_reviews", People: "olist_customers",
 		Lines: "olist_order_items", Products: "olist_products", OrderKey: "order_id", Buyer: "customer_id", OrderedAt: "order_purchase_timestamp",
@@ -53,7 +53,7 @@ func TestPlanOutcomesOnOlist(t *testing.T) {
 	if p.Orders.Estimated != "order_estimated_delivery_date" || p.Reviews.Text != "review_comment_message" || p.Reviews.Created != "review_creation_date" {
 		t.Fatalf("orders %+v reviews %+v", p.Orders, p.Reviews)
 	}
-	if p.Lines.Freight != "freight_value" || p.Products.Description != "product_description_lenght" || p.People.Person != "customer_unique_id" {
+	if p.Lines.Freight != "freight_value" || p.Products.Description != "product_description_size" || p.People.Person != "customer_unique_id" {
 		t.Fatalf("lines %+v products %+v people %+v", p.Lines, p.Products, p.People)
 	}
 	if v := p.Versions(); v["olist_order_reviews"] != 2 || len(v) != 5 {
@@ -103,9 +103,9 @@ func (f *fakeBlobs) PutBlob(_ context.Context, pk, sk string, body []byte, _ tim
 	return f.err
 }
 
-func (f *fakeBlobs) GetBlob(_ context.Context, pk, sk string) ([]byte, bool, error) {
-	b, ok := f.items[pk+"/"+sk]
-	return b, ok, nil
+func (f *fakeBlobs) GetBlob(_ context.Context, pk, sk string) (body []byte, found bool, err error) {
+	body, found = f.items[pk+"/"+sk]
+	return body, found, nil
 }
 
 type fakeJobs struct {

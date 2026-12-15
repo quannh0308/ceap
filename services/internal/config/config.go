@@ -57,6 +57,7 @@ type Config struct {
 	AnomalyJob      string
 	RollupJob       string
 	StatusJob       string
+	BrainJob        string
 
 	BatchSize    int
 	ChannelShare float64
@@ -104,27 +105,27 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		TableCatalog:  values["CEAP_TABLE_CATALOG"],
 		RunMachine:    values["CEAP_RUN_STATE_MACHINE"],
 
-		BedrockModelID:  values["CEAP_BEDROCK_MODEL_ID"],
-		UserPoolID:      values["CEAP_USER_POOL_ID"],
-		KeyID:           values["CEAP_KEY_ID"],
-		AnswerKeySecret: values["CEAP_ANSWER_KEY_SECRET"],
-		ResultsStream:   values["CEAP_RESULTS_STREAM"],
-		ArtifactsBucket: getenv("CEAP_ARTIFACTS_BUCKET"),
-		TrainMachine:    getenv("CEAP_TRAIN_STATE_MACHINE"),
-		Region:          getenv("AWS_REGION"),
-		AppDeployerRole: getenv("CEAP_APP_DEPLOYER_ROLE"),
-		AppCodePrefix:   getenv("CEAP_APP_CODE_PREFIX"),
-		InstallMachine:  getenv("CEAP_INSTALL_MACHINE"),
-		ConnectorTarget: getenv("CEAP_CONNECTOR_TARGET_ARN"),
-		ConnectorRole:   getenv("CEAP_CONNECTOR_ROLE_ARN"),
-		ProgramRole:     getenv("CEAP_PROGRAM_SCHEDULE_ROLE_ARN"),
-		APIFunction:     getenv("CEAP_API_FUNCTION_ARN"),
-		WorkQueueURL:    getenv("CEAP_WORK_QUEUE_URL"),
-		ChecksJob:       getenv("CEAP_CHECKS_JOB"),
-		AnomalyJob:      getenv("CEAP_ANOMALY_JOB"),
-		RollupJob:       getenv("CEAP_ROLLUP_JOB"),
-		StatusJob:       getenv("CEAP_STATUS_JOB"),
-
+		BedrockModelID:    values["CEAP_BEDROCK_MODEL_ID"],
+		UserPoolID:        values["CEAP_USER_POOL_ID"],
+		KeyID:             values["CEAP_KEY_ID"],
+		AnswerKeySecret:   values["CEAP_ANSWER_KEY_SECRET"],
+		ResultsStream:     values["CEAP_RESULTS_STREAM"],
+		ArtifactsBucket:   getenv("CEAP_ARTIFACTS_BUCKET"),
+		TrainMachine:      getenv("CEAP_TRAIN_STATE_MACHINE"),
+		Region:            getenv("AWS_REGION"),
+		AppDeployerRole:   getenv("CEAP_APP_DEPLOYER_ROLE"),
+		AppCodePrefix:     getenv("CEAP_APP_CODE_PREFIX"),
+		InstallMachine:    getenv("CEAP_INSTALL_MACHINE"),
+		ConnectorTarget:   getenv("CEAP_CONNECTOR_TARGET_ARN"),
+		ConnectorRole:     getenv("CEAP_CONNECTOR_ROLE_ARN"),
+		ProgramRole:       getenv("CEAP_PROGRAM_SCHEDULE_ROLE_ARN"),
+		APIFunction:       getenv("CEAP_API_FUNCTION_ARN"),
+		WorkQueueURL:      getenv("CEAP_WORK_QUEUE_URL"),
+		ChecksJob:         getenv("CEAP_CHECKS_JOB"),
+		AnomalyJob:        getenv("CEAP_ANOMALY_JOB"),
+		RollupJob:         getenv("CEAP_ROLLUP_JOB"),
+		StatusJob:         getenv("CEAP_STATUS_JOB"),
+		BrainJob:          getenv("CEAP_BRAIN_JOB"),
 		TestWebhookStatus: readPositiveInt(getenv("CEAP_TEST_WEBHOOK_STATUS"), 0),
 	}, nil
 }
