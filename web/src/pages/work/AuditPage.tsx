@@ -7,7 +7,7 @@ import { useAudit, type AuditEntry } from './docQueries';
 const ACTOR_WORDS: Record<string, string> = { ceap: 'CEAP', agent: 'Operations agent' };
 
 function What({ e }: { e: AuditEntry }) {
-  const text = e.text ?? e.verb;
+  const text = (e.text ?? e.verb).replace(' (from before the audit trail)', '');
   return (
     <>
       {e.object.to ? <Link to={e.object.to}>{text}</Link> : text}
