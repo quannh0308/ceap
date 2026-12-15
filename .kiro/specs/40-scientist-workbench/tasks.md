@@ -1,9 +1,12 @@
 # Implementation Plan: Scientist workbench
 
-Effort is in focused days, as in `docs/04-implementation-plan.md`.
-Total: 19-23 days in four parts. Each part ships alone and has its own
-row in the plan. Every task writes its tests first: the test is in the
-same commit, and it failed before the code was written.
+Effort is in focused days, as in `docs/04-implementation-plan.md`. All
+sizes are estimates. Total: 25-29 days in four parts. Each part ships
+alone and has its own row in the plan. Every task writes its tests
+first: the test is in the same commit, and it failed before the code
+was written.
+
+Build order: 40a, then 40d, then 40b, then 40c.
 
 Start rules:
 
@@ -11,143 +14,168 @@ Start rules:
   `develop`, because it edits the shared files in the overlap table
   (design, Files and overlap). Tasks 40a.1 to 40a.3 touch no shared file
   and can start now.
-- 40b starts after 40a. 40c starts after 40b. 40d starts after 40a; its
-  model health parts wait for 40b.
+- 40d starts after 40a. Its portfolio ships without health columns.
+- 40b starts after 40a (it needs pins). It adds the portfolio health
+  columns.
+- 40c starts after 40b. It ships slice error analysis (40c.1) first,
+  then the ladder.
 
-One risk could double 40b: the monitor may not fit one Glue run per
-family when a family has several large tables. Task 40b.2 measures the
-run time on Olist first.
+Risks that could double a part:
 
-## Part 40a: Pipeline view, lineage and the new menu (4-5 days)
+- 40b: the monitor may not fit one Glue run per family when a family
+  has several large tables, and 500 permutation draws per feature may be
+  slow. Task 40b.2.5 measures both on Olist before the job is wired.
+- 40a.4: some numbers may have no clear source job. Each one found is
+  listed and gets a `derived` pin or is removed from the page.
+
+## Part 40a: Pipeline view, lineage and the new menu (6-7 days)
 
 - [ ] 40a.0 Contract (0.5 day; after 39a group 4)
-  - [ ] 0.1 `{value, pin}` value shape; `Pipeline`, `Step`, `Pin`, `Lineage`, `SearchHit`; routes; MCP `get_pipeline`; `make generate`
-  - _Requirements: 1.5, 2.1_
+  - [ ] 0.1 `{value, pin}` value shape; `Pipeline`, `Step`, `Capability`, `Pin` with kinds `sql`, `job`, `derived`, `Lineage`, `SearchHit`; routes; MCP `get_pipeline`; `make generate`
+  - _Requirements: 1.6, 2.1_
 
-- [ ] 40a.1 Pins (1 day; starts now)
-  - [ ] 1.1 Test first: the hash covers SQL, versions and snapshots; a second write of one pin fails; the result keeps 100 rows and the row count
-  - [ ] 1.2 `pin.Run` and `pin.Read`; the `job` pin kind with run id and recipe id
-  - [ ] 1.3 Test first: rerun refuses a write statement and reads `FOR VERSION AS OF` each snapshot; `same` when the result matches
-  - _Requirements: 2.1-2.3_
+- [ ] 40a.1 Pins (1.5 days; starts now)
+  - [ ] 1.1 Test first: the hash of each kind; a second write of one pin fails; a result over 32 KB goes to S3 with its key, size and row count
+  - [ ] 1.2 Test first: SQL that selects a 39a personal column outside an aggregate is refused; SQL with `now()`, `current_date`, `current_timestamp`, `rand()` or `random()` is refused
+  - [ ] 1.3 `pin.Run`, `pin.Job`, `pin.Derived`, `pin.Read`; `pin.Run` sets the existing `Evidence` and `SQL` fields of home to the pin id
+  - [ ] 1.4 Test first: rerun refuses a write statement and reads `FOR VERSION AS OF` each snapshot; `same` when the result matches; no job or table property expires snapshots
+  - _Requirements: 2.1-2.6_
 
 - [ ] 40a.2 Step table and run states (1 day; starts now)
-  - [ ] 2.1 Test first: one case per step and per run state on the Olist and PaySim fixtures; a `missing` row that names a built milestone fails
-  - [ ] 2.2 `pipeline/steps.go` with the 13 rows of the design; `pipeline.Read(family)` with counts as pins
-  - _Requirements: 1.2-1.5_
+  - [ ] 2.1 Test first: one case per step and per run state on the Olist and PaySim fixtures; PaySim shows `via` and refused outcomes as their own count; a `missing` or `partial` row that names a built milestone fails
+  - [ ] 2.2 `pipeline/steps.go` with the 13 rows of the design; `pipeline.Read(family)` with counts as pins; `GET /about/capabilities`
+  - _Requirements: 1.2-1.7_
 
 - [ ] 40a.3 Lineage (0.5 day; starts now)
   - [ ] 3.1 Test first: lineage from a stored recipe and the "Used by" actions; a version with no recipe gives a source node "not recorded"
-  - _Requirements: 2.4_
+  - _Requirements: 2.7_
 
-- [ ] 40a.4 API and pins in the feed (0.5-1 day; after 40a.0)
-  - [ ] 4.1 Handlers, routes, IAM; home, products, customers, facts and readouts write pins
-  - _Requirements: 1.5, 2.1_
+- [ ] 40a.4 API and pins in the feed (2 days; after 40a.0)
+  - [ ] 4.1 Handlers, routes, IAM
+  - [ ] 4.2 Test first: every number on home, products, customers, facts and readouts carries a pin; `job` pins for profile, checks, rollup, brain and train outputs; `derived` pins for Go arithmetic
+  - [ ] 4.3 Writers in those places; a list of numbers with no source, each given a `derived` pin or removed
+  - _Requirements: 1.6, 2.1_
 
 - [ ] 40a.5 Web (1-1.5 days; after 40a.4)
-  - [ ] 5.1 Test first: six rail places with badges, bottom bar with More at 390 px, `/settings/models` redirect, Go to search with `/` and Ctrl+K
-  - [ ] 5.2 Test first: Pipeline cards with edge colour and its text label, counts, links, the missing milestone line; one column at 390 px
-  - [ ] 5.3 Source panel, Lineage strip, View as switch on Home
-  - _Requirements: 1.1-1.6, 2.3-2.5, 3.1-3.6_
+  - [ ] 5.1 Test first: six rail places with badges, bottom bar with More at 390 px, `/models` opens the portfolio and `/settings/models` redirects to it, Go to search with `/` and Ctrl+K
+  - [ ] 5.2 Test first: Pipeline cards with the run state edge and its text label, counts, links; no capability chip or milestone on a card; the What CEAP can do fold and Settings > About; one column at 390 px
+  - [ ] 5.3 Test first: Leader Home leads with the meaning line and 4 pinned headline numbers; Scientist Home shows run states only
+  - [ ] 5.4 Source panel per pin kind, Lineage strip, View as switch
+  - _Requirements: 1.1-1.8, 2.5, 2.7, 2.8, 3.1-3.6_
 
 - [ ] 40a.6 Proof and docs (0.5 day)
   - [ ] 6.1 Olist and PaySim pipelines on dev; numbers in `docs/12-real-data.md`; no-context review
-  - [ ] 6.2 Doc 13: loop 1, loop 2, EDA, capability state, run state, pin, lineage; docs 02, 04, 06, README; `make check` green
-  - _Requirements: 13.1-13.3_
+  - [ ] 6.2 Doc 13 (after the milestone 37 lines): loop 1, loop 2, EDA, run state, capability state, pin, pin placeholder, lineage; docs 02, 04, 06, README; `make check` green
+  - _Requirements: 13.1, 13.3, 13.4_
 
-## Part 40b: Model health and shadow inference (5-6 days)
-
-- [ ] 40b.0 Contract (0.5 day)
-  - [ ] 0.1 `ModelRef`, `Health`, `FeatureDrift` with KS and missing share, `ShadowPoint`, `LabelDelay`; routes; MCP `get_model_health`, `list_models`; `make generate`
-  - _Requirements: 4.2, 6.2_
-
-- [ ] 40b.1 Reference distributions (1 day)
-  - [ ] 1.1 Test first: bins of a known sample; top 20 plus other; a saved train sample of at most 20,000 rows
-  - [ ] 1.2 `monitor.build_reference` called from `brain/job.py` and `train/job.py`; `REF#` record
-  - _Requirements: 4.1_
-
-- [ ] 40b.2 Monitor job (1.5-2 days)
-  - [ ] 2.1 Test first: PSI of equal samples is 0; PSI of a known shift; empty bin floor; KS of a known shift; missing share move flags `drifted`
-  - [ ] 2.2 Test first: new labels after the test set end; concept drift when the AUC interval is below the test-set interval; label delay counts
-  - [ ] 2.3 `jobs/glue/monitor.py`, `HEALTH#` record, `ModelDrifted` on the bus; the response model path writes the same record
-  - [ ] 2.4 Measure the run time and cost on Olist before 2.5
-  - _Requirements: 4.2-4.7_
-
-- [ ] 40b.3 Shadow inference (1 day)
-  - [ ] 3.1 Test first: challenger choice (newest passed, not champion); band rate in the champion column when the rule decides; the cap skips shadow scoring
-  - [ ] 3.2 Shadow table per family and outcome; champion vs challenger points on new labels
-  - [ ] 3.3 Infra test first: no action role and no program SQL reads `shadow_*`; `monitor-job.ts` with the `DatasetReady` rule and the 15-minute quiet time
-  - _Requirements: 5.1-5.5_
-
-- [ ] 40b.4 API and web (1 day)
-  - [ ] 4.1 `GET /models`, `/models/{ref}/health`, `/models/{ref}/drift`
-  - [ ] 4.2 Test first: five loop 2 cards; drift bars sorted with the 0.1 and 0.2 lines; prediction drift bins; labels panel; champion vs challenger chart; "Not monitored yet" state; links to and from What CEAP learned
-  - _Requirements: 6.1-6.5_
-
-- [ ] 40b.5 Proof and docs (0.5-1 day)
-  - [ ] 5.1 Olist with 6 replayed monthly versions on dev: drift per version, shadow points, label delay for repurchase; measured cost per run
-  - [ ] 5.2 Doc 13: covariate shift, KS, prediction drift, concept drift, label delay, reference distribution, shadow inference; remove "No drift check on the brain path" from Known limits; docs 02, 04, 06, 12; `make check` green
-  - _Requirements: 13.1-13.3_
-
-## Part 40c: Slice error analysis and the remedy ladder (5-6 days)
-
-- [ ] 40c.0 Contract (0.5 day)
-  - [ ] 0.1 `Slice`, `Gaps`, `Remedy` (rung, reason, gate, cost, mode), roll back; routes; `make generate`
-  - _Requirements: 7.6, 8.1_
-
-- [ ] 40c.1 Slice error analysis (1.5 days)
-  - [ ] 1.1 Test first: error shares sum to 1; a planted bad slice ranks first; slices under 200 examples or 20 positives are counted as too small; test set used and named when no new labels exist
-  - [ ] 1.2 Drift impact per feature; `GAPS#` record; run from the monitor on drift
-  - _Requirements: 7.1-7.5_
-
-- [ ] 40c.2 Ladder decision and gates (1.5 days)
-  - [ ] 2.1 Test first: a decision table with one case per trigger, the lowest rung wins, mode `off` and `propose` never run, caps and one retrain a week turn a run into a proposal
-  - [ ] 2.2 Test first: each rung gate on fixtures; recalibrate fits on the oldest 70% and judges on the newest 30%
-  - [ ] 2.3 `remedy.Decide`; rungs 1 and 2 in the brain job; rung 3 as a train with `window` and `replayShare` in the recipe
-  - _Requirements: 8.1-8.4_
-
-- [ ] 40c.3 Roll back and proposals (0.5-1 day)
-  - [ ] 3.1 Test first: roll back moves the pointer and writes an audit entry; the 14-day automatic roll back on the shadow comparison
-  - [ ] 3.2 Rungs 4 and 5 make a proposal with the slice evidence
-  - _Requirements: 8.5-8.7_
-
-- [ ] 40c.4 Web (1 day)
-  - [ ] 4.1 Where the error comes from: top 5 slices and features with intervals and pins
-  - [ ] 4.2 Remedies: the ladder with the current rung, each gate result, costs against caps, mode switch, Roll back
-  - _Requirements: 7.6, 8.3, 8.5_
-
-- [ ] 40c.5 Proof and docs (0.5 day)
-  - [ ] 5.1 Olist replayed versions on dev: one recalibrate and one retrain proposal with gate results; one automatic rung in `auto` within its cap
-  - [ ] 5.2 Doc 13: slice, slice error analysis, remedy ladder, rung gate, replay (training); docs 02, 04, 06, 12; `make check` green
-  - _Requirements: 13.1-13.3_
-
-## Part 40d: Memos, reports, portfolio and audit trail (5-6 days)
+## Part 40d: Memos, reports, portfolio and audit trail (6-7 days)
 
 - [ ] 40d.0 Contract (0.5 day)
-  - [ ] 0.1 `Memo`, `Report`, `Block`, `PortfolioRow`, `AuditEntry`; routes; MCP `get_memo`, `list_audit`; `make generate`
+  - [ ] 0.1 `Memo`, `Report`, `Block`, `PortfolioRow` (no health yet), `AuditEntry`; routes; MCP `get_memo`, `list_audit`, `list_models`; `make generate`
   - _Requirements: 9.1, 10.2, 11.1, 12.2_
 
-- [ ] 40d.1 Audit trail (1 day; first, so later tasks write to it)
-  - [ ] 1.1 Test first: write-once key, no update or delete route, infra test that the API role cannot delete `AUDIT#` items
-  - [ ] 1.2 Writers in proposal decisions, action start and stop, run approval, registry changes, remedy rungs, memo share and export
-  - [ ] 1.3 `auditcopy` one-time copy, marked "from before the audit trail"; What happened after at read time
+- [ ] 40d.1 Audit trail (1.5 days; first, so later tasks write to it)
+  - [ ] 1.1 Test first: write-once key; no update or delete route; infra test that the API role has no `UpdateItem` or `DeleteItem` on `AUDIT#`
+  - [ ] 1.2 Test first: `audit-archive.ts` stream to an S3 bucket with Object Lock (governance, 400 days); an entry lands in S3
+  - [ ] 1.3 Writers in proposal decisions, action start and stop, run approval, champion changes, memo share and export
+  - [ ] 1.4 `auditcopy` one-time copy, marked "from before the audit trail"; What happened after at read time, worded "before and after, not a test", outcomes only for an action with no holdout
   - _Requirements: 12.1-12.5_
 
-- [ ] 40d.2 Memo (1.5 days)
-  - [ ] 2.1 Test first: six parts in order from a fixture proposal; text with a number not in the pins falls back to CEAP's text; the Wilson range from the reliability bins; the readout replaces the range when one exists
-  - [ ] 2.2 Frozen pins, Refresh with the changed numbers; print CSS fits one page
-  - _Requirements: 9.1-9.6_
+- [ ] 40d.2 Memo (2 days)
+  - [ ] 2.1 Test first: six parts in order from a fixture proposal; the readout replaces the range when one exists
+  - [ ] 2.2 Test first: model text with `{pin:<id>}` is filled; text with any digit falls back; an unknown pin id falls back; swapped AUC digits fall back; the call goes through the guarded client
+  - [ ] 2.3 Test first: the predictive interval for 52 records at 5,570 of 9,315 gives about 24 to 38 (seed 7); "likely too high" with the reason when the band is in Known limits
+  - [ ] 2.4 Frozen pins, Refresh with the changed numbers; print CSS fits one page
+  - _Requirements: 9.1-9.7_
 
 - [ ] 40d.3 Reports (1 day)
-  - [ ] 3.1 Test first: block order, edit and remove; typed numbers marked; the number guard on worded text; layout hints kept
+  - [ ] 3.1 Test first: block order, edit and remove; typed numbers marked; worded text follows the memo placeholder rule; layout hints kept
   - [ ] 3.2 Pin to report on charts and number chips; Export PDF with the pin footer
   - _Requirements: 10.1-10.5_
 
-- [ ] 40d.4 Portfolio (1 day; health columns after 40b)
-  - [ ] 4.1 Test first: one row per model of both paths; health rules; trust flags for failed checks and simulated labels; at stake from expected outcomes per week
+- [ ] 40d.4 Portfolio without health (1 day)
+  - [ ] 4.1 Test first: one row per model of both paths; the verdict sentence per case; trust flags for failed checks and simulated labels; at stake as expected outcomes per week (a `derived` pin), 0 with the reason for a blocked action, "None: no action uses it"
   - [ ] 4.2 Models page; Settings > Models moves here
   - _Requirements: 11.1-11.4_
 
-- [ ] 40d.5 Proof and docs (0.5-1 day)
-  - [ ] 5.1 On dev: a memo for the Olist bad-review goal, a report with 4 pinned blocks exported to PDF, the portfolio with all Olist models and `response-propensity`, the audit trail after one accept
-  - [ ] 5.2 Doc 13: decision memo, report, model portfolio, at stake, audit trail; docs 02, 04, 06, README; a short note on how slide export would read the report format; `make check` green
-  - _Requirements: 13.1-13.3_
+- [ ] 40d.5 Proof and docs (0.5 day)
+  - [ ] 5.1 On dev: a memo for the Olist bad-review goal with its predictive interval, a report with 4 pinned blocks exported to PDF, the portfolio with all Olist models and `response-propensity`, the audit trail after one accept and its S3 copy
+  - [ ] 5.2 Doc 13: decision memo, predictive interval, report, model portfolio, at stake, audit trail; docs 02, 04, 06, README; a short note on how slide export would read the report format; `make check` green
+  - _Requirements: 13.1, 13.3, 13.4_
+
+## Part 40b: Model health and shadow inference (7-8 days)
+
+- [ ] 40b.0 Contract and event (1 day)
+  - [ ] 0.1 `ModelRef`, `Health`, `FeatureDrift` with KS, null quantiles and missing share, `Skew`, `ShadowPoint`, `LabelDelay`; health fields on `PortfolioRow`; routes; MCP `get_model_health`; `make generate`
+  - [ ] 0.2 Infra test first: the ingest workflow sends `DatasetReady` after `MarkReady`, with its IAM
+  - _Requirements: 4.4, 6.2_
+
+- [ ] 40b.1 Reference, skew and `PREV#` (1.5 days)
+  - [ ] 1.1 Test first: the feature kinds table; bins of a known sample with duplicate edges removed; count bins 0 to 5 and "6 or more"; top 20 raw values plus other
+  - [ ] 1.2 Test first: the reference is built from `build_scoring` on the training version, not from the train split; skew is stored once; the KS sample goes to S3
+  - [ ] 1.3 Test first: `settle_champion` writes `PREV#` on each pointer move
+  - [ ] 1.4 `monitor.build_reference` called from `brain/job.py` and `train/job.py`; `REF#` record
+  - _Requirements: 4.1-4.3, 5.1_
+
+- [ ] 40b.2 Monitor job (2-2.5 days)
+  - [ ] 2.1 Test first: PSI of equal samples is 0; PSI of a known shift; empty bin floor; KS of a known shift; KS skipped on count and categorical features; a new category does not move other values
+  - [ ] 2.2 Test first: n = 52 with no shift gives "too few records"; n = 5,000 with no shift flags nothing; a point-mass count feature is not flagged; a missing share move of 11 points flags `drifted`
+  - [ ] 2.3 Test first: concept drift by the bootstrapped difference; "not measured yet" after a relearn; 2 versions in a row before `attention`; one `ModelDrifted` per state change
+  - [ ] 2.4 `jobs/glue/monitor.py`, `HEALTH#` and `HEALTHSTATE#` records; the response model path writes the same record from `score/online.py`
+  - [ ] 2.5 Measure the run time and cost on Olist, with the 500 permutation draws, before wiring the gate
+  - _Requirements: 4.4-4.11_
+
+- [ ] 40b.3 Gate and shadow inference (1 day)
+  - [ ] 3.1 Infra test first: `monitor-job.ts` with the `DatasetReady` rule, the gate Lambda, the 15-minute quiet time and the caps (2 runs a day, $5.00 a month); a capped run starts no Glue job; no action role and no program SQL reads `shadow_*`
+  - [ ] 3.2 Test first: challenger choice (`PREV#`, else newest passed non-champion, else none); band rate in the champion column when the rule decides
+  - [ ] 3.3 Shadow table per family and outcome; champion vs challenger points on new labels, compared only with each other
+  - _Requirements: 5.2-5.6_
+
+- [ ] 40b.4 API and web (1-1.5 days)
+  - [ ] 4.1 `GET /models` health fields, `/models/{ref}/health`, `/models/{ref}/drift`
+  - [ ] 4.2 Test first: verdict first; five loop 2 cards; drift bars sorted with the 0.1 and 0.2 lines and the null quantile tick; prediction drift bins; skew panel; labels panel; champion vs challenger chart; "Too few records" and "Not monitored yet" states; links to and from What CEAP learned
+  - [ ] 4.3 Portfolio health column
+  - _Requirements: 6.1-6.6, 11.3_
+
+- [ ] 40b.5 Proof and docs (0.5-1 day)
+  - [ ] 5.1 Olist March to August 2018 as 6 versions plus one planted-shift version on dev: drift per version (no feature flagged on the real months is the expected result), the planted feature flagged, shadow points, label delay for repurchase; measured cost per run
+  - [ ] 5.2 Doc 13: covariate shift (PSI and KS show only the change of the features), KS, null quantile, reference distribution, training-serving skew as measured, prediction drift, concept drift, label delay, shadow inference, challenger; move the PSI pointer to `score/online.py`; remove "No drift check on the brain path" from Known limits; docs 02, 04, 06, 12; `make check` green
+  - _Requirements: 13.1-13.4_
+
+## Part 40c: Slice error analysis, then the remedy ladder (6-7 days)
+
+- [ ] 40c.0 Contract (0.5 day)
+  - [ ] 0.1 `Slice`, `Gaps`, `Remedy` (rung, path, reason, gate, cost, mode), roll back; routes; `make generate`
+  - _Requirements: 7.7, 8.2_
+
+- [ ] 40c.1 Slice error analysis (1.5 days; ships first)
+  - [ ] 1.1 Test first: excess log loss against the slice constant; a slice at base rate 0.5 with a perfect model is not ranked high; error shares sum to 1 within a feature with "other"
+  - [ ] 1.2 Test first: rank on half A, confirm the top 10 on half B at 99.5% with 2,000 draws; a planted bad slice is confirmed; 100 null slices confirm none; slices under 200 examples or 20 positives are counted as too small; test set used and named when no new labels exist
+  - [ ] 1.3 Drift impact per feature above the null quantile; `GAPS#` record; run from the monitor on drift; the Where the error comes from page
+  - _Requirements: 7.1-7.7_
+
+- [ ] 40c.2 Ladder decision (1 day)
+  - [ ] 2.1 Test first: a decision table with one case per trigger and per path; the lowest rung wins; rung 1 never on the response model path or when the rule decides; rung 0 runs in `propose`; `off` runs nothing; caps and one retrain a week turn a run into a proposal
+  - [ ] 2.2 `remedy.Decide` in `services/internal/remedy/ladder.go`
+  - _Requirements: 8.2, 8.3, 8.5, 8.6_
+
+- [ ] 40c.3 Gates and the weekly relearn as rung 3 (1.5-2 days)
+  - [ ] 3.1 Test first: rung 1 fits on the oldest 70% and must beat the current map on the newest 30%; rung 2 picks on the oldest 70% and judges on the newest 30% with lower bound at least 0
+  - [ ] 3.2 Test first: the retrain test split shares no example with the train window or the replay sample; the replay sample comes only from before the window
+  - [ ] 3.3 Test first: the weekly job asks `Decide` for outcomes with a champion; `propose` makes a proposal and keeps the champion; `auto` moves the pointer and writes `PREV#`; an outcome with no champion promotes by the bar as today
+  - [ ] 3.4 Rungs 0, 1 and 2 in the brain job; rung 3 as a train with `window` and `replayShare` in the recipe on both paths
+  - _Requirements: 8.1, 8.4, 8.7_
+
+- [ ] 40c.4 Roll back and proposals (0.5-1 day)
+  - [ ] 4.1 Test first: roll back moves the pointer, writes `PREV#` and an audit entry; the automatic roll back by the rung's own metric after 500 labelled shadow records within 3 versions; "Not judged yet" below that; no automatic roll back for repurchase
+  - [ ] 4.2 Rungs 4 and 5 make a proposal with the slice evidence
+  - _Requirements: 8.8-8.10_
+
+- [ ] 40c.5 Web (0.5-1 day)
+  - [ ] 5.1 Remedies: the ladder with the rungs that apply on this path, the current rung, each gate result, costs against caps, mode switch, Roll back
+  - _Requirements: 8.5, 8.7_
+
+- [ ] 40c.6 Proof and docs (0.5 day)
+  - [ ] 6.1 Olist replayed versions on dev: slice error analysis on the planted version names the planted state; one rung 3 proposal from the weekly relearn with its gate result; one automatic rung in `auto` within its cap
+  - [ ] 6.2 Doc 13: slice, excess log loss, slice error analysis, remedy ladder, rung gate, replay (training); docs 02, 04, 06, 12; `make check` green
+  - _Requirements: 13.1-13.4_

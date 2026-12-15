@@ -118,9 +118,10 @@
     border-radius: var(--md-sys-shape-corner-medium); background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); padding: 12px 12px 10px; min-width: 0; }
   .step { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
   .step:hover, .step:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 1px; }
-  .step.built { --edge: var(--md-sys-color-success); }
-  .step.partial { --edge: var(--md-sys-color-warning); }
-  .step.missing { --edge: var(--md-sys-color-error); }
+  .step.ok { --edge: var(--md-sys-color-success); }
+  .step.warn { --edge: var(--md-sys-color-warning); }
+  .step.bad { --edge: var(--md-sys-color-error); }
+  .step.info { --edge: var(--md-sys-color-outline); }
   .step .num { display: inline-flex; width: 24px; height: 24px; border-radius: 12px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;
     background: var(--md-sys-color-surface-container-high); margin-right: 6px; }
   .step .name { font-weight: 600; }
@@ -176,6 +177,10 @@
   .sheet h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--md-sys-color-primary); margin: 18px 0 6px; }
   .sheet p { margin: 0 0 6px; }
   .bigline { font-size: 20px; font-weight: 500; }
+  .kpi { font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+  details.can { margin: 0 0 var(--space-4); } details.can summary { cursor: pointer; font-weight: 600; }
+  .verdict { font-weight: 600; }
 
   .seg { display: inline-flex; border: 1px solid var(--md-sys-color-outline); border-radius: 999px; overflow: hidden; }
   .seg button { border: 0; background: transparent; color: var(--md-sys-color-on-surface); padding: 6px 14px; cursor: pointer; }
@@ -245,16 +250,23 @@
   <p class="lead">View as changes only this page. The browser keeps the choice.</p>
   <div class="view on" id="v-sci">
     <div class="grid">
-      <a class="card" href="#pipeline" style="text-decoration:none;color:inherit"><h3>Olist: loop 1</h3><p class="muted">4 of 8 steps fully built. Next missing half: uplift (planned).</p><span class="chip ok">6 steps done</span></a>
+      <a class="card" href="#pipeline" style="text-decoration:none;color:inherit"><h3>Olist: how CEAP read your data</h3><p class="muted">6 of 8 steps done. Clean and resolve needs you: 2,980 orders to fix.</p><span class="chip warn">1 needs attention</span></a>
       <a class="card" href="#portfolio" style="text-decoration:none;color:inherit"><h3>Models that need you</h3><p class="muted">response-propensity: version 4 failed the label checks (6 negatives in the train split, need 10).</p><span class="chip bad">1 attention</span></a>
-      <a class="card" href="#health" style="text-decoration:none;color:inherit"><h3>Loop 2: not monitored yet</h3><p class="muted">The 3 Olist brain models have no drift check before 40b. Open the preview.</p><span class="chip warn">40b</span></a>
+      <a class="card" href="#health" style="text-decoration:none;color:inherit"><h3>Model health</h3><p class="muted">review-writer: days_to_delivery moved on the planted test version. Retrain proposed.</p><span class="chip warn">1 proposal</span></a>
     </div>
   </div>
   <div class="view" id="v-lead">
-    <div class="grid">
-      <a class="card" href="#memo" style="text-decoration:none;color:inherit"><h3>Memo waiting for you</h3><p class="bigline">Catch bad reviews on late orders</p><p class="muted">About 31 bad reviews expected in 52 open orders. Decide: add the check.</p></a>
-      <a class="card" href="#portfolio" style="text-decoration:none;color:inherit"><h3>Model portfolio</h3><p class="bigline">4 models</p><p class="muted">1 champion model in use, 2 where the rule decides, 1 untrusted.</p></a>
-      <a class="card" href="#report" style="text-decoration:none;color:inherit"><h3>Report: Olist, December</h3><p class="bigline">4 pinned blocks</p><p class="muted">Every number links to its SQL.</p></a>
+    <p class="bigline" style="margin:0 0 4px">Olist is an online shop: 99,441 orders from 96,096 people, Sep 2016 to Oct 2018. Late delivery is the main cause of bad reviews.</p>
+    <p class="muted" style="margin:0 0 var(--space-4)">From the Summary of Olist orders. Click a number for its source.</p>
+    <div class="grid kpis">
+      <div class="card"><div class="muted">Orders</div><div class="kpi">99,441</div><button class="pin" data-pin="orders">pin 3b18…</button></div>
+      <div class="card"><div class="muted">People</div><div class="kpi">96,096</div><button class="pin" data-pin="orders">pin 8e21…</button></div>
+      <div class="card"><div class="muted">Bad reviews</div><div class="kpi">14.7%</div><button class="pin" data-pin="base">pin e4a2…</button></div>
+      <div class="card"><div class="muted">Delivered, no review</div><div class="kpi">646</div><button class="pin" data-pin="orders">pin 41c9…</button></div>
+    </div>
+    <div class="grid" style="margin-top:var(--space-3)">
+      <a class="card" href="#memo" style="text-decoration:none;color:inherit"><h3>Memo waiting for you</h3><p><b>Catch bad reviews on late orders</b></p><p class="muted">About 31 bad reviews expected in 52 open orders (24 to 38, likely too high). Decide: add the check.</p></a>
+      <a class="card" href="#portfolio" style="text-decoration:none;color:inherit"><h3>Models</h3><p><b>1 model in use, the rule decides 2, 1 not trusted yet</b></p><p class="muted">At stake: about 3.6 bad reviews a week on late orders.</p></a>
     </div>
   </div>
 </section>
@@ -275,14 +287,16 @@
     </div>
     <div>
       <h1>How CEAP read your data</h1>
-      <p class="lead">Loop 1, from a problem to a decision policy. Each card shows what CEAP did for Olist, with live counts. Click a card for its detail and the SQL behind each number.</p>
-      <div class="summary"><span class="chip ok">6 steps done</span><span class="chip warn">1 needs attention</span><span class="chip info">1 not run</span>
-        <span class="legend"><span><i style="background:var(--md-sys-color-success)"></i>Built</span><span><i style="background:var(--md-sys-color-warning)"></i>Partly built</span><span><i style="background:var(--md-sys-color-error)"></i>Missing</span></span></div>
+      <p class="lead">Loop 1, from a problem to a decision policy. Each card shows what CEAP did for Olist, with live counts. Its edge shows the run state. Click a card for its detail and the SQL behind each number.</p>
+      <div class="summary"><span class="chip ok">6 steps done</span><span class="chip warn">1 needs attention</span><span class="chip info">1 not run</span></div>
       <div class="loop">
         <h2>Loop 1: cold start <span class="muted">· 99,441 orders, Sep 2016 to Oct 2018</span></h2>
         <div class="track" id="loop1"></div>
         <div class="cycle">↺ Loop 1 runs again when you change the brief, add a table or press Learn again.</div>
       </div>
+      <details class="can card"><summary>What CEAP can do</summary>
+        <p class="muted">What each step can do today, for every family. This is about CEAP, not about your data.</p>
+        <table class="stack"><thead><tr><th>Step</th><th>Today</th><th>Planned</th></tr></thead><tbody id="cando"></tbody></table></details>
       <div class="card"><h3>Lineage of the review-writer model</h3>
         <div class="lineage"><span class="n">olist_orders_full v1</span>→<span class="n">olist_order_reviews v1</span>→<span class="n">13 features</span>→<span class="n">review-writer v9 (champion)</span>→<span class="n">campaign-reviews (blocked: no contact column)</span></div>
         <p class="muted" style="margin:8px 0 0">Each node opens its page. Sources come from the recipe of version 9.</p></div>
@@ -294,47 +308,38 @@
 <section class="page" id="p-health">
   <div class="crumbs">Models / review-writer (Olist)</div>
   <div class="spread"><h1>review-writer: model health</h1><span class="chip ok">Champion model v9</span></div>
-  <p class="lead">Loop 2 for one model: what moved, which model is right on today's data, and the next repair.</p>
-  <div class="note"><b>Preview of 40b and 40c.</b> Drift, shadow and slice values on this page are illustrative, not measured: the brain path has no drift check yet. Real numbers: AUC 0.568 to 0.5847 (95%), top-10% gain over the rule +20%, calibration error 0.017, base rate 41.3%, version 9.</div>
+  <p class="verdict">days_to_delivery moved on the newest version, and it ranks in the top 3 features. CEAP proposes a retrain.</p>
+  <div class="note"><b>Preview.</b> Drift and shadow values are illustrative, not measured. The six versions are Olist March to August 2018, replayed. Version 7 has a <b>planted</b> shift: +5 days to delivery for orders in RJ. Real numbers: AUC 0.568 to 0.5847 (95%), top-10% gain over the rule +20%, calibration error 0.017, version 9.</div>
   <div class="loop"><h2>Loop 2: model in use</h2><div class="track five" id="loop2"></div>
-    <div class="cycle">↺ Runs on each new data version. Rungs 3 to 5 send the model back to loop 1, step 5.</div></div>
+    <div class="cycle">↺ Runs on each new data version, before any learn run.</div></div>
   <div class="grid2">
     <div class="card"><div class="spread"><h3>Data drift per feature (PSI)</h3><button class="pin" data-pin="health">pin 7c1e…</button></div>
-      <p class="muted">Dashed lines at 0.1 (watch) and 0.2 (drifted). KS in brackets.</p><div class="bars" id="drift"></div></div>
+      <p class="muted">Version 7 (planted) against the scoring records of the training version. Dashed lines at 0.1 and 0.2. The tick is the noise level for 1,940 records. KS in brackets.</p><div class="bars" id="drift"></div></div>
     <div class="card"><div class="spread"><h3>Champion vs challenger</h3><button class="pin" data-pin="health">pin 2a90…</button></div>
-      <p class="muted">AUC on new labels per data version, 95% band. Challenger: version 10.</p>
-      <svg viewBox="0 0 400 170" width="100%" role="img" aria-label="Champion and challenger AUC over six data versions">
+      <p class="muted">AUC on the same newly labelled records, 95% band. Challenger: the previous champion, v8.</p>
+      <svg viewBox="0 0 400 170" width="100%" role="img" aria-label="Champion and challenger AUC over seven data versions">
         <line x1="36" y1="140" x2="392" y2="140" stroke="currentColor" opacity=".25"/>
-        <text x="4" y="24">0.62</text><text x="4" y="82">0.58</text><text x="4" y="140">0.54</text>
-        <path d="M40 78 L110 80 L180 84 L250 90 L320 96 L390 104 L390 70 L320 62 L250 56 L180 52 L110 48 L40 46 Z" fill="var(--md-sys-color-primary)" opacity=".15"/>
-        <polyline points="40,62 110,64 180,68 250,73 320,79 390,87" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="2.5"/>
-        <polyline points="40,66 110,63 180,61 250,58 320,55 390,52" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-width="2.5" stroke-dasharray="6 4"/>
-        <text x="40" y="160">Jul</text><text x="110" y="160">Aug</text><text x="180" y="160">Sep</text><text x="250" y="160">Oct</text><text x="320" y="160">Nov</text><text x="372" y="160">Dec</text>
+        <text x="4" y="24">0.60</text><text x="4" y="82">0.57</text><text x="4" y="140">0.54</text>
+        <path d="M40 60 L98 62 L156 58 L214 61 L272 60 L330 63 L388 92 L388 58 L330 34 L272 30 L214 32 L156 28 L98 30 L40 30 Z" fill="var(--md-sys-color-primary)" opacity=".15"/>
+        <polyline points="40,45 98,46 156,43 214,46 272,45 330,48 388,75" fill="none" stroke="var(--md-sys-color-primary)" stroke-width="2.5"/>
+        <polyline points="40,52 98,53 156,51 214,54 272,52 330,55 388,78" fill="none" stroke="var(--md-sys-color-tertiary)" stroke-width="2.5" stroke-dasharray="6 4"/>
+        <text x="32" y="160">Mar</text><text x="90" y="160">Apr</text><text x="148" y="160">May</text><text x="206" y="160">Jun</text><text x="266" y="160">Jul</text><text x="322" y="160">Aug</text><text x="364" y="160">v7*</text>
       </svg>
-      <div class="row"><span class="chip info">solid: champion v9</span><span class="chip info">dashed: challenger v10</span></div></div>
-    <div class="card"><h3>Prediction drift</h3><p class="muted">Chances on the test set vs today. PSI 0.07: stable.</p>
-      <svg viewBox="0 0 400 110" width="100%" role="img" aria-label="Chance distribution, test set and today">
+      <div class="row"><span class="chip info">solid: champion v9</span><span class="chip info">dashed: challenger v8</span><span class="muted">* planted</span></div></div>
+    <div class="card"><h3>Prediction drift</h3><p class="muted">Chances on the reference scoring records vs today. PSI 0.07, under the noise level: stable.</p>
+      <svg viewBox="0 0 400 110" width="100%" role="img" aria-label="Chance distribution, reference and today">
         <g fill="var(--md-sys-color-outline)" opacity=".55"><rect x="10" y="60" width="14" height="40"/><rect x="50" y="50" width="14" height="50"/><rect x="90" y="40" width="14" height="60"/><rect x="130" y="30" width="14" height="70"/><rect x="170" y="28" width="14" height="72"/><rect x="210" y="34" width="14" height="66"/><rect x="250" y="44" width="14" height="56"/><rect x="290" y="56" width="14" height="44"/><rect x="330" y="66" width="14" height="34"/><rect x="370" y="78" width="14" height="22"/></g>
         <g fill="var(--md-sys-color-primary)"><rect x="25" y="64" width="14" height="36"/><rect x="65" y="52" width="14" height="48"/><rect x="105" y="38" width="14" height="62"/><rect x="145" y="32" width="14" height="68"/><rect x="185" y="26" width="14" height="74"/><rect x="225" y="30" width="14" height="70"/><rect x="265" y="40" width="14" height="60"/><rect x="305" y="54" width="14" height="46"/><rect x="345" y="66" width="14" height="34"/><rect x="385" y="80" width="12" height="20"/></g>
-      </svg><div class="row"><span class="chip info">grey: test set</span><span class="chip info">blue: today</span></div></div>
-    <div class="card"><h3>Labels</h3>
-      <p><b>Newest label:</b> the newest review in Oct 2018 <button class="pin" data-pin="labels">pin 91bd…</button></p>
-      <p><b>Waiting for a label:</b> 52 open orders. Horizon: known at the review time.</p>
-      <p class="muted">For repurchase the horizon is 180 days, so its labels arrive half a year after each prediction.</p></div>
-    <div class="card"><div class="spread"><h3>Where the error comes from</h3><span class="chip warn">40c</span></div>
-      <table><thead><tr><th>Slice</th><th>Examples</th><th>Error share minus row share</th></tr></thead><tbody>
-        <tr><td>days_late in top bin</td><td>2,140</td><td>+9 points (5 to 13)</td></tr>
-        <tr><td>region_code = RJ</td><td>3,310</td><td>+4 points (1 to 7)</td></tr>
-        <tr><td>past_written = 0</td><td>14,820</td><td>+2 points (0 to 4)</td></tr></tbody></table>
-      <p class="muted">Illustrative. 11 slices too small (under 200 examples or 20 positives).</p></div>
-    <div class="card"><div class="spread"><h3>Remedy ladder</h3><span class="chip info">Mode: propose</span></div>
-      <ol class="ladder">
-        <li><span class="k">1</span><span><b>Recalibrate</b> · gate: error at most 0.05 on the newest 30% · cap $0.10 a month<br><span class="muted">Not needed: calibration error 0.017.</span></span></li>
-        <li><span class="k">2</span><span><b>Retune the threshold</b> · gate: expected outcomes not lower · cap $0.05<br><span class="muted">Not needed.</span></span></li>
-        <li class="cur"><span class="k">3</span><span><b>Retrain on a recent window with replay</b> · gate: beat the rule and the champion · cap $2.00, 1 a week<br><span class="muted">Proposed: days_late drifted and is in the top 3 by importance. Estimate $0.05.</span><br><button class="btn fill" style="margin-top:6px">Run retrain</button> <button class="btn">Dismiss</button></span></li>
-        <li><span class="k">4</span><span><b>Fix features</b> · a person decides</span></li>
-        <li><span class="k">5</span><span><b>New model</b> · a person decides</span></li>
-      </ol></div>
+      </svg><div class="row"><span class="chip info">grey: reference</span><span class="chip info">blue: today</span></div></div>
+    <div class="card"><h3>Known at training</h3>
+      <p><b>Training-serving skew:</b> days_to_delivery and days_late. Open orders have no delivery date yet, so they differ from the labelled orders the model learned on. CEAP measured this once at training. It is not drift. <button class="pin" data-pin="skew">pin 6d02…</button></p>
+      <h3 style="margin-top:12px">Labels</h3>
+      <p><b>Newest label:</b> the newest review in the newest version <button class="pin" data-pin="labels">pin 91bd…</button></p>
+      <p class="muted">Labels arrive at the review time. For repurchase they arrive 180 days after each prediction, so its health waits half a year.</p></div>
+  </div>
+  <div class="card" style="margin-top:var(--space-4)">
+    <p style="margin:0 0 6px"><b>Where the error comes from:</b> orders in RJ hold more error than their base rate explains, confirmed on held-out examples. <a href="#health">Open</a></p>
+    <p style="margin:0"><b>Next step:</b> retrain on a recent window with replay (proposed, estimate $0.05). <a href="#health">Open remedies</a> <span class="chip info">Mode: propose</span></p>
   </div>
 </section>
 
@@ -342,14 +347,15 @@
 <section class="page" id="p-portfolio">
   <div class="crumbs">Models</div>
   <h1>Model portfolio</h1>
-  <p class="lead">Every model of both training paths: what it drives, its health and what is at stake. At stake is expected outcomes (treated × chance), not the effect of the action.</p>
+  <p class="lead">Every model of both training paths. At stake is expected outcomes per week (treated × chance) of the actions the model ranks, not the effect of the action.</p>
   <div class="card" style="padding:0 var(--space-4)">
-  <table class="stack"><thead><tr><th>Model</th><th>What decides</th><th>Drives</th><th>At stake</th><th>Health</th></tr></thead><tbody>
-    <tr><td data-l="Model"><a href="#health"><b>review-writer</b></a><br><span class="muted">Olist · written review</span></td><td data-l="What decides">Champion model v9, +20% over the rule</td><td data-l="Drives">campaign-reviews, 135 people</td><td data-l="At stake">about 58 people who write a review</td><td data-l="Health"><span class="chip info">Not monitored (40b)</span><br><span class="muted">blocked: no contact column</span></td></tr>
-    <tr><td data-l="Model"><b>low-score-risk</b><br><span class="muted">Olist · bad review</span></td><td data-l="What decides">The rule (model +2.8%, bar 10%)</td><td data-l="Drives">watch-late-orders, 52 open orders</td><td data-l="At stake">about 31 bad reviews</td><td data-l="Health"><span class="chip info">Not monitored (40b)</span><br><span class="muted">known skew in one rule band</span></td></tr>
-    <tr><td data-l="Model"><b>repurchase</b><br><span class="muted">Olist · repeat order in 180 days</span></td><td data-l="What decides">The rule (gap -0.0151 to 0.0432)</td><td data-l="Drives">status column only</td><td data-l="At stake">base rate 3.0%</td><td data-l="Health"><span class="chip info">Not monitored (40b)</span></td></tr>
-    <tr><td data-l="Model"><b>response-propensity</b><br><span class="muted">program olist-review-request</span></td><td data-l="What decides">Champion model v7, simulated labels</td><td data-l="Drives">ask order of the review request</td><td data-l="At stake">646 gaps</td><td data-l="Health"><span class="chip bad">Attention</span><br><span class="muted">v4 failed: 6 negatives in the train split, need 10</span></td></tr>
+  <table class="stack"><thead><tr><th>Verdict</th><th>Model</th><th>At stake per week</th><th>Health</th></tr></thead><tbody>
+    <tr><td data-l="Verdict" class="verdict">The rule decides: the model is 2.8% better, under the 10% bar.</td><td data-l="Model"><b>low-score-risk</b><br><span class="muted">Olist · bad review · ranks watch-late-orders</span></td><td data-l="At stake per week">about 3.6 bad reviews</td><td data-l="Health"><span class="chip info">Not monitored yet</span></td></tr>
+    <tr><td data-l="Verdict" class="verdict">In use: 20% better than the rule, but its action is blocked: no contact column.</td><td data-l="Model"><a href="#health"><b>review-writer</b></a><br><span class="muted">Olist · written review · ranks campaign-reviews</span></td><td data-l="At stake per week">0 (action blocked)</td><td data-l="Health"><span class="chip info">Not monitored yet</span></td></tr>
+    <tr><td data-l="Verdict" class="verdict">The rule decides, and no action uses it yet.</td><td data-l="Model"><b>repurchase</b><br><span class="muted">Olist · repeat order in 180 days</span></td><td data-l="At stake per week">None: no action uses it</td><td data-l="Health"><span class="chip info">Not monitored yet</span></td></tr>
+    <tr><td data-l="Verdict" class="verdict">Not trusted yet: simulated labels, and version 4 failed the label checks.</td><td data-l="Model"><b>response-propensity</b><br><span class="muted">program olist-review-request · ask order</span></td><td data-l="At stake per week">Not counted: simulated labels</td><td data-l="Health"><span class="chip bad">Attention</span><br><span class="muted">v4: 6 negatives in the train split, need 10</span></td></tr>
   </tbody></table></div>
+  <p class="muted">Rows with the most at stake come first. 3.6 a week is about 31 bad reviews over the 60-day window of watch-late-orders.</p>
 </section>
 
 <!-- MEMO -->
@@ -367,11 +373,11 @@
     <h2>Proposal</h2>
     <p>Add the check <b>watch-late-orders</b>: it flags the 52 open orders of the last 60 days at risk of a bad review, so the team can act before the review. The rule decides the order, because the model finds only 2.8% more bad reviews than the rule (bar: 10%).</p>
     <h2>Expected outcome</h2>
-    <p><b>About 31 bad reviews caught</b>, range 30 to 32 <button class="pin" data-pin="range">pin 0c77…</button>. This is expected outcomes (52 orders × 59.8%), not the effect of the check. The range comes from the 9,315 reviewed orders in the band (Wilson 95%).</p>
+    <p><b>About 31 bad reviews expected</b>, range about 24 to 38 <button class="pin" data-pin="range">pin 0c77…</button>, <b>likely too high</b>: open orders get the rate of orders reviewed before delivery. This is expected outcomes (52 orders × 59.8%), not the effect of the check. The range is a 95% predictive interval: it adds the spread of 52 orders to the uncertainty of the band rate.</p>
     <h2>Risks</h2>
-    <p>· Training-serving skew: open orders get the rate of reviewed orders, which may differ.<br>· Small sample: 52 orders.<br>· The rule decides: no model beats it yet.</p>
+    <p>· Training-serving skew: the band rate comes from reviewed orders, so the count is likely too high.<br>· Small sample: 52 orders.<br>· The rule decides: no model beats it yet.</p>
     <h2>Ask</h2>
-    <p>Approve the check for 4 weeks. CEAP shows the result next to this memo in the audit trail.</p>
+    <p>Approve the check for 4 weeks. CEAP shows the outcomes next to this memo in the audit trail. The check keeps no control group, so they show before and after, not the effect.</p>
   </article>
 </section>
 
@@ -416,56 +422,57 @@
 <script>
 const L1 = [
   { n: 0, name: 'Problem framing', cap: 'partial', run: ['Done', 'ok'], what: 'decision, target, unit of analysis, cost of error',
-    counts: ['Mode: <b>data only</b>, no brief yet', 'Goals from <b>3</b> learned outcomes'], part: 'Brief and proposals (37)', gap: 'Cost of error per goal: planned, no milestone yet', link: 'Proposals' },
+    counts: ['Mode: <b>data only</b>, no brief yet', 'Goals from <b>3</b> learned outcomes'], plan: 'Cost of error per goal: planned, no milestone yet', link: 'Proposals' },
   { n: 1, name: 'Ingest and parse', cap: 'partial', run: ['Done', 'ok'], what: 'files to tables, schema, log templates',
-    counts: ['<b>5</b> tables READY', '<b>443,707</b> rows'], part: 'Ingest (2, 16, 32)', gap: 'Log template mining: 39c', link: 'Tables and links' },
+    counts: ['<b>5</b> tables READY', '<b>443,707</b> rows'], plan: 'Log template mining: milestone 39c', link: 'Tables and links' },
   { n: 2, name: 'EDA', cap: 'built', run: ['Done', 'ok'], what: 'distributions, missing values, distinct counts, time coverage',
-    counts: ['<b>20</b> Data health findings', '<b>95.0%</b> of records complete'], part: 'Profile and Quality (27)', link: 'Quality' },
+    counts: ['<b>20</b> Data health findings', '<b>95.0%</b> of records complete'], link: 'Quality' },
   { n: 3, name: 'Clean and resolve', cap: 'partial', run: ['Needs attention', 'warn'], what: 'dedup, outliers, entity resolution, personal data masking',
-    counts: ['<b>2,980</b> orders to fix', '<b>99,441</b> customer ids are <b>96,096</b> people'], part: 'Quality, status columns (35)', gap: 'Entity resolution: 39b. Masking: 39a', link: 'Quality' },
+    counts: ['<b>2,980</b> orders to fix', '<b>99,441</b> customer ids are <b>96,096</b> people'], plan: 'Entity resolution: milestone 39b', link: 'Quality' },
   { n: 4, name: 'Insights', cap: 'built', run: ['Done', 'ok'], what: 'mined facts, questions, contradictions',
-    counts: ['<b>646</b> delivered orders without a review', '<b>42.0%</b> of people live in SP'], part: 'Business questions (33)', link: 'Summary' },
+    counts: ['<b>646</b> delivered orders without a review', '<b>42.0%</b> of people live in SP'], link: 'Summary' },
   { n: 5, name: 'Label and features', cap: 'built', run: ['Done', 'ok'], what: 'labels, point-in-time features, label checks',
-    counts: ['<b>3</b> outcomes, <b>13</b> features', '<b>6 of 6</b> label checks passed on each'], part: 'Brain, recipe (36, 38)', link: 'What CEAP learned' },
+    counts: ['<b>3</b> outcomes, <b>13</b> features', '<b>6 of 6</b> label checks passed on each'], link: 'What CEAP learned' },
   { n: 6, name: 'Baseline vs model', cap: 'built', run: ['Done', 'ok'], what: 'time-based split, AUC, calibration, the champion bar',
-    counts: ['<b>1</b> champion model (+20%)', '<b>2</b> where the rule decides'], part: 'Judge, trust (36, 38)', link: 'What CEAP learned' },
+    counts: ['<b>1</b> champion model (+20%)', '<b>2</b> where the rule decides'], link: 'What CEAP learned' },
   { n: 7, name: 'Decision policy', cap: 'partial', run: ['Not run', 'info'], what: 'expected outcomes, budget, holdout test',
-    counts: ['<b>8</b> actions ranked', 'watch-late-orders: about <b>31</b> bad reviews'], part: 'Actions (35, 36)', gap: 'Uplift model: planned, no milestone yet', link: 'Actions' },
+    counts: ['<b>8</b> actions ranked', 'watch-late-orders: about <b>31</b> bad reviews'], plan: 'Uplift model: planned, no milestone yet', link: 'Actions' },
 ];
 const L2 = [
-  { n: 1, name: 'Monitor', cap: 'partial', run: ['Watch', 'warn'], what: 'PSI, KS, prediction drift, label delay',
-    counts: ['<b>1</b> feature drifted, <b>2</b> in watch'], part: 'Monitor job (40b)', gap: 'Today: PSI on the response model path only' },
+  { n: 1, name: 'Monitor', cap: 'partial', run: ['Needs attention', 'warn'], what: 'PSI, KS, prediction drift, label delay',
+    counts: ['<b>1</b> feature drifted on v7 (planted)', '<b>0</b> on the six real months'], plan: 'Brain path drift check: milestone 40b' },
   { n: 2, name: 'Shadow inference', cap: 'missing', run: ['Done', 'ok'], what: 'champion and challenger score today\u2019s data',
-    counts: ['<b>6</b> data versions scored'], part: 'Monitor job (40b)', gap: 'Missing today: added by 40b' },
+    counts: ['<b>7</b> data versions scored'], plan: 'Milestone 40b' },
   { n: 3, name: 'Gap analysis', cap: 'missing', run: ['Done', 'ok'], what: 'which slice or feature the error comes from',
-    counts: ['Top slice: days_late, top bin'], part: 'Slice job (40c)', gap: 'Missing today: added by 40c' },
-  { n: 4, name: 'Remedy ladder', cap: 'partial', run: ['Proposed', 'warn'], what: 'recalibrate, retune, retrain, fix features, new model',
-    counts: ['Rung <b>3</b>: retrain with replay'], part: 'Remedy ladder (40c)', gap: 'Today: retrain only, by hand' },
-  { n: 5, name: 'Gate', cap: 'built', run: ['Waiting', 'info'], what: 'offline bar, then the holdout readout, roll back',
-    counts: ['Champion bar: gap above 0, +10%'], part: 'Champion gate (36, 38)', gap: 'Roll back: 40c' },
+    counts: ['Top slice: orders in RJ'], plan: 'Milestone 40c' },
+  { n: 4, name: 'Remedy ladder', cap: 'partial', run: ['Needs you', 'warn'], what: 'the rule decides, recalibrate, retune, retrain, fix features, new model',
+    counts: ['Retrain with replay: proposed'], plan: 'Automatic safe rungs: milestone 40c' },
+  { n: 5, name: 'Gate', cap: 'built', run: ['Not run', 'info'], what: 'gate on records the repair did not see, roll back',
+    counts: ['Waits for the proposal'], plan: 'Rung gates and roll back: milestone 40c' },
 ];
 const capWord = { built: 'Built', partial: 'Partly built', missing: 'Missing' };
 const capChip = { built: 'ok', partial: 'warn', missing: 'bad' };
 function card(s, loop) {
   const b = document.createElement('button');
-  b.className = 'step ' + s.cap;
+  b.className = 'step ' + s.run[1];
   b.innerHTML = `<div><span class="num">${s.n}</span><span class="name">${s.name}</span></div>
     <div class="what">${s.what}</div>${s.counts.map(c => `<div class="count">${c}</div>`).join('')}
-    <div class="foot"><span class="chip ${s.run[1]}">${s.run[0]}</span><span class="chip ${capChip[s.cap]}">${capWord[s.cap]}</span></div>
-    <div class="part">CEAP: ${s.part}</div>${s.gap ? `<div class="gap">${s.gap}</div>` : ''}`;
+    <div class="foot"><span class="chip ${s.run[1]}">${s.run[0]}</span></div>`;
   b.addEventListener('click', () => openStep(s, loop));
   return b;
 }
 L1.forEach(s => document.getElementById('loop1').appendChild(card(s, 1)));
 L2.forEach(s => document.getElementById('loop2').appendChild(card(s, 2)));
+document.getElementById('cando').innerHTML = [...L1.map(s => ['Loop 1', s]), ...L2.map(s => ['Loop 2', s])].map(([l, s]) =>
+  `<tr><td data-l="Step">${l}, ${s.n} ${s.name}</td><td data-l="Today"><span class="chip ${capChip[s.cap]}">${capWord[s.cap]}</span></td><td data-l="Planned">${s.plan || ''}</td></tr>`).join('');
 
-const drift = [['days_late', 0.26, 0.14], ['days_to_delivery', 0.17, 0.09], ['freight_share', 0.12, 0.06], ['price', 0.06, 0.04],
-  ['past_written', 0.04, 0.02], ['category_code', 0.03, null], ['region_code', 0.03, null], ['photos', 0.02, 0.01]];
-document.getElementById('drift').innerHTML = drift.map(([f, p, k]) => {
-  const cls = p > 0.2 ? 'd' : p >= 0.1 ? 'w' : '';
+const drift = [['days_to_delivery', 0.21, 0.12, 0.03], ['days_late', 0.08, 0.05, 0.03], ['freight_share', 0.03, 0.02, 0.03], ['price', 0.02, 0.02, 0.03],
+  ['region', 0.02, null, 0.03], ['category', 0.02, null, 0.03], ['past_written', 0.01, null, 0.02], ['photos', 0.01, null, 0.02]];
+document.getElementById('drift').innerHTML = drift.map(([f, p, k, q]) => {
+  const cls = p > 0.2 && p > q ? 'd' : p >= 0.1 && p > q ? 'w' : '';
   return `<div class="bar"><span class="lbl" title="${f}">${f}</span><span class="t"><i class="${cls}" style="width:${Math.min(p / 0.3, 1) * 100}%"></i>
-    <span class="line" style="left:33.3%"></span><span class="line" style="left:66.6%"></span></span><span class="v">${p.toFixed(2)}${k === null ? '' : ` <span class="muted">(${k.toFixed(2)})</span>`}</span></div>`;
-}).join('') + '<p class="muted" style="margin:4px 0 0">5 more features under 0.02. Categorical features have no KS.</p>';
+    <span class="line" style="left:33.3%"></span><span class="line" style="left:66.6%"></span><span class="line" style="left:${q / 0.3 * 100}%;border-left-style:solid"></span></span><span class="v">${p.toFixed(2)}${k === null ? '' : ` <span class="muted">(${k.toFixed(2)})</span>`}</span></div>`;
+}).join('') + '<p class="muted" style="margin:4px 0 0">5 more features under 0.01. KS only on continuous features. Red: above 0.2 and above the noise level.</p>';
 
 const bands = [['1 to 4 days', 7.2], ['4 to 6 days', 7.6], ['6 to 8 days', 8.0], ['8 to 9 days', 7.9], ['9 to 10 days', 9.1], ['10 to 12 days', 9.0],
   ['12 to 14 days', 9.4], ['14 to 17 days', 9.9], ['17 to 21 days', 11.7], ['21 to 70 days', 15.8], ['not delivered when reviewed', 59.8]];
@@ -475,8 +482,9 @@ const SQL = {
   orders: `SELECT count(*) AS orders, min(order_purchase_timestamp), max(order_purchase_timestamp)\nFROM olist_orders_full FOR VERSION AS OF <snapshot of v1>`,
   bands: `-- job pin: brain learn, version 9 recipe\n-- reads olist_orders_full v1, olist_order_reviews v1\n-- build_bands in jobs/src/ceap_jobs/brain/bands.py`,
   base: `-- job pin: ModelTrust.baseRate of low-score-risk v9`,
-  range: `-- memo pin: 52 orders x Wilson 95% range of 59.8% on 9,315\n-- reviewed orders in the band "not delivered when reviewed"`,
-  health: `-- job pin: monitor run on data version 6 (illustrative)`,
+  range: `-- derived pin: 95% predictive interval\n-- count ~ Binomial(52, p), p ~ Beta(5,570 + 1, 3,745 + 1)\n-- inputs: pin 5f03 (band "not delivered when reviewed", 9,315 orders)\n-- 10,000 draws, seed 7: 24 to 38`,
+  skew: `-- job pin: training-serving skew of review-writer v9\n-- train split vs scoring records of data version 1`,
+  health: `-- job pin: monitor run on data version 7, planted shift (illustrative)`,
   labels: `SELECT max(review_creation_date) FROM olist_order_reviews FOR VERSION AS OF <snapshot of v1>`,
 };
 const drawer = document.getElementById('drawer'), scrim = document.getElementById('scrim');
@@ -486,10 +494,9 @@ scrim.onclick = closeDrawer;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); if ((e.key === '/' || (e.key === 'k' && e.ctrlKey)) && !drawer.classList.contains('on')) { e.preventDefault(); openGoto(); } });
 function openStep(s, loop) {
   openDrawer(`<div class="crumbs">Loop ${loop}, step ${s.n}</div><h2>${s.name}</h2>
-    <div class="row" style="margin-bottom:10px"><span class="chip ${capChip[s.cap]}">${capWord[s.cap]}</span><span class="chip ${s.run[1]}">${s.run[0]}</span></div>
+    <div class="row" style="margin-bottom:10px"><span class="chip ${s.run[1]}">${s.run[0]}</span></div>
     <h3>What CEAP did</h3>${s.counts.map(c => `<p>${c} <button class="pin" data-pin="orders">pin</button></p>`).join('')}
-    ${s.gap ? `<h3>What is missing</h3><p>${s.gap}</p>` : ''}
-    <p class="muted">Done by ${s.part}.</p>${s.link ? `<a class="btn fill" href="#pipeline">Open ${s.link}</a>` : ''}`);
+    ${s.link ? `<a class="btn fill" href="#pipeline">Open ${s.link}</a>` : ''}`);
 }
 function openPin(k) {
   openDrawer(`<div class="crumbs">Source</div><h2>Where this number comes from</h2><pre>${(SQL[k] || SQL.orders).replace(/</g, '&lt;')}</pre>
