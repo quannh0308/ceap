@@ -11,6 +11,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/audit"
 	"github.com/quannh0308/ceap/services/internal/brief"
 	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/check"
@@ -21,6 +22,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/gap"
+	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/pin"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/result"
@@ -89,6 +91,10 @@ type Deps struct {
 	BriefLater      BriefLater
 	Pins            pin.Store
 	PinObjects      pin.Objects
+	Docs            DocStore
+	Trail           audit.Store
+	MemoWords       llm.Converser
+	AuditArchive    ArchiveObjects
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

@@ -79,7 +79,7 @@ func TestGetPipelineDrawsBothLoopsWithPinnedCounts(t *testing.T) {
 		t.Fatalf("cold %d prod %d lineage %v", len(cold), len(prod), body["lineage"])
 	}
 	ingest := cold[1].(map[string]any)
-	if ingest["state"] != "done" || !strings.HasPrefix(ingest["text"].(string), "5 tables READY") {
+	if ingest["state"] != "done" || !strings.HasPrefix(ingest["text"].(string), "5 tables ready") {
 		t.Fatalf("ingest %v", ingest)
 	}
 	id := ingest["counts"].([]any)[0].(map[string]any)["pin"].(string)

@@ -239,6 +239,9 @@ func (s *Server) DecideDataProposal(ctx context.Context, req gen.DecideDataPropo
 		return nil, err
 	}
 	p.State, p.Decisions = rec.State, rec.Decisions
+	if err := s.recordDecision(ctx, req.Id, &p, d); err != nil {
+		return nil, err
+	}
 	return gen.DecideDataProposal200JSONResponse(convertGoalProposal(&p)), nil
 }
 

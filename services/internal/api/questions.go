@@ -80,7 +80,8 @@ func (s *Server) ListDatasetQuestions(ctx context.Context, req gen.ListDatasetQu
 		return nil, err
 	}
 	if ok && current && samePacks(st.Result.Packs, packIDs(active)) {
-		return gen.ListDatasetQuestions200JSONResponse(convertStored(req.Id, st, business.StatusReady)), err
+		out := convertStored(req.Id, st, business.StatusReady)
+		return gen.ListDatasetQuestions200JSONResponse(out), s.pinFacts(ctx, req.Id, &out)
 	}
 	if err := s.startMining(ctx, req.Id); err != nil {
 		return nil, err

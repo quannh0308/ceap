@@ -92,6 +92,9 @@ func (s *Server) ListDatasetProducts(ctx context.Context, req gen.ListDatasetPro
 	if len(out.Rows) == 0 && pq.Search == "" {
 		out.Total = out.Filters[slices.Index(productFilters, pq.Filter)].Count
 	}
+	if err := s.pinProducts(ctx, f, r, &out); err != nil {
+		return nil, err
+	}
 	return gen.ListDatasetProducts200JSONResponse(out), nil
 }
 

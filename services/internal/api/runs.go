@@ -49,6 +49,9 @@ func (s *Server) PostRunApproval(ctx context.Context, req gen.PostRunApprovalReq
 	if decision == gap.DecisionReject {
 		by, at = s.deps.Person(ctx), r.FinishedAt
 	}
+	if err := s.recordRunDecision(ctx, r.RunID, r.ProgramID, decision); err != nil {
+		return nil, err
+	}
 	return gen.PostRunApproval200JSONResponse{RunId: r.RunID, Status: r.Status, ApprovedBy: by, ApprovedAt: at.UTC()}, nil
 }
 

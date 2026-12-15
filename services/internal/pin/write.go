@@ -110,23 +110,33 @@ func (w *Writer) Read(ctx context.Context, id string) (Pin, error) {
 	return p, json.Unmarshal(raw, &p.Result)
 }
 
+// Rerun is the result of running a sql pin again.
+type Rerun struct {
+	Same         bool
+	Rows, Pinned [][]string
+	QueryID, SQL string
+	RanAt        time.Time
+}
+
 // Rerun runs a sql pin again, read-only, on the snapshots it stored, and says whether the result is the same.
-func (w *Writer) Rerun(ctx context.Context, id string) (same bool, rows [][]string, err error) {
+func (w *Writer) Rerun(ctx context.Context, id string) (Rerun, error) {
 	p, err := w.Read(ctx, id)
 	if err != nil {
-		return false, nil, err
+		return Rerun{}, err
 	}
 	if p.Kind != KindSQL {
-		return false, nil, fmt.Errorf("pin %s is %s: %w", id, p.Kind, ErrNotSQL)
+		return Rerun{}, fmt.Errorf("pin %s is %s: %w", id, p.Kind, ErrNotSQL)
 	}
 	if err := ReadOnly(p.SQL); err != nil {
-		return false, nil, err
+		return Rerun{}, err
 	}
-	rows, _, err = w.Runner.RunQueryID(ctx, AtSnapshots(p.SQL, p.Reads))
+	sent := AtSnapshots(p.SQL, p.Reads)
+	rows, qid, err := w.Runner.RunQueryID(ctx, sent)
 	if err != nil {
-		return false, nil, err
+		return Rerun{}, err
 	}
-	return slices.EqualFunc(rows, p.Result, slices.Equal[[]string]), rows, nil
+	same := slices.EqualFunc(rows, p.Result, slices.Equal[[]string])
+	return Rerun{Same: same, Rows: rows, Pinned: p.Result, QueryID: qid, SQL: sent, RanAt: w.Now().UTC()}, nil
 }
 
 func (w *Writer) withSnapshots(ctx context.Context, reads []Read) ([]Read, error) {

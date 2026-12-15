@@ -28,6 +28,12 @@ type Input struct {
 	Findings int
 	Now      time.Time
 	RowPins  map[string]string
+	Runs     map[string]Run
+}
+
+// Run is the job run that made a number: its id and start time, when CEAP keeps them.
+type Run struct {
+	ID, Started string
 }
 
 // Count is one live number on a card, with the pin that says where it comes from.
@@ -104,9 +110,21 @@ func (r *reader) job(label, job, runID, output string, reads []pin.Read, value f
 	if r.err != nil {
 		return Count{Label: label, Value: value, Unit: unit}
 	}
-	p, err := r.p.Job(r.ctx, label, job, runID, output, reads, map[string]string{"family": r.in.Facts.Family.ID, "unit": unit}, value)
+	params := map[string]string{"family": r.in.Facts.Family.ID, "unit": unit}
+	if run, ok := r.in.Runs[job]; ok {
+		runID, params["runStarted"] = run.ID, run.Started
+	}
+	p, err := r.p.Job(r.ctx, label, job, runID, output, reads, params, value)
 	r.err = err
 	return Count{Label: label, Value: value, Unit: unit, Pin: p.ID}
+}
+
+func sumFormula(inputs []Count, total float64, what string) string {
+	parts := make([]string, 0, len(inputs))
+	for _, c := range inputs {
+		parts = append(parts, home.FormatCount(int64(c.Value)))
+	}
+	return strings.Join(parts, " + ") + " = " + home.FormatCount(int64(total)) + " (" + what + ")"
 }
 
 func (r *reader) derived(label, formula string, inputs []Count, value float64, unit string) Count {
@@ -144,9 +162,24 @@ func card(s Step, state, text, next string, counts ...Count) Card {
 	return Card{Step: s, State: state, Text: text, Next: next, Counts: counts}
 }
 
+func nameFor(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return "1 " + one
 	}
 	return home.FormatCount(int64(n)) + " " + many
+}
+
+// SharedCounts pins the counts Home shows too, with the same pin ids as the Pipeline cards.
+func SharedCounts(ctx context.Context, p Pinner, in *Input) (complete, issues Count, err error) {
+	r := &reader{ctx: ctx, p: p, in: in}
+	complete = r.completeness()
+	issues = IssuesCount(r, len(in.Facts.Issues))
+	return complete, issues, r.err
 }

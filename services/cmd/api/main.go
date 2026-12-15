@@ -25,6 +25,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/firehose"
 	lambdasvc "github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/aws-sdk-go-v2/service/scheduler"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
@@ -170,9 +171,8 @@ func main() {
 		Programs: store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(),
 		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage), NewSigningKey: app.NewSigningKey, AppDeployer: buildAppDeployer(awsCfg), Installer: buildInstaller(awsCfg, cfg.InstallMachine),
 		AppEnables: store.NewEnables(db, cfg.TableName), Audit: store.NewAudit(db, cfg.TableName, cfg.Stage),
-		Drafter:         llm.NewBedrockDrafter(guardBedrock(awsCfg, "drafter"), cfg.BedrockModelID),
-		DatasetVersions: datasets,
-		Runs:            store.NewRuns(db, cfg.TableName), Catalog: store.NewCatalog(db, cfg.TableName),
+		Drafter: llm.NewBedrockDrafter(guardBedrock(awsCfg, "drafter"), cfg.BedrockModelID), DatasetVersions: datasets,
+		Runs: store.NewRuns(db, cfg.TableName), Catalog: store.NewCatalog(db, cfg.TableName),
 		Tokens: &api.DynamoTokens{Client: db, Table: cfg.TableName}, Approvers: api.ExecutorApprovers{Configs: store.NewExecutors(db, cfg.TableName)},
 		Starter: gap.NewStepFunctionsStarter(sfn.NewFromConfig(awsCfg), cfg.RunMachine),
 		Events:  bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
@@ -187,7 +187,8 @@ func main() {
 		Worder: buildWorder(awsCfg, cfg), Roles: buildRoleTagger(awsCfg, cfg, store.NewGroups(db, cfg.TableName)), Groups: store.NewGroups(db, cfg.TableName), PackChoices: store.NewPacks(db, cfg.TableName),
 		CheckStore: store.NewChecks(db, cfg.TableName), Needs: store.NewNeeds(db, cfg.TableName), Sender: buildNeedSender(awsCfg, cfg, db), Agent: store.NewAgentStore(db, cfg.TableName, cfg.Stage, store.DefaultAgentBudgetUSD),
 		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Schedules: buildProgramSchedules(awsCfg, cfg), Home: buildHomeDeps(awsCfg, cfg, store.NewBlobs(db, cfg.TableName)),
-		Pins: store.NewPins(db, cfg.TableName), PinObjects: pinObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.ArtifactsBucket}}
+		Pins: store.NewPins(db, cfg.TableName), PinObjects: pinObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.ArtifactsBucket}, Docs: store.NewDocs(db, cfg.TableName),
+		Trail: store.NewAudit(db, cfg.TableName, cfg.Stage), MemoWords: guardBedrock(awsCfg, "memo"), AuditArchive: buildArchive(awsCfg, cfg)}
 	startLambda(awsCfg, cfg, deps)
 }
 
@@ -262,4 +263,25 @@ func (p pinObjects) GetObject(ctx context.Context, key string) ([]byte, error) {
 	}
 	defer out.Body.Close()
 	return io.ReadAll(out.Body)
+}
+
+type archiveObjects struct {
+	client *s3.Client
+	bucket string
+}
+
+func buildArchive(awsCfg aws.Config, cfg config.Config) api.ArchiveObjects {
+	if cfg.AuditBucket == "" {
+		return nil
+	}
+	return archiveObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.AuditBucket}
+}
+
+func (a archiveObjects) PutArchive(ctx context.Context, key string, body []byte) error {
+	_, err := a.client.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(a.bucket), Key: aws.String(key), Body: bytes.NewReader(body),
+		ContentType: aws.String("application/json"), ChecksumAlgorithm: s3types.ChecksumAlgorithmSha256})
+	if err != nil {
+		return fmt.Errorf("put %s: %w", key, err)
+	}
+	return nil
 }

@@ -1,0 +1,235 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/audit"
+	"github.com/quannh0308/ceap/services/internal/brain"
+	"github.com/quannh0308/ceap/services/internal/memo"
+	"github.com/quannh0308/ceap/services/internal/model"
+	"github.com/quannh0308/ceap/services/internal/portfolio"
+	"github.com/quannh0308/ceap/services/internal/program"
+)
+
+func (s *Server) trail() audit.Trail {
+	return audit.Trail{Store: s.deps.Trail, Account: s.cfg.Stage, Now: s.deps.Now}
+}
+
+// record writes one audit entry for the person behind the request; a stage without a trail writes none.
+func (s *Server) record(ctx context.Context, e audit.Entry) error {
+	if s.deps.Trail == nil {
+		return nil
+	}
+	if e.Actor == "" {
+		e.Actor, e.ActorKind = s.deps.Person(ctx), audit.ActorPerson
+	}
+	if e.Actor == "" {
+		e.Actor, e.ActorKind = s.deps.Actor(ctx), audit.ActorAgent
+	}
+	_, err := s.trail().Record(ctx, e)
+	return err
+}
+
+func (s *Server) ListModels(ctx context.Context, _ gen.ListModelsRequestObject) (gen.ListModelsResponseObject, error) {
+	rows, err := s.listLearnedRows(ctx)
+	if err != nil {
+		return nil, err
+	}
+	programRows, err := s.listProgramRows(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows = append(rows, programRows...)
+	portfolio.Sort(rows)
+	out := gen.ModelList{Items: make([]gen.ModelRow, 0, len(rows))}
+	for i := range rows {
+		out.Items = append(out.Items, convertModelRow(&rows[i]))
+	}
+	return gen.ListModels200JSONResponse(out), nil
+}
+
+func (s *Server) listLearnedRows(ctx context.Context) ([]portfolio.Row, error) {
+	if s.deps.Home.Blobs == nil {
+		return nil, nil
+	}
+	families, err := brain.ReadIndex(ctx, s.deps.Home.Blobs)
+	if err != nil {
+		return nil, err
+	}
+	out := []portfolio.Row{}
+	for _, id := range families {
+		x, actions, err := s.suggestActions(ctx, id)
+		if err != nil {
+			continue
+		}
+		st, _, err := brain.ReadState(ctx, s.deps.Home.Blobs, id)
+		if err != nil {
+			return nil, err
+		}
+		w := s.pinWriter(x.Family)
+		for i := range st.Models {
+			if st.Models[i].State == "no_labels" {
+				continue
+			}
+			r, err := portfolio.Learned(ctx, w, id, familyReads(x.Family), &st.Models[i], actions)
+			if err != nil {
+				return nil, err
+			}
+			r.Outcome = s.outcomeOf(ctx, x.Family, st.Models[i].Name).Label
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+func (s *Server) listProgramRows(ctx context.Context) ([]portfolio.Row, error) {
+	if s.deps.Catalog == nil || s.deps.Models.Registry == nil {
+		return nil, nil
+	}
+	programs, err := s.deps.Catalog.ListPrograms(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list program models: %w", err)
+	}
+	out := []portfolio.Row{}
+	seen := map[string]bool{}
+	for i := range programs {
+		v, err := s.deps.Programs.GetLatestProgram(ctx, programs[i].ID)
+		if err != nil {
+			continue
+		}
+		b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
+		if len(problems) > 0 || b.Spec.Rank == nil || seen[b.Spec.Rank.Model] {
+			continue
+		}
+		seen[b.Spec.Rank.Model] = true
+		view, err := model.DescribeModel(ctx, s.deps.Models.Registry, b.Spec.Rank.Model)
+		if err != nil {
+			continue
+		}
+		out = append(out, portfolio.Program(programs[i].ID, view))
+	}
+	return out, nil
+}
+
+func convertModelRow(r *portfolio.Row) gen.ModelRow {
+	drives := make([]gen.ModelDrive, 0, len(r.Drives))
+	for _, d := range r.Drives {
+		drives = append(drives, gen.ModelDrive{Id: d.ID, Title: d.Title, State: d.State, Blocked: optional(d.Blocked)})
+	}
+	out := gen.ModelRow{Ref: r.Ref, Name: r.Name, Path: r.Path, Family: optional(r.Family), Program: optional(r.Program), Outcome: cmpText(r.Outcome == "", r.Name, r.Outcome),
+		Verdict: r.Verdict, Decider: r.Decider, Drives: &drives, Link: r.Link,
+		AtStake: gen.AtStake{Value: r.AtStake.Value, Unit: r.AtStake.Unit, Pin: optional(r.AtStake.Pin), Text: r.AtStake.Text},
+		Trust:   gen.ModelTrustLine{Trusted: r.Trust.Trusted, Flags: append([]string{}, r.Trust.Flags...)},
+		Health:  gen.ModelHealthLine{State: r.Health.State, Reason: r.Health.Reason}}
+	if r.Version > 0 {
+		out.Version = &r.Version
+	}
+	return out
+}
+
+func convertMemo(m memo.Memo, versions int) gen.Memo {
+	out := gen.Memo{Id: m.ID, Version: m.Version, Versions: versions, Title: m.Title, State: m.State, FrozenAt: m.FrozenAt, Words: m.Words,
+		Source: gen.MemoSource{Kind: m.Source.Kind, Family: m.Source.Family, Id: m.Source.ID}, Summary: optional(m.Summary), Decision: optional(m.Decision),
+		Parts: make([]gen.MemoPart, 0, len(m.Parts)), Numbers: make([]gen.MemoNumber, 0, len(m.Numbers)), Changed: make([]gen.MemoChange, 0, len(m.Changed))}
+	for _, p := range m.Parts {
+		items, charts := append([]string{}, p.Items...), convertCharts(p.Charts)
+		out.Parts = append(out.Parts, gen.MemoPart{Key: p.Key, Title: p.Title, Text: p.Text, Items: &items, Charts: &charts})
+	}
+	for _, n := range m.Numbers {
+		out.Numbers = append(out.Numbers, gen.MemoNumber{Pin: n.Pin, Label: n.Label, Value: n.Value, Unit: n.Unit, Text: n.Text})
+	}
+	for _, c := range m.Changed {
+		out.Changed = append(out.Changed, gen.MemoChange{Label: c.Label, Before: c.Before, After: c.After})
+	}
+	if iv := m.Interval; iv != nil {
+		out.Interval = &gen.MemoInterval{Kind: iv.Kind, Mid: iv.Mid, Low: iv.Low, High: iv.High, Pin: iv.Pin, LikelyTooHigh: optional(iv.LikelyTooHigh), Text: iv.Text}
+	}
+	return out
+}
+
+func convertCharts(charts []memo.Chart) []gen.MemoChart {
+	out := make([]gen.MemoChart, 0, len(charts))
+	for _, c := range charts {
+		out = append(out, *convertChart(&c))
+	}
+	return out
+}
+
+func convertChart(c *memo.Chart) *gen.MemoChart {
+	if c == nil {
+		return nil
+	}
+	raw, _ := json.Marshal(c)
+	return decodeAs[gen.MemoChart](raw)
+}
+
+func (s *Server) ListAudit(ctx context.Context, req gen.ListAuditRequestObject) (gen.ListAuditResponseObject, error) {
+	if s.deps.Trail == nil {
+		return gen.ListAudit200JSONResponse(gen.AuditList{Items: []gen.AuditEntry{}}), nil
+	}
+	limit := 0
+	if req.Params.Limit != nil {
+		limit = *req.Params.Limit
+	}
+	entries, next, err := s.trail().List(ctx, derefText(req.Params.Before), limit)
+	if err != nil {
+		return nil, err
+	}
+	out := gen.AuditList{Items: make([]gen.AuditEntry, 0, len(entries)), Next: optional(next)}
+	cache := map[string]audit.Outcome{}
+	for i := range entries {
+		e := &entries[i]
+		after := audit.DescribeAfter(*e, s.outcomeOfEntry(ctx, e, cache), s.deps.Now())
+		out.Items = append(out.Items, convertEntry(e, after))
+	}
+	return gen.ListAudit200JSONResponse(out), nil
+}
+
+func convertEntry(e *audit.Entry, after audit.After) gen.AuditEntry {
+	pins := append([]string{}, e.Pins...)
+	afterPins := append([]string{}, after.Pins...)
+	return gen.AuditEntry{Id: e.ID, At: e.At, Unit: e.Unit, Actor: e.Actor, ActorKind: optional(e.ActorKind), Verb: e.Verb, Text: optional(e.Text),
+		Object: gen.AuditObject{Kind: e.Object.Kind, Id: e.Object.ID, Label: e.Object.Label, To: optional(e.Object.To)},
+		Pins:   pins, Before: optional(e.Before), After: optional(e.After), Note: optional(e.Note), Legacy: e.Legacy,
+		HappenedAfter: &gen.HappenedAfter{Kind: after.Kind, Text: after.Text, Pins: &afterPins}}
+}
+
+// outcomeOfEntry reads, at view time, what followed an action start or a proposal accept: its program's readout.
+func (s *Server) outcomeOfEntry(ctx context.Context, e *audit.Entry, cache map[string]audit.Outcome) audit.Outcome {
+	programID := e.Object.Program
+	if programID == "" {
+		return audit.Outcome{}
+	}
+	if o, ok := cache[programID]; ok {
+		return o
+	}
+	o := s.readProgramOutcome(ctx, programID)
+	cache[programID] = o
+	return o
+}
+
+func (s *Server) readProgramOutcome(ctx context.Context, programID string) audit.Outcome {
+	got, err := s.GetProgramReadout(ctx, gen.GetProgramReadoutRequestObject{Id: programID})
+	r, ok := got.(gen.GetProgramReadout200JSONResponse)
+	if err != nil || !ok {
+		return audit.Outcome{}
+	}
+	pins := []string{}
+	if r.Pins != nil {
+		for _, id := range *r.Pins {
+			pins = append(pins, id)
+		}
+		slices.Sort(pins)
+	}
+	if r.Status == "ok" && r.Lift != nil && len(r.Lift.Ci95) == 2 && r.Arms.Holdout.Outcomes > 0 {
+		return audit.Outcome{Holdout: &audit.Uplift{Abs: r.Lift.Abs, Low: r.Lift.Ci95[0], High: r.Lift.Ci95[1], From: r.Window.From, To: r.Window.To}, Pins: pins}
+	}
+	if r.Arms.Treated.Outcomes > 0 {
+		return audit.Outcome{Outcomes: fmt.Sprintf("%d of %d treated records had the outcome, %s to %s", r.Arms.Treated.Successes, r.Arms.Treated.Outcomes, r.Window.From, r.Window.To), Pins: pins}
+	}
+	return audit.Outcome{}
+}

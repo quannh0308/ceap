@@ -11,6 +11,7 @@ const (
 	NotRun    = "not_run"
 	Failed    = "failed"
 	Blocked   = "blocked"
+	Routed    = "routed"
 
 	LoopColdStart  = 1
 	LoopProduction = 2
@@ -32,7 +33,7 @@ type Step struct {
 var Steps = []Step{
 	{LoopColdStart, 0, "Problem framing", "decision, target, unit of analysis, cost of error", "brief", Partial, "cost of error per goal: planned, no milestone yet", ""},
 	{LoopColdStart, 1, "Ingest and parse", "files to tables, schema, versions", "details/tables", Partial, "log template mining", "39c"},
-	{LoopColdStart, 2, "EDA", "distributions, missing values, distinct counts, time coverage", "quality", Built, "", ""},
+	{LoopColdStart, 2, "First look at the data (EDA)", "distributions, missing values, distinct counts, time coverage", "quality", Built, "", ""},
 	{LoopColdStart, 3, "Clean and resolve", "quality issues, status columns, personal data masked", "quality", Partial, "entity resolution across systems", "39b"},
 	{LoopColdStart, 4, "Insights", "mined facts and the questions your data can answer", "", Built, "", ""},
 	{LoopColdStart, 5, "Label and features", "labels, point-in-time features, label checks", "brain", Built, "", ""},

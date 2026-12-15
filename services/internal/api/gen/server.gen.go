@@ -1476,6 +1476,62 @@ type AskConfigRequest struct {
 	Channels  AskChannelsRequest `json:"channels"`
 }
 
+// AtStake defines model for AtStake.
+type AtStake struct {
+	Pin *string `json:"pin,omitempty"`
+
+	// Text Example: about 3.6 bad reviews spotted early a week
+	Text string `json:"text"`
+
+	// Unit Example: bad reviews spotted early
+	Unit string `json:"unit"`
+
+	// Value Expected outcomes per week; absent when nothing is counted
+	Value *float64 `json:"value,omitempty"`
+}
+
+// AuditEntry defines model for AuditEntry.
+type AuditEntry struct {
+	Actor         string         `json:"actor"`
+	ActorKind     *string        `json:"actorKind,omitempty"`
+	After         *string        `json:"after,omitempty"`
+	At            time.Time      `json:"at"`
+	Before        *string        `json:"before,omitempty"`
+	HappenedAfter *HappenedAfter `json:"happenedAfter,omitempty"`
+	Id            string         `json:"id"`
+
+	// Legacy true when copied in from a history kept before the audit trail
+	Legacy bool        `json:"legacy"`
+	Note   *string     `json:"note,omitempty"`
+	Object AuditObject `json:"object"`
+	Pins   []string    `json:"pins"`
+
+	// Text What happened
+	Text *string `json:"text,omitempty"`
+
+	// Unit Example: u_root
+	Unit string `json:"unit"`
+
+	// Verb Example: accept
+	Verb string `json:"verb"`
+}
+
+// AuditList defines model for AuditList.
+type AuditList struct {
+	Items []AuditEntry `json:"items"`
+	Next  *string      `json:"next,omitempty"`
+}
+
+// AuditObject defines model for AuditObject.
+type AuditObject struct {
+	Id string `json:"id"`
+
+	// Kind Example: proposal
+	Kind  string  `json:"kind"`
+	Label string  `json:"label"`
+	To    *string `json:"to,omitempty"`
+}
+
 // AutofillSummary What auto-fill wrote, or in a dry run would write
 type AutofillSummary struct {
 	// FellThrough Gaps auto-fill tried and left to the next action
@@ -1967,6 +2023,9 @@ type DataQuestion struct {
 		// Template The template a new program starts from
 		Template *string `json:"template,omitempty"`
 	} `json:"next"`
+
+	// Pin The job pin of the mining run that found this fact
+	Pin      *string `json:"pin,omitempty"`
 	Question string  `json:"question"`
 	Score    float64 `json:"score"`
 
@@ -2070,13 +2129,16 @@ type DatasetCustomers struct {
 	Active90  *int64 `json:"active90,omitempty"`
 
 	// Contactable People with a contact value a campaign can use
-	Contactable *int64  `json:"contactable,omitempty"`
-	Id          string  `json:"id"`
-	MaxOrders   *int64  `json:"maxOrders,omitempty"`
-	People      int64   `json:"people"`
-	Reason      *string `json:"reason,omitempty"`
-	Repeat      int64   `json:"repeat"`
-	Segments    []struct {
+	Contactable *int64 `json:"contactable,omitempty"`
+	Id          string `json:"id"`
+	MaxOrders   *int64 `json:"maxOrders,omitempty"`
+	People      int64  `json:"people"`
+
+	// Pins The pin id behind each number of this response, by the field name of the number
+	Pins     *PinMap `json:"pins,omitempty"`
+	Reason   *string `json:"reason,omitempty"`
+	Repeat   int64   `json:"repeat"`
+	Segments []struct {
 		ActionId *string `json:"actionId,omitempty"`
 		Label    string  `json:"label"`
 		People   int64   `json:"people"`
@@ -2129,6 +2191,9 @@ type DatasetProducts struct {
 	Id     string `json:"id"`
 	Limit  int    `json:"limit"`
 	Offset int    `json:"offset"`
+
+	// Pins The pin id behind each number of this response, by the field name of the number
+	Pins *PinMap `json:"pins,omitempty"`
 
 	// Reason Why there is no product summary, for example no item column in the family
 	Reason   *string         `json:"reason,omitempty"`
@@ -2519,6 +2584,13 @@ type GroupLink struct {
 // GroupLinkSource defines model for GroupLink.Source.
 type GroupLinkSource string
 
+// HappenedAfter defines model for HappenedAfter.
+type HappenedAfter struct {
+	Kind string    `json:"kind"`
+	Pins *[]string `json:"pins,omitempty"`
+	Text string    `json:"text"`
+}
+
 // Headline defines model for Headline.
 type Headline struct {
 	// Label Example: orders
@@ -2709,12 +2781,142 @@ type Measured struct {
 	Value float64 `json:"value"`
 }
 
+// Memo defines model for Memo.
+type Memo struct {
+	// Changed The numbers that differ from the version before, after a Refresh
+	Changed  []MemoChange  `json:"changed"`
+	Decision *string       `json:"decision,omitempty"`
+	FrozenAt time.Time     `json:"frozenAt"`
+	Id       string        `json:"id"`
+	Interval *MemoInterval `json:"interval,omitempty"`
+	Numbers  []MemoNumber  `json:"numbers"`
+	Parts    []MemoPart    `json:"parts"`
+	Source   MemoSource    `json:"source"`
+	State    string        `json:"state"`
+	Summary  *string       `json:"summary,omitempty"`
+	Title    string        `json:"title"`
+	Version  int           `json:"version"`
+	Versions int           `json:"versions"`
+
+	// Words model when the stage model worded the text with pin placeholders, ceap when CEAP used its own text
+	Words string `json:"words"`
+}
+
+// MemoChange defines model for MemoChange.
+type MemoChange struct {
+	After  string `json:"after"`
+	Before string `json:"before"`
+	Label  string `json:"label"`
+}
+
+// MemoChart defines model for MemoChart.
+type MemoChart struct {
+	Bars []struct {
+		Highlight *bool   `json:"highlight,omitempty"`
+		Label     string  `json:"label"`
+		Value     float64 `json:"value"`
+	} `json:"bars"`
+	Note  string `json:"note"`
+	Pin   string `json:"pin"`
+	Title string `json:"title"`
+}
+
+// MemoInput defines model for MemoInput.
+type MemoInput struct {
+	Source MemoSource `json:"source"`
+}
+
+// MemoInterval defines model for MemoInterval.
+type MemoInterval struct {
+	High float64 `json:"high"`
+	Kind string  `json:"kind"`
+
+	// LikelyTooHigh Why the count is likely too high
+	LikelyTooHigh *string `json:"likelyTooHigh,omitempty"`
+	Low           float64 `json:"low"`
+	Mid           float64 `json:"mid"`
+	Pin           string  `json:"pin"`
+	Text          string  `json:"text"`
+}
+
+// MemoList defines model for MemoList.
+type MemoList struct {
+	Items []MemoSummary `json:"items"`
+}
+
+// MemoNumber defines model for MemoNumber.
+type MemoNumber struct {
+	Label string `json:"label"`
+	Pin   string `json:"pin"`
+
+	// Text The value in its display format
+	Text  string  `json:"text"`
+	Unit  string  `json:"unit"`
+	Value float64 `json:"value"`
+}
+
+// MemoPart defines model for MemoPart.
+type MemoPart struct {
+	Charts *[]MemoChart `json:"charts,omitempty"`
+	Items  *[]string    `json:"items,omitempty"`
+	Key    string       `json:"key"`
+
+	// Text Text with {pin:<id>} where a number goes
+	Text  string `json:"text"`
+	Title string `json:"title"`
+}
+
+// MemoSource defines model for MemoSource.
+type MemoSource struct {
+	Family string `json:"family"`
+	Id     string `json:"id"`
+	Kind   string `json:"kind"`
+}
+
+// MemoSummary defines model for MemoSummary.
+type MemoSummary struct {
+	FrozenAt time.Time `json:"frozenAt"`
+	Id       string    `json:"id"`
+
+	// Line The memo's expected outcome line
+	Line    *string `json:"line,omitempty"`
+	State   string  `json:"state"`
+	Title   string  `json:"title"`
+	Version int     `json:"version"`
+}
+
+// MemoUpdate defines model for MemoUpdate.
+type MemoUpdate struct {
+	Action   string  `json:"action"`
+	Decision *string `json:"decision,omitempty"`
+	Note     *string `json:"note,omitempty"`
+}
+
 // Model defines model for Model.
 type Model struct {
 	Champion *ModelVersion  `json:"champion,omitempty"`
 	Name     string         `json:"name"`
 	Program  string         `json:"program"`
 	Versions []ModelVersion `json:"versions"`
+}
+
+// ModelDrive defines model for ModelDrive.
+type ModelDrive struct {
+	Blocked *string `json:"blocked,omitempty"`
+	Id      string  `json:"id"`
+	State   string  `json:"state"`
+	Title   string  `json:"title"`
+}
+
+// ModelHealthLine defines model for ModelHealthLine.
+type ModelHealthLine struct {
+	Reason string `json:"reason"`
+	State  string `json:"state"`
+}
+
+// ModelList defines model for ModelList.
+type ModelList struct {
+	Items []ModelRow `json:"items"`
 }
 
 // ModelMetrics defines model for ModelMetrics.
@@ -2726,6 +2928,30 @@ type ModelMetrics struct {
 	PrecisionAtK  float64  `json:"precisionAtK"`
 	ReplayAuc     *float64 `json:"replayAuc,omitempty"`
 	ValueAtBudget float64  `json:"valueAtBudget"`
+}
+
+// ModelRow defines model for ModelRow.
+type ModelRow struct {
+	AtStake AtStake         `json:"atStake"`
+	Decider string          `json:"decider"`
+	Drives  *[]ModelDrive   `json:"drives,omitempty"`
+	Family  *string         `json:"family,omitempty"`
+	Health  ModelHealthLine `json:"health"`
+	Link    string          `json:"link"`
+	Name    string          `json:"name"`
+	Outcome string          `json:"outcome"`
+
+	// Path learned when CEAP learned it from the family's own outcomes, program when it ranks a program's records
+	Path    string  `json:"path"`
+	Program *string `json:"program,omitempty"`
+
+	// Ref Example: low-score-risk@olist_orders_full
+	Ref   string         `json:"ref"`
+	Trust ModelTrustLine `json:"trust"`
+
+	// Verdict Example: The rule decides: the model is 2.8% better, under the 10% bar.
+	Verdict string `json:"verdict"`
+	Version *int   `json:"version,omitempty"`
 }
 
 // ModelTrust Label checks, calibration and uncertainty of one model version
@@ -2754,6 +2980,12 @@ type ModelTrust struct {
 		Observed  float64 `json:"observed"`
 		Predicted float64 `json:"predicted"`
 	} `json:"reliability,omitempty"`
+}
+
+// ModelTrustLine defines model for ModelTrustLine.
+type ModelTrustLine struct {
+	Flags   []string `json:"flags"`
+	Trusted bool     `json:"trusted"`
 }
 
 // ModelVersion defines model for ModelVersion.
@@ -2951,6 +3183,9 @@ type PinLink struct {
 	To    string `json:"to"`
 }
 
+// PinMap The pin id behind each number of this response, by the field name of the number
+type PinMap map[string]string
+
 // PinRead defines model for PinRead.
 type PinRead struct {
 	Dataset  string  `json:"dataset"`
@@ -2960,9 +3195,19 @@ type PinRead struct {
 
 // PinRerun defines model for PinRerun.
 type PinRerun struct {
-	Id     string     `json:"id"`
-	Result [][]string `json:"result"`
-	Same   bool       `json:"same"`
+	Id string `json:"id"`
+
+	// Pinned The result CEAP pinned, to compare with result
+	Pinned *[][]string `json:"pinned,omitempty"`
+
+	// QueryId The Athena query of this run
+	QueryId *string    `json:"queryId,omitempty"`
+	RanAt   *time.Time `json:"ranAt,omitempty"`
+	Result  [][]string `json:"result"`
+	Same    bool       `json:"same"`
+
+	// Sql The SQL this run sent
+	Sql *string `json:"sql,omitempty"`
 }
 
 // PinSpill defines model for PinSpill.
@@ -3258,6 +3503,12 @@ type QualitySummary struct {
 	// Completeness Share of filled cells over the columns that have a role, 0 to 1
 	Completeness float64        `json:"completeness"`
 	Issues       []QualityIssue `json:"issues"`
+
+	// Total All open quality issues; issues lists the 5 largest
+	Total *int `json:"total,omitempty"`
+
+	// TotalPin The pin of the total
+	TotalPin *string `json:"totalPin,omitempty"`
 }
 
 // Readout defines model for Readout.
@@ -3288,12 +3539,15 @@ type Readout struct {
 	OrganicFactor *float64      `json:"organicFactor"`
 
 	// OverRateLimit Actions of live runs in the window that waited for a channel's rate limit; they are delayed, never dropped
-	OverRateLimit *int              `json:"overRateLimit,omitempty"`
-	ProgramId     string            `json:"programId"`
-	ReplayAuc     *float64          `json:"replayAuc"`
-	Replayed      bool              `json:"replayed"`
-	Status        ReadoutStatus     `json:"status"`
-	TimeToFix     *ReadoutTimeToFix `json:"timeToFix,omitempty"`
+	OverRateLimit *int `json:"overRateLimit,omitempty"`
+
+	// Pins The pin id behind each number of this response, by the field name of the number
+	Pins      *PinMap           `json:"pins,omitempty"`
+	ProgramId string            `json:"programId"`
+	ReplayAuc *float64          `json:"replayAuc"`
+	Replayed  bool              `json:"replayed"`
+	Status    ReadoutStatus     `json:"status"`
+	TimeToFix *ReadoutTimeToFix `json:"timeToFix,omitempty"`
 
 	// Value The average outcome value per subject in each arm (for example extra spend) from the outcome query, the difference and its 95% interval.
 	Value    *ReadoutValue `json:"value,omitempty"`
@@ -3426,6 +3680,57 @@ type Recipe struct {
 		Test   *RowSpan `json:"test,omitempty"`
 		Train  *RowSpan `json:"train,omitempty"`
 	} `json:"split,omitempty"`
+}
+
+// Report defines model for Report.
+type Report struct {
+	Blocks  []ReportBlock `json:"blocks"`
+	Id      string        `json:"id"`
+	SavedAt time.Time     `json:"savedAt"`
+	Title   string        `json:"title"`
+	Version int           `json:"version"`
+}
+
+// ReportBlock defines model for ReportBlock.
+type ReportBlock struct {
+	Chart *MemoChart `json:"chart,omitempty"`
+
+	// Footer The pin id
+	Footer *string `json:"footer,omitempty"`
+	Id     *string `json:"id,omitempty"`
+	Kind   string  `json:"kind"`
+	Label  *string `json:"label,omitempty"`
+
+	// Layout How a later slide export lays out this block on a 16:9 slide
+	Layout *string `json:"layout,omitempty"`
+	Memo   *string `json:"memo,omitempty"`
+	Pin    *string `json:"pin,omitempty"`
+	Text   *string `json:"text,omitempty"`
+
+	// Typed true when a person typed the number: it shows as typed, not pinned
+	Typed *bool    `json:"typed,omitempty"`
+	Unit  *string  `json:"unit,omitempty"`
+	Value *float64 `json:"value,omitempty"`
+}
+
+// ReportInput defines model for ReportInput.
+type ReportInput struct {
+	Blocks []ReportBlock `json:"blocks"`
+
+	// Export true to record an export of this version in the audit trail
+	Export *bool  `json:"export,omitempty"`
+	Title  string `json:"title"`
+}
+
+// ReportList defines model for ReportList.
+type ReportList struct {
+	Items []struct {
+		Blocks  int       `json:"blocks"`
+		Id      string    `json:"id"`
+		SavedAt time.Time `json:"savedAt"`
+		Title   string    `json:"title"`
+		Version int       `json:"version"`
+	} `json:"items"`
 }
 
 // ResultCaptured defines model for ResultCaptured.
@@ -3778,9 +4083,11 @@ type StepCard struct {
 	// Next What the person can do next
 	Next   *string `json:"next,omitempty"`
 	Number int     `json:"number"`
-	State  string  `json:"state"`
 
-	// Text Example: 5 tables READY, 443,707 rows.
+	// State routed when an app learns the step's outcome or CEAP refused it, so the step is not CEAP's to run
+	State string `json:"state"`
+
+	// Text Example: 5 tables ready, 443,707 rows.
 	Text string `json:"text"`
 }
 
@@ -3935,6 +4242,9 @@ type ValueTiers struct {
 // DatasetId defines model for DatasetId.
 type DatasetId = string
 
+// DocId defines model for DocId.
+type DocId = string
+
 // NeedId defines model for NeedId.
 type NeedId = string
 
@@ -3976,6 +4286,13 @@ type GetAnswerPageParams struct {
 	Token string `form:"token" json:"token"`
 }
 
+// ListAuditParams defines parameters for ListAudit.
+type ListAuditParams struct {
+	// Before The id of the oldest entry already read, for the next page
+	Before *string `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetDatasetParams defines parameters for GetDataset.
 type GetDatasetParams struct {
 	Include *GetDatasetParamsInclude `form:"include,omitempty" json:"include,omitempty"`
@@ -4010,6 +4327,11 @@ type SetDatasetStatusColumnsJSONBody struct {
 type GetLineageParams struct {
 	// Model The model ref, name@family
 	Model string `form:"model" json:"model"`
+}
+
+// GetMemoParams defines parameters for GetMemo.
+type GetMemoParams struct {
+	Version *int `form:"version,omitempty" json:"version,omitempty"`
 }
 
 // GetProgramParams defines parameters for GetProgram.
@@ -4095,6 +4417,12 @@ type SetDatasetStatusColumnsJSONRequestBody SetDatasetStatusColumnsJSONBody
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
 
+// CreateMemoJSONRequestBody defines body for CreateMemo for application/json ContentType.
+type CreateMemoJSONRequestBody = MemoInput
+
+// UpdateMemoJSONRequestBody defines body for UpdateMemo for application/json ContentType.
+type UpdateMemoJSONRequestBody = MemoUpdate
+
 // PostProgramsJSONRequestBody defines body for PostPrograms for application/json ContentType.
 type PostProgramsJSONRequestBody = ProgramSubmission
 
@@ -4118,6 +4446,12 @@ type PostProgramScoreJSONRequestBody = ScoreRequest
 
 // DecideProposalJSONRequestBody defines body for DecideProposal for application/json ContentType.
 type DecideProposalJSONRequestBody = ProposalDecision
+
+// CreateReportJSONRequestBody defines body for CreateReport for application/json ContentType.
+type CreateReportJSONRequestBody = ReportInput
+
+// UpdateReportJSONRequestBody defines body for UpdateReport for application/json ContentType.
+type UpdateReportJSONRequestBody = ReportInput
 
 // PostResultsJSONRequestBody defines body for PostResults for application/json ContentType.
 type PostResultsJSONRequestBody = ResultSubmission
@@ -4172,6 +4506,9 @@ type ServerInterface interface {
 	// InstallApp Install an app in this stage; a Lambda app deploys its own stack
 	// (POST /apps/{id}/install)
 	InstallApp(w http.ResponseWriter, r *http.Request, id string)
+	// ListAudit List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted
+	// (GET /audit)
+	ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams)
 	// GetConnectorRun Read one connector run and its status
 	// (GET /connector-runs/{id})
 	GetConnectorRun(w http.ResponseWriter, r *http.Request, id string)
@@ -4283,6 +4620,21 @@ type ServerInterface interface {
 	// GetLineage Follow a model from its source table versions to the actions that use it
 	// (GET /lineage)
 	GetLineage(w http.ResponseWriter, r *http.Request, params GetLineageParams)
+	// ListMemos List the decision memos, newest first
+	// (GET /memos)
+	ListMemos(w http.ResponseWriter, r *http.Request)
+	// CreateMemo Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
+	// (POST /memos)
+	CreateMemo(w http.ResponseWriter, r *http.Request)
+	// GetMemo Read one memo at its newest version, or at the version asked for
+	// (GET /memos/{id})
+	GetMemo(w http.ResponseWriter, r *http.Request, id DocId, params GetMemoParams)
+	// UpdateMemo Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry
+	// (PUT /memos/{id})
+	UpdateMemo(w http.ResponseWriter, r *http.Request, id DocId)
+	// ListModels List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
+	// (GET /models)
+	ListModels(w http.ResponseWriter, r *http.Request)
 	// GetModel Read a model's champion, its metrics and the last 10 versions
 	// (GET /models/{name})
 	GetModel(w http.ResponseWriter, r *http.Request, name string)
@@ -4355,6 +4707,18 @@ type ServerInterface interface {
 	// DecideProposal Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
 	// (POST /proposals/{itemId}/decision)
 	DecideProposal(w http.ResponseWriter, r *http.Request, itemId string)
+	// ListReports List the reports, newest first
+	// (GET /reports)
+	ListReports(w http.ResponseWriter, r *http.Request)
+	// CreateReport Make a report from an ordered list of blocks
+	// (POST /reports)
+	CreateReport(w http.ResponseWriter, r *http.Request)
+	// GetReport Read one report at its newest version
+	// (GET /reports/{id})
+	GetReport(w http.ResponseWriter, r *http.Request, id DocId)
+	// UpdateReport Save the report's blocks as a new version, or record an export
+	// (PUT /reports/{id})
+	UpdateReport(w http.ResponseWriter, r *http.Request, id DocId)
 	// PostResults Capture the answer to an ask, or an opt-out; the answer token is the only credential
 	// (POST /results)
 	PostResults(w http.ResponseWriter, r *http.Request)
@@ -4693,6 +5057,52 @@ func (siw *ServerInterfaceWrapper) InstallApp(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.InstallApp(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAudit operation middleware
+func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAuditParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAudit(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5782,6 +6192,116 @@ func (siw *ServerInterfaceWrapper) GetLineage(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ListMemos operation middleware
+func (siw *ServerInterfaceWrapper) ListMemos(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMemos(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMemo operation middleware
+func (siw *ServerInterfaceWrapper) CreateMemo(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMemo(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMemo operation middleware
+func (siw *ServerInterfaceWrapper) GetMemo(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DocId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMemoParams
+
+	// ------------- Optional query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMemo(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMemo operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMemo(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DocId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMemo(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListModels operation middleware
+func (siw *ServerInterfaceWrapper) ListModels(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListModels(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetModel operation middleware
 func (siw *ServerInterfaceWrapper) GetModel(w http.ResponseWriter, r *http.Request) {
 
@@ -6454,6 +6974,86 @@ func (siw *ServerInterfaceWrapper) DecideProposal(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListReports operation middleware
+func (siw *ServerInterfaceWrapper) ListReports(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReports(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateReport operation middleware
+func (siw *ServerInterfaceWrapper) CreateReport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateReport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetReport operation middleware
+func (siw *ServerInterfaceWrapper) GetReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DocId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateReport operation middleware
+func (siw *ServerInterfaceWrapper) UpdateReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DocId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateReport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PostResults operation middleware
 func (siw *ServerInterfaceWrapper) PostResults(w http.ResponseWriter, r *http.Request) {
 
@@ -6839,6 +7439,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineage", wrapper.GetLineage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/search", wrapper.Search)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/about/capabilities", wrapper.ListCapabilities)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models", wrapper.ListModels)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/memos", wrapper.ListMemos)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/memos", wrapper.CreateMemo)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/memos/{id}", wrapper.GetMemo)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/memos/{id}", wrapper.UpdateMemo)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports", wrapper.ListReports)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/reports", wrapper.CreateReport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports/{id}", wrapper.GetReport)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/reports/{id}", wrapper.UpdateReport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit", wrapper.ListAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/home", wrapper.GetDataHome)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/products", wrapper.ListDatasetProducts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/customers", wrapper.GetDatasetCustomers)
@@ -7629,6 +8239,56 @@ func (response InstallApp502JSONResponse) VisitInstallAppResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAuditRequestObject struct {
+	Params ListAuditParams
+}
+
+type ListAuditResponseObject interface {
+	VisitListAuditResponse(w http.ResponseWriter) error
+}
+
+type ListAudit200JSONResponse AuditList
+
+func (response ListAudit200JSONResponse) VisitListAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAudit400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListAudit400JSONResponse) VisitListAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAudit401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListAudit401JSONResponse) VisitListAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -10383,6 +11043,270 @@ func (response GetLineage404JSONResponse) VisitGetLineageResponse(w http.Respons
 	return err
 }
 
+type ListMemosRequestObject struct {
+}
+
+type ListMemosResponseObject interface {
+	VisitListMemosResponse(w http.ResponseWriter) error
+}
+
+type ListMemos200JSONResponse MemoList
+
+func (response ListMemos200JSONResponse) VisitListMemosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemos401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListMemos401JSONResponse) VisitListMemosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMemoRequestObject struct {
+	Body *CreateMemoJSONRequestBody
+}
+
+type CreateMemoResponseObject interface {
+	VisitCreateMemoResponse(w http.ResponseWriter) error
+}
+
+type CreateMemo201JSONResponse Memo
+
+func (response CreateMemo201JSONResponse) VisitCreateMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMemo400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateMemo400JSONResponse) VisitCreateMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMemo401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateMemo401JSONResponse) VisitCreateMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMemo404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateMemo404JSONResponse) VisitCreateMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMemoRequestObject struct {
+	Id     DocId `json:"id"`
+	Params GetMemoParams
+}
+
+type GetMemoResponseObject interface {
+	VisitGetMemoResponse(w http.ResponseWriter) error
+}
+
+type GetMemo200JSONResponse Memo
+
+func (response GetMemo200JSONResponse) VisitGetMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMemo400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetMemo400JSONResponse) VisitGetMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMemo401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetMemo401JSONResponse) VisitGetMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMemo404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetMemo404JSONResponse) VisitGetMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemoRequestObject struct {
+	Id   DocId `json:"id"`
+	Body *UpdateMemoJSONRequestBody
+}
+
+type UpdateMemoResponseObject interface {
+	VisitUpdateMemoResponse(w http.ResponseWriter) error
+}
+
+type UpdateMemo200JSONResponse Memo
+
+func (response UpdateMemo200JSONResponse) VisitUpdateMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemo400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateMemo400JSONResponse) VisitUpdateMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemo401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateMemo401JSONResponse) VisitUpdateMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemo404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateMemo404JSONResponse) VisitUpdateMemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListModelsRequestObject struct {
+}
+
+type ListModelsResponseObject interface {
+	VisitListModelsResponse(w http.ResponseWriter) error
+}
+
+type ListModels200JSONResponse ModelList
+
+func (response ListModels200JSONResponse) VisitListModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListModels401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListModels401JSONResponse) VisitListModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetModelRequestObject struct {
 	Name string `json:"name"`
 }
@@ -11944,6 +12868,220 @@ func (response DecideProposal409JSONResponse) VisitDecideProposalResponse(w http
 	return err
 }
 
+type ListReportsRequestObject struct {
+}
+
+type ListReportsResponseObject interface {
+	VisitListReportsResponse(w http.ResponseWriter) error
+}
+
+type ListReports200JSONResponse ReportList
+
+func (response ListReports200JSONResponse) VisitListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReports401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListReports401JSONResponse) VisitListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReportRequestObject struct {
+	Body *CreateReportJSONRequestBody
+}
+
+type CreateReportResponseObject interface {
+	VisitCreateReportResponse(w http.ResponseWriter) error
+}
+
+type CreateReport201JSONResponse Report
+
+func (response CreateReport201JSONResponse) VisitCreateReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateReport400JSONResponse) VisitCreateReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateReport401JSONResponse) VisitCreateReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportRequestObject struct {
+	Id DocId `json:"id"`
+}
+
+type GetReportResponseObject interface {
+	VisitGetReportResponse(w http.ResponseWriter) error
+}
+
+type GetReport200JSONResponse Report
+
+func (response GetReport200JSONResponse) VisitGetReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetReport400JSONResponse) VisitGetReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetReport401JSONResponse) VisitGetReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetReport404JSONResponse) VisitGetReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReportRequestObject struct {
+	Id   DocId `json:"id"`
+	Body *UpdateReportJSONRequestBody
+}
+
+type UpdateReportResponseObject interface {
+	VisitUpdateReportResponse(w http.ResponseWriter) error
+}
+
+type UpdateReport200JSONResponse Report
+
+func (response UpdateReport200JSONResponse) VisitUpdateReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateReport400JSONResponse) VisitUpdateReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateReport401JSONResponse) VisitUpdateReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateReport404JSONResponse) VisitUpdateReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostResultsRequestObject struct {
 	JSONBody     *PostResultsJSONRequestBody
 	FormdataBody *PostResultsFormdataRequestBody
@@ -12480,6 +13618,9 @@ type StrictServerInterface interface {
 	// InstallApp Install an app in this stage; a Lambda app deploys its own stack
 	// (POST /apps/{id}/install)
 	InstallApp(ctx context.Context, request InstallAppRequestObject) (InstallAppResponseObject, error)
+	// ListAudit List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted
+	// (GET /audit)
+	ListAudit(ctx context.Context, request ListAuditRequestObject) (ListAuditResponseObject, error)
 	// GetConnectorRun Read one connector run and its status
 	// (GET /connector-runs/{id})
 	GetConnectorRun(ctx context.Context, request GetConnectorRunRequestObject) (GetConnectorRunResponseObject, error)
@@ -12591,6 +13732,21 @@ type StrictServerInterface interface {
 	// GetLineage Follow a model from its source table versions to the actions that use it
 	// (GET /lineage)
 	GetLineage(ctx context.Context, request GetLineageRequestObject) (GetLineageResponseObject, error)
+	// ListMemos List the decision memos, newest first
+	// (GET /memos)
+	ListMemos(ctx context.Context, request ListMemosRequestObject) (ListMemosResponseObject, error)
+	// CreateMemo Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
+	// (POST /memos)
+	CreateMemo(ctx context.Context, request CreateMemoRequestObject) (CreateMemoResponseObject, error)
+	// GetMemo Read one memo at its newest version, or at the version asked for
+	// (GET /memos/{id})
+	GetMemo(ctx context.Context, request GetMemoRequestObject) (GetMemoResponseObject, error)
+	// UpdateMemo Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry
+	// (PUT /memos/{id})
+	UpdateMemo(ctx context.Context, request UpdateMemoRequestObject) (UpdateMemoResponseObject, error)
+	// ListModels List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
+	// (GET /models)
+	ListModels(ctx context.Context, request ListModelsRequestObject) (ListModelsResponseObject, error)
 	// GetModel Read a model's champion, its metrics and the last 10 versions
 	// (GET /models/{name})
 	GetModel(ctx context.Context, request GetModelRequestObject) (GetModelResponseObject, error)
@@ -12663,6 +13819,18 @@ type StrictServerInterface interface {
 	// DecideProposal Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
 	// (POST /proposals/{itemId}/decision)
 	DecideProposal(ctx context.Context, request DecideProposalRequestObject) (DecideProposalResponseObject, error)
+	// ListReports List the reports, newest first
+	// (GET /reports)
+	ListReports(ctx context.Context, request ListReportsRequestObject) (ListReportsResponseObject, error)
+	// CreateReport Make a report from an ordered list of blocks
+	// (POST /reports)
+	CreateReport(ctx context.Context, request CreateReportRequestObject) (CreateReportResponseObject, error)
+	// GetReport Read one report at its newest version
+	// (GET /reports/{id})
+	GetReport(ctx context.Context, request GetReportRequestObject) (GetReportResponseObject, error)
+	// UpdateReport Save the report's blocks as a new version, or record an export
+	// (PUT /reports/{id})
+	UpdateReport(ctx context.Context, request UpdateReportRequestObject) (UpdateReportResponseObject, error)
 	// PostResults Capture the answer to an ask, or an opt-out; the answer token is the only credential
 	// (POST /results)
 	PostResults(ctx context.Context, request PostResultsRequestObject) (PostResultsResponseObject, error)
@@ -13076,6 +14244,32 @@ func (sh *strictHandler) InstallApp(w http.ResponseWriter, r *http.Request, id s
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(InstallAppResponseObject); ok {
 		if err := validResponse.VisitInstallAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAudit operation middleware
+func (sh *strictHandler) ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams) {
+	var request ListAuditRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAudit(ctx, request.(ListAuditRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAudit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAuditResponseObject); ok {
+		if err := validResponse.VisitListAuditResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -14132,6 +15326,145 @@ func (sh *strictHandler) GetLineage(w http.ResponseWriter, r *http.Request, para
 	}
 }
 
+// ListMemos operation middleware
+func (sh *strictHandler) ListMemos(w http.ResponseWriter, r *http.Request) {
+	var request ListMemosRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMemos(ctx, request.(ListMemosRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMemos")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMemosResponseObject); ok {
+		if err := validResponse.VisitListMemosResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateMemo operation middleware
+func (sh *strictHandler) CreateMemo(w http.ResponseWriter, r *http.Request) {
+	var request CreateMemoRequestObject
+
+	var body CreateMemoJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateMemo(ctx, request.(CreateMemoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateMemo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateMemoResponseObject); ok {
+		if err := validResponse.VisitCreateMemoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMemo operation middleware
+func (sh *strictHandler) GetMemo(w http.ResponseWriter, r *http.Request, id DocId, params GetMemoParams) {
+	var request GetMemoRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMemo(ctx, request.(GetMemoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMemo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMemoResponseObject); ok {
+		if err := validResponse.VisitGetMemoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateMemo operation middleware
+func (sh *strictHandler) UpdateMemo(w http.ResponseWriter, r *http.Request, id DocId) {
+	var request UpdateMemoRequestObject
+
+	request.Id = id
+
+	var body UpdateMemoJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateMemo(ctx, request.(UpdateMemoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMemo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateMemoResponseObject); ok {
+		if err := validResponse.VisitUpdateMemoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListModels operation middleware
+func (sh *strictHandler) ListModels(w http.ResponseWriter, r *http.Request) {
+	var request ListModelsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListModels(ctx, request.(ListModelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListModels")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListModelsResponseObject); ok {
+		if err := validResponse.VisitListModelsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetModel operation middleware
 func (sh *strictHandler) GetModel(w http.ResponseWriter, r *http.Request, name string) {
 	var request GetModelRequestObject
@@ -14807,6 +16140,120 @@ func (sh *strictHandler) DecideProposal(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DecideProposalResponseObject); ok {
 		if err := validResponse.VisitDecideProposalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListReports operation middleware
+func (sh *strictHandler) ListReports(w http.ResponseWriter, r *http.Request) {
+	var request ListReportsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListReports(ctx, request.(ListReportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListReports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListReportsResponseObject); ok {
+		if err := validResponse.VisitListReportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateReport operation middleware
+func (sh *strictHandler) CreateReport(w http.ResponseWriter, r *http.Request) {
+	var request CreateReportRequestObject
+
+	var body CreateReportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateReport(ctx, request.(CreateReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateReportResponseObject); ok {
+		if err := validResponse.VisitCreateReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReport operation middleware
+func (sh *strictHandler) GetReport(w http.ResponseWriter, r *http.Request, id DocId) {
+	var request GetReportRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReport(ctx, request.(GetReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReportResponseObject); ok {
+		if err := validResponse.VisitGetReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateReport operation middleware
+func (sh *strictHandler) UpdateReport(w http.ResponseWriter, r *http.Request, id DocId) {
+	var request UpdateReportRequestObject
+
+	request.Id = id
+
+	var body UpdateReportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateReport(ctx, request.(UpdateReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateReportResponseObject); ok {
+		if err := validResponse.VisitUpdateReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

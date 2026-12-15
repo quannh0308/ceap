@@ -741,6 +741,205 @@ paths:
                 $ref: "#/components/schemas/Capabilities"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /models:
+    get:
+      operationId: listModels
+      x-mcp-tool: list_models
+      x-mcp-access: read
+      summary: List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
+      responses:
+        "200":
+          description: One row per model, the most at stake first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /memos:
+    get:
+      operationId: listMemos
+      summary: List the decision memos, newest first
+      responses:
+        "200":
+          description: The memos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemoList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createMemo
+      summary: Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemoInput"
+      responses:
+        "201":
+          description: The new memo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Memo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /memos/{id}:
+    parameters:
+      - $ref: "#/components/parameters/DocId"
+    get:
+      operationId: getMemo
+      x-mcp-tool: get_memo
+      x-mcp-access: read
+      summary: Read one memo at its newest version, or at the version asked for
+      parameters:
+        - name: version
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: The memo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Memo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateMemo
+      summary: Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemoUpdate"
+      responses:
+        "200":
+          description: The memo after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Memo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /reports:
+    get:
+      operationId: listReports
+      summary: List the reports, newest first
+      responses:
+        "200":
+          description: The reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createReport
+      summary: Make a report from an ordered list of blocks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportInput"
+      responses:
+        "201":
+          description: The new report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /reports/{id}:
+    parameters:
+      - $ref: "#/components/parameters/DocId"
+    get:
+      operationId: getReport
+      summary: Read one report at its newest version
+      responses:
+        "200":
+          description: The report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateReport
+      summary: Save the report's blocks as a new version, or record an export
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportInput"
+      responses:
+        "200":
+          description: The report after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /audit:
+    get:
+      operationId: listAudit
+      x-mcp-tool: list_audit
+      x-mcp-access: read
+      summary: List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted
+      parameters:
+        - name: before
+          in: query
+          required: false
+          description: The id of the oldest entry already read, for the next page
+          schema: { type: string, maxLength: 120 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: The entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /datasets/{id}/home:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -2002,6 +2201,11 @@ components:
       in: path
       required: true
       schema: { type: string, minLength: 1, maxLength: 200 }
+    DocId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9-]{1,80}$" }
     PinId:
       name: id
       in: path
@@ -2852,6 +3056,7 @@ components:
       type: object
       required: [kind, dataset, columns, question, finding, score, support, sql, action, chart, next]
       properties:
+        pin: { type: string, description: The job pin of the mining run that found this fact, with its SQL }
         kind:
           type: string
           description: The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text, segment, target, pattern
@@ -4120,6 +4325,7 @@ components:
       type: object
       required: [programId, window, metric, status, arms, lift, kinds, autofill, budget, holdoutShare, replayed, replayAuc, organicFactor, warnings]
       properties:
+        pins: { $ref: "#/components/schemas/PinMap" }
         overRateLimit:
           type: integer
           description: Actions of live runs in the window that waited for a channel's rate limit; they are delayed, never dropped
@@ -4718,6 +4924,8 @@ components:
           type: number
           format: double
           description: Share of filled cells over the columns that have a role, 0 to 1
+        total: { type: integer, description: All open quality issues; issues lists the 5 largest }
+        totalPin: { type: string, description: The pin of the total, the same pin Pipeline shows }
         issues:
           type: array
           maxItems: 5
@@ -4825,6 +5033,7 @@ components:
       type: object
       required: [id, state, total, filters, rows, limit, offset]
       properties:
+        pins: { $ref: "#/components/schemas/PinMap" }
         id: { type: string }
         state:
           type: string
@@ -4886,6 +5095,7 @@ components:
       type: object
       required: [id, state, people, repeat, segments]
       properties:
+        pins: { $ref: "#/components/schemas/PinMap" }
         id: { type: string }
         state:
           type: string
@@ -5430,8 +5640,9 @@ components:
         does: { type: string }
         state:
           type: string
-          pattern: "^(done|attention|not_run|failed|blocked)$"
-        text: { type: string, example: "5 tables READY, 443,707 rows." }
+          pattern: "^(done|attention|not_run|failed|blocked|routed)$"
+          description: routed when an app learns the step's outcome or CEAP refused it, so the step is not CEAP's to run
+        text: { type: string, example: "5 tables ready, 443,707 rows." }
         next: { type: string, description: What the person can do next }
         link: { type: string, description: The family page that holds the detail, relative to the family }
         counts:
@@ -5508,6 +5719,15 @@ components:
       properties:
         id: { type: string }
         same: { type: boolean }
+        queryId: { type: string, description: The Athena query of this run }
+        sql: { type: string, description: The SQL this run sent, with the FOR VERSION AS OF clause of each snapshot }
+        ranAt: { type: string, format: date-time }
+        pinned:
+          type: array
+          description: The result CEAP pinned, to compare with result
+          items:
+            type: array
+            items: { type: string }
         result:
           type: array
           items:
@@ -5571,6 +5791,315 @@ components:
           pattern: "^(built|partial|missing)$"
         planned: { type: string }
         milestone: { type: string }
+    PinMap:
+      type: object
+      description: The pin id behind each number of this response, by the field name of the number
+      additionalProperties: { type: string }
+    ModelList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ModelRow" }
+    ModelRow:
+      type: object
+      required: [ref, name, path, outcome, verdict, decider, atStake, trust, health, link]
+      properties:
+        ref: { type: string, example: "low-score-risk@olist_orders_full" }
+        name: { type: string }
+        path:
+          type: string
+          pattern: "^(learned|program)$"
+          description: learned when CEAP learned it from the family's own outcomes, program when it ranks a program's records
+        family: { type: string }
+        program: { type: string }
+        version: { type: integer }
+        outcome: { type: string }
+        verdict: { type: string, example: "The rule decides: the model is 2.8% better, under the 10% bar." }
+        decider:
+          type: string
+          pattern: "^(model|rule|none)$"
+        drives:
+          type: array
+          items: { $ref: "#/components/schemas/ModelDrive" }
+        atStake: { $ref: "#/components/schemas/AtStake" }
+        trust: { $ref: "#/components/schemas/ModelTrustLine" }
+        health: { $ref: "#/components/schemas/ModelHealthLine" }
+        link: { type: string }
+    ModelDrive:
+      type: object
+      required: [id, title, state]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        state: { type: string }
+        blocked: { type: string }
+    AtStake:
+      type: object
+      required: [text, unit]
+      properties:
+        value: { type: number, format: double, description: Expected outcomes per week; absent when nothing is counted }
+        unit: { type: string, example: "bad reviews spotted early" }
+        pin: { type: string }
+        text: { type: string, example: "about 3.6 bad reviews spotted early a week" }
+    ModelTrustLine:
+      type: object
+      required: [trusted, flags]
+      properties:
+        trusted: { type: boolean }
+        flags:
+          type: array
+          items: { type: string }
+    ModelHealthLine:
+      type: object
+      required: [state, reason]
+      properties:
+        state:
+          type: string
+          pattern: "^(healthy|watch|attention|not_monitored)$"
+        reason: { type: string }
+    MemoSource:
+      type: object
+      required: [kind, family, id]
+      properties:
+        kind:
+          type: string
+          pattern: "^(goal|model)$"
+        family: { type: string, maxLength: 120, pattern: "^[a-z0-9_]{1,120}$" }
+        id: { type: string, maxLength: 120, pattern: "^[a-z0-9-]{1,120}$" }
+    MemoInput:
+      type: object
+      required: [source]
+      properties:
+        source: { $ref: "#/components/schemas/MemoSource" }
+    MemoUpdate:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          pattern: "^(refresh|share|export|decide)$"
+        decision:
+          type: string
+          pattern: "^(approve|reject)$"
+        note: { type: string, maxLength: 500 }
+    MemoList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MemoSummary" }
+    MemoSummary:
+      type: object
+      required: [id, title, state, version, frozenAt]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        state:
+          type: string
+          pattern: "^(draft|shared|decided)$"
+        version: { type: integer }
+        frozenAt: { type: string, format: date-time }
+        line: { type: string, description: The memo's expected outcome line }
+    Memo:
+      type: object
+      required: [id, version, versions, title, source, state, frozenAt, words, parts, numbers, changed]
+      properties:
+        id: { type: string }
+        version: { type: integer }
+        versions: { type: integer }
+        title: { type: string }
+        source: { $ref: "#/components/schemas/MemoSource" }
+        state:
+          type: string
+          pattern: "^(draft|shared|decided)$"
+        frozenAt: { type: string, format: date-time }
+        words:
+          type: string
+          pattern: "^(model|ceap)$"
+          description: model when the stage model worded the text with pin placeholders, ceap when CEAP used its own text
+        summary: { type: string }
+        parts:
+          type: array
+          items: { $ref: "#/components/schemas/MemoPart" }
+        numbers:
+          type: array
+          items: { $ref: "#/components/schemas/MemoNumber" }
+        interval: { $ref: "#/components/schemas/MemoInterval" }
+        changed:
+          type: array
+          description: The numbers that differ from the version before, after a Refresh
+          items: { $ref: "#/components/schemas/MemoChange" }
+        decision: { type: string }
+    MemoPart:
+      type: object
+      required: [key, title, text]
+      properties:
+        key:
+          type: string
+          pattern: "^(problem|evidence|proposal|outcome|risks|ask)$"
+        title: { type: string }
+        text: { type: string, description: "Text with {pin:<id>} where a number goes" }
+        items:
+          type: array
+          items: { type: string }
+        charts:
+          type: array
+          maxItems: 3
+          items: { $ref: "#/components/schemas/MemoChart" }
+    MemoChart:
+      type: object
+      required: [title, pin, bars, note]
+      properties:
+        title: { type: string }
+        pin: { type: string }
+        note: { type: string }
+        bars:
+          type: array
+          items:
+            type: object
+            required: [label, value]
+            properties:
+              label: { type: string }
+              value: { type: number, format: double }
+              highlight: { type: boolean }
+    MemoNumber:
+      type: object
+      required: [pin, label, value, unit, text]
+      properties:
+        pin: { type: string }
+        label: { type: string }
+        value: { type: number, format: double }
+        unit: { type: string }
+        text: { type: string, description: The value in its display format }
+    MemoInterval:
+      type: object
+      required: [kind, mid, low, high, pin, text]
+      properties:
+        kind:
+          type: string
+          pattern: "^(predictive|readout)$"
+        mid: { type: number, format: double }
+        low: { type: number, format: double }
+        high: { type: number, format: double }
+        pin: { type: string }
+        likelyTooHigh: { type: string, description: Why the count is likely too high, from Known limits }
+        text: { type: string }
+    MemoChange:
+      type: object
+      required: [label, before, after]
+      properties:
+        label: { type: string }
+        before: { type: string }
+        after: { type: string }
+    ReportInput:
+      type: object
+      required: [title, blocks]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        blocks:
+          type: array
+          maxItems: 40
+          items: { $ref: "#/components/schemas/ReportBlock" }
+        export: { type: boolean, description: true to record an export of this version in the audit trail }
+    ReportList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, title, version, savedAt, blocks]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              version: { type: integer }
+              savedAt: { type: string, format: date-time }
+              blocks: { type: integer }
+    Report:
+      type: object
+      required: [id, title, version, savedAt, blocks]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        version: { type: integer }
+        savedAt: { type: string, format: date-time }
+        blocks:
+          type: array
+          items: { $ref: "#/components/schemas/ReportBlock" }
+    ReportBlock:
+      type: object
+      required: [kind]
+      properties:
+        id: { type: string }
+        kind:
+          type: string
+          pattern: "^(heading|text|number|chart|memo)$"
+        text: { type: string, maxLength: 2000 }
+        pin: { type: string, pattern: "^[0-9a-f]{64}$" }
+        value: { type: number, format: double }
+        unit: { type: string, maxLength: 40 }
+        label: { type: string, maxLength: 200 }
+        typed: { type: boolean, description: "true when a person typed the number: it shows as typed, not pinned" }
+        memo: { type: string, maxLength: 120 }
+        chart: { $ref: "#/components/schemas/MemoChart" }
+        layout:
+          type: string
+          pattern: "^(full|half|title)$"
+          description: How a later slide export lays out this block on a 16:9 slide
+        footer: { type: string, description: The pin id, data version and run time, printed under the block }
+    AuditList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AuditEntry" }
+        next: { type: string }
+    AuditEntry:
+      type: object
+      required: [id, at, unit, actor, verb, object, pins, legacy]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        unit: { type: string, example: u_root }
+        actor: { type: string }
+        actorKind:
+          type: string
+          pattern: "^(person|ceap|agent)$"
+        verb: { type: string, example: accept }
+        text: { type: string, description: What happened, in plain words }
+        object: { $ref: "#/components/schemas/AuditObject" }
+        pins:
+          type: array
+          items: { type: string }
+        before: { type: string }
+        after: { type: string }
+        note: { type: string }
+        legacy: { type: boolean, description: true when copied in from a history kept before the audit trail }
+        happenedAfter: { $ref: "#/components/schemas/HappenedAfter" }
+    AuditObject:
+      type: object
+      required: [kind, id, label]
+      properties:
+        kind: { type: string, example: proposal }
+        id: { type: string }
+        label: { type: string }
+        to: { type: string }
+    HappenedAfter:
+      type: object
+      required: [kind, text]
+      properties:
+        kind:
+          type: string
+          pattern: "^(readout|outcomes|health|none)$"
+        text: { type: string }
+        pins:
+          type: array
+          items: { type: string }
     Error:
       type: object
       required: [code, message, details]

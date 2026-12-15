@@ -166,6 +166,26 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "get_memo",
+		Operation:   "GetMemo",
+		Description: "Read one memo at its newest version, or at the version asked for",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"pattern":"^[a-z0-9-]{1,80}$","type":"string"},"query":{"additionalProperties":false,"properties":{"version":{"minimum":1,"type":"integer"}},"type":"object"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id    gen.DocId         `json:"id"`
+				Query gen.GetMemoParams `json:"query"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetMemo(ctx, gen.GetMemoRequestObject{Id: in.Id, Params: in.Query})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetMemoResponse)
+		},
+	},
+	{
 		Name:        "get_pipeline",
 		Operation:   "GetPipeline",
 		Description: "Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts",
@@ -239,6 +259,25 @@ var Tools = []Tool{
 				return describeError(err), nil
 			}
 			return recordResponse(resp.VisitListAppsResponse)
+		},
+	},
+	{
+		Name:        "list_audit",
+		Operation:   "ListAudit",
+		Description: "List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"query":{"additionalProperties":false,"properties":{"before":{"maxLength":120,"type":"string"},"limit":{"maximum":100,"minimum":1,"type":"integer"}},"type":"object"}},"required":[],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Query gen.ListAuditParams `json:"query"`
+			}
+			if err := decodeArgs(args, &in); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListAudit(ctx, gen.ListAuditRequestObject{Params: in.Query})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListAuditResponse)
 		},
 	},
 	{
@@ -335,6 +374,24 @@ var Tools = []Tool{
 				return describeError(err), nil
 			}
 			return recordResponse(resp.VisitGetRunResponse)
+		},
+	},
+	{
+		Name:        "list_models",
+		Operation:   "ListModels",
+		Description: "List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{},"required":[],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+			}
+			if err := decodeArgs(args, &in); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListModels(ctx, gen.ListModelsRequestObject{})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListModelsResponse)
 		},
 	},
 	{

@@ -21,8 +21,7 @@ const (
 
 func (r *reader) framing(s Step) Card {
 	models := len(r.in.Brain.Models)
-	goals := r.job("goals in the brief", "brief", r.in.Facts.Family.ID, "goals", nil, float64(r.in.Goals), "count")
-	outcomes := r.job("outcomes CEAP set out to learn", "brain", r.in.Brain.LearnedAt, "outcomes", r.brainReads(), float64(models), "count")
+	goals := r.job(nameFor(r.in.Goals, "goal in the brief", "goals in the brief"), "brief", r.in.Facts.Family.ID, "goals", nil, float64(r.in.Goals), "count")
 	text := "Your brief sets " + plural(r.in.Goals, "goal", "goals") + "."
 	if r.in.Mode == "data_only" {
 		text = "No brief yet: CEAP set its goals from the data alone."
@@ -30,6 +29,10 @@ func (r *reader) framing(s Step) Card {
 	if r.in.Goals == 0 && models == 0 {
 		return card(s, NotRun, "No goal yet.", "Write a short brief, or press Learn on What CEAP learned.", goals)
 	}
+	if models == 0 || r.onlyRouted() {
+		return card(s, Done, text, "", append([]Count{goals}, r.routed()...)...)
+	}
+	outcomes := r.job(nameFor(models, "outcome CEAP set out to learn", "outcomes CEAP set out to learn"), "brain", r.in.Brain.LearnedAt, "outcomes", r.brainReads(), float64(models), "count")
 	return card(s, Done, text, "", goals, outcomes)
 }
 
@@ -46,9 +49,9 @@ func (r *reader) ingest(s Step) Card {
 		total += m.Rows
 	}
 	n := len(rows)
-	tables := r.derived("tables READY", "count of the family's tables with status READY", rows, float64(n), "count")
-	sum := r.derived("rows", "sum of the rows of each READY table", rows, float64(total), "count")
-	text := fmt.Sprintf("%s READY, %s rows.", plural(n, "table", "tables"), home.FormatCount(total))
+	tables := r.derived(nameFor(n, "table ready", "tables ready"), fmt.Sprintf("count of the tables with a row count: %d", n), rows, float64(n), "count")
+	sum := r.derived(nameFor(int(total), "row", "rows"), sumFormula(rows, float64(total), "the rows of each table"), rows, float64(total), "count")
+	text := fmt.Sprintf("%s ready, %s.", plural(n, "table", "tables"), plural(int(total), "row", "rows"))
 	return card(s, Done, text, "", tables, sum)
 }
 
@@ -57,14 +60,18 @@ func (r *reader) eda(s Step) Card {
 	for _, m := range r.in.Facts.Family.Members {
 		cols += len(m.Columns)
 	}
-	profiled := r.job("columns profiled", "profile", r.runID(), "columns", r.reads(), float64(cols), "count")
-	findings := r.job("Data health findings", "checks", r.runID(), "failing findings", r.reads(), float64(r.in.Findings), "count")
-	complete := r.job("of records complete", "profile", r.runID(), "complete share", r.reads(), home.Completeness(r.in.Facts.Family), "share")
+	profiled := r.job(nameFor(cols, "column profiled", "columns profiled"), "profile", r.runID(), "columns profiled", r.reads(), float64(cols), "count")
+	findings := r.job(nameFor(r.in.Findings, "check failed", "checks failed"), "checks", r.runID(), "checks that failed", r.reads(), float64(r.in.Findings), "count")
+	complete := r.completeness()
 	if cols == 0 {
 		return card(s, NotRun, "No profile yet.", "Wait for the profile to finish.", profiled)
 	}
-	text := fmt.Sprintf("%s profiled, %s.", plural(cols, "column", "columns"), plural(r.in.Findings, "Data health finding", "Data health findings"))
+	text := fmt.Sprintf("%s profiled, %s.", plural(cols, "column", "columns"), plural(r.in.Findings, "check failed", "checks failed"))
 	return card(s, Done, text, "", profiled, findings, complete)
+}
+
+func (r *reader) completeness() Count {
+	return r.job("of records complete", "profile", r.runID(), "share of filled cells in columns with a role", r.reads(), home.Completeness(r.in.Facts.Family), "share")
 }
 
 func (r *reader) clean(s Step) Card {
@@ -77,14 +84,14 @@ func (r *reader) clean(s Step) Card {
 			}
 		}
 	}
-	personal := r.job("personal columns masked", "ingest", r.runID(), "personal columns", r.reads(), float64(masked), "count")
+	personal := r.job(nameFor(masked, "personal column masked", "personal columns masked"), "ingest", r.runID(), "personal columns masked", r.reads(), float64(masked), "count")
 	if len(issues) == 0 {
 		return card(s, Done, "No open quality issue. "+plural(masked, "personal column is", "personal columns are")+" masked.", "", personal)
 	}
 	top := issues[0]
-	worst := r.job(top.Label, "rollup", r.runID(), top.ID, r.reads(), float64(top.Count), top.Unit)
-	open := r.job("quality issues", "checks", r.runID(), "issues", r.reads(), float64(len(issues)), "count")
-	text := fmt.Sprintf("%s open. The largest: %s %s, %s.", plural(len(issues), "quality issue", "quality issues"), home.FormatCount(top.Count), top.Unit, strings.ToLower(top.Label))
+	worst := r.job(top.Label, "rollup", r.runID(), "the largest quality issue: "+strings.ToLower(top.Label), r.reads(), float64(top.Count), top.Unit)
+	open := IssuesCount(r, len(issues))
+	text := fmt.Sprintf("%s open; Quality lists the %d largest. The largest: %s %s, %s.", plural(len(issues), "quality issue", "quality issues"), min(len(issues), home.MaxIssues), home.FormatCount(top.Count), top.Unit, strings.ToLower(top.Label))
 	counts := []Count{worst, open}
 	if masked > 0 {
 		counts = append(counts, personal)
@@ -95,14 +102,14 @@ func (r *reader) clean(s Step) Card {
 func (r *reader) insights(s Step) Card {
 	facts := len(r.in.Facts.Questions)
 	can := countAnswers(r.in.Facts.Answers, func(a *packs.Answer) bool { return a.State == packs.StateCanLearn })
-	mined := r.job("facts mined", "mine", r.runID(), "facts", r.reads(), float64(facts), "count")
+	mined := r.job(nameFor(facts, "fact mined", "facts mined"), "mine", r.runID(), "facts mined", r.reads(), float64(facts), "count")
 	if facts == 0 {
 		return card(s, NotRun, "No facts mined yet.", "CEAP mines facts after the checks; open Summary later.", mined)
 	}
 	if can == 0 {
 		return card(s, Done, plural(facts, "fact", "facts")+" mined from the data.", "", mined)
 	}
-	answers := r.job("questions your data can answer", "mine", r.runID(), "answers", r.reads(), float64(can), "count")
+	answers := r.job(nameFor(can, "question your data can answer", "questions your data can answer"), "mine", r.runID(), "questions it can answer", r.reads(), float64(can), "count")
 	return card(s, Done, plural(facts, "fact", "facts")+" mined from the data.", "", mined, answers)
 }
 
@@ -127,21 +134,22 @@ func (r *reader) baseline(s Step) Card {
 	if c, ok := r.brainNotReady(s); ok {
 		return c
 	}
-	champions := r.brainCount("champion models", "champions", len(r.models(func(m *brain.Model) bool { return m.State == stateChampion })))
-	rule := r.brainCount("where the rule decides", "rule decides", len(r.models(func(m *brain.Model) bool { return brain.DeciderOf(m) == brain.DeciderRule })))
-	rejected := r.brainCount("models that did not beat the rule", "rejected", len(r.models(func(m *brain.Model) bool { return m.State == stateRejected })))
-	counts := append([]Count{champions, rule, rejected}, r.routed()...)
-	text := fmt.Sprintf("%s beat the rule; the rule decides %s.", plural(int(champions.Value), "model", "models"), plural(int(rule.Value), "outcome", "outcomes"))
-	return card(s, Done, text, "", counts...)
+	tested := len(r.models(func(m *brain.Model) bool { return m.State == stateChampion || m.State == stateRejected }))
+	won := len(r.models(func(m *brain.Model) bool { return m.State == stateChampion }))
+	all := r.brainCount(nameFor(tested, "model tested", "models tested"), "models tested against the rule", tested)
+	champions := r.derived(nameFor(won, "champion", "champions"), fmt.Sprintf("tested models that beat the rule: %d of %d", won, tested), []Count{all}, float64(won), "count")
+	lost := r.derived(nameFor(tested-won, "lost to the rule", "lost to the rule"), fmt.Sprintf("tested models that did not beat the rule, so the rule decides there: %d of %d", tested-won, tested), []Count{all}, float64(tested-won), "count")
+	text := fmt.Sprintf("%s tested: %d %s, %d lost to the rule (the rule decides there).", plural(tested, "model", "models"), won, nameFor(won, "is a champion", "are champions"), tested-won)
+	return card(s, Done, text, "", all, champions, lost)
 }
 
 func (r *reader) policy(s Step) Card {
 	all := r.in.Actions
 	running := filterActions(all, home.StateRunning)
 	blocked := filterActions(all, home.StateBlocked)
-	ranked := r.job("actions ranked", "home", r.runID(), "actions", r.reads(), float64(len(all)), "count")
-	run := r.derived("actions running", "count of ranked actions in state running", []Count{ranked}, float64(len(running)), "count")
-	wait := r.derived("actions blocked", "count of ranked actions in state blocked", []Count{ranked}, float64(len(blocked)), "count")
+	ranked := r.job(nameFor(len(all), "action ranked", "actions ranked"), "home", r.runID(), "actions ranked", r.reads(), float64(len(all)), "count")
+	run := r.derived(nameFor(len(running), "action running", "actions running"), fmt.Sprintf("ranked actions in state running: %d of %d", len(running), len(all)), []Count{ranked}, float64(len(running)), "count")
+	wait := r.derived(nameFor(len(blocked), "action blocked", "actions blocked"), fmt.Sprintf("ranked actions in state blocked: %d of %d", len(blocked), len(all)), []Count{ranked}, float64(len(blocked)), "count")
 	switch {
 	case len(blocked) > 0:
 		text := fmt.Sprintf("%s ranked; %d running, %d blocked: %s.", plural(len(all), "action", "actions"), len(running), len(blocked), strings.TrimSuffix(blocked[0].Blocked, "."))
@@ -156,7 +164,7 @@ func (r *reader) policy(s Step) Card {
 func (r *reader) brainNotReady(s Step) (Card, bool) {
 	b := r.in.Brain
 	switch {
-	case !r.in.Learned && len(r.routedAnswers()) > 0:
+	case r.onlyRouted():
 		return r.routedOnly(s), true
 	case !r.in.Learned:
 		return card(s, NotRun, "CEAP has not learned from this family yet.", "Press Learn on What CEAP learned."), true
@@ -166,6 +174,11 @@ func (r *reader) brainNotReady(s Step) (Card, bool) {
 		return card(s, Failed, "The last learn run failed: "+b.Error, "Press Learn again on What CEAP learned."), true
 	}
 	return Card{}, false
+}
+
+// IssuesCount pins the number of open quality issues; Home and Pipeline show the same pin.
+func IssuesCount(r *reader, n int) Count {
+	return r.job(nameFor(n, "quality issue open", "quality issues open"), "checks", r.runID(), "open quality issues", r.reads(), float64(n), "count")
 }
 
 func (r *reader) brainCount(label, output string, n int) Count {
@@ -184,14 +197,26 @@ func (r *reader) routedOnly(s Step) Card {
 			via = append(via, strings.ReplaceAll(a.Name, "-", " ")+" ("+packs.AppTitle(a.App)+")")
 		}
 	}
-	text := "CEAP's own models have nothing to learn here"
+	text := "CEAP builds no labels or features here"
+	if s.Number == 6 {
+		text = "Not CEAP's to learn, so CEAP compares no baseline and no model"
+	}
 	if len(via) > 0 {
-		text += "; an app learns " + strings.Join(via, ", ")
+		text += ": an app learns " + strings.Join(via, ", ")
 	}
 	if len(refused) > 0 {
 		text += "; refused, because it cannot be tested fairly: " + strings.Join(refused, ", ")
 	}
-	return card(s, Done, text+".", "", r.routed()...)
+	if s.Number == 6 {
+		apps := r.job(nameFor(len(via), "app that learns here", "apps that learn here"), "packs", r.runID(), "apps that learn an outcome of this family", r.reads(), float64(len(via)), "count")
+		models := r.job("CEAP models", "brain", r.runID(), "models CEAP trained here", r.reads(), 0, "count")
+		return card(s, Routed, text+".", "", apps, models)
+	}
+	return card(s, Routed, text+".", "", r.routed()...)
+}
+
+func (r *reader) onlyRouted() bool {
+	return len(r.routedAnswers()) > 0 && len(r.models(func(m *brain.Model) bool { return m.State != stateNoLabels })) == 0
 }
 
 func (r *reader) routedAnswers() []packs.Answer {
@@ -210,10 +235,10 @@ func (r *reader) routed() []Count {
 	refused := countAnswers(answers, func(a *packs.Answer) bool { return a.State == packs.StateRefused })
 	var out []Count
 	if via > 0 {
-		out = append(out, r.job("outcomes an app learns", "mine", r.runID(), "routed outcomes", r.reads(), float64(via), "count"))
+		out = append(out, r.job(nameFor(via, "outcome an app learns", "outcomes an app learns"), "mine", r.runID(), "outcomes an app learns", r.reads(), float64(via), "count"))
 	}
 	if refused > 0 {
-		out = append(out, r.job("outcomes CEAP refused to learn", "mine", r.runID(), "refused outcomes", r.reads(), float64(refused), "count"))
+		out = append(out, r.job(nameFor(refused, "outcome CEAP refused to learn", "outcomes CEAP refused to learn"), "mine", r.runID(), "outcomes CEAP refused to learn", r.reads(), float64(refused), "count"))
 	}
 	return out
 }

@@ -31,6 +31,7 @@ type Config struct {
 	TrainMachine    string
 
 	ArtifactsBucket string
+	AuditBucket     string
 	ResultsStream   string
 
 	BedrockModelID string
@@ -106,12 +107,12 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		TableCatalog:  values["CEAP_TABLE_CATALOG"],
 		RunMachine:    values["CEAP_RUN_STATE_MACHINE"],
 
-		BedrockModelID:    values["CEAP_BEDROCK_MODEL_ID"],
-		UserPoolID:        values["CEAP_USER_POOL_ID"],
-		KeyID:             values["CEAP_KEY_ID"],
-		AnswerKeySecret:   values["CEAP_ANSWER_KEY_SECRET"],
-		ResultsStream:     values["CEAP_RESULTS_STREAM"],
-		ArtifactsBucket:   getenv("CEAP_ARTIFACTS_BUCKET"),
+		BedrockModelID:  values["CEAP_BEDROCK_MODEL_ID"],
+		UserPoolID:      values["CEAP_USER_POOL_ID"],
+		KeyID:           values["CEAP_KEY_ID"],
+		AnswerKeySecret: values["CEAP_ANSWER_KEY_SECRET"],
+		ResultsStream:   values["CEAP_RESULTS_STREAM"],
+		ArtifactsBucket: getenv("CEAP_ARTIFACTS_BUCKET"), AuditBucket: getenv("CEAP_AUDIT_BUCKET"),
 		TrainMachine:      getenv("CEAP_TRAIN_STATE_MACHINE"),
 		Region:            getenv("AWS_REGION"),
 		AppDeployerRole:   getenv("CEAP_APP_DEPLOYER_ROLE"),

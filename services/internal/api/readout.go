@@ -63,10 +63,11 @@ func (s *Server) GetProgramReadout(ctx context.Context, req gen.GetProgramReadou
 	if out.Live, err = s.applyLiveCheck(ctx, req.Id, r); err != nil {
 		return nil, err
 	}
-	if out.OverRateLimit, err = s.findOverRateLimit(ctx, req.Id, w); err != nil {
-		return nil, err
+	out.OverRateLimit, err = s.findOverRateLimit(ctx, req.Id, w)
+	if err == nil {
+		err = s.pinReadout(ctx, req.Id, &out)
 	}
-	return gen.GetProgramReadout200JSONResponse(out), nil
+	return gen.GetProgramReadout200JSONResponse(out), err
 }
 
 func (s *Server) findOverRateLimit(ctx context.Context, programID string, w readout.Window) (*int, error) {

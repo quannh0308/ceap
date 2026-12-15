@@ -20,6 +20,7 @@ type ScheduledRunner interface {
 	RefreshHome(ctx context.Context, datasetID, programID string) error
 	LearnBrains(ctx context.Context) error
 	ReadBrief(ctx context.Context, datasetID string) error
+	ArchiveAudit(ctx context.Context, raw json.RawMessage) (bool, error)
 }
 
 // LearnBrainsEvent is what the weekly schedule sends to relearn every family.
@@ -43,6 +44,9 @@ type receiptsFileEvent struct {
 
 func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context, raw json.RawMessage) (any, error) {
 	return func(ctx context.Context, raw json.RawMessage) (any, error) {
+		if handled, err := runs.ArchiveAudit(ctx, raw); handled {
+			return nil, err
+		}
 		if handled, err := routeScheduled(ctx, raw, runs); handled {
 			return nil, err
 		}

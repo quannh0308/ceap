@@ -1473,6 +1473,62 @@ type AskConfigRequest struct {
 	Channels  AskChannelsRequest `json:"channels"`
 }
 
+// AtStake defines model for AtStake.
+type AtStake struct {
+	Pin *string `json:"pin,omitempty"`
+
+	// Text Example: about 3.6 bad reviews spotted early a week
+	Text string `json:"text"`
+
+	// Unit Example: bad reviews spotted early
+	Unit string `json:"unit"`
+
+	// Value Expected outcomes per week; absent when nothing is counted
+	Value *float64 `json:"value,omitempty"`
+}
+
+// AuditEntry defines model for AuditEntry.
+type AuditEntry struct {
+	Actor         string         `json:"actor"`
+	ActorKind     *string        `json:"actorKind,omitempty"`
+	After         *string        `json:"after,omitempty"`
+	At            time.Time      `json:"at"`
+	Before        *string        `json:"before,omitempty"`
+	HappenedAfter *HappenedAfter `json:"happenedAfter,omitempty"`
+	Id            string         `json:"id"`
+
+	// Legacy true when copied in from a history kept before the audit trail
+	Legacy bool        `json:"legacy"`
+	Note   *string     `json:"note,omitempty"`
+	Object AuditObject `json:"object"`
+	Pins   []string    `json:"pins"`
+
+	// Text What happened
+	Text *string `json:"text,omitempty"`
+
+	// Unit Example: u_root
+	Unit string `json:"unit"`
+
+	// Verb Example: accept
+	Verb string `json:"verb"`
+}
+
+// AuditList defines model for AuditList.
+type AuditList struct {
+	Items []AuditEntry `json:"items"`
+	Next  *string      `json:"next,omitempty"`
+}
+
+// AuditObject defines model for AuditObject.
+type AuditObject struct {
+	Id string `json:"id"`
+
+	// Kind Example: proposal
+	Kind  string  `json:"kind"`
+	Label string  `json:"label"`
+	To    *string `json:"to,omitempty"`
+}
+
 // AutofillSummary What auto-fill wrote, or in a dry run would write
 type AutofillSummary struct {
 	// FellThrough Gaps auto-fill tried and left to the next action
@@ -1964,6 +2020,9 @@ type DataQuestion struct {
 		// Template The template a new program starts from
 		Template *string `json:"template,omitempty"`
 	} `json:"next"`
+
+	// Pin The job pin of the mining run that found this fact
+	Pin      *string `json:"pin,omitempty"`
 	Question string  `json:"question"`
 	Score    float64 `json:"score"`
 
@@ -2067,13 +2126,16 @@ type DatasetCustomers struct {
 	Active90  *int64 `json:"active90,omitempty"`
 
 	// Contactable People with a contact value a campaign can use
-	Contactable *int64  `json:"contactable,omitempty"`
-	Id          string  `json:"id"`
-	MaxOrders   *int64  `json:"maxOrders,omitempty"`
-	People      int64   `json:"people"`
-	Reason      *string `json:"reason,omitempty"`
-	Repeat      int64   `json:"repeat"`
-	Segments    []struct {
+	Contactable *int64 `json:"contactable,omitempty"`
+	Id          string `json:"id"`
+	MaxOrders   *int64 `json:"maxOrders,omitempty"`
+	People      int64  `json:"people"`
+
+	// Pins The pin id behind each number of this response, by the field name of the number
+	Pins     *PinMap `json:"pins,omitempty"`
+	Reason   *string `json:"reason,omitempty"`
+	Repeat   int64   `json:"repeat"`
+	Segments []struct {
 		ActionId *string `json:"actionId,omitempty"`
 		Label    string  `json:"label"`
 		People   int64   `json:"people"`
@@ -2126,6 +2188,9 @@ type DatasetProducts struct {
 	Id     string `json:"id"`
 	Limit  int    `json:"limit"`
 	Offset int    `json:"offset"`
+
+	// Pins The pin id behind each number of this response, by the field name of the number
+	Pins *PinMap `json:"pins,omitempty"`
 
 	// Reason Why there is no product summary, for example no item column in the family
 	Reason   *string         `json:"reason,omitempty"`
@@ -2516,6 +2581,13 @@ type GroupLink struct {
 // GroupLinkSource defines model for GroupLink.Source.
 type GroupLinkSource string
 
+// HappenedAfter defines model for HappenedAfter.
+type HappenedAfter struct {
+	Kind string    `json:"kind"`
+	Pins *[]string `json:"pins,omitempty"`
+	Text string    `json:"text"`
+}
+
 // Headline defines model for Headline.
 type Headline struct {
 	// Label Example: orders
@@ -2706,12 +2778,142 @@ type Measured struct {
 	Value float64 `json:"value"`
 }
 
+// Memo defines model for Memo.
+type Memo struct {
+	// Changed The numbers that differ from the version before, after a Refresh
+	Changed  []MemoChange  `json:"changed"`
+	Decision *string       `json:"decision,omitempty"`
+	FrozenAt time.Time     `json:"frozenAt"`
+	Id       string        `json:"id"`
+	Interval *MemoInterval `json:"interval,omitempty"`
+	Numbers  []MemoNumber  `json:"numbers"`
+	Parts    []MemoPart    `json:"parts"`
+	Source   MemoSource    `json:"source"`
+	State    string        `json:"state"`
+	Summary  *string       `json:"summary,omitempty"`
+	Title    string        `json:"title"`
+	Version  int           `json:"version"`
+	Versions int           `json:"versions"`
+
+	// Words model when the stage model worded the text with pin placeholders, ceap when CEAP used its own text
+	Words string `json:"words"`
+}
+
+// MemoChange defines model for MemoChange.
+type MemoChange struct {
+	After  string `json:"after"`
+	Before string `json:"before"`
+	Label  string `json:"label"`
+}
+
+// MemoChart defines model for MemoChart.
+type MemoChart struct {
+	Bars []struct {
+		Highlight *bool   `json:"highlight,omitempty"`
+		Label     string  `json:"label"`
+		Value     float64 `json:"value"`
+	} `json:"bars"`
+	Note  string `json:"note"`
+	Pin   string `json:"pin"`
+	Title string `json:"title"`
+}
+
+// MemoInput defines model for MemoInput.
+type MemoInput struct {
+	Source MemoSource `json:"source"`
+}
+
+// MemoInterval defines model for MemoInterval.
+type MemoInterval struct {
+	High float64 `json:"high"`
+	Kind string  `json:"kind"`
+
+	// LikelyTooHigh Why the count is likely too high
+	LikelyTooHigh *string `json:"likelyTooHigh,omitempty"`
+	Low           float64 `json:"low"`
+	Mid           float64 `json:"mid"`
+	Pin           string  `json:"pin"`
+	Text          string  `json:"text"`
+}
+
+// MemoList defines model for MemoList.
+type MemoList struct {
+	Items []MemoSummary `json:"items"`
+}
+
+// MemoNumber defines model for MemoNumber.
+type MemoNumber struct {
+	Label string `json:"label"`
+	Pin   string `json:"pin"`
+
+	// Text The value in its display format
+	Text  string  `json:"text"`
+	Unit  string  `json:"unit"`
+	Value float64 `json:"value"`
+}
+
+// MemoPart defines model for MemoPart.
+type MemoPart struct {
+	Charts *[]MemoChart `json:"charts,omitempty"`
+	Items  *[]string    `json:"items,omitempty"`
+	Key    string       `json:"key"`
+
+	// Text Text with {pin:<id>} where a number goes
+	Text  string `json:"text"`
+	Title string `json:"title"`
+}
+
+// MemoSource defines model for MemoSource.
+type MemoSource struct {
+	Family string `json:"family"`
+	Id     string `json:"id"`
+	Kind   string `json:"kind"`
+}
+
+// MemoSummary defines model for MemoSummary.
+type MemoSummary struct {
+	FrozenAt time.Time `json:"frozenAt"`
+	Id       string    `json:"id"`
+
+	// Line The memo's expected outcome line
+	Line    *string `json:"line,omitempty"`
+	State   string  `json:"state"`
+	Title   string  `json:"title"`
+	Version int     `json:"version"`
+}
+
+// MemoUpdate defines model for MemoUpdate.
+type MemoUpdate struct {
+	Action   string  `json:"action"`
+	Decision *string `json:"decision,omitempty"`
+	Note     *string `json:"note,omitempty"`
+}
+
 // Model defines model for Model.
 type Model struct {
 	Champion *ModelVersion  `json:"champion,omitempty"`
 	Name     string         `json:"name"`
 	Program  string         `json:"program"`
 	Versions []ModelVersion `json:"versions"`
+}
+
+// ModelDrive defines model for ModelDrive.
+type ModelDrive struct {
+	Blocked *string `json:"blocked,omitempty"`
+	Id      string  `json:"id"`
+	State   string  `json:"state"`
+	Title   string  `json:"title"`
+}
+
+// ModelHealthLine defines model for ModelHealthLine.
+type ModelHealthLine struct {
+	Reason string `json:"reason"`
+	State  string `json:"state"`
+}
+
+// ModelList defines model for ModelList.
+type ModelList struct {
+	Items []ModelRow `json:"items"`
 }
 
 // ModelMetrics defines model for ModelMetrics.
@@ -2723,6 +2925,30 @@ type ModelMetrics struct {
 	PrecisionAtK  float64  `json:"precisionAtK"`
 	ReplayAuc     *float64 `json:"replayAuc,omitempty"`
 	ValueAtBudget float64  `json:"valueAtBudget"`
+}
+
+// ModelRow defines model for ModelRow.
+type ModelRow struct {
+	AtStake AtStake         `json:"atStake"`
+	Decider string          `json:"decider"`
+	Drives  *[]ModelDrive   `json:"drives,omitempty"`
+	Family  *string         `json:"family,omitempty"`
+	Health  ModelHealthLine `json:"health"`
+	Link    string          `json:"link"`
+	Name    string          `json:"name"`
+	Outcome string          `json:"outcome"`
+
+	// Path learned when CEAP learned it from the family's own outcomes, program when it ranks a program's records
+	Path    string  `json:"path"`
+	Program *string `json:"program,omitempty"`
+
+	// Ref Example: low-score-risk@olist_orders_full
+	Ref   string         `json:"ref"`
+	Trust ModelTrustLine `json:"trust"`
+
+	// Verdict Example: The rule decides: the model is 2.8% better, under the 10% bar.
+	Verdict string `json:"verdict"`
+	Version *int   `json:"version,omitempty"`
 }
 
 // ModelTrust Label checks, calibration and uncertainty of one model version
@@ -2751,6 +2977,12 @@ type ModelTrust struct {
 		Observed  float64 `json:"observed"`
 		Predicted float64 `json:"predicted"`
 	} `json:"reliability,omitempty"`
+}
+
+// ModelTrustLine defines model for ModelTrustLine.
+type ModelTrustLine struct {
+	Flags   []string `json:"flags"`
+	Trusted bool     `json:"trusted"`
 }
 
 // ModelVersion defines model for ModelVersion.
@@ -2948,6 +3180,9 @@ type PinLink struct {
 	To    string `json:"to"`
 }
 
+// PinMap The pin id behind each number of this response, by the field name of the number
+type PinMap map[string]string
+
 // PinRead defines model for PinRead.
 type PinRead struct {
 	Dataset  string  `json:"dataset"`
@@ -2957,9 +3192,19 @@ type PinRead struct {
 
 // PinRerun defines model for PinRerun.
 type PinRerun struct {
-	Id     string     `json:"id"`
-	Result [][]string `json:"result"`
-	Same   bool       `json:"same"`
+	Id string `json:"id"`
+
+	// Pinned The result CEAP pinned, to compare with result
+	Pinned *[][]string `json:"pinned,omitempty"`
+
+	// QueryId The Athena query of this run
+	QueryId *string    `json:"queryId,omitempty"`
+	RanAt   *time.Time `json:"ranAt,omitempty"`
+	Result  [][]string `json:"result"`
+	Same    bool       `json:"same"`
+
+	// Sql The SQL this run sent
+	Sql *string `json:"sql,omitempty"`
 }
 
 // PinSpill defines model for PinSpill.
@@ -3255,6 +3500,12 @@ type QualitySummary struct {
 	// Completeness Share of filled cells over the columns that have a role, 0 to 1
 	Completeness float64        `json:"completeness"`
 	Issues       []QualityIssue `json:"issues"`
+
+	// Total All open quality issues; issues lists the 5 largest
+	Total *int `json:"total,omitempty"`
+
+	// TotalPin The pin of the total
+	TotalPin *string `json:"totalPin,omitempty"`
 }
 
 // Readout defines model for Readout.
@@ -3285,12 +3536,15 @@ type Readout struct {
 	OrganicFactor *float64      `json:"organicFactor"`
 
 	// OverRateLimit Actions of live runs in the window that waited for a channel's rate limit; they are delayed, never dropped
-	OverRateLimit *int              `json:"overRateLimit,omitempty"`
-	ProgramId     string            `json:"programId"`
-	ReplayAuc     *float64          `json:"replayAuc"`
-	Replayed      bool              `json:"replayed"`
-	Status        ReadoutStatus     `json:"status"`
-	TimeToFix     *ReadoutTimeToFix `json:"timeToFix,omitempty"`
+	OverRateLimit *int `json:"overRateLimit,omitempty"`
+
+	// Pins The pin id behind each number of this response, by the field name of the number
+	Pins      *PinMap           `json:"pins,omitempty"`
+	ProgramId string            `json:"programId"`
+	ReplayAuc *float64          `json:"replayAuc"`
+	Replayed  bool              `json:"replayed"`
+	Status    ReadoutStatus     `json:"status"`
+	TimeToFix *ReadoutTimeToFix `json:"timeToFix,omitempty"`
 
 	// Value The average outcome value per subject in each arm (for example extra spend) from the outcome query, the difference and its 95% interval.
 	Value    *ReadoutValue `json:"value,omitempty"`
@@ -3423,6 +3677,57 @@ type Recipe struct {
 		Test   *RowSpan `json:"test,omitempty"`
 		Train  *RowSpan `json:"train,omitempty"`
 	} `json:"split,omitempty"`
+}
+
+// Report defines model for Report.
+type Report struct {
+	Blocks  []ReportBlock `json:"blocks"`
+	Id      string        `json:"id"`
+	SavedAt time.Time     `json:"savedAt"`
+	Title   string        `json:"title"`
+	Version int           `json:"version"`
+}
+
+// ReportBlock defines model for ReportBlock.
+type ReportBlock struct {
+	Chart *MemoChart `json:"chart,omitempty"`
+
+	// Footer The pin id
+	Footer *string `json:"footer,omitempty"`
+	Id     *string `json:"id,omitempty"`
+	Kind   string  `json:"kind"`
+	Label  *string `json:"label,omitempty"`
+
+	// Layout How a later slide export lays out this block on a 16:9 slide
+	Layout *string `json:"layout,omitempty"`
+	Memo   *string `json:"memo,omitempty"`
+	Pin    *string `json:"pin,omitempty"`
+	Text   *string `json:"text,omitempty"`
+
+	// Typed true when a person typed the number: it shows as typed, not pinned
+	Typed *bool    `json:"typed,omitempty"`
+	Unit  *string  `json:"unit,omitempty"`
+	Value *float64 `json:"value,omitempty"`
+}
+
+// ReportInput defines model for ReportInput.
+type ReportInput struct {
+	Blocks []ReportBlock `json:"blocks"`
+
+	// Export true to record an export of this version in the audit trail
+	Export *bool  `json:"export,omitempty"`
+	Title  string `json:"title"`
+}
+
+// ReportList defines model for ReportList.
+type ReportList struct {
+	Items []struct {
+		Blocks  int       `json:"blocks"`
+		Id      string    `json:"id"`
+		SavedAt time.Time `json:"savedAt"`
+		Title   string    `json:"title"`
+		Version int       `json:"version"`
+	} `json:"items"`
 }
 
 // ResultCaptured defines model for ResultCaptured.
@@ -3775,9 +4080,11 @@ type StepCard struct {
 	// Next What the person can do next
 	Next   *string `json:"next,omitempty"`
 	Number int     `json:"number"`
-	State  string  `json:"state"`
 
-	// Text Example: 5 tables READY, 443,707 rows.
+	// State routed when an app learns the step's outcome or CEAP refused it, so the step is not CEAP's to run
+	State string `json:"state"`
+
+	// Text Example: 5 tables ready, 443,707 rows.
 	Text string `json:"text"`
 }
 
@@ -3932,6 +4239,9 @@ type ValueTiers struct {
 // DatasetId defines model for DatasetId.
 type DatasetId = string
 
+// DocId defines model for DocId.
+type DocId = string
+
 // NeedId defines model for NeedId.
 type NeedId = string
 
@@ -3973,6 +4283,13 @@ type GetAnswerPageParams struct {
 	Token string `form:"token" json:"token"`
 }
 
+// ListAuditParams defines parameters for ListAudit.
+type ListAuditParams struct {
+	// Before The id of the oldest entry already read, for the next page
+	Before *string `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetDatasetParams defines parameters for GetDataset.
 type GetDatasetParams struct {
 	Include *GetDatasetParamsInclude `form:"include,omitempty" json:"include,omitempty"`
@@ -4007,6 +4324,11 @@ type SetDatasetStatusColumnsJSONBody struct {
 type GetLineageParams struct {
 	// Model The model ref, name@family
 	Model string `form:"model" json:"model"`
+}
+
+// GetMemoParams defines parameters for GetMemo.
+type GetMemoParams struct {
+	Version *int `form:"version,omitempty" json:"version,omitempty"`
 }
 
 // GetProgramParams defines parameters for GetProgram.
@@ -4092,6 +4414,12 @@ type SetDatasetStatusColumnsJSONRequestBody SetDatasetStatusColumnsJSONBody
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
 
+// CreateMemoJSONRequestBody defines body for CreateMemo for application/json ContentType.
+type CreateMemoJSONRequestBody = MemoInput
+
+// UpdateMemoJSONRequestBody defines body for UpdateMemo for application/json ContentType.
+type UpdateMemoJSONRequestBody = MemoUpdate
+
 // PostProgramsJSONRequestBody defines body for PostPrograms for application/json ContentType.
 type PostProgramsJSONRequestBody = ProgramSubmission
 
@@ -4115,6 +4443,12 @@ type PostProgramScoreJSONRequestBody = ScoreRequest
 
 // DecideProposalJSONRequestBody defines body for DecideProposal for application/json ContentType.
 type DecideProposalJSONRequestBody = ProposalDecision
+
+// CreateReportJSONRequestBody defines body for CreateReport for application/json ContentType.
+type CreateReportJSONRequestBody = ReportInput
+
+// UpdateReportJSONRequestBody defines body for UpdateReport for application/json ContentType.
+type UpdateReportJSONRequestBody = ReportInput
 
 // PostResultsJSONRequestBody defines body for PostResults for application/json ContentType.
 type PostResultsJSONRequestBody = ResultSubmission
@@ -4293,6 +4627,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
 	InstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAudit List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted
+	//
+	// Corresponds with GET /audit (the `ListAudit` operationId).
+	ListAudit(ctx context.Context, params *ListAuditParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetConnectorRun Read one connector run and its status
 	//
@@ -4587,6 +4926,49 @@ type ClientInterface interface {
 	// Corresponds with GET /lineage (the `GetLineage` operationId).
 	GetLineage(ctx context.Context, params *GetLineageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMemos List the decision memos, newest first
+	//
+	// Corresponds with GET /memos (the `ListMemos` operationId).
+	ListMemos(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMemoWithBody Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /memos (the `CreateMemo` operationId).
+	CreateMemoWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMemo Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /memos (the `CreateMemo` operationId).
+	CreateMemo(ctx context.Context, body CreateMemoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMemo Read one memo at its newest version, or at the version asked for
+	//
+	// Corresponds with GET /memos/{id} (the `GetMemo` operationId).
+	GetMemo(ctx context.Context, id DocId, params *GetMemoParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMemoWithBody Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /memos/{id} (the `UpdateMemo` operationId).
+	UpdateMemoWithBody(ctx context.Context, id DocId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMemo Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /memos/{id} (the `UpdateMemo` operationId).
+	UpdateMemo(ctx context.Context, id DocId, body UpdateMemoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListModels List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
+	//
+	// Corresponds with GET /models (the `ListModels` operationId).
+	ListModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetModel Read a model's champion, its metrics and the last 10 versions
 	//
 	// Corresponds with GET /models/{name} (the `GetModel` operationId).
@@ -4778,6 +5160,44 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /proposals/{itemId}/decision (the `DecideProposal` operationId).
 	DecideProposal(ctx context.Context, itemId string, body DecideProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListReports List the reports, newest first
+	//
+	// Corresponds with GET /reports (the `ListReports` operationId).
+	ListReports(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateReportWithBody Make a report from an ordered list of blocks
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /reports (the `CreateReport` operationId).
+	CreateReportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateReport Make a report from an ordered list of blocks
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /reports (the `CreateReport` operationId).
+	CreateReport(ctx context.Context, body CreateReportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetReport Read one report at its newest version
+	//
+	// Corresponds with GET /reports/{id} (the `GetReport` operationId).
+	GetReport(ctx context.Context, id DocId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateReportWithBody Save the report's blocks as a new version, or record an export
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /reports/{id} (the `UpdateReport` operationId).
+	UpdateReportWithBody(ctx context.Context, id DocId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateReport Save the report's blocks as a new version, or record an export
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /reports/{id} (the `UpdateReport` operationId).
+	UpdateReport(ctx context.Context, id DocId, body UpdateReportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostResultsWithBody Capture the answer to an ask, or an opt-out; the answer token is the only credential
 	//
@@ -5096,6 +5516,21 @@ func (c *Client) UninstallApp(ctx context.Context, id string, reqEditors ...Requ
 // Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
 func (c *Client) InstallApp(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewInstallAppRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAudit List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted
+//
+// Corresponds with GET /audit (the `ListAudit` operationId).
+func (c *Client) ListAudit(ctx context.Context, params *ListAuditParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAuditRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -5889,6 +6324,119 @@ func (c *Client) GetLineage(ctx context.Context, params *GetLineageParams, reqEd
 	return c.Client.Do(req)
 }
 
+// ListMemos List the decision memos, newest first
+//
+// Corresponds with GET /memos (the `ListMemos` operationId).
+func (c *Client) ListMemos(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMemosRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMemoWithBody Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /memos (the `CreateMemo` operationId).
+func (c *Client) CreateMemoWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMemoRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMemo Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /memos (the `CreateMemo` operationId).
+func (c *Client) CreateMemo(ctx context.Context, body CreateMemoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMemoRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMemo Read one memo at its newest version, or at the version asked for
+//
+// Corresponds with GET /memos/{id} (the `GetMemo` operationId).
+func (c *Client) GetMemo(ctx context.Context, id DocId, params *GetMemoParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMemoRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMemoWithBody Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /memos/{id} (the `UpdateMemo` operationId).
+func (c *Client) UpdateMemoWithBody(ctx context.Context, id DocId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMemoRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMemo Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /memos/{id} (the `UpdateMemo` operationId).
+func (c *Client) UpdateMemo(ctx context.Context, id DocId, body UpdateMemoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMemoRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListModels List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
+//
+// Corresponds with GET /models (the `ListModels` operationId).
+func (c *Client) ListModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListModelsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetModel Read a model's champion, its metrics and the last 10 versions
 //
 // Corresponds with GET /models/{name} (the `GetModel` operationId).
@@ -6391,6 +6939,104 @@ func (c *Client) DecideProposalWithBody(ctx context.Context, itemId string, cont
 // Corresponds with POST /proposals/{itemId}/decision (the `DecideProposal` operationId).
 func (c *Client) DecideProposal(ctx context.Context, itemId string, body DecideProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDecideProposalRequest(c.Server, itemId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListReports List the reports, newest first
+//
+// Corresponds with GET /reports (the `ListReports` operationId).
+func (c *Client) ListReports(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListReportsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateReportWithBody Make a report from an ordered list of blocks
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /reports (the `CreateReport` operationId).
+func (c *Client) CreateReportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateReportRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateReport Make a report from an ordered list of blocks
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /reports (the `CreateReport` operationId).
+func (c *Client) CreateReport(ctx context.Context, body CreateReportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateReportRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetReport Read one report at its newest version
+//
+// Corresponds with GET /reports/{id} (the `GetReport` operationId).
+func (c *Client) GetReport(ctx context.Context, id DocId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReportRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateReportWithBody Save the report's blocks as a new version, or record an export
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /reports/{id} (the `UpdateReport` operationId).
+func (c *Client) UpdateReportWithBody(ctx context.Context, id DocId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateReportRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateReport Save the report's blocks as a new version, or record an export
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /reports/{id} (the `UpdateReport` operationId).
+func (c *Client) UpdateReport(ctx context.Context, id DocId, body UpdateReportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateReportRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7071,6 +7717,72 @@ func NewInstallAppRequest(server string, id string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListAuditRequest constructs an http.Request for the ListAudit method
+func NewListAuditRequest(server string, params *ListAuditParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -8638,6 +9350,208 @@ func NewGetLineageRequest(server string, params *GetLineageParams) (*http.Reques
 	return req, nil
 }
 
+// NewListMemosRequest constructs an http.Request for the ListMemos method
+func NewListMemosRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/memos"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateMemoRequest calls the generic CreateMemo builder with application/json body
+func NewCreateMemoRequest(server string, body CreateMemoJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMemoRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateMemoRequestWithBody constructs an http.Request for the CreateMemo method, with any body, and a specified content type
+func NewCreateMemoRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/memos"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetMemoRequest constructs an http.Request for the GetMemo method
+func NewGetMemoRequest(server string, id DocId, params *GetMemoParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/memos/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Version != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", *params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateMemoRequest calls the generic UpdateMemo builder with application/json body
+func NewUpdateMemoRequest(server string, id DocId, body UpdateMemoJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateMemoRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUpdateMemoRequestWithBody constructs an http.Request for the UpdateMemo method, with any body, and a specified content type
+func NewUpdateMemoRequestWithBody(server string, id DocId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/memos/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListModelsRequest constructs an http.Request for the ListModels method
+func NewListModelsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetModelRequest constructs an http.Request for the GetModel method
 func NewGetModelRequest(server string, name string) (*http.Request, error) {
 	var err error
@@ -9665,6 +10579,154 @@ func NewDecideProposalRequestWithBody(server string, itemId string, contentType 
 	return req, nil
 }
 
+// NewListReportsRequest constructs an http.Request for the ListReports method
+func NewListReportsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/reports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateReportRequest calls the generic CreateReport builder with application/json body
+func NewCreateReportRequest(server string, body CreateReportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateReportRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateReportRequestWithBody constructs an http.Request for the CreateReport method, with any body, and a specified content type
+func NewCreateReportRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/reports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetReportRequest constructs an http.Request for the GetReport method
+func NewGetReportRequest(server string, id DocId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/reports/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateReportRequest calls the generic UpdateReport builder with application/json body
+func NewUpdateReportRequest(server string, id DocId, body UpdateReportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateReportRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUpdateReportRequestWithBody constructs an http.Request for the UpdateReport method, with any body, and a specified content type
+func NewUpdateReportRequestWithBody(server string, id DocId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/reports/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostResultsRequest calls the generic PostResults builder with application/json body
 func NewPostResultsRequest(server string, body PostResultsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -10196,6 +11258,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /apps/{id}/install (the `InstallApp` operationId).
 	InstallAppWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*InstallAppResponse, error)
 
+	// ListAuditWithResponse List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /audit (the `ListAudit` operationId).
+	ListAuditWithResponse(ctx context.Context, params *ListAuditParams, reqEditors ...RequestEditorFn) (*ListAuditResponse, error)
+
 	// GetConnectorRunWithResponse Read one connector run and its status
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -10539,6 +11608,55 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /lineage (the `GetLineage` operationId).
 	GetLineageWithResponse(ctx context.Context, params *GetLineageParams, reqEditors ...RequestEditorFn) (*GetLineageResponse, error)
 
+	// ListMemosWithResponse List the decision memos, newest first
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /memos (the `ListMemos` operationId).
+	ListMemosWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMemosResponse, error)
+
+	// CreateMemoWithBodyWithResponse Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /memos (the `CreateMemo` operationId).
+	CreateMemoWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMemoResponse, error)
+
+	// CreateMemoWithResponse Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /memos (the `CreateMemo` operationId).
+	CreateMemoWithResponse(ctx context.Context, body CreateMemoJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMemoResponse, error)
+
+	// GetMemoWithResponse Read one memo at its newest version, or at the version asked for
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /memos/{id} (the `GetMemo` operationId).
+	GetMemoWithResponse(ctx context.Context, id DocId, params *GetMemoParams, reqEditors ...RequestEditorFn) (*GetMemoResponse, error)
+
+	// UpdateMemoWithBodyWithResponse Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /memos/{id} (the `UpdateMemo` operationId).
+	UpdateMemoWithBodyWithResponse(ctx context.Context, id DocId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMemoResponse, error)
+
+	// UpdateMemoWithResponse Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /memos/{id} (the `UpdateMemo` operationId).
+	UpdateMemoWithResponse(ctx context.Context, id DocId, body UpdateMemoJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMemoResponse, error)
+
+	// ListModelsWithResponse List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /models (the `ListModels` operationId).
+	ListModelsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListModelsResponse, error)
+
 	// GetModelWithResponse Read a model's champion, its metrics and the last 10 versions
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -10762,6 +11880,48 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /proposals/{itemId}/decision (the `DecideProposal` operationId).
 	DecideProposalWithResponse(ctx context.Context, itemId string, body DecideProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideProposalResponse, error)
+
+	// ListReportsWithResponse List the reports, newest first
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /reports (the `ListReports` operationId).
+	ListReportsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListReportsResponse, error)
+
+	// CreateReportWithBodyWithResponse Make a report from an ordered list of blocks
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /reports (the `CreateReport` operationId).
+	CreateReportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateReportResponse, error)
+
+	// CreateReportWithResponse Make a report from an ordered list of blocks
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /reports (the `CreateReport` operationId).
+	CreateReportWithResponse(ctx context.Context, body CreateReportJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateReportResponse, error)
+
+	// GetReportWithResponse Read one report at its newest version
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /reports/{id} (the `GetReport` operationId).
+	GetReportWithResponse(ctx context.Context, id DocId, reqEditors ...RequestEditorFn) (*GetReportResponse, error)
+
+	// UpdateReportWithBodyWithResponse Save the report's blocks as a new version, or record an export
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /reports/{id} (the `UpdateReport` operationId).
+	UpdateReportWithBodyWithResponse(ctx context.Context, id DocId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateReportResponse, error)
+
+	// UpdateReportWithResponse Save the report's blocks as a new version, or record an export
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /reports/{id} (the `UpdateReport` operationId).
+	UpdateReportWithResponse(ctx context.Context, id DocId, body UpdateReportJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateReportResponse, error)
 
 	// PostResultsWithBodyWithResponse Capture the answer to an ask, or an opt-out; the answer token is the only credential
 	//
@@ -11571,6 +12731,61 @@ func (r InstallAppResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r InstallAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAuditResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuditList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAuditResponse) GetJSON200() *AuditList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListAuditResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListAuditResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAuditResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAuditResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAuditResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAuditResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -14053,6 +15268,288 @@ func (r GetLineageResponse) ContentType() string {
 	return ""
 }
 
+type ListMemosResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MemoList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMemosResponse) GetJSON200() *MemoList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMemosResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMemosResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMemosResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMemosResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMemosResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateMemoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Memo
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateMemoResponse) GetJSON201() *Memo {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateMemoResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateMemoResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateMemoResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateMemoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMemoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMemoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMemoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMemoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Memo
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMemoResponse) GetJSON200() *Memo {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMemoResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMemoResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMemoResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMemoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMemoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMemoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMemoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateMemoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Memo
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateMemoResponse) GetJSON200() *Memo {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateMemoResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateMemoResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateMemoResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateMemoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateMemoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateMemoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateMemoResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListModelsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListModelsResponse) GetJSON200() *ModelList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListModelsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListModelsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListModelsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListModelsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListModelsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetModelResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15541,6 +17038,233 @@ func (r DecideProposalResponse) ContentType() string {
 	return ""
 }
 
+type ListReportsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ReportList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListReportsResponse) GetJSON200() *ReportList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListReportsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListReportsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListReportsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListReportsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListReportsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateReportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Report
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateReportResponse) GetJSON201() *Report {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateReportResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateReportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateReportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateReportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateReportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateReportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetReportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Report
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetReportResponse) GetJSON200() *Report {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetReportResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetReportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetReportResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetReportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetReportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetReportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetReportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateReportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Report
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateReportResponse) GetJSON200() *Report {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateReportResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateReportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateReportResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateReportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateReportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateReportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateReportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostResultsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -16231,6 +17955,19 @@ func (c *ClientWithResponses) InstallAppWithResponse(ctx context.Context, id str
 	return ParseInstallAppResponse(rsp)
 }
 
+// ListAuditWithResponse List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /audit (the `ListAudit` operationId).
+func (c *ClientWithResponses) ListAuditWithResponse(ctx context.Context, params *ListAuditParams, reqEditors ...RequestEditorFn) (*ListAuditResponse, error) {
+	rsp, err := c.ListAudit(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAuditResponse(rsp)
+}
+
 // GetConnectorRunWithResponse Read one connector run and its status
 //
 // Returns a wrapper object for the known response body format(s).
@@ -16868,6 +18605,97 @@ func (c *ClientWithResponses) GetLineageWithResponse(ctx context.Context, params
 	return ParseGetLineageResponse(rsp)
 }
 
+// ListMemosWithResponse List the decision memos, newest first
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /memos (the `ListMemos` operationId).
+func (c *ClientWithResponses) ListMemosWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMemosResponse, error) {
+	rsp, err := c.ListMemos(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMemosResponse(rsp)
+}
+
+// CreateMemoWithBodyWithResponse Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /memos (the `CreateMemo` operationId).
+func (c *ClientWithResponses) CreateMemoWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMemoResponse, error) {
+	rsp, err := c.CreateMemoWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMemoResponse(rsp)
+}
+
+// CreateMemoWithResponse Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /memos (the `CreateMemo` operationId).
+func (c *ClientWithResponses) CreateMemoWithResponse(ctx context.Context, body CreateMemoJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMemoResponse, error) {
+	rsp, err := c.CreateMemo(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMemoResponse(rsp)
+}
+
+// GetMemoWithResponse Read one memo at its newest version, or at the version asked for
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /memos/{id} (the `GetMemo` operationId).
+func (c *ClientWithResponses) GetMemoWithResponse(ctx context.Context, id DocId, params *GetMemoParams, reqEditors ...RequestEditorFn) (*GetMemoResponse, error) {
+	rsp, err := c.GetMemo(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMemoResponse(rsp)
+}
+
+// UpdateMemoWithBodyWithResponse Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /memos/{id} (the `UpdateMemo` operationId).
+func (c *ClientWithResponses) UpdateMemoWithBodyWithResponse(ctx context.Context, id DocId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMemoResponse, error) {
+	rsp, err := c.UpdateMemoWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMemoResponse(rsp)
+}
+
+// UpdateMemoWithResponse Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /memos/{id} (the `UpdateMemo` operationId).
+func (c *ClientWithResponses) UpdateMemoWithResponse(ctx context.Context, id DocId, body UpdateMemoJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMemoResponse, error) {
+	rsp, err := c.UpdateMemo(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMemoResponse(rsp)
+}
+
+// ListModelsWithResponse List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /models (the `ListModels` operationId).
+func (c *ClientWithResponses) ListModelsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListModelsResponse, error) {
+	rsp, err := c.ListModels(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListModelsResponse(rsp)
+}
+
 // GetModelWithResponse Read a model's champion, its metrics and the last 10 versions
 //
 // Returns a wrapper object for the known response body format(s).
@@ -17282,6 +19110,84 @@ func (c *ClientWithResponses) DecideProposalWithResponse(ctx context.Context, it
 		return nil, err
 	}
 	return ParseDecideProposalResponse(rsp)
+}
+
+// ListReportsWithResponse List the reports, newest first
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /reports (the `ListReports` operationId).
+func (c *ClientWithResponses) ListReportsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListReportsResponse, error) {
+	rsp, err := c.ListReports(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListReportsResponse(rsp)
+}
+
+// CreateReportWithBodyWithResponse Make a report from an ordered list of blocks
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /reports (the `CreateReport` operationId).
+func (c *ClientWithResponses) CreateReportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateReportResponse, error) {
+	rsp, err := c.CreateReportWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateReportResponse(rsp)
+}
+
+// CreateReportWithResponse Make a report from an ordered list of blocks
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /reports (the `CreateReport` operationId).
+func (c *ClientWithResponses) CreateReportWithResponse(ctx context.Context, body CreateReportJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateReportResponse, error) {
+	rsp, err := c.CreateReport(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateReportResponse(rsp)
+}
+
+// GetReportWithResponse Read one report at its newest version
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /reports/{id} (the `GetReport` operationId).
+func (c *ClientWithResponses) GetReportWithResponse(ctx context.Context, id DocId, reqEditors ...RequestEditorFn) (*GetReportResponse, error) {
+	rsp, err := c.GetReport(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReportResponse(rsp)
+}
+
+// UpdateReportWithBodyWithResponse Save the report's blocks as a new version, or record an export
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /reports/{id} (the `UpdateReport` operationId).
+func (c *ClientWithResponses) UpdateReportWithBodyWithResponse(ctx context.Context, id DocId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateReportResponse, error) {
+	rsp, err := c.UpdateReportWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateReportResponse(rsp)
+}
+
+// UpdateReportWithResponse Save the report's blocks as a new version, or record an export
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /reports/{id} (the `UpdateReport` operationId).
+func (c *ClientWithResponses) UpdateReportWithResponse(ctx context.Context, id DocId, body UpdateReportJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateReportResponse, error) {
+	rsp, err := c.UpdateReport(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateReportResponse(rsp)
 }
 
 // PostResultsWithBodyWithResponse Capture the answer to an ask, or an opt-out; the answer token is the only credential
@@ -17977,6 +19883,46 @@ func ParseInstallAppResponse(rsp *http.Response) (*InstallAppResponse, error) {
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAuditResponse parses an HTTP response from a ListAuditWithResponse call
+func ParseListAuditResponse(rsp *http.Response) (*ListAuditResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAuditResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	}
 
@@ -19904,6 +21850,213 @@ func ParseGetLineageResponse(rsp *http.Response) (*GetLineageResponse, error) {
 	return response, nil
 }
 
+// ParseListMemosResponse parses an HTTP response from a ListMemosWithResponse call
+func ParseListMemosResponse(rsp *http.Response) (*ListMemosResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMemosResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MemoList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMemoResponse parses an HTTP response from a CreateMemoWithResponse call
+func ParseCreateMemoResponse(rsp *http.Response) (*CreateMemoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMemoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Memo
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMemoResponse parses an HTTP response from a GetMemoWithResponse call
+func ParseGetMemoResponse(rsp *http.Response) (*GetMemoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMemoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Memo
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateMemoResponse parses an HTTP response from a UpdateMemoWithResponse call
+func ParseUpdateMemoResponse(rsp *http.Response) (*UpdateMemoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateMemoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Memo
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListModelsResponse parses an HTTP response from a ListModelsWithResponse call
+func ParseListModelsResponse(rsp *http.Response) (*ListModelsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListModelsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetModelResponse parses an HTTP response from a GetModelWithResponse call
 func ParseGetModelResponse(rsp *http.Response) (*GetModelResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -21038,6 +23191,173 @@ func ParseDecideProposalResponse(rsp *http.Response) (*DecideProposalResponse, e
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListReportsResponse parses an HTTP response from a ListReportsWithResponse call
+func ParseListReportsResponse(rsp *http.Response) (*ListReportsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListReportsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ReportList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateReportResponse parses an HTTP response from a CreateReportWithResponse call
+func ParseCreateReportResponse(rsp *http.Response) (*CreateReportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateReportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Report
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetReportResponse parses an HTTP response from a GetReportWithResponse call
+func ParseGetReportResponse(rsp *http.Response) (*GetReportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetReportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Report
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateReportResponse parses an HTTP response from a UpdateReportWithResponse call
+func ParseUpdateReportResponse(rsp *http.Response) (*UpdateReportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateReportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Report
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

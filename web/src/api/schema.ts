@@ -542,6 +542,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health */
+        get: operations["listModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the decision memos, newest first */
+        get: operations["listMemos"];
+        put?: never;
+        /** Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin */
+        post: operations["createMemo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/memos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DocId"];
+            };
+            cookie?: never;
+        };
+        /** Read one memo at its newest version, or at the version asked for */
+        get: operations["getMemo"];
+        /** Refresh a memo into a new version, share it, record an export, or record the decision; each is an audit entry */
+        put: operations["updateMemo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the reports, newest first */
+        get: operations["listReports"];
+        put?: never;
+        /** Make a report from an ordered list of blocks */
+        post: operations["createReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DocId"];
+            };
+            cookie?: never;
+        };
+        /** Read one report at its newest version */
+        get: operations["getReport"];
+        /** Save the report's blocks as a new version, or record an export */
+        put: operations["updateReport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted */
+        get: operations["listAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/home": {
         parameters: {
             query?: never;
@@ -1799,6 +1909,8 @@ export interface components {
             source: "program" | "confirmed" | "found";
         };
         DataQuestion: {
+            /** @description The job pin of the mining run that found this fact */
+            pin?: string;
             /** @description The kind of mined fact, for example concentration, skew, repeat, contradiction, relation, outlier, spike, repeated_text, segment, target, pattern */
             kind: string;
             dataset: string;
@@ -2573,6 +2685,7 @@ export interface components {
             question?: string;
         };
         Readout: {
+            pins?: components["schemas"]["PinMap"];
             /** @description Actions of live runs in the window that waited for a channel's rate limit; they are delayed, never dropped */
             overRateLimit?: number;
             model?: components["schemas"]["ReadoutModel"];
@@ -2925,6 +3038,10 @@ export interface components {
              * @description Share of filled cells over the columns that have a role, 0 to 1
              */
             completeness: number;
+            /** @description All open quality issues; issues lists the 5 largest */
+            total?: number;
+            /** @description The pin of the total */
+            totalPin?: string;
             issues: components["schemas"]["QualityIssue"][];
         };
         QualityIssue: {
@@ -3010,6 +3127,7 @@ export interface components {
             products?: string[];
         };
         DatasetProducts: {
+            pins?: components["schemas"]["PinMap"];
             id: string;
             state: string;
             /** @description Why there is no product summary, for example no item column in the family */
@@ -3065,6 +3183,7 @@ export interface components {
             };
         };
         DatasetCustomers: {
+            pins?: components["schemas"]["PinMap"];
             id: string;
             state: string;
             reason?: string;
@@ -3503,8 +3622,9 @@ export interface components {
             /** @example Ingest and parse */
             name: string;
             does: string;
+            /** @description routed when an app learns the step's outcome or CEAP refused it, so the step is not CEAP's to run */
             state: string;
-            /** @example 5 tables READY, 443,707 rows. */
+            /** @example 5 tables ready, 443,707 rows. */
             text: string;
             /** @description What the person can do next */
             next?: string;
@@ -3561,6 +3681,14 @@ export interface components {
         PinRerun: {
             id: string;
             same: boolean;
+            /** @description The Athena query of this run */
+            queryId?: string;
+            /** @description The SQL this run sent */
+            sql?: string;
+            /** Format: date-time */
+            ranAt?: string;
+            /** @description The result CEAP pinned, to compare with result */
+            pinned?: string[][];
             result: string[][];
         };
         Lineage: {
@@ -3595,6 +3723,228 @@ export interface components {
             capability: string;
             planned?: string;
             milestone?: string;
+        };
+        /** @description The pin id behind each number of this response, by the field name of the number */
+        PinMap: {
+            [key: string]: string;
+        };
+        ModelList: {
+            items: components["schemas"]["ModelRow"][];
+        };
+        ModelRow: {
+            /** @example low-score-risk@olist_orders_full */
+            ref: string;
+            name: string;
+            /** @description learned when CEAP learned it from the family's own outcomes, program when it ranks a program's records */
+            path: string;
+            family?: string;
+            program?: string;
+            version?: number;
+            outcome: string;
+            /** @example The rule decides: the model is 2.8% better, under the 10% bar. */
+            verdict: string;
+            decider: string;
+            drives?: components["schemas"]["ModelDrive"][];
+            atStake: components["schemas"]["AtStake"];
+            trust: components["schemas"]["ModelTrustLine"];
+            health: components["schemas"]["ModelHealthLine"];
+            link: string;
+        };
+        ModelDrive: {
+            id: string;
+            title: string;
+            state: string;
+            blocked?: string;
+        };
+        AtStake: {
+            /**
+             * Format: double
+             * @description Expected outcomes per week; absent when nothing is counted
+             */
+            value?: number;
+            /** @example bad reviews spotted early */
+            unit: string;
+            pin?: string;
+            /** @example about 3.6 bad reviews spotted early a week */
+            text: string;
+        };
+        ModelTrustLine: {
+            trusted: boolean;
+            flags: string[];
+        };
+        ModelHealthLine: {
+            state: string;
+            reason: string;
+        };
+        MemoSource: {
+            kind: string;
+            family: string;
+            id: string;
+        };
+        MemoInput: {
+            source: components["schemas"]["MemoSource"];
+        };
+        MemoUpdate: {
+            action: string;
+            decision?: string;
+            note?: string;
+        };
+        MemoList: {
+            items: components["schemas"]["MemoSummary"][];
+        };
+        MemoSummary: {
+            id: string;
+            title: string;
+            state: string;
+            version: number;
+            /** Format: date-time */
+            frozenAt: string;
+            /** @description The memo's expected outcome line */
+            line?: string;
+        };
+        Memo: {
+            id: string;
+            version: number;
+            versions: number;
+            title: string;
+            source: components["schemas"]["MemoSource"];
+            state: string;
+            /** Format: date-time */
+            frozenAt: string;
+            /** @description model when the stage model worded the text with pin placeholders, ceap when CEAP used its own text */
+            words: string;
+            summary?: string;
+            parts: components["schemas"]["MemoPart"][];
+            numbers: components["schemas"]["MemoNumber"][];
+            interval?: components["schemas"]["MemoInterval"];
+            /** @description The numbers that differ from the version before, after a Refresh */
+            changed: components["schemas"]["MemoChange"][];
+            decision?: string;
+        };
+        MemoPart: {
+            key: string;
+            title: string;
+            /** @description Text with {pin:<id>} where a number goes */
+            text: string;
+            items?: string[];
+            charts?: components["schemas"]["MemoChart"][];
+        };
+        MemoChart: {
+            title: string;
+            pin: string;
+            note: string;
+            bars: {
+                label: string;
+                /** Format: double */
+                value: number;
+                highlight?: boolean;
+            }[];
+        };
+        MemoNumber: {
+            pin: string;
+            label: string;
+            /** Format: double */
+            value: number;
+            unit: string;
+            /** @description The value in its display format */
+            text: string;
+        };
+        MemoInterval: {
+            kind: string;
+            /** Format: double */
+            mid: number;
+            /** Format: double */
+            low: number;
+            /** Format: double */
+            high: number;
+            pin: string;
+            /** @description Why the count is likely too high */
+            likelyTooHigh?: string;
+            text: string;
+        };
+        MemoChange: {
+            label: string;
+            before: string;
+            after: string;
+        };
+        ReportInput: {
+            title: string;
+            blocks: components["schemas"]["ReportBlock"][];
+            /** @description true to record an export of this version in the audit trail */
+            export?: boolean;
+        };
+        ReportList: {
+            items: {
+                id: string;
+                title: string;
+                version: number;
+                /** Format: date-time */
+                savedAt: string;
+                blocks: number;
+            }[];
+        };
+        Report: {
+            id: string;
+            title: string;
+            version: number;
+            /** Format: date-time */
+            savedAt: string;
+            blocks: components["schemas"]["ReportBlock"][];
+        };
+        ReportBlock: {
+            id?: string;
+            kind: string;
+            text?: string;
+            pin?: string;
+            /** Format: double */
+            value?: number;
+            unit?: string;
+            label?: string;
+            /** @description true when a person typed the number: it shows as typed, not pinned */
+            typed?: boolean;
+            memo?: string;
+            chart?: components["schemas"]["MemoChart"];
+            /** @description How a later slide export lays out this block on a 16:9 slide */
+            layout?: string;
+            /** @description The pin id */
+            footer?: string;
+        };
+        AuditList: {
+            items: components["schemas"]["AuditEntry"][];
+            next?: string;
+        };
+        AuditEntry: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** @example u_root */
+            unit: string;
+            actor: string;
+            actorKind?: string;
+            /** @example accept */
+            verb: string;
+            /** @description What happened */
+            text?: string;
+            object: components["schemas"]["AuditObject"];
+            pins: string[];
+            before?: string;
+            after?: string;
+            note?: string;
+            /** @description true when copied in from a history kept before the audit trail */
+            legacy: boolean;
+            happenedAfter?: components["schemas"]["HappenedAfter"];
+        };
+        AuditObject: {
+            /** @example proposal */
+            kind: string;
+            id: string;
+            label: string;
+            to?: string;
+        };
+        HappenedAfter: {
+            kind: string;
+            text: string;
+            pins?: string[];
         };
         Error: {
             code: string;
@@ -3696,6 +4046,7 @@ export interface components {
     };
     parameters: {
         NeedId: string;
+        DocId: string;
         PinId: string;
         DatasetId: string;
     };
@@ -4602,6 +4953,258 @@ export interface operations {
                     "application/json": components["schemas"]["Capabilities"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One row per model, the most at stake first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listMemos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The memos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createMemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemoInput"];
+            };
+        };
+        responses: {
+            /** @description The new memo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Memo"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMemo: {
+        parameters: {
+            query?: {
+                version?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["DocId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The memo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Memo"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateMemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DocId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemoUpdate"];
+            };
+        };
+        responses: {
+            /** @description The memo after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Memo"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportInput"];
+            };
+        };
+        responses: {
+            /** @description The new report */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DocId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DocId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportInput"];
+            };
+        };
+        responses: {
+            /** @description The report after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAudit: {
+        parameters: {
+            query?: {
+                /** @description The id of the oldest entry already read, for the next page */
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
         };
     };

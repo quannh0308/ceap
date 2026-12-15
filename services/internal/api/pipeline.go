@@ -79,7 +79,7 @@ func (s *Server) readPipelineInput(ctx context.Context, id string) (pipeline.Inp
 	if err != nil {
 		return pipeline.Input{}, err
 	}
-	in.Mode, in.Goals = st.Mode(), len(st.Read.Goals)
+	in.Mode, in.Goals, in.Runs = st.Mode(), len(st.Read.Goals), runsOf(x, in.Brain)
 	findings, err := s.listFamilyFindings(ctx, x.Family)
 	for _, all := range findings {
 		in.Findings += len(all)

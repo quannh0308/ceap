@@ -60,6 +60,15 @@ func (s *Server) StartDatasetAction(ctx context.Context, req gen.StartDatasetAct
 	if err != nil {
 		return nil, err
 	}
+	countPin := ""
+	if s.deps.Pins != nil {
+		if countPin, err = s.pinActionCount(ctx, s.pinWriter(x.Family), x.Family, a.Title, a.Evidence, float64(a.Count)); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.recordStart(ctx, x.Family, a, countPin); err != nil {
+		return nil, err
+	}
 	return gen.StartDatasetAction200JSONResponse(convertAction(a)), nil
 }
 

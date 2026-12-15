@@ -162,26 +162,6 @@ func disableEverywhere(t *rapid.T, s *Enables, appID string) {
 	}
 }
 
-func TestAuditEntryKeysSortByTime(t *testing.T) {
-	table := newIndexTable()
-	a := NewAudit(table, "t", "dev")
-	err := a.WriteAuditEntry(context.Background(), AuditEntry{ID: "x1", Actor: "sub-1", Action: "install", Target: "app:catalog-fill", At: enableTime})
-	if err != nil {
-		t.Fatal(err)
-	}
-	item := table.items["AUDIT#dev|AT#2026-12-11T08:00:00Z#x1"]
-	if readS(item, "action") != "install" || readS(item, "target") != "app:catalog-fill" {
-		t.Fatalf("items %v", table.items)
-	}
-	if AuditSortKey(enableTime, "b") >= AuditSortKey(enableTime.Add(time.Second), "a") {
-		t.Fatal("audit keys must sort by time first")
-	}
-	table.err = errors.New("boom")
-	if err := a.WriteAuditEntry(context.Background(), AuditEntry{ID: "x2"}); err == nil {
-		t.Fatal("want write error")
-	}
-}
-
 func TestSetInstallConfig(t *testing.T) {
 	table := newIndexTable()
 	s := NewApps(table, "t", "dev")

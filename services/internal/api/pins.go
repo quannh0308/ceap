@@ -31,14 +31,14 @@ func (s *Server) RerunPin(ctx context.Context, req gen.RerunPinRequestObject) (g
 	if s.deps.Pins == nil || w.Runner == nil {
 		return nil, ErrPinsOff
 	}
-	same, rows, err := w.Rerun(ctx, req.Id)
+	got, err := w.Rerun(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
-	if rows == nil {
-		rows = [][]string{}
+	if got.Rows == nil {
+		got.Rows = [][]string{}
 	}
-	return gen.RerunPin200JSONResponse(gen.PinRerun{Id: req.Id, Same: same, Result: rows}), nil
+	return gen.RerunPin200JSONResponse(gen.PinRerun{Id: req.Id, Same: got.Same, Result: got.Rows, Pinned: &got.Pinned, QueryId: optional(got.QueryID), Sql: optional(got.SQL), RanAt: &got.RanAt}), nil
 }
 
 func convertPin(p *pin.Pin) gen.Pin {

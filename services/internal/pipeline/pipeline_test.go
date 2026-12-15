@@ -99,11 +99,11 @@ func TestOlistCardsShowARunStatePerStep(t *testing.T) {
 	if got := states(p.ColdStart); got != "done,done,done,attention,done,attention,done,attention" {
 		t.Fatal(got)
 	}
-	if got := states(p.Production); got != "not_run,not_run,not_run,done,done" {
+	if got := states(p.Production); got != "not_run,not_run,not_run,not_run,done" {
 		t.Fatal(got)
 	}
 	ingest := p.ColdStart[1]
-	if ingest.Text != "2 tables READY, 198,665 rows." || ingest.Counts[1].Value != 198665 {
+	if ingest.Text != "2 tables ready, 198,665 rows." || ingest.Counts[1].Value != 198665 {
 		t.Fatalf("ingest %+v", ingest)
 	}
 	if c := p.ColdStart[3]; !strings.Contains(c.Text, "2,965 orders") || c.Next == "" || c.Link != "quality" {
@@ -119,14 +119,18 @@ func TestOlistCardsShowARunStatePerStep(t *testing.T) {
 
 func TestPaySimCountsRoutedAndRefusedOutcomesAsTheirOwnLines(t *testing.T) {
 	p := read(t, paysim())
-	for _, n := range []int{5, 6} {
-		labels := map[string]float64{}
-		for _, c := range p.ColdStart[n].Counts {
-			labels[c.Label] = c.Value
-		}
-		if labels["outcomes an app learns"] != 1 || labels["outcomes CEAP refused to learn"] != 1 {
-			t.Fatalf("step %d counts %+v", n, p.ColdStart[n].Counts)
-		}
+	labels := map[string]float64{}
+	for _, c := range p.ColdStart[5].Counts {
+		labels[c.Label] = c.Value
+	}
+	if labels["outcome an app learns"] != 1 || labels["outcome CEAP refused to learn"] != 1 || p.ColdStart[5].State != Routed {
+		t.Fatalf("step 5 %+v", p.ColdStart[5])
+	}
+	if c := p.ColdStart[6]; c.State != Routed || c.Counts[0].Label != "app that learns here" || c.Counts[1].Value != 0 || !strings.HasPrefix(c.Text, "Not CEAP's to learn") {
+		t.Fatalf("step 6 %+v", c)
+	}
+	if c := p.ColdStart[0]; len(c.Counts) < 2 || c.Counts[1].Label != "outcome an app learns" {
+		t.Fatalf("step 0 %+v", c.Counts)
 	}
 	if p.ColdStart[3].State != Done || !strings.Contains(p.ColdStart[3].Text, "1 personal column is masked") {
 		t.Fatalf("clean %+v", p.ColdStart[3])
@@ -138,7 +142,7 @@ func TestPaySimCountsRoutedAndRefusedOutcomesAsTheirOwnLines(t *testing.T) {
 	in.Learned, in.Brain = false, brain.State{}
 	in.Facts.Answers[0].Label, in.Facts.Answers[1].Label = "fraud", "dormant account"
 	p = read(t, in)
-	if c := p.ColdStart[5]; c.State != Done || c.Text != "CEAP's own models have nothing to learn here; an app learns fraud (Fraud check); refused, because it cannot be tested fairly: dormant account." || len(c.Counts) != 2 {
+	if c := p.ColdStart[5]; c.State != Routed || c.Text != "CEAP builds no labels or features here: an app learns fraud (Fraud check); refused, because it cannot be tested fairly: dormant account." || len(c.Counts) != 2 {
 		t.Fatalf("routed only %+v", c)
 	}
 }

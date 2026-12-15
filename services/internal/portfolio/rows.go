@@ -1,0 +1,140 @@
+package portfolio
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+
+	"github.com/quannh0308/ceap/services/internal/brain"
+	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/model"
+	"github.com/quannh0308/ceap/services/internal/pin"
+)
+
+// Learned makes the row of one model CEAP learned on a family, with its actions and the pins of what is at stake.
+func Learned(ctx context.Context, p Pinner, family string, reads []pin.Read, m *brain.Model, actions []home.Action) (Row, error) {
+	r := Row{Ref: m.Name + "@" + family, Name: m.Name, Path: PathLearned, Family: family, Version: m.Version, Outcome: m.Name,
+		Decider: deciderOf(m), Drives: []Drive{}, Health: Health{State: NotMonitored, Reason: "CEAP does not watch model health yet."},
+		Link: "/data/" + family + "/brain"}
+	failed := FailedChecks(m.Trust)
+	r.Trust = Trust{Trusted: len(failed) == 0, Flags: failed}
+	if len(failed) > 0 {
+		r.Health = Health{State: Attention, Reason: "The newest version failed its label checks."}
+	}
+	var used *home.Action
+	for i := range actions {
+		if usesModel(&actions[i], m) {
+			a := &actions[i]
+			r.Drives = append(r.Drives, Drive{ID: a.ID, Title: a.Title, State: a.State, Blocked: Blocked(a)})
+			used = cmpAction(used, a)
+		}
+	}
+	stake, err := buildStake(ctx, p, family, reads, used)
+	if err != nil {
+		return Row{}, err
+	}
+	r.AtStake, r.Verdict = stake, describeLearned(m, used, failed)
+	return r, nil
+}
+
+func cmpAction(old, a *home.Action) *home.Action {
+	if old == nil || (a.ExpectedValue != nil && (old.ExpectedValue == nil || *a.ExpectedValue > *old.ExpectedValue)) {
+		return a
+	}
+	return old
+}
+
+func deciderOf(m *brain.Model) string {
+	switch d := brain.DeciderOf(m); {
+	case d != "":
+		return d
+	case m.State == "champion":
+		return brain.DeciderModel
+	case m.State == "rejected":
+		return brain.DeciderRule
+	}
+	return "none"
+}
+
+func describeLearned(m *brain.Model, a *home.Action, failed []string) string {
+	gain := 0.0
+	if m.LiftAtTop != nil {
+		gain = *m.LiftAtTop
+	}
+	switch {
+	case len(failed) > 0:
+		return fmt.Sprintf("Not trusted yet: version %d failed the label checks (%s).", m.Version, failed[0])
+	case deciderOf(m) == brain.DeciderRule && a == nil:
+		return "The rule decides, and no action uses it yet."
+	case deciderOf(m) == brain.DeciderRule && gain < 0:
+		return "The rule decides: the model finds fewer outcomes than the rule."
+	case deciderOf(m) == brain.DeciderRule:
+		return fmt.Sprintf("The rule decides: the model is %s better, under the 10%% bar.", percentText(gain))
+	case a != nil && Blocked(a) != "":
+		return fmt.Sprintf("In use: %s better than the rule, but its action is blocked: %s.", percentText(gain), Blocked(a))
+	case a == nil:
+		return fmt.Sprintf("Champion: %s better than the rule, and no action uses it yet.", percentText(gain))
+	}
+	return fmt.Sprintf("In use: %s better than the rule.", percentText(gain))
+}
+
+func buildStake(ctx context.Context, p Pinner, family string, reads []pin.Read, a *home.Action) (AtStake, error) {
+	switch {
+	case a == nil:
+		return AtStake{Unit: "outcomes", Text: noActionReason}, nil
+	case Blocked(a) != "":
+		zero := 0.0
+		return AtStake{Value: &zero, Unit: a.OutcomeUnit, Text: "0: the action is blocked, " + Blocked(a)}, nil
+	case a.ExpectedValue == nil:
+		return AtStake{Unit: "outcomes", Text: "Not counted: the action has no expected outcomes."}, nil
+	}
+	ev, err := p.Job(ctx, "expected "+a.OutcomeUnit+" of "+a.Title, "home", family, "expected outcomes of the action "+a.Title, reads,
+		map[string]string{"family": family, "action": a.ID, "model": a.Model}, *a.ExpectedValue)
+	if err != nil {
+		return AtStake{}, err
+	}
+	days := WindowDays(a)
+	week := *a.ExpectedValue / float64(days) * DaysInWeek
+	wp, err := p.Derived(ctx, a.OutcomeUnit+" per week of "+a.Title, fmt.Sprintf("expected outcomes / %d days × 7", days), []string{ev.ID}, week)
+	if err != nil {
+		return AtStake{}, err
+	}
+	return AtStake{Value: &week, Unit: a.OutcomeUnit, Pin: wp.ID, Text: perWeekText(week, a.OutcomeUnit)}, nil
+}
+
+// Program makes the row of a model that ranks a program's records.
+func Program(programID string, view model.View) Row {
+	r := Row{Ref: view.Name, Name: view.Name, Path: PathProgram, Program: programID, Outcome: "ranks the records of " + programID,
+		Drives: []Drive{{ID: programID, Title: "program " + programID, State: "ranks"}}, Health: Health{State: NotMonitored, Reason: "CEAP does not watch model health yet."},
+		Link: "/programs/" + programID, Decider: "none"}
+	newest := newestVersion(view)
+	failed := []string{}
+	if newest != nil {
+		r.Version = newest.Version
+		failed = FailedChecks([]byte(newest.Trust))
+	}
+	flags := append([]string{"simulated labels: the answers it learned from are replayed, not real"}, failed...)
+	r.Trust = Trust{Trusted: false, Flags: flags}
+	r.AtStake = AtStake{Unit: "outcomes", Text: "Not counted: simulated labels"}
+	switch {
+	case len(failed) > 0:
+		r.Health = Health{State: Attention, Reason: "Version " + strconv.Itoa(newest.Version) + " failed its label checks: " + failed[0] + "."}
+		r.Verdict = fmt.Sprintf("Not trusted yet: simulated labels, and version %d failed the label checks.", newest.Version)
+	case view.Champion != nil:
+		r.Decider = brain.DeciderModel
+		r.Verdict = fmt.Sprintf("In use for %s, but not trusted yet: it learned from simulated labels.", programID)
+	default:
+		r.Verdict = "No version is in use yet."
+	}
+	return r
+}
+
+func newestVersion(view model.View) *model.Version {
+	var out *model.Version
+	for i := range view.Versions {
+		if out == nil || view.Versions[i].Version > out.Version {
+			out = &view.Versions[i]
+		}
+	}
+	return out
+}

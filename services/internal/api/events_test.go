@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/aws/aws-lambda-go/events"
@@ -13,6 +14,10 @@ import (
 type fakeScheduledRuns struct {
 	started, files, mined, refreshed, briefs []string
 	learned                                  int
+}
+
+func (f *fakeScheduledRuns) ArchiveAudit(_ context.Context, raw json.RawMessage) (bool, error) {
+	return strings.Contains(string(raw), "aws:dynamodb"), nil
 }
 
 func (f *fakeScheduledRuns) ReadBrief(_ context.Context, id string) error {

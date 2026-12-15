@@ -22,6 +22,7 @@ type Customers struct {
 	Segments                                                    []Segment
 	Versions                                                    map[string]int
 	SQL                                                         string
+	Pin                                                         string `json:",omitempty"`
 }
 
 type Segment struct {

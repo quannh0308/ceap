@@ -15,6 +15,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/need"
+	"github.com/quannh0308/ceap/services/internal/pin"
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
@@ -213,6 +214,27 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	return gen.GetDataHome200JSONResponse(out), nil
 }
 
+// runCustomers runs the customers query as a sql pin when it passes the pin rules, so its numbers can run again.
+func (s *Server) runCustomers(ctx context.Context, f home.Family, sql string) (rows [][]string, pinID string, err error) {
+	if w := s.pinWriter(f); s.deps.Pins != nil && w.Runner != nil {
+		p, err := w.Run(ctx, "people counts", sql, readsIn(f, sql))
+		if err == nil {
+			return p.Result, p.ID, nil
+		}
+		if !errors.Is(err, pin.ErrRefused) {
+			return nil, "", fmt.Errorf("customers of %s: %w: %w", f.ID, dataset.ErrQueryFailed, err)
+		}
+	}
+	got, err := s.deps.Readouts.Queries.RunQuery(ctx, sql, nil)
+	if err != nil {
+		return nil, "", fmt.Errorf("customers of %s: %w: %w", f.ID, dataset.ErrQueryFailed, err)
+	}
+	for _, r := range got {
+		rows = append(rows, r)
+	}
+	return rows, "", nil
+}
+
 func (s *Server) listInstalled(ctx context.Context) ([]string, error) {
 	if s.deps.AppRegistry == nil {
 		return nil, nil
@@ -302,22 +324,23 @@ func (s *Server) GetDatasetCustomers(ctx context.Context, req gen.GetDatasetCust
 			return nil, err
 		}
 	}
-	return gen.GetDatasetCustomers200JSONResponse(convertCustomers(f.ID, *c)), nil
+	out = convertCustomers(f.ID, *c)
+	if err := s.pinCustomerPage(ctx, f, c, &out); err != nil {
+		return nil, err
+	}
+	return gen.GetDatasetCustomers200JSONResponse(out), nil
 }
 
 func (s *Server) measureCustomers(ctx context.Context, f home.Family, sql string) (*home.Customers, error) {
-	rows, err := s.deps.Readouts.Queries.RunQuery(ctx, sql, nil)
+	raw, pinID, err := s.runCustomers(ctx, f, sql)
 	if err != nil {
-		return nil, fmt.Errorf("customers of %s: %w: %w", f.ID, dataset.ErrQueryFailed, err)
-	}
-	raw := make([][]string, 0, len(rows))
-	for _, r := range rows {
-		raw = append(raw, r)
+		return nil, err
 	}
 	c, err := home.ReadCustomers(f, sql, raw)
 	if err != nil {
 		return nil, err
 	}
+	c.Pin = pinID
 	if s.deps.Home.Blobs != nil {
 		body, err := json.Marshal(c)
 		if err != nil {

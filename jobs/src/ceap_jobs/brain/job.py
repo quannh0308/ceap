@@ -8,6 +8,7 @@ from typing import Any, Protocol
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
+from ceap_jobs import audit
 from ceap_jobs.brain.bands import build_bands, chance_per_person, predict_by_band
 from ceap_jobs.brain.examples import (
     CALIBRATION_SHARE,
@@ -412,14 +413,16 @@ def settle_champion(
     db: StateTable, table: str, pk: dict[str, str], winner: int | None
 ) -> int | None:
     pointer_key = {"pk": pk, "sk": {"S": "CHAMPION"}}
+    got = db.get_item(TableName=table, Key=pointer_key).get("Item")
+    old = int(got["version"]["N"]) if got else None
     if winner is not None:
         pointer = pointer_key | {"version": {"N": str(winner)}}
         db.put_item(TableName=table, Item=pointer | {"ruleVersion": {"N": str(RULE_VERSION)}})
+        if winner != old:
+            record_champion(db, table, pk, "promote", f"made version {winner} the champion")
         return winner
-    got = db.get_item(TableName=table, Key=pointer_key).get("Item")
-    if not got:
+    if old is None:
         return None
-    old = int(got["version"]["N"])
     if int(got.get("ruleVersion", {}).get("N", "0")) == RULE_VERSION:
         return old
     db.delete_item(TableName=table, Key=pointer_key)
@@ -427,7 +430,14 @@ def settle_champion(
     item = db.get_item(TableName=table, Key=version_key).get("Item")
     if item:
         db.put_item(TableName=table, Item=item | {"status": {"S": RETIRED}})
+    record_champion(db, table, pk, "retire", f"retired version {old}: the rule baseline changed")
     return None
+
+
+def record_champion(db: StateTable, table: str, pk: dict[str, str], verb: str, what: str) -> None:
+    name = pk["S"].removeprefix("MODEL#")
+    obj = {"kind": "model", "id": name, "label": name}
+    audit.record(db, table, datetime.now(UTC), verb, f"CEAP (learn run) {what} of {name}", obj)
 
 
 def build_state(plan: Plan, models: list[dict[str, Any]], stamp: str) -> dict[str, Any]:

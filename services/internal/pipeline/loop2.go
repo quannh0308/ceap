@@ -28,7 +28,7 @@ func (r *reader) remedy(s Step) Card {
 	if r.in.Now.Sub(at) > relearnWindow {
 		return card(s, Attention, "The weekly relearn has not run since "+at.Format("2 Jan 2006")+".", "Press Learn again on What CEAP learned.")
 	}
-	return card(s, Done, "CEAP learned again on "+at.Format("2 Jan 2006")+"; it relearns each week.", "")
+	return card(s, NotRun, "No remedy rung is picked from a trigger yet. The weekly relearn ran on "+at.Format("2 Jan 2006")+".", "")
 }
 
 func (r *reader) gate(s Step) Card {

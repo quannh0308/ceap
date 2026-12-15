@@ -157,15 +157,15 @@ func TestRunPinsTheSnapshotAndRerunReadsIt(t *testing.T) {
 	if p.Reads[0].Snapshot != "777" || p.QueryID == "" || Number(&p) != 99441 {
 		t.Fatalf("pin %+v", p)
 	}
-	same, _, err := w.Rerun(context.Background(), p.ID)
-	if err != nil || !same {
-		t.Fatalf("same = %v %v", same, err)
+	got, err := w.Rerun(context.Background(), p.ID)
+	if err != nil || !got.Same || !strings.Contains(got.SQL, "FOR VERSION AS OF 777") || got.Pinned[0][0] != "99441" || got.QueryID == "" {
+		t.Fatalf("rerun %+v %v", got, err)
 	}
 	if last := r.ran[len(r.ran)-1]; !strings.Contains(last, `"ds_orders" FOR VERSION AS OF 777 WHERE`) {
 		t.Fatal(last)
 	}
 	r.rows = [][]string{{"99440"}}
-	if same, rows, _ := w.Rerun(context.Background(), p.ID); same || rows[0][0] != "99440" {
+	if got, _ := w.Rerun(context.Background(), p.ID); got.Same || got.Rows[0][0] != "99440" {
 		t.Fatal("a changed result is not the same")
 	}
 }
@@ -176,11 +176,11 @@ func TestRerunRefusesAWriteStatementAndNonSQLPins(t *testing.T) {
 	bad.ID = Hash(&bad)
 	body, _, _ := Encode(&bad)
 	s.items[bad.ID] = body
-	if _, _, err := w.Rerun(context.Background(), bad.ID); !errors.Is(err, ErrRefused) || len(r.ran) != 0 {
+	if _, err := w.Rerun(context.Background(), bad.ID); !errors.Is(err, ErrRefused) || len(r.ran) != 0 {
 		t.Fatalf("write statement: %v, ran %v", err, r.ran)
 	}
 	job, _ := w.Job(context.Background(), "Rows", "ingest", "orders@1", "rows", nil, nil, 1)
-	if _, _, err := w.Rerun(context.Background(), job.ID); !errors.Is(err, ErrNotSQL) {
+	if _, err := w.Rerun(context.Background(), job.ID); !errors.Is(err, ErrNotSQL) {
 		t.Fatal(err)
 	}
 	if _, err := w.Read(context.Background(), "missing"); !errors.Is(err, ErrNotFound) {

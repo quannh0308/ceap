@@ -21,6 +21,9 @@ import (
 )
 
 var wantTools = map[string]string{
+	"get_memo":          "GetMemo",
+	"list_audit":        "ListAudit",
+	"list_models":       "ListModels",
 	"explain_dataset":   "GetDataset",
 	"list_gaps":         "GetRun",
 	"draft_program":     "PostProgramDraft",
