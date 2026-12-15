@@ -119,7 +119,8 @@ def evaluate_candidate(
 
 def decide_promotion(metrics: Metrics, min_lift: float, calibration: float = 0.0) -> Decision:
     if metrics.lift < min_lift:
-        return Decision(REJECTED, f"gain at budget over the champion {metrics.lift:.4f} < {min_lift}")
+        reason = f"gain at budget over the champion {metrics.lift:.4f} < {min_lift}"
+        return Decision(REJECTED, reason)
     if calibration > MAX_CALIBRATION:
         return Decision(
             REJECTED, f"calibration error {calibration:.4f} > {MAX_CALIBRATION} after calibration"
