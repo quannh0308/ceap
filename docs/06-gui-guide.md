@@ -79,14 +79,32 @@ previous version, Home lists it under "Needs you".
 ### A data home
 
 A dataset opens as the home of its family. A menu on the left leads to
-**Summary**, **Products**, **Customers**, **Quality**, **Actions** and
+**Proposals**, **Brief**, **Summary**, **Products**, **Customers**, **Quality**, **Actions** and
 **What CEAP learned**, then
 a **Details** group with **Tables and links**, **Columns and checks** and
 **Columns CEAP adds**. Products, Customers, Quality and Actions show a
 count; What CEAP learned shows how many models are in use. Under 900 px wide, the menu becomes a picker at the top of the
 page. Each page has its own address, so you can share a link to it.
 
-- **Summary** answers three questions on one screen. The title and one
+- **Proposals** shows one card per goal. A badge says where the goal came
+  from: **From your brief**, **Found in the data** or **Brief and data**.
+  Each card says what CEAP saw (with numbers), what it would do (links to
+  the actions, with the cadence your limits set), who ranks the records
+  (a learned model or the simple rule), the outcome and whether CEAP can
+  learn it, the risks, at most 3 questions only you can answer, your
+  limits (**Applied** or **Cannot apply yet**) and what CEAP assumes.
+  **Accept** starts the actions with your limits, **Edit** sets the
+  cadence first, **Reject** closes the proposal. Without a brief the page
+  says that CEAP works from the data alone. The menu count shows the open
+  proposals.
+- **Brief** is a text box of up to 4,000 characters for what the data
+  means, what you want and what CEAP must not do. **Save and check**
+  stores a new version. CEAP then lists each statement it took, quoted,
+  with **Confirmed**, **Contradicted** or **Cannot check**, what the data
+  says and its numbers. **How CEAP checked** shows the pinned SQL. A
+  contradicted statement does not change how CEAP reads the data.
+- **Summary** answers three questions on one screen. A line at the top
+  names the top proposal and links to it. The title and one
   sentence say what the data is. Up to 4 numbers follow, such as orders,
   products, people and the share of complete records. Then three cards:
   **What it contains** lists each table in plain words with its rows and

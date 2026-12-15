@@ -157,6 +157,18 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 **Meaning guard.** A worded question is kept only when its column words belong to the fact's columns, their roles or a short synonym list. In CEAP: `services/internal/business/meaning.go`.
 
+## Briefs and proposals
+
+**Brief.** Free text from a person about a dataset family: what the data means, the goals and the limits. Without one, CEAP runs in data-only mode. In CEAP: `BRIEF#<family>` keeps every version (`services/internal/brief`).
+
+**Claim.** One statement the stage model took from a brief: a definition, a goal or a limit, with the sentence it came from. The model only proposes claims. `ValidateClaims` drops one whose sentence is not in the brief or that names a table or column the family lacks.
+
+**Check (of a claim).** A version-pinned query that confirms, contradicts or cannot test a definition. The model picks the template and its columns; code writes the SQL. In CEAP: the identity template compares distinct counts and the rule template counts the rows where a condition breaks (`BuildCheckSQL`). On Olist, "customer_id is one person" is contradicted: 99,441 `customer_id` values belong to 96,096 `customer_unique_id` values.
+
+**Goal.** A measurable aim with the outcome it is judged by. It comes from the brief, from the data or from both. In CEAP: a built-in brain outcome, or a goal label: an order counts when a row of a table matches a condition within the horizon. `CheckLabel` runs the rule validator, the version pin test and a leak screen before the brain learns it.
+
+**Proposal.** One goal with what CEAP saw, the actions it would run, the expected outcomes and who ranks the records, the risks and at most 3 open questions. A person accepts, edits or rejects it; accept starts the actions with the brief's limits.
+
 ## Known limits (milestone 38)
 
 - **Training-serving skew in the bad-review rule.** The band "not delivered when reviewed" (59.8% on Olist, `docs/12-real-data.md`) uses the delivery state at the review time. At prediction time an open order has no review, so its review time is unknown. Open orders get this band rate, which comes from reviewed orders that may differ from them. The bad-review features have the same gap (`gate_delivery`).

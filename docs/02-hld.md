@@ -398,6 +398,62 @@ The API has 7 operations: `GET /datasets/{id}/home`, `/products`,
 The 5 reads are also MCP tools: `data_home`, `list_products`,
 `dataset_customers`, `list_actions` and `status_columns`.
 
+### Brief and proposals (milestone 37)
+
+CEAP starts from the data alone, or from the data plus a brief: free text
+of up to 4,000 characters with what the data means, the goals and the
+limits. Both inputs run through one pipeline in `services/internal/brief`.
+
+- **Read:** the stage model `amazon.nova-pro-v1:0` splits the brief into
+  claims of three kinds: definitions, goals and limits. Each claim keeps
+  the sentence it came from. `ValidateClaims` drops a claim whose sentence
+  is not in the brief, or that names a table or column the family lacks.
+- **Check:** the model only picks a check template and its columns. Code
+  builds the version-pinned SQL. The identity template compares distinct
+  counts (for example 99,441 `customer_id` values against 96,096
+  `customer_unique_id` values). The rule template counts the rows where a
+  condition breaks; the condition passes the milestone 27 rule validator.
+  The result is confirmed, contradicted or cannot test, with its numbers.
+  A contradicted claim changes nothing; CEAP keeps the data's reading.
+- **Goals:** without a brief, CEAP proposes at most 5 goals from the
+  outcomes the family supports, its mined facts (score relations, products
+  with no review, repeats, 0/1 flag columns) and data requests, ranked by
+  the expected outcomes of their actions, then by reach. Each goal states
+  its assumptions. With a brief, the brief's feasible goals come first,
+  then at most 2 of CEAP's own. A goal that matches one of CEAP's own is
+  marked as coming from both. Other parts of CEAP can offer goals as
+  `brief.Candidate` values; `CheckLabel` checks their labels the same way.
+- **Outcomes:** a goal uses a built-in outcome when its words fit one.
+  Otherwise its label is a table and a condition: an order counts when a
+  row of the table matches within the horizon (30 days by default).
+  `CheckLabel` runs the rule validator, the version pin test and a leak
+  screen that refuses a condition on a column the brain reads as a
+  feature. A pinned count gives the examples and positives. The brain job
+  then learns the label with the milestone 38 label checks and the same
+  judge, against the rule of the buyer's earlier orders.
+- **Proposals:** one per goal, built from stored facts only: what CEAP
+  saw, the actions that serve the goal, the expected outcomes and who
+  ranks the records (model or rule), rule-based risks (small sample, the
+  rule decides, a contradicted claim the goal relies on, no contact
+  column) and at most 3 questions for claims CEAP cannot test and limits
+  it cannot enforce. Cadence, holdout and cooldown limits are applied to
+  campaigns; other limits are shown as "cannot apply yet".
+- **Decisions:** accept starts the proposal's startable actions with the
+  limits applied; edit stores a cadence and actions for a later accept;
+  reject closes it. Every decision is stored for the learning loop.
+
+Storage: `BRIEF#<family>` / `LATEST` holds every brief version and the
+checked claims and goals of the latest; `GOALS#<family>` / `LATEST`
+holds the current goals with their source and outcome name;
+`PROPOSAL#<family>#<goal>` / `LATEST` holds the decisions. Routes: `GET`
+and `PUT /datasets/{id}/brief`, `GET /datasets/{id}/claims`, `GET
+/datasets/{id}/proposals` and `POST
+/datasets/{id}/proposals/{goal}/decision`. MCP read tools: `read_brief`,
+`list_claims` and `list_proposals`. `PUT` saves the version and reads it
+in the background (`{"readBrief": "<family>"}` to the API function).
+`GET /datasets/{id}/brain` now computes the act step of the loop on the
+server from the actions.
+
 ## 5. Model training
 
 ![Model training](figures/fig4_training.png)
@@ -471,7 +527,8 @@ exists yet, so no endpoint is deployed.
   operations: `explain_dataset`, `list_gaps`, `draft_program`, `preview_actions`,
   `explain_action`, `get_readout`, `list_findings`, `list_data_needs` and the data home reads
   (`data_home`, `list_products`, `dataset_customers`, `list_actions`,
-  `status_columns`). Read tools are open. Tools that execute
+  `status_columns`) and the brief reads (`read_brief`, `list_claims`,
+  `list_proposals`). Read tools are open. Tools that execute
   actions need an approval token.
 - **An operations agent only proposes (milestone 24).** When a run fails,
   the Lambda `ceap-<stage>-agent` reads the run, program, dataset and apps

@@ -57,7 +57,7 @@ Not for:
 - Read [why CEAP](docs/11-why-ceap.md) for what it does for a bank, a shop or a marketplace.
 - Read [how CEAP learns](docs/13-how-ceap-learns.md) for the terms every doc uses, for example test set, holdout (control group) and rule baseline.
 
-> **Status:** milestones 1-28, 30-33, 35, 36 and 38 are built, tested and
+> **Status:** milestones 1-28, 30-33 and 35-38 are built, tested and
 > running on a dev stage in AWS. Milestone 25 is fully built, with the
 > drift view on the Candidates tab and the online scoring cost in the
 > preview. Small parts are left, as the
@@ -65,7 +65,7 @@ Not for:
 > the log and trace tools (24), the landing-file cleanup (26), Ask by
 > email or Slack and the 30-day reminder (30), joins in the train workflow
 > (31) and the combined program run (32). Milestone 29 is partly built,
-> and milestones 34 and 37 are specified. Milestone 30 lists the data a
+> and milestone 34 is specified. Milestone 30 lists the data a
 > table lacks, why it matters and what it unlocks, and sends a request to
 > the owner by copy, a signed webhook or a hand-off file; the owner answers
 > through `POST /results`. Milestone 29 runs on
@@ -83,7 +83,11 @@ Not for:
 > 646 delivered orders with no review that Athena counts
 > ([real data](docs/12-real-data.md)).
 > Milestones 35 (data home) and 36 (a brain for the data home) are
-> done. Milestone 37 (brief and proposals) is specified. Milestone 38
+> done. Milestone 37 (brief and proposals) is built: give CEAP data
+> alone, or data plus a short brief. CEAP checks each statement of the
+> brief against the data with pinned SQL; on Olist it contradicts
+> "customer_id is one person" with 99,441 ids for 96,096 people. It then
+> shows one proposal per goal to accept, edit or reject. Milestone 38
 > (training recipe and trust) is built: every new model version runs six
 > label checks before it trains, saves its recipe, and gets calibrated
 > chances and 95% intervals ([how CEAP learns](docs/13-how-ceap-learns.md)).
