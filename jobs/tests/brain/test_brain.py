@@ -10,6 +10,7 @@ from hypothesis import strategies as hs
 from pyspark.sql import SparkSession
 from sklearn.ensemble import HistGradientBoostingClassifier  # type: ignore[import-untyped]
 
+from ceap_jobs.brain.bands import build_bands, chance_per_person, label_band, predict_by_band
 from ceap_jobs.brain.examples import (
     FEATURES,
     build_base,
@@ -18,7 +19,7 @@ from ceap_jobs.brain.examples import (
     example_table,
     score_table,
 )
-from ceap_jobs.brain.job import learn_outcome, run
+from ceap_jobs.brain.job import RULE_VERSION, learn_outcome, run
 from ceap_jobs.brain.judge import (
     bootstrap_gap_low,
     count_top,
@@ -298,3 +299,57 @@ def test_lift_count_and_calibration() -> None:
     assert measure_calibration([0.1] * 10, labels) == pytest.approx(0.18)
     assert measure_calibration([], []) == 0.0
     assert bootstrap_gap_low([1.0, 0.0], [0.0, 1.0], [1, 0], draws=20) <= 1.0
+
+
+def train_constant(x: list[list[float]], y: list[int]) -> tuple[Any, dict[str, float]]:
+    def predict(rows: list[list[float]]) -> list[float]:
+        return [0.5] * len(rows)
+
+    return predict, {FEATURES[0]: 1.0}
+
+
+def test_rule_decides_when_the_model_loses(spark: SparkSession, shop: dict[str, Any]) -> None:
+    pk = "MODEL#low-score-risk@b_orders"
+    old = {"pk": {"S": pk}, "sk": {"S": "VERSION#000001"}, "status": {"S": "champion"}}
+    pointer = {"pk": {"S": pk}, "sk": {"S": "CHAMPION"}, "version": {"N": "1"}}
+    db = FakeDb({(pk, "VERSION#000001"): old, (pk, "CHAMPION"): pointer})
+    argv = ["--plan", json.dumps(shop), "--state_table", "t", "--catalog", "local"]
+    result = run(argv, db, spark, train_constant, draws=50)
+    low = {m["name"]: m for m in result["models"]}["low-score-risk"]
+    assert low["state"] == "rejected" and low["decider"] == "rule"
+    assert (pk, "CHAMPION") not in db.items and low["champion"] is None
+    assert db.items[(pk, "VERSION#000001")]["status"]["S"] == "retired"
+    assert sum(b["examples"] for b in low["bands"]) == low["ruleExamples"]
+    rates = {b["rate"] for b in low["bands"]}
+    scores = spark.table(f"local.ceap.{score_table('b_orders', 'low-score-risk')}").collect()
+    assert scores and {round(r["chance"], 4) for r in scores} <= rates
+    assert low["scores"]["unreviewedPeople"] >= 0 and 0 <= low["scores"]["personChance"] <= 1
+
+
+def test_champion_of_the_current_rule_stays(spark: SparkSession, shop: dict[str, Any]) -> None:
+    pk = "MODEL#low-score-risk@b_orders"
+    pointer = {"pk": {"S": pk}, "sk": {"S": "CHAMPION"}, "version": {"N": "1"}}
+    db = FakeDb({(pk, "CHAMPION"): pointer | {"ruleVersion": {"N": str(RULE_VERSION)}}})
+    argv = ["--plan", json.dumps(shop), "--state_table", "t", "--catalog", "local"]
+    result = run(argv, db, spark, train_constant, draws=50)
+    low = {m["name"]: m for m in result["models"]}["low-score-risk"]
+    assert low["champion"] == 1 and (pk, "CHAMPION") in db.items
+
+
+def test_bands_measure_the_rule_rate() -> None:
+    rules = [1.0, 2.0, 3.0, 4.0, 1001.0, 1002.0]
+    bands = build_bands("low-score-risk", rules, [0, 0, 1, 0, 1, 1], count=2)
+    assert [b["label"] for b in bands][-1] == "not delivered when reviewed"
+    assert bands[-1]["rate"] == 1.0 and sum(b["examples"] for b in bands) == 6
+    predict = predict_by_band(bands)
+    assert predict([0.0, 1500.0]) == [bands[0]["rate"], 1.0]
+    assert label_band("review-writer", 0, 0) == "0 earlier written reviews"
+    assert label_band("repurchase", 0, 0) == "first order"
+    assert "days before" in label_band("repurchase", 1e6 - 30000, 1e6 - 1000)
+
+
+@given(hs.lists(hs.floats(0, 1), min_size=1, max_size=8))
+def test_person_chance_is_at_least_any_order(chances: list[float]) -> None:
+    got = chance_per_person(["p"] * len(chances), chances)["p"]
+    assert max(chances) - 1e-9 <= got <= 1 + 1e-9
+    assert abs(got - (1 - float(np.prod([1 - c for c in chances])))) < 1e-9

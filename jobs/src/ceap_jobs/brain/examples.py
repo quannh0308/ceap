@@ -220,10 +220,7 @@ def label_outcome(base: DataFrame, reviews: DataFrame | None, outcome: str) -> D
         framed = base.withColumn("label_time", horizon).where(sf.col("label_time") <= sf.lit(last))
         labelled = framed.withColumn("label", (gap <= REPURCHASE_DAYS * DAY).cast("int"))
         labelled = labelled.fillna(0, subset=["label"])
-        rule = sf.when(sf.col("days_since_prev").isNull(), 0.0).otherwise(
-            1e6 - sf.col("days_since_prev") * 1000 + sf.col("past_orders")
-        )
-        return gate_delivery(labelled).withColumn("rule", rule)
+        return gate_delivery(labelled).withColumn("rule", rule_column(outcome))
     if reviews is None:
         raise ValueError(f"outcome {outcome} needs a reviews table")
     joined = base.join(reviews, "order").withColumn("label_time", sf.col("created"))
@@ -231,9 +228,19 @@ def label_outcome(base: DataFrame, reviews: DataFrame | None, outcome: str) -> D
         labelled = joined.where(sf.col("score").isNotNull()).withColumn(
             "label", (sf.col("score") <= LOW_SCORE).cast("int")
         )
-        return gate_delivery(labelled).withColumn("rule", score_wait())
+        return gate_delivery(labelled).withColumn("rule", rule_column(outcome))
     labelled = joined.withColumn("label", sf.coalesce("written", sf.lit(0)))
-    return gate_delivery(labelled).withColumn("rule", sf.col("past_written"))
+    return gate_delivery(labelled).withColumn("rule", rule_column(outcome))
+
+
+def rule_column(outcome: str) -> Column:
+    if outcome == "low-score-risk":
+        return score_wait()
+    if outcome == "review-writer":
+        return sf.col("past_written")
+    return sf.when(sf.col("days_since_prev").isNull(), 0.0).otherwise(
+        1e6 - sf.col("days_since_prev") * 1000 + sf.col("past_orders")
+    )
 
 
 def build_examples(base: DataFrame, reviews: DataFrame | None, outcome: str) -> DataFrame:
@@ -268,8 +275,14 @@ def build_scoring(base: DataFrame, reviews: DataFrame | None) -> DataFrame:
         (sf.col("delivered").isNull() & recent).alias("open"),
         sf.col("delivered").isNotNull().alias("delivered"),
         "reviewed",
+        sf.col("person").cast("string").alias("person"),
+        *(rule_column(o).cast("double").alias(rule_name(o)) for o in OUTCOMES),
         *(sf.col(f).cast("double").alias(f) for f in FEATURES),
     )
+
+
+def rule_name(outcome: str) -> str:
+    return "rule_" + outcome.replace("-", "_")
 
 
 def read_order_products(spark: SparkSession, catalog: str, plan: Plan) -> DataFrame | None:

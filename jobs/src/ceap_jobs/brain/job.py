@@ -8,6 +8,7 @@ from typing import Any, Protocol
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
+from ceap_jobs.brain.bands import build_bands, chance_per_person, predict_by_band
 from ceap_jobs.brain.examples import (
     FEATURES,
     LABELS,
@@ -20,6 +21,7 @@ from ceap_jobs.brain.examples import (
     check_plan,
     example_table,
     read_order_products,
+    rule_name,
     score_table,
 )
 from ceap_jobs.brain.judge import CHAMPION, judge_challenger, rank_drivers
@@ -27,6 +29,8 @@ from ceap_jobs.session import Catalog, build_session
 
 MIN_EXAMPLES = 200
 MIN_POSITIVES = 20
+RULE_VERSION = 2
+RETIRED = "retired"
 Predict = Callable[[list[list[float]]], Sequence[float]]
 Trainer = Callable[[list[list[float]], list[int]], tuple[Predict, dict[str, float]]]
 
@@ -35,6 +39,8 @@ class StateTable(Protocol):
     def put_item(self, **kwargs: Any) -> Any: ...
 
     def get_item(self, **kwargs: Any) -> Any: ...
+
+    def delete_item(self, **kwargs: Any) -> Any: ...
 
 
 def train_xgboost(x: list[list[float]], y: list[int]) -> tuple[Predict, dict[str, float]]:
@@ -100,9 +106,12 @@ def replace_table(rows: DataFrame, table: str, key: str) -> None:
 
 
 def write_scores(
-    spark: SparkSession, scoring: list[dict[str, Any]], predict: Predict, version: int, table: str
+    spark: SparkSession,
+    scoring: list[dict[str, Any]],
+    chances: Sequence[float],
+    version: int,
+    table: str,
 ) -> DataFrame:
-    chances = predict(to_matrix(scoring)) if scoring else []
     data = [
         (r["entity_key"], float(p), version, bool(r["open"]), bool(r["delivered"]), r["reviewed"])
         for r, p in zip(scoring, chances, strict=True)
@@ -111,6 +120,28 @@ def write_scores(
     rows = spark.createDataFrame(data, schema + ", delivered boolean, reviewed boolean").cache()
     replace_table(rows.select("entity_key", "chance", "model_version"), table, "entity_key")
     return rows
+
+
+def summarize_people(scoring: list[dict[str, Any]], chances: Sequence[float]) -> dict[str, Any]:
+    pairs = [
+        (str(r["person"] or r["entity_key"]), p)
+        for r, p in zip(scoring, chances, strict=True)
+        if r["delivered"] and not r["reviewed"]
+    ]
+    people = chance_per_person([a for a, _ in pairs], [b for _, b in pairs])
+    mean = sum(people.values()) / len(people) if people else 0.0
+    return {"unreviewedPeople": len(people), "personChance": round(mean, 4)}
+
+
+def choose_chances(
+    model: dict[str, Any], predict: Predict | None, scoring: list[dict[str, Any]], outcome: str
+) -> list[float]:
+    if model["state"] == CHAMPION and predict is not None:
+        model["decider"] = "model"
+        return list(predict(to_matrix(scoring))) if scoring else []
+    model["decider"] = "rule"
+    by_band = predict_by_band(model["bands"])
+    return by_band([float(r[rule_name(outcome)] or 0.0) for r in scoring])
 
 
 def summarize_scores(rows: DataFrame) -> dict[str, Any]:
@@ -159,20 +190,23 @@ def learn_one(
     examples = build_examples(ctx["base"], ctx["reviews"], outcome["name"]).cache()
     table = f"{catalog}.{NAMESPACE}.{example_table(dataset, outcome['name'])}"
     write_examples(spark, examples, table)
-    learned, predict = learn_outcome(
-        [r.asDict() for r in examples.collect()], ctx["train"], ctx["draws"]
-    )
+    found = [r.asDict() for r in examples.collect()]
+    learned, predict = learn_outcome(found, ctx["train"], ctx["draws"])
     examples.unpersist()
     model = {"name": outcome["name"]} | learned
     if model["state"] == "no_labels":
         return model
+    fit = [r for r in found if r["split"] == "train"]
+    rules = [float(r["rule"] or 0.0) for r in fit]
+    model["bands"] = build_bands(outcome["name"], rules, [int(r["label"]) for r in fit])
+    model["ruleExamples"] = len(fit)
     name = f"{outcome['name']}@{dataset}"
     model = record_version(ctx["db"], ctx["state_table"], name, model, previous, ctx["stamp"])
-    if model["state"] != CHAMPION or predict is None:
-        return model
+    chances = choose_chances(model, predict, ctx["scoring"], outcome["name"])
     scores = f"{catalog}.{NAMESPACE}.{score_table(dataset, outcome['name'])}"
-    rows = write_scores(spark, ctx["scoring"], predict, model["version"], scores)
-    model["scores"] = summarize_scores(rows) | {"table": score_table(dataset, outcome["name"])}
+    rows = write_scores(spark, ctx["scoring"], chances, model["version"], scores)
+    model["scores"] = summarize_scores(rows) | summarize_people(ctx["scoring"], chances)
+    model["scores"]["table"] = score_table(dataset, outcome["name"])
     if outcome["name"] == "low-score-risk":
         risk = f"risk_{dataset}_product"
         model["scores"]["products"] = write_product_risk(
@@ -197,30 +231,46 @@ def record_version(
     previous: dict[str, Any],
     stamp: str,
 ) -> dict[str, Any]:
+    pk = {"S": f"MODEL#{name}"}
     version = int(previous.get("version") or 0) + 1
     metrics = {k: model[k] for k in ("auc", "ruleAuc", "gapLow", "liftAtTop", "calibration")}
     body = metrics | {"examples": model["examples"], "positives": model["positives"]}
     item = {
-        "pk": {"S": f"MODEL#{name}"},
+        "pk": pk,
         "sk": {"S": f"VERSION#{version:06d}"},
         "version": {"N": str(version)},
         "status": {"S": model["state"]},
         "trainedAt": {"S": stamp},
+        "ruleVersion": {"N": str(RULE_VERSION)},
         "metrics": {"S": json.dumps(body, sort_keys=True)},
         "drivers": {"S": json.dumps(model["drivers"])},
     }
     db.put_item(TableName=table, Item=item)
-    if model["state"] == CHAMPION:
-        pointer = {
-            "pk": {"S": f"MODEL#{name}"},
-            "sk": {"S": "CHAMPION"},
-            "version": {"N": str(version)},
-        }
-        db.put_item(TableName=table, Item=pointer)
-    elif previous.get("champion"):
-        model["reason"] += f"; keeps champion version {previous['champion']}"
-    model["champion"] = version if model["state"] == CHAMPION else previous.get("champion")
+    champion = settle_champion(db, table, pk, version if model["state"] == CHAMPION else None)
+    model["champion"], model["ruleVersion"] = champion, RULE_VERSION
     return model | {"version": version, "trainedAt": stamp}
+
+
+def settle_champion(
+    db: StateTable, table: str, pk: dict[str, str], winner: int | None
+) -> int | None:
+    pointer_key = {"pk": pk, "sk": {"S": "CHAMPION"}}
+    if winner is not None:
+        pointer = pointer_key | {"version": {"N": str(winner)}}
+        db.put_item(TableName=table, Item=pointer | {"ruleVersion": {"N": str(RULE_VERSION)}})
+        return winner
+    got = db.get_item(TableName=table, Key=pointer_key).get("Item")
+    if not got:
+        return None
+    old = int(got["version"]["N"])
+    if int(got.get("ruleVersion", {}).get("N", "0")) == RULE_VERSION:
+        return old
+    db.delete_item(TableName=table, Key=pointer_key)
+    version_key = {"pk": pk, "sk": {"S": f"VERSION#{old:06d}"}}
+    item = db.get_item(TableName=table, Key=version_key).get("Item")
+    if item:
+        db.put_item(TableName=table, Item=item | {"status": {"S": RETIRED}})
+    return None
 
 
 def build_state(plan: Plan, models: list[dict[str, Any]], stamp: str) -> dict[str, Any]:
@@ -262,9 +312,6 @@ def run(
         "ceap-brain", Catalog(args.catalog, args.catalog_id, args.warehouse)
     )
     stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    previous = {
-        m["name"]: m for m in read_previous(db, args.state_table, plan["dataset"]).get("models", [])
-    }
     base, reviews = build_base(spark, args.catalog, plan)
     base = base.cache()
     ctx = {"dataset": plan["dataset"], "catalog": args.catalog, "base": base, "reviews": reviews}
@@ -272,6 +319,9 @@ def run(
     scoring = [r.asDict() for r in build_scoring(base, reviews).collect()]
     ctx |= {"stamp": stamp, "scoring": scoring}
     ctx["products"] = read_order_products(spark, args.catalog, plan)
+    previous = {
+        m["name"]: m for m in read_previous(db, args.state_table, plan["dataset"]).get("models", [])
+    }
     models = [learn_one(spark, ctx, o, previous.get(o["name"], {})) for o in plan["outcomes"]]
     item = build_state(plan, models, stamp)
     db.put_item(TableName=args.state_table, Item=item)
