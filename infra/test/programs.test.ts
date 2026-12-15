@@ -8,7 +8,7 @@ const modelArn = 'arn:aws:bedrock:eu-west-1::foundation-model/anthropic.claude-3
 function collectApiStatements(): { Action: string | string[]; Resource: unknown }[] {
   const roles = control.findResources('AWS::IAM::Role', { Properties: { RoleName: 'ceap-test-api-eu-west-1' } });
   const roleId = Object.keys(roles)[0];
-  return Object.values(control.findResources('AWS::IAM::Policy'))
+  return [...Object.values(control.findResources('AWS::IAM::Policy')), ...Object.values(control.findResources('AWS::IAM::ManagedPolicy'))]
     .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
     .flatMap((p) => p.Properties.PolicyDocument.Statement);
 }
@@ -39,7 +39,7 @@ test('the API may invoke the stage model, the embedding model and the brief mode
 });
 
 test('the API may start only the run and train state machines and send only to the stage bus', () => {
-  const start = statements.filter(hasPrefix('states:'));
+  const start = statements.filter(hasPrefix('states:')).sort((a, b) => Number(JSON.stringify(a.Resource).includes('InstallStateMachine')) - Number(JSON.stringify(b.Resource).includes('InstallStateMachine')));
   expect(start).toEqual([
     expect.objectContaining({ Action: 'states:StartExecution' }),
     expect.objectContaining({ Action: ['states:StartExecution', 'states:ListExecutions'], Resource: expect.stringContaining('stateMachine:ceap-test-train') }),

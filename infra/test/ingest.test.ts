@@ -129,6 +129,7 @@ test('the workflow walks INGESTING, PROFILING and READY in order', () => {
     'MarkProfiling',
     'RunProfile',
     'ReadSummary',
+    'KeepSnapshots',
     'MarkReady',
     'ProposeSchema',
     'RunChecks',
