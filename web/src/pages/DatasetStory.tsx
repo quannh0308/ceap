@@ -79,15 +79,17 @@ export function FitChips({ finding }: { finding: Finding }) {
   );
 }
 
+const NORMAL_FITS = new Set(['explain', 'expected']);
+
 function HealthRow({ datasetId, finding }: { datasetId: string; finding: Finding }) {
   const trend = describeTrend(finding);
-  const normal = finding.fit?.kind === 'explain' || finding.fit?.kind === 'expected';
+  const note = NORMAL_FITS.has(finding.fit?.kind ?? '') ? finding.fit?.reason : undefined;
   return (
     <li className="health-row">
       <p className="health-sentence">{finding.sentence ?? finding.explain}</p>
-      <p className="muted">{describeShare(finding.share)}{trend && `, ${trend}`}</p>
+      <p className="muted">{[describeShare(finding.share), trend].filter(Boolean).join(', ')}</p>
       <div className="chip-row"><Chip>{SOURCES[finding.source] ?? finding.source}</Chip></div>
-      {normal && <p className="muted">{finding.fit?.reason}</p>}
+      {note && <p className="muted">{note}</p>}
       <MarkExpectedButton datasetId={datasetId} finding={finding} />
     </li>
   );

@@ -6,7 +6,8 @@ import { readSpec, useProgram, useRun, type Run } from '../api/queries';
 import { describeError, readData } from '../api/result';
 import type { components } from '../api/schema';
 import { cents, count, money, percent } from '../lib/format';
-import { actedHeading, buildActedSegments, buildEligibleSegments, eligibleHeading, countNotEligible, goalTitle } from '../lib/sentences';
+import { actedHeading, buildActedSegments, buildEligibleSegments, eligibleHeading, countNotEligible } from '../lib/sentences';
+import { useProgramTitle } from './programTitle';
 import { label, readableName } from '../lib/words';
 import { Button, LinkButton } from '../ui/Button';
 import { Funnel } from '../ui/Charts';
@@ -155,8 +156,17 @@ function ApproveBar({ runId }: { runId: string }) {
   );
 }
 
-function RunBody({ run, preview }: { run: Run; preview: Preview }) {
+function DoneCard({ preview }: { preview: Preview }) {
   const kinds = Object.entries(preview.proposed).filter(([k, v]) => k !== 'none' && v > 0);
+  if (kinds.length === 0) return null;
+  return (
+    <Card title="What it did">
+      <ul className="chip-row">{kinds.map(([k, v]) => <li key={k}><Chip tone="primary">{label(k)}: {count(v)}</Chip></li>)}</ul>
+    </Card>
+  );
+}
+
+function RunBody({ run, preview }: { run: Run; preview: Preview }) {
   return (
     <>
       {run.mode === 'dry_run' && <Banner tone="info" icon="info">Nothing was changed. This practice run only counts what a real run would do.</Banner>}
@@ -173,11 +183,7 @@ function RunBody({ run, preview }: { run: Run; preview: Preview }) {
         )}
       </Card>
       <NoFitCard run={run} preview={preview} />
-      {kinds.length > 0 && (
-        <Card title="What it did">
-          <ul className="chip-row">{kinds.map(([k, v]) => <li key={k}><Chip tone="primary">{label(k)}: {count(v)}</Chip></li>)}</ul>
-        </Card>
-      )}
+      <DoneCard preview={preview} />
       <GroundedCard run={run} />
       <RunHandOffCard run={run} />
       <Card title="Example records">
@@ -232,7 +238,8 @@ function TraceLink({ runId }: { runId: string }) {
 
 function RunView({ run }: { run: Run }) {
   const program = useProgram(run.programId);
-  const title = program.data ? goalTitle(readSpec(program.data.specYaml)) : readableName(run.programId);
+  const goal = useProgramTitle(run.programId, readSpec(program.data?.specYaml));
+  const title = program.data ? goal : readableName(run.programId);
   return (
     <div className="page">
       <Link to={`/programs/${run.programId}?tab=runs`} className="back-link"><Icon name="back" size={18} /> {readableName(run.programId)}</Link>

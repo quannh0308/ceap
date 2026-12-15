@@ -81,9 +81,17 @@ function ProductLine({ row, selected, onToggle, risk }: { row: ProductRow; selec
       <td data-label="Score" className="num">{row.score === undefined ? '\u2013' : row.score.toFixed(1)}</td>
       <td data-label="Details filled" className="num">{percent(row.completeness)}</td>
       {risk && <RiskCell risk={row.risk} hint={risk} />}
+      <GapCells row={row} />
+    </tr>
+  );
+}
+
+function GapCells({ row }: { row: ProductRow }) {
+  return (
+    <>
       <td data-label="Gaps" className={row.flags.length === 0 ? 'empty-cell' : undefined}><span className="chip-row">{row.flags.map((f) => <Chip key={f} tone={FLAGS[f]?.tone ?? 'warning'}>{FLAGS[f]?.label ?? f}</Chip>)}</span></td>
       <td data-label="Next action" className={row.next ? undefined : 'empty-cell'}>{row.next?.label ?? ''}</td>
-    </tr>
+    </>
   );
 }
 
