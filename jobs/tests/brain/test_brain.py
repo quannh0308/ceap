@@ -19,7 +19,7 @@ from ceap_jobs.brain.examples import (
     example_table,
     score_table,
 )
-from ceap_jobs.brain.job import RULE_VERSION, learn_outcome, run
+from ceap_jobs.brain.job import RULE_VERSION, learn_outcome, retrain_from_recipe, run
 from ceap_jobs.brain.judge import (
     bootstrap_gap_low,
     count_top,
@@ -27,8 +27,8 @@ from ceap_jobs.brain.judge import (
     judge_challenger,
     lift_at_top,
     measure_calibration,
-    score_auc_fast,
 )
+from ceap_jobs.trust.stats import score_auc_fast
 from tests.checks.test_job import FakeDb
 
 START = datetime(2017, 1, 1)
@@ -126,7 +126,7 @@ def plan(prefix: str) -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def shop(spark: SparkSession) -> dict[str, Any]:
-    data = make_shop(900)
+    data = make_shop(1500)
     write_table(
         spark,
         "b_orders",
@@ -142,8 +142,11 @@ def shop(spark: SparkSession) -> dict[str, Any]:
     return plan("b")
 
 
-def train_sklearn(x: list[list[float]], y: list[int]) -> tuple[Any, dict[str, float]]:
-    model = HistGradientBoostingClassifier(max_depth=3, random_state=1).fit(x, y)
+def train_sklearn(
+    x: list[list[float]], y: list[int], params: dict[str, Any]
+) -> tuple[Any, dict[str, float]]:
+    seed = int(params.get("seed", 1))
+    model = HistGradientBoostingClassifier(max_depth=3, random_state=seed).fit(x, y)
 
     def predict(rows: list[list[float]]) -> list[float]:
         return [float(v) for v in model.predict_proba(rows)[:, 1]]
@@ -154,7 +157,7 @@ def train_sklearn(x: list[list[float]], y: list[int]) -> tuple[Any, dict[str, fl
 def test_examples_split_by_time_and_pin_versions(spark: SparkSession, shop: dict[str, Any]) -> None:
     base, reviews = build_base(spark, "local", shop)
     rows = build_examples(base, reviews, "low-score-risk").collect()
-    assert len(rows) == 900
+    assert len(rows) == 1500
     train = [r for r in rows if r["split"] == "train"]
     test = [r for r in rows if r["split"] == "test"]
     assert abs(len(train) / len(rows) - 0.8) < 0.01
@@ -222,7 +225,7 @@ def test_run_learns_and_records_versions(spark: SparkSession, shop: dict[str, An
     assert ("MODEL#low-score-risk@b_orders", "CHAMPION") in db.items
     assert spark.catalog.tableExists(f"local.ceap.{example_table('b_orders', 'low-score-risk')}")
     scores = spark.table(f"local.ceap.{score_table('b_orders', 'low-score-risk')}").collect()
-    assert len(scores) == 900 == low["scores"]["scored"]
+    assert len(scores) == 1500 == low["scores"]["scored"]
     summary = low["scores"]
     assert summary["watch"] <= summary["open"] and summary["unreviewed"] == 0
     assert 0 < summary["topCut"] < 1 and summary["products"] == 7
@@ -236,8 +239,12 @@ def test_run_learns_and_records_versions(spark: SparkSession, shop: dict[str, An
     again = run(argv, db, spark, train_sklearn, draws=50)
     assert {m["name"]: m for m in again["models"]}["low-score-risk"]["version"] == 2
     rerun = spark.table(f"local.ceap.{score_table('b_orders', 'low-score-risk')}").collect()
-    assert len(rerun) == 900 and {r["model_version"] for r in rerun} == {2}
+    assert len(rerun) == 1500 and {r["model_version"] for r in rerun} == {2}
     assert result["versions"]["b_orders"] == 2
+    item = db.items[("MODEL#low-score-risk@b_orders", "VERSION#000001")]
+    trust = json.loads(item["trust"]["S"])
+    assert trust["calibrationAfter"] <= 0.05 and trust["calibrationMethod"] == "platt"
+    assert json.loads(item["recipe"]["S"])["path"] == "brain"
 
 
 def test_learn_outcome_needs_labels() -> None:
@@ -262,7 +269,10 @@ def test_judge_rejects_a_model_no_better_than_the_rule() -> None:
     assert j.state == "rejected" and "gap" in j.reason
     better = [y * 2 + rng.random() for y in labels]
     noisy = [rng.random() for _ in labels]
-    assert judge_challenger(better, noisy, labels, draws=50).state == "champion"
+    exact = [float(y) for y in labels]
+    assert judge_challenger(better, noisy, labels, 50, exact).state == "champion"
+    off = judge_challenger(better, noisy, labels, 50, [0.5] * len(labels))
+    assert off.state == "rejected" and "calibration error" in off.reason
 
 
 def test_judge_scores_a_tied_rule_at_half() -> None:
@@ -301,7 +311,9 @@ def test_lift_count_and_calibration() -> None:
     assert bootstrap_gap_low([1.0, 0.0], [0.0, 1.0], [1, 0], draws=20) <= 1.0
 
 
-def train_constant(x: list[list[float]], y: list[int]) -> tuple[Any, dict[str, float]]:
+def train_constant(
+    x: list[list[float]], y: list[int], params: dict[str, Any]
+) -> tuple[Any, dict[str, float]]:
     def predict(rows: list[list[float]]) -> list[float]:
         return [0.5] * len(rows)
 
@@ -363,3 +375,74 @@ def test_person_chance_is_at_least_any_order(chances: list[float]) -> None:
     got = chance_per_person(["p"] * len(chances), chances)["p"]
     assert max(chances) - 1e-9 <= got <= 1 + 1e-9
     assert abs(got - (1 - float(np.prod([1 - c for c in chances])))) < 1e-9
+
+
+def make_examples(n: int, seed: int = 11) -> list[dict[str, Any]]:
+    rng = random.Random(seed)
+    rows = []
+    for i in range(n):
+        x = {f: rng.random() for f in FEATURES}
+        label = int(rng.random() < 0.15 + 0.6 * x["days_late"] * x["price"])
+        split = "train" if i < n * 0.8 else "test"
+        rows.append(
+            x
+            | {"entity_key": f"o{i}", "label_time": START + timedelta(hours=i)}
+            | {"label": label, "split": split, "rule": x["days_late"] + rng.random()}
+        )
+    return rows
+
+
+def test_retraining_from_the_recipe_gives_the_same_metrics() -> None:
+    rows = make_examples(2000)
+    first, predict = learn_outcome(rows, train_sklearn, 100, "low-score-risk")
+    assert first["state"] in {"champion", "rejected"} and predict is not None
+    shuffled = list(rows)
+    random.Random(2).shuffle(shuffled)
+    again = retrain_from_recipe(first["recipe"], shuffled, train_sklearn)
+    for key in ("auc", "liftAtTop", "calibration", "ruleAuc", "gapLow"):
+        assert abs(first[key] - again[key]) <= 1e-6, key
+    assert abs(first["trust"]["brierAfter"] - again["trust"]["brierAfter"]) <= 1e-6
+    recipe = first["recipe"]
+    assert recipe["seed"] == 7 and recipe["classWeight"]["scalePosWeight"] > 1
+    assert recipe["label"]["thresholds"] == {"LOW_SCORE": 2}
+    assert "got a review" in recipe["label"]["bias"]
+    split = recipe["split"]
+    assert split["train"]["rows"] + split["calibration"]["rows"] + split["test"]["rows"] == 2000
+    assert split["cutoff"] == split["test"]["from"]
+    trust = first["trust"]
+    assert trust["calibrationMethod"] == "platt" and len(trust["reliability"]) == 10
+    assert set(trust["intervals"]) == {"auc", "aucGap", "liftAtTop"}
+    assert first["calibration"] == trust["calibrationAfter"]
+
+
+def test_a_replay_of_mostly_positives_stops_before_training() -> None:
+    rows = make_examples(1000)
+    for i, r in enumerate(rows):
+        r["label"] = 0 if i % 77 == 0 else 1
+
+    def refuse(*_: Any) -> Any:
+        raise AssertionError("trained")
+
+    out, predict = learn_outcome(rows, refuse, 20, "repurchase", START + timedelta(days=400))
+    assert out["state"] == "failed_checks" and predict is None
+    assert out["reason"].startswith("failed checks: negatives")
+    assert out["trust"]["baseRate"] > 0.98 and "auc" not in out
+    assert out["recipe"]["label"]["horizonDays"] == 180
+
+
+def test_failed_checks_are_recorded_and_the_rule_decides(
+    spark: SparkSession, shop: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ceap_jobs.trust.checks.MIN_CLASS", 10**6)
+    db = FakeDb()
+    argv = ["--plan", json.dumps(shop), "--state_table", "t", "--catalog", "local"]
+    result = run([*argv, "--code_version", "abc1234"], db, spark, train_sklearn, draws=20)
+    low = {m["name"]: m for m in result["models"]}["low-score-risk"]
+    assert low["state"] == "failed_checks" and low["decider"] == "rule"
+    item = db.items[("MODEL#low-score-risk@b_orders", "VERSION#000001")]
+    assert item["status"]["S"] == "failed_checks"
+    recipe = json.loads(item["recipe"]["S"])
+    assert recipe["code"]["gitSha"] == "abc1234"
+    assert {d["dataset"] for d in recipe["data"]} >= {"b_orders", "b_reviews"}
+    assert all(isinstance(d["snapshot"], int) for d in recipe["data"])
+    assert json.loads(item["trust"]["S"])["checks"]

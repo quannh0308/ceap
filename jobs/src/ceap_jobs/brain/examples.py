@@ -14,6 +14,7 @@ UNDELIVERED = 1000.0
 OPEN_DAYS = 60
 TOP_SHARE = 0.1
 TRAIN_SHARE = 0.8
+CALIBRATION_SHARE = 0.15
 OUTCOMES = ("low-score-risk", "review-writer", "repurchase")
 COLUMN = re.compile(r"^[A-Za-z_][A-Za-z0-9_ ]{0,127}$")
 SKIP = ("dataset", "version")
@@ -32,7 +33,7 @@ FEATURES = (
     "past_written",
     "days_since_prev",
 )
-LABELS = {
+FEATURE_NAMES = {
     "days_to_delivery": "Days from purchase to delivery",
     "days_late": "Days late against the promised date",
     "freight_share": "Freight as a share of the price",
@@ -47,6 +48,34 @@ LABELS = {
     "past_written": "Buyer's earlier written reviews",
     "days_since_prev": "Days since the buyer's last order",
 }
+RULE_NAMES = {
+    "low-score-risk": "days from purchase to delivery, undelivered orders first",
+    "review-writer": "the buyer's earlier written reviews",
+    "repurchase": "days since the buyer's last order, most recent first",
+}
+LABEL_DEFINITIONS: dict[str, dict[str, Any]] = {
+    "low-score-risk": {
+        "definition": f"the order's first review has a score of {LOW_SCORE} or less",
+        "thresholds": {"LOW_SCORE": LOW_SCORE},
+        "bias": "trains on orders that got a review; scores open orders, which have none yet",
+    },
+    "review-writer": {
+        "definition": "the order's first review has text",
+        "thresholds": {},
+        "bias": "trains on reviewed orders; scores delivered orders without a review",
+    },
+    "repurchase": {
+        "definition": f"the buyer orders again within {REPURCHASE_DAYS} days",
+        "thresholds": {"REPURCHASE_DAYS": REPURCHASE_DAYS},
+        "horizonDays": REPURCHASE_DAYS,
+        "bias": f"orders from the last {REPURCHASE_DAYS} days have no label yet and are left out",
+    },
+}
+SPLIT_RULE = (
+    f"time-based split: the oldest {TRAIN_SHARE:.0%} of examples by label time train, "
+    f"the newest {1 - TRAIN_SHARE:.0%} are the test set; the newest {CALIBRATION_SHARE:.0%} "
+    "of the train split fit the calibration"
+)
 Plan = dict[str, Any]
 
 

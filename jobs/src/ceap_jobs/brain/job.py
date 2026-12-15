@@ -10,9 +10,13 @@ from pyspark.sql import functions as sf
 
 from ceap_jobs.brain.bands import build_bands, chance_per_person, predict_by_band
 from ceap_jobs.brain.examples import (
+    CALIBRATION_SHARE,
+    FEATURE_NAMES,
     FEATURES,
-    LABELS,
+    LABEL_DEFINITIONS,
     NAMESPACE,
+    RULE_NAMES,
+    SPLIT_RULE,
     TOP_SHARE,
     Plan,
     build_base,
@@ -24,15 +28,37 @@ from ceap_jobs.brain.examples import (
     rule_name,
     score_table,
 )
-from ceap_jobs.brain.judge import CHAMPION, judge_challenger, rank_drivers
+from ceap_jobs.brain.judge import (
+    CHAMPION,
+    MAX_CALIBRATION,
+    MIN_LIFT,
+    judge_challenger,
+    measure_calibration,
+    rank_drivers,
+)
 from ceap_jobs.session import Catalog, build_session
+from ceap_jobs.trust.calibrate import (
+    apply_calibration,
+    build_reliability,
+    fit_calibration,
+    measure_brier,
+)
+from ceap_jobs.trust.checks import FAILED, Maturity, Split, check_labels
+from ceap_jobs.trust.recipe import (
+    Recipe,
+    describe_rows,
+    list_code_versions,
+    read_snapshot,
+    stamp,
+    weigh_classes,
+)
 
 MIN_EXAMPLES = 200
 MIN_POSITIVES = 20
 RULE_VERSION = 2
 RETIRED = "retired"
 Predict = Callable[[list[list[float]]], Sequence[float]]
-Trainer = Callable[[list[list[float]], list[int]], tuple[Predict, dict[str, float]]]
+Trainer = Callable[[list[list[float]], list[int], dict[str, Any]], tuple[Predict, dict[str, float]]]
 
 
 class StateTable(Protocol):
@@ -43,13 +69,27 @@ class StateTable(Protocol):
     def delete_item(self, **kwargs: Any) -> Any: ...
 
 
-def train_xgboost(x: list[list[float]], y: list[int]) -> tuple[Predict, dict[str, float]]:
+HYPERPARAMETERS: dict[str, Any] = {
+    "objective": "binary:logistic",
+    "max_depth": 4,
+    "eta": 0.1,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "min_child_weight": 5,
+    "seed": 7,
+    "num_round": 200,
+}
+
+
+def train_xgboost(
+    x: list[list[float]], y: list[int], params: dict[str, Any]
+) -> tuple[Predict, dict[str, float]]:
     import xgboost  # type: ignore[import-not-found]
 
     names = list(FEATURES)
-    params = {"objective": "binary:logistic", "max_depth": 4, "eta": 0.1, "subsample": 0.8}
-    params |= {"colsample_bytree": 0.8, "min_child_weight": 5, "seed": 7}
-    booster = xgboost.train(params, xgboost.DMatrix(x, label=y, feature_names=names), 200)
+    settings = {k: v for k, v in params.items() if k != "num_round"}
+    matrix = xgboost.DMatrix(x, label=y, feature_names=names)
+    booster = xgboost.train(settings, matrix, int(params["num_round"]))
 
     def predict(rows: list[list[float]]) -> Sequence[float]:
         return [float(v) for v in booster.predict(xgboost.DMatrix(rows, feature_names=names))]
@@ -65,8 +105,70 @@ def clean(v: Any) -> float:
     return math.nan if v is None else float(v)
 
 
+def labels_of(rows: Sequence[dict[str, Any]]) -> list[int]:
+    return [int(r["label"]) for r in rows]
+
+
+def split_examples(rows: Sequence[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    ordered = sorted(rows, key=lambda r: (r["label_time"], str(r["entity_key"])))
+    train = [r for r in ordered if r["split"] == "train"]
+    cut = len(train) - max(1, int(len(train) * CALIBRATION_SHARE))
+    test = [r for r in ordered if r["split"] == "test"]
+    return {"train": train, "fit": train[:cut], "calibration": train[cut:], "test": test}
+
+
+def check_examples(parts: dict[str, list[dict[str, Any]]], outcome: str, data_end: Any) -> Any:
+    train, test = parts["train"], parts["test"]
+    columns = {f: [clean(r[f]) for r in train] for f in FEATURES}
+    horizon = LABEL_DEFINITIONS.get(outcome, {}).get("horizonDays")
+    maturity = None
+    if horizon and data_end is not None:
+        maturity = Maturity([r["label_time"] for r in [*train, *test]], data_end, horizon)
+    return check_labels(
+        Split(labels_of(train), [str(r["entity_key"]) for r in train]),
+        Split(labels_of(test), [str(r["entity_key"]) for r in test]),
+        columns,
+        maturity,
+    )
+
+
+def describe_split(parts: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    test = parts["test"]
+    return {
+        "rule": SPLIT_RULE,
+        "cutoff": stamp(test[0]["label_time"]) if test else None,
+        "train": describe_rows([r["label_time"] for r in parts["fit"]]),
+        "calibration": describe_rows([r["label_time"] for r in parts["calibration"]]),
+        "test": describe_rows([r["label_time"] for r in test]),
+    }
+
+
+def write_recipe(outcome: str, params: dict[str, Any], weight: float, draws: int) -> Recipe:
+    return {
+        "path": "brain",
+        "features": list(FEATURES),
+        "label": LABEL_DEFINITIONS.get(outcome, {}),
+        "hyperparameters": params,
+        "seed": params.get("seed"),
+        "classWeight": {"scalePosWeight": weight},
+        "rule": {"name": RULE_NAMES.get(outcome, outcome), "version": RULE_VERSION},
+        "judge": {
+            "measure": "liftAtTop",
+            "minLiftAtTop": MIN_LIFT,
+            "minGapLow": 0.0,
+            "maxCalibration": MAX_CALIBRATION,
+            "draws": draws,
+        },
+    }
+
+
 def learn_outcome(
-    rows: Sequence[dict[str, Any]], train: Trainer, draws: int = 1000
+    rows: Sequence[dict[str, Any]],
+    train: Trainer,
+    draws: int = 1000,
+    outcome: str = "",
+    data_end: Any = None,
+    params: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], Predict | None]:
     positives = sum(int(r["label"]) for r in rows)
     out: dict[str, Any] = {"examples": len(rows), "positives": positives}
@@ -74,19 +176,55 @@ def learn_outcome(
         need = f"need {MIN_EXAMPLES} and {MIN_POSITIVES}"
         reason = f"{len(rows)} examples and {positives} positives; {need}"
         return out | {"state": "no_labels", "reason": reason}, None
-    fit = [r for r in rows if r["split"] == "train"]
-    test = [r for r in rows if r["split"] == "test"]
-    predict, gains = train(to_matrix(fit), [int(r["label"]) for r in fit])
-    matrix = to_matrix(test)
-    chances = list(predict(matrix))
-    labels = [int(r["label"]) for r in test]
-    j = judge_challenger(chances, [float(r["rule"] or 0.0) for r in test], labels, draws)
-    drivers = rank_drivers(
-        gains, FEATURES, LABELS, to_matrix(rows), [int(r["label"]) for r in rows]
+    parts = split_examples(rows)
+    report = check_examples(parts, outcome, data_end)
+    fit_labels = labels_of(parts["fit"])
+    weight = weigh_classes(fit_labels)
+    settings = {k: v for k, v in (params or HYPERPARAMETERS).items() if k != "scale_pos_weight"}
+    recipe = write_recipe(outcome, settings, weight, draws) | {"split": describe_split(parts)}
+    out |= {"recipe": recipe, "trust": report.as_dict()}
+    if not report.passed:
+        return out | {"state": FAILED, "reason": report.reason}, None
+    predict, gains = train(
+        to_matrix(parts["fit"]), fit_labels, settings | {"scale_pos_weight": weight}
     )
+    calibrator = fit_calibration(
+        list(predict(to_matrix(parts["calibration"]))),
+        labels_of(parts["calibration"]),
+        len(parts["test"]),
+    )
+    test, labels = parts["test"], labels_of(parts["test"])
+    raw = list(predict(to_matrix(test)))
+    chances = apply_calibration(calibrator, raw)
+    rules = [float(r["rule"] or 0.0) for r in test]
+    j = judge_challenger(raw, rules, labels, draws, chances)
+    out["trust"] |= {
+        "calibrationMethod": calibrator["method"],
+        "calibrationBefore": round(measure_calibration(raw, labels), 4),
+        "calibrationAfter": round(j.calibration, 4),
+        "brierBefore": round(measure_brier(raw, labels), 4),
+        "brierAfter": round(measure_brier(chances, labels), 4),
+        "reliability": build_reliability(chances, labels),
+        "intervals": j.intervals,
+        "calibrator": calibrator,
+    }
+    drivers = rank_drivers(gains, FEATURES, FEATURE_NAMES, to_matrix(rows), labels_of(rows))
     numbers = {"auc": j.auc, "ruleAuc": j.rule_auc, "gapLow": j.gap_low, "liftAtTop": j.lift_at_top}
     numbers = {k: round(v, 4) for k, v in (numbers | {"calibration": j.calibration}).items()}
-    return out | numbers | {"state": j.state, "reason": j.reason, "drivers": drivers}, predict
+
+    def calibrated(matrix: list[list[float]]) -> Sequence[float]:
+        return apply_calibration(calibrator, list(predict(matrix)))
+
+    return out | numbers | {"state": j.state, "reason": j.reason, "drivers": drivers}, calibrated
+
+
+def retrain_from_recipe(
+    recipe: Recipe, rows: Sequence[dict[str, Any]], train: Trainer, data_end: Any = None
+) -> dict[str, Any]:
+    outcome = next((k for k, v in LABEL_DEFINITIONS.items() if v == recipe["label"]), "")
+    draws = int(recipe["judge"]["draws"])
+    model, _ = learn_outcome(rows, train, draws, outcome, data_end, recipe["hyperparameters"])
+    return model
 
 
 def write_examples(spark: SparkSession, rows: DataFrame, table: str) -> None:
@@ -191,11 +329,14 @@ def learn_one(
     table = f"{catalog}.{NAMESPACE}.{example_table(dataset, outcome['name'])}"
     write_examples(spark, examples, table)
     found = [r.asDict() for r in examples.collect()]
-    learned, predict = learn_outcome(found, ctx["train"], ctx["draws"])
+    learned, predict = learn_outcome(
+        found, ctx["train"], ctx["draws"], outcome["name"], ctx["data_end"]
+    )
     examples.unpersist()
     model = {"name": outcome["name"]} | learned
     if model["state"] == "no_labels":
         return model
+    model["recipe"] |= {"data": ctx["data"], "code": ctx["code"]}
     fit = [r for r in found if r["split"] == "train"]
     rules = [float(r["rule"] or 0.0) for r in fit]
     model["bands"] = build_bands(outcome["name"], rules, [int(r["label"]) for r in fit])
@@ -233,7 +374,8 @@ def record_version(
 ) -> dict[str, Any]:
     pk = {"S": f"MODEL#{name}"}
     version = int(previous.get("version") or 0) + 1
-    metrics = {k: model[k] for k in ("auc", "ruleAuc", "gapLow", "liftAtTop", "calibration")}
+    names = ("auc", "ruleAuc", "gapLow", "liftAtTop", "calibration")
+    metrics = {k: model[k] for k in names if k in model}
     body = metrics | {"examples": model["examples"], "positives": model["positives"]}
     item = {
         "pk": pk,
@@ -243,7 +385,10 @@ def record_version(
         "trainedAt": {"S": stamp},
         "ruleVersion": {"N": str(RULE_VERSION)},
         "metrics": {"S": json.dumps(body, sort_keys=True)},
-        "drivers": {"S": json.dumps(model["drivers"])},
+        "drivers": {"S": json.dumps(model.get("drivers", []))},
+        "reason": {"S": model.get("reason", "")},
+        "recipe": {"S": json.dumps(model["recipe"], sort_keys=True)},
+        "trust": {"S": json.dumps(model["trust"], sort_keys=True)},
     }
     db.put_item(TableName=table, Item=item)
     champion = settle_champion(db, table, pk, version if model["state"] == CHAMPION else None)
@@ -288,6 +433,19 @@ def build_state(plan: Plan, models: list[dict[str, Any]], stamp: str) -> dict[st
     }
 
 
+def list_data(spark: SparkSession, catalog: str, plan: Plan) -> list[dict[str, Any]]:
+    tables = (plan.get(p) for p in ("orders", "reviews", "people", "lines", "products"))
+    return [
+        {
+            "dataset": t["dataset"],
+            "version": int(t["version"]),
+            "snapshot": read_snapshot(spark, f"{catalog}.{NAMESPACE}.ds_{t['dataset']}"),
+        }
+        for t in tables
+        if t
+    ]
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-brain")
     parser.add_argument("--plan", type=lambda v: check_plan(json.loads(v)), required=True)
@@ -295,6 +453,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--catalog", default="s3tablescatalog")
     parser.add_argument("--catalog_id")
     parser.add_argument("--warehouse")
+    parser.add_argument("--code_version", default="")
     args, _ = parser.parse_known_args(argv)
     return args
 
@@ -319,6 +478,9 @@ def run(
     scoring = [r.asDict() for r in build_scoring(base, reviews).collect()]
     ctx |= {"stamp": stamp, "scoring": scoring}
     ctx["products"] = read_order_products(spark, args.catalog, plan)
+    ctx["data_end"] = base.agg(sf.max("ordered")).collect()[0][0]
+    ctx["data"] = list_data(spark, args.catalog, plan)
+    ctx["code"] = list_code_versions(args.code_version)
     previous = {
         m["name"]: m for m in read_previous(db, args.state_table, plan["dataset"]).get("models", [])
     }
