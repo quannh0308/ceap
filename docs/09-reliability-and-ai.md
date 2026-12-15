@@ -92,7 +92,7 @@ how much new infrastructure a reader must learn.
 - **RAG adds a new failure.** A fill can cite a wrong passage. Retrieval
   is limited to the subject's own passages, a citation of another subject
   is rejected, and the masked accuracy, the confidence threshold and the
-  holdout are the guard; every fill keeps its citation for audit. On dev
+  holdout are the guardrails; every fill keeps its citation for audit. On dev
   the masked check went from 0 of 20 (unscoped retrieval) to 13 of 20
   (scoped, but the model copied the whole entry) to 20 of 20 once the
   prompt asked for the value only, for $0.00044 of model calls. With 200

@@ -71,7 +71,7 @@ Read-only Athena queries on the loaded tables, 2026-12-14:
   on order lines, 9 on products, none on customers. Order lines have
   shipping limit dates up to 2020-04-09, 18 months after the last order.
 - The written story for customers once said the most common state is
-  "AA"; it is SP (41,746 customers). The guard on the written story
+  "AA"; it is SP (41,746 customers). The number guard on the written story
   checked numbers only. It now also checks every quoted value against
   the facts and falls back to a story CEAP writes from the facts when
   one is missing. The regenerated story names no state and no wrong
@@ -192,7 +192,7 @@ them once it runs.
 
 Mining now also words each question with the stage model (Nova Lite on
 dev), grounded by Titan-ranked passages from the profile, roles and a
-short glossary. On dev on 2026-12-14 the guard kept, for example:
+short glossary. On dev on 2026-12-14 the number guard kept, for example:
 
 - Olist: "Why do 51.0% of products have exactly 1 photo?" (mined as: why
   does product photos qty "1" hold 51.0% of `olist_products` rows).
@@ -208,11 +208,11 @@ do 40.5% of transactions have an original account balance of 0.0 before
 the transaction?", the next a vaguer question with the same numbers), so
 the GUI always shows the mined sentence under it.
 
-The guard dropped wordings that lost the question's numbers, for example
+The number guard dropped wordings that lost the question's numbers, for example
 "What is the distribution of sales data across different countries?" for
 the 91.9% United Kingdom fact; those questions show the mined sentence.
 A run before the meaning guard kept a price outlier worded as a
-question about quantity. With the guard (2026-12-14, 18:35 and 18:43)
+question about quantity. With the meaning guard (2026-12-14, 18:35 and 18:43)
 the price outlier keeps its mined sentence on `online_retail_full`; the
 quantity outlier became "What is the total quantity of items sold in
 transactions with a quantity up to 80995?", which keeps the column but

@@ -217,7 +217,7 @@ the roles, one chart per column and a sample value for each column, with
 personal data hidden. **Columns and checks** shows what each column means
 (the record id, the time column, personal data), who proposed it (the
 language model, from the column profile and 20 masked sample rows, or
-simple rules) and why. While the meaning is not confirmed, the page shows
+name and type rules, which the page calls "simple rules") and why. While the meaning is not confirmed, the page shows
 "Needs your check" and a Confirm button; after that it shows the confirmed
 roles and no button. The checks follow in three cards.
 **Proposed, to review** holds the checks the language model wrote from

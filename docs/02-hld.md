@@ -254,10 +254,11 @@ in `services/internal/business`.
   embeddings rank passages from the profile, roles, schema summary and a
   short glossary against each fact (in memory, the same embedder as
   grounded Enrich); the stage model words the question and proposes one
-  drill-down (a condition and a group column). The worded question is
-  kept only when every number and quoted value is in the fact and it
+  drill-down (a condition and a group column). The number guard keeps
+  the worded question only when every number and quoted value is in the fact and it
   keeps a number of the mined question (a number inside a name such as
-  `sales_2010` does not count). It must also keep the fact's meaning:
+  `sales_2010` does not count). The meaning guard also asks it to keep
+  the fact's meaning:
   every column word it uses must belong to the fact's columns, their
   roles or a short synonym list (price, amount, cost; customer, buyer;
   product, item), else the GUI shows the mined sentence. The drill-down condition must pass the milestone 27 rule
