@@ -22,6 +22,8 @@ func Next(f Facts, d Decision, rows []Row) string {
 	switch {
 	case d.Action == ActRun && d.Rung == RuleDecides:
 		return "CEAP lets the rule decide: it beats the champion on new labels."
+	case d.Rung == Retrain && (d.Action == ActRun || len(rows) > d.Rung && rows[d.Rung].Gate == GateNotRun):
+		return fmt.Sprintf("CEAP retrains it with replay at the next weekly relearn, Monday 03:00 UTC, because %s.%s", Triggers(d), waitNote(f.Mode))
 	case d.Action == ActRun:
 		return fmt.Sprintf("CEAP runs rung %d, %s, on its own within its cap.", d.Rung, lower(name))
 	case d.Rung == FixFeatures:
@@ -30,8 +32,6 @@ func Next(f Facts, d Decision, rows []Row) string {
 		return "Plan a new model: the retrain and the feature fix both failed their gates."
 	case d.Capped:
 		return fmt.Sprintf("%s waits for you: %s.", name, d.Reason)
-	case d.Rung == Retrain && rows[d.Rung].Gate == GateNotRun:
-		return fmt.Sprintf("CEAP retrains it with replay at the next weekly relearn, Monday 03:00 UTC, because %s.%s", Triggers(d), waitNote(f.Mode))
 	case rows[d.Rung].Gate == GatePassed:
 		return fmt.Sprintf("Accept rung %d, %s: its gate passed.", d.Rung, lower(name))
 	}
