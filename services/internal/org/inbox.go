@@ -3,9 +3,9 @@ package org
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
-	"strings"
 	"time"
 )
 
@@ -173,15 +173,15 @@ func (m *Manager) notices(ctx context.Context, r Records, t Tree, ms []Member) (
 			return nil, err
 		}
 		for _, n := range ns {
-			grant, unit, ok := noticeGrant(n)
+			if seen[n.Text] {
+				continue
+			}
+			seen[n.Text] = true
+			unit, grant, ok := noticeGrant(t, n)
 			if !ok {
 				out = append(out, n)
 				continue
 			}
-			if seen[grant] {
-				continue
-			}
-			seen[grant] = true
 			if live[unit] == nil {
 				if live[unit], err = liveGrants(ctx, r, unit, m.Now()); err != nil {
 					return nil, err
@@ -195,12 +195,20 @@ func (m *Manager) notices(ctx context.Context, r Records, t Tree, ms []Member) (
 	return out, nil
 }
 
-func noticeGrant(n Notice) (grant, unit string, ok bool) {
-	parts := strings.Split(n.Key, "#")
-	if n.Kind != NoticeGrant || len(parts) != 5 {
+var noticeText = regexp.MustCompile(`^The \w+ grant of (.+) on the (\w+) (\S+) expires on (\d{4}-\d{2}-\d{2});`)
+
+// noticeGrant reads the grant a notice is about from its text, which every notice has, older ones included.
+func noticeGrant(t Tree, n Notice) (unit, grant string, ok bool) {
+	g := noticeText.FindStringSubmatch(n.Text)
+	if n.Kind != NoticeGrant || g == nil {
 		return "", "", false
 	}
-	return strings.Join(parts[2:], "#"), parts[4], true
+	for _, u := range t.Subtree(RootUnit) {
+		if u.Name == g[1] {
+			return u.ID, g[2] + "#" + g[3] + "#" + g[4], true
+		}
+	}
+	return "", "", false
 }
 
 func liveGrants(ctx context.Context, r Records, unit string, now time.Time) (map[string]bool, error) {
@@ -211,7 +219,7 @@ func liveGrants(ctx context.Context, r Records, unit string, now time.Time) (map
 	out := map[string]bool{}
 	for _, g := range gs {
 		if now.Before(g.Expires) {
-			out[g.Kind+"#"+g.ID+"#"+g.Unit] = true
+			out[g.Kind+"#"+g.ID+"#"+g.Expires.UTC().Format(time.DateOnly)] = true
 		}
 	}
 	return out, nil

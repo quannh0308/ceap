@@ -13,7 +13,8 @@ func TestAuditEntriesReadInPlainWords(t *testing.T) {
 	at := time.Date(2026, 12, 16, 6, 47, 0, 0, time.UTC)
 	s := NewServer(config.Config{Stage: "dev"}, Deps{})
 	for _, c := range []struct{ verb, text, want string }{
-		{"need.request.open", "need.request.open olist_order_reviews/measured:review_comment_title", "Sent a data request on olist_order_reviews (open): review comment title"},
+		{"need.request.open", "need.request.open olist_order_reviews/measured:review_comment_title", "Sent a data request on olist_order_reviews: review comment title"},
+		{"unit.channel", "Set the data request channel of Retail to hand_off", "Set the data request channel of Retail to hand off"},
 		{"need.answer.accepted", "Answered the data request measured:review_comment_title on olist_order_reviews: accepted", "Answered the data request review comment title on olist_order_reviews: accepted"},
 		{"agent_off", "agent_off operations agent", "Turned off the operations agent"},
 		{"propose", "propose proposal m41b1-guard-probe-2: unknown", "The operations agent proposed \"m41b1 guard probe 2\""},

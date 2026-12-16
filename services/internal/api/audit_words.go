@@ -34,9 +34,14 @@ func plainAuditText(e *audit.Entry, text string) string {
 	switch {
 	case strings.HasPrefix(e.Verb, "need.request.") && strings.HasPrefix(text, e.Verb+" "):
 		ds, need, _ := strings.Cut(strings.TrimPrefix(text, e.Verb+" "), "/")
-		return "Sent a data request on " + ds + " (" + strings.TrimPrefix(e.Verb, "need.request.") + "): " + needWords(need)
+		if status := strings.TrimPrefix(e.Verb, "need.request."); status != "open" {
+			return "Data request on " + ds + ", " + status + ": " + needWords(need)
+		}
+		return "Sent a data request on " + ds + ": " + needWords(need)
 	case strings.HasPrefix(e.Verb, "need."):
 		return needWord.ReplaceAllStringFunc(text, needWords)
+	case e.Verb == "unit.channel":
+		return strings.ReplaceAll(text, "_", " ")
 	case text == "agent_on operations agent":
 		return "Turned on the operations agent"
 	case text == "agent_off operations agent":

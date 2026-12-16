@@ -31,8 +31,10 @@ test('a missing object or one outside the reach says both, with no retry', () =>
 test('a grant received reads as shared, and an ended grant does not count', () => {
   const g: Grant = { kind: 'dataset', id: 'paysim', unit: 'u_care', unitName: 'Customer care', ownerUnitName: 'Fraud', level: 'read', joinHashed: false, expires: '2026-12-19T06:40:55Z', expiresSoon: true };
   expect(sharedWords(g)).toBe('Shared by Fraud, read only, until 2026-12-19');
-  const live = pickLive([g, { ...g, id: 'old', expires: '2026-12-01T00:00:00Z' }], 'dataset', Date.parse('2026-12-16T10:00:00Z'));
-  expect([...live.keys()]).toEqual(['paysim']);
+  const now = Date.parse('2026-12-16T10:00:00Z');
+  const grants = [{ ...g, ownerUnit: 'u_fraud' }, { ...g, id: 'old', ownerUnit: 'u_fraud', expires: '2026-12-01T00:00:00Z' }];
+  expect([...pickLive(grants, 'dataset', now, new Set(['u_care'])).keys()]).toEqual(['paysim']);
+  expect(pickLive(grants, 'dataset', now, new Set(['u_care', 'u_fraud'])).size).toBe(0);
 });
 
 test('Everyone lists each person with each role and its unit', () => {
