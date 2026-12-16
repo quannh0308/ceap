@@ -62,7 +62,7 @@ lifecycle, whether or not it has its own row.
 | **Model** | a trained scorer for one program decision | name, target, features | `response-propensity` |
 | **Model version** | one trained copy with its metrics: the champion model or a challenger | version, metrics, status (`candidate`, `champion`, `rejected`, `retired`, `failed_checks`, `no_labels`), reason, recipe, trust (milestone 38) | v5, champion |
 
-### Organize: who owns what and who may do what (milestone 41a)
+### Organize: who owns what and who may do what (milestones 41a and 41b1)
 
 | Entity | What it is | Key fields | Example (invented) |
 |---|---|---|---|
@@ -76,6 +76,11 @@ lifecycle, whether or not it has its own row.
 | **Right** | what a role allows | `read`, `analyse`, `build`, `approve`, `administer` | `approve` needs approver or admin |
 | **Reach** | the objects a person may see: those owned by a unit in the subtree of a unit where the person has a role, plus objects granted to such a unit or a unit above it | computed | a Customer care admin reaches Customer care only |
 | **Run approver list** | the `ApproverIDs` of a program's executor config; people on it approve that program's runs and get no wider role | person subs | the review request program's approvers |
+| **Declaration** | the right an API operation needs and the object it acts on, written on the operation in `api/openapi.yaml` (`x-ceap-right`, `x-ceap-object`, `x-ceap-also`); milestone 41b1 | right, object form, second object | `getDataBrain`: `read` on `dataset:path.id` |
+| **Guard** | the code generated from the declarations that every caller acting for a person goes through: the web app, the MCP tools and the ops agent; it answers 404 outside reach, 403 inside reach without the right | operation, person (`sub`), objects | `services/internal/access/guard_gen.go` |
+| **Shadow refusal** | a refusal the guard logs in mode `log` without refusing, so an admin sees what `on` would refuse | operation, person, object, right, status | `access_denied_shadow`, `GetDataBrain`, `dataset:paysim`, 404 |
+| **Run approval rule** | who may approve a program's live run: `approve` on its owning unit, or a place on its run approver list together with `build` there; checked again at each use of an approval token | program, person | a listed scientist of Fraud approves; a listed viewer does not |
+| **Fixed principal** | a caller that is not a person and whose role is set in code: the ops agent is a viewer of the root unit, so it reads every object and changes none | name, role | `agent`, viewer of `u_root` |
 
 ## 2. Lifecycles
 

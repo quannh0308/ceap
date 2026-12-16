@@ -339,7 +339,10 @@ Milestones 28-38 cover the story, campaign lists, data requests, combined
 and real data, business questions, learned ranking, the data home, the
 brain, the brief, and the training recipe and trust. Milestone 41a adds
 organizations and teams: one tree of units, roles that hold on a subtree,
-and a move of a running stage into a root unit.
+and a move of a running stage into a root unit. Milestone 41b1 puts one
+generated guard in front of every caller (web app, MCP tools, ops agent and
+scorer): a person outside a team's reach gets 404, and inside it without
+the right gets 403.
 See the [implementation plan](docs/04-implementation-plan.md).
 
 ## Docs

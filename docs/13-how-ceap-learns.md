@@ -239,6 +239,18 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 **Replayed data versions.** For the proof, CEAP replays Olist orders March to August 2018 as 6 monthly versions: each version sees only the orders, deliveries and reviews up to its month end. A seventh version plants a shift (+5 days on delivery for orders in RJ). The labels are real; only the arrival of versions is replayed, and the planted version is labelled planted. The 6 months give few new repurchase labels, because the horizon is 180 days.
 
+## Who may run and read the learning (milestone 41b1)
+
+The learning parts above act on objects that a unit owns (`docs/05-entities.md`, Organize). Since milestone 41b1 every call that acts for a person passes one guard first.
+
+**Right.** What a role allows on an object: `read`, `analyse`, `build`, `approve` or `administer`. Training and relearning a model (`POST /models/{name}/train`, `POST /datasets/{id}/brain/learn`) need `build`; reading a model card, its health or its drift needs `read`. In CEAP: `services/internal/org/model.go`.
+
+**Guard.** The generated layer in front of the API handlers: it reads the person from `sub`, decides each declared object with `access.Decide`, then calls the handler or answers 404, 403 or 409. The web app, the MCP tools, the ops agent and the scorer all call it; scheduled events run as the system on their own path. In CEAP: `services/internal/access/guard_gen.go`, written by `services/internal/access/gen` from `api/openapi.yaml`.
+
+**Shadow refusal.** In stage mode `log` the guard logs what mode `on` would refuse (`access_denied_shadow`, with the operation, person, object, right and status) and answers as before. In mode `on` it refuses and logs `access_denied`.
+
+**Run approval rule.** A live run of a program, and an approval token for it, needs `approve` on the program's owning unit, or a place on the program's run approver list with `build` there. A token is checked again at each use, so it stops within 60 seconds of its granter losing the right. In CEAP: `access.Guard.RunApprovers` in `services/internal/access/rules.go`.
+
 ## Known limits (milestone 38)
 
 - **Training-serving skew in the bad-review rule.** The band "not delivered when reviewed" (59.8% on Olist, `docs/12-real-data.md`) uses the delivery state at the review time. At prediction time an open order has no review, so its review time is unknown. Open orders get this band rate, which comes from reviewed orders that may differ from them. The bad-review features have the same gap (`gate_delivery`).
@@ -262,6 +274,9 @@ Some API fields and code names keep older words. The GUI and the docs use the te
 | `offlineLift` | readout API, `model` block | gain at budget over the champion, offline |
 | `expectedValue`, `valueAction` | actions API, `services/internal/home/predict.go` | expected outcomes (treated × chance) |
 | `chance` column | brain score tables | predicted probability, or a band rate when the rule decides |
+| `approve_run` | `x-ceap-right` in `api/openapi.yaml`, `access.ApproveRun` | run approval rule |
+| `access_denied_shadow`, `access_denied` | API and MCP logs, `services/internal/access/guard.go` | shadow refusal, refusal |
+| `id_taken` | API error code | the id is used by an object outside your reach |
 
 ## Terms CEAP does not use
 

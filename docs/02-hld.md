@@ -555,7 +555,7 @@ the same record from `score/online.py`. No action role, lake grant or
 program SQL may read a `shadow_` table. Routes: `GET /models/{name}/health`,
 `GET /models/{name}/drift`. MCP read tool: `get_model_health`.
 
-### Organizations and teams (milestone 41a)
+### Organizations and teams (milestones 41a and 41b1)
 
 CEAP keeps one tree of **org units** per deployment. The root is the
 **organization**. Full rules: `docs/15-company-data.md`, section
@@ -578,8 +578,24 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   with `attribute_not_exists` conditions, checks that every object has an
   owner item and every pool user a role, and only then writes the
   organization and sets the stage switch to `log`. `DRY=1` writes nothing.
-- **The stage switch.** `ORGCONFIG` / `ENFORCE` is `off`, `log` or `on`.
-  In 41a no handler reads it yet; the guard of milestone 41b1 does.
+- **The stage switch.** `ORGCONFIG` / `ENFORCE` is `off`, `log` or `on`,
+  read by the guard with the 60-second cache.
+- **One guard for every caller (milestone 41b1).** Each operation in
+  `api/openapi.yaml` declares its right and object (`x-ceap-right`,
+  `x-ceap-object`, `x-ceap-also`). `services/internal/access/gen` writes
+  `table_gen.go` and `guard_gen.go`; the build fails when an operation has
+  no declaration. `api.NewHandler`, `mcp.NewServer` and the agent's tools
+  take `access.Guarded`, which only `access.Wrap` makes, so a raw server
+  does not compile there. The guard answers 404 outside reach, 403 with
+  "needs <right> on <unit>" inside reach, and 409 `id_taken` when a create
+  names an id owned outside reach. A new object's owner item goes to the
+  picked unit (`unit` in the body, or the person's only unit). Program
+  inputs need `use`. The run approval rule allows `approve` on the
+  program's unit, or a listed approver with `build`, and is checked again
+  at each use of an approval token. The ops agent is a viewer of the root
+  unit. In mode `log` each refusal is logged as `access_denied_shadow` and
+  nothing is refused; in mode `on` the handlers' own approver checks give
+  way to the guard. Scheduled events (`RouteEvents`) run as the system.
 - **Routes.** `GET/POST /org/units`, `GET/PUT/DELETE /org/units/{id}`,
   `POST /org/units/{id}/move`, `GET /org/units/{id}/members`,
   `PUT/DELETE /org/units/{id}/members/{sub}`, `GET /me/units`,

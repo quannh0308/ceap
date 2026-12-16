@@ -130,3 +130,40 @@ People on a program's run approver list get no extra role.
 
 Access checks stay in `log` in 41a. No handler reads the switch yet; the
 guard of milestone 41b1 does.
+
+## One guard for every caller (built in milestone 41b1)
+
+**Verdict:** on dev every caller that acts for a person now passes one
+generated guard, and the stage runs in mode `on` since 2026-12-16 03:22Z.
+A scientist of one team was refused through the web API, the MCP tools,
+the scorer and the ops agent. The two root admins got no refusal over 302
+calls in mode `log` and 302 in mode `on`.
+
+**How it decides.** Each of the 106 operations in `api/openapi.yaml`
+declares a right and an object. The guard reads the person from `sub`,
+then answers 404 when the object is outside the person's reach, 403
+("needs approve on Customer care") inside it, and 409 `id_taken` when a
+create names an id another team owns. A new object goes to the picked unit
+(`unit` in the body, or the person's only unit). A program's input datasets
+need `use`. The run approval rule allows `approve` on the program's unit,
+or a listed approver with `build`. The ops agent is a viewer of the root.
+
+**What dev showed (mode `on`, test user an admin of Customer care only).**
+
+| Caller | Call | Answer |
+|---|---|---|
+| Web API | `GET /datasets/paysim/brain` | 404 `not_found` |
+| Web API | `PUT /agent` | 403 needs administer on Example Group |
+| Web API | `POST /datasets` with id `paysim` | 409 `id_taken` |
+| Web API | `GET /pins/<derived pin>` | 403 needs read on Example Group |
+| Web API | `POST /tokens` for `olist-review-request` | 404 `not_found` |
+| MCP | `data_brain` on `paysim` | tool error, status 404 |
+| Scorer | `POST /programs/olist-review-request/check` | 404 `not_found` |
+| Ops agent | `get_run` on an unknown run | 404, logged `access_denied`, person `agent` |
+
+**Before `on`.** In mode `log` the shadow refusal log showed one wrong
+refusal of the root admins: a pin that reads no dataset (a `derived` pin)
+was refused. Such a pin now needs the right on the root unit.
+
+**To roll back.** An admin of the root sets the mode to `log` or `off` in
+Settings > Organization, or `PUT /org/enforce`. It holds within 60 seconds.
