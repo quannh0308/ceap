@@ -24,12 +24,12 @@ func TestDescribeEntryRewordsOlderEntries(t *testing.T) {
 
 func TestDecidedMemoFindsTheMemoOfAProposalDecision(t *testing.T) {
 	accept := audit.Entry{Verb: "accept", Object: audit.Object{Kind: "proposal", ID: "olist_orders_full/cut-bad-reviews"}}
-	if got := decidedMemo(accept); got != "olist-orders-full-cut-bad-reviews" {
+	if got := decidedMemo(&accept); got != "olist-orders-full-cut-bad-reviews" {
 		t.Fatalf("proposal: %q", got)
 	}
 	approve := audit.Entry{Verb: "approve_memo", Object: audit.Object{Kind: "memo", ID: "m1"}}
 	share := audit.Entry{Verb: "share", Object: audit.Object{Kind: "memo", ID: "m1"}}
-	if decidedMemo(approve) != "m1" || decidedMemo(share) != "" {
+	if decidedMemo(&approve) != "m1" || decidedMemo(&share) != "" {
 		t.Fatal("only a decision counts")
 	}
 }

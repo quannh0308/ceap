@@ -32,10 +32,10 @@ func (s *Server) readDecisions(ctx context.Context) map[string]audit.Entry {
 		if err != nil {
 			return out
 		}
-		for _, e := range entries {
-			id := decidedMemo(e)
+		for i := range entries {
+			id := decidedMemo(&entries[i])
 			if _, seen := out[id]; id != "" && !seen {
-				out[id] = e
+				out[id] = entries[i]
 			}
 		}
 		if next == "" {
@@ -46,7 +46,7 @@ func (s *Server) readDecisions(ctx context.Context) map[string]audit.Entry {
 	return out
 }
 
-func decidedMemo(e audit.Entry) string {
+func decidedMemo(e *audit.Entry) string {
 	switch {
 	case e.Object.Kind == "memo" && slices.Contains(memoVerbs, e.Verb):
 		return e.Object.ID

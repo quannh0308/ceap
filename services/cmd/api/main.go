@@ -189,6 +189,7 @@ func main() {
 		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Schedules: buildProgramSchedules(awsCfg, cfg), Home: buildHomeDeps(awsCfg, cfg, store.NewBlobs(db, cfg.TableName)),
 		Pins: store.NewPins(db, cfg.TableName), PinObjects: pinObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.ArtifactsBucket}, Docs: store.NewDocs(db, cfg.TableName), Health: api.HealthDeps{Store: store.NewHealth(db, cfg.TableName), MonitorJob: cfg.MonitorJob},
 		Trail: store.NewAudit(db, cfg.TableName, cfg.Stage), MemoWords: guardBedrock(awsCfg, "memo"), AuditArchive: buildArchive(awsCfg, cfg), Org: store.NewOrgManager(db, cfg.TableName, cfg.Stage), Names: &ask.UserPool{Client: cognitoidentityprovider.NewFromConfig(awsCfg), PoolID: cfg.UserPoolID}}
+		Trail: store.NewAudit(db, cfg.TableName, cfg.Stage), MemoWords: guardBedrock(awsCfg, "memo"), AuditArchive: buildArchive(awsCfg, cfg), Org: store.NewOrgManager(db, cfg.TableName, cfg.Stage), Names: &ask.UserPool{Client: cognitoidentityprovider.NewFromConfig(awsCfg), PoolID: cfg.UserPoolID}}
 	startLambda(awsCfg, cfg, deps, store.NewOrgs(db, cfg.TableName))
 }
 
