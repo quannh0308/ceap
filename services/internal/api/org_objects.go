@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/audit"
 	"github.com/quannh0308/ceap/services/internal/need"
 	"github.com/quannh0308/ceap/services/internal/org"
 )
@@ -138,6 +139,9 @@ func (s *Server) ListOwnedObjects(ctx context.Context, req gen.ListOwnedObjectsR
 	for i := range objs {
 		o := &objs[i]
 		item := gen.OwnedObject{Kind: o.Kind, Id: o.ID, Unit: o.Unit, UnitName: o.UnitName, Steward: optional(o.Steward), Grants: convertGrants(o.Grants)}
+		if o.Steward != "" {
+			item.StewardEmail = optional(s.personName(ctx, &audit.Entry{ActorKind: audit.ActorPerson, Actor: o.Steward}))
+		}
 		if o.Kind == "dataset" {
 			if ch, err := s.datasetOverride(ctx, o.ID, root); err == nil && ch != "" {
 				item.ChannelBeforeUnits = &ch

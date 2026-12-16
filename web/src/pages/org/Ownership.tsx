@@ -26,7 +26,7 @@ function grantsText(o: Owned): string {
 const COLUMNS: Column<Owned>[] = [
   { key: 'id', header: 'Dataset', render: (o) => o.id },
   { key: 'unit', header: 'Owning unit', render: (o) => o.unitName },
-  { key: 'steward', header: 'Steward', render: (o) => o.steward ?? <span className="muted">none</span> },
+  { key: 'steward', header: 'Steward', render: (o) => o.stewardEmail ?? o.steward ?? <span className="muted">none</span> },
   { key: 'grants', header: 'Grants', render: grantsText },
   { key: 'note', header: 'Data requests', render: (o) => (o.channelBeforeUnits ? <Chip>{o.channelBeforeUnits}, set before units</Chip> : 'Unit channel') },
 ];

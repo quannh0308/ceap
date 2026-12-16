@@ -54,7 +54,7 @@ func (m *Manager) sweepOne(ctx context.Context, r Records, t Tree, g Grant, now 
 			return err
 		}
 		res.Expired++
-		return m.recordSystem(ctx, g.Owner, "grant.expire", fmt.Sprintf("The %s grant of %s on the %s %s expired after %d days", g.Level, to.Name, g.Kind, g.ID, GrantDays), g)
+		return m.recordSystem(ctx, g.Owner, "grant.expire", fmt.Sprintf("The %s grant of %s on the %s %s ended on %s", g.Level, to.Name, g.Kind, g.ID, g.Expires.Format(time.DateOnly)), g)
 	case g.Warned || g.Expires.After(now.AddDate(0, 0, WarnDays)):
 		return nil
 	}
