@@ -16,8 +16,6 @@ var (
 	ErrNoActor   = errors.New("the request has no token subject")
 )
 
-var timeColumnTypes = []string{"timestamp", "date", "bigint"}
-
 type Confirmation struct {
 	ID         string
 	Version    int
@@ -83,7 +81,7 @@ func ValidateConfirmation(req Confirmation, cols []ColumnProfile) error {
 		return &FieldError{Field: "entityKey", Reason: "unknown column " + findUnknown(req.EntityKey)}
 	case req.TimeColumn == "" && hasDateColumn(types):
 		return &FieldError{Field: "timeColumn", Reason: "must name a column when the data has a timestamp or date column"}
-	case req.TimeColumn != "" && !slices.Contains(timeColumnTypes, types[req.TimeColumn]):
+	case req.TimeColumn != "" && !IsTimeType(types[req.TimeColumn]) && types[req.TimeColumn] != "bigint":
 		return &FieldError{Field: "timeColumn", Reason: "must name a timestamp, date or bigint column"}
 	case findUnknown(req.PIIColumns) != "":
 		return &FieldError{Field: "piiColumns", Reason: "unknown column " + findUnknown(req.PIIColumns)}
@@ -99,9 +97,14 @@ func ValidateConfirmation(req Confirmation, cols []ColumnProfile) error {
 	return nil
 }
 
+// IsTimeType reports whether a profiled column type holds dates or times, with or without a zone.
+func IsTimeType(t string) bool {
+	return t == "timestamp" || t == "timestamp_ntz" || t == "date"
+}
+
 func hasDateColumn(types map[string]string) bool {
 	for _, t := range types {
-		if t == "timestamp" || t == "date" {
+		if IsTimeType(t) {
 			return true
 		}
 	}

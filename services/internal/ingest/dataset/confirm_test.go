@@ -89,6 +89,28 @@ func TestConfirmSchemaAcceptsABigintTimeColumn(t *testing.T) {
 	}
 }
 
+func TestConfirmSchemaAcceptsATimestampWithoutZoneAsTheTimeColumn(t *testing.T) {
+	req := retailConfirmation()
+	req.TimeColumn = "tpep_pickup_datetime"
+	cols := append(retailProfile(), ColumnProfile{Name: "tpep_pickup_datetime", Type: "timestamp_ntz"})
+	got, err := ConfirmSchema(context.Background(), &fakeRepo{latest: readyRetail()}, &fakeReader{columns: cols}, req, "u", now)
+	if err != nil || got.TimeColumn != "tpep_pickup_datetime" {
+		t.Fatalf("schema = %+v, err = %v", got, err)
+	}
+}
+
+func TestConfirmSchemaNeedsATimeColumnWhenOneIsATimestampWithoutZone(t *testing.T) {
+	req := retailConfirmation()
+	req.TimeColumn = ""
+	cols := slices.DeleteFunc(retailProfile(), func(c ColumnProfile) bool { return c.Type == "timestamp" || c.Type == "date" })
+	cols = append(cols, ColumnProfile{Name: "timestamp", Type: "timestamp_ntz"})
+	_, err := ConfirmSchema(context.Background(), &fakeRepo{latest: readyRetail()}, &fakeReader{columns: cols}, req, "u", now)
+	var field *FieldError
+	if !errors.As(err, &field) || field.Field != "timeColumn" {
+		t.Fatalf("err = %v, want field timeColumn", err)
+	}
+}
+
 func TestConfirmSchemaAcceptsNoTimeColumnWhenNoneIsADate(t *testing.T) {
 	req := retailConfirmation()
 	req.TimeColumn = ""

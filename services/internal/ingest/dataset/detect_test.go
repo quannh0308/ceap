@@ -96,6 +96,7 @@ func TestDetectTimeCandidates(t *testing.T) {
 		{"olist skips the column with 10% nulls", olistProfile(), []string{"order_purchase_timestamp"}},
 		{"paysim has no time column", paysimProfile(), nil},
 		{"date type", []ColumnProfile{col("day", "date", 10, 0, 10)}, []string{"day"}},
+		{"timestamp without zone", []ColumnProfile{col("tpep_pickup_datetime", "timestamp_ntz", 10, 0, 10)}, []string{"tpep_pickup_datetime"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

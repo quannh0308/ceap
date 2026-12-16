@@ -102,7 +102,7 @@ func findTimeColumn(v dataset.Dataset, cols []dataset.ColumnProfile) *dataset.Co
 		return c
 	}
 	for i := range cols {
-		if cols[i].Type == "timestamp" || cols[i].Type == "date" {
+		if dataset.IsTimeType(cols[i].Type) {
 			return &cols[i]
 		}
 	}

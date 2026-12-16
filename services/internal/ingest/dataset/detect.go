@@ -64,7 +64,7 @@ func DetectTimeCandidates(cols []ColumnProfile) []Candidate {
 	var out []Candidate
 	for n := range cols {
 		c := &cols[n]
-		if c.Type != "timestamp" && c.Type != "date" {
+		if !IsTimeType(c.Type) {
 			continue
 		}
 		if measureNullShare(*c) > maxNullShare {
