@@ -42,16 +42,19 @@ test('the import lists and estimates, or copies, completes and starts the ingest
   expect(JSON.stringify(imports.States.StartIngest.Arguments)).toContain("'import'");
 });
 
-test('the copy map runs batches of 20 at the stage concurrency and never retries a changed source', () => {
-  const copy = imports.States.Copy;
-  expect(copy.ItemBatcher?.MaxItemsPerBatch).toBe(20);
+test('the copy map runs batches of 20 at the stage concurrency from the items file', () => {
+  const copy = imports.States.Copy as Required<State>;
+  expect(copy.ItemBatcher.MaxItemsPerBatch).toBe(20);
   expect(copy.MaxConcurrency).toBe(8);
-  expect(copy.ItemReader?.Arguments.Key).toContain("/_plan/' & 'items.json'");
-  const child = copy.ItemProcessor?.States.CopyBatch;
-  expect(Object.keys(imports.States.Complete.ItemProcessor?.States ?? {})).toEqual(['CompleteUpload']);
-  expect(child?.Retry?.[0]).toEqual({ ErrorEquals: ['SourceChanged'], MaxAttempts: 0 });
-  expect(child?.Retry?.[1]).toEqual(expect.objectContaining({ ErrorEquals: ['States.ALL'], MaxAttempts: 3 }));
-  expect(imports.States.Complete.ItemReader?.Arguments.Key).toContain('completes.json');
+  expect(copy.ItemReader.Arguments.Key).toContain("/_plan/' & 'items.json'");
+  expect((imports.States.Complete as Required<State>).ItemReader.Arguments.Key).toContain('completes.json');
+});
+
+test('a copy child never retries a changed source and the complete map has its own child', () => {
+  const retry = (imports.States.Copy as Required<State>).ItemProcessor.States.CopyBatch.Retry as State['Retry'] & object;
+  expect(retry[0]).toEqual({ ErrorEquals: ['SourceChanged'], MaxAttempts: 0 });
+  expect(retry[1]).toEqual(expect.objectContaining({ ErrorEquals: ['States.ALL'], MaxAttempts: 3 }));
+  expect(Object.keys((imports.States.Complete as Required<State>).ItemProcessor.States)).toEqual(['CompleteUpload']);
 });
 
 test.each(['Copy', 'Complete', 'StartIngest'])('a failed %s aborts the open uploads and marks the version failed', (name) => {
