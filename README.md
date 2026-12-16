@@ -13,7 +13,7 @@
 ### The flow, and where its code lives
 
 ```text
-1. Data in      services/internal/ingest       dataset records, uploads, personal values split
+1. Data in      services/internal/ingest       dataset records, uploads, S3 and URL imports, personal values split
 2. Understand   services/internal/understand   story, checks, needs, data home, packs, business questions
 3. Act          services/internal/act          programs, gaps, chooser, arbiter, executors, result capture for Prove
 4. Prove        services/internal/prove        holdout readouts, memos, reports, pins, audit
@@ -24,6 +24,7 @@ services/cmd    api                     REST API Lambda
                 mcp                     MCP server, Lambda and stdio
                 worker                  work queue Lambda: long pulls and loads
                 proposer                schema proposal Lambda (Bedrock)
+                copier                  server-side S3 and URL copies into the landing bucket
                 arbiter                 budgets and priority Lambda
                 executor                runs each action, by kind
                 scorer                  online score Lambda, in shadow

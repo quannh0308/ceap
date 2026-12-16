@@ -295,10 +295,10 @@ Same state machine, with a `url` branch:
    step uses the part list from the children's results.
 3. **Stream path.** With no ranges, one Lambda streams the body into a
    multipart upload of 128 MiB parts in order, with at most 2 parts in
-   memory. The Lambda timeout is 1,800 s, Lambda's maximum (confirmed
-   on the Lambda quotas page). At 625 Mbps (Lambda's documented network
-   bandwidth) 1,800 s moves about 140 GB, so the 20 GiB cap
-   (`url.streamMaxBytes`) holds for servers down to about 95 Mbps.
+   memory. The Lambda timeout is 900 s, Lambda's maximum (gate 43a.0;
+   the first draft said 1,800 s). At 625 Mbps (Lambda's documented network
+   bandwidth) 900 s moves about 70 GB, so the 20 GiB cap
+   (`url.streamMaxBytes`) holds for servers down to about 190 Mbps.
 4. **Checksum.** S3 keeps a full-object CRC64NVME. When the person gives
    a SHA-256 and the file is at most 20 GiB, the stream path hashes as
    it goes; the ranged path runs one verify Lambda that reads the
@@ -706,25 +706,25 @@ confirmed from an AWS page.
 | `CopyObject` up to 5 GB, larger needs multipart copy | as stated | confirmed | [Copying objects](https://docs.aws.amazon.com/AmazonS3/latest/userguide/copy-object.html) |
 | Multipart into SSE-KMS needs `kms:Decrypt` | granted to copier and API | confirmed (review) | [Multipart permissions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html#mpuAndPermissions) |
 | Do not complete from a `ListParts` result | client part list | confirmed (review) | same page |
-| `FULL_OBJECT` CRC64NVME | used | confirmed for `UploadPart`; not stated for `UploadPartCopy`, gate 43a.0.2 | same page |
-| `x-amz-copy-source-if-match` and `x-amz-source-expected-bucket-owner` on `UploadPartCopy` | used | confirmed (review) | [UploadPartCopy](https://docs.aws.amazon.com/AmazonS3/latest/API/API_UploadPartCopy.html) |
+| `FULL_OBJECT` CRC64NVME | used | confirmed on dev 2026-12-16 for `UploadPartCopy`: a 6 GiB copy in 12 parts of 512 MiB completed with `ChecksumType` `FULL_OBJECT` and one CRC64NVME (81 s, parts in series) | same page |
+| `x-amz-copy-source-if-match` and `x-amz-source-expected-bucket-owner` on `UploadPartCopy` | used | confirmed on dev 2026-12-16: a wrong ETag answers `412 PreconditionFailed`, a wrong owner `403 AccessDenied` | [UploadPartCopy](https://docs.aws.amazon.com/AmazonS3/latest/API/API_UploadPartCopy.html) |
 | Batch Operations Copy: 5 GB per object, no ETag conditions | as stated | confirmed | [Batch Operations Copy](https://docs.aws.amazon.com/AmazonS3/latest/userguide/batch-ops-copy-object.html) |
 | S3 Standard storage $0.023 per GB-month, transfer between Regions | used in estimates | to check | [S3 pricing](https://aws.amazon.com/s3/pricing/) |
 | S3 Tables storage $0.0265 per GB-month, compaction $0.005 per GB | used | confirmed (review, us-west-2 example) | same page |
 | Lifecycle on versioned buckets: `NoncurrentVersionExpiration`, `ExpiredObjectDeleteMarker`, `AbortIncompleteMultipartUpload` | used | to check live on day 9 (proof step 9) | [Lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpu-abort-incomplete-mpu-lifecycle-config.html) |
-| Lambda: timeout max 1,800 s, 625 Mbps, default concurrency 1,000 | as stated; the dev account is at 10 (doc 10) | confirmed (review) | [Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html) |
-| Step Functions distributed map: 10,000 children, `MaxConcurrency`, item file up to 10 GB, child input up to 256 KiB, S3 inventory input | as stated | confirmed (review) | [Distributed map](https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html), [ItemReader](https://docs.aws.amazon.com/step-functions/latest/dg/input-output-itemreader.html) |
+| Lambda: timeout max 900 s, 625 Mbps, default concurrency 1,000 | the 1,800 s of the first draft is wrong: Lambda stops at 900 s; the dev account is at 1,000 (raise closed 2026-12-13), not 10 | checked on dev 2026-12-16 (`get-account-settings`, Service Quotas) | [Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html) |
+| Step Functions distributed map: 10,000 children, `MaxConcurrency`, item file up to 10 GB, child input up to 256 KiB, S3 inventory input | as stated | confirmed (review); the JSON array reader with batches of 20 ran on dev 2026-12-16; child state names must be unique across the whole machine | [Distributed map](https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html), [ItemReader](https://docs.aws.amazon.com/step-functions/latest/dg/input-output-itemreader.html) |
 | JSONata `TimeoutSeconds` on a Glue task state, and the CDK way to set it | used | to check in 43b | [Step Functions task state](https://docs.aws.amazon.com/step-functions/latest/dg/state-task.html) |
-| Glue account quotas (workers per job, concurrent runs) | `glue.maxWorkers` 10 | to check in 43a.0 | [Glue quotas](https://docs.aws.amazon.com/general/latest/gr/glue.html) |
+| Glue account quotas (workers per job, concurrent runs) | `glue.maxWorkers` 10 | read on dev 2026-12-16: 1,000 task DPUs, 2,000 concurrent runs per account, 4,000 per job, 1,000 queued runs; each CEAP job sets its own `MaxConcurrentRuns` (10 for checks) | [Glue quotas](https://docs.aws.amazon.com/general/latest/gr/glue.html) |
 | Glue $0.44 per DPU-hour, G.1X = 1 DPU, 1-minute minimum | as stated | confirmed | [Glue pricing](https://aws.amazon.com/glue/pricing/) |
 | Athena $5 per TB scanned, 10 MB minimum | as stated | confirmed | [Athena pricing](https://aws.amazon.com/athena/pricing/) |
 | Athena per-query cutoff 10 MB to 7 EB; a cancelled query is billed | 200 GiB | confirmed (review) | [Data usage controls](https://docs.aws.amazon.com/athena/latest/ug/workgroups-setting-control-limits-cloudwatch.html) |
 | `TABLESAMPLE BERNOULLI` scans all blocks | as stated | confirmed | [Athena SELECT](https://docs.aws.amazon.com/athena/latest/ug/select.html) |
-| Athena `$files` on S3 Tables with `column_sizes`, null counts and bounds | used | to check, gate 43a.0.4 with a 150-column table | [Athena Iceberg metadata tables](https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-table-data.html) |
-| Iceberg metrics for the first 100 columns by default; strings `truncate(16)` | property set to 1,000 | confirmed for Iceberg; to check for S3 Tables | [Iceberg configuration](https://iceberg.apache.org/docs/latest/configuration/) |
+| Athena `$files` on S3 Tables with `column_sizes`, null counts and bounds | used | confirmed on dev 2026-12-16 with a 150-column table written by Spark: `record_count`, `column_sizes`, `null_value_counts`, lower and upper bounds for all 150 columns with the property, 100 without it | [Athena Iceberg metadata tables](https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-table-data.html) |
+| Iceberg metrics for the first 100 columns by default; strings `truncate(16)` | property set to 1,000 by the Spark writer | confirmed on S3 Tables 2026-12-16: string bounds are 16 characters; Athena `CREATE TABLE` refuses the property ("Unsupported table property key"), so only Spark sets it | [Iceberg configuration](https://iceberg.apache.org/docs/latest/configuration/) |
 | S3 Tables compaction default 512 MB, range 64-512 MB | as stated | confirmed | [S3 Tables maintenance](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-maintenance.html) |
-| NYC TLC bucket name, Region, owner account, prefix and monthly row counts | `nyc-tlc`, us-east-1 | to check, 43a.0.3 | [Registry page](https://registry.opendata.aws/nyc-tlc-trip-records-pds/) |
-| Dev stage Region | not in the repo (`infra/stages/example.json` is eu-west-1) | to check; a different Region adds transfer cost | |
+| NYC TLC bucket name, Region, owner account, prefix and monthly row counts | `nyc-tlc` is in us-east-1 but answers 403 to `ListObjectsV2` and `HeadBucket` from the dev account; the files are at `https://d37ci6vzurychx.cloudfront.net/trip-data/` with byte ranges and an ETag, so TLC comes in by URL import; the open S3 proof uses `noaa-ghcn-pds` (us-east-1, readable) | checked on dev 2026-12-16 | [Registry page](https://registry.opendata.aws/nyc-tlc-trip-records-pds/) |
+| Dev stage Region | us-east-1, the same as `nyc-tlc` and `noaa-ghcn-pds` | checked 2026-12-16 | |
 | A second dev account for `bucket-policy` | none in the repo | to check; without one the mode ships unproven (43a.5) | |
 
 ## Files

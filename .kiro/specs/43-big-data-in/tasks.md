@@ -32,35 +32,35 @@ Risks that could double a part:
 
 ## Part 43a: Import from S3 and URLs (5.5-8 days)
 
-- [ ] 43a.0 Contract and gates (1-1.5 days)
-  - [ ] 0.1 Routes, `Source` (with `target`, `ownerAccount`, `inventory`), `Import`, dataset `kind` (`snapshot`, `append`), statuses `ESTIMATED` and `COPYING`, the 41b1 declarations (`approve` for sources, `build` for imports); `make generate`
-  - [ ] 0.2 Gate on dev with one 6 GiB generated object: `UploadPartCopy` with `x-amz-copy-source-if-match` and the expected owner, `CompleteMultipartUpload` with `FULL_OBJECT` CRC64NVME, the distributed map S3 item reader with batches; record the answers in the design's "Things to check" table
-  - [ ] 0.3 Read the NYC TLC bucket name, Region, owner account (if readable) and yellow prefix from AWS (one `ListObjectsV2` from a Lambda on dev); record them
-  - [ ] 0.4 Create a 150-column Iceberg table on dev with the metrics property; read `$files` from Athena: `record_count`, `null_value_counts`, `column_sizes`, bounds, past column 100; record whether S3 Tables keeps them and the string truncation
-  - [ ] 0.5 Ask for the dev Lambda concurrency raise to 1,000 before the proof; read the Glue account quotas
+- [x] 43a.0 Contract and gates (2026-12-16; answers in the design's "Things to check" table) (1-1.5 days)
+  - [x] 0.1 Routes, `Source` (with `target`, `ownerAccount`, `inventory`), `Import`, dataset `kind` (`snapshot`, `append`), statuses `ESTIMATED` and `COPYING`, the 41b1 declarations (`approve` for sources, `build` for imports); `make generate` (dataset `kind` and the source `inventory` field wait for 39c, their only users)
+  - [x] 0.2 Gate on dev with one 6 GiB generated object: `UploadPartCopy` with `x-amz-copy-source-if-match` and the expected owner, `CompleteMultipartUpload` with `FULL_OBJECT` CRC64NVME, the distributed map S3 item reader with batches; record the answers in the design's "Things to check" table
+  - [x] 0.3 Read the NYC TLC bucket name, Region, owner account (if readable) and yellow prefix from AWS (one `ListObjectsV2` from a Lambda on dev); record them
+  - [x] 0.4 Create a 150-column Iceberg table on dev with the metrics property; read `$files` from Athena: `record_count`, `null_value_counts`, `column_sizes`, bounds, past column 100; record whether S3 Tables keeps them and the string truncation
+  - [x] 0.5 Ask for the dev Lambda concurrency raise to 1,000 before the proof; read the Glue account quotas
   - _Requirements: 1.1, 2.2, 2.3, 5.2, 10.1_
 
-- [ ] 43a.1 Sources and access (1.5-2 days)
-  - [ ] 1.1 Test first: register `s3` (`bucket-policy`, `open`) and `url` sources with a target; open bucket not in the stage list is refused; a `bucket-policy` source without an owner account is refused; the policy text to paste names the copier ARN and the prefix only
-  - [ ] 1.2 Access check (`ListObjectsV2` of 1 key, `HeadObject` with the expected owner) with plain-word answers per missing right
-  - [ ] 1.3 Copier role in CDK; `infra/test/copier-iam.test.ts`: reads only where `aws:ResourceAccount` is in `sourceAccounts` or on listed open and proof buckets; no `GetObject` on landing; `ListBucket` on landing `imports/*`; KMS `Decrypt` and `GenerateDataKey` on the stage key only with the landing-bucket encryption context; no `s3tables`, personal bucket, state table or secrets; write only on `imports/*`
+- [x] 43a.1 Sources and access (1.5-2 days)
+  - [x] 1.1 Test first: register `s3` (`bucket-policy`, `open`) and `url` sources with a target; open bucket not in the stage list is refused; a `bucket-policy` source without an owner account is refused; the policy text to paste names the copier ARN and the prefix only
+  - [x] 1.2 Access check (`ListObjectsV2` of 1 key, `HeadObject` with the expected owner) with plain-word answers per missing right
+  - [x] 1.3 Copier role in CDK; `infra/test/copier-iam.test.ts`: reads only where `aws:ResourceAccount` is in `sourceAccounts` or on listed open and proof buckets; no `GetObject` on landing; `ListBucket` on landing `imports/*`; KMS `Decrypt` and `GenerateDataKey` on the stage key only with the landing-bucket encryption context; no `s3tables`, personal bucket, state table or secrets; write only on `imports/*`
   - _Requirements: 1.1-1.7, 4.3_
 
-- [ ] 43a.2 S3 import (1.5-2 days)
-  - [ ] 2.1 Test first: list loop with continuation tokens, the include pattern and the target allowlist; mixed CSV and Parquet refused for `ingest`; the object caps; inventory report as input; plan split at 512 MiB into a parts file and a completes file; property: every byte once, at most 10,000 parts
-  - [ ] 2.2 `ceap-<stage>-import` state machine and the copier Lambda: copy with ETag conditions and the owner header, retries, the second map for completes after the first ends, abort on failure, rerun skips objects from a landing listing; `MaxConcurrency` 2 on dev
-  - [ ] 2.3 Hand off to the target's workflow with `--manifest_uri`; the ingest role reads `imports/*` and `logwork/*`; lifecycle rules on `imports/`, `uploads/` and `logwork/` with noncurrent expiry, delete markers and incomplete uploads; CDK test for each rule
+- [x] 43a.2 S3 import (the S3 Inventory input and the `logwork/` grants wait for 39c) (1.5-2 days)
+  - [x] 2.1 Test first: list loop with continuation tokens, the include pattern and the target allowlist; mixed CSV and Parquet refused for `ingest`; the object caps; inventory report as input; plan split at 512 MiB into a parts file and a completes file; property: every byte once, at most 10,000 parts
+  - [x] 2.2 `ceap-<stage>-import` state machine and the copier Lambda: copy with ETag conditions and the owner header, retries, the second map for completes after the first ends, abort on failure, rerun skips objects from a landing listing; `MaxConcurrency` 2 on dev
+  - [x] 2.3 Hand off to the target's workflow with `--manifest_uri`; the ingest role reads `imports/*` and `logwork/*`; lifecycle rules on `imports/`, `uploads/` and `logwork/` with noncurrent expiry, delete markers and incomplete uploads; CDK test for each rule
   - _Requirements: 2.1-2.8, 4.1-4.3_
 
-- [ ] 43a.3 URL import (1-1.5 days)
-  - [ ] 3.1 Test first: https only; private, loopback, link-local and unique-local addresses refused before and after redirects; the checked address is the one used
-  - [ ] 3.2 Ranged path with `If-Match`, part retries and the 10,000 part bound; stream path with the 20 GiB cap and a 1,800 s timeout; SHA-256 verify Lambda under the ingest role
+- [ ] 43a.3 URL import (3.1 and 3.2 built; the SHA-256 verify Lambda and 3.3 left) (1-1.5 days)
+  - [x] 3.1 Test first: https only; private, loopback, link-local and unique-local addresses refused before and after redirects; the checked address is the one used
+  - [ ] 3.2 Ranged path with `If-Match`, part retries and the 10,000 part bound; stream path with the 20 GiB cap and a 900 s timeout (built); SHA-256 verify Lambda under the ingest role (left)
   - [ ] 3.3 `csvurl.PullCSV` starts a URL import for files over 1 GiB
   - _Requirements: 3.1-3.6_
 
-- [ ] 43a.4 GUI and docs (0.5-1 day)
-  - [ ] 4.1 Data > Add data: tabs Upload, From S3, From a URL; source page with the policy to paste, the account note and the check result; import page with estimate, start and progress
-  - [ ] 4.2 Docs 02, 05, 06, 07 (bucket policy steps, `sourceAccounts`); the docs say `bucket-policy` is not proven on a second account yet; dev smoke: an `open` import of 3 TLC months to READY; `make check` green
+- [x] 43a.4 GUI and docs (the dev smoke used NOAA GHCN by open S3 and one TLC month by URL, because `nyc-tlc` refuses S3 reads) (0.5-1 day)
+  - [x] 4.1 Data > Add data: tabs Upload, From S3, From a URL; source page with the policy to paste, the account note and the check result; import page with estimate, start and progress
+  - [x] 4.2 Docs 02, 05, 06, 07 (bucket policy steps, `sourceAccounts`); the docs say `bucket-policy` is not proven on a second account yet; dev smoke: an `open` import of 3 TLC months to READY; `make check` green
   - _Requirements: 1.2, 1.5_
 
 - [ ] 43a.5 Later proof, not counted in the effort: `bucket-policy` mode from a second AWS account to READY on dev, when the owner has one (0.5 day)

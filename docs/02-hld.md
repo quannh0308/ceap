@@ -163,6 +163,24 @@ The examples are invented, to show how the entities relate.
   Raw files stay out of git, which respects the NC-SA licenses. Kaggle needs a
   free account token on your machine, never in the repo.
 
+### Import from S3 and URLs (milestone 43a)
+
+- **Sources.** A person with `approve` on a unit registers a source: an S3
+  bucket and prefix (an open data bucket the stage lists, or a company bucket
+  in an account listed in `sourceAccounts`) or one https URL.
+- **Copier.** The Lambda `ceap-<stage>-copier` copies server side with
+  `CopyObject` and `UploadPartCopy` (512 MiB parts), each pinned by the
+  listed ETag and the expected bucket owner, or fetches URL ranges and writes
+  them with `UploadPart`. It has no read on any landing object, and no right on
+  tables, the personal bucket, the state table or secrets.
+- **Workflow.** `ceap-<stage>-import` lists and plans the copy, writes the
+  estimate and stops at `ESTIMATED`. A start with the same estimate id runs two
+  distributed maps (copies, then multipart completes) and starts
+  `ceap-<stage>-ingest` on `imports/<id>/<version>/data/`. A failure aborts
+  the open uploads and marks the version `FAILED`.
+- **Lifecycle.** Landing copies under `imports/` expire after 7 days, and old
+  versions after 1 day, so the versioned bucket keeps no bytes.
+
 ### Know your data
 
 Every new dataset version runs one loop before any program exists:

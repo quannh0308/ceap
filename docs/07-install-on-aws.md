@@ -104,6 +104,19 @@ Edit `infra/stages/dev.json`:
 | `removal` | `destroy` to delete data with the stacks, `retain` to keep it | `retain` |
 | `bedrockModelId` | an on-demand Bedrock model | `amazon.nova-lite-v1:0` |
 | `anomalyRowCap` | the most rows the learned scan (`anomaly-watch`) reads; bigger versions are skipped | `10000000` |
+| `openBuckets` | open data buckets imports may copy from, each `{"bucket", "region"}` | `[]` |
+| `sourceAccounts` | the 12-digit accounts whose buckets imports may copy from through a bucket policy | `[]` |
+| `imports.maxObjects` | the most files one import lists | `100000` |
+| `imports.copyConcurrency` | the copy steps that run at once in one import | `8` |
+
+To import from a company bucket, add the company account to `sourceAccounts`
+and deploy once. Register the source in Data > Add data > From S3 with access
+"A company bucket". CEAP shows the statements to paste: read on the prefix
+and a list right with a prefix condition, for the role `ceap-<stage>-copier`,
+plus a key statement when the bucket uses SSE-KMS. Paste them, then press
+"Check access". CEAP never changes a bucket policy or an IAM policy itself.
+The `bucket-policy` mode has CDK and unit tests but is not proven yet on a
+second account.
 
 The stage name (`dev` here) must be 2-8 lowercase letters or digits,
 starting with a letter. Stage files are git-ignored, so your account id stays

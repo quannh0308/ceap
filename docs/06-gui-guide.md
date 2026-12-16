@@ -105,7 +105,12 @@ shows one row, its own.
 
 ## Data
 
-You do: open Data and pick a dataset, or press "Upload a file". You see:
+You do: open Data and pick a dataset, or press "Add data". Add data has
+three tabs: Upload (a file up to 1 GB), From S3 (a bucket and prefix) and
+From a URL (one https file). For S3 and URL, you register the source, press
+"Check access" and, for a company bucket, paste the policy CEAP shows. Then
+"List and estimate" shows the files, the bytes and the cost, and "Start the
+copy" moves the data inside AWS and loads it. You see:
 the datasets grouped by family. A family is a main table and the tables
 linked to it, for example "Olist orders full (5 tables)". Datasets with no
 link sit under "Other data". Each row shows its rows, columns, status and

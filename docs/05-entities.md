@@ -42,6 +42,9 @@ lifecycle, whether or not it has its own row.
 | **Data request** | a data need sent to the dataset's owner, with the owner's answer | need, channel (`copy`), status (`open`, `accepted`, `declined`, `delivered`), sent at, rows and unlocks at the time of asking | open since 2026-12-13 |
 | **Fit** | the cheapest action kind that can close a finding, with a reason; computed when read | kind, `label` (display text), reason, template, goal | Auto-fill with `catalog-fill` |
 
+| **Source** | a place imports copy from: an S3 bucket and prefix, or one https URL; owned by one unit | id, kind (`s3`, `url`), target (`ingest`), bucket, prefix, include, access (`open`, `bucket-policy`), owner account, URL, last check | `noaa`, `noaa-ghcn-pds/csv/by_year/`, `180?.csv`, open |
+| **Import** | one copy of a source into one dataset version, with its estimate | source, version, estimate (files, bytes, USD, inputs), started by | 10 files, 703 KB, under 0.01 USD |
+
 ### Run: one pass of the flow
 
 | Entity | What it is | Key fields | Example (invented) |
