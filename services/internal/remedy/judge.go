@@ -30,6 +30,8 @@ func Next(f Facts, d Decision, rows []Row) string {
 		return "Plan a new model: the retrain and the feature fix both failed their gates."
 	case d.Capped:
 		return fmt.Sprintf("%s waits for you: %s.", name, d.Reason)
+	case d.Rung == Retrain && rows[d.Rung].Gate == GateNotRun:
+		return fmt.Sprintf("CEAP retrains it with replay at the next weekly relearn, Monday 03:00 UTC, because %s.%s", Triggers(d), waitNote(f.Mode))
 	case rows[d.Rung].Gate == GatePassed:
 		return fmt.Sprintf("Accept rung %d, %s: its gate passed.", d.Rung, lower(name))
 	}
@@ -44,6 +46,13 @@ func Triggers(d Decision) string {
 		}
 	}
 	return d.Reason
+}
+
+func waitNote(mode string) string {
+	if mode == Auto {
+		return " If it passes its gate, it becomes the champion."
+	}
+	return " If it passes its gate, it waits for you."
 }
 
 func lower(s string) string {

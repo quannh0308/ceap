@@ -1,7 +1,11 @@
 // Package remedy picks the cheapest repair for a model that got worse: the remedy ladder.
 package remedy
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/quannh0308/ceap/services/internal/health"
+)
 
 const (
 	None          = -1
@@ -43,6 +47,7 @@ type Evidence struct {
 	TopRateMove       *float64
 	BudgetChanged     bool
 	TopFeatureDrifted bool
+	TopFeature        string
 	Weekly            bool
 	RetrainFailed     bool
 	FixFailed         bool
@@ -102,6 +107,8 @@ func retrainReason(e Evidence) string {
 	switch {
 	case e.ConceptDrift:
 		return "concept drift on new labels"
+	case e.TopFeatureDrifted && e.TopFeature != "":
+		return lowerFirst(health.LabelOf(e.TopFeature)) + ", a top-3 feature by importance, drifted"
 	case e.TopFeatureDrifted:
 		return "a feature in the top 3 by importance drifted"
 	}
@@ -143,4 +150,11 @@ func act(in Input, rung int, why string) Decision {
 		d.Action = ActRun
 	}
 	return d
+}
+
+func lowerFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return string(s[0]|0x20) + s[1:]
 }

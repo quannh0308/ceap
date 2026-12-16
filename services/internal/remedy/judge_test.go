@@ -83,3 +83,13 @@ func TestRetrainThisWeek(t *testing.T) {
 		t.Fatal("a capped retrain did not run")
 	}
 }
+
+func TestNextNamesTheDriftedTopFeatureForTheWeeklyRetrain(t *testing.T) {
+	r := &health.Record{DataVersion: 108, Flags: []string{"drift:days_to_delivery"}}
+	f := Facts{Path: PathBrain, Decider: ModelDecide, Mode: Propose, Health: r, Drivers: map[string]float64{"days_to_delivery": 0.5, "price": 0.1}}
+	d := Decide(InputOf(f, false))
+	got := Next(f, d, Rows(f, EvidenceOf(f)))
+	if got != "CEAP retrains it with replay at the next weekly relearn, Monday 03:00 UTC, because days from purchase to delivery, a top-3 feature by importance, drifted. If it passes its gate, it waits for you." {
+		t.Fatal(got)
+	}
+}

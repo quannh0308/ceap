@@ -53,7 +53,8 @@ func EvidenceOf(f Facts) Evidence {
 	var e Evidence
 	if r := f.Health; r != nil {
 		e.ConceptDrift = r.Concept.State == health.Drifted
-		e.TopFeatureDrifted = topDrifted(r, f.Drivers)
+		e.TopFeature = topDrifted(r, f.Drivers)
+		e.TopFeatureDrifted = e.TopFeature != ""
 		l := r.Ladder
 		e.RuleBeats = l.Rule != nil && l.Rule.Triggered
 		if l.Recalibrate != nil {
@@ -70,7 +71,7 @@ func EvidenceOf(f Facts) Evidence {
 	return e
 }
 
-func topDrifted(r *health.Record, drivers map[string]float64) bool {
+func topDrifted(r *health.Record, drivers map[string]float64) string {
 	names := make([]string, 0, len(drivers))
 	for n := range drivers {
 		names = append(names, n)
@@ -86,10 +87,10 @@ func topDrifted(r *health.Record, drivers map[string]float64) bool {
 	})
 	for _, n := range names[:min(3, len(names))] {
 		if slices.Contains(r.Flags, "drift:"+n) {
-			return true
+			return n
 		}
 	}
-	return false
+	return ""
 }
 
 func lastAction(events []Event, rung int) string {
