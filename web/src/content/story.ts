@@ -16,19 +16,40 @@ export interface SafeFact extends Sourced {
   icon: string;
 }
 
+export interface FigBar {
+  label: string;
+  value: number;
+  text: string;
+  tone?: 'warn';
+}
+
+export interface StepFigure {
+  big: string;
+  small: string;
+  max?: number;
+  bars?: FigBar[];
+  limit?: number;
+  range?: [number, number, number];
+  note?: string;
+}
+
 export interface HeroStep {
   label: string;
+  loop: 0 | 1;
+  branch?: string;
   line: string;
+  fig: StepFigure;
+}
+
+export interface Loop {
+  title: string;
+  ask: string;
 }
 
 export interface Hero {
   source: string;
   dataset: string;
-  rows: number;
-  filled: number;
-  asked: number;
-  treated: [number, number];
-  control: [number, number];
+  loops: [Loop, Loop];
   steps: HeroStep[];
 }
 

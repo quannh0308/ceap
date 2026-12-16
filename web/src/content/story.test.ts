@@ -39,13 +39,17 @@ test('every welcome number appears in the source it links to', () => {
   expect(missing).toEqual([]);
 });
 
-test('the hero and tile figures draw the numbers their words state', () => {
-  const { hero, tiles } = story.welcome;
-  const words = hero.steps.map((s) => s.line).join(' ');
-  const shown = [hero.rows, hero.filled, hero.asked, ...hero.treated, ...hero.control].map((n) => n.toLocaleString('en-US'));
-  expect(shown.filter((n) => !words.includes(n))).toEqual([]);
-  expect(hero.steps.map((s) => s.label)).toEqual(['Data in', 'Understand', 'Act', 'Prove']);
-  expect(tiles.map((t) => t.id)).toEqual(['asks', 'enrich', 'scale']);
+test('the hero walks both loops, and its figures show only numbers from its source', () => {
+  const { hero } = story.welcome;
+  expect(hero.steps.map((s) => `${s.loop}:${s.label}`)).toEqual([
+    '0:Explore', '0:Insights', '0:Fix the data', '0:Propose actions', '1:Watch', '1:Find the gap', '1:Adapt', '1:Rebuild',
+  ]);
+  const body = readFileSync(resolve(root, hero.source), 'utf8');
+  const figText = hero.steps.flatMap((s) => [s.fig.big, s.fig.small, s.fig.note ?? '', ...(s.fig.bars ?? []).map((b) => b.text), ...(s.fig.range ?? []).map(String), s.fig.limit === undefined ? '' : String(s.fig.limit)]);
+  expect(numbersIn(figText.join(' ')).filter((n) => !body.includes(n))).toEqual([]);
+  const unmatched = hero.steps.flatMap((s) => (s.fig.bars ?? []).filter((b) => Number.parseFloat(b.text) !== b.value).map((b) => b.label));
+  expect(unmatched).toEqual([]);
+  expect(story.welcome.tiles.map((t) => t.id)).toEqual(['asks', 'enrich', 'scale']);
 });
 
 test('the tile figures draw the numbers their words state', () => {

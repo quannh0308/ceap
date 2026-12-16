@@ -49,11 +49,16 @@ also names its steward or says "No steward named yet".
 
 ## Welcome (signed out)
 
-Before you sign in, the deployed site shows what CEAP does. A short
-animation plays once: data in, understand, act, prove, on example rows
-from UCI Online Retail II, ending on 1,016 of 1,036 against 0 of 147 in
-the control group. Its step buttons jump to a step, a Pause button stops
-it, and with reduced motion it shows the last step at once. Below it,
+Before you sign in, the deployed site shows what CEAP does: it
+proposes the next step at any stage. A short animation plays once over
+two loops on the Olist tables; loop 2 uses replayed versions with a
+planted shift. Loop 1, new data: explore, insights,
+then a fork: fix the data, or propose a pipeline and actions. Loop 2, a
+model in use: watch each new version, find the gap, then adapt or
+rebuild. Each step shows one measured number from
+[Real data](12-real-data.md). Each step is a button that jumps to it, a
+Pause button stops the animation, and with reduced motion it shows the
+last step at once. Below it,
 three measured results are drawn as bars, dots and a timeline with their
 sources, the use case packs are tabs, and the safe-by-design facts link
 to their code. "Sign in" opens

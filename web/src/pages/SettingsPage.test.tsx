@@ -69,7 +69,7 @@ test('about shows the stage and version, and old paths redirect', async () => {
 
 test('signed out shows the welcome page with both actions', async () => {
   renderApp('/', { token: null });
-  expect(screen.getByRole('heading', { level: 1, name: /Prove it worked/ })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: /proposes the next step/ })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Try the demo' })).toBeInTheDocument();
 });

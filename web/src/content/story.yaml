@@ -93,26 +93,91 @@ safe:
     short: A control group, always
     icon: split
 welcome:
-  headline: Fix what is missing in your customer data. Prove it worked.
-  sub: CEAP finds the gaps, picks the cheapest fix and checks it against a control group, in your own AWS account.
+  headline: An applied scientist that proposes the next step, at any stage.
+  sub: Give CEAP your data and a goal. Bad data gets a proposed fix. Good enough data gets a pipeline and actions. A model that drifts gets its gap found and a remedy. All in your own AWS account.
   demoNote: The demo runs on your laptop and needs no AWS account.
   hero:
-    source: docs/proof/2026-12-13.md
-    dataset: UCI Online Retail II
-    rows: 1067371
-    filled: 1016
-    asked: 20
-    treated: [1016, 1036]
-    control: [0, 147]
+    source: docs/12-real-data.md
+    dataset: Olist
+    loops:
+      - title: New data
+        ask: Good enough?
+      - title: Model in use
+        ask: Does adapting close the gap?
     steps:
-      - label: Data in
-        line: 1,067,371 rows of UCI Online Retail II arrive.
-      - label: Understand
-        line: CEAP reads every column and says it plainly. Some products have no description.
-      - label: Act
-        line: The cheapest fix first. 1,016 filled from your own rows, 20 sent to the owner.
-      - label: Prove
-        line: 1,016 of 1,036 right after CEAP acted. 0 of 147 in the control group it left alone.
+      - label: Explore
+        loop: 0
+        line: CEAP loads 5 Olist tables and profiles 36 columns. It finds 20 data health findings.
+        fig:
+          big: 443,707 rows
+          small: in 5 tables, 36 columns profiled
+          max: 100
+          bars:
+            - { label: Records complete, value: 95, text: 95% }
+      - label: Insights
+        loop: 0
+        line: CEAP mines facts and asks why. Orders with review score 1 take 21.3 days to deliver, against 10.7 days for score 5.
+        fig:
+          big: 8 facts mined
+          small: days from purchase to delivery
+          max: 25
+          bars:
+            - { label: Review score 1, value: 21.3, text: 21.3 days, tone: warn }
+            - { label: Review score 5, value: 10.7, text: 10.7 days }
+      - label: Fix the data
+        loop: 0
+        branch: 'no'
+        line: Not good enough yet? CEAP proposes a fix. 19 quality issues; the largest is 2,965 orders with no delivered date.
+        fig:
+          big: 2,965 orders
+          small: with no delivered date
+          note: 'Proposed: a data request for 2,980 orders'
+      - label: Propose actions
+        loop: 0
+        branch: 'yes'
+        line: Good enough? CEAP proposes a pipeline and actions. A watch on 52 open orders, about 31 bad reviews expected, range 24 to 38.
+        fig:
+          big: About 31
+          small: bad reviews expected in 52 open orders
+          range: [24, 31, 38]
+          max: 52
+          note: 'Proposed: watch late orders'
+      - label: Watch
+        loop: 1
+        line: CEAP checks each new data version against the model in use. A planted +5 day delivery shift in SP gives PSI 0.390, over the 0.1 limit.
+        fig:
+          big: PSI 0.390
+          small: days to delivery, planted shift in SP
+          max: 0.5
+          limit: 0.1
+          bars:
+            - { label: Drift, value: 0.390, text: '0.390', tone: warn }
+      - label: Find the gap
+        loop: 1
+        line: CEAP slices the error. Buyer region SP holds 66.7% of the error on 45.0% of the rows.
+        fig:
+          big: Buyer region = SP
+          small: where the error comes from
+          max: 100
+          bars:
+            - { label: Share of error, value: 66.7, text: 66.7%, tone: warn }
+            - { label: Share of rows, value: 45.0, text: 45.0% }
+      - label: Adapt
+        loop: 1
+        branch: try
+        line: CEAP climbs a remedy ladder, cheapest first. The weekly retrain on recent data scored AUC 0.584 against 0.588 for the model in use, so no model changed.
+        fig:
+          big: 0.584 vs 0.588
+          small: AUC, retrained model against the model in use
+          note: Gate failed. The model in use stays.
+      - label: Rebuild
+        loop: 1
+        branch: if not
+        line: Adapting did not close the gap, so CEAP proposes a feature fix. A person decides; CEAP changes no model on its own.
+        fig:
+          big: Fix features
+          small: proposed, waiting for a person
+          note: Every decision goes to the audit trail.
   tiles:
     - id: asks
       title: Review asks answered

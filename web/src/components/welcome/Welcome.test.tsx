@@ -30,9 +30,11 @@ afterEach(() => {
 test('without motion support the page shows the final frame, both actions and every source', async () => {
   const { container } = render(<Welcome onSignIn={() => undefined} />);
   expect(screen.getByRole('heading', { level: 1, name: story.welcome.headline })).toBeInTheDocument();
-  expect(caption()).toHaveTextContent(hero.steps[3].line);
-  expect(screen.getAllByText('1,016 of 1,036').length).toBeGreaterThan(0);
-  expect(screen.getAllByText('0 of 147').length).toBeGreaterThan(0);
+  expect(caption()).toHaveTextContent(hero.steps[7].line);
+  expect(screen.getAllByRole('button', { current: 'step' })).toHaveLength(1);
+  expect(screen.getByRole('group', { name: 'Loop 1, New data' })).toBeInTheDocument();
+  expect(screen.getByRole('group', { name: 'Loop 2, Model in use' })).toBeInTheDocument();
+  expect(screen.getAllByText('301 of 489').length).toBeGreaterThan(0);
   expect(screen.queryByRole('button', { name: /Pause|Play|Replay/ })).toBeNull();
   expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Try the demo' })).toHaveAttribute('href', 'https://github.com/quannh0308/ceap#try-it');
@@ -41,24 +43,29 @@ test('without motion support the page shows the final frame, both actions and ev
   await expectNoSeriousIssues(container);
 });
 
-test('the page says half as much as before: at most 255 words', () => {
+test('the page stays short: at most 350 words', () => {
   const { container } = render(<Welcome onSignIn={() => undefined} />);
   const words = (container.textContent ?? '').split(/\s+/).filter(Boolean);
-  expect(words.length).toBeLessThanOrEqual(255);
+  expect(words.length).toBeLessThanOrEqual(350);
 });
 
 test('choosing a step shows it and tells screen readers', async () => {
   render(<Welcome onSignIn={() => undefined} />);
-  await userEvent.click(screen.getByRole('button', { name: /Data in/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Explore' }));
   expect(caption()).toHaveTextContent(hero.steps[0].line);
-  expect(screen.getByRole('button', { name: /Data in/ })).toHaveAttribute('aria-current', 'step');
-  expect(screen.getByText(`Step 1 of 4, Data in. ${hero.steps[0].line}`)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: /Act/ }));
-  expect(screen.getByText('1,016 filled from your rows')).toBeInTheDocument();
-  expect(screen.getByText('20 asked the owner')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Explore' })).toHaveAttribute('aria-current', 'step');
+  expect(screen.getByText(`Step 1 of 8, Explore. ${hero.steps[0].line}`)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /Fix the data/ }));
+  expect(screen.getByText('2,965 orders')).toBeInTheDocument();
+  expect(screen.getByText('Proposed: a data request for 2,980 orders')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /Propose actions/ }));
+  expect(screen.getByText('24')).toBeInTheDocument();
+  expect(screen.getByText('38')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Watch' }));
+  expect(screen.getByText('limit 0.1')).toBeInTheDocument();
 });
 
-test('the hero plays once on view, pauses and replays', () => {
+test('the hero plays both loops once on view, pauses and replays', () => {
   stubMotion(false);
   vi.useFakeTimers();
   render(<Welcome onSignIn={() => undefined} />);
@@ -66,9 +73,8 @@ test('the hero plays once on view, pauses and replays', () => {
   expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
   act(() => vi.advanceTimersByTime(STEP_MS));
   expect(caption()).toHaveTextContent(hero.steps[1].line);
-  act(() => vi.advanceTimersByTime(STEP_MS));
-  act(() => vi.advanceTimersByTime(STEP_MS));
-  expect(caption()).toHaveTextContent(hero.steps[3].line);
+  for (let i = 2; i < hero.steps.length; i++) act(() => vi.advanceTimersByTime(STEP_MS));
+  expect(caption()).toHaveTextContent(hero.steps[7].line);
   fireEvent.click(screen.getByRole('button', { name: 'Replay' }));
   expect(caption()).toHaveTextContent(hero.steps[0].line);
   fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
@@ -82,7 +88,7 @@ test('the hero plays once on view, pauses and replays', () => {
 test('reduced motion shows the final frame at once with no play control', () => {
   stubMotion(true);
   render(<Welcome onSignIn={() => undefined} />);
-  expect(caption()).toHaveTextContent(hero.steps[3].line);
+  expect(caption()).toHaveTextContent(hero.steps[7].line);
   expect(screen.queryByRole('button', { name: /Pause|Play|Replay/ })).toBeNull();
   expect(document.querySelector('.wl-tile')).toHaveAttribute('data-played', 'true');
 });
