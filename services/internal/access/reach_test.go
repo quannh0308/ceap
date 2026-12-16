@@ -139,7 +139,7 @@ var oneArgCatalogRead = regexp.MustCompile(`\.List(Datasets|Programs)\(\s*[A-Za-
 var allowedCatalogKeys = map[string]bool{"store/catalog.go": true, "store/datasets.go": true, "store/programs.go": true}
 
 func TestEveryCatalogReadTakesAReach(t *testing.T) {
-	root := filepath.Join("..")
+	root := ".."
 	err := filepath.WalkDir(root, func(path string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.Contains(path, "/gen/") {
 			return err

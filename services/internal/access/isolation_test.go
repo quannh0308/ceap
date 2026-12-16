@@ -25,11 +25,11 @@ func (p parents) ObjectsOf(_ context.Context, kind, id string) ([]access.Object,
 
 var isolationKinds = map[string]bool{"dataset": true, "family": true, "program": true, "model": true, "memo": true, "report": true, "pin": true, "run": true, "connector-run": true}
 
-func isolationGuard(unit, prefix string) (access.Guarded, map[string]string) {
+func isolationGuard(unit, prefix string) (g access.Guarded, ids map[string]string) {
 	m, d := exampleDecider(nil)
 	m.Enforce = org.ModeOn
 	m.Give("care", "u_care", org.Admin)
-	ids := map[string]string{"dataset": prefix + "-data", "family": prefix + "-data", "program": prefix + "-program", "model": prefix + "-model", "memo": prefix + "-memo",
+	ids = map[string]string{"dataset": prefix + "-data", "family": prefix + "-data", "program": prefix + "-program", "model": prefix + "-model", "memo": prefix + "-memo",
 		"report": prefix + "-report", "pin": prefix + "-pin", "run": prefix + "-run", "connector-run": prefix + "-connector-run"}
 	for _, kind := range []string{"dataset", "program", "model", "memo", "report"} {
 		m.Owners[kind+"|"+ids[kind]] = org.Owner{Kind: kind, ID: ids[kind], Unit: unit}

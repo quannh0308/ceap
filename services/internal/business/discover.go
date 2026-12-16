@@ -134,13 +134,13 @@ func Discover(ctx context.Context, q readout.QueryRunner, s Sources, g Group, al
 
 func admittedCandidates(ctx context.Context, s Sources, cands []Candidate) ([]Candidate, error) {
 	out := cands[:0:0]
-	for _, c := range cands {
-		ok, err := s.Admits(ctx, c.Table.Dataset, c.Column)
+	for i := range cands {
+		ok, err := s.Admits(ctx, cands[i].Table.Dataset, cands[i].Column)
 		if err != nil {
-			return nil, fmt.Errorf("link candidate %s: %w", c.Table.Dataset, err)
+			return nil, fmt.Errorf("link candidate %s: %w", cands[i].Table.Dataset, err)
 		}
 		if ok {
-			out = append(out, c)
+			out = append(out, cands[i])
 		}
 	}
 	return out, nil

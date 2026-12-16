@@ -63,14 +63,14 @@ type Sources struct {
 
 // Admit says whether a family may take a dataset joined on a column; an empty column is a join named by a program,
 // a confirmed link or a stored mining result. A nil Admit takes every dataset.
-type Admit func(ctx context.Context, dataset, column string) (bool, error)
+type Admit func(ctx context.Context, id, column string) (bool, error)
 
 // Admits applies the filter; the family's own main table is always taken.
-func (s Sources) Admits(ctx context.Context, dataset, column string) (bool, error) {
+func (s Sources) Admits(ctx context.Context, id, column string) (bool, error) {
 	if s.Admit == nil {
 		return true, nil
 	}
-	return s.Admit(ctx, dataset, column)
+	return s.Admit(ctx, id, column)
 }
 
 type RoleReader interface {

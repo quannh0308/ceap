@@ -83,8 +83,8 @@ func newReachRig(mode org.Mode, key string) *reachRig {
 	m.Give("linh", org.RootUnit, org.Admin)
 	tables := []dataset.Dataset{readyTable("olist_orders", "order_id"), readyTable("olist_customers", key), readyTable("paysim", key)}
 	versions := versionsByID{}
-	for _, d := range tables {
-		versions[d.ID] = d
+	for i := range tables {
+		versions[tables[i].ID] = tables[i]
 	}
 	buf := &bytes.Buffer{}
 	d := access.NewDecider(org.NewResolver(m, nil), m, nil)
@@ -168,7 +168,7 @@ func TestListsKeepWhatIsInReachAndTakeAUnit(t *testing.T) {
 		t.Errorf("tuan's datasets: %v", ids)
 	}
 	progs, err := r.srv.ListPrograms(ctx, gen.ListProgramsRequestObject{})
-	if items := progs.(gen.ListProgramsResponseObject).(gen.ListPrograms200JSONResponse).Items; err != nil || len(items) != 1 || items[0].Id != "orders-program" {
+	if items := progs.(gen.ListPrograms200JSONResponse).Items; err != nil || len(items) != 1 || items[0].Id != "orders-program" {
 		t.Errorf("tuan's programs: %+v %v", items, err)
 	}
 	fraud := "u_fraud"

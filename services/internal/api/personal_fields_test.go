@@ -22,20 +22,7 @@ var personalResponses = map[string]string{
 }
 
 func TestEveryResponseWithAPersonalFieldIsListed(t *testing.T) {
-	f, err := parser.ParseFile(token.NewFileSet(), "gen/server.gen.go", nil, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	types := map[string]ast.Expr{}
-	for _, d := range f.Decls {
-		if g, ok := d.(*ast.GenDecl); ok {
-			for _, s := range g.Specs {
-				if ts, ok := s.(*ast.TypeSpec); ok {
-					types[ts.Name.Name] = ts.Type
-				}
-			}
-		}
-	}
+	types := readGenTypes(t)
 	var found []string
 	for name, e := range types {
 		if strings.HasSuffix(name, "JSONResponse") && strings.Contains(name, "20") && carriesPersonal(types, e, map[string]bool{}) {
@@ -51,6 +38,27 @@ func TestEveryResponseWithAPersonalFieldIsListed(t *testing.T) {
 	if !slices.Equal(found, listed) {
 		t.Errorf("responses with a personal field: %v, listed: %v", found, listed)
 	}
+}
+
+func readGenTypes(t *testing.T) map[string]ast.Expr {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), "gen/server.gen.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := map[string]ast.Expr{}
+	for _, d := range f.Decls {
+		g, ok := d.(*ast.GenDecl)
+		if !ok {
+			continue
+		}
+		for _, s := range g.Specs {
+			if ts, ok := s.(*ast.TypeSpec); ok {
+				types[ts.Name.Name] = ts.Type
+			}
+		}
+	}
+	return types
 }
 
 func carriesPersonal(types map[string]ast.Expr, e ast.Expr, seen map[string]bool) bool {
