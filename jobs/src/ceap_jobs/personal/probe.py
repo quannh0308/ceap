@@ -37,6 +37,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "catalog",
         "catalog_id",
         "warehouse",
+        "personal_workgroup",
+        "results_bucket",
+        "kms_key",
     ):
         parser.add_argument(f"--{name}", required=True)
     parser.add_argument("--dataset", required=True)
@@ -78,8 +81,48 @@ def time_match(spark: SparkSession, lake: str) -> dict[str, Any]:
     }
 
 
+def athena_count(athena: Any, args: argparse.Namespace, owner: str, dataset: str) -> dict[str, Any]:
+    catalog = args.personal_catalog_id.split(":", 1)[1]
+    try:
+        qid = athena.start_query_execution(
+            QueryString=f'SELECT count(*) FROM "{catalog}"."{NAMESPACE}"."ds_{dataset}"',
+            WorkGroup=args.personal_workgroup,
+            ResultConfiguration={
+                "OutputLocation": f"s3://{args.results_bucket}/athena-personal/{owner}/",
+                "EncryptionConfiguration": {"EncryptionOption": "SSE_KMS", "KmsKey": args.kms_key},
+            },
+        )["QueryExecutionId"]
+        for _ in range(120):
+            status = athena.get_query_execution(QueryExecutionId=qid)["QueryExecution"]["Status"]
+            if status["State"] in ("SUCCEEDED", "FAILED", "CANCELLED"):
+                break
+            time.sleep(1)
+        if status["State"] != "SUCCEEDED":
+            return {
+                "dataset": dataset,
+                "outcome": "denied",
+                "error": status.get("StateChangeReason", "")[:300],
+            }
+        rows = athena.get_query_results(QueryExecutionId=qid)["ResultSet"]["Rows"]
+        return {
+            "dataset": dataset,
+            "outcome": "allowed",
+            "rows": int(rows[1]["Data"][0]["VarCharValue"]),
+        }
+    except Exception as err:  # noqa: BLE001 - the probe records every refusal kind
+        return {
+            "dataset": dataset,
+            "outcome": "denied",
+            "error": f"{type(err).__name__}: {str(err)[:300]}",
+        }
+
+
 def run(
-    argv: list[str], sts: Sts, secrets: RunSecrets, emit: Callable[[str], None] = print
+    argv: list[str],
+    sts: Sts,
+    secrets: RunSecrets,
+    athena_for: Callable[[Any], Any],
+    emit: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     args = parse_args(argv)
     for dataset in (args.dataset, args.other_dataset):
@@ -114,6 +157,12 @@ def run(
                 spark, f"{ROLE_CATALOG}.{NAMESPACE}.ds_{creds.dataset}"
             ),
             "match_sample": time_match(spark, args.catalog),
+            "athena_own_with_run_credentials": athena_count(
+                athena_for(creds), args, creds.dataset, creds.dataset
+            ),
+            "athena_other_with_run_credentials": athena_count(
+                athena_for(creds), args, creds.dataset, args.other_dataset
+            ),
         }
     finally:
         delete_run_secret(secrets, run_secret)

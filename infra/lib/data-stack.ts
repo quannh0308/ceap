@@ -23,7 +23,7 @@ export interface DataStackProps extends StackProps {
   artifacts: s3.IBucket;
 }
 
-function buildPersonalAccess(config: StageConfig, personal: PersonalStore): PersonalAccess {
+function buildPersonalAccess(config: StageConfig, personal: PersonalStore, key: kms.IKey, artifacts: s3.IBucket): PersonalAccess {
   return {
     statements: buildPersonalStatements(config, personal),
     args: { '--personal_catalog_id': personalCatalogId(config), '--personal_key_name': personalKeyName(config) },
@@ -34,6 +34,9 @@ function buildPersonalAccess(config: StageConfig, personal: PersonalStore): Pers
       '--read_role_arn': personalReadRoleArn(config),
       '--run_secret_prefix': personalRunSecretPrefix(config),
       '--region': config.region,
+      '--personal_workgroup': personalWorkgroupName(config),
+      '--results_bucket': artifacts.bucketName,
+      '--kms_key': key.keyArn,
     },
   };
 }
@@ -72,7 +75,7 @@ export class DataStack extends Stack {
       artifacts,
       tableBucketArn: this.tableBucketArn,
       tableBucketName,
-      personal: buildPersonalAccess(config, personal),
+      personal: buildPersonalAccess(config, personal, key, artifacts),
     });
     this.anomaly = new AnomalyJob(this, 'AnomalyJob', { config, key, tableBucketArn: this.tableBucketArn, tableBucketName, securityConfiguration: this.jobs.securityConfiguration });
     this.grantJobs(config, tableBucketName, namespace);
