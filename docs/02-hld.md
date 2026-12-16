@@ -631,10 +631,46 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   reads raw contact values in the workgroup `ceap-<stage>-personal`. A
   Glue job takes the same session from a run secret and uses it on the
   personal bucket's Iceberg REST catalog only.
+- **Ownership, sharing, data requests and limits (milestone 41d).** A
+  dataset has one owning unit and one steward, a person with a role on
+  that unit. An admin of both units moves an object with one write on its
+  owner item; child records have no unit, so they follow. The brain job
+  writes a brain model's owner item at its first version, on the unit of
+  the family's main dataset, and the train machine does the same for a
+  response model, on the unit of its program. A grant
+  (`GRANT#<KIND>#<id>` / `UNIT#<unit>`) lets one unit and its subtree read
+  an object, or also use it as a job input. It never gives build, approve
+  or administer, and it ends after 90 days. A daily sweep
+  (`ceap-<stage>-org-daily`) tells the admins of both units 7 days before,
+  and deletes an expired grant with an audit entry. A data request goes
+  to the dataset's inbox (`INBOX#<dataset>`). **Programs > Requests**
+  shows it to every approver of the dataset's unit or a unit above it,
+  and to its steward. It is also delivered to the nearest unit channel
+  on the path, or to the dataset's channel kept from before units when
+  that differs from the root unit's. A unit sets an AI budget and a Glue
+  budget per month and contact rules. Spend counts toward the unit and
+  every unit above it (`BUDGET#UNIT#<unit>#<ai|glue>` / `MONTH#<yyyy-mm>`).
+  Each Glue start from the API holds its largest cost (DPU count times
+  timeout times 0.44 USD) on every unit of the path in one conditional
+  transaction. The Glue state change rule settles the real cost at the
+  job end, and the daily sweep releases a reservation whose job never
+  ended. A model call checks the AI budgets of the path first. The
+  arbiter applies the strictest contact rule on the program's path: the
+  lowest asks per person in 30 days, counted over every unit by the
+  person's hash, and every quiet hour. The daily score job now runs once
+  per ranked program with its unit, through the API, and fix jobs carry
+  `--unit`.
 - **Routes.** `GET/POST /org/units`, `GET/PUT/DELETE /org/units/{id}`,
   `POST /org/units/{id}/move`, `GET /org/units/{id}/members`,
   `PUT/DELETE /org/units/{id}/members/{sub}`, `GET /me/units`,
-  `GET/PUT /org/enforce`. MCP read tools `list_units` and `get_unit`.
+  `GET/PUT /org/enforce`. From 41d: `PUT /datasets/{id}/owner` (unit and
+  steward), `POST /objects/{kind}/{id}/move`,
+  `GET /objects/{kind}/{id}/grants`, `PUT/DELETE
+  /objects/{kind}/{id}/grants/{unit}`, `GET /org/inbox`,
+  `POST /org/inbox/{dataset}/{needId}`, `GET/PUT /org/units/{id}/limits`,
+  `PUT /org/units/{id}/channel`, `GET /org/units/{id}/objects` and
+  `GET /org/units/{id}/received`. MCP read tools `list_units` and
+  `get_unit`.
 
 ## 5. Model training
 

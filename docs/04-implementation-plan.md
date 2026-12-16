@@ -91,7 +91,7 @@ days, tests included.
 | 41b1 | One guard for every caller (built 2026-12-16; dev in mode `on`, proof in `docs/15-company-data.md`) | every API operation, MCP tool and agent call checks reach and right through one generated guard: 404 outside reach, 403 inside reach without the right | 3.5-4.5 (estimate) | 41a |
 | 41b2 | Reach inside lists, mining and responses (built 2026-12-16; proof in `docs/15-company-data.md`) | lists, search, question mining and link discovery show only what a person may see, and grant holders get dataset responses without personal fields | 4-5 (estimate) | 41b1 |
 | 41c | Jobs and personal data by unit (built 2026-12-16; proof in `docs/15-company-data.md`) | every job carries its owning unit, and each reader of raw personal values reads only the table of the one dataset it works on | 4.5-5.5 (estimate) | 41b1, 39a |
-| 41d | Ownership, sharing, data requests and limits (specified) | each dataset names its owning team and steward, a team shares an object read-only or for use, data requests reach the approvers of the owning unit, and budgets and contact rules add up the tree | 5.5-6.5 (estimate) | 41b1 |
+| 41d | Ownership, sharing, data requests and limits (built 2026-12-16; proof in `docs/15-company-data.md`) | each dataset names its owning team and steward, a team shares an object read-only or for use, data requests reach the approvers of the owning unit, and budgets and contact rules add up the tree | 5.5-6.5 (estimate) | 41b1 |
 | 41e | Unit picker, rollups and audit by unit (specified) | pick the unit you work in, see counts, costs and results by unit, and read the audit trail of one subtree | 4.5-5.5 (estimate) | 41b2, 41d, 40a, 40d |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.

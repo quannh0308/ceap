@@ -128,28 +128,28 @@ Risks that could double a part:
 
 ## Part 41d: Ownership, sharing, data requests and limits (5.5-6.5 days)
 
-- [ ] 41d.1 Owners and stewards (1 day)
-  - [ ] 1.1 Test first: a new object takes the picked unit and needs `build`; brain and response models get their owner at the first version; a move needs `administer` on both units and writes one item; child records follow
-  - [ ] 1.2 IAM rows for the job roles (`MODEL#*` owner items) with CDK tests
+- [x] 41d.1 Owners and stewards (1 day)
+  - [x] 1.1 Test first: a new object takes the picked unit and needs `build`; brain and response models get their owner at the first version; a move needs `administer` on both units and writes one item; child records follow
+  - [x] 1.2 IAM rows for the job roles (`MODEL#*` owner items) with CDK tests
   - _Requirements: 8.1-8.4_
 
-- [ ] 41d.2 Grants (1 day)
-  - [ ] 2.1 Test first: keys `GRANT#<KIND>#<id>` / `UNIT#<unit>`; `read` by default; `use` adds job input; never `build`, `approve` or `administer`; a warning 7 days before expiry to both units' admins; expiry after 90 days deletes the grant and writes an audit entry; the API may delete `GRANT#*` and no other new prefix
+- [x] 41d.2 Grants (1 day)
+  - [x] 2.1 Test first: keys `GRANT#<KIND>#<id>` / `UNIT#<unit>`; `read` by default; `use` adds job input; never `build`, `approve` or `administer`; a warning 7 days before expiry to both units' admins; expiry after 90 days deletes the grant and writes an audit entry; the API may delete `GRANT#*` and no other new prefix
   - _Requirements: 8.5-8.7_
 
-- [ ] 41d.3 Data requests (1-1.5 days)
-  - [ ] 3.1 Test first: `INBOX#<dataset>`; the inbox shows to every person with `approve` on the dataset and to the steward; a dataset move keeps open requests visible to the new approvers; the nearest unit channel posts with today's code; an answer writes the status and an audit entry
-  - [ ] 3.2 The move carries per-dataset channels over (same channel to root; others kept as "set before units"); secrets copied, not moved
+- [x] 41d.3 Data requests (1-1.5 days)
+  - [x] 3.1 Test first: `INBOX#<dataset>`; the inbox shows to every person with `approve` on the dataset and to the steward; a dataset move keeps open requests visible to the new approvers; the nearest unit channel posts with today's code; an answer writes the status and an audit entry
+  - [x] 3.2 The move carries per-dataset channels over (same channel to root; others kept as "set before units"); secrets copied, not moved
   - _Requirements: 9.1-9.5_
 
-- [ ] 41d.4 Limits (2 days)
-  - [ ] 4.1 Test first: spend adds to every unit on the path; a Glue start reserves its largest cost in one conditional transaction; two parallel starts at a limit pass once; the end moves real cost to `spent`; the sweep releases a lost reservation; a child limit above its parent is refused; the strictest contact rule wins; asks of two units count once per person
-  - [ ] 4.2 `org.CheckStart` used by the learn loop, scores, the monitor and the 40c remedy hook; the arbiter IAM row with a CDK test
+- [x] 41d.4 Limits (2 days)
+  - [x] 4.1 Test first: spend adds to every unit on the path; a Glue start reserves its largest cost in one conditional transaction; two parallel starts at a limit pass once; the end moves real cost to `spent`; the sweep releases a lost reservation; a child limit above its parent is refused; the strictest contact rule wins; asks of two units count once per person
+  - [x] 4.2 `org.CheckStart` used by the learn loop, scores, the monitor and the 40c remedy hook; the arbiter IAM row with a CDK test
   - _Requirements: 10.1-10.6_
 
-- [ ] 41d.5 Settings tabs and proof (0.5-1 day)
-  - [ ] 5.1 Limits (with reserved), Ownership and Sharing (with the 7-day mark) tabs; Programs > Requests inbox
-  - [ ] 5.2 Proof: the example tree on dev; a request on `olist_order_reviews` reaches the Customer care approvers
+- [x] 41d.5 Settings tabs and proof (0.5-1 day)
+  - [x] 5.1 Limits (with reserved), Ownership and Sharing (with the 7-day mark) tabs; Programs > Requests inbox
+  - [x] 5.2 Proof: the example tree on dev; a request on `olist_order_reviews` reaches the Customer care approvers
   - _Requirements: 12.5-12.7, 15.1_
 
 ## Part 41e: Unit picker, rollups and audit by unit (4.5-5.5 days)

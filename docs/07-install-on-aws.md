@@ -139,6 +139,16 @@ The move only adds records. It stops when the `approvers` group is empty.
 A second run writes nothing. The stage is then in access mode `log`:
 CEAP works out what each role allows and refuses nothing yet.
 
+A stage that learned models after the move may hold models with no owner
+item (milestone 41d). This writes one for each model with a version, on
+the unit of its family's dataset or of its program. A second run writes
+nothing.
+
+```text
+make org-models STAGE=dev DRY=1
+make org-models STAGE=dev
+```
+
 ## 4. Open the GUI
 
 Get the GUI address from the web stack:

@@ -88,6 +88,16 @@ lifecycle, whether or not it has its own row.
 | **Run secret** | the session credentials of the personal read role for one Glue run, in `ceap/<stage>/personal-run/<id>`; the job deletes it at its end, and each start deletes those older than 2 h | access key, secret key, session token, dataset | `ceap/dev/personal-run/1f3a...` |
 | **Program read rule** | a program that reads a dataset of another unit needs a `use` grant, and a join on a `__h` column also needs `joinHashed`; checked at save and at each run start | program, dataset, grant | `olist-review-request` joining `paysim` is refused without a grant |
 | **Job unit** | the `--unit` argument of every job start: the unit that owns the job's object, or the root unit when the object has no owner item | unit id | `--unit u_fraud` on a run of `fraud-check` |
+| **Steward** | the one person who answers for a dataset's meaning and quality; a person with a role on the owning unit; milestone 41d | `steward` on the owner item | `tuan` for `olist_order_reviews` |
+| **Grant** | lets one other unit and its subtree read an object (`read`) or also use it as a job input (`use`); never build, approve or administer; it ends after 90 days unless renewed | object, unit, level, `joinHashed`, expiry | `paysim` to Orders and delivery, `read`, until 2027-03-16 |
+| **Grant notice** | the message the daily sweep writes for the admins of both units 7 days before a grant ends | unit, text, time | "The read grant of Orders and delivery on the dataset paysim expires on 2027-03-16" |
+| **Data request inbox** | the open data requests of one dataset; it sits under the dataset, so it follows the dataset when it moves; approvers of the owning unit or a unit above it, and the steward, answer them in Programs > Requests | dataset, need, status, who answered | a request for `customer email` on `olist_order_reviews` |
+| **Unit channel** | how a unit's data requests are also delivered, by copy, a signed webhook or a hand-off file; it holds on the subtree unless a lower unit sets its own | channel, url, secret name | a webhook on Retail |
+| **Channel set before units** | the channel a dataset kept from before milestone 41, when it differs from the root unit's; it wins over unit channels for that dataset | channel | `webhook` on `paysim` |
+| **Limit** | a unit setting that caps its subtree: the AI budget and the Glue budget in US dollars per month, and the contact rules; no value means the value of the unit above holds; a child is never above its parent | `aiUsdMonth`, `glueUsdMonth`, `asksPerPerson30d`, `quietHours` | Retail: 20 USD Glue a month, 4 asks per person in 30 days |
+| **Unit spend** | what a unit and its subtree spent this month on model calls or Glue jobs, and what running Glue jobs hold | spent, reserved | Retail Glue: 4.10 USD spent, 0.44 USD held |
+| **Glue reservation** | the largest cost of one Glue start (DPU count times timeout times 0.44 USD), held on every unit of its path from the start to the end of the job | units, amount, until | 0.44 USD for a 2 DPU, 30 minute job |
+| **Contact rule** | the most asks per person in 30 days and the quiet UTC hours; the strictest value on the program's path holds, and asks by every unit count toward one person by the person's hash | asks, quiet hours | 4 asks, quiet from 21 to 7 UTC |
 | **Fixed principal** | a caller that is not a person and whose role is set in code: the ops agent is a viewer of the root unit, so it reads every object and changes none | name, role | `agent`, viewer of `u_root` |
 
 ## 2. Lifecycles
@@ -134,6 +144,13 @@ Every stored entity has one home. Iceberg tables live in namespace `ceap`.
 | DynamoDB | Person seen at sign-in or by the move | `PERSON#<sub>` / `META`; `gsi1` `PEOPLE#<org>` |
 | DynamoDB | Owner of an object | `<KIND>#<id>` / `OWNER`; `gsi2` `UNITOBJ#<unit>` |
 | DynamoDB | Stage access switch (`off`, `log`, `on`) | `ORGCONFIG` / `ENFORCE` |
+| DynamoDB | Grant | `GRANT#<KIND>#<id>` / `UNIT#<unit>`; `gsi1` `UNITGRANTS#<unit>` |
+| DynamoDB | Steward index | `gsi1` `STEWARD#<sub>` on the owner item |
+| DynamoDB | Data request in the inbox | `INBOX#<dataset>` / `T#<time>#<needId>` |
+| DynamoDB | Grant notice | `NOTICE#<unit>` / `T#<time>#<kind>#<id>`, kept 30 days |
+| DynamoDB | Unit spend | `BUDGET#UNIT#<unit>#<ai or glue>` / `MONTH#<yyyy-mm>` |
+| DynamoDB | Glue reservation | `RESERVE#<id>` / `META`; `gsi1` `RESERVATIONS` while open |
+| DynamoDB | Asks to one person in a 30-day window | `BUDGET#shared#person30:<hash>` / `WINDOW#<n>` |
 | Iceberg | Gap | `gaps` (run, subject, gap type) |
 | Iceberg | Action, copied for analytics | `actions` |
 | Iceberg | Result | `results`, written by Firehose |

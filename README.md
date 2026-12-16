@@ -344,7 +344,10 @@ generated guard in front of every caller (web app, MCP tools, ops agent and
 scorer): a person outside a team's reach gets 404, and inside it without
 the right gets 403. Milestone 41c gives every job its owning unit, and
 each reader of raw personal values reads only the table of the one dataset
-it works on.
+it works on. Milestone 41d names each dataset's steward, lets a team share
+an object read-only or for use for 90 days, sends data requests to the
+people who own the data, and caps each team's AI and Glue spend and how
+often it contacts customers.
 See the [implementation plan](docs/04-implementation-plan.md).
 
 ## Docs

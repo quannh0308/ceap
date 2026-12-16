@@ -682,6 +682,47 @@ with `spent` and `reserved`.
   toward one person, keyed by the person's `__h` hash, so a person
   asked by two teams is counted once.
 
+### As built in 41d
+
+- **Routes.** The object routes are `/objects/{kind}/{id}/move` and
+  `/objects/{kind}/{id}/grants[/{unit}]`, so that no route starts with a
+  free path segment. Their declaration is `any:path.id`: the generator
+  reads the kind from the path parameter `kind`. Settings read
+  `GET /org/units/{id}/limits`, `GET /org/units/{id}/objects` (owned
+  objects with steward and grants given) and
+  `GET /org/units/{id}/received`.
+- **Grant notices.** The sweep writes a notice item
+  (`NOTICE#<unit>`, kept 30 days) for each of the two units, and
+  Programs > Requests shows it to their admins. It does not post grant
+  notices to the unit channel.
+- **Reservations.** DynamoDB conditions have no arithmetic, so each spend
+  item keeps `used = spent + reserved` next to both, and the condition is
+  `attribute_not_exists(used) OR used <= limit - cost`. A reservation item
+  (`RESERVE#<id>`) is closed, not deleted, so the API keeps its one new
+  delete prefix, `GRANT#*`. The run carries `--reservation`; the Glue
+  state change rule (the fix rule) gets a second target, the API
+  function, which reads `DPUSeconds` of the run and settles. Budgets are
+  read with one `GetItem` per unit (at most 8), so the API needs no
+  `BatchGetItem`.
+- **Where the check runs.** Every Glue start of the API goes through one
+  limited starter: checks, rollup, status, the brain (the learn loop and
+  40c's relearn rung, which starts through `brain.StartLearning`), the
+  monitor and the daily scores. The daily score schedule now calls the
+  API function, which starts one score run per ranked program with its
+  unit. Model calls of the grounded enrich method check the AI budgets of
+  the program's path before each call and add the real cost to every
+  unit after it. Other model calls (wording, memos, the agent) are not
+  checked yet.
+- **Contact rules.** Asks per person count in fixed 30-day windows from
+  the epoch, not a rolling window. Quiet hours are UTC hours.
+- **Model owners.** The brain job writes `MODEL#<name>@<family>` /
+  `OWNER` on the unit it runs for (`--unit`, the family's main dataset).
+  The train machine writes `MODEL#<model>` / `OWNER` on the program's unit
+  after it reads the next version, and goes on when the item exists.
+  `make org-models` writes the missing ones for older models.
+- **Sharing tab.** An admin can grant to the units in their own reach
+  only; a root admin reaches every unit.
+
 ## Part 41e: Unit picker, Settings and rollups
 
 ### Unit picker

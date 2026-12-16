@@ -532,6 +532,25 @@ the picked unit and the roles held above it as "from <unit>". An admin of
 the unit adds a person with a role, changes a role in its row and removes
 it. A change holds on the person's next request, within 60 seconds.
 
+Since milestone 41d Organization has three more tabs. **Limits** shows,
+for the picked unit, the AI budget and the Glue budget: the limit, which
+unit sets it, the spend this month, the amount held for running Glue jobs
+and the limit of the unit above. It also shows the contact rules that
+hold there and where each comes from. An admin of the unit saves new
+values; a value above the unit above is refused with that unit's limit.
+**Ownership** lists the datasets owned by the unit and the units below
+it, with owning unit, steward, grants and how data requests are
+delivered ("webhook, set before units" for a channel kept from before
+units). An admin moves a dataset to another unit they administer, or
+names a steward among the people with a role there. **Sharing** lists the
+grants the unit gave and the grants it and the units above it received,
+with level and expiry; a grant that ends within 7 days shows its date
+with "within 7 days". An admin gives a grant for 90 days, read or use,
+and removes one. **Programs > Requests** (the Requests button on
+Programs) lists the open data requests on datasets you approve or
+steward, with Accept and Decline, and the grant notices of units you
+administer.
+
 Since milestone 41b2 every list shows only what you reach: datasets,
 programs, models, memos, reports, proposals and search hits. A dataset that
 your unit reads through a grant shows "Your unit reads this table through
