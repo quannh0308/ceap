@@ -91,6 +91,7 @@ type State struct {
 	Versions  map[string]int `json:"versions"`
 	StartedAt time.Time      `json:"startedAt,omitzero"`
 	LearnedAt string         `json:"learnedAt,omitempty"`
+	RunID     string         `json:"runId,omitempty"`
 	Estimate  float64        `json:"estimateUsd,omitempty"`
 	Models    []Model        `json:"models,omitempty"`
 	Error     string         `json:"error,omitempty"`

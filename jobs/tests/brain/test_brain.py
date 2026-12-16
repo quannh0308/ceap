@@ -19,7 +19,14 @@ from ceap_jobs.brain.examples import (
     example_table,
     score_table,
 )
-from ceap_jobs.brain.job import RULE_VERSION, learn_one, learn_outcome, retrain_from_recipe, run
+from ceap_jobs.brain.job import (
+    RULE_VERSION,
+    learn_one,
+    learn_outcome,
+    retrain_from_recipe,
+    run,
+    summarize_scores,
+)
 from ceap_jobs.brain.judge import (
     bootstrap_gap_low,
     count_top,
@@ -480,7 +487,15 @@ def test_the_reference_comes_from_the_scoring_records(
 ) -> None:
     db, s3 = FakeDb(), FakeS3()
     argv = ["--plan", json.dumps(shop), "--state_table", "t", "--catalog", "local"]
-    run([*argv, "--artifacts_bucket", "b"], db, spark, train_sklearn, draws=20, s3=s3)
+    result = run(
+        [*argv, "--artifacts_bucket", "b", "--JOB_RUN_ID", "jr_1"],
+        db,
+        spark,
+        train_sklearn,
+        draws=20,
+        s3=s3,
+    )
+    assert result["runId"] == "jr_1"
     item = db.items[("MODEL#low-score-risk@b_orders", "REF#000001")]
     body = json.loads(item["body"]["S"])
     ref = body["distribution"]
@@ -518,3 +533,14 @@ def test_a_replay_cut_hides_what_came_later(spark: SparkSession, shop: dict[str,
     assert late == 0
     assert reviews is not None
     assert reviews.where(f"created > timestamp'{cut}'").count() == 0
+
+
+def test_the_top_cut_is_stored_unrounded(spark: SparkSession) -> None:
+    chances = [0.1 + i * 0.000012345 for i in range(1000)]
+    rows = spark.createDataFrame(
+        [(c, True, True, False) for c in chances],
+        "chance double, open boolean, delivered boolean, reviewed boolean",
+    )
+    cut = summarize_scores(rows)["topCut"]
+    assert cut in chances
+    assert cut != round(cut, 4)

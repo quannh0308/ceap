@@ -69,7 +69,7 @@ func (s *Server) sharedInput(ctx context.Context, x home.Facts) (pipeline.Input,
 func runsOf(x home.Facts, b brain.State) map[string]pipeline.Run {
 	out := map[string]pipeline.Run{}
 	if b.LearnedAt != "" {
-		out["brain"] = pipeline.Run{ID: "learn run of " + b.LearnedAt, Started: b.StartedAt.UTC().Format("2006-01-02T15:04:05Z")}
+		out["brain"] = pipeline.Run{ID: cmpText(b.RunID == "", "learn run of "+b.LearnedAt, b.RunID), Started: b.StartedAt.UTC().Format("2006-01-02T15:04:05Z")}
 	}
 	if r := x.Rollup; r != nil && r.BuiltAt != "" {
 		out["rollup"] = pipeline.Run{ID: "product rollup of " + r.BuiltAt, Started: r.BuiltAt}

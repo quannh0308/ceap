@@ -373,7 +373,7 @@ def summarize_scores(rows: DataFrame) -> dict[str, Any]:
     unreviewed = rows.where("delivered AND NOT reviewed")
     return {
         "scored": rows.count(),
-        "topCut": round(top, 4),
+        "topCut": top,
         "open": open_rows.count(),
         "watch": watch.count(),
         "watchChance": round(float(watch.agg(sf.avg("chance")).collect()[0][0] or 0.0), 4),
@@ -527,7 +527,7 @@ def read_data_version(plan: Plan) -> int:
 
 
 def build_state(
-    plan: Plan, models: list[dict[str, Any]], stamp: str, data_version: int
+    plan: Plan, models: list[dict[str, Any]], stamp: str, data_version: int, run_id: str = ""
 ) -> dict[str, Any]:
     versions = {
         t["dataset"]: int(t["version"])
@@ -537,6 +537,8 @@ def build_state(
     body: dict[str, Any] = {"status": "ready", "versions": versions, "learnedAt": stamp}
     body["models"] = models
     body["dataVersion"] = data_version
+    if run_id:
+        body["runId"] = run_id
     if plan.get("replay"):
         body["replay"] = plan["replay"]
     return {
@@ -571,6 +573,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--warehouse")
     parser.add_argument("--code_version", default="")
     parser.add_argument("--artifacts_bucket")
+    parser.add_argument("--JOB_RUN_ID", default="")
     args, _ = parser.parse_known_args(argv)
     return args
 
@@ -612,7 +615,7 @@ def run(
         m["name"]: m for m in read_previous(db, args.state_table, plan["dataset"]).get("models", [])
     }
     models = [learn_one(spark, ctx, o, previous.get(o["name"], {})) for o in plan["outcomes"]]
-    item = build_state(plan, models, stamp, ctx["data_version"])
+    item = build_state(plan, models, stamp, ctx["data_version"], args.JOB_RUN_ID)
     db.put_item(TableName=args.state_table, Item=item)
     result: dict[str, Any] = json.loads(item["body"]["S"])
     return result

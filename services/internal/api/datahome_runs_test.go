@@ -1,0 +1,19 @@
+package api
+
+import (
+	"testing"
+
+	"github.com/quannh0308/ceap/services/internal/brain"
+	"github.com/quannh0308/ceap/services/internal/home"
+)
+
+func TestTheLearnRunKeepsItsGlueRunID(t *testing.T) {
+	got := runsOf(home.Facts{}, brain.State{LearnedAt: "2026-12-16T03:00:00Z", RunID: "jr_1"})["brain"].ID
+	if got != "jr_1" {
+		t.Fatalf("run id %q", got)
+	}
+	old := runsOf(home.Facts{}, brain.State{LearnedAt: "2026-12-16T03:00:00Z"})["brain"].ID
+	if old != "learn run of 2026-12-16T03:00:00Z" {
+		t.Fatalf("fallback id %q", old)
+	}
+}
