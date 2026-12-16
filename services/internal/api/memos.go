@@ -125,6 +125,9 @@ func (s *Server) UpdateMemo(ctx context.Context, req gen.UpdateMemoRequestObject
 	if err := s.saveMemoRow(ctx, m); err != nil {
 		return nil, err
 	}
+	if e, ok := s.readDecisions(ctx)[req.Id]; ok {
+		m.State, m.Decided = memo.StateDecided, s.decidedOf(ctx, m, m.Version, e)
+	}
 	return gen.UpdateMemo200JSONResponse(convertMemo(m, m.Version)), nil
 }
 

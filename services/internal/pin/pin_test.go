@@ -68,6 +68,11 @@ func TestEachKindHashesWhatMakesTheNumber(t *testing.T) {
 	job := Pin{Kind: KindJob, Job: "profile", RunID: "orders@1", Output: "rows", Reads: reads}
 	other := job
 	other.Output = "columns"
+	again := job
+	again.Value = valueOf(53)
+	if Hash(&job) == Hash(&again) {
+		t.Fatal("a job pin with a new value must get a new id")
+	}
 	if Hash(&job) == Hash(&other) || len(Hash(&job)) != 64 {
 		t.Fatal("a job pin hashes its output name")
 	}

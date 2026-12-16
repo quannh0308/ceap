@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -62,7 +63,7 @@ type Spill struct {
 	Rows int    `json:"rows"`
 }
 
-// Hash is the id of a pin: it covers what makes the number, never when it was read.
+// Hash is the id of a pin: it covers what makes the number, never when it was read; a job pin also covers its value, since a job can write a new value for the same run name.
 func Hash(p *Pin) string {
 	parts := []string{p.Kind}
 	switch p.Kind {
@@ -70,7 +71,7 @@ func Hash(p *Pin) string {
 		parts = append(parts, p.SQL)
 		parts = append(parts, readKeys(p.Reads)...)
 	case KindJob:
-		parts = append(parts, p.Job, p.RunID, p.Output)
+		parts = append(parts, p.Job, p.RunID, p.Output, strconv.FormatFloat(Number(p), 'g', -1, 64))
 		parts = append(parts, readKeys(p.Reads)...)
 	case KindDerived:
 		parts = append(parts, p.Formula)
