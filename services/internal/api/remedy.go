@@ -246,6 +246,8 @@ func (s *Server) acceptRung(ctx context.Context, f remedy.Facts, rung int, who s
 		return s.noteRung(ctx, f, rung, "accepted", fmt.Sprintf("%s accepted rung %d, %s; CEAP changes no model.", capital(who), rung, strings.ToLower(remedy.Names[rung])))
 	case rows[rung].Gate != remedy.GatePassed:
 		return fmt.Errorf("%w: the gate of rung %d has not passed", errRemedyConflict, rung)
+	case !measuredOnChampion(f):
+		return fmt.Errorf("%w: the gate was measured on version %d, not on the champion", errRemedyConflict, f.Health.ModelVersion)
 	}
 	return s.applyOverride(ctx, f, rung, who)
 }
@@ -377,13 +379,18 @@ func (s *Server) RemedyCheck(ctx context.Context, e RemedyCheckEvent) error {
 		return nil
 	}
 	rows := remedy.Rows(f, remedy.EvidenceOf(f))
-	if rows[d.Rung].Gate != remedy.GatePassed {
+	if rows[d.Rung].Gate != remedy.GatePassed || !measuredOnChampion(f) {
 		return nil
 	}
 	if d.Action == remedy.ActRun {
 		return s.applyOverride(ctx, f, d.Rung, "CEAP")
 	}
 	return s.noteRung(ctx, f, d.Rung, map[bool]string{true: "capped", false: "proposed"}[d.Capped], fmt.Sprintf("Rung %d, %s, passed its gate and waits for a person: %s.", d.Rung, strings.ToLower(remedy.Names[d.Rung]), d.Reason))
+}
+
+// measuredOnChampion says whether the monitor measured the gate on the version that decides now.
+func measuredOnChampion(f remedy.Facts) bool {
+	return f.Health != nil && (f.Decider != remedy.ModelDecide || f.Path != remedy.PathBrain || f.Health.ModelVersion == f.Champion)
 }
 
 func done(events []remedy.Event, rung, version int) bool {

@@ -133,7 +133,7 @@ func TestRemedyModeIsSetAndRecorded(t *testing.T) {
 func TestRemedyCheckLetsTheRuleDecideInProposeMode(t *testing.T) {
 	h, mem, rem := remedyFixture(t)
 	h.deps.Home.Blobs = nil
-	mem.records[lowRef] = []health.Record{{Ref: lowRef, DataVersion: 105, State: "watch", Decider: "model",
+	mem.records[lowRef] = []health.Record{{Ref: lowRef, DataVersion: 105, State: "watch", Decider: "model", ModelVersion: 21,
 		Ladder: health.Ladder{State: "measured", Rule: &health.RuleGate{Gain: 0.2, Low: 0.05, High: 0.3, Triggered: true}}}}
 	rem.champion[lowRef] = 21
 	s := NewServer(config.Config{Stage: "dev"}, h.deps)
