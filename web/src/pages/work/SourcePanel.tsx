@@ -156,9 +156,13 @@ function DerivedSource({ pin }: { pin: Pin }) {
 
 const KIND_WORDS: Record<string, string> = { sql: 'Counted by SQL', job: 'Written by a CEAP job', derived: 'Worked out from other numbers' };
 
+function isScore(pin: Pin): boolean {
+  return pin.job === 'monitor' && /^PSI |AUC/.test(pin.label ?? '');
+}
+
 export function unitOf(pin: Pin): string {
   if (pin.params?.unit) return pin.params.unit;
-  if (pin.job === 'monitor' && /^PSI |AUC/.test(pin.label ?? '')) return 'score';
+  if (isScore(pin)) return 'score';
   const v = pin.value;
   return v !== undefined && !Number.isInteger(v) && v >= 0 && v <= 1 ? 'share' : 'count';
 }
