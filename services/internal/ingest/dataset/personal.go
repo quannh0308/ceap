@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/athena"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/personal"
 )
@@ -27,19 +26,7 @@ func (r *AthenaProfileReader) ReadPersonal(ctx context.Context, id string, versi
 	if err := ValidateDatasetID(id); err != nil {
 		return nil, err
 	}
-	start, err := r.client.StartQueryExecution(ctx, &athena.StartQueryExecutionInput{
-		QueryString:         aws.String(fmt.Sprintf(personalQuery, r.catalog)),
-		WorkGroup:           aws.String(r.workgroup),
-		ExecutionParameters: []string{"'" + id + "'", strconv.Itoa(version)},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("start personal query: %w: %w", ErrQueryFailed, err)
-	}
-	queryID := aws.ToString(start.QueryExecutionId)
-	if err := r.waitForQuery(ctx, queryID); err != nil {
-		return nil, err
-	}
-	rows, err := collectRows(ctx, r.client, queryID)
+	queryID, rows, err := r.run(ctx, "personal", fmt.Sprintf(personalQuery, r.catalog), []string{"'" + id + "'", strconv.Itoa(version)})
 	if err != nil {
 		return nil, err
 	}

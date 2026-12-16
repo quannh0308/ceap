@@ -11,6 +11,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/athena"
 	"github.com/aws/aws-sdk-go-v2/service/athena/types"
+
+	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
 )
 
 const (
@@ -144,61 +146,10 @@ func (r *AthenaGapReader) QueryRows(ctx context.Context, sql string, params []st
 }
 
 func (r *AthenaGapReader) runQuery(ctx context.Context, sql string, params []string) (rows [][]string, scanned int64, err error) {
-	start, err := r.client.StartQueryExecution(ctx, &athena.StartQueryExecutionInput{
-		QueryString: aws.String(sql), WorkGroup: aws.String(r.workgroup), ExecutionParameters: params, ResultConfiguration: r.results,
-	})
+	runner := athenarun.Runner{Client: r.client, Sleep: r.sleep, Poll: queryPoll, Polls: maxQueryPoll}
+	res, err := runner.Run(ctx, athenarun.Query{SQL: sql, Params: params, Workgroup: r.workgroup, Results: r.results})
 	if err != nil {
-		return nil, 0, fmt.Errorf("start gap query: %w: %w", ErrQueryFailed, err)
+		return nil, 0, fmt.Errorf("gap query %s: %w: %w", res.ID, ErrQueryFailed, err)
 	}
-	id := aws.ToString(start.QueryExecutionId)
-	if scanned, err = r.waitForQuery(ctx, id); err != nil {
-		return nil, 0, err
-	}
-	rows, err = r.collectRows(ctx, id)
-	return rows, scanned, err
-}
-
-func (r *AthenaGapReader) waitForQuery(ctx context.Context, id string) (int64, error) {
-	for range maxQueryPoll {
-		out, err := r.client.GetQueryExecution(ctx, &athena.GetQueryExecutionInput{QueryExecutionId: aws.String(id)})
-		if err != nil {
-			return 0, fmt.Errorf("gap query %s: %w: %w", id, ErrQueryFailed, err)
-		}
-		q := out.QueryExecution
-		switch q.Status.State {
-		case types.QueryExecutionStateSucceeded:
-			return aws.ToInt64(q.Statistics.DataScannedInBytes), nil
-		case types.QueryExecutionStateFailed, types.QueryExecutionStateCancelled:
-			return 0, fmt.Errorf("gap query %s %s: %s: %w", id, q.Status.State, aws.ToString(q.Status.StateChangeReason), ErrQueryFailed)
-		}
-		if err := r.sleep(ctx, queryPoll); err != nil {
-			return 0, fmt.Errorf("gap query %s: %w: %w", id, ErrQueryFailed, err)
-		}
-	}
-	return 0, fmt.Errorf("gap query %s did not finish in time: %w", id, ErrQueryFailed)
-}
-
-func (r *AthenaGapReader) collectRows(ctx context.Context, id string) ([][]string, error) {
-	var rows [][]string
-	var token *string
-	for header := true; ; header = false {
-		out, err := r.client.GetQueryResults(ctx, &athena.GetQueryResultsInput{QueryExecutionId: aws.String(id), NextToken: token})
-		if err != nil {
-			return nil, fmt.Errorf("gap query %s results: %w: %w", id, ErrQueryFailed, err)
-		}
-		page := out.ResultSet.Rows
-		if header && len(page) > 0 {
-			page = page[1:]
-		}
-		for _, row := range page {
-			cells := make([]string, len(row.Data))
-			for i, d := range row.Data {
-				cells[i] = aws.ToString(d.VarCharValue)
-			}
-			rows = append(rows, cells)
-		}
-		if token = out.NextToken; token == nil {
-			return rows, nil
-		}
-	}
+	return athenarun.Strings(res.Rows), res.Scanned, nil
 }

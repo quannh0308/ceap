@@ -6,11 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/athena"
-	"github.com/aws/aws-sdk-go-v2/service/athena/types"
-
 	"github.com/quannh0308/ceap/services/internal/act/chooser"
+	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
 )
 
 const (
@@ -57,61 +54,22 @@ func (r *AthenaRunner) RunQueryID(ctx context.Context, sql string) (rows [][]str
 }
 
 func (r *AthenaRunner) runQuery(ctx context.Context, sql string, params []string) ([]Row, string, error) {
-	start, err := r.client.StartQueryExecution(ctx, &athena.StartQueryExecutionInput{
-		QueryString: aws.String(sql), WorkGroup: aws.String(r.workgroup), ExecutionParameters: params,
-		QueryExecutionContext: &types.QueryExecutionContext{Catalog: aws.String(r.catalog), Database: aws.String(database)},
-	})
-	if err != nil {
-		return nil, "", fmt.Errorf("start readout query: %w: %w", ErrQueryFailed, err)
-	}
-	id := aws.ToString(start.QueryExecutionId)
-	if err := r.waitForQuery(ctx, id); err != nil {
-		return nil, id, err
-	}
-	rows, err := r.collectRows(ctx, id)
+	rows, id, _, err := r.run(ctx, sql, params)
 	return rows, id, err
 }
 
-func (r *AthenaRunner) waitForQuery(ctx context.Context, id string) error {
-	for range int(r.wait / pollEvery) {
-		out, err := r.client.GetQueryExecution(ctx, &athena.GetQueryExecutionInput{QueryExecutionId: aws.String(id)})
-		if err != nil {
-			return fmt.Errorf("readout query %s: %w: %w", id, ErrQueryFailed, err)
-		}
-		switch q := out.QueryExecution; q.Status.State {
-		case types.QueryExecutionStateSucceeded:
-			return nil
-		case types.QueryExecutionStateFailed, types.QueryExecutionStateCancelled:
-			return fmt.Errorf("readout query %s %s: %s: %w", id, q.Status.State, aws.ToString(q.Status.StateChangeReason), ErrQueryFailed)
-		}
-		if err := r.sleep(ctx, pollEvery); err != nil {
-			return fmt.Errorf("readout query %s: %w: %w", id, ErrQueryFailed, err)
-		}
+func (r *AthenaRunner) run(ctx context.Context, sql string, params []string) ([]Row, string, int64, error) {
+	runner := athenarun.Runner{Client: r.client, Sleep: r.sleep, Poll: pollEvery, Polls: int(r.wait / pollEvery)}
+	res, err := runner.Run(ctx, athenarun.Query{SQL: sql, Params: params, Workgroup: r.workgroup, Catalog: r.catalog, Database: database})
+	switch {
+	case errors.Is(err, athenarun.ErrPending):
+		return nil, res.ID, 0, fmt.Errorf("readout query %s: %w: %w", res.ID, ErrPending, err)
+	case err != nil:
+		return nil, res.ID, 0, fmt.Errorf("readout query %s: %w: %w", res.ID, ErrQueryFailed, err)
 	}
-	return fmt.Errorf("readout query %s still running after %s: %w", id, r.wait, ErrPending)
-}
-
-func (r *AthenaRunner) collectRows(ctx context.Context, id string) ([]Row, error) {
-	var rows []Row
-	var token *string
-	for header := true; ; header = false {
-		out, err := r.client.GetQueryResults(ctx, &athena.GetQueryResultsInput{QueryExecutionId: aws.String(id), NextToken: token})
-		if err != nil {
-			return nil, fmt.Errorf("readout query %s results: %w: %w", id, ErrQueryFailed, err)
-		}
-		page := out.ResultSet.Rows
-		if header && len(page) > 0 {
-			page = page[1:]
-		}
-		for _, row := range page {
-			cells := make(Row, len(row.Data))
-			for i, d := range row.Data {
-				cells[i] = aws.ToString(d.VarCharValue)
-			}
-			rows = append(rows, cells)
-		}
-		if token = out.NextToken; token == nil {
-			return rows, nil
-		}
+	rows := make([]Row, 0, len(res.Rows))
+	for _, cells := range athenarun.Strings(res.Rows) {
+		rows = append(rows, cells)
 	}
+	return rows, res.ID, res.Scanned, nil
 }

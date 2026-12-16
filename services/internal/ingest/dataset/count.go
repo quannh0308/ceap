@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/athena"
 )
 
 const countQuery = `SELECT count(*)%s FROM "%s"."ceap"."ds_%s" WHERE _dataset_version = ?`
@@ -50,20 +49,7 @@ func (c *AthenaRuleCounter) countAll(ctx context.Context, d Dataset, rules []str
 	for _, rule := range rules {
 		sums.WriteString(", count_if(" + rule + ")")
 	}
-	r := c.reader
-	start, err := r.client.StartQueryExecution(ctx, &athena.StartQueryExecutionInput{
-		QueryString:         aws.String(fmt.Sprintf(countQuery, sums.String(), r.catalog, d.ID)),
-		WorkGroup:           aws.String(r.workgroup),
-		ExecutionParameters: []string{strconv.Itoa(d.Version)},
-	})
-	if err != nil {
-		return 0, nil, fmt.Errorf("start count query: %w: %w", ErrQueryFailed, err)
-	}
-	queryID := aws.ToString(start.QueryExecutionId)
-	if err := r.waitForQuery(ctx, queryID); err != nil {
-		return 0, nil, err
-	}
-	out, err := collectRows(ctx, r.client, queryID)
+	queryID, out, err := c.reader.run(ctx, "count", fmt.Sprintf(countQuery, sums.String(), c.reader.catalog, d.ID), []string{strconv.Itoa(d.Version)})
 	if err != nil || len(out) < 2 || len(out[1].Data) != len(rules)+1 {
 		return 0, nil, fmt.Errorf("count query %s: no result row: %w", queryID, ErrQueryFailed)
 	}

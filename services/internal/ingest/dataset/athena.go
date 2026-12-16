@@ -11,6 +11,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/athena"
 	"github.com/aws/aws-sdk-go-v2/service/athena/types"
+
+	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
 )
 
 const profileQuery = `SELECT column_name, data_type, row_count, null_count, non_null_count, distinct_count,
@@ -91,46 +93,24 @@ func (r *AthenaProfileReader) readCache(key string) ([]ColumnProfile, bool) {
 }
 
 func (r *AthenaProfileReader) queryProfile(ctx context.Context, id string, version int) ([]ColumnProfile, error) {
-	start, err := r.client.StartQueryExecution(ctx, &athena.StartQueryExecutionInput{
-		QueryString:         aws.String(fmt.Sprintf(profileQuery, r.catalog)),
-		WorkGroup:           aws.String(r.workgroup),
-		ExecutionParameters: []string{"'" + id + "'", strconv.Itoa(version)},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("start profile query: %w: %w", ErrQueryFailed, err)
-	}
-	queryID := aws.ToString(start.QueryExecutionId)
-	if err := r.waitForQuery(ctx, queryID); err != nil {
-		return nil, err
-	}
-	return r.collectProfile(ctx, queryID)
-}
-
-func (r *AthenaProfileReader) waitForQuery(ctx context.Context, queryID string) error {
-	for range maxPolls {
-		out, err := r.client.GetQueryExecution(ctx, &athena.GetQueryExecutionInput{QueryExecutionId: aws.String(queryID)})
-		if err != nil {
-			return fmt.Errorf("profile query %s: %w: %w", queryID, ErrQueryFailed, err)
-		}
-		status := out.QueryExecution.Status
-		switch status.State {
-		case types.QueryExecutionStateSucceeded:
-			return nil
-		case types.QueryExecutionStateFailed, types.QueryExecutionStateCancelled:
-			return fmt.Errorf("profile query %s %s: %s: %w", queryID, status.State, aws.ToString(status.StateChangeReason), ErrQueryFailed)
-		}
-		if err := r.sleep(ctx, pollInterval); err != nil {
-			return fmt.Errorf("profile query %s: %w: %w", queryID, ErrQueryFailed, err)
-		}
-	}
-	return fmt.Errorf("profile query %s did not finish in time: %w", queryID, ErrQueryFailed)
-}
-
-func (r *AthenaProfileReader) collectProfile(ctx context.Context, queryID string) ([]ColumnProfile, error) {
-	rows, err := collectRows(ctx, r.client, queryID)
+	queryID, rows, err := r.run(ctx, "profile", fmt.Sprintf(profileQuery, r.catalog), []string{"'" + id + "'", strconv.Itoa(version)})
 	if err != nil {
 		return nil, err
 	}
+	return collectProfile(queryID, rows)
+}
+
+// run sends one statement through the one Athena runner and keeps the header row first.
+func (r *AthenaProfileReader) run(ctx context.Context, what, sql string, params []string) (string, []types.Row, error) {
+	runner := athenarun.Runner{Client: r.client, Sleep: r.sleep, Poll: pollInterval, Polls: maxPolls}
+	res, err := runner.Run(ctx, athenarun.Query{SQL: sql, Params: params, Workgroup: r.workgroup})
+	if err != nil {
+		return res.ID, nil, fmt.Errorf("%s query: %w: %w", what, ErrQueryFailed, err)
+	}
+	return res.ID, res.Rows, nil
+}
+
+func collectProfile(queryID string, rows []types.Row) ([]ColumnProfile, error) {
 	columns := make([]ColumnProfile, 0, len(rows))
 	for _, row := range rows[min(1, len(rows)):] {
 		column, err := parseProfileRow(row)
@@ -140,21 +120,6 @@ func (r *AthenaProfileReader) collectProfile(ctx context.Context, queryID string
 		columns = append(columns, column)
 	}
 	return columns, nil
-}
-
-func collectRows(ctx context.Context, client AthenaAPI, queryID string) ([]types.Row, error) {
-	var rows []types.Row
-	var token *string
-	for {
-		out, err := client.GetQueryResults(ctx, &athena.GetQueryResultsInput{QueryExecutionId: aws.String(queryID), NextToken: token})
-		if err != nil {
-			return nil, fmt.Errorf("query %s results: %w: %w", queryID, ErrQueryFailed, err)
-		}
-		rows = append(rows, out.ResultSet.Rows...)
-		if token = out.NextToken; token == nil {
-			return rows, nil
-		}
-	}
 }
 
 func parseProfileRow(row types.Row) (ColumnProfile, error) {

@@ -8,8 +8,9 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/athena"
 	"github.com/aws/aws-sdk-go-v2/service/athena/types"
+
+	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
 )
 
 const (
@@ -38,19 +39,11 @@ func (s *AthenaRowSampler) SampleRows(ctx context.Context, d Dataset, n int) (Sa
 		return Sample{}, err
 	}
 	pct := strconv.FormatFloat(ChooseSamplePercent(d.RowCount), 'f', 4, 64)
-	start, err := s.reader.client.StartQueryExecution(ctx, &athena.StartQueryExecutionInput{
-		QueryString:         aws.String(fmt.Sprintf(sampleQuery, s.reader.catalog, d.ID, pct, n)),
-		WorkGroup:           aws.String(s.reader.workgroup),
-		ExecutionParameters: []string{strconv.Itoa(d.Version)},
-	})
-	if err != nil {
-		return Sample{}, fmt.Errorf("start sample query: %w: %w", ErrQueryFailed, err)
-	}
-	queryID := aws.ToString(start.QueryExecutionId)
-	if err := s.reader.waitForQuery(ctx, queryID); err != nil {
+	sql := fmt.Sprintf(sampleQuery, s.reader.catalog, d.ID, pct, n)
+	if err := athenarun.CheckRowLimit(sql, n); err != nil {
 		return Sample{}, err
 	}
-	rows, err := collectRows(ctx, s.reader.client, queryID)
+	_, rows, err := s.reader.run(ctx, "sample", sql, []string{strconv.Itoa(d.Version)})
 	if err != nil || len(rows) == 0 {
 		return Sample{}, err
 	}
