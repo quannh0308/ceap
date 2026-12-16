@@ -121,7 +121,13 @@ export function buildTaggedPersonalReadStatements(config: StageConfig, dataKeyAr
     new iam.PolicyStatement({ actions: ['s3tables:GetTableBucket', 's3tables:GetNamespace'], resources: [bucketArn] }),
     new iam.PolicyStatement({
       actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable'],
-      resources: [arn(`catalog/${catalog}`), arn(`database/${catalog}/${PERSONAL_NAMESPACE}`), arn(`table/${catalog}/${PERSONAL_NAMESPACE}/${table}`)],
+      resources: [
+        arn('catalog'),
+        arn(`catalog/${TABLE_CATALOG}`),
+        arn(`catalog/${catalog}`),
+        arn(`database/${catalog}/${PERSONAL_NAMESPACE}`),
+        arn(`table/${catalog}/${PERSONAL_NAMESPACE}/${table}`),
+      ],
     }),
     new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey'], resources: [dataKeyArn] }),
   ];
@@ -139,7 +145,6 @@ export function buildTaggedPersonalQueryStatements(config: StageConfig, artifact
       resources: [`${artifactsBucketArn}/${PERSONAL_RESULTS_PREFIX}\${aws:PrincipalTag/${PERSONAL_READ_TAG}}/*`],
     }),
     new iam.PolicyStatement({ actions: ['s3:GetBucketLocation'], resources: [artifactsBucketArn] }),
-    new iam.PolicyStatement({ actions: ['glue:GetCatalog'], resources: [arn('glue', 'catalog'), arn('glue', `catalog/${TABLE_CATALOG}`)] }),
     new iam.PolicyStatement({ actions: ['lakeformation:GetDataAccess'], resources: ['*'] }),
   ];
 }
