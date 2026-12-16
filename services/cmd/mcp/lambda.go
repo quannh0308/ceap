@@ -87,6 +87,7 @@ func buildRunDeps(awsCfg aws.Config, cfg config.Config, catalog app.Catalog) api
 		Starter:         gap.NewStepFunctionsStarter(sfn.NewFromConfig(awsCfg), cfg.RunMachine),
 		Events:          bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 		Counts:          store.NewActions(db, cfg.TableName),
+		Org:             store.NewOrgManager(db, cfg.TableName, cfg.Stage),
 		ActionDetails:   actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
 		Readouts: api.ReadoutDeps{
 			Queries: readout.NewAthenaRunner(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),

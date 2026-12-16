@@ -601,6 +601,27 @@ func (e DatasetStatus) Valid() bool {
 	}
 }
 
+// Defines values for EnforceMode.
+const (
+	Log EnforceMode = "log"
+	Off EnforceMode = "off"
+	On  EnforceMode = "on"
+)
+
+// Valid indicates whether the value is a known member of the EnforceMode enum.
+func (e EnforceMode) Valid() bool {
+	switch e {
+	case Log:
+		return true
+	case Off:
+		return true
+	case On:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingKind.
 const (
 	FindingKindAnomaly     FindingKind = "anomaly"
@@ -1012,6 +1033,33 @@ func (e ResultSubmissionScope) Valid() bool {
 	case ResultSubmissionScopeAll:
 		return true
 	case ResultSubmissionScopeProgram:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Role.
+const (
+	Admin     Role = "admin"
+	Analyst   Role = "analyst"
+	Approver  Role = "approver"
+	Scientist Role = "scientist"
+	Viewer    Role = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the Role enum.
+func (e Role) Valid() bool {
+	switch e {
+	case Admin:
+		return true
+	case Analyst:
+		return true
+	case Approver:
+		return true
+	case Scientist:
+		return true
+	case Viewer:
 		return true
 	default:
 		return false
@@ -2322,6 +2370,14 @@ type Driver struct {
 	Weight float64 `json:"weight"`
 }
 
+// Enforce defines model for Enforce.
+type Enforce struct {
+	Mode EnforceMode `json:"mode"`
+}
+
+// EnforceMode defines model for Enforce.Mode.
+type EnforceMode string
+
 // EnrichSummary What grounded enrich did in the run; a dry run calls the app only for the masked check
 type EnrichSummary struct {
 	Calls int `json:"calls"`
@@ -2778,6 +2834,37 @@ type Measured struct {
 	Value float64 `json:"value"`
 }
 
+// Member defines model for Member.
+type Member struct {
+	At    *time.Time `json:"at,omitempty"`
+	By    *string    `json:"by,omitempty"`
+	Email *string    `json:"email,omitempty"`
+
+	// Inherited True when the role is held on a unit above the listed unit
+	Inherited bool   `json:"inherited"`
+	Role      Role   `json:"role"`
+	Sub       string `json:"sub"`
+	Unit      string `json:"unit"`
+	UnitName  string `json:"unitName"`
+}
+
+// MemberInput defines model for MemberInput.
+type MemberInput struct {
+	Role Role `json:"role"`
+}
+
+// MemberList defines model for MemberList.
+type MemberList struct {
+	CanAdminister bool     `json:"canAdminister"`
+	Items         []Member `json:"items"`
+
+	// People The people of the organization an admin can give a role; empty unless the caller administers the unit
+	People []Person `json:"people"`
+
+	// Unit One node of the tree. A unit outside the caller's reach, above it, has inReach false and no numbers.
+	Unit Unit `json:"unit"`
+}
+
 // Memo defines model for Memo.
 type Memo struct {
 	// Changed The numbers that differ from the version before, after a Refresh
@@ -3005,6 +3092,14 @@ type ModelVersion struct {
 // ModelVersionStatus defines model for ModelVersion.Status.
 type ModelVersionStatus string
 
+// MyUnits defines model for MyUnits.
+type MyUnits struct {
+	Org    *Org     `json:"org,omitempty"`
+	Person Person   `json:"person"`
+	Roles  []Member `json:"roles"`
+	Units  []Unit   `json:"units"`
+}
+
 // NeedEffect defines model for NeedEffect.
 type NeedEffect struct {
 	Measured bool `json:"measured"`
@@ -3078,6 +3173,15 @@ type OnlineScore struct {
 	Subject      string  `json:"subject"`
 }
 
+// Org defines model for Org.
+type Org struct {
+	Created time.Time `json:"created"`
+	HashKey *string   `json:"hashKey,omitempty"`
+	Id      string    `json:"id"`
+	Name    string    `json:"name"`
+	Root    string    `json:"root"`
+}
+
 // OutcomeTemplate defines model for OutcomeTemplate.
 type OutcomeTemplate struct {
 	// Entity Example: transaction
@@ -3138,6 +3242,12 @@ type Payment struct {
 
 // PaymentType defines model for Payment.Type.
 type PaymentType string
+
+// Person defines model for Person.
+type Person struct {
+	Email *string `json:"email,omitempty"`
+	Sub   string  `json:"sub"`
+}
 
 // PersonalColumn defines model for PersonalColumn.
 type PersonalColumn struct {
@@ -3757,6 +3867,9 @@ type ResultSubmissionKind string
 // ResultSubmissionScope For an opt-out, this program only or every program; program when not set
 type ResultSubmissionScope string
 
+// Role defines model for Role.
+type Role string
+
 // RolePack defines model for RolePack.
 type RolePack struct {
 	// Domain True for a domain pack a person confirms, false for general and shop, which are the default
@@ -4207,6 +4320,48 @@ type TrainingStarted struct {
 	ExecutionId string `json:"executionId"`
 }
 
+// Unit One node of the tree. A unit outside the caller's reach, above it, has inReach false and no numbers.
+type Unit struct {
+	Depth       int     `json:"depth"`
+	Id          string  `json:"id"`
+	InReach     bool    `json:"inReach"`
+	Kind        string  `json:"kind"`
+	MemberCount *int    `json:"memberCount,omitempty"`
+	Name        string  `json:"name"`
+	Parent      *string `json:"parent,omitempty"`
+
+	// Path The unit ids from the root to this unit
+	Path []string `json:"path"`
+	Role *Role    `json:"role,omitempty"`
+
+	// RoleFrom The unit where the caller's highest role on this unit is held
+	RoleFrom *string `json:"roleFrom,omitempty"`
+}
+
+// UnitInput defines model for UnitInput.
+type UnitInput struct {
+	Kind   string `json:"kind"`
+	Name   string `json:"name"`
+	Parent string `json:"parent"`
+}
+
+// UnitList defines model for UnitList.
+type UnitList struct {
+	Items []Unit `json:"items"`
+	Org   Org    `json:"org"`
+}
+
+// UnitMove defines model for UnitMove.
+type UnitMove struct {
+	Parent string `json:"parent"`
+}
+
+// UnitUpdate defines model for UnitUpdate.
+type UnitUpdate struct {
+	Kind *string `json:"kind,omitempty"`
+	Name *string `json:"name,omitempty"`
+}
+
 // ValueArm defines model for ValueArm.
 type ValueArm struct {
 	Mean     float64 `json:"mean"`
@@ -4250,6 +4405,9 @@ type NeedId = string
 
 // PinId defines model for PinId.
 type PinId = string
+
+// UnitId defines model for UnitId.
+type UnitId = string
 
 // BadGateway defines model for BadGateway.
 type BadGateway = Error
@@ -4422,6 +4580,21 @@ type CreateMemoJSONRequestBody = MemoInput
 
 // UpdateMemoJSONRequestBody defines body for UpdateMemo for application/json ContentType.
 type UpdateMemoJSONRequestBody = MemoUpdate
+
+// PutEnforceJSONRequestBody defines body for PutEnforce for application/json ContentType.
+type PutEnforceJSONRequestBody = Enforce
+
+// CreateUnitJSONRequestBody defines body for CreateUnit for application/json ContentType.
+type CreateUnitJSONRequestBody = UnitInput
+
+// UpdateUnitJSONRequestBody defines body for UpdateUnit for application/json ContentType.
+type UpdateUnitJSONRequestBody = UnitUpdate
+
+// PutUnitMemberJSONRequestBody defines body for PutUnitMember for application/json ContentType.
+type PutUnitMemberJSONRequestBody = MemberInput
+
+// MoveUnitJSONRequestBody defines body for MoveUnit for application/json ContentType.
+type MoveUnitJSONRequestBody = UnitMove
 
 // PostProgramsJSONRequestBody defines body for PostPrograms for application/json ContentType.
 type PostProgramsJSONRequestBody = ProgramSubmission
@@ -4929,6 +5102,11 @@ type ClientInterface interface {
 	// Corresponds with GET /lineage (the `GetLineage` operationId).
 	GetLineage(ctx context.Context, params *GetLineageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyUnits List the caller's roles and the units in the caller's reach
+	//
+	// Corresponds with GET /me/units (the `ListMyUnits` operationId).
+	ListMyUnits(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMemos List the decision memos, newest first
 	//
 	// Corresponds with GET /memos (the `ListMemos` operationId).
@@ -4981,6 +5159,106 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 	PostModelTraining(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetEnforce Read the stage's access check mode
+	//
+	// Corresponds with GET /org/enforce (the `GetEnforce` operationId).
+	GetEnforce(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutEnforceWithBody Set the stage's access check mode; only an admin of the organization may
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /org/enforce (the `PutEnforce` operationId).
+	PutEnforceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutEnforce Set the stage's access check mode; only an admin of the organization may
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /org/enforce (the `PutEnforce` operationId).
+	PutEnforce(ctx context.Context, body PutEnforceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListUnits List the units of the organization in the caller's reach, with the units above them as names only
+	//
+	// Corresponds with GET /org/units (the `ListUnits` operationId).
+	ListUnits(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateUnitWithBody Add a unit below a unit the caller administers
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /org/units (the `CreateUnit` operationId).
+	CreateUnitWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateUnit Add a unit below a unit the caller administers
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /org/units (the `CreateUnit` operationId).
+	CreateUnit(ctx context.Context, body CreateUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteUnit Remove a unit that has no child, no member and owns no object
+	//
+	// Corresponds with DELETE /org/units/{id} (the `DeleteUnit` operationId).
+	DeleteUnit(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUnit Read one unit in the caller's reach; a unit above the reach shows its name only
+	//
+	// Corresponds with GET /org/units/{id} (the `GetUnit` operationId).
+	GetUnit(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateUnitWithBody Rename a unit or change its kind
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /org/units/{id} (the `UpdateUnit` operationId).
+	UpdateUnitWithBody(ctx context.Context, id UnitId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateUnit Rename a unit or change its kind
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /org/units/{id} (the `UpdateUnit` operationId).
+	UpdateUnit(ctx context.Context, id UnitId, body UpdateUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListUnitMembers List the roles on a unit and the roles held above it, and the people an admin can add
+	//
+	// Corresponds with GET /org/units/{id}/members (the `ListUnitMembers` operationId).
+	ListUnitMembers(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteUnitMember Remove a person's role on a unit
+	//
+	// Corresponds with DELETE /org/units/{id}/members/{sub} (the `DeleteUnitMember` operationId).
+	DeleteUnitMember(ctx context.Context, id UnitId, sub string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutUnitMemberWithBody Give a person one role on a unit, or change it
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /org/units/{id}/members/{sub} (the `PutUnitMember` operationId).
+	PutUnitMemberWithBody(ctx context.Context, id UnitId, sub string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutUnitMember Give a person one role on a unit, or change it
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /org/units/{id}/members/{sub} (the `PutUnitMember` operationId).
+	PutUnitMember(ctx context.Context, id UnitId, sub string, body PutUnitMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveUnitWithBody Move a unit and its subtree below another parent, in one transaction
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /org/units/{id}/move (the `MoveUnit` operationId).
+	MoveUnitWithBody(ctx context.Context, id UnitId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveUnit Move a unit and its subtree below another parent, in one transaction
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /org/units/{id}/move (the `MoveUnit` operationId).
+	MoveUnit(ctx context.Context, id UnitId, body MoveUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPacks List the role packs CEAP ships, with their pack roles and outcome templates
 	//
@@ -6327,6 +6605,21 @@ func (c *Client) GetLineage(ctx context.Context, params *GetLineageParams, reqEd
 	return c.Client.Do(req)
 }
 
+// ListMyUnits List the caller's roles and the units in the caller's reach
+//
+// Corresponds with GET /me/units (the `ListMyUnits` operationId).
+func (c *Client) ListMyUnits(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyUnitsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListMemos List the decision memos, newest first
 //
 // Corresponds with GET /memos (the `ListMemos` operationId).
@@ -6460,6 +6753,266 @@ func (c *Client) GetModel(ctx context.Context, name string, reqEditors ...Reques
 // Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 func (c *Client) PostModelTraining(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostModelTrainingRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetEnforce Read the stage's access check mode
+//
+// Corresponds with GET /org/enforce (the `GetEnforce` operationId).
+func (c *Client) GetEnforce(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetEnforceRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutEnforceWithBody Set the stage's access check mode; only an admin of the organization may
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /org/enforce (the `PutEnforce` operationId).
+func (c *Client) PutEnforceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutEnforceRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutEnforce Set the stage's access check mode; only an admin of the organization may
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /org/enforce (the `PutEnforce` operationId).
+func (c *Client) PutEnforce(ctx context.Context, body PutEnforceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutEnforceRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListUnits List the units of the organization in the caller's reach, with the units above them as names only
+//
+// Corresponds with GET /org/units (the `ListUnits` operationId).
+func (c *Client) ListUnits(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUnitsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateUnitWithBody Add a unit below a unit the caller administers
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /org/units (the `CreateUnit` operationId).
+func (c *Client) CreateUnitWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateUnitRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateUnit Add a unit below a unit the caller administers
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /org/units (the `CreateUnit` operationId).
+func (c *Client) CreateUnit(ctx context.Context, body CreateUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateUnitRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteUnit Remove a unit that has no child, no member and owns no object
+//
+// Corresponds with DELETE /org/units/{id} (the `DeleteUnit` operationId).
+func (c *Client) DeleteUnit(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteUnitRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUnit Read one unit in the caller's reach; a unit above the reach shows its name only
+//
+// Corresponds with GET /org/units/{id} (the `GetUnit` operationId).
+func (c *Client) GetUnit(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUnitRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateUnitWithBody Rename a unit or change its kind
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /org/units/{id} (the `UpdateUnit` operationId).
+func (c *Client) UpdateUnitWithBody(ctx context.Context, id UnitId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateUnitRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateUnit Rename a unit or change its kind
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /org/units/{id} (the `UpdateUnit` operationId).
+func (c *Client) UpdateUnit(ctx context.Context, id UnitId, body UpdateUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateUnitRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListUnitMembers List the roles on a unit and the roles held above it, and the people an admin can add
+//
+// Corresponds with GET /org/units/{id}/members (the `ListUnitMembers` operationId).
+func (c *Client) ListUnitMembers(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUnitMembersRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteUnitMember Remove a person's role on a unit
+//
+// Corresponds with DELETE /org/units/{id}/members/{sub} (the `DeleteUnitMember` operationId).
+func (c *Client) DeleteUnitMember(ctx context.Context, id UnitId, sub string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteUnitMemberRequest(c.Server, id, sub)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutUnitMemberWithBody Give a person one role on a unit, or change it
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /org/units/{id}/members/{sub} (the `PutUnitMember` operationId).
+func (c *Client) PutUnitMemberWithBody(ctx context.Context, id UnitId, sub string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutUnitMemberRequestWithBody(c.Server, id, sub, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutUnitMember Give a person one role on a unit, or change it
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /org/units/{id}/members/{sub} (the `PutUnitMember` operationId).
+func (c *Client) PutUnitMember(ctx context.Context, id UnitId, sub string, body PutUnitMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutUnitMemberRequest(c.Server, id, sub, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveUnitWithBody Move a unit and its subtree below another parent, in one transaction
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /org/units/{id}/move (the `MoveUnit` operationId).
+func (c *Client) MoveUnitWithBody(ctx context.Context, id UnitId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveUnitRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveUnit Move a unit and its subtree below another parent, in one transaction
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /org/units/{id}/move (the `MoveUnit` operationId).
+func (c *Client) MoveUnit(ctx context.Context, id UnitId, body MoveUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveUnitRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9353,6 +9906,33 @@ func NewGetLineageRequest(server string, params *GetLineageParams) (*http.Reques
 	return req, nil
 }
 
+// NewListMyUnitsRequest constructs an http.Request for the ListMyUnits method
+func NewListMyUnitsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/units"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMemosRequest constructs an http.Request for the ListMemos method
 func NewListMemosRequest(server string) (*http.Request, error) {
 	var err error
@@ -9619,6 +10199,431 @@ func NewPostModelTrainingRequest(server string, name string) (*http.Request, err
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetEnforceRequest constructs an http.Request for the GetEnforce method
+func NewGetEnforceRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/enforce"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutEnforceRequest calls the generic PutEnforce builder with application/json body
+func NewPutEnforceRequest(server string, body PutEnforceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutEnforceRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutEnforceRequestWithBody constructs an http.Request for the PutEnforce method, with any body, and a specified content type
+func NewPutEnforceRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/enforce"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListUnitsRequest constructs an http.Request for the ListUnits method
+func NewListUnitsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/units"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateUnitRequest calls the generic CreateUnit builder with application/json body
+func NewCreateUnitRequest(server string, body CreateUnitJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateUnitRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateUnitRequestWithBody constructs an http.Request for the CreateUnit method, with any body, and a specified content type
+func NewCreateUnitRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/units"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteUnitRequest constructs an http.Request for the DeleteUnit method
+func NewDeleteUnitRequest(server string, id UnitId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/units/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUnitRequest constructs an http.Request for the GetUnit method
+func NewGetUnitRequest(server string, id UnitId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/units/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateUnitRequest calls the generic UpdateUnit builder with application/json body
+func NewUpdateUnitRequest(server string, id UnitId, body UpdateUnitJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateUnitRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUpdateUnitRequestWithBody constructs an http.Request for the UpdateUnit method, with any body, and a specified content type
+func NewUpdateUnitRequestWithBody(server string, id UnitId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/units/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListUnitMembersRequest constructs an http.Request for the ListUnitMembers method
+func NewListUnitMembersRequest(server string, id UnitId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/units/" + pathParam0 + "/members"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteUnitMemberRequest constructs an http.Request for the DeleteUnitMember method
+func NewDeleteUnitMemberRequest(server string, id UnitId, sub string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "sub", sub, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/units/" + pathParam0 + "/members/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutUnitMemberRequest calls the generic PutUnitMember builder with application/json body
+func NewPutUnitMemberRequest(server string, id UnitId, sub string, body PutUnitMemberJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutUnitMemberRequestWithBody(server, id, sub, "application/json", bodyReader)
+}
+
+// NewPutUnitMemberRequestWithBody constructs an http.Request for the PutUnitMember method, with any body, and a specified content type
+func NewPutUnitMemberRequestWithBody(server string, id UnitId, sub string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "sub", sub, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/units/" + pathParam0 + "/members/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMoveUnitRequest calls the generic MoveUnit builder with application/json body
+func NewMoveUnitRequest(server string, id UnitId, body MoveUnitJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveUnitRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewMoveUnitRequestWithBody constructs an http.Request for the MoveUnit method, with any body, and a specified content type
+func NewMoveUnitRequestWithBody(server string, id UnitId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/units/" + pathParam0 + "/move"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -11611,6 +12616,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /lineage (the `GetLineage` operationId).
 	GetLineageWithResponse(ctx context.Context, params *GetLineageParams, reqEditors ...RequestEditorFn) (*GetLineageResponse, error)
 
+	// ListMyUnitsWithResponse List the caller's roles and the units in the caller's reach
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/units (the `ListMyUnits` operationId).
+	ListMyUnitsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyUnitsResponse, error)
+
 	// ListMemosWithResponse List the decision memos, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -11673,6 +12685,118 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 	PostModelTrainingWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*PostModelTrainingResponse, error)
+
+	// GetEnforceWithResponse Read the stage's access check mode
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /org/enforce (the `GetEnforce` operationId).
+	GetEnforceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetEnforceResponse, error)
+
+	// PutEnforceWithBodyWithResponse Set the stage's access check mode; only an admin of the organization may
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /org/enforce (the `PutEnforce` operationId).
+	PutEnforceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutEnforceResponse, error)
+
+	// PutEnforceWithResponse Set the stage's access check mode; only an admin of the organization may
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /org/enforce (the `PutEnforce` operationId).
+	PutEnforceWithResponse(ctx context.Context, body PutEnforceJSONRequestBody, reqEditors ...RequestEditorFn) (*PutEnforceResponse, error)
+
+	// ListUnitsWithResponse List the units of the organization in the caller's reach, with the units above them as names only
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /org/units (the `ListUnits` operationId).
+	ListUnitsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListUnitsResponse, error)
+
+	// CreateUnitWithBodyWithResponse Add a unit below a unit the caller administers
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /org/units (the `CreateUnit` operationId).
+	CreateUnitWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateUnitResponse, error)
+
+	// CreateUnitWithResponse Add a unit below a unit the caller administers
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /org/units (the `CreateUnit` operationId).
+	CreateUnitWithResponse(ctx context.Context, body CreateUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateUnitResponse, error)
+
+	// DeleteUnitWithResponse Remove a unit that has no child, no member and owns no object
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /org/units/{id} (the `DeleteUnit` operationId).
+	DeleteUnitWithResponse(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*DeleteUnitResponse, error)
+
+	// GetUnitWithResponse Read one unit in the caller's reach; a unit above the reach shows its name only
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /org/units/{id} (the `GetUnit` operationId).
+	GetUnitWithResponse(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*GetUnitResponse, error)
+
+	// UpdateUnitWithBodyWithResponse Rename a unit or change its kind
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /org/units/{id} (the `UpdateUnit` operationId).
+	UpdateUnitWithBodyWithResponse(ctx context.Context, id UnitId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateUnitResponse, error)
+
+	// UpdateUnitWithResponse Rename a unit or change its kind
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /org/units/{id} (the `UpdateUnit` operationId).
+	UpdateUnitWithResponse(ctx context.Context, id UnitId, body UpdateUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateUnitResponse, error)
+
+	// ListUnitMembersWithResponse List the roles on a unit and the roles held above it, and the people an admin can add
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /org/units/{id}/members (the `ListUnitMembers` operationId).
+	ListUnitMembersWithResponse(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*ListUnitMembersResponse, error)
+
+	// DeleteUnitMemberWithResponse Remove a person's role on a unit
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /org/units/{id}/members/{sub} (the `DeleteUnitMember` operationId).
+	DeleteUnitMemberWithResponse(ctx context.Context, id UnitId, sub string, reqEditors ...RequestEditorFn) (*DeleteUnitMemberResponse, error)
+
+	// PutUnitMemberWithBodyWithResponse Give a person one role on a unit, or change it
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /org/units/{id}/members/{sub} (the `PutUnitMember` operationId).
+	PutUnitMemberWithBodyWithResponse(ctx context.Context, id UnitId, sub string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutUnitMemberResponse, error)
+
+	// PutUnitMemberWithResponse Give a person one role on a unit, or change it
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /org/units/{id}/members/{sub} (the `PutUnitMember` operationId).
+	PutUnitMemberWithResponse(ctx context.Context, id UnitId, sub string, body PutUnitMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*PutUnitMemberResponse, error)
+
+	// MoveUnitWithBodyWithResponse Move a unit and its subtree below another parent, in one transaction
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /org/units/{id}/move (the `MoveUnit` operationId).
+	MoveUnitWithBodyWithResponse(ctx context.Context, id UnitId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveUnitResponse, error)
+
+	// MoveUnitWithResponse Move a unit and its subtree below another parent, in one transaction
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /org/units/{id}/move (the `MoveUnit` operationId).
+	MoveUnitWithResponse(ctx context.Context, id UnitId, body MoveUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveUnitResponse, error)
 
 	// ListPacksWithResponse List the role packs CEAP ships, with their pack roles and outcome templates
 	//
@@ -15271,6 +16395,54 @@ func (r GetLineageResponse) ContentType() string {
 	return ""
 }
 
+type ListMyUnitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyUnits
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyUnitsResponse) GetJSON200() *MyUnits {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMyUnitsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyUnitsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyUnitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyUnitsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyUnitsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMemosResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15664,6 +16836,751 @@ func (r PostModelTrainingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostModelTrainingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetEnforceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Enforce
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetEnforceResponse) GetJSON200() *Enforce {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetEnforceResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetEnforceResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetEnforceResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r GetEnforceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetEnforceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetEnforceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetEnforceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutEnforceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Enforce
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutEnforceResponse) GetJSON200() *Enforce {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutEnforceResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutEnforceResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutEnforceResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutEnforceResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PutEnforceResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PutEnforceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutEnforceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutEnforceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutEnforceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListUnitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UnitList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListUnitsResponse) GetJSON200() *UnitList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListUnitsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ListUnitsResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r ListUnitsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUnitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUnitsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListUnitsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateUnitResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Unit
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateUnitResponse) GetJSON201() *Unit {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateUnitResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateUnitResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateUnitResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateUnitResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateUnitResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateUnitResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateUnitResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateUnitResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateUnitResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteUnitResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteUnitResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteUnitResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteUnitResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteUnitResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteUnitResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteUnitResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteUnitResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteUnitResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUnitResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Unit
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUnitResponse) GetJSON200() *Unit {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetUnitResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetUnitResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetUnitResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUnitResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUnitResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUnitResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUnitResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateUnitResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Unit
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateUnitResponse) GetJSON200() *Unit {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateUnitResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateUnitResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateUnitResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateUnitResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateUnitResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateUnitResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateUnitResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateUnitResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateUnitResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListUnitMembersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MemberList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListUnitMembersResponse) GetJSON200() *MemberList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListUnitMembersResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListUnitMembersResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ListUnitMembersResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r ListUnitMembersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUnitMembersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUnitMembersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListUnitMembersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteUnitMemberResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteUnitMemberResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteUnitMemberResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteUnitMemberResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteUnitMemberResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteUnitMemberResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteUnitMemberResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteUnitMemberResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteUnitMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutUnitMemberResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Member
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutUnitMemberResponse) GetJSON200() *Member {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutUnitMemberResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutUnitMemberResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutUnitMemberResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutUnitMemberResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PutUnitMemberResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PutUnitMemberResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutUnitMemberResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutUnitMemberResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutUnitMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveUnitResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Unit
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveUnitResponse) GetJSON200() *Unit {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MoveUnitResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MoveUnitResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r MoveUnitResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MoveUnitResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r MoveUnitResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveUnitResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveUnitResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveUnitResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveUnitResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -18608,6 +20525,19 @@ func (c *ClientWithResponses) GetLineageWithResponse(ctx context.Context, params
 	return ParseGetLineageResponse(rsp)
 }
 
+// ListMyUnitsWithResponse List the caller's roles and the units in the caller's reach
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/units (the `ListMyUnits` operationId).
+func (c *ClientWithResponses) ListMyUnitsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyUnitsResponse, error) {
+	rsp, err := c.ListMyUnits(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyUnitsResponse(rsp)
+}
+
 // ListMemosWithResponse List the decision memos, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -18723,6 +20653,214 @@ func (c *ClientWithResponses) PostModelTrainingWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParsePostModelTrainingResponse(rsp)
+}
+
+// GetEnforceWithResponse Read the stage's access check mode
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /org/enforce (the `GetEnforce` operationId).
+func (c *ClientWithResponses) GetEnforceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetEnforceResponse, error) {
+	rsp, err := c.GetEnforce(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetEnforceResponse(rsp)
+}
+
+// PutEnforceWithBodyWithResponse Set the stage's access check mode; only an admin of the organization may
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /org/enforce (the `PutEnforce` operationId).
+func (c *ClientWithResponses) PutEnforceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutEnforceResponse, error) {
+	rsp, err := c.PutEnforceWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutEnforceResponse(rsp)
+}
+
+// PutEnforceWithResponse Set the stage's access check mode; only an admin of the organization may
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /org/enforce (the `PutEnforce` operationId).
+func (c *ClientWithResponses) PutEnforceWithResponse(ctx context.Context, body PutEnforceJSONRequestBody, reqEditors ...RequestEditorFn) (*PutEnforceResponse, error) {
+	rsp, err := c.PutEnforce(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutEnforceResponse(rsp)
+}
+
+// ListUnitsWithResponse List the units of the organization in the caller's reach, with the units above them as names only
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /org/units (the `ListUnits` operationId).
+func (c *ClientWithResponses) ListUnitsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListUnitsResponse, error) {
+	rsp, err := c.ListUnits(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUnitsResponse(rsp)
+}
+
+// CreateUnitWithBodyWithResponse Add a unit below a unit the caller administers
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /org/units (the `CreateUnit` operationId).
+func (c *ClientWithResponses) CreateUnitWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateUnitResponse, error) {
+	rsp, err := c.CreateUnitWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateUnitResponse(rsp)
+}
+
+// CreateUnitWithResponse Add a unit below a unit the caller administers
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /org/units (the `CreateUnit` operationId).
+func (c *ClientWithResponses) CreateUnitWithResponse(ctx context.Context, body CreateUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateUnitResponse, error) {
+	rsp, err := c.CreateUnit(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateUnitResponse(rsp)
+}
+
+// DeleteUnitWithResponse Remove a unit that has no child, no member and owns no object
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /org/units/{id} (the `DeleteUnit` operationId).
+func (c *ClientWithResponses) DeleteUnitWithResponse(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*DeleteUnitResponse, error) {
+	rsp, err := c.DeleteUnit(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteUnitResponse(rsp)
+}
+
+// GetUnitWithResponse Read one unit in the caller's reach; a unit above the reach shows its name only
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /org/units/{id} (the `GetUnit` operationId).
+func (c *ClientWithResponses) GetUnitWithResponse(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*GetUnitResponse, error) {
+	rsp, err := c.GetUnit(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUnitResponse(rsp)
+}
+
+// UpdateUnitWithBodyWithResponse Rename a unit or change its kind
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /org/units/{id} (the `UpdateUnit` operationId).
+func (c *ClientWithResponses) UpdateUnitWithBodyWithResponse(ctx context.Context, id UnitId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateUnitResponse, error) {
+	rsp, err := c.UpdateUnitWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateUnitResponse(rsp)
+}
+
+// UpdateUnitWithResponse Rename a unit or change its kind
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /org/units/{id} (the `UpdateUnit` operationId).
+func (c *ClientWithResponses) UpdateUnitWithResponse(ctx context.Context, id UnitId, body UpdateUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateUnitResponse, error) {
+	rsp, err := c.UpdateUnit(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateUnitResponse(rsp)
+}
+
+// ListUnitMembersWithResponse List the roles on a unit and the roles held above it, and the people an admin can add
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /org/units/{id}/members (the `ListUnitMembers` operationId).
+func (c *ClientWithResponses) ListUnitMembersWithResponse(ctx context.Context, id UnitId, reqEditors ...RequestEditorFn) (*ListUnitMembersResponse, error) {
+	rsp, err := c.ListUnitMembers(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUnitMembersResponse(rsp)
+}
+
+// DeleteUnitMemberWithResponse Remove a person's role on a unit
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /org/units/{id}/members/{sub} (the `DeleteUnitMember` operationId).
+func (c *ClientWithResponses) DeleteUnitMemberWithResponse(ctx context.Context, id UnitId, sub string, reqEditors ...RequestEditorFn) (*DeleteUnitMemberResponse, error) {
+	rsp, err := c.DeleteUnitMember(ctx, id, sub, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteUnitMemberResponse(rsp)
+}
+
+// PutUnitMemberWithBodyWithResponse Give a person one role on a unit, or change it
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /org/units/{id}/members/{sub} (the `PutUnitMember` operationId).
+func (c *ClientWithResponses) PutUnitMemberWithBodyWithResponse(ctx context.Context, id UnitId, sub string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutUnitMemberResponse, error) {
+	rsp, err := c.PutUnitMemberWithBody(ctx, id, sub, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutUnitMemberResponse(rsp)
+}
+
+// PutUnitMemberWithResponse Give a person one role on a unit, or change it
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /org/units/{id}/members/{sub} (the `PutUnitMember` operationId).
+func (c *ClientWithResponses) PutUnitMemberWithResponse(ctx context.Context, id UnitId, sub string, body PutUnitMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*PutUnitMemberResponse, error) {
+	rsp, err := c.PutUnitMember(ctx, id, sub, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutUnitMemberResponse(rsp)
+}
+
+// MoveUnitWithBodyWithResponse Move a unit and its subtree below another parent, in one transaction
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /org/units/{id}/move (the `MoveUnit` operationId).
+func (c *ClientWithResponses) MoveUnitWithBodyWithResponse(ctx context.Context, id UnitId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveUnitResponse, error) {
+	rsp, err := c.MoveUnitWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveUnitResponse(rsp)
+}
+
+// MoveUnitWithResponse Move a unit and its subtree below another parent, in one transaction
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /org/units/{id}/move (the `MoveUnit` operationId).
+func (c *ClientWithResponses) MoveUnitWithResponse(ctx context.Context, id UnitId, body MoveUnitJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveUnitResponse, error) {
+	rsp, err := c.MoveUnit(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveUnitResponse(rsp)
 }
 
 // ListPacksWithResponse List the role packs CEAP ships, with their pack roles and outcome templates
@@ -21853,6 +23991,39 @@ func ParseGetLineageResponse(rsp *http.Response) (*GetLineageResponse, error) {
 	return response, nil
 }
 
+// ParseListMyUnitsResponse parses an HTTP response from a ListMyUnitsWithResponse call
+func ParseListMyUnitsResponse(rsp *http.Response) (*ListMyUnitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyUnitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyUnits
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListMemosResponse parses an HTTP response from a ListMemosWithResponse call
 func ParseListMemosResponse(rsp *http.Response) (*ListMemosResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -22127,6 +24298,592 @@ func ParsePostModelTrainingResponse(rsp *http.Response) (*PostModelTrainingRespo
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetEnforceResponse parses an HTTP response from a GetEnforceWithResponse call
+func ParseGetEnforceResponse(rsp *http.Response) (*GetEnforceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetEnforceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Enforce
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutEnforceResponse parses an HTTP response from a PutEnforceWithResponse call
+func ParsePutEnforceResponse(rsp *http.Response) (*PutEnforceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutEnforceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Enforce
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListUnitsResponse parses an HTTP response from a ListUnitsWithResponse call
+func ParseListUnitsResponse(rsp *http.Response) (*ListUnitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUnitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UnitList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateUnitResponse parses an HTTP response from a CreateUnitWithResponse call
+func ParseCreateUnitResponse(rsp *http.Response) (*CreateUnitResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateUnitResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Unit
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteUnitResponse parses an HTTP response from a DeleteUnitWithResponse call
+func ParseDeleteUnitResponse(rsp *http.Response) (*DeleteUnitResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteUnitResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUnitResponse parses an HTTP response from a GetUnitWithResponse call
+func ParseGetUnitResponse(rsp *http.Response) (*GetUnitResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUnitResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Unit
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateUnitResponse parses an HTTP response from a UpdateUnitWithResponse call
+func ParseUpdateUnitResponse(rsp *http.Response) (*UpdateUnitResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateUnitResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Unit
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListUnitMembersResponse parses an HTTP response from a ListUnitMembersWithResponse call
+func ParseListUnitMembersResponse(rsp *http.Response) (*ListUnitMembersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUnitMembersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MemberList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteUnitMemberResponse parses an HTTP response from a DeleteUnitMemberWithResponse call
+func ParseDeleteUnitMemberResponse(rsp *http.Response) (*DeleteUnitMemberResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteUnitMemberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutUnitMemberResponse parses an HTTP response from a PutUnitMemberWithResponse call
+func ParsePutUnitMemberResponse(rsp *http.Response) (*PutUnitMemberResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutUnitMemberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Member
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveUnitResponse parses an HTTP response from a MoveUnitWithResponse call
+func ParseMoveUnitResponse(rsp *http.Response) (*MoveUnitResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveUnitResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Unit
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound

@@ -34,18 +34,18 @@ Risks that could double a part:
 
 ## Part 41a: Units, members and the move to a root unit (5.5-6.5 days)
 
-- [ ] 41a.0 Contract (0.5 day)
-  - [ ] 0.1 `Org`, `Unit`, `Member`, `Role`, `Right`, `Owner`, `Grant`; routes of 41a; MCP `list_units`, `get_unit`; `make generate`
+- [x] 41a.0 Contract (0.5 day)
+  - [x] 0.1 `Org`, `Unit`, `Member`, `Role`, `Right`, `Owner`, `Grant`; routes of 41a; MCP `list_units`, `get_unit`; `make generate`
   - _Requirements: 1.1, 2.1_
 
-- [ ] 41a.1 Tree (1 day)
-  - [ ] 1.1 Test first: add, rename, remove (refused with children or objects), sibling names unique, depth 8, free `kind`
-  - [ ] 1.2 Test first: a unit move rewrites only unit items in one transaction with a `rev` condition; a request during the move sees the old or the new tree; a subtree of 100 units is refused
+- [x] 41a.1 Tree (1 day)
+  - [x] 1.1 Test first: add, rename, remove (refused with children or objects), sibling names unique, depth 8, free `kind`
+  - [x] 1.2 Test first: a unit move rewrites only unit items in one transaction with a `rev` condition; a request during the move sees the old or the new tree; a subtree of 100 units is refused
   - _Requirements: 1.1-1.6_
 
-- [ ] 41a.2 Members and the resolver (1.5 days)
-  - [ ] 2.1 Test first: paths come from unit items only; the highest role on the path wins; whole-segment prefix test (`u_ret` does not match `u_retail`); a role change holds within 60 s
-  - [ ] 2.2 `org.Units`, `org.Resolve`, `access.Decide` with 404 and 403; a grant to a unit holds on its subtree; `viaGrant` on the decision
+- [x] 41a.2 Members and the resolver (1.5 days)
+  - [x] 2.1 Test first: paths come from unit items only; the highest role on the path wins; whole-segment prefix test (`u_ret` does not match `u_retail`); a role change holds within 60 s
+  - [x] 2.2 `org.Units`, `org.Resolve`, `access.Decide` with 404 and 403; a grant to a unit holds on its subtree; `viaGrant` on the decision
   - _Requirements: 2.1-2.5, 8.5_
 
 - [ ] 41a.3 Index and IAM (0.5 day)

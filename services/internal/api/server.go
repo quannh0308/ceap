@@ -23,6 +23,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/route"
 	"github.com/quannh0308/ceap/services/internal/gap"
 	"github.com/quannh0308/ceap/services/internal/llm"
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/pin"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/result"
@@ -95,6 +96,7 @@ type Deps struct {
 	Trail           audit.Store
 	MemoWords       llm.Converser
 	AuditArchive    ArchiveObjects
+	Org             *org.Manager
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

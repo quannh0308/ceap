@@ -225,6 +225,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "get_unit",
+		Operation:   "GetUnit",
+		Description: "Read one unit in the caller's reach; a unit above the reach shows its name only",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"pattern":"^u_[a-z0-9_]{1,37}$","type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.UnitId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetUnit(ctx, gen.GetUnitRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetUnitResponse)
+		},
+	},
+	{
 		Name:        "list_actions",
 		Operation:   "ListDatasetActions",
 		Description: "Read every suggested action for a dataset family, ranked, with why and its current state",
@@ -468,6 +487,24 @@ var Tools = []Tool{
 				return describeError(err), nil
 			}
 			return recordResponse(resp.VisitListDatasetQuestionsResponse)
+		},
+	},
+	{
+		Name:        "list_units",
+		Operation:   "ListUnits",
+		Description: "List the units of the organization in the caller's reach, with the units above them as names only",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{},"required":[],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+			}
+			if err := decodeArgs(args, &in); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListUnits(ctx, gen.ListUnitsRequestObject{})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListUnitsResponse)
 		},
 	},
 	{

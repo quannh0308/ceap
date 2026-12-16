@@ -2194,8 +2194,268 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /org/units:
+    get:
+      operationId: listUnits
+      x-mcp-tool: list_units
+      x-mcp-access: read
+      summary: List the units of the organization in the caller's reach, with the units above them as names only
+      responses:
+        "200":
+          description: The organization and its units
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    post:
+      operationId: createUnit
+      summary: Add a unit below a unit the caller administers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitInput"
+      responses:
+        "201":
+          description: The new unit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /org/units/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UnitId"
+    get:
+      operationId: getUnit
+      x-mcp-tool: get_unit
+      x-mcp-access: read
+      summary: Read one unit in the caller's reach; a unit above the reach shows its name only
+      responses:
+        "200":
+          description: The unit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    put:
+      operationId: updateUnit
+      summary: Rename a unit or change its kind
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitUpdate"
+      responses:
+        "200":
+          description: The unit after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      operationId: deleteUnit
+      summary: Remove a unit that has no child, no member and owns no object
+      responses:
+        "204":
+          description: The unit is removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /org/units/{id}/move:
+    parameters:
+      - $ref: "#/components/parameters/UnitId"
+    post:
+      operationId: moveUnit
+      summary: Move a unit and its subtree below another parent, in one transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitMove"
+      responses:
+        "200":
+          description: The unit after the move
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /org/units/{id}/members:
+    parameters:
+      - $ref: "#/components/parameters/UnitId"
+    get:
+      operationId: listUnitMembers
+      summary: List the roles on a unit and the roles held above it, and the people an admin can add
+      responses:
+        "200":
+          description: The members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /org/units/{id}/members/{sub}:
+    parameters:
+      - $ref: "#/components/parameters/UnitId"
+      - name: sub
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 128 }
+    put:
+      operationId: putUnitMember
+      summary: Give a person one role on a unit, or change it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberInput"
+      responses:
+        "200":
+          description: The member after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      operationId: deleteUnitMember
+      summary: Remove a person's role on a unit
+      responses:
+        "204":
+          description: The role is removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /me/units:
+    get:
+      operationId: listMyUnits
+      summary: List the caller's roles and the units in the caller's reach
+      responses:
+        "200":
+          description: The caller's roles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyUnits"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /org/enforce:
+    get:
+      operationId: getEnforce
+      summary: Read the stage's access check mode
+      responses:
+        "200":
+          description: The mode
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enforce"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    put:
+      operationId: putEnforce
+      summary: Set the stage's access check mode; only an admin of the organization may
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Enforce"
+      responses:
+        "200":
+          description: The mode after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enforce"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 components:
   parameters:
+    UnitId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^u_[a-z0-9_]{1,37}$" }
     NeedId:
       name: needId
       in: path
@@ -6104,6 +6364,156 @@ components:
         pins:
           type: array
           items: { type: string }
+    Role:
+      type: string
+      enum: [viewer, analyst, scientist, approver, admin]
+    Right:
+      type: string
+      enum: [read, analyse, build, approve, administer]
+    Org:
+      type: object
+      required: [id, name, root, created]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        root: { type: string }
+        hashKey: { type: string }
+        created: { type: string, format: date-time }
+    Unit:
+      type: object
+      description: One node of the tree. A unit outside the caller's reach, above it, has inReach false and no numbers.
+      required: [id, name, kind, path, depth, inReach]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string }
+        parent: { type: string }
+        path:
+          type: array
+          description: The unit ids from the root to this unit
+          items: { type: string }
+        depth: { type: integer }
+        inReach: { type: boolean }
+        memberCount: { type: integer }
+        role:
+          $ref: "#/components/schemas/Role"
+        roleFrom:
+          type: string
+          description: The unit where the caller's highest role on this unit is held
+    UnitList:
+      type: object
+      required: [org, items]
+      properties:
+        org:
+          $ref: "#/components/schemas/Org"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Unit"
+    UnitInput:
+      type: object
+      required: [parent, name, kind]
+      properties:
+        parent: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        kind: { type: string, minLength: 1, maxLength: 40 }
+    UnitUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        kind: { type: string, minLength: 1, maxLength: 40 }
+    UnitMove:
+      type: object
+      required: [parent]
+      properties:
+        parent: { type: string, minLength: 1, maxLength: 40 }
+    Member:
+      type: object
+      required: [sub, unit, unitName, role, inherited]
+      properties:
+        sub: { type: string }
+        email: { type: string }
+        unit: { type: string }
+        unitName: { type: string }
+        role:
+          $ref: "#/components/schemas/Role"
+        inherited:
+          type: boolean
+          description: True when the role is held on a unit above the listed unit
+        by: { type: string }
+        at: { type: string, format: date-time }
+    Person:
+      type: object
+      required: [sub]
+      properties:
+        sub: { type: string }
+        email: { type: string }
+    MemberList:
+      type: object
+      required: [unit, items, people, canAdminister]
+      properties:
+        unit:
+          $ref: "#/components/schemas/Unit"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Member"
+        people:
+          type: array
+          description: The people of the organization an admin can give a role; empty unless the caller administers the unit
+          items:
+            $ref: "#/components/schemas/Person"
+        canAdminister: { type: boolean }
+    MemberInput:
+      type: object
+      required: [role]
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+    MyUnits:
+      type: object
+      required: [person, roles, units]
+      properties:
+        person:
+          $ref: "#/components/schemas/Person"
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/Member"
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/Unit"
+        org:
+          $ref: "#/components/schemas/Org"
+    Enforce:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: ["off", log, "on"]
+    Owner:
+      type: object
+      description: The one unit that owns an object (41d adds the routes that read and move it)
+      required: [kind, id, unit]
+      properties:
+        kind: { type: string, enum: [dataset, program, model, memo, report] }
+        id: { type: string }
+        unit: { type: string }
+        steward: { type: string }
+        at: { type: string, format: date-time }
+    Grant:
+      type: object
+      description: Lets one other unit and its subtree read or use one object (41d adds the routes)
+      required: [kind, id, unit, level]
+      properties:
+        kind: { type: string, enum: [dataset, program, model, memo, report] }
+        id: { type: string }
+        unit: { type: string }
+        level: { type: string, enum: [read, use] }
+        joinHashed: { type: boolean }
+        expires: { type: string, format: date-time }
     Error:
       type: object
       required: [code, message, details]

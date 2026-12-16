@@ -1437,6 +1437,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/org/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the units of the organization in the caller's reach, with the units above them as names only */
+        get: operations["listUnits"];
+        put?: never;
+        /** Add a unit below a unit the caller administers */
+        post: operations["createUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/org/units/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        /** Read one unit in the caller's reach; a unit above the reach shows its name only */
+        get: operations["getUnit"];
+        /** Rename a unit or change its kind */
+        put: operations["updateUnit"];
+        post?: never;
+        /** Remove a unit that has no child, no member and owns no object */
+        delete: operations["deleteUnit"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/org/units/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a unit and its subtree below another parent, in one transaction */
+        post: operations["moveUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/org/units/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        /** List the roles on a unit and the roles held above it, and the people an admin can add */
+        get: operations["listUnitMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/org/units/{id}/members/{sub}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+                sub: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Give a person one role on a unit, or change it */
+        put: operations["putUnitMember"];
+        post?: never;
+        /** Remove a person's role on a unit */
+        delete: operations["deleteUnitMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the caller's roles and the units in the caller's reach */
+        get: operations["listMyUnits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/org/enforce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the stage's access check mode */
+        get: operations["getEnforce"];
+        /** Set the stage's access check mode; only an admin of the organization may */
+        put: operations["putEnforce"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3948,6 +4081,107 @@ export interface components {
             text: string;
             pins?: string[];
         };
+        /** @enum {string} */
+        Role: "viewer" | "analyst" | "scientist" | "approver" | "admin";
+        /** @enum {string} */
+        Right: "read" | "analyse" | "build" | "approve" | "administer";
+        Org: {
+            id: string;
+            name: string;
+            root: string;
+            hashKey?: string;
+            /** Format: date-time */
+            created: string;
+        };
+        /** @description One node of the tree. A unit outside the caller's reach, above it, has inReach false and no numbers. */
+        Unit: {
+            id: string;
+            name: string;
+            kind: string;
+            parent?: string;
+            /** @description The unit ids from the root to this unit */
+            path: string[];
+            depth: number;
+            inReach: boolean;
+            memberCount?: number;
+            role?: components["schemas"]["Role"];
+            /** @description The unit where the caller's highest role on this unit is held */
+            roleFrom?: string;
+        };
+        UnitList: {
+            org: components["schemas"]["Org"];
+            items: components["schemas"]["Unit"][];
+        };
+        UnitInput: {
+            parent: string;
+            name: string;
+            kind: string;
+        };
+        UnitUpdate: {
+            name?: string;
+            kind?: string;
+        };
+        UnitMove: {
+            parent: string;
+        };
+        Member: {
+            sub: string;
+            email?: string;
+            unit: string;
+            unitName: string;
+            role: components["schemas"]["Role"];
+            /** @description True when the role is held on a unit above the listed unit */
+            inherited: boolean;
+            by?: string;
+            /** Format: date-time */
+            at?: string;
+        };
+        Person: {
+            sub: string;
+            email?: string;
+        };
+        MemberList: {
+            unit: components["schemas"]["Unit"];
+            items: components["schemas"]["Member"][];
+            /** @description The people of the organization an admin can give a role; empty unless the caller administers the unit */
+            people: components["schemas"]["Person"][];
+            canAdminister: boolean;
+        };
+        MemberInput: {
+            role: components["schemas"]["Role"];
+        };
+        MyUnits: {
+            person: components["schemas"]["Person"];
+            roles: components["schemas"]["Member"][];
+            units: components["schemas"]["Unit"][];
+            org?: components["schemas"]["Org"];
+        };
+        Enforce: {
+            /** @enum {string} */
+            mode: "off" | "log" | "on";
+        };
+        /** @description The one unit that owns an object (41d adds the routes that read and move it) */
+        Owner: {
+            /** @enum {string} */
+            kind: "dataset" | "program" | "model" | "memo" | "report";
+            id: string;
+            unit: string;
+            steward?: string;
+            /** Format: date-time */
+            at?: string;
+        };
+        /** @description Lets one other unit and its subtree read or use one object (41d adds the routes) */
+        Grant: {
+            /** @enum {string} */
+            kind: "dataset" | "program" | "model" | "memo" | "report";
+            id: string;
+            unit: string;
+            /** @enum {string} */
+            level: "read" | "use";
+            joinHashed?: boolean;
+            /** Format: date-time */
+            expires?: string;
+        };
         Error: {
             code: string;
             message: string;
@@ -4047,6 +4281,7 @@ export interface components {
         };
     };
     parameters: {
+        UnitId: string;
         NeedId: string;
         DocId: string;
         PinId: string;
@@ -6520,6 +6755,323 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listUnits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization and its units */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitInput"];
+            };
+        };
+        responses: {
+            /** @description The new unit */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unit"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitUpdate"];
+            };
+        };
+        responses: {
+            /** @description The unit after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unit"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unit is removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    moveUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitMove"];
+            };
+        };
+        responses: {
+            /** @description The unit after the move */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unit"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listUnitMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putUnitMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+                sub: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberInput"];
+            };
+        };
+        responses: {
+            /** @description The member after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteUnitMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+                sub: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The role is removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listMyUnits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's roles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyUnits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getEnforce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mode */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Enforce"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putEnforce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Enforce"];
+            };
+        };
+        responses: {
+            /** @description The mode after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Enforce"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
         };
