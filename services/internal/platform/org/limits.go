@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"time"
 )
 
@@ -338,7 +339,7 @@ func (l *Limiter) CheckStart(ctx context.Context, unit, kind string, cost float6
 	for _, u := range path {
 		r.Units = append(r.Units, u.ID)
 		if v, ok := r.Limits[u.ID]; ok && cost > v {
-			return "", &LimitError{Kind: kind, Unit: u.ID, UnitName: u.Name, Limit: v, Estimate: cost}
+			return "", l.overError(ctx, path, r, u.ID)
 		}
 	}
 	over, err := l.Budgets.Reserve(ctx, r)
@@ -447,4 +448,13 @@ func (l *Limiter) ReleaseLost(ctx context.Context) (int, error) {
 		}
 	}
 	return n, nil
+}
+
+// ReadStageGlueUSD is the stage's data jobs limit from CEAP_DATA_JOBS_USD; 0 when it is not a positive number.
+func ReadStageGlueUSD(getenv func(string) string) float64 {
+	v, err := strconv.ParseFloat(getenv("CEAP_DATA_JOBS_USD"), 64)
+	if err != nil || v <= 0 {
+		return 0
+	}
+	return v
 }

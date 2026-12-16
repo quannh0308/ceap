@@ -25,6 +25,7 @@ import { addGlueEndTarget, addOrgDailySchedule } from './org-schedule';
 import { checksMachineArn } from './checks-workflow';
 import { copierName, copierRoleArn, importMachineArn } from './import-workflow';
 import { GateFunction } from './gate-state';
+import { HeavyQuery } from './heavy-query';
 import { brainJobName, busName, checksJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { MonitorGate } from './monitor-job';
@@ -198,6 +199,7 @@ export interface ControlStackProps extends StackProps {
   workerCode: lambda.Code;
   copierCode: lambda.Code;
   gateCode: lambda.Code;
+  heavyQueryCode: lambda.Code;
   installerCode: lambda.Code;
   appsAsset: string;
   apps: LambdaApp[];
@@ -262,7 +264,7 @@ export class ControlStack extends Stack {
     [buildQueueSendStatement(this.work.queue), new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.key.keyArn] })].forEach((st) => this.apps.connectorScheduler.addToPolicy(st));
     [this.executor, this.arbiter].forEach((fn) => buildAppExecutorStatements(config).forEach((st) => fn.addToRolePolicy(st)));
     this.grantWorkerQueries(props);
-    const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, apiFunctionArn: apiFunctionArn(config), removalPolicy, gate: new GateFunction(this, 'Gate', { config, key: props.key, table: this.table, code: props.gateCode, removalPolicy }).fn };
+    const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, apiFunctionArn: apiFunctionArn(config), removalPolicy, gate: this.createGates(props, removalPolicy) };
     this.run = new RunWorkflow(this, 'Run', runProps);
     const handler = this.createApiFunction(props);
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
@@ -542,6 +544,13 @@ export class ControlStack extends Stack {
         CEAP_BEDROCK_MODEL_ID: config.proposerModelId,
       },
     });
+  }
+
+  // createGates makes the budget gate the state machines call and the heavy query runner, the heavy workgroup's only caller.
+  private createGates(props: ControlStackProps, removalPolicy: RemovalPolicy): lambda.Function {
+    const base = { ...props, table: this.table, removalPolicy };
+    new HeavyQuery(this, 'HeavyQuery', { ...base, code: props.heavyQueryCode });
+    return new GateFunction(this, 'Gate', { ...base, code: props.gateCode }).fn;
   }
 
   private createArbiterFunction(props: ControlStackProps): lambda.Function {

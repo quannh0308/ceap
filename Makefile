@@ -59,6 +59,8 @@ build-lambdas:
 		-o build/copier/bootstrap ./cmd/copier
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/gate/bootstrap ./cmd/gate
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/heavy-query/bootstrap ./cmd/heavyquery
 	for id in slack-ask github-route csv-url-connector rag-enrich; do \
 		(cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 			-o build/app-bin/$$id/bootstrap ./cmd/app-$$id) && \

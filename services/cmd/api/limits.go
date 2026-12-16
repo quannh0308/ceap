@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
-	"strconv"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -43,15 +42,6 @@ type limitedGlue struct {
 	limits *org.Limiter
 	costs  stepCosts
 	now    func() time.Time
-}
-
-// readDataJobsUSD is the stage's data jobs limit from CEAP_DATA_JOBS_USD; 0 when it is not set.
-func readDataJobsUSD(getenv func(string) string) float64 {
-	v, err := strconv.ParseFloat(getenv("CEAP_DATA_JOBS_USD"), 64)
-	if err != nil || v <= 0 {
-		return 0
-	}
-	return v
 }
 
 func newLimitedGlue(client glueClient, limits *org.Limiter, costs stepCosts) *limitedGlue {

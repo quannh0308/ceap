@@ -28,10 +28,18 @@ type AthenaRunner struct {
 	client             chooser.AthenaAPI
 	workgroup, catalog string
 	sleep              func(context.Context, time.Duration) error
+	wait               time.Duration
 }
 
 func NewAthenaRunner(client chooser.AthenaAPI, workgroup, catalog string, sleep func(context.Context, time.Duration) error) *AthenaRunner {
-	return &AthenaRunner{client: client, workgroup: workgroup, catalog: catalog, sleep: sleep}
+	return &AthenaRunner{client: client, workgroup: workgroup, catalog: catalog, sleep: sleep, wait: QueryLimit}
+}
+
+// WithWait is the same runner waiting up to d for a query, for the heavy query runner.
+func (r *AthenaRunner) WithWait(d time.Duration) *AthenaRunner {
+	next := *r
+	next.wait = d
+	return &next
 }
 
 func (r *AthenaRunner) RunQuery(ctx context.Context, sql string, params []string) ([]Row, error) {
@@ -65,7 +73,7 @@ func (r *AthenaRunner) runQuery(ctx context.Context, sql string, params []string
 }
 
 func (r *AthenaRunner) waitForQuery(ctx context.Context, id string) error {
-	for range int(QueryLimit / pollEvery) {
+	for range int(r.wait / pollEvery) {
 		out, err := r.client.GetQueryExecution(ctx, &athena.GetQueryExecutionInput{QueryExecutionId: aws.String(id)})
 		if err != nil {
 			return fmt.Errorf("readout query %s: %w: %w", id, ErrQueryFailed, err)
@@ -80,7 +88,7 @@ func (r *AthenaRunner) waitForQuery(ctx context.Context, id string) error {
 			return fmt.Errorf("readout query %s: %w: %w", id, ErrQueryFailed, err)
 		}
 	}
-	return fmt.Errorf("readout query %s still running after %s: %w", id, QueryLimit, ErrPending)
+	return fmt.Errorf("readout query %s still running after %s: %w", id, r.wait, ErrPending)
 }
 
 func (r *AthenaRunner) collectRows(ctx context.Context, id string) ([]Row, error) {

@@ -15,6 +15,11 @@ import { StageConfig } from './stage-config';
 
 export const NAMESPACE = 'ceap';
 export const SCAN_LIMIT_BYTES = 1024 * 1024 * 1024;
+export const HEAVY_RESULTS_PREFIX = 'athena-heavy/';
+
+export function heavyWorkgroupName(config: StageConfig): string {
+  return `ceap-${config.stage}-heavy`;
+}
 
 export interface DataStackProps extends StackProps {
   config: StageConfig;
@@ -64,6 +69,7 @@ export class DataStack extends Stack {
     });
     const workgroup = this.createWorkgroup(config, key, artifacts);
     this.createPersonalWorkgroup(config, key);
+    this.createHeavyWorkgroup(config, key, artifacts);
     const personal = new PersonalStore(this, 'Personal', { config, removalPolicy: pickRemovalPolicy(config), dataKey: key });
     this.tableBucketArn = tableBucket.attrTableBucketArn;
     this.workgroup = workgroup.name;
@@ -115,6 +121,25 @@ export class DataStack extends Stack {
         enforceWorkGroupConfiguration: false,
         publishCloudWatchMetricsEnabled: true,
         resultConfiguration: { encryptionConfiguration: { encryptionOption: 'SSE_KMS', kmsKey: key.keyArn } },
+      },
+    });
+  }
+
+  // The heavy workgroup takes the large queries the gate let through; its cutoff is a backstop, the gate is the brake.
+  private createHeavyWorkgroup(config: StageConfig, key: kms.IKey, artifacts: s3.IBucket): athena.CfnWorkGroup {
+    return new athena.CfnWorkGroup(this, 'HeavyWorkgroup', {
+      name: heavyWorkgroupName(config),
+      description: 'Large queries the budget gate let through; only the heavy query runner may start them.',
+      state: 'ENABLED',
+      recursiveDeleteOption: config.removal === 'destroy',
+      workGroupConfiguration: {
+        bytesScannedCutoffPerQuery: config.athena.heavyCutoffBytes,
+        enforceWorkGroupConfiguration: true,
+        publishCloudWatchMetricsEnabled: true,
+        resultConfiguration: {
+          outputLocation: `s3://${artifacts.bucketName}/${HEAVY_RESULTS_PREFIX}`,
+          encryptionConfiguration: { encryptionOption: 'SSE_KMS', kmsKey: key.keyArn },
+        },
       },
     });
   }

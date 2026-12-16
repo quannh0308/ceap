@@ -1,5 +1,5 @@
 import { App, Stack } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { GATE_PREFIX } from '../lib/gate-state';
 import { buildStacks } from './helpers';
 
@@ -83,6 +83,28 @@ test('every Glue, copy map and heavy query state of every state machine has a ga
 test('the walk finds a Glue state with no gate', () => {
   const bad: Machine = { StartAt: 'A', States: { A: { Type: 'Pass', Next: 'Run' }, Run: { Type: 'Task', Resource: 'arn:aws:states:::glue:startJobRun.sync', End: true } as State } };
   expect(ungated(bad, 'bad')).toEqual(['bad/Run after A']);
+});
+
+test('only the heavy query runner may start queries in the heavy workgroup, and the interactive workgroup keeps 1 GiB', () => {
+  const starters: string[] = [];
+  for (const stack of [stacks.control, stacks.data, stacks.ml, stacks.foundation]) {
+    for (const [id, policy] of Object.entries(Template.fromStack(stack).findResources('AWS::IAM::Policy'))) {
+      const statements = policy.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[];
+      const starts = statements.some((st) => [st.Action].flat().some((a) => a === 'athena:StartQueryExecution' || a === 'athena:*') && JSON.stringify(st.Resource).includes('workgroup/ceap-test-heavy'));
+      if (starts) {
+        starters.push(id);
+      }
+    }
+  }
+  expect(starters).toHaveLength(1);
+  expect(starters[0]).toMatch(/^HeavyQueryRole/);
+  const data = Template.fromStack(stacks.data);
+  data.hasResourceProperties('AWS::Athena::WorkGroup', { Name: 'ceap-test-heavy', WorkGroupConfiguration: Match.objectLike({ BytesScannedCutoffPerQuery: 200 * 1024 ** 3 }) });
+  data.hasResourceProperties('AWS::Athena::WorkGroup', { Name: 'ceap-test', WorkGroupConfiguration: Match.objectLike({ BytesScannedCutoffPerQuery: 1024 ** 3 }) });
+  Template.fromStack(stacks.control).hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'ceap-test-heavy-query',
+    Environment: { Variables: Match.objectLike({ CEAP_HEAVY_WORKGROUP: 'ceap-test-heavy', CEAP_DATA_JOBS_USD: '20' }) },
+  });
 });
 
 test('each gated Glue run carries its reservation and the run size the gate reserved', () => {

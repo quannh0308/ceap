@@ -100,7 +100,7 @@ func TestAStartReservesFromTheRunsOwnWorkersAndTimeout(t *testing.T) {
 	if err := l.Settle(context.Background(), "ceap-dev-gaps", "jr_x"); err != nil || a["PROGRAM#pRUN#1gaps"] < 0.0439 || a["PROGRAM#pRUN#1gaps"] > 0.0441 {
 		t.Fatalf("actual %+v %v", a, err)
 	}
-	if got := readDataJobsUSD(func(string) string { return "20" }); got != 20 || readDataJobsUSD(func(string) string { return "" }) != 0 {
+	if got := org.ReadStageGlueUSD(func(string) string { return "20" }); got != 20 || org.ReadStageGlueUSD(func(string) string { return "x" }) != 0 {
 		t.Fatalf("stage limit %v", got)
 	}
 }
