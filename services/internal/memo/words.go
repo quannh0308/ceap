@@ -18,7 +18,7 @@ import (
 const (
 	WordsModel = "model"
 	WordsCEAP  = "ceap"
-	maxTokens  = 600
+	maxTokens  = 1200
 )
 
 var (

@@ -104,7 +104,7 @@ func describeAsk(f Facts) string {
 	if a == nil {
 		return "Decide whether an action should use this model. " + cmpOr(f.Asker, "A person") + " decides."
 	}
-	s := fmt.Sprintf("Approve %q for four weeks, or reject it. %s decides with the Approve or Reject button on this memo.", a.Title, cmpOr(f.Asker, "A person"))
+	s := fmt.Sprintf("Approve %q for four weeks, or reject it. %s decides on this memo; the decision shows at its top and in the audit trail.", a.Title, cmpOr(f.Asker, "A person"))
 	if a.Holdout {
 		return s + " CEAP then shows the uplift against the control group next to this memo in the audit trail."
 	}
