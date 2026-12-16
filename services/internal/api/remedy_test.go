@@ -286,3 +286,22 @@ func TestBarTextSaysTheGateReadsTheTestSet(t *testing.T) {
 		t.Fatal("no test set numbers, no text")
 	}
 }
+
+func TestWaitingRungsLeaveOutTheRelearnOfAModelWithNoChampion(t *testing.T) {
+	h, mem, rem := remedyFixture(t)
+	lsr := "low-score-risk@shop_orders"
+	r := &health.Record{Ref: lsr, DataVersion: 108, State: "watch", Concept: health.Concept{State: health.Drifted}}
+	rw := &health.Record{Ref: "review-writer@shop_orders", DataVersion: 108, State: "watch"}
+	mem.records[lsr] = []health.Record{*r}
+	rem.events[rw.Ref] = []remedy.Event{{Rung: remedy.Retrain, Action: "failed"}}
+	rem.champion[rw.Ref] = 23
+	s := NewServer(config.Config{Stage: "dev"}, h.deps)
+	got := s.waitingRungs(context.Background(), map[string]*health.Record{lsr: r, rw.Ref: rw})
+	if _, ok := got[lsr]; ok || got[rw.Ref] != remedy.FixFeatures {
+		t.Fatalf("waiting %v", got)
+	}
+	rem.champion[lsr] = 21
+	if got := s.waitingRungs(context.Background(), map[string]*health.Record{lsr: r}); got[lsr] != remedy.Retrain {
+		t.Fatalf("with a champion the retrain waits for a person: %v", got)
+	}
+}

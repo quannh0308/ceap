@@ -242,19 +242,21 @@ func (s *Server) listBrainModels(ctx context.Context, reach access.Reach) ([]gen
 	return out, nil
 }
 
-// waitingRungs names the models whose picked rung waits for a person, with that rung.
+// waitingRungs names the models whose picked rung waits for a person, with that rung; a model with no champion learns again on its own.
 func (s *Server) waitingRungs(ctx context.Context, records map[string]*health.Record) map[string]int {
 	out := map[string]int{}
 	for ref, r := range records {
 		if r == nil {
 			continue
 		}
-		f, _, err := s.remedyFacts(ctx, ref)
+		f, m, err := s.remedyFacts(ctx, ref)
 		if err != nil {
 			slog.WarnContext(ctx, "remedy read failed", "ref", ref, "error", err)
 			continue
 		}
-		if d := remedy.Decide(remedy.InputOf(f, false)); d.Rung != remedy.None && d.Action != remedy.ActRun {
+		d := remedy.Decide(remedy.InputOf(f, false))
+		noChampionRelearn := d.Rung == remedy.Retrain && f.Path == remedy.PathBrain && championOf(f, m) == 0
+		if d.Rung != remedy.None && d.Action != remedy.ActRun && !noChampionRelearn {
 			out[ref] = d.Rung
 		}
 	}
