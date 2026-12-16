@@ -31,18 +31,7 @@ func buildRef(doc *document, op *Operation, form, right string, params []string,
 		}
 		r.Form, op.Owns = "FormNew", "response"
 	case strings.HasPrefix(source, "path.") && strings.HasSuffix(source, ":create"):
-		if !slices.Contains(ownedKinds, kind) || r.Right != "build" {
-			return nil, fmt.Errorf("object %q: :create needs an owned kind and the build right", form)
-		}
-		refs, err := pathRef(r, form, strings.TrimSuffix(strings.TrimPrefix(source, "path."), ":create"), params)
-		if err != nil {
-			return nil, err
-		}
-		refs[0].Form, op.Owns = "FormCreate", "created"
-		if hasProperty(doc, body, "unit") {
-			refs[0].Unit = bodyExpr(op, "deref(b.Unit)")
-		}
-		return refs, nil
+		return pathCreateRef(doc, op, r, form, source, params, body)
 	case strings.HasPrefix(source, "path."):
 		return pathRef(r, form, strings.TrimPrefix(source, "path."), params)
 	case strings.HasPrefix(source, "body."):
@@ -56,6 +45,22 @@ func buildRef(doc *document, op *Operation, form, right string, params []string,
 		r.Unit = bodyExpr(op, "deref(b.Unit)")
 	}
 	return []Ref{r}, nil
+}
+
+// pathCreateRef reads a path id that may name a new object, which then goes to the picked unit.
+func pathCreateRef(doc *document, op *Operation, r Ref, form, source string, params []string, body map[string]any) ([]Ref, error) {
+	if !slices.Contains(ownedKinds, r.Kind) || r.Right != "build" {
+		return nil, fmt.Errorf("object %q: :create needs an owned kind and the build right", form)
+	}
+	refs, err := pathRef(r, form, strings.TrimSuffix(strings.TrimPrefix(source, "path."), ":create"), params)
+	if err != nil {
+		return nil, err
+	}
+	refs[0].Form, op.Owns = "FormCreate", "created"
+	if hasProperty(doc, body, "unit") {
+		refs[0].Unit = bodyExpr(op, "deref(b.Unit)")
+	}
+	return refs, nil
 }
 
 func pathRef(r Ref, form, p string, params []string) ([]Ref, error) {
