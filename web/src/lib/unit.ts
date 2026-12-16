@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useMyUnits, type Unit } from '../pages/org/orgQueries';
 
 const UNIT_KEY = 'ceap.unit';
 const UNIT_ID = /^u_[a-z0-9_]{1,37}$/;
@@ -11,8 +12,18 @@ export function readUnitParam(search: string): string | undefined {
   return kept && UNIT_ID.test(kept) ? kept : undefined;
 }
 
-export function useUnit(): string | undefined {
+export function inReach(units: Unit[] | undefined, unit?: string): boolean {
+  return !unit || !units || units.some((u) => u.id === unit && u.inReach);
+}
+
+export function useAskedUnit(): string | undefined {
   return readUnitParam(useLocation().search);
+}
+
+export function useUnit(): string | undefined {
+  const asked = useAskedUnit();
+  const units = useMyUnits().data?.units;
+  return inReach(units, asked) ? asked : undefined;
 }
 
 export function withUnit(to: string, unit?: string): string {

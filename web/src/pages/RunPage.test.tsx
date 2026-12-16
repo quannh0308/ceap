@@ -77,7 +77,7 @@ test('a failed or missing run explains itself', async () => {
   renderApp('/runs/r-f');
   expect(await screen.findByText(/the gap query found too many gaps/)).toBeInTheDocument();
   renderApp('/runs/nope');
-  expect(await screen.findByText(/run not found/)).toBeInTheDocument();
+  expect(await screen.findByText(/Not found. CEAP has no such object, or it belongs to a unit outside your reach/)).toBeInTheDocument();
 });
 
 test('the change column shows -- when the run has no value or question', () => {

@@ -11,6 +11,7 @@ import { DataTable, type Column } from '../ui/DataTable';
 import { EmptyState, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { RelativeTime } from '../ui/Text';
 import { groupFamilies } from './data/families';
+import { sharedWords, useSharedWithMe, type Grant } from '../lib/shared';
 
 export function groupUsers(programs: { id: string; dataset: string }[]): Map<string, string[]> {
   const users = new Map<string, string[]>();
@@ -23,9 +24,13 @@ export function linkTable(d: DatasetSummary): string {
   return main && main !== d.id ? `/data/${main}/details/tables?table=${encodeURIComponent(d.id)}` : `/data/${d.id}`;
 }
 
-function buildColumns(users: Map<string, string[]>): Column<DatasetSummary>[] {
+function NameCell({ d, grant }: { d: DatasetSummary; grant?: Grant }) {
+  return <><Link to={linkTable(d)}>{readableName(d.id)}</Link>{grant && <span className="muted"> {sharedWords(grant)}</span>}</>;
+}
+
+function buildColumns(users: Map<string, string[]>, shared: Map<string, Grant>): Column<DatasetSummary>[] {
   return [
-    { key: 'name', header: 'Name', render: (d) => <Link to={linkTable(d)}>{readableName(d.id)}</Link> },
+    { key: 'name', header: 'Name', render: (d) => <NameCell d={d} grant={shared.get(d.id)} /> },
     { key: 'rows', header: 'Rows', numeric: true, render: (d) => count(d.rowCount) },
     { key: 'status', header: 'Status', render: (d) => <StatusChip status={d.status} /> },
     { key: 'updated', header: 'Updated', render: (d) => <RelativeTime iso={d.updatedAt} /> },
@@ -35,10 +40,11 @@ function buildColumns(users: Map<string, string[]>): Column<DatasetSummary>[] {
 
 function DataBody({ items, loaded }: { items: DatasetSummary[]; loaded: boolean }) {
   const programs = useProgramList();
+  const shared = useSharedWithMe();
   if (loaded && items.length === 0) return <EmptyState icon="data" title="No data yet" text="Upload a CSV or Parquet file to start." action={<LinkButton to="/data/new">Upload a file</LinkButton>} />;
   if (items.length === 0) return null;
   const list = programs.data?.items ?? [];
-  const columns = buildColumns(groupUsers(list));
+  const columns = buildColumns(groupUsers(list), shared);
   return (
     <>
       {groupFamilies(items, list).map((g) => {

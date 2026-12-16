@@ -77,7 +77,8 @@ test('Leader Home shows one row per child unit, each number with its source', as
   useOrgAs('linh');
   renderApp('/?unit=u_retail');
   const table = await screen.findByRole('table', { name: 'Numbers by unit' });
-  const rows = within(table).getAllByRole('row').slice(1);
+  const [own, ...rows] = within(table).getAllByRole('row').slice(1);
+  expect(own).toHaveTextContent('Retail itself');
   expect(rows.map((r) => within(r).getByRole('link').textContent)).toEqual(['Orders and delivery', 'Customer care']);
   expect(rows[0]).toHaveTextContent('245,042');
   expect(screen.getByRole('heading', { name: 'Example Group › Retail' })).toBeInTheDocument();
@@ -106,4 +107,13 @@ test('a dataset names its steward by email, and other objects name none', () => 
   expect(describeSteward('dataset', o)).toBe(' Steward: mai@example.com.');
   expect(describeSteward('dataset', { ...o, stewardEmail: undefined })).toBe(' Steward: sub-1.');
   expect(describeSteward('memo', o)).toBe('');
+});
+
+test('a unit outside the reach says so and offers the units in reach', async () => {
+  window.localStorage.setItem('ceap.viewAs', 'leader');
+  useOrgAs('mai');
+  renderApp('/?unit=u_fraud');
+  const note = (await screen.findByText(/outside your reach, so this page shows everything in your reach/)).closest('.banner') as HTMLElement;
+  expect(within(note).getByRole('link', { name: 'Customer care' })).toHaveAttribute('href', expect.stringContaining('unit=u_care'));
+  expect(screen.queryByText(/No data yet/)).not.toBeInTheDocument();
 });

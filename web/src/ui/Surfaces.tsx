@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
+import { isNotFound } from '../api/result';
 
 type CardVariant = 'elevated' | 'filled' | 'outlined';
 
@@ -75,7 +76,17 @@ export function describeProblem(error: unknown): string {
   return message;
 }
 
+export const NOT_IN_REACH = 'Not found. CEAP has no such object, or it belongs to a unit outside your reach. If you expect to see it, ask an admin of that unit for a grant.';
+
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  if (isNotFound(error)) {
+    return (
+      <div className="error-state" role="alert">
+        <Icon name="info" size={24} />
+        <p>{NOT_IN_REACH}</p>
+      </div>
+    );
+  }
   return (
     <div className="error-state" role="alert">
       <Icon name="error" size={24} />

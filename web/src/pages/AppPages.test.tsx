@@ -117,7 +117,7 @@ test('a refused write shows the plain reason', async () => {
 
 test('an unknown app shows the error, and install text', async () => {
   renderApp('/apps/none');
-  expect(await screen.findByRole('alert')).toHaveTextContent('app not found');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not found. CEAP has no such object');
   const app = { id: 'a', version: '1', publisher: 'p', summary: 's', runtime: 'declarative' as const, provides: { templates: [], channels: [], methods: [], connectors: [], models: [], panels: [] } };
   expect(describeInstall(app, ['catalog-fill-full'])).toBe('Not installed. Catalog fill full came from it earlier and still works.');
   expect(describeInstall(app, [])).toBe('Not installed.');

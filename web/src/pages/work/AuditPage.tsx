@@ -62,7 +62,7 @@ export function AuditPage() {
       {audit.data && audit.data.items.length === 0 && <EmptyState title="No decision yet" text="Accept a proposal, start an action or share a memo; each decision lands here." />}
       {audit.data && audit.data.items.length > 0 && (
         <Card label="Audit entries">
-          <table className="stack">
+          <table className="stack audit-table">
             <thead><tr><th>When</th><th>Who</th><th>Unit</th><th>What</th><th>Numbers shown</th><th>What happened after</th></tr></thead>
             <tbody>{audit.data.items.map((e) => <Row key={e.id} e={e} />)}</tbody>
           </table>

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { count, dateTime, percent } from '../../lib/format';
+import { count, dateTime, money, percent } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { ErrorState, Skeleton } from '../../ui/Surfaces';
 import type { components } from '../../api/schema';
@@ -11,6 +11,7 @@ const SourceContext = createContext<(id: string) => void>(() => {});
 
 export function formatPinned(value: number, unit: string): string {
   if (unit === 'share') return percent(value);
+  if (unit === 'usd') return money(value);
   if (unit === 'score') return value.toFixed(3);
   if (Number.isInteger(value) || Math.abs(value) >= 10) return count(Math.round(value));
   return value.toLocaleString('en-US', { maximumFractionDigits: 1 });
@@ -173,8 +174,14 @@ function isScore(pin: Pin): boolean {
   return pin.job === 'monitor' && /^PSI |AUC/.test(pin.label ?? '');
 }
 
-export function unitOf(pin: Pin): string {
+function namedUnit(pin: Pin): string | undefined {
   if (pin.params?.unit) return pin.params.unit;
+  return /^spen[dt] this month/.test(pin.label ?? '') ? 'usd' : undefined;
+}
+
+export function unitOf(pin: Pin): string {
+  const named = namedUnit(pin);
+  if (named) return named;
   if (isScore(pin)) return 'score';
   const v = pin.value;
   return v !== undefined && !Number.isInteger(v) && v >= 0 && v <= 1 ? 'share' : 'count';

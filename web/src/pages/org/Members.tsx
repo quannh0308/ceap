@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
@@ -84,6 +84,47 @@ function MemberTable({ unit }: { unit: string }) {
   );
 }
 
+const EVERYONE = 'everyone';
+
+export interface PersonRoles {
+  who: string;
+  roles: string[];
+}
+
+export function listEveryone(lists: Member[][]): PersonRoles[] {
+  const by = new Map<string, PersonRoles>();
+  for (const m of lists.flat()) {
+    if (m.inherited) continue;
+    const who = m.email ?? m.sub;
+    const row = by.get(who) ?? { who, roles: [] };
+    const role = `${m.role} on ${m.unitName}`;
+    if (!row.roles.includes(role)) row.roles.push(role);
+    by.set(who, row);
+  }
+  return [...by.values()].sort((a, b) => a.who.localeCompare(b.who));
+}
+
+function EveryoneTable({ units }: { units: string[] }) {
+  const api = useApi();
+  const lists = useQueries({
+    queries: units.map((id) => ({ queryKey: ['org', 'members', id], queryFn: async () => readData(await api.GET('/org/units/{id}/members', { params: { path: { id } } })) })),
+  });
+  if (lists.some((q) => q.isPending)) return <Skeleton lines={3} />;
+  const failed = lists.find((q) => q.isError);
+  if (failed) return <ErrorState error={failed.error} />;
+  const rows = listEveryone(lists.map((q) => q.data?.items ?? []));
+  const columns: Column<PersonRoles>[] = [
+    { key: 'who', header: 'Person', render: (r) => r.who },
+    { key: 'roles', header: 'Roles, and the unit each comes from', render: (r) => r.roles.join('; ') },
+  ];
+  return (
+    <>
+      <DataTable caption="Everyone in your reach" columns={columns} rows={rows} rowKey={(r) => r.who} empty="Nobody has a role here yet." />
+      <p className="muted">A role on a unit also holds on every unit below it. Pick one unit to change a role.</p>
+    </>
+  );
+}
+
 export function MembersTab() {
   const units = useUnits();
   const [picked, setPicked] = useState('');
@@ -96,9 +137,9 @@ export function MembersTab() {
     <Card title="Members">
       <p className="muted">Roles held above this unit show where they come from. A change holds on the person&apos;s next request, within 60 seconds. No sign-out is needed.</p>
       <label className="field">Unit
-        <select value={unit} onChange={(e) => setPicked(e.target.value)}>{reach.map((u) => <option key={u.id} value={u.id}>{u.path.length > 1 ? `${'· '.repeat(u.depth - 1)}${u.name}` : u.name}</option>)}</select>
+        <select value={unit} onChange={(e) => setPicked(e.target.value)}><option value={EVERYONE}>Everyone in your reach</option>{reach.map((u) => <option key={u.id} value={u.id}>{u.path.length > 1 ? `${'· '.repeat(u.depth - 1)}${u.name}` : u.name}</option>)}</select>
       </label>
-      <MemberTable unit={unit} />
+      {unit === EVERYONE ? <EveryoneTable units={reach.map((u) => u.id)} /> : <MemberTable unit={unit} />}
     </Card>
   );
 }

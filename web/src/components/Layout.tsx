@@ -10,6 +10,7 @@ import { BankTour } from './BankTour';
 import { useProposals } from '../pages/Proposal';
 import { GoTo } from '../pages/work/GoTo';
 import { UnitPicker } from './UnitPicker';
+import { UnitReachNote } from './UnitReachNote';
 import { useUnit } from '../lib/unit';
 import { SourceProvider } from '../pages/work/SourcePanel';
 import { useModels, useMemos } from '../pages/work/docQueries';
@@ -43,7 +44,9 @@ export function useBadges(): Record<string, number> {
   const memos = itemsOf(useMemos(unit).data);
   const models = itemsOf(useModels(unit).data);
   return keepPositive({
-    '/programs': programs.filter((p) => p.lastRunStatus === 'awaiting_approval').length + proposals.filter((p) => p.status === 'open').length + dataProposals,
+    '/': proposals.filter((p) => p.status === 'open').length,
+    '/data': dataProposals,
+    '/programs': programs.filter((p) => p.lastRunStatus === 'awaiting_approval').length,
     '/reports': memos.filter((m) => m.state !== 'decided').length,
     '/models': models.filter((m) => m.health.state === 'attention').length,
   });
@@ -55,6 +58,7 @@ function Shell() {
     <SourceProvider>
       <AppShell demo={config.demo} account={<Account />} unit={<UnitPicker />} search={<GoTo />} badges={useBadges()}>
         {config.demo && <BankTour />}
+        <UnitReachNote />
         <Outlet />
       </AppShell>
     </SourceProvider>

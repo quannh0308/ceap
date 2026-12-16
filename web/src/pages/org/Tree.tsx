@@ -43,7 +43,7 @@ function UnitRow({ unit }: { unit: Unit }) {
     <li className="org-unit" style={{ '--org-depth': unit.depth - 1 } as CSSProperties}>
       <span className="org-unit-name">{unit.name}</span> <Chip>{unit.kind}</Chip>
       {unit.inReach
-        ? <span className="muted"> {count(unit.memberCount ?? 0)} {unit.memberCount === 1 ? 'member' : 'members'}{unit.role ? `, you: ${unit.role}` : ''}</span>
+        ? <span className="muted"> {count(unit.memberCount ?? 0)} {unit.memberCount === 1 ? 'member' : 'members'} here{unit.role ? `, you: ${unit.role}` : ''}</span>
         : <span className="muted"> Above your reach: name only</span>}
       <Rollup unit={unit} />
     </li>
@@ -103,8 +103,9 @@ export function TreeTab() {
   return (
     <>
       <Card title={units.data.org.name}>
-        <p className="muted">One tree of units. A role on a unit holds on its whole subtree. The kind is a free label; CEAP decides nothing by it. Each number adds up the unit and every unit below it.</p>
+        <p className="muted">One tree of units. A role on a unit holds on its whole subtree. The kind is a free label; CEAP decides nothing by it. Datasets, rows, models and spend add up the unit and every unit below it. Members count only the people with a role on that unit itself.</p>
         <ul className="org-tree" aria-label="Units">{units.data.items.map((u) => <UnitRow key={u.id} unit={u} />)}</ul>
+        {units.data.items.some((u) => !u.inReach) && <p className="muted">Other units may exist that you cannot see. The tree shows the units in your reach and the names of the units above them.</p>}
       </Card>
       {admin.length > 0 && <Card title="Add a unit"><AddUnitForm parents={admin} /></Card>}
       <ModeNote />

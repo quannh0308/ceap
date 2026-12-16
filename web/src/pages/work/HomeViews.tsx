@@ -13,7 +13,9 @@ import { PinnedValue } from './SourcePanel';
 import { needsPerson, STATE_WORDS, type Pipeline } from './queries';
 import { useMemos } from './docQueries';
 import { useUnit } from '../../lib/unit';
+import { sharedWords, useSharedWithMe } from '../../lib/shared';
 import { UnitRows } from '../org/UnitRows';
+import { topInReach, useOrgTree } from '../org/orgQueries';
 
 export type View = 'scientist' | 'leader';
 const VIEW_KEY = 'ceap.viewAs';
@@ -54,7 +56,8 @@ export function stepItems(p: Pipeline): AttentionItem[] {
 
 export function useStepItems(unit?: string): AttentionItem[] {
   const api = useApi();
-  const mains = useFamilyMains(unit);
+  const shared = useSharedWithMe();
+  const mains = useFamilyMains(unit).filter((id) => !shared.has(id));
   const pipelines = useQueries({
     queries: mains.map((id) => ({ queryKey: ['pipeline', id], queryFn: async () => readData(await api.GET('/families/{id}/pipeline', { params: { path: { id } } })) })),
   });
@@ -63,7 +66,8 @@ export function useStepItems(unit?: string): AttentionItem[] {
 
 export function useOpenDataProposals(unit?: string): number {
   const api = useApi();
-  const mains = useFamilyMains(unit);
+  const shared = useSharedWithMe();
+  const mains = useFamilyMains(unit).filter((id) => !shared.has(id));
   const lists = useQueries({
     queries: mains.map((id) => ({ queryKey: ['open-proposals', id], staleTime: 300_000, queryFn: async () => readData(await api.GET('/datasets/{id}/proposals', { params: { path: { id } } })) })),
   });
@@ -96,11 +100,13 @@ function OpenProposals({ id }: { id: string }) {
 
 function FamilyBrief({ id }: { id: string }) {
   const home = useDataHome(id);
+  const grant = useSharedWithMe().get(id);
   if (home.isPending) return <Card><Skeleton lines={2} label="Reading the summary" /></Card>;
   if (!home.data) return null;
   const h = home.data;
   return (
     <Card title={h.family.name} variant="elevated">
+      {grant && <p className="muted">{sharedWords(grant)}. It does not count in your unit's numbers.</p>}
       <p className="leader-meaning">{h.sentence}</p>
       <ul className="leader-numbers">
         {h.headline.slice(0, 4).map((n) => (
@@ -117,10 +123,17 @@ function FamilyBrief({ id }: { id: string }) {
   );
 }
 
+export function NoFamilies({ unit }: { unit?: string }) {
+  const units = useOrgTree().data?.items ?? [];
+  const picked = units.find((u) => u.id === unit && u.inReach) ?? topInReach(units)[0];
+  if ((picked?.rollup?.datasets ?? 0) > 0) return <p className="muted">No dataset here is ready to read yet. Open Data to see where each one stands.</p>;
+  return <p className="muted">No data yet. Add a dataset under Data.</p>;
+}
+
 export function LeaderHome() {
   const unit = useUnit();
   const mains = useFamilyMains(unit);
-  if (mains.length === 0) return <><UnitRows unit={unit} /><p className="muted">No data yet. Add a dataset under Data.</p></>;
+  if (mains.length === 0) return <><UnitRows unit={unit} /><NoFamilies unit={unit} /></>;
   return (
     <section aria-label="What your data says" className="leader-grid">
       <UnitRows unit={unit} />

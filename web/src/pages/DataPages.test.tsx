@@ -140,7 +140,7 @@ test('a dataset still loading, failed or missing says so', async () => {
   renderApp('/data/y/details/tables');
   expect(await screen.findByText('Loading failed: bad header')).toBeInTheDocument();
   renderApp('/datasets/nope');
-  expect(await screen.findByText(/dataset not found/)).toBeInTheDocument();
+  expect(await screen.findByText(/Not found. CEAP has no such object, or it belongs to a unit outside your reach/)).toBeInTheDocument();
 });
 
 test('upload names the dataset from the file and says what happens next', async () => {

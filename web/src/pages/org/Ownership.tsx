@@ -31,6 +31,10 @@ const COLUMNS: Column<Owned>[] = [
   { key: 'note', header: 'Data requests', render: (o) => (o.channelBeforeUnits ? <Chip>{o.channelBeforeUnits}, set before units</Chip> : 'Unit channel') },
 ];
 
+function stewardOf(o: Owned): string {
+  return o.stewardEmail ?? o.steward ?? 'none';
+}
+
 function ChangeOwner({ datasets, admin }: { datasets: Owned[]; admin: Unit[] }) {
   const api = useApi();
   const client = useQueryClient();
@@ -52,7 +56,7 @@ function ChangeOwner({ datasets, admin }: { datasets: Owned[]; admin: Unit[] }) 
         <select value={unit} onChange={(e) => setUnit(e.target.value)}><option value="">keep {current.unitName}</option>{admin.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
       </label>
       <label className="field">Steward
-        <select value={steward} onChange={(e) => setSteward(e.target.value)}><option value="">keep {current.steward ?? 'none'}</option>{people.map((p) => <option key={p.sub} value={p.sub}>{p.label}</option>)}</select>
+        <select value={steward} onChange={(e) => setSteward(e.target.value)}><option value="">keep {stewardOf(current)}</option>{people.map((p) => <option key={p.sub} value={p.sub}>{p.label}</option>)}</select>
       </label>
       <Button type="submit" disabled={(!unit && !steward) || save.isPending}>Save the owner</Button>
       {save.isError && <ErrorState error={save.error} />}

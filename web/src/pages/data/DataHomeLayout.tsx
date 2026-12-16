@@ -1,10 +1,11 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { OwnerLine } from '../../components/OwnerLine';
+import { FamilyOwners, OwnerLine } from '../../components/OwnerLine';
+import { sharedWords, useSharedWithMe } from '../../lib/shared';
 import { useDataset, useDatasets, useProgramList } from '../../api/queries';
 import { count } from '../../lib/format';
 import { readableName } from '../../lib/words';
 import { Icon } from '../../ui/Icon';
-import { ErrorState, Skeleton } from '../../ui/Surfaces';
+import { Banner, ErrorState, Skeleton } from '../../ui/Surfaces';
 import { findFamily, groupFamilies } from './families';
 import { countInUse } from './brainWords';
 import { useBrief, useProposals } from './briefQueries';
@@ -144,9 +145,28 @@ function SectionPicker({ id, sections }: { id: string; sections: Section[] }) {
   );
 }
 
+function DataHomeOwner({ id, tables }: { id: string; tables: string[] }) {
+  const table = new URLSearchParams(useLocation().search).get('table');
+  const picked = table && table !== id && tables.includes(table) ? table : undefined;
+  return (
+    <>
+      {picked && <OwnerLine kind="dataset" id={picked} label={readableName(picked)} />}
+      <OwnerLine kind="dataset" id={id} label={picked ? readableName(id) : undefined} />
+      {tables.length > 1 && <FamilyOwners tables={tables} />}
+    </>
+  );
+}
+
+function SharedNote({ id }: { id: string }) {
+  const grant = useSharedWithMe().get(id);
+  if (!grant) return null;
+  return <Banner tone="info" icon="info">{sharedWords(grant)}. You can read it and its numbers. Changes and setup belong to {grant.ownerUnitName ?? 'its owner'}.</Banner>;
+}
+
 function DataHomeFrame({ id, family }: { id: string; family?: string }) {
   const home = useDataHome(id).data;
   const sections = useSections(id);
+  const shared = useSharedWithMe().has(id);
   const name = family ?? home?.family.name ?? readableName(id);
   return (
     <div className="data-home">
@@ -154,8 +174,9 @@ function DataHomeFrame({ id, family }: { id: string; family?: string }) {
       <div className="data-home-main">
         <Link to="/data" className="back-link data-back"><Icon name="back" size={18} /> Data</Link>
         <SectionPicker id={id} sections={sections} />
-        <Outlet />
-        <OwnerLine kind="dataset" id={id} />
+        <SharedNote id={id} />
+        <div className={shared ? 'grant-read-only' : undefined}><Outlet /></div>
+        <DataHomeOwner id={id} tables={home?.family.tables.map((t) => t.dataset) ?? []} />
       </div>
     </div>
   );

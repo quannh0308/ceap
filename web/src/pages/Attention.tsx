@@ -7,6 +7,8 @@ import type { components } from '../api/schema';
 import { count } from '../lib/format';
 import { label, readableName } from '../lib/words';
 import { Icon } from '../ui/Icon';
+import { useSharedWithMe } from '../lib/shared';
+import { useUnit } from '../lib/unit';
 import { findProposal, ProposalCard, useProposals } from './Proposal';
 
 type Dataset = components['schemas']['Dataset'];
@@ -82,10 +84,11 @@ export function findAlarmItems(alarms: Alarm[]): AttentionItem[] {
 
 function useAttention(ids: string[]): AttentionItem[] {
   const api = useApi();
-  const datasets = useDatasets();
+  const datasets = useDatasets(useUnit());
+  const shared = useSharedWithMe();
   const apps = useApps();
   const alarms = useAlarms();
-  const ready = (datasets.data?.items ?? []).map((d) => d.id);
+  const ready = (datasets.data?.items ?? []).map((d) => d.id).filter((id) => !shared.has(id));
   const details = useQueries({ queries: ready.map((id) => ({ queryKey: ['dataset', id], queryFn: async () => readData(await api.GET('/datasets/{id}', { params: { path: { id } } })) })) });
   const insights = useQueries({ queries: ready.map((id) => ({ queryKey: ['insights', id], queryFn: async () => readData(await api.GET('/datasets/{id}/insights', { params: { path: { id } } })) })) });
   const needs = useQueries({ queries: ready.map((id) => ({ queryKey: ['needs', id], queryFn: async () => readData(await api.GET('/datasets/{id}/needs', { params: { path: { id } } })) })) });
