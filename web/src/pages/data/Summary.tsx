@@ -51,8 +51,8 @@ export function SeverityChip({ severity }: { severity?: string }) {
 }
 
 function Quality({ home }: { home: DataHome }) {
-  const issues = home.quality.issues.slice(0, 5);
-  const total = home.quality.total ?? issues.length;
+  const issues = home.quality.issues.slice(0, 3);
+  const total = home.quality.total ?? home.quality.issues.length;
   const noContact = lacksContact(home.actions);
   const title = <>Data quality {total > 0 && <Chip tone="warning">{total} {total === 1 ? 'issue' : 'issues'}</Chip>}</>;
   return (
@@ -76,7 +76,7 @@ function Suggested({ home }: { home: DataHome }) {
   return (
     <Card title="Suggested actions" variant="elevated">
       <ol className="suggested-list">
-        {home.actions.slice(0, 3).map((a, i) => (
+        {home.actions.slice(0, 2).map((a, i) => (
           <li key={a.id} className="suggested">
             <span className="who">{WHO[a.by] ?? a.by}</span>
             <strong>{a.title}</strong>

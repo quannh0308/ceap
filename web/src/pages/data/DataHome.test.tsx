@@ -34,11 +34,11 @@ test('the summary answers what the data holds, how good it is and what to do', a
   expect(within(contains).getByText(/Top category: bed, bath and table/)).toBeInTheDocument();
   const quality = screen.getByRole('region', { name: 'Data quality' });
   expect(quality).toHaveTextContent('4 issues');
+  expect(quality).toHaveTextContent('The 3 largest of 4 issues:');
   expect(within(quality).getByText('No delivery date').closest('li')).toHaveTextContent('No delivery dateFix: Data owner2,965 orders');
   const suggested = screen.getByRole('region', { name: 'Suggested actions' });
-  expect(within(suggested).getAllByRole('listitem')).toHaveLength(3);
-  expect(within(suggested).getByRole('button', { name: 'Start daily campaign' })).toBeInTheDocument();
-  expect(within(suggested).getAllByRole('button', { name: 'Send data request' })).toHaveLength(2);
+  expect(within(suggested).getAllByRole('listitem')).toHaveLength(2);
+  expect(within(suggested).getByRole('link', { name: 'All actions' })).toHaveAttribute('href', '/data/olist_orders/actions');
   await expectNoSeriousIssues(container);
 });
 
