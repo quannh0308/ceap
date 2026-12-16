@@ -110,4 +110,3 @@ def test_drift_impact_counts_only_features_above_noise() -> None:
     assert [g["feature"] for g in got] == ["days", "items"]
     assert abs(sum(g["impact"] for g in got) - 1) < 1e-3
     assert got[0]["impact"] == 0.8
-

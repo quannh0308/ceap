@@ -111,12 +111,7 @@ func (s *Server) GetModelHealth(ctx context.Context, req gen.GetModelHealthReque
 	if err != nil {
 		return nil, err
 	}
-	out.Steps, out.Attention, out.Next, out.ChallengerRole = loop.steps, optional(loop.attention), optional(loop.next), optional(loop.role)
-	out.Champion, out.Previous, out.Measured = positive(loop.champion), positive(loop.previous), optional(loop.measured)
-	out.GateText, out.BarText = optional(gateText(r)), optional(barText(m))
-	if m != nil && len(m.Drivers) > 0 {
-		out.WeightsVersion = positive(m.Version)
-	}
+	fillLoop(&out, loop, r, m)
 	if r == nil {
 		out.State, out.Reason, out.Verdict = health.NotMonitored, health.NotYet, health.NotYet
 		if loop.attention != "" {
@@ -445,4 +440,13 @@ func positive(n int) *int {
 		return nil
 	}
 	return &n
+}
+
+func fillLoop(out *gen.ModelHealth, loop loopView, r *health.Record, m *brain.Model) {
+	out.Steps, out.Attention, out.Next, out.ChallengerRole = loop.steps, optional(loop.attention), optional(loop.next), optional(loop.role)
+	out.Champion, out.Previous, out.Measured = positive(loop.champion), positive(loop.previous), optional(loop.measured)
+	out.GateText, out.BarText = optional(gateText(r)), optional(barText(m))
+	if m != nil && len(m.Drivers) > 0 {
+		out.WeightsVersion = positive(m.Version)
+	}
 }

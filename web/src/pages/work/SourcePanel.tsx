@@ -43,13 +43,16 @@ export function PinnedValue({ value, unit, pin, label }: { value: number; unit: 
   );
 }
 
+function describeVersions(params: Record<string, string>, tables: boolean): string {
+  const ref = params.referenceDataVersion ? `, compared with the reference from data version ${params.referenceDataVersion}` : '';
+  const replay = params.replay ? ` (${params.replay})` : '';
+  const read = tables ? ' Each table below is read at its own table version and cut to that data version.' : '';
+  return `Data version ${params.dataVersion}${replay}${ref}.${read}`;
+}
+
 function DataVersions({ pin }: { pin: Pin }) {
-  const scored = pin.params?.dataVersion;
-  if (!scored) return null;
-  const ref = pin.params?.referenceDataVersion;
-  const replay = pin.params?.replay ? ` (${pin.params.replay})` : '';
-  const tables = pin.reads?.length ? ' Each table below is read at its own table version and cut to that data version.' : '';
-  return <p>Data version {scored}{replay}{ref ? `, compared with the reference from data version ${ref}` : ''}.{tables}</p>;
+  if (!pin.params?.dataVersion) return null;
+  return <p>{describeVersions(pin.params, Boolean(pin.reads?.length))}</p>;
 }
 
 function Reads({ pin }: { pin: Pin }) {

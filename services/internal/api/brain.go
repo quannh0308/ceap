@@ -142,15 +142,7 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 		lm := countLabels(f, describeModel(o, st))
 		for i := range st.Models {
 			if st.Models[i].Name == o.Name && st.Models[i].Version > 0 {
-				use := brain.UseOf(&st.Models[i], actions)
-				lm.Use = &gen.ModelUse{State: use.State, Text: use.Text}
-				ids := []string{}
-				for j := range actions {
-					if brain.UsesModel(&actions[j], &st.Models[i]) {
-						ids = append(ids, actions[j].ID)
-					}
-				}
-				lm.ActionIds = &ids
+				lm.Use, lm.ActionIds = useOf(&st.Models[i], actions)
 			}
 		}
 		out.Models = append(out.Models, lm)
@@ -320,4 +312,16 @@ func onText(a *home.Action) string {
 		return "Status columns on"
 	}
 	return a.Title + ": on"
+}
+
+// useOf is the one in-use state of a model and the actions that use it, by the same rule.
+func useOf(m *brain.Model, actions []home.Action) (use *gen.ModelUse, ids *[]string) {
+	u := brain.UseOf(m, actions)
+	users := []string{}
+	for i := range actions {
+		if brain.UsesModel(&actions[i], m) {
+			users = append(users, actions[i].ID)
+		}
+	}
+	return &gen.ModelUse{State: u.State, Text: u.Text}, &users
 }

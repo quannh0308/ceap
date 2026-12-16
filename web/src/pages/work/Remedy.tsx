@@ -73,6 +73,35 @@ function SlicesCard({ g }: { g: ModelGaps }) {
   );
 }
 
+function ImpactCard({ g }: { g: ModelGaps }) {
+  const weights = g.modelVersion ? ` Each weight is that of version ${g.modelVersion}, the version the slices score.` : '';
+  return (
+    <Card title="Features by drift impact">
+      <p className="muted">Drift impact is the feature&apos;s weight in the model times its PSI, for features above their noise limit, as a share of all such features.{weights}</p>
+      <Impacts g={g} />
+    </Card>
+  );
+}
+
+function ReplayBanner({ g }: { g: ModelGaps }) {
+  if (!g.replay) return null;
+  const planted = g.replay.startsWith('planted') ? ', and the shift is planted' : '';
+  return <Banner tone="info" icon="info">Data version {g.dataVersion}: {g.replay}. The labels are real; only the arrival of versions is replayed{planted}.</Banner>;
+}
+
+function GapsBody({ g }: { g: ModelGaps }) {
+  const ran = g.state !== 'not_run';
+  return (
+    <>
+      <ReplayBanner g={g} />
+      {g.scored && <p className="scored-note">{g.scored}</p>}
+      {!ran && g.reason && <Banner tone="info" icon="info">{g.reason}</Banner>}
+      {ran && <SlicesCard g={g} />}
+      {(ran || g.features.length > 0) && <ImpactCard g={g} />}
+    </>
+  );
+}
+
 export function GapsPage() {
   const { name = '' } = useParams();
   const gaps = useModelGaps(name);
@@ -84,16 +113,7 @@ export function GapsPage() {
       <PageHeader title={`Where the error comes from: ${g.name}`} subtitle="Slice error analysis">
         <p className="verdict">{g.verdict}</p>
       </PageHeader>
-      {g.replay && <Banner tone="info" icon="info">Data version {g.dataVersion}: {g.replay}. The labels are real; only the arrival of versions is replayed{g.replay.startsWith('planted') ? ', and the shift is planted' : ''}.</Banner>}
-      {g.scored && <p className="scored-note">{g.scored}</p>}
-      {g.state === 'not_run' && g.reason && <Banner tone="info" icon="info">{g.reason}</Banner>}
-      {g.state !== 'not_run' && <SlicesCard g={g} />}
-      {(g.state !== 'not_run' || g.features.length > 0) && (
-        <Card title="Features by drift impact">
-          <p className="muted">Drift impact is the feature&apos;s weight in the model times its PSI, for features above their noise limit, as a share of all such features.{g.modelVersion ? ` Each weight is that of version ${g.modelVersion}, the version the slices score.` : ''}</p>
-          <Impacts g={g} />
-        </Card>
-      )}
+      <GapsBody g={g} />
       <p><Link to={`/models/${name}/remedy`}>What CEAP does about it: the remedy ladder</Link></p>
       <Back name={name} />
     </div>

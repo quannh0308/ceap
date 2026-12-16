@@ -146,15 +146,15 @@ type Side struct {
 }
 
 type Point struct {
-	DataVersion       int     `json:"dataVersion"`
-	ChampionVersion   *int    `json:"championVersion"`
-	ChallengerVersion *int    `json:"challengerVersion"`
-	Records           int     `json:"records"`
-	Positives         int     `json:"positives"`
-	Champion          Side    `json:"champion"`
-	Challenger        Side    `json:"challenger"`
-	Gap               *Bound  `json:"gap"`
-	ChallengerGain    float64 `json:"challengerGainAtTop"`
+	DataVersion       int      `json:"dataVersion"`
+	ChampionVersion   *int     `json:"championVersion"`
+	ChallengerVersion *int     `json:"challengerVersion"`
+	Records           int      `json:"records"`
+	Positives         int      `json:"positives"`
+	Champion          Side     `json:"champion"`
+	Challenger        Side     `json:"challenger"`
+	Gap               *Bound   `json:"gap"`
+	ChallengerGain    float64  `json:"challengerGainAtTop"`
 	ChampionCalib     *float64 `json:"championCalibration,omitempty"`
 	ChallengerCalib   *float64 `json:"challengerCalibration,omitempty"`
 }

@@ -11,8 +11,10 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/audit"
 	"github.com/quannh0308/ceap/services/internal/brain"
+	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/memo"
 	"github.com/quannh0308/ceap/services/internal/model"
+	"github.com/quannh0308/ceap/services/internal/pin"
 	"github.com/quannh0308/ceap/services/internal/portfolio"
 	"github.com/quannh0308/ceap/services/internal/program"
 )
@@ -94,12 +96,8 @@ func (s *Server) listLearnedRows(ctx context.Context, reach access.Reach) ([]por
 			if st.Models[i].State == "no_labels" {
 				continue
 			}
-			r, err := portfolio.Learned(ctx, w, id, familyReads(x.Family), &st.Models[i], actions)
+			r, err := s.learnedRow(ctx, w, x.Family, &st.Models[i], actions)
 			if err != nil {
-				return nil, err
-			}
-			r.Outcome = s.outcomeOf(ctx, x.Family, st.Models[i].Name).Label
-			if r.Version, err = s.championVersion(ctx, r.Ref, &st.Models[i]); err != nil {
 				return nil, err
 			}
 			out = append(out, r)
@@ -301,4 +299,15 @@ func (s *Server) measureProgramOutcome(ctx context.Context, programID string) au
 		return audit.Outcome{Outcomes: fmt.Sprintf("%d of %d treated records had the outcome, %s to %s", r.Arms.Treated.Successes, r.Arms.Treated.Outcomes, r.Window.From, r.Window.To), Pins: pins}
 	}
 	return audit.Outcome{}
+}
+
+// learnedRow is the Models row of one learned model, naming the champion from the champion pointer.
+func (s *Server) learnedRow(ctx context.Context, w *pin.Writer, f home.Family, m *brain.Model, actions []home.Action) (portfolio.Row, error) {
+	r, err := portfolio.Learned(ctx, w, f.ID, familyReads(f), m, actions)
+	if err != nil {
+		return portfolio.Row{}, err
+	}
+	r.Outcome = s.outcomeOf(ctx, f, m.Name).Label
+	r.Version, err = s.championVersion(ctx, r.Ref, m)
+	return r, err
 }
