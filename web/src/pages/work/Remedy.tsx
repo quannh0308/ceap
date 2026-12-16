@@ -138,7 +138,7 @@ function RungBody({ r, actions, mode }: { r: RemedyRung; actions: Actions; mode:
   return (
     <>
       <p><strong>Trigger ({r.trigger ? 'holds' : 'does not hold'}):</strong> {r.triggerText}.</p>
-      {r.accepted && <p><Chip tone="success">Accepted</Chip> A person accepted this rung.</p>}
+      {r.accepted && <p><Chip tone="success">Accepted</Chip> A person accepted this rung.{r.rung === 4 ? ' The data owner changes how the feature is built; CEAP learns again at the next weekly relearn, and What ran shows it.' : ''}</p>}
       <p><strong>Gate:</strong> {r.gateText}</p>
       <p className="muted">{costText(r)}</p>
       {canAccept(r, mode) && <Button variant="tonal" disabled={actions.run.isPending} onClick={() => actions.run.mutate(r.rung)}>{r.rung >= 4 ? 'Accept the proposal' : `Run rung ${r.rung}`}</Button>}

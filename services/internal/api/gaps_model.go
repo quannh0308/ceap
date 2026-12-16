@@ -43,7 +43,9 @@ func (s *Server) GetModelGaps(ctx context.Context, req gen.GetModelGapsRequestOb
 		}
 		out.Champion = positive(champion)
 	}
-	out.Scored = optional(scoredText(g, derefInt(out.Champion)))
+	if g.Examples > 0 {
+		out.Scored = optional(scoredText(g, derefInt(out.Champion)))
+	}
 	w := s.pinWriter(home.Family{ID: family})
 	if err := s.fillGaps(ctx, w, &out, g, run); err != nil {
 		return nil, err
@@ -153,9 +155,9 @@ func (s *Server) gapsPin(ctx context.Context, w *pin.Writer, g *remedy.Gaps, rea
 // minLow is the lowest lower bound the page calls confirmed: below it the interval shows as reaching 0.
 const minLow = 0.0005
 
-// sameExamples says whether two slices hold the same examples, so they show as one row.
+// sameExamples says whether two slices hold the same examples, so they show as one row; their bootstrap intervals differ by draw, so they are not compared.
 func sameExamples(a, b *remedy.Slice) bool {
-	return a.Examples == b.Examples && a.Positives == b.Positives && a.ExcessB == b.ExcessB && a.Low == b.Low && a.High == b.High
+	return a.Examples == b.Examples && a.Positives == b.Positives && a.ExcessB == b.ExcessB && a.CalibrationGap == b.CalibrationGap
 }
 
 func (s *Server) fillGaps(ctx context.Context, w *pin.Writer, out *gen.ModelGaps, g *remedy.Gaps, run *health.Record) error {

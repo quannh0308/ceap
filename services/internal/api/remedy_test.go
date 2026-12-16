@@ -249,7 +249,7 @@ func TestModelGapsWithNoExamplesIsNotRunAndSaysWhy(t *testing.T) {
 	rem.gaps[goal] = &remedy.Gaps{Ref: goal, DataVersion: 108, ModelVersion: 11, Source: "test set", Draws: 2000, Confirmed: []remedy.Slice{}}
 	mem.records[goal] = []health.Record{{Ref: goal, DataVersion: 108, State: "watch", Flags: []string{"drift:days_late"}}}
 	_, body := serve(t, h.deps, http.MethodGet, "/models/"+goal+"/gaps", "")
-	if body["state"] != "not_run" || body["verdict"] != "Not run: no labelled examples on data version 108." || !strings.Contains(body["reason"].(string), "does not build goal examples yet") {
+	if body["state"] != "not_run" || body["verdict"] != "Not run: no labelled examples on data version 108." || !strings.Contains(body["reason"].(string), "does not build goal examples yet") || body["scored"] != nil {
 		t.Fatalf("body %v", body)
 	}
 	_, hb := serve(t, h.deps, http.MethodGet, "/models/"+goal+"/health", "")
@@ -263,7 +263,7 @@ func TestModelGapsMergesSlicesWithTheSameExamplesAndPinsEachOnItsOwn(t *testing.
 	rem.gaps[lowRef] = &remedy.Gaps{Ref: lowRef, DataVersion: 108, ModelVersion: 21, Replay: "planted: +5 days", Source: "test set", Examples: 19852, Positives: 2000, Slices: 100, Draws: 2000, RunID: "jr_9",
 		Confirmed: []remedy.Slice{{Feature: "region", Value: "SP", Examples: 8938, ExcessB: 0.474, Low: 0.448, High: 0.504},
 			{Feature: "days_late", Value: "missing", Examples: 9194, ExcessB: 0.449, Low: 0.42, High: 0.48},
-			{Feature: "days_to_delivery", Value: "missing", Examples: 9194, ExcessB: 0.449, Low: 0.42, High: 0.48},
+			{Feature: "days_to_delivery", Value: "missing", Examples: 9194, ExcessB: 0.449, Low: 0.418, High: 0.481},
 			{Feature: "category", Value: "toys", Examples: 900, ExcessB: 0.005, Low: 0.0003, High: 0.043}}}
 	mem.records[lowRef] = []health.Record{{Ref: lowRef, DataVersion: 108, Decider: "rule", ModelVersion: 21}}
 	_, body := serve(t, h.deps, http.MethodGet, "/models/"+lowRef+"/gaps", "")
