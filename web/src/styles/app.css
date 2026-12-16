@@ -3717,6 +3717,15 @@ table.stack th {
   margin: 0 0 var(--space-3);
 }
 
+.grant-read-only button.btn,
+.grant-read-only a.btn-filled {
+  display: none;
+}
+
+.audit-table td {
+  overflow-wrap: anywhere;
+}
+
 .org-rollup {
   display: block;
   margin-top: 2px;
