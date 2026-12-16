@@ -111,20 +111,24 @@ page. Each page has its own address, so you can share a link to it.
 - **Make a memo** on a proposal or on a row of Models writes a one-page
   decision memo (Reports > Memos): problem, evidence, proposal, expected
   outcome, risks and the ask. Every number is a button that opens its
-  source. The expected outcome is a range, a 95% predictive interval, and
-  says "likely too high" when the rate behind it has a known limit.
-  **Share** asks for a decision, **Approve** or **Reject** records it,
+  source. Under the title it names the data period and what "open" means.
+  The expected outcome is a range, a 95% predictive interval; when the
+  rate behind it has a known limit it leads with "likely too high", gives
+  the count "if the rate holds" and a cautious case beside it.
+  **Share** logs a share, **Approve** or **Reject** records the decision
+  (the memo then shows who decided, when and on which version),
   **Refresh** makes a new version and lists the numbers that changed, and
   **Export PDF** prints one page. Each step lands in the audit trail.
 - **Pin to report** sits in every Source panel and under each pinned
   chart. A report (Reports) is a list of blocks you can reorder, edit or
-  remove; a number you type is marked "typed, not pinned". Export PDF
-  prints each block with a footer: the pin, the data versions and the run
-  time.
+  remove; a number you type is marked "typed, not pinned", also in
+  print. Export PDF prints each block with a footer: the pin, the data
+  versions and the run time. Delete takes a report off the list.
 - **Models** is the model portfolio: one row per model, the verdict first
-  (for example "The rule decides: the model is 2.8% better, under the 10%
-  bar"), then what decides, the actions it drives, what is at stake per
-  week and its health. The health chip opens **Models > model**, the model
+  (for example "The rule decides: the model finds 2.8% more than the rule
+  (a relative gain), and the bar is 10%"), then what decides, the actions
+  it drives, what is at stake over the action's window and per week, and
+  its health. The health chip opens **Models > model**, the model
   health page.
 - **Model health** (Models > model, or Model health on a model card in What
   CEAP learned) leads with a verdict, then the five loop 2 steps as cards,

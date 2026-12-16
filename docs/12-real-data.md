@@ -437,7 +437,7 @@ that it copied "1 or 2 star" and CEAP kept its own text.
 
 **The portfolio.** `GET /models` returns 5 rows in 0.7 s:
 
-| Model | Verdict | At stake per week |
+| Model | Verdict | At stake (40d build; fix round below) |
 |---|---|---|
 | low-score-risk | The rule decides: the model is 2.8% better, under the 10% bar. | about 3.6 bad reviews spotted early (31.1 over the 60-day window) |
 | review-writer | In use: 20.1% better than the rule, but its action is blocked: no contact column | 0: the campaign runs as a test and reaches no one |
@@ -460,3 +460,15 @@ wrote 2 new entries with 10 pins each. Each entry has a copy in
 `olist-review-request` show "Uplift +85.5 points (95% interval +79.0 to
 +92.0 points) against the control group"; that program learns from
 replayed answers (doc 13, simulated labels).
+
+**Fix round after the no-context review (2026-12-16).** The memo now leads
+its expected outcome with "likely too high", gives "if the rate holds:
+about 31 in the 52 orders open as of 2018-10-17, range 24 to 38", and a
+cautious case at the rate of the band "delivered in 21 to 70 days"
+(15.8%). Its period line names the data span and the 60-day open window.
+The portfolio's At stake for low-score-risk reads "about 31 bad reviews
+spotted early in the 52 orders open now, one 60-day window (about 3.6 a
+week)". The watch count's query now counts open orders above the cut,
+the same rule the learn run uses, so it can be a `sql` pin. Uplifts of
+`olist-review-request` say "simulated answers" on Home, the program page,
+the audit trail and their pins.
