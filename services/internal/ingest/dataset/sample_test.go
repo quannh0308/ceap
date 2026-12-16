@@ -3,6 +3,7 @@ package dataset
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -32,12 +33,33 @@ func TestAthenaRowSamplerReadsVisibleColumns(t *testing.T) {
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("sample (-want +got):\n%s", diff)
 	}
-	wantQuery := `SELECT * FROM "123:s3tablescatalog/t"."ceap"."ds_online_retail" TABLESAMPLE BERNOULLI(2.0000) WHERE _dataset_version = ? LIMIT 20`
+	wantQuery := `SELECT * FROM "123:s3tablescatalog/t"."ceap"."ds_online_retail__sample" WHERE _dataset_version = ? LIMIT 20`
 	if q := aws.ToString(fake.start.QueryString); q != wantQuery {
 		t.Fatalf("query = %s", q)
 	}
 	if diff := cmp.Diff([]string{"2"}, fake.start.ExecutionParameters); diff != "" || aws.ToString(fake.start.WorkGroup) != "ceap-dev" {
 		t.Fatalf("parameters = %v, workgroup %v", fake.start.ExecutionParameters, fake.start.WorkGroup)
+	}
+}
+
+func sizePage(bytes string) *athena.GetQueryResultsOutput {
+	return &athena.GetQueryResultsOutput{ResultSet: &types.ResultSet{Rows: []types.Row{textRow(aws.String("size")), textRow(aws.String(bytes))}}}
+}
+
+func TestAVersionWithNoSampleTableSamplesTheTableOnlyUnder1GiB(t *testing.T) {
+	states := []types.QueryExecutionState{types.QueryExecutionStateFailed, types.QueryExecutionStateSucceeded}
+	fake := &fakeAthena{states: states, pages: append([]*athena.GetQueryResultsOutput{sizePage("52000000")}, samplePages()...)}
+	d := Dataset{ID: "online_retail", Version: 2, RowCount: 100000}
+	got, err := NewAthenaRowSampler(fake, "ceap-dev", "c", noSleep).SampleRows(context.Background(), d, 20)
+	if err != nil || len(got.Rows) != 2 || !strings.Contains(aws.ToString(fake.start.QueryString), "TABLESAMPLE BERNOULLI(2.0000)") {
+		t.Fatalf("fallback %+v %v %s", got, err, aws.ToString(fake.start.QueryString))
+	}
+	fake = &fakeAthena{states: states, pages: []*athena.GetQueryResultsOutput{sizePage("2000000000")}}
+	if _, err := NewAthenaRowSampler(fake, "ceap-dev", "c", noSleep).SampleRows(context.Background(), d, 20); !errors.Is(err, ErrQueryFailed) || !strings.Contains(err.Error(), "no sample table") {
+		t.Fatalf("over 1 GiB: %v", err)
+	}
+	if _, err := NewAthenaRowSampler(&fakeAthena{states: states}, "w", "c", noSleep).SampleRows(context.Background(), d, 500); err == nil {
+		t.Fatal("a sample over 100 rows is refused")
 	}
 }
 
