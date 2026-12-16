@@ -114,7 +114,7 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
       <StatusBanners dataset={dataset} />
       {ready && <ReadyCards dataset={dataset} />}
       {!glanceHere && !hasStory && <WhatItIs dataset={dataset} />}
-      {glanceHere && <ColumnsAtAGlance dataset={dataset} columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} />}
+      {glanceHere && <Fold title="Columns at a glance" open={!ready}><ColumnsAtAGlance dataset={dataset} columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} /></Fold>}
       <MoreLinks table={dataset.id} />
     </>
   );
