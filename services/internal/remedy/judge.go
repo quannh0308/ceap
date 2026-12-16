@@ -22,6 +22,8 @@ func Next(f Facts, d Decision, rows []Row) string {
 	switch {
 	case d.Action == ActRun && d.Rung == RuleDecides:
 		return "CEAP lets the rule decide: it beats the champion on new labels."
+	case d.Rung == Retrain && f.Path == PathBrain && f.Champion == 0:
+		return fmt.Sprintf("CEAP learns it again at the next weekly relearn, Monday 03:00 UTC, because %s. With no champion yet, a version that passes the champion bar becomes the champion.", Triggers(d))
 	case d.Rung == Retrain && (d.Action == ActRun || len(rows) > d.Rung && rows[d.Rung].Gate == GateNotRun):
 		return fmt.Sprintf("CEAP retrains it with replay at the next weekly relearn, Monday 03:00 UTC, because %s.%s", Triggers(d), waitNote(f.Mode))
 	case d.Action == ActRun:

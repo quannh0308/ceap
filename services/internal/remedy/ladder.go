@@ -50,6 +50,8 @@ type Evidence struct {
 	TopFeature        string
 	Weekly            bool
 	RetrainFailed     bool
+	RecalibFailed     bool
+	RetuneFailed      bool
 	FixFailed         bool
 	TopDriftImpact    float64
 }
@@ -124,11 +126,24 @@ func Decide(in Input) Decision {
 		if !Applies(rung, in.Path, in.Decider) {
 			continue
 		}
-		if held, why := Triggered(rung, in.Evidence); held {
+		if held, why := Triggered(rung, in.Evidence); held && !tried(rung, in.Evidence) {
 			return act(in, rung, why)
 		}
 	}
 	return Decision{Rung: None, Action: ActNone, Reason: "no trigger holds"}
+}
+
+// tried says whether a rung already failed its gate on this evidence, so the ladder moves up; the weekly schedule retries the retrain.
+func tried(rung int, e Evidence) bool {
+	switch rung {
+	case Recalibrate:
+		return e.RecalibFailed
+	case Retune:
+		return e.RetuneFailed
+	case Retrain:
+		return e.RetrainFailed && !e.Weekly
+	}
+	return false
 }
 
 func act(in Input, rung int, why string) Decision {

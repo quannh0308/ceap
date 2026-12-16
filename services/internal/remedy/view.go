@@ -58,10 +58,10 @@ func EvidenceOf(f Facts) Evidence {
 		l := r.Ladder
 		e.RuleBeats = l.Rule != nil && l.Rule.Triggered
 		if l.Recalibrate != nil {
-			e.Calibration = &l.Recalibrate.Error
+			e.Calibration, e.RecalibFailed = &l.Recalibrate.Error, l.Recalibrate.Gate == GateFailed
 		}
 		if l.Retune != nil {
-			e.TopRateMove = &l.Retune.Move
+			e.TopRateMove, e.RetuneFailed = &l.Retune.Move, l.Retune.Gate == GateFailed
 		}
 	}
 	if f.Gaps != nil && len(f.Gaps.Features) > 0 {

@@ -68,3 +68,20 @@ func TestApplies(t *testing.T) {
 		}
 	}
 }
+
+func TestAFailedGateMovesUpTheLadder(t *testing.T) {
+	cases := []struct {
+		in     Input
+		rung   int
+		action string
+	}{
+		{Input{Path: PathBrain, Decider: ModelDecide, Mode: Auto, Evidence: Evidence{TopFeatureDrifted: true, RetrainFailed: true}}, FixFeatures, ActPropose},
+		{Input{Path: PathBrain, Decider: ModelDecide, Mode: Auto, Evidence: Evidence{Weekly: true, RetrainFailed: true}}, Retrain, ActRun},
+		{Input{Path: PathBrain, Decider: ModelDecide, Mode: Auto, Evidence: Evidence{Calibration: ptr(0.09), RecalibFailed: true}}, None, ActNone},
+	}
+	for _, c := range cases {
+		if d := Decide(c.in); d.Rung != c.rung || d.Action != c.action {
+			t.Fatalf("got rung %d %s (%s), want %d %s", d.Rung, d.Action, d.Reason, c.rung, c.action)
+		}
+	}
+}
