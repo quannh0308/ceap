@@ -26,7 +26,7 @@ const STOPS: Stop[] = [
   { name: 'new-program', path: '/programs/new', heading: 'New program' },
   { name: 'apps', path: '/apps', heading: 'Apps' },
   { name: 'app', path: '/apps/slack-ask', heading: 'Slack ask' },
-  { name: 'models', path: '/models', heading: 'Models' },
+  { name: 'models', path: '/models', heading: 'Model portfolio' },
   { name: 'data-pipeline', path: '/data/olist_orders/pipeline', heading: 'How CEAP read your data' },
   { name: 'reports', path: '/reports', heading: 'Reports' },
   { name: 'agents', path: '/settings/agents', heading: 'Settings' },

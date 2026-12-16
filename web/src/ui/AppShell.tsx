@@ -28,11 +28,10 @@ interface AppShellProps {
 }
 
 function PlaceLink({ place, badge, onClick }: { place: Place; badge?: number; onClick?: () => void }) {
-  const label = badge ? `${place.label}, ${badge} need you` : place.label;
   return (
-    <NavLink to={place.to} end={place.to === '/'} className={place.more ? 'nav-item nav-extra' : 'nav-item'} aria-label={label} onClick={onClick}>
+    <NavLink to={place.to} end={place.to === '/'} className={place.more ? 'nav-item nav-extra' : 'nav-item'} onClick={onClick}>
       <span className="nav-indicator"><Icon name={place.icon} />{badge ? <span className="nav-badge" aria-hidden="true">{badge}</span> : null}</span>
-      <span aria-hidden="true">{place.label}</span>
+      <span>{place.label}{badge ? <span className="visually-hidden">, {badge} need you</span> : null}</span>
     </NavLink>
   );
 }

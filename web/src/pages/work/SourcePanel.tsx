@@ -149,7 +149,8 @@ const KIND_WORDS: Record<string, string> = { sql: 'Counted by SQL', job: 'Writte
 
 export function unitOf(pin: Pin): string {
   if (pin.params?.unit) return pin.params.unit;
-  return pin.value !== undefined && !Number.isInteger(pin.value) ? 'share' : 'count';
+  const v = pin.value;
+  return v !== undefined && !Number.isInteger(v) && v >= 0 && v <= 1 ? 'share' : 'count';
 }
 
 function describeKind(pin: Pin): string {
