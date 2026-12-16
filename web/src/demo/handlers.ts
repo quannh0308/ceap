@@ -9,6 +9,7 @@ import { buildDemoInsights } from './insights';
 import { buildDemoQuestions } from './questions';
 import { demoTemplates } from './programs';
 import { buildAppHandlers, createAppState, findTemplateApp, type AppState } from './apps';
+import { buildHealthHandlers } from './health';
 import { buildModelHandlers } from './models';
 import { buildRunHandlers } from './runs';
 import { buildAgentHandlers, createAgentState, type AgentState } from './agent';
@@ -144,5 +145,5 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
 }
 
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildDatasetHandlers(base, state), ...buildQuestionHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildNeedHandlers(base, (state.needs ??= createNeedState())), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState())), ...buildHomeHandlers(base, (state.home ??= createHomeState()), (id) => state.datasets[id]?.rowCount), ...buildBrainHandlers(base, (state.brain ??= createBrainState()), (id) => id in state.datasets), ...buildBriefHandlers(base, (state.briefs ??= createBriefState()), (id) => id in state.datasets), ...buildWorkbenchHandlers(base, (id) => state.datasets[id]?.rowCount, () => ({ datasets: Object.keys(state.datasets), programs: Object.keys(state.programs) })), ...buildDocHandlers(base, (state.docs ??= createDocState())), ...buildOrgHandlers(base, (state.org ??= createOrgState()))];
+  return [...buildDatasetHandlers(base, state), ...buildQuestionHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildNeedHandlers(base, (state.needs ??= createNeedState())), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildHealthHandlers(base), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState())), ...buildHomeHandlers(base, (state.home ??= createHomeState()), (id) => state.datasets[id]?.rowCount), ...buildBrainHandlers(base, (state.brain ??= createBrainState()), (id) => id in state.datasets), ...buildBriefHandlers(base, (state.briefs ??= createBriefState()), (id) => id in state.datasets), ...buildWorkbenchHandlers(base, (id) => state.datasets[id]?.rowCount, () => ({ datasets: Object.keys(state.datasets), programs: Object.keys(state.programs) })), ...buildDocHandlers(base, (state.docs ??= createDocState())), ...buildOrgHandlers(base, (state.org ??= createOrgState()))];
 }

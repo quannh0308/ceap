@@ -91,7 +91,7 @@ function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; ac
         <RuleLines model={model} />
         <UsedBy id={id} model={model} actions={actions} />
         {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${model.outcome}`} /></>}
-        {trained && <><Measures model={model} /><TrustDetails recipe={model.recipe} trust={model.trust} /></>}
+        {trained && <><Measures model={model} /><TrustDetails recipe={model.recipe} trust={model.trust} /><p><Link to={`/models/${model.name}@${id}/health`}>Model health</Link></p></>}
       </Card>
     </li>
   );

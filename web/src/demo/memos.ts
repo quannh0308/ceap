@@ -52,7 +52,7 @@ export function buildDemoMemo(family: string, goal: string, now: string): Memo {
 const DEMO_MODELS: ModelRow[] = [
   { ref: 'low-score-risk@olist_orders', name: 'low-score-risk', path: 'learned', family: 'olist_orders', outcome: 'The order gets a 1 or 2 star review', verdict: 'The rule decides: the model is 2.8% better, under the 10% bar.', decider: 'rule',
     drives: [{ id: 'watch-late-orders', title: 'Watch open orders at risk of a bad review', state: 'suggested' }], atStake: { value: 3.6, unit: 'bad reviews spotted early', text: 'about 3.6 bad reviews spotted early a week' },
-    trust: { trusted: true, flags: [] }, health: { state: 'not_monitored', reason: 'CEAP does not watch model health yet.' }, link: '/data/olist_orders/brain' },
+    trust: { trusted: true, flags: [] }, health: { state: 'watch', reason: 'Watch on data version 7 (planted): one feature moved beyond noise.', link: '/models/low-score-risk@olist_orders/health', dataVersion: 7 }, link: '/data/olist_orders/brain' },
   { ref: 'response-propensity', name: 'response-propensity', path: 'program', program: 'review-request', outcome: 'ranks the records of review-request', verdict: 'Not trusted yet: simulated labels, and version 4 failed the label checks.', decider: 'none',
     drives: [], atStake: { unit: 'outcomes', text: 'Not counted: simulated labels' }, trust: { trusted: false, flags: ['simulated labels'] }, health: { state: 'attention', reason: 'Version 4 failed its label checks.' }, link: '/programs/review-request' },
 ];

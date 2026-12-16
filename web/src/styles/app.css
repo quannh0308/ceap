@@ -3406,5 +3406,145 @@ table.stack th {
   .org-form {
     flex-direction: column;
     align-items: stretch;
+.health-verdict {
+  margin-top: var(--space-2);
+}
+
+.drift-list,
+.bin-list,
+.series-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drift-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.drift-track {
+  position: relative;
+  height: 14px;
+  margin: var(--space-1) 0;
+  border-radius: 7px;
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.drift-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 7px;
+  background: var(--md-sys-color-outline);
+}
+
+.drift-watch {
+  background: var(--md-sys-color-warning);
+}
+
+.drift-drifted {
+  background: var(--md-sys-color-error);
+}
+
+.drift-line,
+.drift-tick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--md-sys-color-on-surface-variant);
+}
+
+.drift-line-strong {
+  width: 2px;
+  background: var(--md-sys-color-on-surface);
+}
+
+.drift-tick {
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--md-sys-color-primary);
+}
+
+.drift-numbers {
+  font: var(--md-sys-typescale-body-small);
+}
+
+.bin-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 12rem) 1fr;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.bin-label {
+  font: var(--md-sys-typescale-body-small);
+  overflow-wrap: anywhere;
+}
+
+.bin-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bin-bar {
+  display: block;
+  height: 8px;
+  min-width: 1px;
+  border-radius: 4px;
+}
+
+.bin-ref,
+.ci-champion {
+  background: var(--md-sys-color-outline);
+}
+
+.bin-now,
+.ci-challenger {
+  background: var(--md-sys-color-primary);
+}
+
+.bin-key {
+  display: inline-block;
+  width: 12px;
+  height: 8px;
+  margin: 0 var(--space-1) 0 var(--space-2);
+  border-radius: 4px;
+}
+
+.ci-cell {
+  position: relative;
+  min-width: 8rem;
+}
+
+.ci {
+  position: absolute;
+  height: 6px;
+  border-radius: 3px;
+}
+
+.ci-champion {
+  top: 35%;
+}
+
+.ci-challenger {
+  top: 60%;
+}
+
+@media (max-width: 599px) {
+  .bin-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ci-cell {
+    display: none;
   }
 }

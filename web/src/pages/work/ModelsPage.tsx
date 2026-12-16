@@ -33,6 +33,18 @@ function Verdict({ row }: { row: ModelRow }) {
   return <>{row.verdict}{flag && <span className="muted"> Labels: {flag}.</span>}</>;
 }
 
+const HEALTH_TONES: Record<string, 'error' | 'warning' | 'success' | 'neutral'> = { attention: 'error', watch: 'warning', healthy: 'success', not_monitored: 'neutral' };
+
+function Health({ row }: { row: ModelRow }) {
+  const chip = <Chip tone={HEALTH_TONES[row.health.state]}>{HEALTH_WORDS[row.health.state]}</Chip>;
+  return (
+    <>
+      {row.health.link ? <Link to={row.health.link} aria-label={`${HEALTH_WORDS[row.health.state]}: open the model health of ${row.name}`}>{chip}</Link> : chip}
+      <br /><span className="muted">{row.health.reason}</span>
+    </>
+  );
+}
+
 function Row({ row }: { row: ModelRow }) {
   return (
     <tr>
@@ -40,7 +52,7 @@ function Row({ row }: { row: ModelRow }) {
       <td data-l="Model"><Link to={row.link}><strong>{row.name}</strong></Link><br /><span className="muted">{describeWhere(row)}</span></td>
       <td data-l="What decides">{DECIDER_WORDS[row.decider]}</td>
       <td data-l="At stake per week"><Stake row={row} /></td>
-      <td data-l="Health"><Chip tone={row.health.state === 'attention' ? 'error' : 'neutral'}>{HEALTH_WORDS[row.health.state]}</Chip><br /><span className="muted">{row.health.reason}</span></td>
+      <td data-l="Health"><Health row={row} /></td>
       <td data-l="Memo"><MakeMemo row={row} /></td>
     </tr>
   );
@@ -73,7 +85,7 @@ export function ModelsPage() {
             <thead><tr><th>Verdict</th><th>Model</th><th>What decides</th><th>At stake per week</th><th>Health</th><th><span className="visually-hidden">Memo</span></th></tr></thead>
             <tbody>{models.data.items.map((r) => <Row key={r.ref} row={r} />)}</tbody>
           </table>
-          <p className="muted">Rows with the most at stake come first. Model health comes with the monitor; until then every row says Not monitored yet.</p>
+          <p className="muted">Rows with the most at stake come first. Health comes from the monitor, which checks each new data version against the data the model learned on; open it for the drift per feature.</p>
         </Card>
       )}
       <details className="fold" onToggle={(e) => setShowPrograms(e.currentTarget.open)}>

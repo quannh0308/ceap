@@ -10,7 +10,7 @@ import { STATE_WORDS, usePipeline, type StepCard } from './queries';
 const STATE_TONES: Record<string, Tone> = { done: 'success', attention: 'warning', failed: 'error', blocked: 'error', not_run: 'neutral', routed: 'primary' };
 
 const LINK_WORDS: Record<string, string> = {
-  brief: 'Brief', 'details/tables': 'Tables and links', quality: 'Quality', '': 'Summary', brain: 'What CEAP learned', actions: 'Actions',
+  brief: 'Brief', 'details/tables': 'Tables and links', quality: 'Quality', '': 'Summary', brain: 'What CEAP learned', actions: 'Actions', '/models': 'Models',
 };
 
 export function tallyStates(cards: StepCard[]): { state: string; n: number }[] {
@@ -21,6 +21,11 @@ export function tallyStates(cards: StepCard[]): { state: string; n: number }[] {
 function describeTally(state: string, n: number): string {
   const word = STATE_WORDS[state].toLowerCase();
   return `${count(n)} ${n === 1 ? 'step' : 'steps'} ${state === 'attention' ? 'need attention' : word}`;
+}
+
+function linkOf(id: string, link: string): string {
+  if (link.startsWith('/')) return link;
+  return link ? `/data/${id}/${link}` : `/data/${id}`;
 }
 
 function StepCardView({ id, card }: { id: string; card: StepCard }) {
@@ -41,7 +46,7 @@ function StepCardView({ id, card }: { id: string; card: StepCard }) {
       {card.next && <p className="step-next"><strong>Next:</strong> {card.next}</p>}
       <div className="step-foot">
         <Chip tone={STATE_TONES[card.state]}>{STATE_WORDS[card.state]}</Chip>
-        <Link to={link ? `/data/${id}/${link}` : `/data/${id}`} className="step-link">Open {LINK_WORDS[link] ?? 'detail'}</Link>
+        <Link to={linkOf(id, link)} className="step-link">Open {LINK_WORDS[link] ?? 'detail'}</Link>
       </div>
     </li>
   );
