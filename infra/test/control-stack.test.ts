@@ -36,6 +36,7 @@ test('the state table has gsi1 to find a run by id', () => {
         ],
         Projection: { ProjectionType: 'ALL' },
       },
+      Match.objectLike({ IndexName: 'gsi2' }),
     ],
   });
 });

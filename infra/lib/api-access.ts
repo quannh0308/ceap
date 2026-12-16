@@ -111,6 +111,20 @@ export function buildSmokeStatements(props: RunAccessProps): iam.PolicyStatement
   return [new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [props.artifacts.arnForObjects(`${SMOKE_WEBHOOKS_PREFIX}*`)] })];
 }
 
+export const ORG_DELETE_KEYS = ['UNIT#*', 'MEMBER#*'];
+
+export function buildOrgStatements(props: ApiAccessProps): iam.PolicyStatement[] {
+  return [
+    new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi2`] }),
+    new iam.PolicyStatement({ actions: ['dynamodb:ConditionCheckItem'], resources: [props.table.tableArn] }),
+    new iam.PolicyStatement({
+      actions: ['dynamodb:DeleteItem'],
+      resources: [props.table.tableArn],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ORG_DELETE_KEYS } },
+    }),
+  ];
+}
+
 export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[] {
   return [
     new iam.PolicyStatement({
@@ -118,6 +132,7 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
       resources: [props.table.tableArn],
     }),
     new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi1`] }),
+    ...buildOrgStatements(props),
     new iam.PolicyStatement({
       actions: ['dynamodb:DeleteItem'],
       resources: [props.table.tableArn],
@@ -146,6 +161,7 @@ export function buildMcpStatements(props: McpAccessProps): iam.PolicyStatement[]
   return [
     new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], resources: [props.table.tableArn] }),
     new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi1`] }),
+    new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi2`] }),
     new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [props.runMachineArn] }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
     buildKeyStatement(props),

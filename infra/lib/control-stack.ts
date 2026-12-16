@@ -41,6 +41,22 @@ import { buildCors, publishWebConfig } from './web-config';
 
 export const API_TIMEOUT_SECONDS = 90;
 export const RUN_INDEX = 'gsi1';
+export const UNIT_INDEX = 'gsi2';
+
+export const ORG_ROUTES: [string, apigw.HttpMethod][] = [
+  ['/org/units', apigw.HttpMethod.GET],
+  ['/org/units', apigw.HttpMethod.POST],
+  ['/org/units/{id}', apigw.HttpMethod.GET],
+  ['/org/units/{id}', apigw.HttpMethod.PUT],
+  ['/org/units/{id}', apigw.HttpMethod.DELETE],
+  ['/org/units/{id}/move', apigw.HttpMethod.POST],
+  ['/org/units/{id}/members', apigw.HttpMethod.GET],
+  ['/org/units/{id}/members/{sub}', apigw.HttpMethod.PUT],
+  ['/org/units/{id}/members/{sub}', apigw.HttpMethod.DELETE],
+  ['/me/units', apigw.HttpMethod.GET],
+  ['/org/enforce', apigw.HttpMethod.GET],
+  ['/org/enforce', apigw.HttpMethod.PUT],
+];
 
 export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/health', apigw.HttpMethod.GET],
@@ -133,6 +149,7 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/runs/{runId}/actions/{actionId}', apigw.HttpMethod.GET],
   ['/models/{name}', apigw.HttpMethod.GET],
   ['/models/{name}/train', apigw.HttpMethod.POST],
+  ...ORG_ROUTES,
 ];
 
 export const MCP_THROTTLE = { ThrottlingRateLimit: 10, ThrottlingBurstLimit: 20 };
@@ -259,6 +276,11 @@ export class ControlStack extends Stack {
           indexName: RUN_INDEX,
           partitionKey: { name: 'gsi1pk', type: dynamodb.AttributeType.STRING },
           sortKey: { name: 'gsi1sk', type: dynamodb.AttributeType.STRING },
+        },
+        {
+          indexName: UNIT_INDEX,
+          partitionKey: { name: 'gsi2pk', type: dynamodb.AttributeType.STRING },
+          sortKey: { name: 'gsi2sk', type: dynamodb.AttributeType.STRING },
         },
       ],
       billing: dynamodb.Billing.onDemand(),

@@ -22,14 +22,15 @@ test('every program route sits behind the JWT authorizer', () => {
   }
 });
 
-test('the API may put and query items on the state table, query only gsi1 and delete only installs', () => {
+test('the API may put and query items on the state table, query gsi1 and gsi2 and delete only installs, units and members', () => {
   const all = statements.filter(hasPrefix('dynamodb:'));
   const dynamo = all.filter((s) => (s as { Effect?: string }).Effect !== 'Deny' && !JSON.stringify(s.Resource).includes('Stream'));
   expect(all.filter((s) => (s as { Effect?: string }).Effect === 'Deny')).toEqual([expect.objectContaining({ Action: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'] })]);
-  expect(dynamo).toHaveLength(3);
-  expect(dynamo[2]).toEqual(expect.objectContaining({ Action: 'dynamodb:DeleteItem' }));
-  expect(dynamo[1]).toEqual(expect.objectContaining({ Action: 'dynamodb:Query' }));
-  expect(JSON.stringify(dynamo[1].Resource)).toContain('/index/gsi1');
+  expect(dynamo).toHaveLength(6);
+  const deletes = dynamo.filter((s) => s.Action === 'dynamodb:DeleteItem').map((s) => JSON.stringify((s as { Condition?: unknown }).Condition));
+  expect(deletes).toEqual([expect.stringContaining('UNIT#*'), expect.stringContaining('INSTALL#test')]);
+  const queries = dynamo.filter((s) => s.Action === 'dynamodb:Query').map((s) => JSON.stringify(s.Resource));
+  expect(queries).toEqual([expect.stringContaining('/index/gsi1'), expect.stringContaining('/index/gsi2')]);
   expect(dynamo[0].Action).toEqual(expect.arrayContaining(['dynamodb:PutItem', 'dynamodb:Query']));
   expect(JSON.stringify(dynamo[0].Resource)).toContain('State');
   expect(JSON.stringify(dynamo[0].Resource)).not.toContain('*');

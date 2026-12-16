@@ -48,8 +48,8 @@ Risks that could double a part:
   - [x] 2.2 `org.Units`, `org.Resolve`, `access.Decide` with 404 and 403; a grant to a unit holds on its subtree; `viaGrant` on the decision
   - _Requirements: 2.1-2.5, 8.5_
 
-- [ ] 41a.3 Index and IAM (0.5 day)
-  - [ ] 3.1 Test first: `gsi2` on the state table in `control-stack.ts` (`infra/test/org-index.test.ts`); the 41a rows of the design's IAM table (`infra/test/org-iam.test.ts`)
+- [x] 41a.3 Index and IAM (0.5 day)
+  - [x] 3.1 Test first: `gsi2` on the state table in `control-stack.ts` (`infra/test/org-index.test.ts`); the 41a rows of the design's IAM table (`infra/test/org-iam.test.ts`)
   - [ ] 3.2 Deploy to dev; wait for the index to be active; one `TransactWriteItems` from the API role on dev to confirm the per-action IAM rule
   - _Requirements: 5.1_
 
