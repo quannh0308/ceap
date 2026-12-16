@@ -136,6 +136,9 @@ func validateURL(raw string) error {
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
 		return &FieldError{Field: "url", Reason: "must be an https URL with a host and no user name"}
 	}
+	if DetectFormat(u.Path) == "" {
+		return &FieldError{Field: "url", Reason: "must name a .csv, .csv.gz or .parquet file"}
+	}
 	return nil
 }
 

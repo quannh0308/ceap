@@ -113,9 +113,6 @@ func MapError(err error) (int, gen.Error) {
 		body.Code, body.Message = "invalid_request", field.Error()
 		body.Details = []any{map[string]string{"field": field.Field, "reason": field.Reason}}
 		return http.StatusBadRequest, body
-	case errors.Is(err, source.ErrNotBuilt):
-		body.Code = "not_built"
-		return http.StatusBadRequest, body
 	case errors.Is(err, dataset.ErrNoActor), errors.Is(err, source.ErrNoPerson):
 		body.Code = "unauthorized"
 		return http.StatusUnauthorized, body

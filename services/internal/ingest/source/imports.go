@@ -15,7 +15,6 @@ import (
 )
 
 var (
-	ErrNotBuilt      = errors.New("this import kind is not built yet")
 	ErrStaleEstimate = errors.New("the estimate is not the one this import holds")
 	ErrNoPerson      = errors.New("the request has no token subject")
 )
@@ -85,9 +84,6 @@ func CheckSource(ctx context.Context, d Deps, id string) (Source, error) {
 	if err != nil {
 		return Source{}, err
 	}
-	if s.Kind != KindS3 {
-		return Source{}, fmt.Errorf("check source %s: %w", id, ErrNotBuilt)
-	}
 	c, err := d.Checker.CheckAccess(ctx, s)
 	if err != nil {
 		return Source{}, err
@@ -104,10 +100,14 @@ func CreateImport(ctx context.Context, d Deps, datasetID, sourceID string, now t
 	if err != nil {
 		return Import{}, dataset.Dataset{}, err
 	}
-	if s.Kind != KindS3 || s.Target != TargetIngest {
-		return Import{}, dataset.Dataset{}, &FieldError{Field: "source", Reason: "only s3 sources with the ingest target import in this version"}
+	if s.Target != TargetIngest {
+		return Import{}, dataset.Dataset{}, &FieldError{Field: "source", Reason: "a logs source imports through the log workflow, which is not built yet"}
 	}
-	v, err := dataset.RegisterImportVersion(ctx, d.Datasets, datasetID, "s3://"+s.Bucket+"/"+s.Prefix, now)
+	from := s.URL
+	if s.Kind == KindS3 {
+		from = "s3://" + s.Bucket + "/" + s.Prefix
+	}
+	v, err := dataset.RegisterImportVersion(ctx, d.Datasets, datasetID, from, now)
 	if err != nil {
 		return Import{}, dataset.Dataset{}, err
 	}

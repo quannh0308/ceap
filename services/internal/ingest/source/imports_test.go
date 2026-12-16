@@ -136,10 +136,6 @@ func TestCheckSourceStoresTheResult(t *testing.T) {
 	if _, err := CheckSource(context.Background(), d, "ghost"); !errors.Is(err, dataset.ErrNotFound) {
 		t.Fatalf("missing %v", err)
 	}
-	st.sources["web"] = Source{ID: "web", Kind: KindURL}
-	if _, err := CheckSource(context.Background(), d, "web"); !errors.Is(err, ErrNotBuilt) {
-		t.Fatalf("url %v", err)
-	}
 	d.Checker = fakeChecker{err: errors.New("lambda down")}
 	if _, err := CheckSource(context.Background(), d, "noaa"); err == nil {
 		t.Fatal("want checker error")

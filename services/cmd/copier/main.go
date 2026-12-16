@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
+	"net/http"
 	"os"
 	"strconv"
 	"time"
@@ -82,8 +84,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("start copier: %v", err)
 	}
+	client := s3.NewFromConfig(awsCfg)
+	transport, _ := http.DefaultTransport.(*http.Transport)
+	fetch := &source.Fetcher{HTTP: source.NewSafeClient(net.DefaultResolver, transport.Clone()), S3: client,
+		Landing: os.Getenv("CEAP_LANDING_BUCKET"), Account: os.Getenv("CEAP_ACCOUNT")}
 	c := source.Copier{
-		S3: s3.NewFromConfig(awsCfg), Landing: os.Getenv("CEAP_LANDING_BUCKET"), Account: os.Getenv("CEAP_ACCOUNT"),
+		S3: client, Fetch: fetch, Landing: os.Getenv("CEAP_LANDING_BUCKET"), Account: os.Getenv("CEAP_ACCOUNT"),
 		StageRegion: awsCfg.Region, MaxObjects: readMaxObjects(os.Getenv), ListBudget: 10 * time.Minute, Now: time.Now,
 	}
 	lambda.Start(newHandler(c))

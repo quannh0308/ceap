@@ -35,6 +35,7 @@ type Item struct {
 	Op       string `json:"op"`
 	Key      string `json:"key"`
 	ETag     string `json:"etag"`
+	Since    string `json:"since,omitempty"`
 	Dest     string `json:"dest"`
 	Size     int64  `json:"size"`
 	Part     int    `json:"part,omitempty"`
@@ -53,10 +54,12 @@ type Complete struct {
 }
 
 // PartSizeFor is 512 MiB, or the whole MiB that keeps the object within 10,000 parts.
-func PartSizeFor(size int64) int64 {
+func PartSizeFor(size int64) int64 { return partSizeFrom(PartSize, size) }
+
+func partSizeFrom(base, size int64) int64 {
 	const mib = int64(1) << 20
 	need := (size + MaxParts - 1) / MaxParts
-	return max(PartSize, (need+mib-1)/mib*mib)
+	return max(base, (need+mib-1)/mib*mib)
 }
 
 type Plan struct {

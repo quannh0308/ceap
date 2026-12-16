@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -46,6 +47,7 @@ type Copier struct {
 	MaxObjects  int
 	ListBudget  time.Duration
 	Now         func() time.Time
+	Fetch       *Fetcher
 }
 
 // Listing is what an import's list step found and planned.
@@ -70,6 +72,9 @@ func ownerOf(s Source) *string {
 
 func (c Copier) CheckAccess(ctx context.Context, s Source) Check {
 	out := Check{CheckedAt: c.Now().UTC()}
+	if s.Kind == KindURL {
+		return c.checkURL(ctx, s, out)
+	}
 	list, err := c.S3.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(s.Bucket), Prefix: aws.String(s.Prefix), MaxKeys: aws.Int32(1), ExpectedBucketOwner: ownerOf(s)})
 	if err != nil {
 		out.Problems = append(out.Problems, describeAccessError(err, "list "+s.Bucket+"/"+s.Prefix, "s3:ListBucket on the bucket with the s3:prefix condition"))
@@ -89,6 +94,19 @@ func (c Copier) CheckAccess(ctx context.Context, s Source) Check {
 	return out
 }
 
+func (c Copier) checkURL(ctx context.Context, s Source, out Check) Check {
+	r, err := HeadURL(ctx, c.Fetch.HTTP, s.URL)
+	if err != nil {
+		out.Problems = append(out.Problems, "the copier could not read the URL: "+err.Error())
+		return out
+	}
+	out.OK, out.SampleKey = true, r.URL
+	if !r.Ranges {
+		out.Problems = append(out.Problems, fmt.Sprintf("the server takes no byte ranges, so the file is copied in one stream of at most %d GiB", StreamMaxBytes>>30))
+	}
+	return out
+}
+
 func describeAccessError(err error, what, grant string) string {
 	var api smithy.APIError
 	if errors.As(err, &api) && (api.ErrorCode() == "AccessDenied" || api.ErrorCode() == "Forbidden" || strings.Contains(api.ErrorCode(), "403")) {
@@ -102,15 +120,7 @@ func describeAccessError(err error, what, grant string) string {
 
 // ListSource lists the prefix, plans the copy, opens the multipart uploads and writes the manifest and plan files.
 func (c Copier) ListSource(ctx context.Context, s Source, dataset string, version int) (Listing, error) {
-	objs, err := c.listAll(ctx, s)
-	if err != nil {
-		return Listing{}, err
-	}
-	kept, format, err := SelectObjects(objs, s.Prefix, s.Include, c.MaxObjects)
-	if err != nil {
-		return Listing{}, err
-	}
-	plan, err := BuildPlan(kept, dataset, version, s.Prefix)
+	kept, format, plan, err := c.planSource(ctx, s, dataset, version)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -128,6 +138,27 @@ func (c Copier) ListSource(ctx context.Context, s Source, dataset string, versio
 	est := EstimateCopy(plan, kept, s.Region, c.StageRegion)
 	return Listing{Objects: est.Objects, Bytes: est.Bytes, Format: format, Items: len(plan.Items), Completes: len(plan.Completes), Estimate: est,
 		ItemsKey: itemsKey, DoneKey: doneKey, DataURI: "s3://" + c.Landing + "/" + DataPrefix(dataset, version)}, nil
+}
+
+func (c Copier) planSource(ctx context.Context, s Source, dataset string, version int) ([]Object, string, Plan, error) {
+	if s.Kind == KindURL {
+		r, err := HeadURL(ctx, c.Fetch.HTTP, s.URL)
+		if err != nil {
+			return nil, "", Plan{}, err
+		}
+		plan, err := PlanURL(r, dataset, version)
+		return []Object{{Key: r.URL, Size: r.Length, ETag: r.ETag}}, DetectFormat(path.Base(mustPath(r.URL))), plan, err
+	}
+	objs, err := c.listAll(ctx, s)
+	if err != nil {
+		return nil, "", Plan{}, err
+	}
+	kept, format, err := SelectObjects(objs, s.Prefix, s.Include, c.MaxObjects)
+	if err != nil {
+		return nil, "", Plan{}, err
+	}
+	plan, err := BuildPlan(kept, dataset, version, s.Prefix)
+	return kept, format, plan, err
 }
 
 func (c Copier) listAll(ctx context.Context, s Source) ([]Object, error) {
@@ -184,17 +215,22 @@ func (c Copier) putJSON(ctx context.Context, key string, body any) error {
 
 // CopyItems copies one batch of the plan, skipping whole objects whose landing copy already has the planned size.
 func (c Copier) CopyItems(ctx context.Context, s Source, items []Item) error {
-	for _, it := range items {
-		if err := c.copyItem(ctx, s, it); err != nil {
+	for i := range items {
+		if err := c.copyItem(ctx, s, &items[i]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (c Copier) copyItem(ctx context.Context, s Source, it Item) error {
+func (c Copier) copyItem(ctx context.Context, s Source, it *Item) error {
 	from := s.Bucket + "/" + escapeKey(it.Key)
-	if it.Op == "part" {
+	switch it.Op {
+	case "urlpart":
+		return c.Fetch.CopyPart(ctx, *it)
+	case "urlstream":
+		return c.streamOnce(ctx, *it)
+	case "part":
 		_, err := c.S3.UploadPartCopy(ctx, &s3.UploadPartCopyInput{Bucket: aws.String(c.Landing), Key: aws.String(it.Dest), UploadId: aws.String(it.UploadID),
 			PartNumber: aws.Int32(int32(it.Part)), CopySource: aws.String(from), CopySourceRange: aws.String(it.Range), CopySourceIfMatch: aws.String(it.ETag),
 			ExpectedSourceBucketOwner: ownerOf(s), ExpectedBucketOwner: aws.String(c.Account)})
@@ -208,6 +244,14 @@ func (c Copier) copyItem(ctx context.Context, s Source, it Item) error {
 		CopySourceIfMatch: aws.String(it.ETag), ExpectedSourceBucketOwner: ownerOf(s), ExpectedBucketOwner: aws.String(c.Account),
 		ChecksumAlgorithm: types.ChecksumAlgorithmCrc64nvme})
 	return describeCopyError(err, it.Key)
+}
+
+func (c Copier) streamOnce(ctx context.Context, it Item) error {
+	landed, err := c.landedSize(ctx, it.Dest)
+	if err != nil || (landed >= 0 && landed == it.Size) {
+		return err
+	}
+	return c.Fetch.Stream(ctx, it)
 }
 
 func describeCopyError(err error, key string) error {
