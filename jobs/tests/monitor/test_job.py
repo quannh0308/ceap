@@ -148,3 +148,12 @@ def test_a_shadow_point_counts_only_labels_that_arrived_after_scoring() -> None:
     assert not monitor.arrived_after((1, datetime(2018, 4, 2)), {"scored_at": scored})
     assert not monitor.arrived_after(None, {"scored_at": scored})
     assert not monitor.arrived_after((1, datetime(2018, 5, 3)), {"scored_at": None})
+
+
+def test_the_cost_counts_the_glue_start_up() -> None:
+    from datetime import UTC, datetime
+
+    db = Db()
+    cost = monitor.record_cost(db, "t", "shop", 60.0, datetime(2026, 12, 16, tzinfo=UTC))
+    assert cost == round(150 / 3600 * 2 * 0.44, 4)
+    assert db.items[("MONITORCOST#shop", "M#2026-12")]["runs"]["N"] == "1"

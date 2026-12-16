@@ -27,6 +27,9 @@ from ceap_jobs.session import Catalog, build_session
 
 DPU = 2
 DPU_HOUR = 0.44
+# shortcut: Glue bills its start-up, which the job cannot time (69 to 80 s on dev,
+# 2026-12-16). Read DPUSeconds from the Glue API if this drifts.
+STARTUP_SECONDS = 90
 Predict = Callable[[list[dict[str, Any]]], list[float]]
 
 
@@ -310,7 +313,7 @@ def raise_change(ctx: dict[str, Any], name: str, state: str, reason: str) -> Non
 
 
 def record_cost(db: Any, table: str, dataset: str, seconds: float, now: datetime) -> float:
-    cost = round(seconds / 3600 * DPU * DPU_HOUR, 4)
+    cost = round((seconds + STARTUP_SECONDS) / 3600 * DPU * DPU_HOUR, 4)
     db.update_item(
         TableName=table,
         Key={"pk": {"S": f"MONITORCOST#{dataset}"}, "sk": {"S": f"M#{now:%Y-%m}"}},
