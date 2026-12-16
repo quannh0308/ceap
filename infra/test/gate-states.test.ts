@@ -1,6 +1,9 @@
 import { App, Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
+import jsonata from 'jsonata';
 import { GATE_PREFIX } from '../lib/gate-state';
+import { IMPORT_FAILURE_REASON } from '../lib/import-workflow';
+import { FAILURE_REASON } from '../lib/ingest-workflow';
 import { buildStacks } from './helpers';
 
 interface State {
@@ -119,4 +122,15 @@ test('each gated Glue run carries its reservation and the run size the gate rese
   const copyGate = machines['ceap-test-import'].States.GateCopy;
   expect((copyGate.Arguments as { Payload: Record<string, unknown> }).Payload.usd).toBe('{% $copyUsd %}');
   expect(machines['ceap-test-import'].States.Complete.Next).toBe('SettleCopy');
+});
+
+test.each([
+  [IMPORT_FAILURE_REASON, '{"errorMessage":"copy did not start: the Data jobs budget of Fraud is reached","errorType":"BudgetRefused"}', 'copy did not start: the Data jobs budget of Fraud is reached'],
+  [FAILURE_REASON, '{"errorMessage":"ingest did not start: over","errorType":"BudgetRefused"}', 'ingest did not start: over'],
+  [IMPORT_FAILURE_REASON, 'plain', 'States.TaskFailed: plain'],
+])('a refused step writes the gate message as the reason', async (reason, cause, want) => {
+  const expression = reason.replace(/^\{%/, '').replace(/%\}$/, '');
+  const error = cause === 'plain' ? 'States.TaskFailed' : 'BudgetRefused';
+  const bindings = { states: { input: { Error: error, Cause: cause } }, parse: (text: string) => JSON.parse(text) };
+  expect(await jsonata(expression).evaluate({}, bindings)).toBe(want);
 });

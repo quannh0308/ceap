@@ -17,7 +17,11 @@ const VERSION_KEY = "{'pk': {'S': 'DATASET#' & $id}, 'sk': {'S': 'VERSION#' & $f
 const IMPORT_KEY = "{'pk': {'S': 'DATASET#' & $id}, 'sk': {'S': 'IMPORT#' & $formatNumber($version, '000000')}}";
 const PLAN = "'imports/' & $id & '/' & $string($version) & '/_plan/'";
 const STATUS = { '#s': 'status' };
-const REASON = "{% $substring($states.input.Error & ($exists($states.input.Cause) ? ': ' & $string($states.input.Cause) : ''), 0, 1000) %}";
+export const IMPORT_FAILURE_REASON = [
+  "{% ($cause := $exists($states.input.Cause) ? $string($states.input.Cause) : '';",
+  " $lambda := $contains($cause, '\"errorMessage\"') ? $parse($cause).errorMessage : '';",
+  " $substring($lambda ? $string($lambda) : ($states.input.Error & ($cause = '' ? '' : ': ' & $cause)), 0, 1000)) %}",
+].join('');
 
 export function importMachineName(config: StageConfig): string {
   return `ceap-${config.stage}-import`;
@@ -302,7 +306,7 @@ function copyStates(config: StageConfig, table: dynamodb.ITableV2, landing: s3.I
 }
 
 function failStates(table: dynamodb.ITableV2, copier: string): Record<string, State> {
-  const failed = { ':s': { S: 'FAILED' }, ':r': { S: REASON }, ':t': { S: NOW } };
+  const failed = { ':s': { S: 'FAILED' }, ':r': { S: IMPORT_FAILURE_REASON }, ':t': { S: NOW } };
   return {
     AbortUploads: {
       ...invokeCopier(copier, "{% {'op': 'abort', 'dataset': $id, 'version': $version} %}", 'RecordFailure', []),

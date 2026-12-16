@@ -85,10 +85,18 @@ type LimitError struct {
 	Estimate float64
 }
 
+// usd writes an amount in cents, and an amount under a cent as such, so a small estimate never reads as zero.
+func usd(v float64) string {
+	if v > 0 && v < 0.005 {
+		return "under 0.01 USD"
+	}
+	return fmt.Sprintf("%.2f USD", v)
+}
+
 func (e *LimitError) Error() string {
 	if e.Kind != KindAI && e.Estimate > 0 {
-		return fmt.Sprintf("the %s budget of %s has %.2f of %.2f USD used this month and this job may cost %.2f USD; an admin of %s can raise it",
-			budgetName(e.Kind), e.UnitName, e.Used, e.Limit, e.Estimate, e.UnitName)
+		return fmt.Sprintf("the %s budget of %s has %s of %s used this month and this job may cost %s; an admin of %s can raise it",
+			budgetName(e.Kind), e.UnitName, usd(e.Used), usd(e.Limit), usd(e.Estimate), e.UnitName)
 	}
 	return fmt.Sprintf("the %s budget of %s is reached: %.2f of %.2f USD this month; an admin of %s can raise it",
 		budgetName(e.Kind), e.UnitName, e.Used, e.Limit, e.UnitName)

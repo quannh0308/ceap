@@ -333,6 +333,13 @@ func TestAStageWithNoUnitsHoldsGlueToTheStageLimit(t *testing.T) {
 	}
 }
 
+func TestASmallEstimateNeverReadsAsZero(t *testing.T) {
+	e := &org.LimitError{Kind: org.KindGlue, UnitName: "Fraud", Used: 0.010267, Limit: 0, Estimate: 0.0001}
+	if got := e.Error(); got != "the Data jobs budget of Fraud has 0.01 USD of 0.00 USD used this month and this job may cost under 0.01 USD; an admin of Fraud can raise it" {
+		t.Fatalf("message %q", got)
+	}
+}
+
 func TestGlueRunUSDCountsWorkersDPUAndTimeout(t *testing.T) {
 	if got := org.GlueRunUSD("G.1X", 2, 30*time.Minute); got != 0.44 {
 		t.Fatalf("2 G.1X for 30 minutes: %v", got)
