@@ -15,7 +15,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/remedy"
 )
 
-const gapsNote = "Error shares add up to 1 only within one feature's slices, its \"other\" slice included."
+const gapsNote = "Error shares add up to 1 only within one feature's slices, its \"other\" or \"missing\" slice included."
 
 var errRemedyConflict = errors.New("remedy conflict")
 
@@ -171,6 +171,9 @@ func convertRungs(rows []remedy.Row) []gen.RemedyRung {
 		}
 		if r.Proposal {
 			g.Proposal = &r.Proposal
+		}
+		if r.Accepted {
+			g.Accepted = &r.Accepted
 		}
 		out = append(out, g)
 	}

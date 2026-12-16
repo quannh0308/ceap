@@ -95,7 +95,7 @@ function costText(r: RemedyRung): string {
 }
 
 function canAccept(r: RemedyRung, mode: string): boolean {
-  if (!r.applies || mode === 'off') return false;
+  if (!r.applies || mode === 'off' || r.accepted) return false;
   return Boolean(r.proposal) || (r.rung >= 4 && r.trigger);
 }
 
@@ -103,7 +103,8 @@ function RungBody({ r, actions, mode }: { r: RemedyRung; actions: Actions; mode:
   if (!r.applies) return <p className="muted">{r.gateText}</p>;
   return (
     <>
-      <p><strong>Trigger:</strong> {r.trigger ? 'holds' : 'does not hold'}: {r.triggerText}.</p>
+      <p><strong>Trigger ({r.trigger ? 'holds' : 'does not hold'}):</strong> {r.triggerText}.</p>
+      {r.accepted && <p><Chip tone="success">Accepted</Chip> A person accepted this rung.</p>}
       <p><strong>Gate:</strong> {r.gateText}</p>
       <p className="muted">{costText(r)}</p>
       {canAccept(r, mode) && <Button variant="tonal" disabled={actions.run.isPending} onClick={() => actions.run.mutate(r.rung)}>{r.rung >= 4 ? 'Accept the proposal' : `Run rung ${r.rung}`}</Button>}

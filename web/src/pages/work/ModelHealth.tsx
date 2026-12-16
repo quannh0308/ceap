@@ -198,7 +198,7 @@ function Series({ h }: { h: ModelHealth }) {
 }
 
 function Body({ h }: { h: ModelHealth }) {
-  if (h.state === 'not_monitored' && !h.dataVersion) return <p>{h.verdict}</p>;
+  if (!h.dataVersion) return h.attention ? null : <p>{h.verdict}</p>;
   return (
     <>
       {h.tooFew ? <Banner tone="info" icon="info">{h.verdict}</Banner> : <div id="drift"><DriftPanel h={h} /></div>}
@@ -228,7 +228,7 @@ function Notes({ h }: { h: ModelHealth }) {
     <>
       {h.replay && <Banner tone="info" icon="info">Data version {h.dataVersion}: {h.replay}. The labels are real; only the arrival of versions is replayed{h.replay.startsWith('planted') ? ', and the shift is planted' : ''}.</Banner>}
       {h.skipped && <Banner tone="info" icon="info">{h.skipped} This is a cost cap: the monitor runs at most 2 times a day per dataset and up to USD 5.00 a month. The next data version starts the next run.</Banner>}
-      {h.attention && <Banner tone="warning" icon="info">{h.attention}</Banner>}
+      {h.attention && h.dataVersion && <Banner tone="warning" icon="info">{h.attention}</Banner>}
       {h.next && !h.attention && <p className="next-step"><strong>Next:</strong> {h.next} <Link to={`/models/${h.ref}/remedy`} className="text-link">Remedies</Link></p>}
     </>
   );

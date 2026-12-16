@@ -42,7 +42,7 @@ type Row struct {
 	TriggerText, Gate, Detail string
 	Who                       string
 	CostUSD, CapUSD, UsedUSD  float64
-	Proposal                  bool
+	Proposal, Accepted        bool
 }
 
 // Repurchase labels arrive after 180 days, so its changes are rolled back by a person only.
@@ -167,6 +167,7 @@ func Rows(f Facts, e Evidence) []Row {
 			r.Detail = notHere(rung, f.Path)
 		}
 		r.Proposal = r.Applies && r.Gate == GatePassed && waits(f, rung, held)
+		r.Accepted = rung >= FixFeatures && Accepted(f.Events, rung)
 		out = append(out, r)
 	}
 	return out
@@ -199,6 +200,10 @@ func whoRuns(rung int, mode string) string {
 		return "CEAP, in propose and auto"
 	case rung >= FixFeatures:
 		return "a person"
+	case rung == Retrain && mode == Auto:
+		return "the weekly relearn, within its cap; a passed gate makes it the champion"
+	case rung == Retrain:
+		return "the weekly relearn; a passed gate waits for a person"
 	case mode == Auto:
 		return "CEAP, within its cap"
 	}

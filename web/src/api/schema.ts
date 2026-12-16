@@ -4475,6 +4475,8 @@ export interface components {
             usedUsd: number;
             /** @description A passed gate waits for a person */
             proposal?: boolean;
+            /** @description A person accepted this rung after its trigger last came up */
+            accepted?: boolean;
         };
         RemedyEvent: {
             at: string;

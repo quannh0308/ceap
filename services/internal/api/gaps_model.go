@@ -38,7 +38,7 @@ func (s *Server) GetModelGaps(ctx context.Context, req gen.GetModelGapsRequestOb
 }
 
 func gapsVerdict(g *remedy.Gaps) (state, verdict string) {
-	on := fmt.Sprintf("on %s %s of data version %d", formatCount(g.Examples), g.Source, g.DataVersion)
+	on := fmt.Sprintf("on %s %s examples of data version %d", formatCount(g.Examples), g.Source, g.DataVersion)
 	if len(g.Confirmed) == 0 {
 		return "none", "No slice holds more error than its base rate explains, " + on + "."
 	}

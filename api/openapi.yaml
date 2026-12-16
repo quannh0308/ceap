@@ -7158,6 +7158,7 @@ components:
         capUsd: { type: number, format: double }
         usedUsd: { type: number, format: double, description: Spent on this rung this month }
         proposal: { type: boolean, description: A passed gate waits for a person }
+        accepted: { type: boolean, description: A person accepted this rung after its trigger last came up }
     RemedyEvent:
       type: object
       required: [at, rung, action, text]

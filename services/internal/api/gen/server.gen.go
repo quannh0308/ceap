@@ -4288,6 +4288,9 @@ type RemedyModeChange struct {
 
 // RemedyRung defines model for RemedyRung.
 type RemedyRung struct {
+	// Accepted A person accepted this rung after its trigger last came up
+	Accepted *bool `json:"accepted,omitempty"`
+
 	// Applies False when the rung does not apply on this path
 	Applies bool    `json:"applies"`
 	CapUsd  float64 `json:"capUsd"`
