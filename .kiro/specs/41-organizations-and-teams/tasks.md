@@ -62,9 +62,9 @@ Risks that could double a part:
   - [x] 5.1 Test first: Tree shows units in reach with kind and member count, and units above as names only; Members adds, changes and removes a role; roles from above show as "from <unit>"; 390 px
   - _Requirements: 12.2, 12.3_
 
-- [ ] 41a.6 Proof and docs (0.5 day)
-  - [ ] 6.1 The move on a copy of the dev state table; counts and the dry-run lists into the proof doc; then on dev
-  - [ ] 6.2 Doc 05 terms (organization, unit, kind, unit path, owning unit, member, role, right, reach, run approver list); docs 02, 04, 06, 07, README
+- [x] 41a.6 Proof and docs (0.5 day)
+  - [x] 6.1 The move on a copy of the dev state table; counts and the dry-run lists into the proof doc; then on dev
+  - [x] 6.2 Doc 05 terms (organization, unit, kind, unit path, owning unit, member, role, right, reach, run approver list); docs 02, 04, 06, 07, README
   - _Requirements: 15.1, 15.3_
 
 ## Part 41b1: One guard for every caller (3.5-4.5 days)
