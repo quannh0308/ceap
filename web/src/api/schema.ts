@@ -1892,6 +1892,8 @@ export interface components {
             id: string;
             format: components["schemas"]["DatasetFormat"];
             fileName: string;
+            /** @description The unit that owns a new dataset; needed only when the person has roles on more than one unit */
+            unit?: string;
         };
         PresignedPost: {
             url: string;
@@ -2426,6 +2428,8 @@ export interface components {
             specYaml: string;
             /** @description gaps.sql, at most 32 KB */
             gapsSql: string;
+            /** @description The unit that owns a new program; needed only when the person has roles on more than one unit */
+            unit?: string;
         };
         ProgramIssue: {
             path: string;
@@ -4085,6 +4089,8 @@ export interface components {
         };
         MemoInput: {
             source: components["schemas"]["MemoSource"];
+            /** @description The unit that owns a new memo; needed only when the person has roles on more than one unit */
+            unit?: string;
         };
         MemoUpdate: {
             action: string;
@@ -4174,6 +4180,8 @@ export interface components {
             blocks: components["schemas"]["ReportBlock"][];
             /** @description true to record an export of this version in the audit trail */
             export?: boolean;
+            /** @description The unit that owns a new report; needed only when the person has roles on more than one unit */
+            unit?: string;
         };
         ReportList: {
             items: {

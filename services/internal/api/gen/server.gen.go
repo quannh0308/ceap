@@ -2312,6 +2312,9 @@ type DatasetRegistration struct {
 
 	// Id Must match ^[a-z][a-z0-9_]{1,39}$
 	Id string `json:"id"`
+
+	// Unit The unit that owns a new dataset; needed only when the person has roles on more than one unit
+	Unit *string `json:"unit,omitempty"`
 }
 
 // DatasetRoles defines model for DatasetRoles.
@@ -2973,6 +2976,9 @@ type MemoChart struct {
 // MemoInput defines model for MemoInput.
 type MemoInput struct {
 	Source MemoSource `json:"source"`
+
+	// Unit The unit that owns a new memo; needed only when the person has roles on more than one unit
+	Unit *string `json:"unit,omitempty"`
 }
 
 // MemoInterval defines model for MemoInterval.
@@ -3583,6 +3589,9 @@ type ProgramSubmission struct {
 
 	// SpecYaml program.yaml, at most 64 KB
 	SpecYaml string `json:"specYaml"`
+
+	// Unit The unit that owns a new program; needed only when the person has roles on more than one unit
+	Unit *string `json:"unit,omitempty"`
 }
 
 // ProgramSummary defines model for ProgramSummary.
@@ -3943,6 +3952,9 @@ type ReportInput struct {
 	// Export true to record an export of this version in the audit trail
 	Export *bool  `json:"export,omitempty"`
 	Title  string `json:"title"`
+
+	// Unit The unit that owns a new report; needed only when the person has roles on more than one unit
+	Unit *string `json:"unit,omitempty"`
 }
 
 // ReportList defines model for ReportList.

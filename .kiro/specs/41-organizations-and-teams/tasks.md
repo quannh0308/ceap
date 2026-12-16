@@ -69,9 +69,9 @@ Risks that could double a part:
 
 ## Part 41b1: One guard for every caller (3.5-4.5 days)
 
-- [ ] 41b1.1 Declarations and the generated guard (1.5-2 days, first commit)
-  - [ ] 1.1 Read every handler; confirm Appendix A of the design; list each body id, second object and catalog read; confirm the list of rights a scientist loses
-  - [ ] 1.2 `x-ceap-right`, `x-ceap-object` and `x-ceap-also` on every operation; `services/internal/access/gen` writes `table_gen.go` and `guard_gen.go`; test first: an operation with no row fails; a strict-server method with no guard method fails; only `getAnswerPage` and `postResults` are `public`
+- [x] 41b1.1 Declarations and the generated guard (1.5-2 days, first commit)
+  - [x] 1.1 Read every handler; confirm Appendix A of the design; list each body id, second object and catalog read; confirm the list of rights a scientist loses
+  - [x] 1.2 `x-ceap-right`, `x-ceap-object` and `x-ceap-also` on every operation; `services/internal/access/gen` writes `table_gen.go` and `guard_gen.go`; test first: an operation with no row fails; a strict-server method with no guard method fails; only `getAnswerPage` and `postResults` are `public`
   - _Requirements: 4.1, 4.7_
 
 - [ ] 41b1.2 Every caller through the guard (1 day)

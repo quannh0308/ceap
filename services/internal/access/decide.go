@@ -49,6 +49,7 @@ type Decider struct {
 	Resolver *org.Resolver
 	Records  Records
 	Now      func() time.Time
+	Fixed    map[string][]org.Member
 
 	mu     sync.Mutex
 	owners map[string]entry[org.Owner]
@@ -76,7 +77,7 @@ func (d *Decider) Decide(ctx context.Context, person string, obj Object, right o
 	if !ok {
 		return Decision{Status: http.StatusNotFound, Need: right}, nil
 	}
-	ms, err := d.Resolver.Memberships(ctx, person)
+	ms, err := d.Members(ctx, person)
 	if err != nil {
 		return Decision{}, err
 	}
@@ -99,6 +100,14 @@ func (d *Decider) Decide(ctx context.Context, person string, obj Object, right o
 		out.Status = http.StatusForbidden
 	}
 	return out, nil
+}
+
+// Members reads a person's roles; a fixed principal such as the agent has its roles set in code.
+func (d *Decider) Members(ctx context.Context, person string) ([]org.Member, error) {
+	if ms, ok := d.Fixed[person]; ok {
+		return ms, nil
+	}
+	return d.Resolver.Memberships(ctx, person)
 }
 
 func fits(level string, right org.Right) bool {
@@ -152,6 +161,12 @@ func (d *Decider) readOwner(ctx context.Context, obj Object) (org.Owner, bool, e
 	d.owners[obj.Key()] = entry[org.Owner]{value: o, until: d.Now().Add(org.CacheTTL)}
 	d.mu.Unlock()
 	return o, found, nil
+}
+
+func (d *Decider) remember(o org.Owner) {
+	d.mu.Lock()
+	d.owners[Object{Kind: o.Kind, ID: o.ID}.Key()] = entry[org.Owner]{value: o, until: d.Now().Add(org.CacheTTL)}
+	d.mu.Unlock()
 }
 
 func (d *Decider) readGrants(ctx context.Context, obj Object) ([]org.Grant, error) {

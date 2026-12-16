@@ -23,6 +23,7 @@ linters:
             - '**/internal/**'
             - '!**/internal/api/**'
             - '!**/internal/mcp/**'
+            - '!**/internal/access/**'
           deny:
             - pkg: github.com/quannh0308/ceap/services/internal/api
               desc: domain packages must not import the REST layer

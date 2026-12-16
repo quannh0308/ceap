@@ -19,5 +19,12 @@ if ! diff -q "$tmp/tools_gen.go" internal/mcp/tools_gen.go >/dev/null; then
   echo "internal/mcp/tools_gen.go is stale: run make generate"
   status=1
 fi
+go run ./internal/access/gen "$spec" "$tmp"
+for f in table_gen.go guard_gen.go; do
+  if ! diff -q "$tmp/$f" "internal/access/$f" >/dev/null; then
+    echo "internal/access/$f is stale: run make generate"
+    status=1
+  fi
+done
 [ "$status" -eq 0 ] && echo "generated code matches api/openapi.yaml"
 exit "$status"

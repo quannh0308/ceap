@@ -70,6 +70,7 @@ generate:
 	cd services/internal/api/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
 	cd services/internal/client/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
 	cd services/internal/mcp && $(RUN) go generate .
+	cd services/internal/access && $(RUN) go generate .
 	cd web && $(RUN) npm run --silent generate
 
 fixtures:

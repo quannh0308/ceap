@@ -834,6 +834,36 @@ this list is a plan and each part rebases on `develop` first.
 Read from `api/openapi.yaml` at `fbe0fc1`. Task 41b1.1 confirms each
 row against its handler. `approve_run` is the run approval rule.
 
+**Confirmed by task 41b1.1 (2026-12-16).** The declarations now live in
+`api/openapi.yaml` on all 106 operations (40 and 41a added 24), and
+`services/internal/access/table_gen.go` lists them. Changes from the
+draft below, each read from the handler:
+
+- `listApps`, `getApp` and `getEnforce` are `signed_in`, not `org`:
+  program templates and Settings read them for every member, and only
+  changes need the root (Requirement 2.4).
+- `decideProposal` is `approve` on `org`: a proposal comes from the ops
+  agent about an alarm, and alarms belong to the root (Part 41b2,
+  Lists).
+- `postPrograms` declares `program:body.specYaml`: the program id and
+  its input datasets (`dataset` and `joins`) sit inside `program.yaml`;
+  each input needs `use`.
+- `createMemo` is `memo:new` with `analyse`, also
+  `dataset:body.source.family:analyse`; `createReport` is
+  `report:new`. A `new` object takes the picked unit, and the guard
+  writes its owner item from the `201` answer's `id`.
+- Unit routes declare `unit:path.id` or `unit:body.parent`; a unit
+  above a person's role may be read by name.
+- New 40 and 41a reads (`getPin`, `getLineage`, `search`, memos,
+  reports, `listAudit`, model health and drift) follow the read rows.
+- A second object found in a body: report blocks name pins and memos
+  (`blocks[].pin`, `blocks[].memo`, `blocks[].chart.pin`). Part 41b2,
+  Pins, checks them.
+- One more right a scientist loses: `postRunApproval` on a program with
+  an empty run approver list. Today any signed-in person may approve
+  such a run; after the move it needs `approve` (the run approval
+  rule).
+
 | Operation | Right | Object |
 |---|---|---|
 | `listTokens` | read | self |
