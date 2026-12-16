@@ -4,7 +4,7 @@ import { Chip, type Tone } from '../../ui/Chip';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { HEALTH_WORDS } from './docQueries';
 import { DRIFT_WORDS, PSI_DRIFTED, PSI_WATCH, scaleOf, share, useModelHealth, type HealthFeature, type ModelHealth, type ShadowPoint } from './healthQueries';
-import { PinnedValue, SourceButton } from './SourcePanel';
+import { PinnedValue, SourceButton, useOpenSource } from './SourcePanel';
 import { STATE_WORDS, type StepCard } from './queries';
 
 const HEALTH_TONES: Record<string, Tone> = { healthy: 'success', watch: 'warning', attention: 'error', not_monitored: 'neutral' };
@@ -26,6 +26,12 @@ function StepView({ card }: { card: StepCard }) {
   );
 }
 
+function Score({ value, pin, label }: { value: number; pin: string; label: string }) {
+  const open = useOpenSource();
+  const text = value.toFixed(3);
+  return <button type="button" className="pin-value" onClick={() => open(pin)} aria-label={`${label} ${text}: show the source`}>{text}</button>;
+}
+
 function at(v: number, scale: number): string {
   return `${Math.min(100, (100 * v) / scale)}%`;
 }
@@ -44,7 +50,7 @@ function DriftRow({ f, scale }: { f: HealthFeature; scale: number }) {
         <span className="drift-tick" style={{ left: at(f.nullPsi, scale) }} />
       </div>
       <p className="drift-numbers muted">
-        PSI <PinnedValue value={f.psi} unit="score" pin={f.pin} label={`PSI of ${f.label}`} />, noise gives up to {f.nullPsi.toFixed(3)}
+        PSI <Score value={f.psi} pin={f.pin} label={`PSI of ${f.label}`} />, noise gives up to {f.nullPsi.toFixed(3)}
         {f.ks !== undefined && f.nullKs !== undefined && <>; KS {f.ks.toFixed(3)}, noise up to {f.nullKs.toFixed(3)}</>}
         ; missing {share(f.missingRef)} then {share(f.missingNow)}
         {f.importance !== undefined && <>; weight in the model {share(f.importance)}</>}
@@ -71,7 +77,7 @@ function DriftPanel({ h }: { h: ModelHealth }) {
 function PredictionPanel({ f }: { f: HealthFeature }) {
   return (
     <Card title="Prediction drift">
-      <p className="muted">The model&apos;s chances on today&apos;s records against the reference records, in the bins of the reference. PSI <PinnedValue value={f.psi} unit="score" pin={f.pin} label="PSI of the chances" />, noise gives up to {f.nullPsi.toFixed(3)}: {DRIFT_WORDS[f.state].toLowerCase()}.</p>
+      <p className="muted">The model&apos;s chances on today&apos;s records against the reference records, in the bins of the reference. PSI <Score value={f.psi} pin={f.pin} label="PSI of the chances" />, noise gives up to {f.nullPsi.toFixed(3)}: {DRIFT_WORDS[f.state].toLowerCase()}.</p>
       <ul className="bin-list">
         {f.bins.map((b, i) => (
           <li key={b} className="bin-row">
@@ -124,7 +130,7 @@ function PointRow({ p }: { p: ShadowPoint }) {
       <th scope="row">Data version {p.dataVersion}</th>
       <td>{count(p.records)} records, {count(p.positives)} positive</td>
       <td>{p.championVersion ? `version ${p.championVersion}` : 'the rule'}: AUC {p.championAuc.toFixed(3)} ({p.championLow.toFixed(3)} to {p.championHigh.toFixed(3)})</td>
-      <td>version {p.challengerVersion}: AUC <PinnedValue value={p.challengerAuc} unit="score" pin={p.pin} label="challenger AUC" /> ({p.challengerLow.toFixed(3)} to {p.challengerHigh.toFixed(3)})</td>
+      <td>version {p.challengerVersion}: AUC <Score value={p.challengerAuc} pin={p.pin} label="challenger AUC" /> ({p.challengerLow.toFixed(3)} to {p.challengerHigh.toFixed(3)})</td>
       <td className="ci-cell" aria-hidden="true">
         <span className="ci ci-champion" style={span(p.championLow, p.championHigh)} />
         <span className="ci ci-challenger" style={span(p.challengerLow, p.challengerHigh)} />
@@ -197,7 +203,7 @@ export function ModelHealthPage() {
       <PageHeader title={`Model health: ${h.name}`} subtitle={`Learned on ${h.family ?? 'a program'}`}>
         <p className="verdict health-verdict"><Chip tone={HEALTH_TONES[h.state]}>{HEALTH_WORDS[h.state]}</Chip> {h.verdict}</p>
       </PageHeader>
-      {h.replay && <Banner tone="info" icon="info">This data version is replayed: {h.replay}. The labels are real; only the arrival of versions is replayed.</Banner>}
+      {h.replay && <Banner tone="info" icon="info">Data version {h.dataVersion}: {h.replay}. The labels are real; only the arrival of versions is replayed{h.replay.startsWith('planted') ? ', and the shift is planted' : ''}.</Banner>}
       {h.skipped && <Banner tone="warning" icon="info">{h.skipped}</Banner>}
       <section aria-label="Model health steps" className="loop">
         <ol className="step-grid step-grid-five">{h.steps.map((c) => <StepView key={c.number} card={c} />)}</ol>

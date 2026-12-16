@@ -19,7 +19,7 @@ test('the model health page leads with the verdict, then five loop 2 cards and t
   expect(within(cards[0]).getByText('Needs attention')).toBeInTheDocument();
   const titles = [...container.querySelectorAll('.card h2, .card h3')].map((h) => h.textContent);
   expect(titles).toEqual(['Data drift per feature', 'Prediction drift', 'Training-serving skew (known at training)', 'Labels', 'Champion vs challenger', 'Health over data versions']);
-  expect(screen.getByText(/replayed: planted/)).toBeInTheDocument();
+  expect(screen.getByText(/Data version 7: planted/)).toHaveTextContent('and the shift is planted');
   await expectNoSeriousIssues(container);
 });
 
@@ -31,7 +31,7 @@ test('drift bars come sorted with the 0.1 and 0.2 lines and the noise tick, and 
   expect(within(rows[0]).getByText('Drifted')).toBeInTheDocument();
   expect(rows[0].querySelectorAll('.drift-line')).toHaveLength(2);
   expect(rows[0].querySelector('.drift-tick')).not.toBeNull();
-  expect(within(rows[0]).getByRole('button', { name: /PSI of Days from purchase to delivery: show the source/ })).toBeInTheDocument();
+  expect(within(rows[0]).getByRole('button', { name: 'PSI of Days from purchase to delivery 0.264: show the source' })).toBeInTheDocument();
   expect(container.querySelector('.ci-cell')).not.toBeNull();
   expect(screen.getByText(/compares them only with each other/)).toBeInTheDocument();
 });
