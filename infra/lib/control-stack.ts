@@ -251,8 +251,7 @@ export class ControlStack extends Stack {
     new MonitorGate(this, 'MonitorGate', { config, key: props.key, bus: this.bus, handler, removalPolicy });
     this.createDashboard(config, handler);
     this.slo = new SloAlarms(this, 'Slo', { config, key: props.key, api: this.api, queues: [this.work.queue], deadLetters: [this.work.deadLetters] });
-    handler.addToRolePolicy(buildAlarmReadStatement(config));
-    handler.addToRolePolicy(buildShadowReadStatement());
+    [buildAlarmReadStatement(config), buildShadowReadStatement()].forEach((st) => handler.addToRolePolicy(st));
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
     new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
     new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });
