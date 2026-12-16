@@ -33,6 +33,7 @@ type datasetItem struct {
 	GSI1SK      string `dynamodbav:"gsi1sk,omitempty"`
 	Status      string `dynamodbav:"status"`
 	Reason      string `dynamodbav:"reason,omitempty"`
+	Skipped     string `dynamodbav:"checksSkipped,omitempty"`
 	Format      string `dynamodbav:"format"`
 	FileName    string `dynamodbav:"fileName"`
 	Table       string `dynamodbav:"table"`
@@ -141,7 +142,7 @@ func convertItem(id string, item datasetItem) (dataset.Dataset, error) {
 	return dataset.Dataset{
 		ID: id, Version: version, Format: dataset.Format(item.Format), FileName: item.FileName,
 		Status: dataset.Status(item.Status), Table: item.Table, RowCount: item.RowCount,
-		ColumnCount: item.ColumnCount, Reason: item.Reason, CreatedAt: created, UpdatedAt: updated, Schema: schema,
+		ColumnCount: item.ColumnCount, Reason: item.Reason, ChecksSkipped: item.Skipped, CreatedAt: created, UpdatedAt: updated, Schema: schema,
 	}, nil
 }
 

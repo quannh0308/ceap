@@ -1,7 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../demo/handlers';
-import { retailFullInsights } from '../demo/insights';
+import { buildDemoInsights, retailFullInsights } from '../demo/insights';
 import { DRAFT_KEY } from '../lib/draft';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
@@ -56,6 +57,13 @@ test('a dataset with no checks run shows no story', async () => {
   renderApp('/data/online_retail/details/tables');
   await screen.findByRole('heading', { name: 'What this data is' });
   expect(screen.queryByRole('heading', { name: 'About this data' })).not.toBeInTheDocument();
+});
+
+test('a version whose checks did not run says so and why', async () => {
+  server.use(http.get(`${API}/datasets/:id/insights`, () => HttpResponse.json({ ...buildDemoInsights('online_retail', 1), checksSkipped: 'the checks did not run: Glue.ConcurrentRunsExceededException' })));
+  renderApp('/data/online_retail/details/tables');
+  const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
+  expect(health).toHaveTextContent('The checks did not run: Glue.ConcurrentRunsExceededException. Nothing here says this version is healthy.');
 });
 
 test('describeTrend says which way the count moved', () => {

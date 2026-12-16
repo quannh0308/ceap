@@ -11,6 +11,7 @@ import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
 import { UNIT_ARG, readOwnerUnit } from './owner-unit';
 import { anomalyJobName } from './anomaly-job';
+import { ChecksWorkflow, recordChecksSkipped } from './checks-workflow';
 import { NAMESPACE } from './data-stack';
 import { GLUE_TIMEOUT_MINUTES, SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
@@ -58,6 +59,7 @@ export interface IngestWorkflowProps {
 export class IngestWorkflow extends Construct {
   readonly stateMachine: sfn.StateMachine;
   readonly rule: events.Rule;
+  readonly checks: ChecksWorkflow;
 
   constructor(scope: Construct, id: string, props: IngestWorkflowProps) {
     super(scope, id);
@@ -90,12 +92,13 @@ export class IngestWorkflow extends Construct {
       },
       targets: [new targets.SfnStateMachine(this.stateMachine)],
     });
+    this.checks = new ChecksWorkflow(this, 'Checks', props);
   }
 
   private buildDefinition(props: IngestWorkflowProps): sfn.IChainable {
     const ready = new sfn.Succeed(this, 'Ready');
-    const anomaly = this.runGlueStep(anomalyJobName(props.config), 'RunAnomaly', 'AnomalyFailed', this.mineQuestions(props, this.refreshHome(props, ready)));
-    const checks = this.runGlueStep(checksJobName(props.config), 'RunChecks', 'ChecksFailed', anomaly);
+    const anomaly = this.runGlueStep(props, anomalyJobName(props.config), 'RunAnomaly', 'AnomalyFailed', 'the anomaly check', this.mineQuestions(props, this.refreshHome(props, ready)));
+    const checks = this.runGlueStep(props, checksJobName(props.config), 'RunChecks', 'ChecksFailed', 'the checks', anomaly);
     const failed = this.markStatus(props, 'RecordFailure', 'FAILED', { reason: FAILURE_REASON });
     failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: '{% $states.input.Error %}' }));
     const catchInto = (task: sfn.TaskStateBase): sfn.TaskStateBase =>
@@ -118,7 +121,7 @@ export class IngestWorkflow extends Construct {
       .next(this.sendReady(props, propose));
   }
 
-  private runGlueStep(job: string, id: string, failedId: string, next: sfn.IChainable): tasks.GlueStartJobRun {
+  private runGlueStep(props: IngestWorkflowProps, job: string, id: string, failedId: string, step: string, next: sfn.IChainable): tasks.GlueStartJobRun {
     const checks = tasks.GlueStartJobRun.jsonata(this, id, {
       glueJobName: job,
       integrationPattern: sfn.IntegrationPattern.RUN_JOB,
@@ -126,9 +129,9 @@ export class IngestWorkflow extends Construct {
       arguments: sfn.TaskInput.fromObject({ '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}', '--unit': UNIT_ARG }),
     });
     checks.addRetry(GLUE_BUSY_RETRY);
-    const failed = sfn.Pass.jsonata(this, failedId, { outputs: '{% $states.input %}' });
+    const failed = recordChecksSkipped(this, failedId, props.table, step);
     failed.next(next);
-    checks.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.input %}' });
+    checks.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     checks.next(next);
     return checks;
   }

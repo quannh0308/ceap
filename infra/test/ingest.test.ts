@@ -333,3 +333,10 @@ test('every job that reads a program spec installs PyYAML, which Glue 5.0 does n
     });
   }
 });
+
+test('a check that does not run writes why on the version item', () => {
+  expect(definition.States.RunChecks.Catch).toEqual([expect.objectContaining({ Next: 'ChecksFailed' })]);
+  expect(definition.States.ChecksFailed.Type).toBe('Task');
+  expect(JSON.stringify(definition.States.ChecksFailed.Arguments)).toContain('SET checksSkipped = :r');
+  expect(JSON.stringify(definition.States.AnomalyFailed.Arguments)).toContain('the anomaly check did not run');
+});

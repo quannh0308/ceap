@@ -16,7 +16,7 @@ import { DatasetChecks } from './DatasetChecks';
 import { describeDistinct } from './ColumnRows';
 import { DatasetColumns, exampleValue } from './DatasetColumns';
 import { DatasetNeeds } from './DatasetNeeds';
-import { DatasetStory, useInsights } from './DatasetStory';
+import { DatasetStory, type Insights, useInsights } from './DatasetStory';
 import { GroupLinks } from './GroupRoles';
 import { DefaultAppNotes, useDisabledDefaults } from './DefaultAppNotes';
 import type { ColumnProfile, Dataset } from './schemaForm';
@@ -99,12 +99,16 @@ function StatusBanners({ dataset }: { dataset: Dataset }) {
   );
 }
 
+function showsStory(insights: Insights | undefined): boolean {
+  return insights !== undefined && (insights.story.about.length > 0 || insights.checksRun > 0 || insights.checksSkipped !== undefined);
+}
+
 function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
   const disabled = useDisabledDefaults();
   const ready = dataset.status === 'READY';
   const glanceHere = !ready || dataset.schema.status !== 'CONFIRMED';
   const insights = useInsights(dataset.id, ready).data;
-  const hasStory = insights !== undefined && (insights.story.about.length > 0 || insights.checksRun > 0);
+  const hasStory = showsStory(insights);
   return (
     <>
       <DefaultAppNotes apps={disabled} />

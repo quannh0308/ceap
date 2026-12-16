@@ -75,6 +75,27 @@ func TestGetDatasetInsightsBeforeTheChecksRan(t *testing.T) {
 	}
 }
 
+func TestGetDatasetInsightsSaysWhyTheChecksDidNotRun(t *testing.T) {
+	d := proposedRetail()
+	d.ChecksSkipped = "the checks did not run: Glue.ConcurrentRunsExceededException"
+	code, body := serve(t, schemaDeps(d, "sub-1"), http.MethodGet, "/datasets/online_retail/insights", "")
+	if code != http.StatusOK || body["checksSkipped"] != d.ChecksSkipped {
+		t.Fatalf("%d %v", code, body)
+	}
+	d.ChecksSkipped = ""
+	if _, body := serve(t, schemaDeps(d, "sub-1"), http.MethodGet, "/datasets/online_retail/insights", ""); body["checksSkipped"] != nil {
+		t.Fatalf("body %v", body)
+	}
+}
+
+func TestConfirmStillAnswersWhenTheChecksDoNotStart(t *testing.T) {
+	deps := schemaDeps(proposedRetail(), "user-sub-1")
+	deps.Checks = &fakeChecks{err: errors.New("queue the checks: throttled")}
+	if code, body := serve(t, deps, http.MethodPatch, "/datasets/online_retail/schema", confirmBody); code != http.StatusOK {
+		t.Fatalf("%d %v", code, body)
+	}
+}
+
 func TestGetDatasetCarriesTheFindings(t *testing.T) {
 	deps := schemaDeps(proposedRetail(), "sub-1")
 	deps.Findings = fakeFindings{list: retailFindings()}

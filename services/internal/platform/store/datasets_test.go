@@ -104,14 +104,15 @@ func TestGetLatestReadsStepFunctionsTimestamps(t *testing.T) {
 	item := map[string]types.AttributeValue{
 		"pk": &types.AttributeValueMemberS{Value: "DATASET#d"}, "sk": &types.AttributeValueMemberS{Value: "VERSION#000002"},
 		"status": &types.AttributeValueMemberS{Value: "FAILED"}, "reason": &types.AttributeValueMemberS{Value: "no data rows"},
-		"createdAt": &types.AttributeValueMemberS{Value: "2026-12-10T10:00:00Z"},
-		"updatedAt": &types.AttributeValueMemberS{Value: "2026-12-10T10:03:00.123Z"},
+		"checksSkipped": &types.AttributeValueMemberS{Value: "the checks did not run: Glue busy"},
+		"createdAt":     &types.AttributeValueMemberS{Value: "2026-12-10T10:00:00Z"},
+		"updatedAt":     &types.AttributeValueMemberS{Value: "2026-12-10T10:03:00.123Z"},
 	}
 	got, err := NewDatasets(&fakeDynamo{items: []map[string]types.AttributeValue{item}}, "t").GetLatestDataset(context.Background(), "d")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Version != 2 || got.Status != dataset.StatusFailed || got.Reason != "no data rows" {
+	if got.Version != 2 || got.Status != dataset.StatusFailed || got.Reason != "no data rows" || got.ChecksSkipped != "the checks did not run: Glue busy" {
 		t.Fatalf("got %+v", got)
 	}
 }

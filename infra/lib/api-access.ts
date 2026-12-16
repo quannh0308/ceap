@@ -4,6 +4,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { anomalyJobName } from './anomaly-job';
+import { checksMachineArn } from './checks-workflow';
 import { REPLAY_PREFIX, UPLOADS_PREFIX, brainJobName, checksJobName, monitorJobName, rollupJobName, scoreJobName, statusJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
@@ -140,6 +141,7 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
     }),
     new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [props.runMachineArn] }),
     new iam.PolicyStatement({ actions: ['states:StartExecution', 'states:ListExecutions'], resources: [buildTrainArn(props.config)] }),
+    new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [checksMachineArn(props.config)] }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
     buildKeyStatement(props),
     new iam.PolicyStatement({

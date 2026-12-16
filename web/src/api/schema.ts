@@ -2433,6 +2433,8 @@ export interface components {
             roles: components["schemas"]["DatasetRoles"];
             /** @description How many checks ran on this version; 0 when the checks job has not run yet */
             checksRun: number;
+            /** @description Why the checks or the anomaly check did not run on this version, when one did not */
+            checksSkipped?: string;
             /** @description The checks that failed on at least one row, most rows affected first */
             findings: components["schemas"]["Finding"][];
             valueTiers?: components["schemas"]["ValueTiers"];

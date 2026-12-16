@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
+	gluetypes "github.com/aws/aws-sdk-go-v2/service/glue/types"
+	"github.com/aws/aws-sdk-go-v2/service/sfn"
 
 	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/platform/api"
@@ -21,10 +24,17 @@ type glueStarter interface {
 	StartJobRun(ctx context.Context, in *glue.StartJobRunInput, opts ...func(*glue.Options)) (*glue.StartJobRunOutput, error)
 }
 
+type executionStarter interface {
+	StartExecution(ctx context.Context, in *sfn.StartExecutionInput, opts ...func(*sfn.Options)) (*sfn.StartExecutionOutput, error)
+}
+
+// glueChecks starts the checks jobs at once, and hands them to the checks workflow when Glue has no free run.
 type glueChecks struct {
-	client glueStarter
-	jobs   []string
-	owners org.OwnerReader
+	client  glueStarter
+	jobs    []string
+	owners  org.OwnerReader
+	queue   executionStarter
+	machine string
 }
 
 func (g glueChecks) StartChecks(ctx context.Context, datasetID string, version int) error {
@@ -37,9 +47,25 @@ func (g glueChecks) StartChecks(ctx context.Context, datasetID string, version i
 			JobName:   aws.String(job),
 			Arguments: map[string]string{"--dataset_id": datasetID, "--dataset_version": strconv.Itoa(version), "--unit": unit},
 		})
+		var busy *gluetypes.ConcurrentRunsExceededException
+		if errors.As(err, &busy) && g.queue != nil {
+			return g.queueChecks(ctx, datasetID, version)
+		}
 		if err != nil {
 			return fmt.Errorf("start %s on %s version %d: %w", job, datasetID, version, err)
 		}
+	}
+	return nil
+}
+
+func (g glueChecks) queueChecks(ctx context.Context, datasetID string, version int) error {
+	body, err := json.Marshal(map[string]any{"id": datasetID, "version": version})
+	if err != nil {
+		return fmt.Errorf("encode the checks input of %s: %w", datasetID, err)
+	}
+	_, err = g.queue.StartExecution(ctx, &sfn.StartExecutionInput{StateMachineArn: aws.String(g.machine), Input: aws.String(string(body))})
+	if err != nil {
+		return fmt.Errorf("queue the checks of %s version %d: %w", datasetID, version, err)
 	}
 	return nil
 }
@@ -84,7 +110,7 @@ func buildHomeDeps(client glueStarter, cfg config.Config, blobs home.BlobStore, 
 	return deps
 }
 
-func buildChecksRunner(client glueStarter, cfg config.Config, owners org.OwnerReader) check.Runner {
+func buildChecksRunner(client glueStarter, queue executionStarter, cfg config.Config, owners org.OwnerReader) check.Runner {
 	if cfg.ChecksJob == "" {
 		return nil
 	}
@@ -92,5 +118,9 @@ func buildChecksRunner(client glueStarter, cfg config.Config, owners org.OwnerRe
 	if cfg.AnomalyJob != "" {
 		jobs = append(jobs, cfg.AnomalyJob)
 	}
-	return glueChecks{client: client, jobs: jobs, owners: owners}
+	r := glueChecks{client: client, jobs: jobs, owners: owners}
+	if cfg.ChecksMachine != "" {
+		r.queue, r.machine = queue, cfg.ChecksMachine
+	}
+	return r
 }

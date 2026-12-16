@@ -4191,6 +4191,9 @@ components:
         checksRun:
           type: integer
           description: How many checks ran on this version; 0 when the checks job has not run yet
+        checksSkipped:
+          type: string
+          description: Why the checks or the anomaly check did not run on this version, when one did not
         findings:
           type: array
           description: The checks that failed on at least one row, most rows affected first

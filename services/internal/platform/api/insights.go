@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -33,6 +34,9 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 	out := gen.DatasetInsights{
 		Id: d.ID, Version: d.Version, Summary: summarizeDataset(d), Roles: convertRoles(d.Schema), Story: told,
 		ChecksRun: check.CountChecks(all), Findings: convertFindings(failing, c),
+	}
+	if d.ChecksSkipped != "" {
+		out.ChecksSkipped = &d.ChecksSkipped
 	}
 	hide, err := hidesPersonal(ctx, d.ID)
 	if err != nil {
@@ -76,7 +80,9 @@ func (s *Server) startChecksAfterConfirm(ctx context.Context, id string, version
 	if s.deps.Checks == nil {
 		return
 	}
-	_ = s.deps.Checks.StartChecks(ctx, id, version)
+	if err := s.deps.Checks.StartChecks(ctx, id, version); err != nil {
+		slog.ErrorContext(ctx, "the checks did not start after confirm", "dataset", id, "version", version, "error", err)
+	}
 }
 
 func summarizeDataset(d dataset.Dataset) string {

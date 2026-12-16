@@ -22,6 +22,7 @@ import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
 import { addBrainSchedule } from './brain-schedule';
 import { addGlueEndTarget, addOrgDailySchedule } from './org-schedule';
+import { checksMachineArn } from './checks-workflow';
 import { brainJobName, busName, checksJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { MonitorGate } from './monitor-job';
@@ -393,6 +394,7 @@ export class ControlStack extends Stack {
       CEAP_PROGRAM_SCHEDULE_ROLE_ARN: this.programSchedules.role.roleArn,
       CEAP_API_FUNCTION_ARN: apiFunctionArn(config),
       CEAP_CHECKS_JOB: checksJobName(config),
+      CEAP_CHECKS_STATE_MACHINE: checksMachineArn(config),
       CEAP_ANOMALY_JOB: anomalyJobName(config),
       CEAP_ROLLUP_JOB: rollupJobName(config),
       CEAP_STATUS_JOB: statusJobName(config),

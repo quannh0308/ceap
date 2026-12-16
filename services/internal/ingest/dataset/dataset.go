@@ -68,18 +68,19 @@ func (e *StatusError) Error() string {
 func (e *StatusError) Unwrap() error { return e.Err }
 
 type Dataset struct {
-	ID          string
-	Version     int
-	Format      Format
-	FileName    string
-	Status      Status
-	Table       string
-	RowCount    int64
-	ColumnCount int
-	Reason      string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	Schema      Schema
+	ID            string
+	Version       int
+	Format        Format
+	FileName      string
+	Status        Status
+	Table         string
+	RowCount      int64
+	ColumnCount   int
+	Reason        string
+	ChecksSkipped string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	Schema        Schema
 }
 
 type Registration struct {

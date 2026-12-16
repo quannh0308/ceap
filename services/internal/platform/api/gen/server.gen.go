@@ -2343,6 +2343,9 @@ type DatasetInsights struct {
 	// ChecksRun How many checks ran on this version; 0 when the checks job has not run yet
 	ChecksRun int `json:"checksRun"`
 
+	// ChecksSkipped Why the checks or the anomaly check did not run on this version, when one did not
+	ChecksSkipped *string `json:"checksSkipped,omitempty"`
+
 	// Findings The checks that failed on at least one row, most rows affected first
 	Findings []Finding `json:"findings"`
 	Id       string    `json:"id"`

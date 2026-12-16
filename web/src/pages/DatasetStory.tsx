@@ -139,6 +139,7 @@ function describeFindings(found: number, run: number): string {
 
 export function DataHealth({ insights }: { insights: Insights }) {
   const { findings } = insights;
+  if (insights.checksSkipped) return <Card title="Data health"><p className="muted">{`${insights.checksSkipped.charAt(0).toUpperCase()}${insights.checksSkipped.slice(1)}. Nothing here says this version is healthy.`}</p></Card>;
   if (insights.checksRun === 0) return <Card title="Data health"><p className="muted">The checks have not run on this version yet.</p></Card>;
   return (
     <Card title="Data health">
@@ -152,7 +153,7 @@ export function DataHealth({ insights }: { insights: Insights }) {
 export function DatasetStory({ id, enabled }: { id: string; enabled: boolean }) {
   const insights = useInsights(id, enabled);
   if (!insights.data) return null;
-  if (insights.data.story.about.length === 0 && insights.data.checksRun === 0) return null;
+  if (insights.data.story.about.length === 0 && insights.data.checksRun === 0 && !insights.data.checksSkipped) return null;
   return (
     <>
       <AboutThisData story={insights.data.story} />

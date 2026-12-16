@@ -59,6 +59,7 @@ type Config struct {
 	WorkQueueURL    string
 	WorkerMode      string
 	ChecksJob       string
+	ChecksMachine   string
 	AnomalyJob      string
 	RollupJob       string
 	StatusJob       string
@@ -127,11 +128,11 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		ProgramRole:     getenv("CEAP_PROGRAM_SCHEDULE_ROLE_ARN"),
 		APIFunction:     getenv("CEAP_API_FUNCTION_ARN"),
 		WorkQueueURL:    getenv("CEAP_WORK_QUEUE_URL"),
-		ChecksJob:       getenv("CEAP_CHECKS_JOB"),
-		AnomalyJob:      getenv("CEAP_ANOMALY_JOB"),
-		RollupJob:       getenv("CEAP_ROLLUP_JOB"),
-		StatusJob:       getenv("CEAP_STATUS_JOB"),
-		BrainJob:        getenv("CEAP_BRAIN_JOB"), MonitorJob: getenv("CEAP_MONITOR_JOB"),
+		ChecksJob:       getenv("CEAP_CHECKS_JOB"), ChecksMachine: getenv("CEAP_CHECKS_STATE_MACHINE"),
+		AnomalyJob: getenv("CEAP_ANOMALY_JOB"),
+		RollupJob:  getenv("CEAP_ROLLUP_JOB"),
+		StatusJob:  getenv("CEAP_STATUS_JOB"),
+		BrainJob:   getenv("CEAP_BRAIN_JOB"), MonitorJob: getenv("CEAP_MONITOR_JOB"),
 		TestWebhookStatus: readPositiveInt(getenv("CEAP_TEST_WEBHOOK_STATUS"), 0),
 	}, nil
 }

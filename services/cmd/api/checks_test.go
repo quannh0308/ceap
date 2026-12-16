@@ -8,6 +8,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
+	gluetypes "github.com/aws/aws-sdk-go-v2/service/glue/types"
+	"github.com/aws/aws-sdk-go-v2/service/sfn"
 
 	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
@@ -43,10 +45,10 @@ func TestGlueChecksStartsTheJobForOneVersion(t *testing.T) {
 }
 
 func TestBuildChecksRunnerNeedsAJob(t *testing.T) {
-	if r := buildChecksRunner(&fakeGlueStarter{}, config.Config{}, nil); r != nil {
+	if r := buildChecksRunner(&fakeGlueStarter{}, nil, config.Config{}, nil); r != nil {
 		t.Fatalf("runner %v", r)
 	}
-	if r := buildChecksRunner(&fakeGlueStarter{}, config.Config{ChecksJob: "j"}, nil); r == nil {
+	if r := buildChecksRunner(&fakeGlueStarter{}, nil, config.Config{ChecksJob: "j"}, nil); r == nil {
 		t.Fatal("want a runner")
 	}
 }
@@ -60,7 +62,7 @@ func TestGlueChecksStartsTheAnomalyJobToo(t *testing.T) {
 	if len(fake.jobs) != 2 || fake.jobs[1] != "ceap-dev-anomaly" {
 		t.Fatalf("jobs %v", fake.jobs)
 	}
-	built, ok := buildChecksRunner(&fakeGlueStarter{}, config.Config{ChecksJob: "c", AnomalyJob: "a"}, nil).(glueChecks)
+	built, ok := buildChecksRunner(&fakeGlueStarter{}, nil, config.Config{ChecksJob: "c", AnomalyJob: "a"}, nil).(glueChecks)
 	if !ok || len(built.jobs) != 2 {
 		t.Fatalf("runner %+v", built)
 	}
@@ -109,4 +111,42 @@ func retailOwners() *orgtest.Mem {
 	m := orgtest.Example()
 	m.Owners["dataset|retail"] = org.Owner{Kind: "dataset", ID: "retail", Unit: "u_retail"}
 	return m
+}
+
+type fakeExecutions struct {
+	in  *sfn.StartExecutionInput
+	err error
+}
+
+func (f *fakeExecutions) StartExecution(_ context.Context, in *sfn.StartExecutionInput, _ ...func(*sfn.Options)) (*sfn.StartExecutionOutput, error) {
+	f.in = in
+	return &sfn.StartExecutionOutput{}, f.err
+}
+
+func TestGlueChecksQueuesTheChecksWhenGlueIsBusy(t *testing.T) {
+	busy := errors.Join(&gluetypes.ConcurrentRunsExceededException{Message: aws.String("10 runs")}, nil)
+	queue := &fakeExecutions{}
+	r := glueChecks{client: &fakeGlueStarter{err: busy}, jobs: []string{"ceap-dev-checks"}, owners: retailOwners(), queue: queue, machine: "arn:checks"}
+	if err := r.StartChecks(context.Background(), "tlc_yellow", 2); err != nil {
+		t.Fatal(err)
+	}
+	if aws.ToString(queue.in.StateMachineArn) != "arn:checks" || aws.ToString(queue.in.Input) != `{"id":"tlc_yellow","version":2}` {
+		t.Fatalf("queued %+v", queue.in)
+	}
+	queue.err = errors.New("throttled")
+	if err := r.StartChecks(context.Background(), "tlc_yellow", 2); err == nil || !strings.Contains(err.Error(), "queue the checks of tlc_yellow version 2") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestGlueChecksWithNoWorkflowReturnsTheBusyError(t *testing.T) {
+	r := glueChecks{client: &fakeGlueStarter{err: &gluetypes.ConcurrentRunsExceededException{}}, jobs: []string{"j"}, owners: retailOwners()}
+	var busy *gluetypes.ConcurrentRunsExceededException
+	if err := r.StartChecks(context.Background(), "retail", 1); !errors.As(err, &busy) {
+		t.Fatalf("err = %v", err)
+	}
+	built := buildChecksRunner(&fakeGlueStarter{}, &fakeExecutions{}, config.Config{ChecksJob: "c", ChecksMachine: "arn:m"}, nil).(glueChecks)
+	if built.machine != "arn:m" || built.queue == nil {
+		t.Fatalf("runner %+v", built)
+	}
 }
