@@ -7,7 +7,7 @@ const template = Template.fromStack(buildStacks(new App()).control);
 function findRoleStatements(prefix: string): { Action: string | string[]; Resource: unknown; Condition?: unknown }[] {
   const roles = template.findResources('AWS::IAM::Role', { Properties: { RoleName: Match.stringLikeRegexp(prefix) } });
   const [roleId] = Object.keys(roles);
-  return Object.values(template.findResources('AWS::IAM::Policy'))
+  return [...Object.values(template.findResources('AWS::IAM::Policy')), ...Object.values(template.findResources('AWS::IAM::ManagedPolicy'))]
     .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
     .flatMap((p) => p.Properties.PolicyDocument.Statement);
 }

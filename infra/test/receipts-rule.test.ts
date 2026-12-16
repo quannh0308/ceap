@@ -21,7 +21,7 @@ test('a receipts file dropped under handoff/ invokes the api Lambda with its key
 });
 
 test('the api Lambda reads only receipts files from the artifacts bucket', () => {
-  const statements = Object.values(control.findResources('AWS::IAM::Policy'))
+  const statements = [...Object.values(control.findResources('AWS::IAM::Policy')), ...Object.values(control.findResources('AWS::IAM::ManagedPolicy'))]
     .flatMap((p) => p.Properties.PolicyDocument.Statement)
     .filter((s) => JSON.stringify(s.Resource).includes('receipts.jsonl'));
   expect(statements).toHaveLength(1);
