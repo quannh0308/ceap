@@ -486,7 +486,10 @@ meanings and outcome templates (`packs/`). It ships `general`, `shop` and
 - **Personal data:** ingest detects personal columns, keeps raw values in
   the personal table bucket `ceap-<stage>-personal`, and writes
   `<column>__h` hashes to the shared lake. Only the ingest role writes the
-  personal bucket and reads the hash key; the executor reads it to send.
+  personal bucket and reads the hash key. From milestone 41c a reader of
+  raw values (the executor, the match job) reads one dataset's table only,
+  through the role `ceap-<stage>-personal-read` and a session tagged with
+  that dataset.
   Every Bedrock call passes the prompt guard.
 
 Routes: `GET /packs`, `GET` and `PUT /families/{id}/packs`. MCP read tool:
@@ -617,6 +620,17 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   `access_denied_shadow`; a log metric filter counts them per operation
   (`ceap-<stage>/access`, `ShadowRefusals`), and `GET /org/enforce`
   returns the last 7 days.
+- **Jobs and personal data by unit (milestone 41c).** Every job start
+  carries `--unit`, the owning unit of its object: the API reads the
+  owner item for checks, rollup, status, brain, monitor, runs and
+  trainings, and the ingest and train state machines read it themselves.
+  A program that reads another unit's dataset needs a `use` grant, at
+  save and at each run start; a join on a `__h` key also needs
+  `joinHashed`. The executor holds no right on the personal bucket; per
+  ask it assumes `ceap-<stage>-personal-read` with the tag `dataset` and
+  reads raw contact values in the workgroup `ceap-<stage>-personal`. A
+  Glue job takes the same session from a run secret and uses it on the
+  personal bucket's Iceberg REST catalog only.
 - **Routes.** `GET/POST /org/units`, `GET/PUT/DELETE /org/units/{id}`,
   `POST /org/units/{id}/move`, `GET /org/units/{id}/members`,
   `PUT/DELETE /org/units/{id}/members/{sub}`, `GET /me/units`,

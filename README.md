@@ -342,7 +342,9 @@ organizations and teams: one tree of units, roles that hold on a subtree,
 and a move of a running stage into a root unit. Milestone 41b1 puts one
 generated guard in front of every caller (web app, MCP tools, ops agent and
 scorer): a person outside a team's reach gets 404, and inside it without
-the right gets 403.
+the right gets 403. Milestone 41c gives every job its owning unit, and
+each reader of raw personal values reads only the table of the one dataset
+it works on.
 See the [implementation plan](docs/04-implementation-plan.md).
 
 ## Docs

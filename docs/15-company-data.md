@@ -214,3 +214,79 @@ so their 404 rests on unit tests (`services/internal/access`). The
 `joinHashed` rule, lineage counts and memo "source in another unit" are
 unit-tested only.
 
+## Jobs and personal data by unit (built in milestone 41c)
+
+**Verdict:** on dev each reader of raw personal values now reads only the
+personal table of the one dataset it works on, and IAM refuses every other
+table even when the reader's own code asks for it. Every job start also
+carries the unit that owns its object (`--unit`).
+
+**How it works.** The role `ceap-<stage>-personal-read` reads one table:
+`ds_${aws:PrincipalTag/dataset}`. Only the executor and the probe job may
+assume it, and only with the one session tag `dataset`. Trusted code sets
+the tag from the state table, never from a job argument. The executor no
+longer holds any right on the personal bucket. To send an ask on a hashed
+contact column, it reads the hashes from the shared lake with its own role.
+Then it assumes the read role for that dataset and reads the raw values in
+the Athena workgroup `ceap-<stage>-personal`. The results go to
+`athena-personal/<dataset>/`, which only a session with that tag can read.
+A Glue Spark job takes the same session from a run secret
+(`ceap/<stage>/personal-run/<id>`) and uses it on one catalog only: the
+Iceberg REST catalog of the personal bucket. The shared lake keeps the job
+role. The job deletes the run secret at its end, and each start deletes
+run secrets older than 2 hours.
+
+**The gate (task 41c.0).** Glue 5.0 (Spark 3.5, Iceberg 1.7) takes static
+session credentials on one catalog with these properties:
+`type=rest`, `uri=https://s3tables.<region>.amazonaws.com/iceberg`,
+`warehouse=<personal bucket ARN>`, `rest.sigv4-enabled=true`,
+`rest.signing-name=s3tables`, `rest.signing-region=<region>`,
+`rest.access-key-id`, `rest.secret-access-key`, `rest.session-token`,
+`io-impl=org.apache.iceberg.aws.s3.S3FileIO`, `client.region`, and
+`s3.access-key-id`, `s3.secret-access-key`, `s3.session-token`.
+
+**What dev showed.** The probe job `ceap-dev-personal-probe` ran 4 times
+on 2026-12-16 with tag `bank_clients`. The other table was the empty
+fixture `ds_gate_other`.
+
+| Read | Answer |
+|---|---|
+| Spark, `ds_bank_clients`, session credentials | allowed, 8,485 rows |
+| Spark, `ds_gate_other`, session credentials | Forbidden: no `s3tables:GetTableMetadataLocation` |
+| Spark, `ds_olist_customers` in the shared lake, job role | allowed, 99,441 rows |
+| Spark, `ds_bank_clients`, job role | not found |
+| Athena, `ds_bank_clients`, session credentials | allowed, 8,485 rows |
+| Athena, `ds_gate_other`, session credentials | `TABLE_NOT_FOUND` |
+| Olist self-match sample (806,302 pairs) | 8.4-11.9 s, far below the 1 h session limit |
+
+`SimulatePrincipalPolicy` on dev:
+
+| Role | Action and context | Decision |
+|---|---|---|
+| `ceap-dev-personal-read` | `GetTableData`, tag `paysim`, table `ds_paysim` | allowed |
+| `ceap-dev-personal-read` | `GetTableData`, tag `paysim`, table `ds_olist_customers` | implicitDeny |
+| `ceap-dev-personal-read` | `PutTableData`, `DeleteTable` | implicitDeny |
+| `ceap-dev-personal-read` | `s3:GetObject` on `athena-personal/bank_clients/`, tag `paysim` | implicitDeny |
+| `ceap-dev-executor-us-east-1` | `GetTableData` on the personal bucket | implicitDeny |
+| `ceap-dev-executor-us-east-1` | `sts:AssumeRole`, `sts:TagSession` on the read role | allowed |
+| API, Glue, ingest, worker and agent roles | `sts:AssumeRole` on the read role | implicitDeny |
+| `ceap-dev-glue-ingest-us-east-1` | `PutTableData`, `GetTableData` | allowed (its 39a rights) |
+
+**Programs read across units only by grant (task 41c.3).** Saving a
+program, a manual run, a preview and a scheduled run each check the
+program's datasets. A dataset of another unit needs a `use` grant. A gap
+SQL that joins on a `__h` column also needs `joinHashed` on that grant.
+The run check uses the reach of the program's owning unit, because a
+grant can expire after the save. One organization keeps the 39a hash key
+(`hashKey: default`, which is `ceap/<stage>/personal-key`).
+
+**Limits.**
+
+- The 39b match job does not exist yet. The probe job stands in for it,
+  and the API has no start step that writes a run secret yet.
+- A session of one dataset could call `GetQueryResults` on another
+  dataset's query in the personal workgroup if it knew the query id. The
+  role cannot list query ids.
+- The daily score job still runs once for every ranked program, and the
+  executor's fix jobs do not carry `--unit`. The jobs read `--unit` from
+  milestone 41d, when they write spend records.

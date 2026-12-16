@@ -541,6 +541,35 @@ reads. The spec then records that Requirement 7.3 holds for the match
 job against job bugs only, and the owner decides whether to accept it
 (open question 1 of this revision, with that default).
 
+**Gate result (2026-12-16): passed.** Glue 5.0 (Spark 3.5, Iceberg 1.7)
+read `ds_bank_clients` (8,485 rows) through an Iceberg REST catalog on
+`https://s3tables.<region>.amazonaws.com/iceberg` with `rest.sigv4-enabled`,
+`rest.signing-name=s3tables`, the `rest.*` and `s3.*` session credential
+properties and `io-impl=S3FileIO`. The same session got Forbidden on
+`ds_gate_other`, and the shared lake kept the job role (99,441 rows of
+`ds_olist_customers`). The Olist self-match sample took 8.4-11.9 s against
+the 1 h session limit. The fallback is not needed. Evidence:
+`docs/15-company-data.md`, section "Jobs and personal data by unit".
+
+**As built in 41c (differences from the plan above).**
+
+- The executor does not run its whole contact query with the read role.
+  It reads the hashes from the shared lake with its own role, then reads
+  the raw values of those hashes in a second Athena query with the read
+  role session. The query runs in its own workgroup
+  `ceap-<stage>-personal`, which does not enforce a result place, and
+  each query writes to `athena-personal/<dataset>/`. The read role may
+  write and read only `athena-personal/${aws:PrincipalTag/dataset}/*`.
+  It also gets Athena on that workgroup and `glue:GetCatalog`,
+  `GetDatabase` and `GetTable` on the root catalog and `s3tablescatalog`,
+  which Athena checks.
+- The 39b match job and its start step do not exist yet. The read role
+  trusts the executor and the probe job `ceap-<stage>-personal-probe`,
+  which stands in for the match job and writes its own run secret. The
+  API gets `sts:AssumeRole` when the 39b start step lands.
+- There is no daily sweep schedule yet. Each start of a job that writes
+  run secrets first deletes those older than 2 hours.
+
 **Linking units by hashes.** The shared lake holds `<column>__h` for
 every dataset. `program.Save` and link discovery refuse a join on a
 `__h` column of a dataset of another unit unless that dataset's grant

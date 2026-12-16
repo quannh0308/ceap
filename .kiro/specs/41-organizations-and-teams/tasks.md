@@ -107,23 +107,23 @@ Risks that could double a part:
 
 ## Part 41c: Jobs and personal data by unit (4.5-5.5 days)
 
-- [ ] 41c.0 Gate: Spark with tagged credentials (1-1.5 days, first)
-  - [ ] 0.1 On dev with a two-table personal fixture: a Glue Spark job reads one table through a catalog that uses session credentials from a secret, and the other catalogs keep the job role; record the Glue version and the catalog properties that work
-  - [ ] 0.2 Measure a match run on the Olist fixture against the 1 h session limit
-  - [ ] 0.3 Write the result into the design; on failure, switch the match job to the fallback and record it as accepted or not by the owner
+- [x] 41c.0 Gate: Spark with tagged credentials (1-1.5 days, first)
+  - [x] 0.1 On dev with a two-table personal fixture: a Glue Spark job reads one table through a catalog that uses session credentials from a secret, and the other catalogs keep the job role; record the Glue version and the catalog properties that work
+  - [x] 0.2 Measure a match run on the Olist fixture against the 1 h session limit
+  - [x] 0.3 Write the result into the design; on failure, switch the match job to the fallback and record it as accepted or not by the owner
   - _Requirements: 7.3_
 
-- [ ] 41c.1 Jobs carry the unit (1.5 days)
-  - [ ] 1.1 Test first: every job input has `--unit`; the learn loop takes the unit and reach per family; scores, the monitor and the health job loop per program; a `use` grant is checked at save and at start
+- [x] 41c.1 Jobs carry the unit (1.5 days)
+  - [x] 1.1 Test first: every job input has `--unit`; the learn loop takes the unit and reach per family; scores, the monitor and the health job loop per program; a `use` grant is checked at save and at start. Left for 41d: the daily score job still runs once for all ranked programs, and the executor's fix jobs carry no `--unit`
   - _Requirements: 7.6-7.8_
 
-- [ ] 41c.2 Personal read role (1.5-2 days)
-  - [ ] 2.1 Test first: the read role trusts only the executor and the start step, with tag `dataset` only; every `s3tables` statement has the `tableName` condition; `SimulatePrincipalPolicy` with tag `paysim` allows `ds_paysim` and denies `ds_olist_customers`; the executor has no direct `s3tables` right; the ingest role keeps its 39a rights only
-  - [ ] 2.2 The executor assumes the role per action; the start step writes the run secret; the match job reads and deletes it; the daily sweep deletes leftovers
+- [x] 41c.2 Personal read role (1.5-2 days)
+  - [x] 2.1 Test first: the read role trusts only the executor and the start step, with tag `dataset` only; every `s3tables` statement has the `tableName` condition; `SimulatePrincipalPolicy` with tag `paysim` allows `ds_paysim` and denies `ds_olist_customers`; the executor has no direct `s3tables` right; the ingest role keeps its 39a rights only
+  - [x] 2.2 The executor assumes the role per action; the start step writes the run secret; the match job reads and deletes it; the daily sweep deletes leftovers
   - _Requirements: 7.1, 7.3, 7.4_
 
-- [ ] 41c.3 Hashed joins (0.5 day)
-  - [ ] 3.1 Test first: a `__h` join across units without `joinHashed` fails at save and in link discovery; the organization keeps the 39a key
+- [x] 41c.3 Hashed joins (0.5 day)
+  - [x] 3.1 Test first: a `__h` join across units without `joinHashed` fails at save and in link discovery; the organization keeps the 39a key
   - _Requirements: 7.5_
 
 ## Part 41d: Ownership, sharing, data requests and limits (5.5-6.5 days)
