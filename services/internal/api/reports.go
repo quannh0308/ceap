@@ -19,6 +19,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/pin"
 	"github.com/quannh0308/ceap/services/internal/report"
+	"github.com/quannh0308/ceap/services/internal/store"
 )
 
 const reportsIndex = "REPORTS#INDEX"
@@ -110,12 +111,18 @@ func (s *Server) DeleteReport(ctx context.Context, req gen.DeleteReportRequestOb
 	if err != nil {
 		return nil, err
 	}
+	first := true
+	if err := s.deps.Docs.PutOnce(ctx, reportKey(r.ID), fmt.Sprintf("DELETED#%d", r.Version), []byte("{}"), s.deps.Now().UTC()); errors.Is(err, store.ErrVersionExists) {
+		first = false
+	} else if err != nil {
+		return nil, err
+	}
 	body, err := json.Marshal(slices.DeleteFunc(rows, func(x reportIndexRow) bool { return x.ID == r.ID }))
 	if err != nil {
 		return nil, fmt.Errorf("encode the report index: %w", err)
 	}
-	if err := s.deps.Docs.PutBlob(ctx, reportsIndex, indexSK, body, s.deps.Now().UTC()); err != nil {
-		return nil, err
+	if err := s.deps.Docs.PutBlob(ctx, reportsIndex, indexSK, body, s.deps.Now().UTC()); err != nil || !first {
+		return gen.DeleteReport204Response{}, err
 	}
 	err = s.record(ctx, audit.Entry{Verb: "delete", Text: "Deleted the report: " + r.Title, Pins: report.PinsOf(r.Blocks),
 		Object: audit.Object{Kind: "report", ID: r.ID, Label: r.Title}})

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -95,7 +96,7 @@ func TestOrgTreeRollupsAreTheSumOfTheChildrenAndEachIsADerivedPin(t *testing.T) 
 	}
 	units := unitByID(got.(gen.GetOrgTree200JSONResponse).Items)
 	root, retail := units[org.RootUnit].Rollup, units["u_retail"].Rollup
-	if root == nil || root.Datasets != 4 || root.Rows != 316315 || root.Models != 1 || root.MemosWaiting != 1 || root.SpendUsd != 0.03 || root.Members != 3 {
+	if root == nil || root.Datasets != 4 || root.Rows != 316315 || root.Models != 0 || root.MemosWaiting != 1 || root.SpendUsd != 0.03 || root.Members != 3 {
 		t.Fatalf("root rollup %+v", root)
 	}
 	orders, care := units["u_orders"].Rollup, units["u_care"].Rollup
@@ -111,6 +112,10 @@ func TestOrgTreeRollupsAreTheSumOfTheChildrenAndEachIsADerivedPin(t *testing.T) 
 	}
 	if p.Inputs[0] != units["u_payments"].Rollup.Pins.Rows && p.Inputs[1] != units["u_payments"].Rollup.Pins.Rows {
 		t.Fatalf("the root pin reads the pins of its child units: %v", p.Inputs)
+	}
+	spend := readPinValue(t, f.pins, units["u_payments"].Rollup.Pins.SpendUsd)
+	if spend.Label != "spent this month by Payments" || spend.Params["unit"] != "usd" || !strings.HasSuffix(strings.Split(spend.Formula, " (")[0], "= $0.03") {
+		t.Fatalf("spend pin %+v", spend)
 	}
 	leaf := readPinValue(t, f.pins, orders.Pins.Rows)
 	if leaf.Formula != "olist_order_items 112,650 + olist_orders_full 99,441 = 212,091 (rows of each dataset Orders and delivery owns)" {

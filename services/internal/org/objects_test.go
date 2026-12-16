@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -312,5 +314,24 @@ func TestTwoGrantsOfOneObjectGiveTheOwnerTwoNotices(t *testing.T) {
 	}
 	if len(keys) != 4 {
 		t.Fatalf("notices %+v", r.Notices)
+	}
+}
+
+func TestAnAdminOfBothUnitsSeesOneNoticePerGrantAndNoneForAnEndedGrant(t *testing.T) {
+	ctx := context.Background()
+	m, r := newRecords(t)
+	r.Grants = []org.Grant{
+		{Kind: "dataset", ID: "paysim", Unit: "u_orders", Level: "read", Expires: now.AddDate(0, 0, 2)},
+		{Kind: "dataset", ID: "paysim", Unit: "u_care", Level: "read", Expires: now.AddDate(0, 0, 3)},
+	}
+	if _, err := m.SweepGrants(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := m.Inbox(ctx, "root"); err != nil || len(got.Notices) != 2 {
+		t.Fatalf("root sees %+v: %v", got.Notices, err)
+	}
+	r.Grants = slices.DeleteFunc(r.Grants, func(g org.Grant) bool { return g.Unit == "u_orders" })
+	if got, err := m.Inbox(ctx, "root"); err != nil || len(got.Notices) != 1 || !strings.Contains(got.Notices[0].Text, "Customer care") {
+		t.Fatalf("after the Orders grant ended: %+v: %v", got.Notices, err)
 	}
 }

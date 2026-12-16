@@ -135,9 +135,16 @@ func (s *Server) ListOwnedObjects(ctx context.Context, req gen.ListOwnedObjectsR
 	if err != nil {
 		return nil, err
 	}
+	live, err := s.liveReports(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := gen.OwnedList{Items: make([]gen.OwnedObject, 0, len(objs))}
 	for i := range objs {
 		o := &objs[i]
+		if o.Kind == "report" && !live[o.ID] {
+			continue
+		}
 		item := gen.OwnedObject{Kind: o.Kind, Id: o.ID, Unit: o.Unit, UnitName: o.UnitName, Steward: optional(o.Steward), Grants: convertGrants(o.Grants)}
 		if o.Steward != "" {
 			item.StewardEmail = optional(s.personName(ctx, &audit.Entry{ActorKind: audit.ActorPerson, Actor: o.Steward}))
@@ -150,6 +157,19 @@ func (s *Server) ListOwnedObjects(ctx context.Context, req gen.ListOwnedObjectsR
 		out.Items = append(out.Items, item)
 	}
 	return gen.ListOwnedObjects200JSONResponse(out), nil
+}
+
+// liveReports is the set of reports the report list holds; an owner item of a deleted report stays behind.
+func (s *Server) liveReports(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.readReportIndex(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		out[r.ID] = true
+	}
+	return out, nil
 }
 
 func (s *Server) ListReceivedGrants(ctx context.Context, req gen.ListReceivedGrantsRequestObject) (gen.ListReceivedGrantsResponseObject, error) {

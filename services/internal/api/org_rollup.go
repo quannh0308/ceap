@@ -111,7 +111,7 @@ func topUnits(views []org.UnitView) []string {
 	return out
 }
 
-// readOwnParts reads what each unit in reach owns: its members, datasets with their rows, models in attention,
+// readOwnParts reads what each unit in reach owns: its members, datasets with their rows, the models the Models page lists, models in attention,
 // memos waiting and the spend of this month less the spend of its child units.
 func (s *Server) readOwnParts(ctx context.Context, t org.Tree, views []org.UnitView) (map[string]ownPart, error) {
 	rows, err := s.readDatasetRows(ctx)
@@ -139,6 +139,9 @@ func (s *Server) readOwnParts(ctx context.Context, t org.Tree, views []org.UnitV
 		}
 		p := ownPart{figures: org.Figures{Members: v.Members, SpendUSD: ownSpend[v.ID]}, objects: map[string][]string{}}
 		for _, o := range objs {
+			if _, listed := attention[o.ID]; o.Kind == "model" && !listed {
+				continue
+			}
 			p.objects[o.Kind] = append(p.objects[o.Kind], o.ID)
 		}
 		for _, id := range p.objects["dataset"] {
@@ -267,7 +270,7 @@ func (s *Server) pinRollup(ctx context.Context, w *pin.Writer, t org.Tree, u org
 			}
 		}
 		formula := describeSum(parts, term.word(totals[u.ID]), term.label, u.Name, len(inputs) == 0)
-		p, err := w.Derived(ctx, term.label+" of "+u.Name, formula, inputs, term.of(totals[u.ID]))
+		p, err := w.DerivedNote(ctx, term.title(u.Name), formula, inputs, term.of(totals[u.ID]), term.params())
 		if err != nil {
 			return out, err
 		}
@@ -286,9 +289,23 @@ func (s *Server) ownWords(term rollupTerm, own ownPart) []string {
 	return nil
 }
 
+func (term rollupTerm) title(unit string) string {
+	if term.money {
+		return "spent this month by " + unit
+	}
+	return term.label + " of " + unit
+}
+
+func (term rollupTerm) params() map[string]string {
+	if term.money {
+		return map[string]string{"unit": "usd"}
+	}
+	return nil
+}
+
 func (term rollupTerm) word(f org.Figures) string {
 	if term.money {
-		return fmt.Sprintf("%.2f USD", term.of(f))
+		return fmt.Sprintf("$%.2f", term.of(f))
 	}
 	return home.FormatCount(int64(term.of(f)))
 }

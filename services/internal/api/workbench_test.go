@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"sort"
 	"strings"
@@ -157,6 +158,17 @@ func TestReportKeepsBlocksAndRecordsTheExport(t *testing.T) {
 	}
 	if code, _ := serve(t, h.deps, http.MethodPost, "/reports", `{"title":"x","blocks":[{"kind":"number"}]}`); code != http.StatusBadRequest {
 		t.Fatalf("bad block %d", code)
+	}
+	_ = h.deps.Docs.PutOnce(context.Background(), reportKey(id), "DELETED#2", []byte("{}"), fixedNow)
+	for i, want := range []int{http.StatusNoContent, http.StatusNotFound} {
+		rec := httptest.NewRecorder()
+		newTestHandler(config.Config{Stage: "dev"}, h.deps).ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/reports/"+id, http.NoBody))
+		if rec.Code != want {
+			t.Fatalf("delete %d: %d %s", i, rec.Code, rec.Body.String())
+		}
+	}
+	if len(trail.items) != 1 {
+		t.Fatalf("a delete that another delete already marked writes no entry, got %d entries", len(trail.items))
 	}
 }
 

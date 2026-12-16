@@ -207,6 +207,7 @@ func (s *Server) ListAudit(ctx context.Context, req gen.ListAuditRequestObject) 
 		after := audit.DescribeAfter(*e, s.outcomeOfEntry(ctx, e, cache), s.deps.Now())
 		item := convertEntry(e, after)
 		item.ActorName = optional(s.personName(ctx, e))
+		item.Text = optional(s.wordEntry(ctx, e, describeEntry(e)))
 		path := s.unitPath(ctx, e.Unit)
 		item.UnitPath = &path
 		out.Items = append(out.Items, item)

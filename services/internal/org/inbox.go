@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -162,14 +163,56 @@ func unitsHolding(t Tree, ms []Member, right Right) []Unit {
 	return out
 }
 
+// notices lists the grant notices of the units a person administers: one per grant, even when the person
+// administers both the giving and the receiving unit, and none for a grant that has already ended.
 func (m *Manager) notices(ctx context.Context, r Records, t Tree, ms []Member) ([]Notice, error) {
-	out := []Notice{}
+	out, seen, live := []Notice{}, map[string]bool{}, map[string]map[string]bool{}
 	for _, u := range unitsHolding(t, ms, Administer) {
 		ns, err := r.ListNotices(ctx, u.ID)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ns...)
+		for _, n := range ns {
+			grant, unit, ok := noticeGrant(n)
+			if !ok {
+				out = append(out, n)
+				continue
+			}
+			if seen[grant] {
+				continue
+			}
+			seen[grant] = true
+			if live[unit] == nil {
+				if live[unit], err = liveGrants(ctx, r, unit, m.Now()); err != nil {
+					return nil, err
+				}
+			}
+			if live[unit][grant] {
+				out = append(out, n)
+			}
+		}
+	}
+	return out, nil
+}
+
+func noticeGrant(n Notice) (grant, unit string, ok bool) {
+	parts := strings.Split(n.Key, "#")
+	if n.Kind != NoticeGrant || len(parts) != 5 {
+		return "", "", false
+	}
+	return strings.Join(parts[2:], "#"), parts[4], true
+}
+
+func liveGrants(ctx context.Context, r Records, unit string, now time.Time) (map[string]bool, error) {
+	gs, err := r.ListUnitGrants(ctx, unit)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, g := range gs {
+		if now.Before(g.Expires) {
+			out[g.Kind+"#"+g.ID+"#"+g.Unit] = true
+		}
 	}
 	return out, nil
 }

@@ -155,7 +155,7 @@ func (s *Orgs) UpdateInbox(ctx context.Context, it org.InboxItem) error {
 }
 
 func (s *Orgs) ListInbox(ctx context.Context, dataset string) ([]org.InboxItem, error) {
-	items, err := s.query(ctx, &dynamodb.QueryInput{KeyConditionExpression: aws.String("pk = :pk"),
+	items, err := s.query(ctx, &dynamodb.QueryInput{KeyConditionExpression: aws.String("pk = :pk"), ConsistentRead: aws.Bool(true),
 		ExpressionAttributeValues: map[string]types.AttributeValue{":pk": stringValue(InboxKey(dataset))}})
 	if err != nil {
 		return nil, fmt.Errorf("list requests of %s: %w", dataset, err)
