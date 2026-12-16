@@ -21,8 +21,9 @@ import { NAMESPACE } from './data-stack';
 import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
 import { addBrainSchedule } from './brain-schedule';
-import { brainJobName, busName, checksJobName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
+import { brainJobName, busName, checksJobName, monitorJobName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
+import { MonitorGate } from './monitor-job';
 import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { Scorer } from './scorer';
@@ -82,6 +83,8 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/search', apigw.HttpMethod.GET],
   ['/about/capabilities', apigw.HttpMethod.GET],
   ['/models', apigw.HttpMethod.GET],
+  ['/models/{ref}/health', apigw.HttpMethod.GET],
+  ['/models/{ref}/drift', apigw.HttpMethod.GET],
   ['/memos', apigw.HttpMethod.GET],
   ['/memos', apigw.HttpMethod.POST],
   ['/memos/{id}', apigw.HttpMethod.GET],
@@ -226,7 +229,8 @@ export class ControlStack extends Stack {
     new FixResources(this, 'Fix', { config, executor: this.executor });
     if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config, this.run.stateMachine.stateMachineArn);
     this.proposer = this.createProposerFunction(props);
-    this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, proposer: this.proposer, apiFunctionArn: apiFunctionArn(props.config), removalPolicy });
+    this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, bus: this.bus, proposer: this.proposer, apiFunctionArn: apiFunctionArn(props.config), removalPolicy });
+    new MonitorGate(this, 'MonitorGate', { config, key: props.key, bus: this.bus, handler, removalPolicy });
     this.createDashboard(config, handler);
     this.slo = new SloAlarms(this, 'Slo', { config, key: props.key, api: this.api, queues: [this.work.queue], deadLetters: [this.work.deadLetters] });
     handler.addToRolePolicy(buildAlarmReadStatement(config));
@@ -349,6 +353,7 @@ export class ControlStack extends Stack {
       CEAP_ROLLUP_JOB: rollupJobName(config),
       CEAP_STATUS_JOB: statusJobName(config),
       CEAP_BRAIN_JOB: brainJobName(config),
+      CEAP_MONITOR_JOB: monitorJobName(config),
     };
   }
 

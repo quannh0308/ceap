@@ -28,6 +28,7 @@ export const FAILURE_REASON = [
   " $message := $glue ? $string($glue) : ($states.input.Error & ($cause = '' ? '' : ': ' & $cause));",
   ' $substring($message, 0, 1000)) %}',
 ].join('');
+export const DATASET_READY = 'DatasetReady';
 export const SCHEMA_FAILURE_REASON = "{% 'the schema proposal failed: ' & $states.input.Error %}";
 
 export interface IngestWorkflowProps {
@@ -41,6 +42,7 @@ export interface IngestWorkflowProps {
   proposer: lambda.IFunction;
   apiFunctionArn: string;
   tableBucketArn: string;
+  bus: events.IEventBus;
   removalPolicy: RemovalPolicy;
 }
 
@@ -93,6 +95,8 @@ export class IngestWorkflow extends Construct {
     ingesting.addCatch(sfn.Fail.jsonata(this, 'NotPending', { error: 'NotPending' }), {
       errors: ['DynamoDb.ConditionalCheckFailedException'],
     });
+    const propose = this.proposeSchema(props, checks);
+    propose.next(checks);
     return this.parseUpload()
       .next(ingesting)
       .next(catchInto(this.runJob(props.ingestJobName, 'RunIngest', {})))
@@ -101,8 +105,7 @@ export class IngestWorkflow extends Construct {
       .next(catchInto(this.readSummary(props)))
       .next(catchInto(this.keepSnapshots(props)))
       .next(catchInto(this.markStatus(props, 'MarkReady', 'READY', READY_COUNTS)))
-      .next(this.proposeSchema(props, checks))
-      .next(checks);
+      .next(this.sendReady(props, propose));
   }
 
   private runGlueStep(job: string, id: string, failedId: string, next: sfn.IChainable): tasks.GlueStartJobRun {
@@ -135,6 +138,28 @@ export class IngestWorkflow extends Construct {
       },
       outputs: '{% $states.input %}',
     });
+  }
+
+  private sendReady(props: IngestWorkflowProps, next: sfn.IChainable): tasks.EventBridgePutEvents {
+    const send = tasks.EventBridgePutEvents.jsonata(this, 'SendDatasetReady', {
+      entries: [
+        {
+          eventBus: props.bus,
+          source: 'ceap',
+          detailType: DATASET_READY,
+          detail: sfn.TaskInput.fromObject({
+            account: props.config.account,
+            dataset: '{% $id %}',
+            version: '{% $version %}',
+            readyAt: NOW,
+          }),
+        },
+      ],
+      outputs: '{% $states.input %}',
+    });
+    send.addCatch(next, { errors: [sfn.Errors.ALL], outputs: '{% $states.input %}' });
+    send.next(next);
+    return send;
   }
 
   private mineQuestions(props: IngestWorkflowProps, next: sfn.IChainable): sfn.TaskStateBase {

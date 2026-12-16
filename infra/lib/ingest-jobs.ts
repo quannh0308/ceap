@@ -16,6 +16,7 @@ export const GLUE_TIMEOUT_MINUTES = 30;
 export const GAPS_TIMEOUT_MINUTES = 25;
 export const BRAIN_TIMEOUT_MINUTES = 40;
 export const BRAIN_MODULES = 'xgboost==2.1.3';
+export const MONITOR_TIMEOUT_MINUTES = 30;
 export const UPLOADS_PREFIX = 'uploads/';
 export const SUMMARY_PREFIX = 'ingest/';
 export const TABLE_CATALOG = 's3tablescatalog';
@@ -54,6 +55,7 @@ export class IngestJobs extends Construct {
   readonly taxiLoadJobName: string;
   readonly checksJobName: string;
   readonly brainJobName: string;
+  readonly monitorJobName: string;
   readonly securityConfiguration: string;
 
   constructor(scope: Construct, id: string, props: IngestJobsProps) {
@@ -85,8 +87,9 @@ export class IngestJobs extends Construct {
     this.outcomesJobName = this.createJob(config, 'outcomes', gapsArgs, security).ref;
     const stateArgs = { ...args, '--state_table': stateTableName(config) };
     [this.checksJobName] = ['checks', 'rollup', 'status'].map((name) => this.createJob(config, name, stateArgs, security).ref);
-    const brainArgs = { ...stateArgs, '--additional-python-modules': BRAIN_MODULES, '--code_version': readCodeVersion(this) };
+    const brainArgs = { ...stateArgs, '--additional-python-modules': BRAIN_MODULES, '--code_version': readCodeVersion(this), '--artifacts_bucket': props.artifacts.bucketName };
     this.brainJobName = this.createJob(config, 'brain', brainArgs, security, BRAIN_TIMEOUT_MINUTES).ref;
+    this.monitorJobName = this.createJob(config, 'monitor', { ...brainArgs, '--bus_name': busName(config) }, security, MONITOR_TIMEOUT_MINUTES).ref;
     const replayArgs = { ...gapsArgs, '--artifacts_bucket': props.artifacts.bucketName };
     this.replayJobName = this.createJob(config, 'replay', replayArgs, security).ref;
     this.featuresJobName = this.createJob(config, 'features', replayArgs, security).ref;
@@ -226,6 +229,12 @@ export function statusJobName(config: StageConfig): string {
 }
 
 export const HOME_PREFIXES = ['ROLLUP#*', 'STATUS#*', 'BRAIN#*', 'MODEL#*@*'];
+export const HEALTH_PREFIXES = ['HEALTH#*', 'HEALTHSTATE#*'];
+export const MONITOR_COST_PREFIX = 'MONITORCOST#';
+
+export function monitorJobName(config: StageConfig): string {
+  return `ceap-${config.stage}-monitor`;
+}
 
 export function checksJobName(config: StageConfig): string {
   return `ceap-${config.stage}-checks`;
@@ -245,7 +254,12 @@ export function buildRunStatements(config: StageConfig): iam.PolicyStatement[] {
     new iam.PolicyStatement({
       actions: ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
       resources: [arn('dynamodb', `table/${stateTableName(config)}`)],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${FINDING_PREFIX}*`, TAXI_DATASET_KEY, ...ONLINE_PREFIXES, ...HOME_PREFIXES] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${FINDING_PREFIX}*`, TAXI_DATASET_KEY, ...ONLINE_PREFIXES, ...HOME_PREFIXES, ...HEALTH_PREFIXES] } },
+    }),
+    new iam.PolicyStatement({
+      actions: ['dynamodb:UpdateItem'],
+      resources: [arn('dynamodb', `table/${stateTableName(config)}`)],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${MONITOR_COST_PREFIX}*`] } },
     }),
     new iam.PolicyStatement({
       actions: ['dynamodb:PutItem'],
