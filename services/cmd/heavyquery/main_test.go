@@ -29,7 +29,7 @@ type fakeRunner struct {
 	ran     int
 }
 
-func (f *fakeRunner) RunMeasured(context.Context, string, []string) ([]readout.Row, string, int64, error) {
+func (f *fakeRunner) RunMeasured(context.Context, string, []string) (rows []readout.Row, id string, scanned int64, err error) {
 	f.ran++
 	return f.rows, "q1", f.scanned, f.err
 }
