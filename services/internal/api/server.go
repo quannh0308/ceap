@@ -101,6 +101,7 @@ type Deps struct {
 	AuditArchive    ArchiveObjects
 	Org             *org.Manager
 	Access          *access.Decider
+	Shadow          ShadowCounter
 	Names           NameReader
 
 	Now    func() time.Time

@@ -6333,6 +6333,9 @@ components:
       required: [model, nodes]
       properties:
         model: { type: string }
+        otherUnitSources:
+          type: integer
+          description: How many source tables belong to a unit outside the caller's reach; they are left out of nodes
         nodes:
           type: array
           items: { $ref: "#/components/schemas/LineageNode" }
@@ -6984,6 +6987,25 @@ components:
         mode:
           type: string
           enum: ["off", log, "on"]
+        refusals:
+          $ref: "#/components/schemas/ShadowRefusals"
+    ShadowRefusals:
+      type: object
+      description: The calls mode on would have refused in the last 7 days, from the shadow refusal log; read in mode log and on
+      required: [days, total, operations]
+      properties:
+        days: { type: integer }
+        total: { type: integer }
+        operations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShadowCount"
+    ShadowCount:
+      type: object
+      required: [operation, count]
+      properties:
+        operation: { type: string }
+        count: { type: integer }
     Owner:
       type: object
       description: The one unit that owns an object (41d adds the routes that read and move it)

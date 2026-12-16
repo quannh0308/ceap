@@ -129,6 +129,13 @@ func (s *Server) GetLineage(ctx context.Context, req gen.GetLineageRequestObject
 	if !ok {
 		return nil, &dataset.FieldError{Field: "model", Reason: "must be name@family"}
 	}
+	inReach, err := access.ReachOf(ctx).Keeps(ctx, "get_lineage", access.Object{Kind: "dataset", ID: family}, "read")
+	if err != nil {
+		return nil, err
+	}
+	if !inReach {
+		return nil, fmt.Errorf("family %s: %w", family, dataset.ErrNotFound)
+	}
 	x, actions, err := s.suggestActions(ctx, family)
 	if err != nil {
 		return nil, err
@@ -141,7 +148,35 @@ func (s *Server) GetLineage(ctx context.Context, req gen.GetLineageRequestObject
 	if !ok {
 		return nil, fmt.Errorf("model %s: %w", req.Params.Model, dataset.ErrNotFound)
 	}
-	return gen.GetLineage200JSONResponse(convertLineage(pipeline.TraceModel(x.Family.ID, m, actions))), nil
+	return s.keepLineage(ctx, convertLineage(pipeline.TraceModel(x.Family.ID, m, actions)))
+}
+
+// keepLineage drops the source tables outside the caller's reach and counts them.
+func (s *Server) keepLineage(ctx context.Context, l gen.Lineage) (gen.GetLineageResponseObject, error) {
+	reach := access.ReachOf(ctx)
+	kept := l.Nodes[:0:0]
+	for _, n := range l.Nodes {
+		ok, err := keepsNode(ctx, reach, n)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			kept = append(kept, n)
+		}
+	}
+	if other := len(l.Nodes) - len(kept); other > 0 {
+		l.OtherUnitSources = &other
+	}
+	l.Nodes = kept
+	return gen.GetLineage200JSONResponse(l), nil
+}
+
+func keepsNode(ctx context.Context, reach access.Reach, n gen.LineageNode) (bool, error) {
+	if n.Kind != pipeline.NodeSource {
+		return true, nil
+	}
+	id, _, _ := strings.Cut(n.Id, "@")
+	return reach.Keeps(ctx, "get_lineage", access.Object{Kind: "dataset", ID: id}, "read")
 }
 
 func (s *Server) ListCapabilities(_ context.Context, _ gen.ListCapabilitiesRequestObject) (gen.ListCapabilitiesResponseObject, error) {

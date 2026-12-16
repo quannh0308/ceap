@@ -220,3 +220,11 @@ test('a personal column shows its source name, the kind CEAP found and why, neve
   expect(row).toHaveTextContent('customer_id');
   expect(row).toHaveTextContent(HIDDEN);
 });
+
+test('a table read through a grant says its personal columns are not shown', async () => {
+  const d = createDemoState().datasets.olist_orders;
+  server.use(http.get(`${API}/datasets/olist_orders`, () => HttpResponse.json({ ...d, schema: { ...d.schema, personal: undefined }, personalHidden: true })));
+  renderApp('/data/olist_orders/details/columns');
+  expect(await screen.findByText('Your unit reads this table through a grant, so which columns hold personal data is not shown.')).toBeInTheDocument();
+  expect(screen.queryByText(/Personal data, /)).not.toBeInTheDocument();
+});

@@ -34,6 +34,7 @@ import { InstallSaga } from './install-saga';
 import { OpsDashboard } from './ops-dashboard';
 import { WorkQueue, buildQueueSendStatement } from './work-queue';
 import { SloAlarms, buildAlarmReadStatement } from './slo-alarms';
+import { addShadowRefusalFilter, buildShadowReadStatement } from './shadow-refusals';
 import { OpsAgent } from './ops-agent';
 import { PersonalReadRole, buildAssumePersonalReadStatement, personalCatalog, personalReadRoleArn, personalWorkgroupName } from './personal-grants';
 import { StageConfig } from './stage-config';
@@ -251,6 +252,7 @@ export class ControlStack extends Stack {
     this.createDashboard(config, handler);
     this.slo = new SloAlarms(this, 'Slo', { config, key: props.key, api: this.api, queues: [this.work.queue], deadLetters: [this.work.deadLetters] });
     handler.addToRolePolicy(buildAlarmReadStatement(config));
+    handler.addToRolePolicy(buildShadowReadStatement());
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
     new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
     new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });
@@ -321,6 +323,7 @@ export class ControlStack extends Stack {
     const { config } = props;
     const name = `ceap-${config.stage}-api`;
     const logGroup = this.createLogGroup('ApiLogs', `/aws/lambda/${name}`, config);
+    addShadowRefusalFilter(this, 'ApiShadowRefusals', logGroup, config);
     const role = this.createApiRole(props, name, logGroup);
     return new lambda.Function(this, 'Api', {
       functionName: name,
@@ -395,6 +398,7 @@ export class ControlStack extends Stack {
   private createMcpFunction(props: ControlStackProps): lambda.Function {
     const name = `ceap-${props.config.stage}-mcp`;
     const logGroup = this.createLogGroup('McpLogs', `/aws/lambda/${name}`, props.config);
+    addShadowRefusalFilter(this, 'McpShadowRefusals', logGroup, props.config);
     const statements = buildMcpStatements({ ...props, table: this.table, bus: this.bus, runMachineArn: this.run.stateMachine.stateMachineArn });
     const fn = new lambda.Function(this, 'Mcp', {
       functionName: name,

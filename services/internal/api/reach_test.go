@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/agent"
@@ -15,6 +16,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/obs"
 	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/org/orgtest"
 	"github.com/quannh0308/ceap/services/internal/personal"
@@ -223,5 +225,63 @@ func TestAGrantHolderGetsADatasetWithoutItsPersonalFields(t *testing.T) {
 		if err != nil || (len(gi.Roles.PersonalData) == 0) != hidden || (gi.PersonalHidden != nil) != hidden {
 			t.Errorf("%s getDatasetInsights: %+v %v", person, gi.Roles, err)
 		}
+	}
+}
+
+type fixedShadow struct {
+	counts []obs.ShadowCount
+	err    error
+	window time.Duration
+}
+
+func (f *fixedShadow) CountShadowRefusals(_ context.Context, _ time.Time, window time.Duration) ([]obs.ShadowCount, error) {
+	f.window = window
+	return f.counts, f.err
+}
+
+func TestTheEnforcePageCountsTheLastSevenDaysOfShadowRefusals(t *testing.T) {
+	m := orgtest.Example()
+	m.Give("linh", org.RootUnit, org.Admin)
+	s := orgServer(m)
+	shadow := &fixedShadow{counts: []obs.ShadowCount{{Operation: "GetDataBrain", Count: 5}, {Operation: "ListDatasets", Count: 2}}}
+	s.deps.Shadow = shadow
+	read := func() *gen.ShadowRefusals {
+		got, err := s.GetEnforce(asPerson("linh"), gen.GetEnforceRequestObject{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.(gen.GetEnforce200JSONResponse).Refusals
+	}
+	if read() != nil {
+		t.Error("mode off counts nothing")
+	}
+	m.Enforce = org.ModeLog
+	s.deps.Org.Resolver = org.NewResolver(m, nil)
+	got := read()
+	if got == nil || got.Days != 7 || got.Total != 7 || len(got.Operations) != 2 || got.Operations[0].Operation != "GetDataBrain" || shadow.window != 7*24*time.Hour {
+		t.Fatalf("refusals: %+v", got)
+	}
+	shadow.err = errors.New("throttled")
+	if read() != nil {
+		t.Error("a failed read leaves the count out")
+	}
+}
+
+func TestLineageDropsSourcesOutsideReachWithACount(t *testing.T) {
+	r := newReachRig(org.ModeOn, "customer_id")
+	if _, err := r.srv.GetLineage(r.as("tuan"), gen.GetLineageRequestObject{Params: gen.GetLineageParams{Model: "fraud@paysim"}}); !errors.Is(err, dataset.ErrNotFound) {
+		t.Errorf("a family outside reach: %v", err)
+	}
+	l := gen.Lineage{Model: "late@olist_orders", Nodes: []gen.LineageNode{
+		{Kind: "source", Id: "olist_orders@3"}, {Kind: "source", Id: "paysim@2"}, {Kind: "model", Id: "late@1"},
+	}}
+	out, err := r.srv.keepLineage(r.as("tuan"), l)
+	got := gen.Lineage(out.(gen.GetLineage200JSONResponse))
+	if err != nil || len(got.Nodes) != 2 || got.Nodes[1].Id != "late@1" || got.OtherUnitSources == nil || *got.OtherUnitSources != 1 {
+		t.Fatalf("lineage: %+v %v", got, err)
+	}
+	out, _ = r.srv.keepLineage(r.as("linh"), l)
+	if got := gen.Lineage(out.(gen.GetLineage200JSONResponse)); len(got.Nodes) != 3 || got.OtherUnitSources != nil {
+		t.Fatalf("root admin: %+v", got)
 	}
 }

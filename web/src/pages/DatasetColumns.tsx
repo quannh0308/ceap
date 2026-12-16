@@ -159,6 +159,7 @@ export function DatasetColumns({ dataset, columns }: { dataset: Dataset; columns
     <Card title="What each column means">
       {confirmed && !editing && <ConfirmedBanner at={dataset.schema.confirmedAt} onEdit={() => setEditing(true)} />}
       {showEdit && <Banner tone="warning" icon="info">{describeSource(dataset.schema.source)} Check the roles, fix anything wrong, then confirm.</Banner>}
+      {dataset.personalHidden && <Banner tone="info" icon="info">Your unit reads this table through a grant, so which columns hold personal data is not shown.</Banner>}
       <DataTable caption="Columns" columns={buildColumns(draft, profile, showEdit ? setDraft : undefined, { personal: dataset.schema.personal ?? [], packMeanings })} rows={names} rowKey={(c) => c} />
       {showEdit && <ConfirmBar busy={confirm.isPending} error={confirm.error} onConfirm={() => confirm.mutate(draft)} />}
     </Card>

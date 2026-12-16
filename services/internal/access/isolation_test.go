@@ -19,7 +19,9 @@ type anyServer struct{ gen.StrictServerInterface }
 
 type parents map[string][]access.Object
 
-func (p parents) ObjectsOf(_ context.Context, kind, id string) ([]access.Object, error) { return p[kind+"|"+id], nil }
+func (p parents) ObjectsOf(_ context.Context, kind, id string) ([]access.Object, error) {
+	return p[kind+"|"+id], nil
+}
 
 var isolationKinds = map[string]bool{"dataset": true, "family": true, "program": true, "model": true, "memo": true, "report": true, "pin": true, "run": true, "connector-run": true}
 

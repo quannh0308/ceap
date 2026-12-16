@@ -2400,6 +2400,9 @@ type Driver struct {
 // Enforce defines model for Enforce.
 type Enforce struct {
 	Mode EnforceMode `json:"mode"`
+
+	// Refusals The calls mode on would have refused in the last 7 days, from the shadow refusal log; read in mode log and on
+	Refusals *ShadowRefusals `json:"refusals,omitempty"`
 }
 
 // EnforceMode defines model for Enforce.Mode.
@@ -2850,6 +2853,9 @@ type Lift struct {
 type Lineage struct {
 	Model string        `json:"model"`
 	Nodes []LineageNode `json:"nodes"`
+
+	// OtherUnitSources How many source tables belong to a unit outside the caller's reach; they are left out of nodes
+	OtherUnitSources *int `json:"otherUnitSources,omitempty"`
 }
 
 // LineageNode defines model for LineageNode.
@@ -4299,6 +4305,12 @@ type SearchHits struct {
 	Items []SearchHit `json:"items"`
 }
 
+// ShadowCount defines model for ShadowCount.
+type ShadowCount struct {
+	Count     int    `json:"count"`
+	Operation string `json:"operation"`
+}
+
 // ShadowPoint defines model for ShadowPoint.
 type ShadowPoint struct {
 	ChallengerAuc     float64 `json:"challengerAuc"`
@@ -4316,6 +4328,13 @@ type ShadowPoint struct {
 	Positives       int     `json:"positives"`
 	Records         int     `json:"records"`
 	Replay          *string `json:"replay,omitempty"`
+}
+
+// ShadowRefusals The calls mode on would have refused in the last 7 days, from the shadow refusal log; read in mode log and on
+type ShadowRefusals struct {
+	Days       int           `json:"days"`
+	Operations []ShadowCount `json:"operations"`
+	Total      int           `json:"total"`
 }
 
 // StandOut defines model for StandOut.

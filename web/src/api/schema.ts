@@ -3875,6 +3875,8 @@ export interface components {
         };
         Lineage: {
             model: string;
+            /** @description How many source tables belong to a unit outside the caller's reach; they are left out of nodes */
+            otherUnitSources?: number;
             nodes: components["schemas"]["LineageNode"][];
         };
         LineageNode: {
@@ -4363,6 +4365,17 @@ export interface components {
         Enforce: {
             /** @enum {string} */
             mode: "off" | "log" | "on";
+            refusals?: components["schemas"]["ShadowRefusals"];
+        };
+        /** @description The calls mode on would have refused in the last 7 days, from the shadow refusal log; read in mode log and on */
+        ShadowRefusals: {
+            days: number;
+            total: number;
+            operations: components["schemas"]["ShadowCount"][];
+        };
+        ShadowCount: {
+            operation: string;
+            count: number;
         };
         /** @description The one unit that owns an object (41d adds the routes that read and move it) */
         Owner: {

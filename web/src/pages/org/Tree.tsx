@@ -65,7 +65,18 @@ function ModeNote() {
   const api = useApi();
   const mode = useQuery({ queryKey: ['org', 'enforce'], queryFn: async () => readData(await api.GET('/org/enforce')), retry: false });
   if (!mode.data) return null;
-  return <Banner tone="info" icon="info">Access checks: {MODE_TEXT[mode.data.mode]}</Banner>;
+  return (
+    <Banner tone="info" icon="info">
+      Access checks: {MODE_TEXT[mode.data.mode]}
+      {mode.data.refusals && <RefusalCount refusals={mode.data.refusals} on={mode.data.mode === 'on'} />}
+    </Banner>
+  );
+}
+
+function RefusalCount({ refusals, on }: { refusals: components['schemas']['ShadowRefusals']; on: boolean }) {
+  const top = refusals.operations.slice(0, 3).map((o) => `${o.operation} (${count(o.count)})`).join(', ');
+  const verb = on ? 'Before checks were on, they would have refused' : 'In the last ' + refusals.days + ' days they would have refused';
+  return <span className="org-refusals"> {verb} {count(refusals.total)} {refusals.total === 1 ? 'call' : 'calls'}{top ? `, most often ${top}` : ''}.</span>;
 }
 
 export function TreeTab() {

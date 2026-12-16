@@ -1,6 +1,8 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { components } from '../api/schema';
 
+const DEMO_REFUSALS = { days: 7, total: 12, operations: [{ operation: 'GetDataBrain', count: 7 }, { operation: 'ListDatasets', count: 5 }] };
+
 type Unit = components['schemas']['Unit'];
 type Member = components['schemas']['Member'];
 type Role = components['schemas']['Role'];
@@ -116,7 +118,7 @@ export function buildOrgHandlers(base: string, state: OrgState = createOrgState(
       return HttpResponse.json(viewUnit(state, state.units.at(-1)!), { status: 201 });
     }),
     http.get(`${base}/me/units`, () => HttpResponse.json({ person: { sub: state.me, email: `${state.me}@example.com` }, roles: [], units: listDemoUnits(state), org })),
-    http.get(`${base}/org/enforce`, () => HttpResponse.json({ mode: state.mode })),
+    http.get(`${base}/org/enforce`, () => HttpResponse.json({ mode: state.mode, ...(state.mode === 'off' ? {} : { refusals: DEMO_REFUSALS }) })),
     ...buildMemberHandlers(base, state),
   ];
 }

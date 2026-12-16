@@ -24,6 +24,7 @@ test('Tree shows every unit with its kind and member count to an admin of the or
   expect(rows[3]).toHaveTextContent('team');
   expect(rows[3]).toHaveTextContent('2 members, you: admin');
   expect(await screen.findByText(/Access checks: Log\./)).toBeInTheDocument();
+  expect(screen.getByText(/would have refused 12 calls, most often GetDataBrain \(7\), ListDatasets \(5\)\./)).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Name'), 'Returns');
   await userEvent.click(screen.getByRole('button', { name: 'Add the unit' }));
   expect(await within(tree).findByText('Returns')).toBeInTheDocument();

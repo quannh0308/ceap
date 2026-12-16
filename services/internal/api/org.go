@@ -3,11 +3,14 @@ package api
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/awslabs/aws-lambda-go-api-proxy/core"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/obs"
 	"github.com/quannh0308/ceap/services/internal/org"
 )
 
@@ -221,7 +224,32 @@ func (s *Server) GetEnforce(ctx context.Context, _ gen.GetEnforceRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	return gen.GetEnforce200JSONResponse{Mode: gen.EnforceMode(mode)}, nil
+	return gen.GetEnforce200JSONResponse{Mode: gen.EnforceMode(mode), Refusals: s.countRefusals(ctx, mode)}, nil
+}
+
+// ShadowCounter counts, per operation, the calls mode on would have refused.
+type ShadowCounter interface {
+	CountShadowRefusals(ctx context.Context, now time.Time, window time.Duration) ([]obs.ShadowCount, error)
+}
+
+const refusalDays = 7
+
+// countRefusals reads the last 7 days of the shadow refusal log; a failed read leaves the count out of the page.
+func (s *Server) countRefusals(ctx context.Context, mode org.Mode) *gen.ShadowRefusals {
+	if s.deps.Shadow == nil || mode == org.ModeOff {
+		return nil
+	}
+	counts, err := s.deps.Shadow.CountShadowRefusals(ctx, s.deps.Now(), refusalDays*24*time.Hour)
+	if err != nil {
+		slog.WarnContext(ctx, "shadow refusal count failed", "error", err)
+		return nil
+	}
+	out := &gen.ShadowRefusals{Days: refusalDays, Operations: make([]gen.ShadowCount, 0, len(counts))}
+	for _, c := range counts {
+		out.Total += c.Count
+		out.Operations = append(out.Operations, gen.ShadowCount{Operation: c.Operation, Count: c.Count})
+	}
+	return out
 }
 
 func (s *Server) PutEnforce(ctx context.Context, req gen.PutEnforceRequestObject) (gen.PutEnforceResponseObject, error) {
