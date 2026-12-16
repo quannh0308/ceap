@@ -3698,6 +3698,9 @@ components:
       type: object
       required: [id, version, summary, story, roles, findings, checksRun]
       properties:
+        personalHidden:
+          type: boolean
+          description: True when the caller holds the dataset only through a grant, so its personal column findings are left out
         id: { type: string }
         version: { type: integer }
         story:
@@ -3995,6 +3998,9 @@ components:
       type: object
       required: [id, version, status, table, rowCount, columnCount, reason, schema]
       properties:
+        personalHidden:
+          type: boolean
+          description: True when the caller holds the dataset only through a grant, so its personal column findings are left out
         id:
           type: string
         version:

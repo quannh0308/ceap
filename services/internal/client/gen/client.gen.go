@@ -2128,14 +2128,17 @@ type Dataset struct {
 	Connectors *[]Connector `json:"connectors,omitempty"`
 
 	// Findings What the checks found in this version, most rows affected first
-	Findings *[]Finding    `json:"findings,omitempty"`
-	Id       string        `json:"id"`
-	Reason   *string       `json:"reason"`
-	RowCount int64         `json:"rowCount"`
-	Schema   Schema        `json:"schema"`
-	Status   DatasetStatus `json:"status"`
-	Table    string        `json:"table"`
-	Version  int           `json:"version"`
+	Findings *[]Finding `json:"findings,omitempty"`
+	Id       string     `json:"id"`
+
+	// PersonalHidden True when the caller holds the dataset only through a grant, so its personal column findings are left out
+	PersonalHidden *bool         `json:"personalHidden,omitempty"`
+	Reason         *string       `json:"reason"`
+	RowCount       int64         `json:"rowCount"`
+	Schema         Schema        `json:"schema"`
+	Status         DatasetStatus `json:"status"`
+	Table          string        `json:"table"`
+	Version        int           `json:"version"`
 }
 
 // DatasetActions defines model for DatasetActions.
@@ -2221,9 +2224,12 @@ type DatasetInsights struct {
 	ChecksRun int `json:"checksRun"`
 
 	// Findings The checks that failed on at least one row, most rows affected first
-	Findings []Finding    `json:"findings"`
-	Id       string       `json:"id"`
-	Roles    DatasetRoles `json:"roles"`
+	Findings []Finding `json:"findings"`
+	Id       string    `json:"id"`
+
+	// PersonalHidden True when the caller holds the dataset only through a grant, so its personal column findings are left out
+	PersonalHidden *bool        `json:"personalHidden,omitempty"`
+	Roles          DatasetRoles `json:"roles"`
 
 	// Story The "About this data" story; numbers in needs come from the findings, never from the language model
 	Story DataStory `json:"story"`

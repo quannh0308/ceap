@@ -236,6 +236,13 @@ func (s *Server) attachConnectors(ctx context.Context, out gen.Dataset) (gen.Get
 		return nil, err
 	}
 	out.Connectors = connectors
+	hide, err := hidesPersonal(ctx, out.Id)
+	if err != nil {
+		return nil, err
+	}
+	if hide {
+		out.Schema.Personal, out.PersonalHidden = nil, &hide
+	}
 	if s.deps.Findings != nil {
 		all, err := s.deps.Findings.ListFindings(ctx, out.Id, out.Version)
 		if err != nil {

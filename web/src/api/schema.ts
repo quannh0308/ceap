@@ -2126,6 +2126,8 @@ export interface components {
             }[];
         };
         DatasetInsights: {
+            /** @description True when the caller holds the dataset only through a grant, so its personal column findings are left out */
+            personalHidden?: boolean;
             id: string;
             version: number;
             story: components["schemas"]["DataStory"];
@@ -2356,6 +2358,8 @@ export interface components {
             version: number;
         };
         Dataset: {
+            /** @description True when the caller holds the dataset only through a grant, so its personal column findings are left out */
+            personalHidden?: boolean;
             id: string;
             version: number;
             status: components["schemas"]["DatasetStatus"];

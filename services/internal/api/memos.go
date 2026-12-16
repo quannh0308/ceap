@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/audit"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -50,9 +51,16 @@ func memoID(src memo.Source) string {
 	return id[:min(len(id), maxMemoID)]
 }
 
-func (s *Server) ListMemos(ctx context.Context, _ gen.ListMemosRequestObject) (gen.ListMemosResponseObject, error) {
+func (s *Server) ListMemos(ctx context.Context, req gen.ListMemosRequestObject) (gen.ListMemosResponseObject, error) {
+	reach, err := readReach(ctx, req.Params.Unit)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.readMemoIndex(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if rows, err = access.Keep(ctx, reach, "list_memos", "read", rows, func(r *memoIndexRow) access.Object { return access.Object{Kind: "memo", ID: r.ID} }); err != nil {
 		return nil, err
 	}
 	out := gen.MemoList{Items: make([]gen.MemoSummary, 0, len(rows))}

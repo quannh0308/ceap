@@ -33,6 +33,13 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 		Id: d.ID, Version: d.Version, Summary: summarizeDataset(d), Roles: convertRoles(d.Schema), Story: story,
 		ChecksRun: check.CountChecks(all), Findings: convertFindings(failing, c),
 	}
+	hide, err := hidesPersonal(ctx, d.ID)
+	if err != nil {
+		return nil, err
+	}
+	if hide {
+		out.Roles.PersonalData, out.PersonalHidden = []string{}, &hide
+	}
 	if t, ok := check.FindTiers(all); ok {
 		out.ValueTiers = convertTiers(t)
 		out.Story.Needs = append(check.DescribeTiers(t, c.Templates), out.Story.Needs...)

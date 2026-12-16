@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/agent"
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -26,13 +27,20 @@ type AgentStore interface {
 	CapUSD() float64
 }
 
-func (s *Server) ListProposals(ctx context.Context, _ gen.ListProposalsRequestObject) (gen.ListProposalsResponseObject, error) {
+func (s *Server) ListProposals(ctx context.Context, req gen.ListProposalsRequestObject) (gen.ListProposalsResponseObject, error) {
 	out := gen.ListProposals200JSONResponse{Items: []gen.Proposal{}}
+	reach, err := readReach(ctx, req.Params.Unit)
+	if err != nil {
+		return nil, err
+	}
 	if s.deps.Agent == nil {
 		return out, nil
 	}
 	items, err := s.deps.Agent.ListProposals(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if items, err = access.Keep(ctx, reach, "list_proposals", "read", items, proposalObject); err != nil {
 		return nil, err
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].CreatedAt.After(items[j].CreatedAt) })

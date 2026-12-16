@@ -134,7 +134,24 @@ func (r Reach) Decide(ctx context.Context, obj Object, right org.Right) (Decisio
 	if err != nil {
 		return Decision{}, err
 	}
+	if obj == Root {
+		return r.d.decideRoot(ctx, ms, right)
+	}
 	return r.d.decideFor(ctx, ms, obj, right)
+}
+
+// decideRoot allows an object of the organization itself, such as an app's proposal, through a role on the root unit.
+func (d *Decider) decideRoot(ctx context.Context, ms []org.Member, right org.Right) (Decision, error) {
+	t, err := d.Resolver.Tree(ctx)
+	if err != nil {
+		return Decision{}, err
+	}
+	root, _ := t.Unit(org.RootUnit)
+	g, ok := org.HighestRole(t, ms, root)
+	if ok && org.Holds(g.Role, right) {
+		return Decision{Allow: true, Need: right, Owner: root}, nil
+	}
+	return Decision{Status: http.StatusNotFound, Need: right, Owner: root}, nil
 }
 
 // Keeps says whether a list or a catalog read keeps an object. In mode log it keeps the object and logs what mode on

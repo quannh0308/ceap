@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/quannh0308/ceap/services/internal/access"
+	"github.com/quannh0308/ceap/services/internal/agent"
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/business"
 )
@@ -40,4 +41,24 @@ func (s *Server) readFamilies(ctx context.Context, reach access.Reach, op string
 		return nil, err
 	}
 	return access.Keep(ctx, reach, op, "read", ids, func(id *string) access.Object { return access.Object{Kind: "dataset", ID: *id} })
+}
+
+// proposalObject is the object a proposal is about: its subject names a program, a dataset or a model by the kind
+// of the attention item; app items belong to the organization.
+func proposalObject(p *agent.Proposal) access.Object {
+	switch p.Kind {
+	case "RunFailed", "ReadoutDropped":
+		return access.Object{Kind: "program", ID: p.Subject}
+	case "ConnectorStalled":
+		return access.Object{Kind: "dataset", ID: p.Subject}
+	case "ModelDrifted":
+		return access.Object{Kind: "model", ID: p.Subject}
+	}
+	return access.Root
+}
+
+// hidesPersonal says whether the caller holds a dataset only through a grant, so a response leaves out its personal
+// column findings.
+func hidesPersonal(ctx context.Context, id string) (bool, error) {
+	return access.ReachOf(ctx).HidesPersonal(ctx, access.Object{Kind: "dataset", ID: id})
 }

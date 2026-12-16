@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/audit"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -41,9 +42,16 @@ func newReportID(title string) string {
 	return slug[:min(len(slug), 60)] + "-" + hex.EncodeToString(b)
 }
 
-func (s *Server) ListReports(ctx context.Context, _ gen.ListReportsRequestObject) (gen.ListReportsResponseObject, error) {
+func (s *Server) ListReports(ctx context.Context, req gen.ListReportsRequestObject) (gen.ListReportsResponseObject, error) {
+	reach, err := readReach(ctx, req.Params.Unit)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.readReportIndex(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if rows, err = access.Keep(ctx, reach, "list_reports", "read", rows, func(r *reportIndexRow) access.Object { return access.Object{Kind: "report", ID: r.ID} }); err != nil {
 		return nil, err
 	}
 	out := gen.ReportList{Items: []struct {
