@@ -106,6 +106,7 @@ type Deps struct {
 	Access          *access.Decider
 	Shadow          ShadowCounter
 	Names           NameReader
+	Imports         ImportDeps
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

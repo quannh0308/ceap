@@ -573,8 +573,11 @@ func (e DatasetQuestionsStatus) Valid() bool {
 
 // Defines values for DatasetStatus.
 const (
+	COPYING       DatasetStatus = "COPYING"
+	ESTIMATED     DatasetStatus = "ESTIMATED"
 	FAILED        DatasetStatus = "FAILED"
 	INGESTING     DatasetStatus = "INGESTING"
+	LISTING       DatasetStatus = "LISTING"
 	PENDINGUPLOAD DatasetStatus = "PENDING_UPLOAD"
 	PROFILING     DatasetStatus = "PROFILING"
 	READY         DatasetStatus = "READY"
@@ -583,9 +586,15 @@ const (
 // Valid indicates whether the value is a known member of the DatasetStatus enum.
 func (e DatasetStatus) Valid() bool {
 	switch e {
+	case COPYING:
+		return true
+	case ESTIMATED:
+		return true
 	case FAILED:
 		return true
 	case INGESTING:
+		return true
+	case LISTING:
 		return true
 	case PENDINGUPLOAD:
 		return true
@@ -1219,6 +1228,114 @@ func (e SchemaStatus) Valid() bool {
 	case NONE:
 		return true
 	case PROPOSED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceAccess.
+const (
+	SourceAccessBucketPolicy SourceAccess = "bucket-policy"
+	SourceAccessOpen         SourceAccess = "open"
+)
+
+// Valid indicates whether the value is a known member of the SourceAccess enum.
+func (e SourceAccess) Valid() bool {
+	switch e {
+	case SourceAccessBucketPolicy:
+		return true
+	case SourceAccessOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceKind.
+const (
+	SourceKindS3  SourceKind = "s3"
+	SourceKindUrl SourceKind = "url"
+)
+
+// Valid indicates whether the value is a known member of the SourceKind enum.
+func (e SourceKind) Valid() bool {
+	switch e {
+	case SourceKindS3:
+		return true
+	case SourceKindUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceTarget.
+const (
+	SourceTargetIngest SourceTarget = "ingest"
+	SourceTargetLogs   SourceTarget = "logs"
+)
+
+// Valid indicates whether the value is a known member of the SourceTarget enum.
+func (e SourceTarget) Valid() bool {
+	switch e {
+	case SourceTargetIngest:
+		return true
+	case SourceTargetLogs:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceRegistrationAccess.
+const (
+	SourceRegistrationAccessBucketPolicy SourceRegistrationAccess = "bucket-policy"
+	SourceRegistrationAccessOpen         SourceRegistrationAccess = "open"
+)
+
+// Valid indicates whether the value is a known member of the SourceRegistrationAccess enum.
+func (e SourceRegistrationAccess) Valid() bool {
+	switch e {
+	case SourceRegistrationAccessBucketPolicy:
+		return true
+	case SourceRegistrationAccessOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceRegistrationKind.
+const (
+	SourceRegistrationKindS3  SourceRegistrationKind = "s3"
+	SourceRegistrationKindUrl SourceRegistrationKind = "url"
+)
+
+// Valid indicates whether the value is a known member of the SourceRegistrationKind enum.
+func (e SourceRegistrationKind) Valid() bool {
+	switch e {
+	case SourceRegistrationKindS3:
+		return true
+	case SourceRegistrationKindUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceRegistrationTarget.
+const (
+	SourceRegistrationTargetIngest SourceRegistrationTarget = "ingest"
+	SourceRegistrationTargetLogs   SourceRegistrationTarget = "logs"
+)
+
+// Valid indicates whether the value is a known member of the SourceRegistrationTarget enum.
+func (e SourceRegistrationTarget) Valid() bool {
+	switch e {
+	case SourceRegistrationTargetIngest:
+		return true
+	case SourceRegistrationTargetLogs:
 		return true
 	default:
 		return false
@@ -2962,6 +3079,43 @@ type HoldConfigRequest struct {
 
 	// Url The https URL the release webhook posts to
 	Url string `json:"url"`
+}
+
+// Import defines model for Import.
+type Import struct {
+	Copied     *int64          `json:"copied,omitempty"`
+	Estimate   *ImportEstimate `json:"estimate,omitempty"`
+	FailedKeys *[]string       `json:"failedKeys,omitempty"`
+	Format     *DatasetFormat  `json:"format,omitempty"`
+	Id         string          `json:"id"`
+	Reason     *string         `json:"reason,omitempty"`
+	Source     string          `json:"source"`
+	StartedBy  *string         `json:"startedBy,omitempty"`
+	Status     DatasetStatus   `json:"status"`
+	Version    int             `json:"version"`
+}
+
+// ImportEstimate defines model for ImportEstimate.
+type ImportEstimate struct {
+	Bytes int64  `json:"bytes"`
+	Id    string `json:"id"`
+
+	// Inputs What the estimate counts, in plain words
+	Inputs  []string `json:"inputs"`
+	Objects int64    `json:"objects"`
+
+	// Usd The estimated cost of the copy and of 8 days of the landing copy
+	Usd float64 `json:"usd"`
+}
+
+// ImportRequest defines model for ImportRequest.
+type ImportRequest struct {
+	Source string `json:"source"`
+}
+
+// ImportStart defines model for ImportStart.
+type ImportStart struct {
+	EstimateId string `json:"estimateId"`
 }
 
 // Inbox defines model for Inbox.
@@ -4802,6 +4956,75 @@ type ShadowRefusals struct {
 	Total      int           `json:"total"`
 }
 
+// Source defines model for Source.
+type Source struct {
+	Access       *SourceAccess `json:"access,omitempty"`
+	Bucket       *string       `json:"bucket,omitempty"`
+	Check        *SourceCheck  `json:"check,omitempty"`
+	CreatedAt    time.Time     `json:"createdAt"`
+	Id           string        `json:"id"`
+	Include      *string       `json:"include,omitempty"`
+	Kind         SourceKind    `json:"kind"`
+	OwnerAccount *string       `json:"ownerAccount,omitempty"`
+
+	// Policy The bucket policy statements the company pastes, for a bucket-policy source
+	Policy *string      `json:"policy,omitempty"`
+	Prefix *string      `json:"prefix,omitempty"`
+	Region *string      `json:"region,omitempty"`
+	Sha256 *string      `json:"sha256,omitempty"`
+	Target SourceTarget `json:"target"`
+	Unit   string       `json:"unit"`
+	Url    *string      `json:"url,omitempty"`
+}
+
+// SourceAccess defines model for Source.Access.
+type SourceAccess string
+
+// SourceKind defines model for Source.Kind.
+type SourceKind string
+
+// SourceTarget defines model for Source.Target.
+type SourceTarget string
+
+// SourceCheck defines model for SourceCheck.
+type SourceCheck struct {
+	CheckedAt time.Time `json:"checkedAt"`
+	Ok        bool      `json:"ok"`
+	Problems  []string  `json:"problems"`
+	SampleKey *string   `json:"sampleKey,omitempty"`
+}
+
+// SourceRegistration defines model for SourceRegistration.
+type SourceRegistration struct {
+	// Access bucket-policy reads a company bucket through a statement it adds; open reads a listed open data bucket
+	Access *SourceRegistrationAccess `json:"access,omitempty"`
+	Bucket *string                   `json:"bucket,omitempty"`
+	Id     string                    `json:"id"`
+
+	// Include A pattern on the key after the prefix, where * matches any text and ? one character
+	Include      *string                `json:"include,omitempty"`
+	Kind         SourceRegistrationKind `json:"kind"`
+	OwnerAccount *string                `json:"ownerAccount,omitempty"`
+	Prefix       *string                `json:"prefix,omitempty"`
+	Sha256       *string                `json:"sha256,omitempty"`
+
+	// Target The workflow an import of this source hands its files to
+	Target SourceRegistrationTarget `json:"target"`
+
+	// Unit The unit that owns the source; needed only when the person has roles on more than one unit
+	Unit *string `json:"unit,omitempty"`
+	Url  *string `json:"url,omitempty"`
+}
+
+// SourceRegistrationAccess bucket-policy reads a company bucket through a statement it adds; open reads a listed open data bucket
+type SourceRegistrationAccess string
+
+// SourceRegistrationKind defines model for SourceRegistration.Kind.
+type SourceRegistrationKind string
+
+// SourceRegistrationTarget The workflow an import of this source hands its files to
+type SourceRegistrationTarget string
+
 // StandOut defines model for StandOut.
 type StandOut struct {
 	Dataset  string `json:"dataset"`
@@ -5146,6 +5369,9 @@ type DocId = string
 // GroupBy defines model for GroupBy.
 type GroupBy string
 
+// ImportVersion defines model for ImportVersion.
+type ImportVersion = int
+
 // NeedId defines model for NeedId.
 type NeedId = string
 
@@ -5157,6 +5383,9 @@ type ObjectKind = string
 
 // PinId defines model for PinId.
 type PinId = string
+
+// SourceId defines model for SourceId.
+type SourceId = string
 
 // UnitFilter defines model for UnitFilter.
 type UnitFilter = string
@@ -5357,6 +5586,12 @@ type PutDataBriefJSONRequestBody = BriefInput
 // ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
 type ReviewDatasetCheckJSONRequestBody = CheckReview
 
+// CreateImportJSONRequestBody defines body for CreateImport for application/json ContentType.
+type CreateImportJSONRequestBody = ImportRequest
+
+// StartImportJSONRequestBody defines body for StartImport for application/json ContentType.
+type StartImportJSONRequestBody = ImportStart
+
 // ConfirmDatasetLinkJSONRequestBody defines body for ConfirmDatasetLink for application/json ContentType.
 type ConfirmDatasetLinkJSONRequestBody ConfirmDatasetLinkJSONBody
 
@@ -5458,6 +5693,9 @@ type PostResultsFormdataRequestBody = ResultSubmission
 
 // PostRunApprovalJSONRequestBody defines body for PostRunApproval for application/json ContentType.
 type PostRunApprovalJSONRequestBody = RunDecision
+
+// RegisterSourceJSONRequestBody defines body for RegisterSource for application/json ContentType.
+type RegisterSourceJSONRequestBody = SourceRegistration
 
 // PostTokensJSONRequestBody defines body for PostTokens for application/json ContentType.
 type PostTokensJSONRequestBody = TokenRequest
@@ -5748,6 +5986,39 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /datasets/{id}/home (the `GetDataHome` operationId).
 	GetDataHome(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateImportWithBody Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /datasets/{id}/imports (the `CreateImport` operationId).
+	CreateImportWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateImport Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /datasets/{id}/imports (the `CreateImport` operationId).
+	CreateImport(ctx context.Context, id DatasetId, body CreateImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetImport Read an import, its estimate and its progress
+	//
+	// Corresponds with GET /datasets/{id}/imports/{version} (the `GetImport` operationId).
+	GetImport(ctx context.Context, id DatasetId, version ImportVersion, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartImportWithBody Start the copy of an estimated import; the body names the estimate the person saw
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /datasets/{id}/imports/{version}/start (the `StartImport` operationId).
+	StartImportWithBody(ctx context.Context, id DatasetId, version ImportVersion, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartImport Start the copy of an estimated import; the body names the estimate the person saw
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /datasets/{id}/imports/{version}/start (the `StartImport` operationId).
+	StartImport(ctx context.Context, id DatasetId, version ImportVersion, body StartImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDatasetInsights Read what the checks found in the latest version of a dataset, with its summary and roles
 	//
@@ -6513,6 +6784,30 @@ type ClientInterface interface {
 	// Corresponds with GET /search (the `Search` operationId).
 	Search(ctx context.Context, params *SearchParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RegisterSourceWithBody Register an S3 prefix or an https URL that imports copy from
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /sources (the `RegisterSource` operationId).
+	RegisterSourceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterSource Register an S3 prefix or an https URL that imports copy from
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /sources (the `RegisterSource` operationId).
+	RegisterSource(ctx context.Context, body RegisterSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSource Read a source, the bucket policy statement to paste and the last access check
+	//
+	// Corresponds with GET /sources/{id} (the `GetSource` operationId).
+	GetSource(ctx context.Context, id SourceId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckSource Check that the copier can list the prefix and read one object, and say which right is missing
+	//
+	// Corresponds with POST /sources/{id}/check (the `CheckSource` operationId).
+	CheckSource(ctx context.Context, id SourceId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListTokens List the approval tokens the caller granted, without secrets
 	//
 	// Corresponds with GET /tokens (the `ListTokens` operationId).
@@ -7111,6 +7406,89 @@ func (c *Client) MarkFindingExpected(ctx context.Context, id DatasetId, checkId 
 // Corresponds with GET /datasets/{id}/home (the `GetDataHome` operationId).
 func (c *Client) GetDataHome(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDataHomeRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateImportWithBody Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /datasets/{id}/imports (the `CreateImport` operationId).
+func (c *Client) CreateImportWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateImportRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateImport Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /datasets/{id}/imports (the `CreateImport` operationId).
+func (c *Client) CreateImport(ctx context.Context, id DatasetId, body CreateImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateImportRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetImport Read an import, its estimate and its progress
+//
+// Corresponds with GET /datasets/{id}/imports/{version} (the `GetImport` operationId).
+func (c *Client) GetImport(ctx context.Context, id DatasetId, version ImportVersion, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetImportRequest(c.Server, id, version)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartImportWithBody Start the copy of an estimated import; the body names the estimate the person saw
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /datasets/{id}/imports/{version}/start (the `StartImport` operationId).
+func (c *Client) StartImportWithBody(ctx context.Context, id DatasetId, version ImportVersion, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartImportRequestWithBody(c.Server, id, version, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartImport Start the copy of an estimated import; the body names the estimate the person saw
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /datasets/{id}/imports/{version}/start (the `StartImport` operationId).
+func (c *Client) StartImport(ctx context.Context, id DatasetId, version ImportVersion, body StartImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartImportRequest(c.Server, id, version, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9145,6 +9523,70 @@ func (c *Client) Search(ctx context.Context, params *SearchParams, reqEditors ..
 	return c.Client.Do(req)
 }
 
+// RegisterSourceWithBody Register an S3 prefix or an https URL that imports copy from
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /sources (the `RegisterSource` operationId).
+func (c *Client) RegisterSourceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterSourceRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterSource Register an S3 prefix or an https URL that imports copy from
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /sources (the `RegisterSource` operationId).
+func (c *Client) RegisterSource(ctx context.Context, body RegisterSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterSourceRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSource Read a source, the bucket policy statement to paste and the last access check
+//
+// Corresponds with GET /sources/{id} (the `GetSource` operationId).
+func (c *Client) GetSource(ctx context.Context, id SourceId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSourceRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckSource Check that the copier can list the prefix and read one object, and say which right is missing
+//
+// Corresponds with POST /sources/{id}/check (the `CheckSource` operationId).
+func (c *Client) CheckSource(ctx context.Context, id SourceId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckSourceRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListTokens List the approval tokens the caller granted, without secrets
 //
 // Corresponds with GET /tokens (the `ListTokens` operationId).
@@ -10423,6 +10865,148 @@ func NewGetDataHomeRequest(server string, id DatasetId) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewCreateImportRequest calls the generic CreateImport builder with application/json body
+func NewCreateImportRequest(server string, id DatasetId, body CreateImportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateImportRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewCreateImportRequestWithBody constructs an http.Request for the CreateImport method, with any body, and a specified content type
+func NewCreateImportRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/imports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetImportRequest constructs an http.Request for the GetImport method
+func NewGetImportRequest(server string, id DatasetId, version ImportVersion) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/imports/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartImportRequest calls the generic StartImport builder with application/json body
+func NewStartImportRequest(server string, id DatasetId, version ImportVersion, body StartImportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartImportRequestWithBody(server, id, version, "application/json", bodyReader)
+}
+
+// NewStartImportRequestWithBody constructs an http.Request for the StartImport method, with any body, and a specified content type
+func NewStartImportRequestWithBody(server string, id DatasetId, version ImportVersion, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/imports/" + pathParam1 + "/start"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -14460,6 +15044,114 @@ func NewSearchRequest(server string, params *SearchParams) (*http.Request, error
 	return req, nil
 }
 
+// NewRegisterSourceRequest calls the generic RegisterSource builder with application/json body
+func NewRegisterSourceRequest(server string, body RegisterSourceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRegisterSourceRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRegisterSourceRequestWithBody constructs an http.Request for the RegisterSource method, with any body, and a specified content type
+func NewRegisterSourceRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/sources"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetSourceRequest constructs an http.Request for the GetSource method
+func NewGetSourceRequest(server string, id SourceId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/sources/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCheckSourceRequest constructs an http.Request for the CheckSource method
+func NewCheckSourceRequest(server string, id SourceId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/sources/" + pathParam0 + "/check"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListTokensRequest constructs an http.Request for the ListTokens method
 func NewListTokensRequest(server string) (*http.Request, error) {
 	var err error
@@ -14863,6 +15555,41 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /datasets/{id}/home (the `GetDataHome` operationId).
 	GetDataHomeWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDataHomeResponse, error)
+
+	// CreateImportWithBodyWithResponse Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/imports (the `CreateImport` operationId).
+	CreateImportWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateImportResponse, error)
+
+	// CreateImportWithResponse Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/imports (the `CreateImport` operationId).
+	CreateImportWithResponse(ctx context.Context, id DatasetId, body CreateImportJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateImportResponse, error)
+
+	// GetImportWithResponse Read an import, its estimate and its progress
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/imports/{version} (the `GetImport` operationId).
+	GetImportWithResponse(ctx context.Context, id DatasetId, version ImportVersion, reqEditors ...RequestEditorFn) (*GetImportResponse, error)
+
+	// StartImportWithBodyWithResponse Start the copy of an estimated import; the body names the estimate the person saw
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/imports/{version}/start (the `StartImport` operationId).
+	StartImportWithBodyWithResponse(ctx context.Context, id DatasetId, version ImportVersion, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartImportResponse, error)
+
+	// StartImportWithResponse Start the copy of an estimated import; the body names the estimate the person saw
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/imports/{version}/start (the `StartImport` operationId).
+	StartImportWithResponse(ctx context.Context, id DatasetId, version ImportVersion, body StartImportJSONRequestBody, reqEditors ...RequestEditorFn) (*StartImportResponse, error)
 
 	// GetDatasetInsightsWithResponse Read what the checks found in the latest version of a dataset, with its summary and roles
 	//
@@ -15745,6 +16472,34 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /search (the `Search` operationId).
 	SearchWithResponse(ctx context.Context, params *SearchParams, reqEditors ...RequestEditorFn) (*SearchResponse, error)
+
+	// RegisterSourceWithBodyWithResponse Register an S3 prefix or an https URL that imports copy from
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /sources (the `RegisterSource` operationId).
+	RegisterSourceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterSourceResponse, error)
+
+	// RegisterSourceWithResponse Register an S3 prefix or an https URL that imports copy from
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /sources (the `RegisterSource` operationId).
+	RegisterSourceWithResponse(ctx context.Context, body RegisterSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterSourceResponse, error)
+
+	// GetSourceWithResponse Read a source, the bucket policy statement to paste and the last access check
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /sources/{id} (the `GetSource` operationId).
+	GetSourceWithResponse(ctx context.Context, id SourceId, reqEditors ...RequestEditorFn) (*GetSourceResponse, error)
+
+	// CheckSourceWithResponse Check that the copier can list the prefix and read one object, and say which right is missing
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /sources/{id}/check (the `CheckSource` operationId).
+	CheckSourceWithResponse(ctx context.Context, id SourceId, reqEditors ...RequestEditorFn) (*CheckSourceResponse, error)
 
 	// ListTokensWithResponse List the approval tokens the caller granted, without secrets
 	//
@@ -17601,6 +18356,199 @@ func (r GetDataHomeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDataHomeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Import
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r CreateImportResponse) GetJSON202() *Import {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateImportResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateImportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateImportResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateImportResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Import
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetImportResponse) GetJSON200() *Import {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetImportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetImportResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Import
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartImportResponse) GetJSON202() *Import {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartImportResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartImportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartImportResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartImportResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r StartImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartImportResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -23626,6 +24574,192 @@ func (r SearchResponse) ContentType() string {
 	return ""
 }
 
+type RegisterSourceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Source
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RegisterSourceResponse) GetJSON201() *Source {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RegisterSourceResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RegisterSourceResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RegisterSourceResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RegisterSourceResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RegisterSourceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RegisterSourceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RegisterSourceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RegisterSourceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSourceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Source
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSourceResponse) GetJSON200() *Source {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetSourceResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetSourceResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSourceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSourceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSourceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSourceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckSourceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Source
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckSourceResponse) GetJSON200() *Source {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CheckSourceResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CheckSourceResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r CheckSourceResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckSourceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckSourceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckSourceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckSourceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListTokensResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24263,6 +25397,71 @@ func (c *ClientWithResponses) GetDataHomeWithResponse(ctx context.Context, id Da
 		return nil, err
 	}
 	return ParseGetDataHomeResponse(rsp)
+}
+
+// CreateImportWithBodyWithResponse Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/imports (the `CreateImport` operationId).
+func (c *ClientWithResponses) CreateImportWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateImportResponse, error) {
+	rsp, err := c.CreateImportWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateImportResponse(rsp)
+}
+
+// CreateImportWithResponse Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/imports (the `CreateImport` operationId).
+func (c *ClientWithResponses) CreateImportWithResponse(ctx context.Context, id DatasetId, body CreateImportJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateImportResponse, error) {
+	rsp, err := c.CreateImport(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateImportResponse(rsp)
+}
+
+// GetImportWithResponse Read an import, its estimate and its progress
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/imports/{version} (the `GetImport` operationId).
+func (c *ClientWithResponses) GetImportWithResponse(ctx context.Context, id DatasetId, version ImportVersion, reqEditors ...RequestEditorFn) (*GetImportResponse, error) {
+	rsp, err := c.GetImport(ctx, id, version, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetImportResponse(rsp)
+}
+
+// StartImportWithBodyWithResponse Start the copy of an estimated import; the body names the estimate the person saw
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/imports/{version}/start (the `StartImport` operationId).
+func (c *ClientWithResponses) StartImportWithBodyWithResponse(ctx context.Context, id DatasetId, version ImportVersion, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartImportResponse, error) {
+	rsp, err := c.StartImportWithBody(ctx, id, version, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartImportResponse(rsp)
+}
+
+// StartImportWithResponse Start the copy of an estimated import; the body names the estimate the person saw
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/imports/{version}/start (the `StartImport` operationId).
+func (c *ClientWithResponses) StartImportWithResponse(ctx context.Context, id DatasetId, version ImportVersion, body StartImportJSONRequestBody, reqEditors ...RequestEditorFn) (*StartImportResponse, error) {
+	rsp, err := c.StartImport(ctx, id, version, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartImportResponse(rsp)
 }
 
 // GetDatasetInsightsWithResponse Read what the checks found in the latest version of a dataset, with its summary and roles
@@ -25903,6 +27102,58 @@ func (c *ClientWithResponses) SearchWithResponse(ctx context.Context, params *Se
 	return ParseSearchResponse(rsp)
 }
 
+// RegisterSourceWithBodyWithResponse Register an S3 prefix or an https URL that imports copy from
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /sources (the `RegisterSource` operationId).
+func (c *ClientWithResponses) RegisterSourceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterSourceResponse, error) {
+	rsp, err := c.RegisterSourceWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterSourceResponse(rsp)
+}
+
+// RegisterSourceWithResponse Register an S3 prefix or an https URL that imports copy from
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /sources (the `RegisterSource` operationId).
+func (c *ClientWithResponses) RegisterSourceWithResponse(ctx context.Context, body RegisterSourceJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterSourceResponse, error) {
+	rsp, err := c.RegisterSource(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterSourceResponse(rsp)
+}
+
+// GetSourceWithResponse Read a source, the bucket policy statement to paste and the last access check
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /sources/{id} (the `GetSource` operationId).
+func (c *ClientWithResponses) GetSourceWithResponse(ctx context.Context, id SourceId, reqEditors ...RequestEditorFn) (*GetSourceResponse, error) {
+	rsp, err := c.GetSource(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSourceResponse(rsp)
+}
+
+// CheckSourceWithResponse Check that the copier can list the prefix and read one object, and say which right is missing
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /sources/{id}/check (the `CheckSource` operationId).
+func (c *ClientWithResponses) CheckSourceWithResponse(ctx context.Context, id SourceId, reqEditors ...RequestEditorFn) (*CheckSourceResponse, error) {
+	rsp, err := c.CheckSource(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckSourceResponse(rsp)
+}
+
 // ListTokensWithResponse List the approval tokens the caller granted, without secrets
 //
 // Returns a wrapper object for the known response body format(s).
@@ -27340,6 +28591,154 @@ func ParseGetDataHomeResponse(rsp *http.Response) (*GetDataHomeResponse, error) 
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateImportResponse parses an HTTP response from a CreateImportWithResponse call
+func ParseCreateImportResponse(rsp *http.Response) (*CreateImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Import
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetImportResponse parses an HTTP response from a GetImportWithResponse call
+func ParseGetImportResponse(rsp *http.Response) (*GetImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Import
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartImportResponse parses an HTTP response from a StartImportWithResponse call
+func ParseStartImportResponse(rsp *http.Response) (*StartImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Import
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -32003,6 +33402,147 @@ func ParseSearchResponse(rsp *http.Response) (*SearchResponse, error) {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRegisterSourceResponse parses an HTTP response from a RegisterSourceWithResponse call
+func ParseRegisterSourceResponse(rsp *http.Response) (*RegisterSourceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RegisterSourceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Source
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSourceResponse parses an HTTP response from a GetSourceWithResponse call
+func ParseGetSourceResponse(rsp *http.Response) (*GetSourceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSourceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Source
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckSourceResponse parses an HTTP response from a CheckSourceWithResponse call
+func ParseCheckSourceResponse(rsp *http.Response) (*CheckSourceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckSourceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Source
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

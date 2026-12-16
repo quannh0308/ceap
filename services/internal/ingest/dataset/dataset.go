@@ -13,6 +13,9 @@ type Status string
 
 const (
 	StatusPendingUpload Status = "PENDING_UPLOAD"
+	StatusListing       Status = "LISTING"
+	StatusEstimated     Status = "ESTIMATED"
+	StatusCopying       Status = "COPYING"
 	StatusIngesting     Status = "INGESTING"
 	StatusProfiling     Status = "PROFILING"
 	StatusReady         Status = "READY"
@@ -178,7 +181,23 @@ func TableName(id string) string {
 }
 
 func (s Status) IsBusy() bool {
-	return s == StatusIngesting || s == StatusProfiling
+	return s == StatusIngesting || s == StatusProfiling || s == StatusListing || s == StatusCopying
+}
+
+// RegisterImportVersion registers the next version of a dataset for an import, which lists its source first.
+func RegisterImportVersion(ctx context.Context, repo Repository, id, from string, now time.Time) (Dataset, error) {
+	if err := ValidateDatasetID(id); err != nil {
+		return Dataset{}, err
+	}
+	version, err := chooseNextVersion(ctx, repo, id)
+	if err != nil {
+		return Dataset{}, err
+	}
+	d := Dataset{ID: id, Version: version, FileName: from, Status: StatusListing, Table: TableName(id), CreatedAt: now.UTC(), UpdatedAt: now.UTC()}
+	if err := repo.PutDatasetVersion(ctx, d); err != nil {
+		return Dataset{}, fmt.Errorf("register the import of %s: %w", id, err)
+	}
+	return d, nil
 }
 
 func RegisterDataset(ctx context.Context, repo Repository, p Presigner, req Registration, now time.Time) (Dataset, Upload, error) {

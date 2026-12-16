@@ -122,7 +122,7 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
 }
 
 const MOVING_RUNS = new Set(['queued', 'running']);
-const MOVING_DATASETS = new Set(['PENDING_UPLOAD', 'INGESTING', 'PROFILING']);
+const MOVING_DATASETS = new Set(['PENDING_UPLOAD', 'LISTING', 'COPYING', 'INGESTING', 'PROFILING']);
 
 function isMoving(status?: string): boolean {
   return status !== undefined && MOVING_RUNS.has(status);

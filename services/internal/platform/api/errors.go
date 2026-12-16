@@ -13,6 +13,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/gap"
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/ingest/source"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
@@ -112,7 +113,10 @@ func MapError(err error) (int, gen.Error) {
 		body.Code, body.Message = "invalid_request", field.Error()
 		body.Details = []any{map[string]string{"field": field.Field, "reason": field.Reason}}
 		return http.StatusBadRequest, body
-	case errors.Is(err, dataset.ErrNoActor):
+	case errors.Is(err, source.ErrNotBuilt):
+		body.Code = "not_built"
+		return http.StatusBadRequest, body
+	case errors.Is(err, dataset.ErrNoActor), errors.Is(err, source.ErrNoPerson):
 		body.Code = "unauthorized"
 		return http.StatusUnauthorized, body
 	case errors.Is(err, dataset.ErrNotFound):

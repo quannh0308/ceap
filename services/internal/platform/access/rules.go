@@ -9,7 +9,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/org"
 )
 
-var objectKinds = map[string]bool{"dataset": true, "program": true, "model": true, "memo": true, "report": true}
+var objectKinds = map[string]bool{"dataset": true, "program": true, "model": true, "memo": true, "report": true, "source": true}
 
 // decideRef answers one declared object: a refusal (404, 403, 409, 401 or 400), nil to allow, or a read error.
 func (g *Guard) decideRef(ctx context.Context, c *call, person string, r Ref) (refusal, err error) {

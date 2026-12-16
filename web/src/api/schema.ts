@@ -282,6 +282,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register an S3 prefix or an https URL that imports copy from */
+        post: operations["registerSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        /** Read a source, the bucket policy statement to paste and the last access check */
+        get: operations["getSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sources/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check that the copier can list the prefix and read one object, and say which right is missing */
+        post: operations["checkSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost */
+        post: operations["createImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/imports/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                version: components["parameters"]["ImportVersion"];
+            };
+            cookie?: never;
+        };
+        /** Read an import, its estimate and its progress */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/imports/{version}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                version: components["parameters"]["ImportVersion"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the copy of an estimated import; the body names the estimate the person saw */
+        post: operations["startImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}": {
         parameters: {
             query?: never;
@@ -2182,9 +2296,95 @@ export interface components {
             version: string;
         };
         /** @enum {string} */
-        DatasetStatus: "PENDING_UPLOAD" | "INGESTING" | "PROFILING" | "READY" | "FAILED";
+        DatasetStatus: "PENDING_UPLOAD" | "LISTING" | "ESTIMATED" | "COPYING" | "INGESTING" | "PROFILING" | "READY" | "FAILED";
         /** @enum {string} */
         DatasetFormat: "csv" | "parquet";
+        SourceRegistration: {
+            id: string;
+            /** @description The unit that owns the source; needed only when the person has roles on more than one unit */
+            unit?: string;
+            /** @enum {string} */
+            kind: "s3" | "url";
+            /**
+             * @description The workflow an import of this source hands its files to
+             * @enum {string}
+             */
+            target: "ingest" | "logs";
+            bucket?: string;
+            prefix?: string;
+            /** @description A pattern on the key after the prefix, where * matches any text and ? one character */
+            include?: string;
+            /**
+             * @description bucket-policy reads a company bucket through a statement it adds; open reads a listed open data bucket
+             * @enum {string}
+             */
+            access?: "bucket-policy" | "open";
+            ownerAccount?: string;
+            url?: string;
+            sha256?: string;
+        };
+        SourceCheck: {
+            ok: boolean;
+            /** Format: date-time */
+            checkedAt: string;
+            sampleKey?: string;
+            problems: string[];
+        };
+        Source: {
+            id: string;
+            unit: string;
+            /** @enum {string} */
+            kind: "s3" | "url";
+            /** @enum {string} */
+            target: "ingest" | "logs";
+            bucket?: string;
+            prefix?: string;
+            include?: string;
+            /** @enum {string} */
+            access?: "bucket-policy" | "open";
+            ownerAccount?: string;
+            region?: string;
+            url?: string;
+            sha256?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The bucket policy statements the company pastes, for a bucket-policy source */
+            policy?: string;
+            check?: components["schemas"]["SourceCheck"];
+        };
+        ImportRequest: {
+            source: string;
+        };
+        ImportStart: {
+            estimateId: string;
+        };
+        ImportEstimate: {
+            id: string;
+            /** Format: int64 */
+            objects: number;
+            /** Format: int64 */
+            bytes: number;
+            /**
+             * Format: double
+             * @description The estimated cost of the copy and of 8 days of the landing copy
+             */
+            usd: number;
+            /** @description What the estimate counts, in plain words */
+            inputs: string[];
+        };
+        Import: {
+            id: string;
+            version: number;
+            source: string;
+            status: components["schemas"]["DatasetStatus"];
+            format?: components["schemas"]["DatasetFormat"];
+            estimate?: components["schemas"]["ImportEstimate"];
+            /** Format: int64 */
+            copied?: number;
+            failedKeys?: string[];
+            reason?: string;
+            startedBy?: string;
+        };
         DatasetRegistration: {
             /** @description Must match ^[a-z][a-z0-9_]{1,39}$ */
             id: string;
@@ -5156,6 +5356,8 @@ export interface components {
         NeedId: string;
         DocId: string;
         PinId: string;
+        SourceId: string;
+        ImportVersion: number;
         DatasetId: string;
     };
     requestBodies: never;
@@ -5680,6 +5882,169 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    registerSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceRegistration"];
+            };
+        };
+        responses: {
+            /** @description The source is registered; check its access before the first import */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Source"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Source"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    checkSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source with the new check result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Source"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    createImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description The version is registered and the listing started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                version: components["parameters"]["ImportVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                version: components["parameters"]["ImportVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportStart"];
+            };
+        };
+        responses: {
+            /** @description The copy started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
         };
     };

@@ -460,6 +460,153 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "409":
           $ref: "#/components/responses/Conflict"
+  /sources:
+    post:
+      operationId: registerSource
+      x-ceap-right: approve
+      x-ceap-object: source:body.id
+      summary: Register an S3 prefix or an https URL that imports copy from
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SourceRegistration"
+      responses:
+        "201":
+          description: The source is registered; check its access before the first import
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Source"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /sources/{id}:
+    parameters:
+      - $ref: "#/components/parameters/SourceId"
+    get:
+      operationId: getSource
+      x-ceap-right: read
+      x-ceap-object: source:path.id
+      summary: Read a source, the bucket policy statement to paste and the last access check
+      responses:
+        "200":
+          description: The source
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Source"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /sources/{id}/check:
+    parameters:
+      - $ref: "#/components/parameters/SourceId"
+    post:
+      operationId: checkSource
+      x-ceap-right: approve
+      x-ceap-object: source:path.id
+      summary: Check that the copier can list the prefix and read one object, and say which right is missing
+      responses:
+        "200":
+          description: The source with the new check result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Source"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/imports:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      operationId: createImport
+      x-ceap-right: build
+      x-ceap-object: dataset:path.id
+      x-ceap-also: source:body.source:read
+      summary: Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportRequest"
+      responses:
+        "202":
+          description: The version is registered and the listing started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Import"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /datasets/{id}/imports/{version}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/ImportVersion"
+    get:
+      operationId: getImport
+      x-ceap-right: read
+      x-ceap-object: dataset:path.id
+      summary: Read an import, its estimate and its progress
+      responses:
+        "200":
+          description: The import
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Import"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /datasets/{id}/imports/{version}/start:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/ImportVersion"
+    post:
+      operationId: startImport
+      x-ceap-right: build
+      x-ceap-object: dataset:path.id
+      summary: Start the copy of an estimated import; the body names the estimate the person saw
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportStart"
+      responses:
+        "202":
+          description: The copy started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Import"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /datasets/{id}:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -3265,6 +3412,16 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: "^[0-9a-f]{64}$" }
+    SourceId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z][a-z0-9_-]{1,39}$" }
+    ImportVersion:
+      name: version
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
     DatasetId:
       name: id
       in: path
@@ -3784,10 +3941,113 @@ components:
           type: string
     DatasetStatus:
       type: string
-      enum: [PENDING_UPLOAD, INGESTING, PROFILING, READY, FAILED]
+      enum: [PENDING_UPLOAD, LISTING, ESTIMATED, COPYING, INGESTING, PROFILING, READY, FAILED]
     DatasetFormat:
       type: string
       enum: [csv, parquet]
+    SourceRegistration:
+      type: object
+      required: [id, kind, target]
+      properties:
+        id: { type: string, pattern: "^[a-z][a-z0-9_-]{1,39}$" }
+        unit:
+          type: string
+          maxLength: 40
+          description: The unit that owns the source; needed only when the person has roles on more than one unit
+        kind: { type: string, enum: [s3, url] }
+        target:
+          type: string
+          enum: [ingest, logs]
+          description: The workflow an import of this source hands its files to
+        bucket: { type: string, maxLength: 63 }
+        prefix: { type: string, maxLength: 1024 }
+        include:
+          type: string
+          maxLength: 200
+          description: A pattern on the key after the prefix, where * matches any text and ? one character
+        access:
+          type: string
+          enum: [bucket-policy, open]
+          description: bucket-policy reads a company bucket through a statement it adds; open reads a listed open data bucket
+        ownerAccount: { type: string, pattern: "^[0-9]{12}$" }
+        url: { type: string, maxLength: 2048 }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+    SourceCheck:
+      type: object
+      required: [ok, checkedAt, problems]
+      properties:
+        ok: { type: boolean }
+        checkedAt: { type: string, format: date-time }
+        sampleKey: { type: string }
+        problems:
+          type: array
+          items: { type: string }
+    Source:
+      type: object
+      required: [id, unit, kind, target, createdAt]
+      properties:
+        id: { type: string }
+        unit: { type: string }
+        kind: { type: string, enum: [s3, url] }
+        target: { type: string, enum: [ingest, logs] }
+        bucket: { type: string }
+        prefix: { type: string }
+        include: { type: string }
+        access: { type: string, enum: [bucket-policy, open] }
+        ownerAccount: { type: string }
+        region: { type: string }
+        url: { type: string }
+        sha256: { type: string }
+        createdAt: { type: string, format: date-time }
+        policy:
+          type: string
+          description: The bucket policy statements the company pastes, for a bucket-policy source
+        check:
+          $ref: "#/components/schemas/SourceCheck"
+    ImportRequest:
+      type: object
+      required: [source]
+      properties:
+        source: { type: string, pattern: "^[a-z][a-z0-9_-]{1,39}$" }
+    ImportStart:
+      type: object
+      required: [estimateId]
+      properties:
+        estimateId: { type: string, maxLength: 64 }
+    ImportEstimate:
+      type: object
+      required: [id, objects, bytes, usd, inputs]
+      properties:
+        id: { type: string }
+        objects: { type: integer, format: int64 }
+        bytes: { type: integer, format: int64 }
+        usd:
+          type: number
+          format: double
+          description: The estimated cost of the copy and of 8 days of the landing copy
+        inputs:
+          type: array
+          description: What the estimate counts, in plain words
+          items: { type: string }
+    Import:
+      type: object
+      required: [id, version, source, status]
+      properties:
+        id: { type: string }
+        version: { type: integer }
+        source: { type: string }
+        status:
+          $ref: "#/components/schemas/DatasetStatus"
+        format:
+          $ref: "#/components/schemas/DatasetFormat"
+        estimate:
+          $ref: "#/components/schemas/ImportEstimate"
+        copied: { type: integer, format: int64 }
+        failedKeys:
+          type: array
+          items: { type: string }
+        reason: { type: string }
+        startedBy: { type: string }
     DatasetRegistration:
       type: object
       required: [id, format, fileName]

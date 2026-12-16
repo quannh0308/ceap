@@ -576,8 +576,11 @@ func (e DatasetQuestionsStatus) Valid() bool {
 
 // Defines values for DatasetStatus.
 const (
+	COPYING       DatasetStatus = "COPYING"
+	ESTIMATED     DatasetStatus = "ESTIMATED"
 	FAILED        DatasetStatus = "FAILED"
 	INGESTING     DatasetStatus = "INGESTING"
+	LISTING       DatasetStatus = "LISTING"
 	PENDINGUPLOAD DatasetStatus = "PENDING_UPLOAD"
 	PROFILING     DatasetStatus = "PROFILING"
 	READY         DatasetStatus = "READY"
@@ -586,9 +589,15 @@ const (
 // Valid indicates whether the value is a known member of the DatasetStatus enum.
 func (e DatasetStatus) Valid() bool {
 	switch e {
+	case COPYING:
+		return true
+	case ESTIMATED:
+		return true
 	case FAILED:
 		return true
 	case INGESTING:
+		return true
+	case LISTING:
 		return true
 	case PENDINGUPLOAD:
 		return true
@@ -1222,6 +1231,114 @@ func (e SchemaStatus) Valid() bool {
 	case NONE:
 		return true
 	case PROPOSED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceAccess.
+const (
+	SourceAccessBucketPolicy SourceAccess = "bucket-policy"
+	SourceAccessOpen         SourceAccess = "open"
+)
+
+// Valid indicates whether the value is a known member of the SourceAccess enum.
+func (e SourceAccess) Valid() bool {
+	switch e {
+	case SourceAccessBucketPolicy:
+		return true
+	case SourceAccessOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceKind.
+const (
+	SourceKindS3  SourceKind = "s3"
+	SourceKindUrl SourceKind = "url"
+)
+
+// Valid indicates whether the value is a known member of the SourceKind enum.
+func (e SourceKind) Valid() bool {
+	switch e {
+	case SourceKindS3:
+		return true
+	case SourceKindUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceTarget.
+const (
+	SourceTargetIngest SourceTarget = "ingest"
+	SourceTargetLogs   SourceTarget = "logs"
+)
+
+// Valid indicates whether the value is a known member of the SourceTarget enum.
+func (e SourceTarget) Valid() bool {
+	switch e {
+	case SourceTargetIngest:
+		return true
+	case SourceTargetLogs:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceRegistrationAccess.
+const (
+	SourceRegistrationAccessBucketPolicy SourceRegistrationAccess = "bucket-policy"
+	SourceRegistrationAccessOpen         SourceRegistrationAccess = "open"
+)
+
+// Valid indicates whether the value is a known member of the SourceRegistrationAccess enum.
+func (e SourceRegistrationAccess) Valid() bool {
+	switch e {
+	case SourceRegistrationAccessBucketPolicy:
+		return true
+	case SourceRegistrationAccessOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceRegistrationKind.
+const (
+	SourceRegistrationKindS3  SourceRegistrationKind = "s3"
+	SourceRegistrationKindUrl SourceRegistrationKind = "url"
+)
+
+// Valid indicates whether the value is a known member of the SourceRegistrationKind enum.
+func (e SourceRegistrationKind) Valid() bool {
+	switch e {
+	case SourceRegistrationKindS3:
+		return true
+	case SourceRegistrationKindUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceRegistrationTarget.
+const (
+	SourceRegistrationTargetIngest SourceRegistrationTarget = "ingest"
+	SourceRegistrationTargetLogs   SourceRegistrationTarget = "logs"
+)
+
+// Valid indicates whether the value is a known member of the SourceRegistrationTarget enum.
+func (e SourceRegistrationTarget) Valid() bool {
+	switch e {
+	case SourceRegistrationTargetIngest:
+		return true
+	case SourceRegistrationTargetLogs:
 		return true
 	default:
 		return false
@@ -2965,6 +3082,43 @@ type HoldConfigRequest struct {
 
 	// Url The https URL the release webhook posts to
 	Url string `json:"url"`
+}
+
+// Import defines model for Import.
+type Import struct {
+	Copied     *int64          `json:"copied,omitempty"`
+	Estimate   *ImportEstimate `json:"estimate,omitempty"`
+	FailedKeys *[]string       `json:"failedKeys,omitempty"`
+	Format     *DatasetFormat  `json:"format,omitempty"`
+	Id         string          `json:"id"`
+	Reason     *string         `json:"reason,omitempty"`
+	Source     string          `json:"source"`
+	StartedBy  *string         `json:"startedBy,omitempty"`
+	Status     DatasetStatus   `json:"status"`
+	Version    int             `json:"version"`
+}
+
+// ImportEstimate defines model for ImportEstimate.
+type ImportEstimate struct {
+	Bytes int64  `json:"bytes"`
+	Id    string `json:"id"`
+
+	// Inputs What the estimate counts, in plain words
+	Inputs  []string `json:"inputs"`
+	Objects int64    `json:"objects"`
+
+	// Usd The estimated cost of the copy and of 8 days of the landing copy
+	Usd float64 `json:"usd"`
+}
+
+// ImportRequest defines model for ImportRequest.
+type ImportRequest struct {
+	Source string `json:"source"`
+}
+
+// ImportStart defines model for ImportStart.
+type ImportStart struct {
+	EstimateId string `json:"estimateId"`
 }
 
 // Inbox defines model for Inbox.
@@ -4805,6 +4959,75 @@ type ShadowRefusals struct {
 	Total      int           `json:"total"`
 }
 
+// Source defines model for Source.
+type Source struct {
+	Access       *SourceAccess `json:"access,omitempty"`
+	Bucket       *string       `json:"bucket,omitempty"`
+	Check        *SourceCheck  `json:"check,omitempty"`
+	CreatedAt    time.Time     `json:"createdAt"`
+	Id           string        `json:"id"`
+	Include      *string       `json:"include,omitempty"`
+	Kind         SourceKind    `json:"kind"`
+	OwnerAccount *string       `json:"ownerAccount,omitempty"`
+
+	// Policy The bucket policy statements the company pastes, for a bucket-policy source
+	Policy *string      `json:"policy,omitempty"`
+	Prefix *string      `json:"prefix,omitempty"`
+	Region *string      `json:"region,omitempty"`
+	Sha256 *string      `json:"sha256,omitempty"`
+	Target SourceTarget `json:"target"`
+	Unit   string       `json:"unit"`
+	Url    *string      `json:"url,omitempty"`
+}
+
+// SourceAccess defines model for Source.Access.
+type SourceAccess string
+
+// SourceKind defines model for Source.Kind.
+type SourceKind string
+
+// SourceTarget defines model for Source.Target.
+type SourceTarget string
+
+// SourceCheck defines model for SourceCheck.
+type SourceCheck struct {
+	CheckedAt time.Time `json:"checkedAt"`
+	Ok        bool      `json:"ok"`
+	Problems  []string  `json:"problems"`
+	SampleKey *string   `json:"sampleKey,omitempty"`
+}
+
+// SourceRegistration defines model for SourceRegistration.
+type SourceRegistration struct {
+	// Access bucket-policy reads a company bucket through a statement it adds; open reads a listed open data bucket
+	Access *SourceRegistrationAccess `json:"access,omitempty"`
+	Bucket *string                   `json:"bucket,omitempty"`
+	Id     string                    `json:"id"`
+
+	// Include A pattern on the key after the prefix, where * matches any text and ? one character
+	Include      *string                `json:"include,omitempty"`
+	Kind         SourceRegistrationKind `json:"kind"`
+	OwnerAccount *string                `json:"ownerAccount,omitempty"`
+	Prefix       *string                `json:"prefix,omitempty"`
+	Sha256       *string                `json:"sha256,omitempty"`
+
+	// Target The workflow an import of this source hands its files to
+	Target SourceRegistrationTarget `json:"target"`
+
+	// Unit The unit that owns the source; needed only when the person has roles on more than one unit
+	Unit *string `json:"unit,omitempty"`
+	Url  *string `json:"url,omitempty"`
+}
+
+// SourceRegistrationAccess bucket-policy reads a company bucket through a statement it adds; open reads a listed open data bucket
+type SourceRegistrationAccess string
+
+// SourceRegistrationKind defines model for SourceRegistration.Kind.
+type SourceRegistrationKind string
+
+// SourceRegistrationTarget The workflow an import of this source hands its files to
+type SourceRegistrationTarget string
+
 // StandOut defines model for StandOut.
 type StandOut struct {
 	Dataset  string `json:"dataset"`
@@ -5149,6 +5372,9 @@ type DocId = string
 // GroupBy defines model for GroupBy.
 type GroupBy string
 
+// ImportVersion defines model for ImportVersion.
+type ImportVersion = int
+
 // NeedId defines model for NeedId.
 type NeedId = string
 
@@ -5160,6 +5386,9 @@ type ObjectKind = string
 
 // PinId defines model for PinId.
 type PinId = string
+
+// SourceId defines model for SourceId.
+type SourceId = string
 
 // UnitFilter defines model for UnitFilter.
 type UnitFilter = string
@@ -5360,6 +5589,12 @@ type PutDataBriefJSONRequestBody = BriefInput
 // ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
 type ReviewDatasetCheckJSONRequestBody = CheckReview
 
+// CreateImportJSONRequestBody defines body for CreateImport for application/json ContentType.
+type CreateImportJSONRequestBody = ImportRequest
+
+// StartImportJSONRequestBody defines body for StartImport for application/json ContentType.
+type StartImportJSONRequestBody = ImportStart
+
 // ConfirmDatasetLinkJSONRequestBody defines body for ConfirmDatasetLink for application/json ContentType.
 type ConfirmDatasetLinkJSONRequestBody ConfirmDatasetLinkJSONBody
 
@@ -5462,6 +5697,9 @@ type PostResultsFormdataRequestBody = ResultSubmission
 // PostRunApprovalJSONRequestBody defines body for PostRunApproval for application/json ContentType.
 type PostRunApprovalJSONRequestBody = RunDecision
 
+// RegisterSourceJSONRequestBody defines body for RegisterSource for application/json ContentType.
+type RegisterSourceJSONRequestBody = SourceRegistration
+
 // PostTokensJSONRequestBody defines body for PostTokens for application/json ContentType.
 type PostTokensJSONRequestBody = TokenRequest
 
@@ -5557,6 +5795,15 @@ type ServerInterface interface {
 	// GetDataHome Read what a dataset family contains, how good its data is and the top suggested actions
 	// (GET /datasets/{id}/home)
 	GetDataHome(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// CreateImport Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost
+	// (POST /datasets/{id}/imports)
+	CreateImport(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetImport Read an import, its estimate and its progress
+	// (GET /datasets/{id}/imports/{version})
+	GetImport(w http.ResponseWriter, r *http.Request, id DatasetId, version ImportVersion)
+	// StartImport Start the copy of an estimated import; the body names the estimate the person saw
+	// (POST /datasets/{id}/imports/{version}/start)
+	StartImport(w http.ResponseWriter, r *http.Request, id DatasetId, version ImportVersion)
 	// GetDatasetInsights Read what the checks found in the latest version of a dataset, with its summary and roles
 	// (GET /datasets/{id}/insights)
 	GetDatasetInsights(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -5833,6 +6080,15 @@ type ServerInterface interface {
 	// Search Find datasets, models and programs by name
 	// (GET /search)
 	Search(w http.ResponseWriter, r *http.Request, params SearchParams)
+	// RegisterSource Register an S3 prefix or an https URL that imports copy from
+	// (POST /sources)
+	RegisterSource(w http.ResponseWriter, r *http.Request)
+	// GetSource Read a source, the bucket policy statement to paste and the last access check
+	// (GET /sources/{id})
+	GetSource(w http.ResponseWriter, r *http.Request, id SourceId)
+	// CheckSource Check that the copier can list the prefix and read one object, and say which right is missing
+	// (POST /sources/{id}/check)
+	CheckSource(w http.ResponseWriter, r *http.Request, id SourceId)
 	// ListTokens List the approval tokens the caller granted, without secrets
 	// (GET /tokens)
 	ListTokens(w http.ResponseWriter, r *http.Request)
@@ -6669,6 +6925,102 @@ func (siw *ServerInterfaceWrapper) GetDataHome(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDataHome(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateImport operation middleware
+func (siw *ServerInterfaceWrapper) CreateImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateImport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetImport operation middleware
+func (siw *ServerInterfaceWrapper) GetImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version ImportVersion
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetImport(w, r, id, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartImport operation middleware
+func (siw *ServerInterfaceWrapper) StartImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version ImportVersion
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartImport(w, r, id, version)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9355,6 +9707,72 @@ func (siw *ServerInterfaceWrapper) Search(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// RegisterSource operation middleware
+func (siw *ServerInterfaceWrapper) RegisterSource(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterSource(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSource operation middleware
+func (siw *ServerInterfaceWrapper) GetSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id SourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSource(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckSource operation middleware
+func (siw *ServerInterfaceWrapper) CheckSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id SourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckSource(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTokens operation middleware
 func (siw *ServerInterfaceWrapper) ListTokens(w http.ResponseWriter, r *http.Request) {
 
@@ -9549,6 +9967,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/alarms", wrapper.ListAlarms)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets", wrapper.ListDatasets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets", wrapper.PostDatasets)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sources", wrapper.RegisterSource)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sources/{id}", wrapper.GetSource)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sources/{id}/check", wrapper.CheckSource)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/imports", wrapper.CreateImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/imports/{version}", wrapper.GetImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/imports/{version}/start", wrapper.StartImport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}", wrapper.GetDataset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/profile", wrapper.GetDatasetProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/insights", wrapper.GetDatasetInsights)
@@ -11590,6 +12014,216 @@ func (response GetDataHome502JSONResponse) VisitGetDataHomeResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImportRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *CreateImportJSONRequestBody
+}
+
+type CreateImportResponseObject interface {
+	VisitCreateImportResponse(w http.ResponseWriter) error
+}
+
+type CreateImport202JSONResponse Import
+
+func (response CreateImport202JSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateImport400JSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateImport401JSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateImport404JSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateImport409JSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImportRequestObject struct {
+	Id      DatasetId     `json:"id"`
+	Version ImportVersion `json:"version"`
+}
+
+type GetImportResponseObject interface {
+	VisitGetImportResponse(w http.ResponseWriter) error
+}
+
+type GetImport200JSONResponse Import
+
+func (response GetImport200JSONResponse) VisitGetImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetImport401JSONResponse) VisitGetImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetImport404JSONResponse) VisitGetImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartImportRequestObject struct {
+	Id      DatasetId     `json:"id"`
+	Version ImportVersion `json:"version"`
+	Body    *StartImportJSONRequestBody
+}
+
+type StartImportResponseObject interface {
+	VisitStartImportResponse(w http.ResponseWriter) error
+}
+
+type StartImport202JSONResponse Import
+
+func (response StartImport202JSONResponse) VisitStartImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartImport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartImport400JSONResponse) VisitStartImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartImport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartImport401JSONResponse) VisitStartImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartImport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartImport404JSONResponse) VisitStartImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartImport409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartImport409JSONResponse) VisitStartImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -18205,6 +18839,198 @@ func (response Search401JSONResponse) VisitSearchResponse(w http.ResponseWriter)
 	return err
 }
 
+type RegisterSourceRequestObject struct {
+	Body *RegisterSourceJSONRequestBody
+}
+
+type RegisterSourceResponseObject interface {
+	VisitRegisterSourceResponse(w http.ResponseWriter) error
+}
+
+type RegisterSource201JSONResponse Source
+
+func (response RegisterSource201JSONResponse) VisitRegisterSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterSource400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RegisterSource400JSONResponse) VisitRegisterSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterSource401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RegisterSource401JSONResponse) VisitRegisterSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterSource403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RegisterSource403JSONResponse) VisitRegisterSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterSource409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RegisterSource409JSONResponse) VisitRegisterSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSourceRequestObject struct {
+	Id SourceId `json:"id"`
+}
+
+type GetSourceResponseObject interface {
+	VisitGetSourceResponse(w http.ResponseWriter) error
+}
+
+type GetSource200JSONResponse Source
+
+func (response GetSource200JSONResponse) VisitGetSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSource401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetSource401JSONResponse) VisitGetSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSource404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetSource404JSONResponse) VisitGetSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckSourceRequestObject struct {
+	Id SourceId `json:"id"`
+}
+
+type CheckSourceResponseObject interface {
+	VisitCheckSourceResponse(w http.ResponseWriter) error
+}
+
+type CheckSource200JSONResponse Source
+
+func (response CheckSource200JSONResponse) VisitCheckSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckSource401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CheckSource401JSONResponse) VisitCheckSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckSource404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CheckSource404JSONResponse) VisitCheckSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckSource502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response CheckSource502JSONResponse) VisitCheckSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTokensRequestObject struct {
 }
 
@@ -18440,6 +19266,15 @@ type StrictServerInterface interface {
 	// GetDataHome Read what a dataset family contains, how good its data is and the top suggested actions
 	// (GET /datasets/{id}/home)
 	GetDataHome(ctx context.Context, request GetDataHomeRequestObject) (GetDataHomeResponseObject, error)
+	// CreateImport Start listing a source into the next version of a dataset; the import stops at ESTIMATED with its cost
+	// (POST /datasets/{id}/imports)
+	CreateImport(ctx context.Context, request CreateImportRequestObject) (CreateImportResponseObject, error)
+	// GetImport Read an import, its estimate and its progress
+	// (GET /datasets/{id}/imports/{version})
+	GetImport(ctx context.Context, request GetImportRequestObject) (GetImportResponseObject, error)
+	// StartImport Start the copy of an estimated import; the body names the estimate the person saw
+	// (POST /datasets/{id}/imports/{version}/start)
+	StartImport(ctx context.Context, request StartImportRequestObject) (StartImportResponseObject, error)
 	// GetDatasetInsights Read what the checks found in the latest version of a dataset, with its summary and roles
 	// (GET /datasets/{id}/insights)
 	GetDatasetInsights(ctx context.Context, request GetDatasetInsightsRequestObject) (GetDatasetInsightsResponseObject, error)
@@ -18716,6 +19551,15 @@ type StrictServerInterface interface {
 	// Search Find datasets, models and programs by name
 	// (GET /search)
 	Search(ctx context.Context, request SearchRequestObject) (SearchResponseObject, error)
+	// RegisterSource Register an S3 prefix or an https URL that imports copy from
+	// (POST /sources)
+	RegisterSource(ctx context.Context, request RegisterSourceRequestObject) (RegisterSourceResponseObject, error)
+	// GetSource Read a source, the bucket policy statement to paste and the last access check
+	// (GET /sources/{id})
+	GetSource(ctx context.Context, request GetSourceRequestObject) (GetSourceResponseObject, error)
+	// CheckSource Check that the copier can list the prefix and read one object, and say which right is missing
+	// (POST /sources/{id}/check)
+	CheckSource(ctx context.Context, request CheckSourceRequestObject) (CheckSourceResponseObject, error)
 	// ListTokens List the approval tokens the caller granted, without secrets
 	// (GET /tokens)
 	ListTokens(ctx context.Context, request ListTokensRequestObject) (ListTokensResponseObject, error)
@@ -19586,6 +20430,100 @@ func (sh *strictHandler) GetDataHome(w http.ResponseWriter, r *http.Request, id 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDataHomeResponseObject); ok {
 		if err := validResponse.VisitGetDataHomeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateImport operation middleware
+func (sh *strictHandler) CreateImport(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request CreateImportRequestObject
+
+	request.Id = id
+
+	var body CreateImportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateImport(ctx, request.(CreateImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateImportResponseObject); ok {
+		if err := validResponse.VisitCreateImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetImport operation middleware
+func (sh *strictHandler) GetImport(w http.ResponseWriter, r *http.Request, id DatasetId, version ImportVersion) {
+	var request GetImportRequestObject
+
+	request.Id = id
+	request.Version = version
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetImport(ctx, request.(GetImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetImportResponseObject); ok {
+		if err := validResponse.VisitGetImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartImport operation middleware
+func (sh *strictHandler) StartImport(w http.ResponseWriter, r *http.Request, id DatasetId, version ImportVersion) {
+	var request StartImportRequestObject
+
+	request.Id = id
+	request.Version = version
+
+	var body StartImportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartImport(ctx, request.(StartImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartImportResponseObject); ok {
+		if err := validResponse.VisitStartImportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22231,6 +23169,89 @@ func (sh *strictHandler) Search(w http.ResponseWriter, r *http.Request, params S
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchResponseObject); ok {
 		if err := validResponse.VisitSearchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegisterSource operation middleware
+func (sh *strictHandler) RegisterSource(w http.ResponseWriter, r *http.Request) {
+	var request RegisterSourceRequestObject
+
+	var body RegisterSourceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RegisterSource(ctx, request.(RegisterSourceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterSource")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterSourceResponseObject); ok {
+		if err := validResponse.VisitRegisterSourceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSource operation middleware
+func (sh *strictHandler) GetSource(w http.ResponseWriter, r *http.Request, id SourceId) {
+	var request GetSourceRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSource(ctx, request.(GetSourceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSource")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSourceResponseObject); ok {
+		if err := validResponse.VisitGetSourceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckSource operation middleware
+func (sh *strictHandler) CheckSource(w http.ResponseWriter, r *http.Request, id SourceId) {
+	var request CheckSourceRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckSource(ctx, request.(CheckSourceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckSource")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckSourceResponseObject); ok {
+		if err := validResponse.VisitCheckSourceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

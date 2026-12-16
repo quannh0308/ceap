@@ -30,6 +30,16 @@ func (g *Guard) AnswerInboxRequest(ctx context.Context, req gen.AnswerInboxReque
 	return resp, err
 }
 
+func (g *Guard) CheckSource(ctx context.Context, req gen.CheckSourceRequestObject) (gen.CheckSourceResponseObject, error) {
+	c, err := g.check(ctx, "CheckSource",
+		Ref{Kind: "source", Right: "approve", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.CheckSource(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) ConfirmDatasetLink(ctx context.Context, req gen.ConfirmDatasetLinkRequestObject) (gen.ConfirmDatasetLinkResponseObject, error) {
 	c, err := g.check(ctx, "ConfirmDatasetLink",
 		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"},
@@ -38,6 +48,17 @@ func (g *Guard) ConfirmDatasetLink(ctx context.Context, req gen.ConfirmDatasetLi
 		return nil, err
 	}
 	resp, err := g.inner.ConfirmDatasetLink(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) CreateImport(ctx context.Context, req gen.CreateImportRequestObject) (gen.CreateImportResponseObject, error) {
+	c, err := g.check(ctx, "CreateImport",
+		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"},
+		Ref{Kind: "source", Right: "read", ID: text(req.Body, func(b *gen.CreateImportJSONRequestBody) string { return string(b.Source) }), Field: "source"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.CreateImport(c.ctx, req)
 	return resp, err
 }
 
@@ -342,6 +363,16 @@ func (g *Guard) GetHealth(ctx context.Context, req gen.GetHealthRequestObject) (
 	return resp, err
 }
 
+func (g *Guard) GetImport(ctx context.Context, req gen.GetImportRequestObject) (gen.GetImportResponseObject, error) {
+	c, err := g.check(ctx, "GetImport",
+		Ref{Kind: "dataset", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetImport(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetInbox(ctx context.Context, req gen.GetInboxRequestObject) (gen.GetInboxResponseObject, error) {
 	c, err := g.check(ctx, "GetInbox",
 		Ref{Kind: "signed_in", Right: "read"})
@@ -519,6 +550,16 @@ func (g *Guard) GetRunAction(ctx context.Context, req gen.GetRunActionRequestObj
 		return nil, err
 	}
 	resp, err := g.inner.GetRunAction(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetSource(ctx context.Context, req gen.GetSourceRequestObject) (gen.GetSourceResponseObject, error) {
+	c, err := g.check(ctx, "GetSource",
+		Ref{Kind: "source", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetSource(c.ctx, req)
 	return resp, err
 }
 
@@ -1083,6 +1124,16 @@ func (g *Guard) PutUnitMember(ctx context.Context, req gen.PutUnitMemberRequestO
 	return resp, err
 }
 
+func (g *Guard) RegisterSource(ctx context.Context, req gen.RegisterSourceRequestObject) (gen.RegisterSourceResponseObject, error) {
+	c, err := g.check(ctx, "RegisterSource",
+		Ref{Kind: "source", Right: "approve", ID: text(req.Body, func(b *gen.RegisterSourceJSONRequestBody) string { return string(b.Id) }), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.RegisterSource(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) RequestDataNeed(ctx context.Context, req gen.RequestDataNeedRequestObject) (gen.RequestDataNeedResponseObject, error) {
 	c, err := g.check(ctx, "RequestDataNeed",
 		Ref{Kind: "dataset", Right: "analyse", ID: string(req.Id), Field: "id"})
@@ -1220,6 +1271,16 @@ func (g *Guard) StartDatasetAction(ctx context.Context, req gen.StartDatasetActi
 		return nil, err
 	}
 	resp, err := g.inner.StartDatasetAction(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) StartImport(ctx context.Context, req gen.StartImportRequestObject) (gen.StartImportResponseObject, error) {
+	c, err := g.check(ctx, "StartImport",
+		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.StartImport(c.ctx, req)
 	return resp, err
 }
 
