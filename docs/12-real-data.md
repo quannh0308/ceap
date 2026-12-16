@@ -472,3 +472,67 @@ week)". The watch count's query now counts open orders above the cut,
 the same rule the learn run uses, so it can be a `sql` pin. Uplifts of
 `olist-review-request` say "simulated answers" on Home, the program page,
 the audit trail and their pins.
+
+## Model health on replayed versions (milestone 40b)
+
+**Summary:** on Olist orders replayed as monthly versions, the monitor
+flagged real changes in May to August 2018 and the planted shift in SP. It
+did not flag the smaller planted shift in RJ. Measured on dev on
+2026-12-16 (`HEALTH#<model>@olist_orders_full` items).
+
+How the replay works. Versions 101 to 106 see only the orders, deliveries
+and reviews up to the end of March, April, May, June, July and August 2018.
+Each version is monitored against the reference of the model learned on
+the version before it, then the brain learns on it. Versions 107 and 108 are
+the August version with a planted shift of +5 days on the delivery date,
+for orders in RJ (107) and SP (108), and keep the version 106 model. The
+labels are real; only the arrival of versions is replayed and the shifts
+are planted. A last learn on the full tables restored the live models.
+
+Each monitored version has 12,275 to 13,876 scoring records (the orders of
+its last 60 days), so the noise limit of PSI is 0.001 to 0.04.
+
+| Version | What CEAP flagged on low-score-risk | State |
+|---|---|---|
+| 102, to Apr 2018 | days since the buyer's last order: PSI 0.237 (noise up to 0.034) | watch |
+| 103, to May 2018 | days late: PSI 0.210 (noise 0.0015), KS 0.171; concept drift: AUC 0.692 on 7,444 new labels against 0.780 on the test set, difference −0.111 to −0.066 | watch |
+| 104, to Jun 2018 | days late again: PSI 0.244; concept drift again | attention |
+| 105, to Jul 2018 | concept drift again (difference −0.102 to −0.043) | attention |
+| 106, to Aug 2018 | days late: PSI 0.738, KS 0.343; prediction drift: PSI 0.316 | watch |
+| 107, planted RJ | days to delivery: PSI 0.019, KS 0.060, above noise (0.0014) but under the 0.1 limit | healthy |
+| 108, planted SP | days to delivery: PSI 0.390 (noise 0.0014), KS 0.253; days late in watch (PSI 0.172) | watch |
+
+What this shows:
+
+- The spec expected no flag on the real months. That was wrong: in May to
+  August 2018 the share of Olist orders delivered late moved well beyond
+  noise. The monitor shows the change; it does not say why. Bad reviews
+  track late delivery, so the low-score-risk model got worse on the new
+  labels (concept drift on 3 versions in a row).
+- The flag on days since the buyer's last order on version 102 comes from
+  the growing history: each month adds buyers whose earlier order is
+  older. Only 3.4% of the records have a value.
+- A +5 day shift on RJ orders (11.4% of the reference scoring records)
+  stays under the default limits. The same shift on SP orders (47.0%) is
+  flagged. The
+  0.1 and 0.2 limits are a rule of thumb; this is the first measure of what
+  they miss on Olist.
+- Shadow inference on low-score-risk, where the rule decides: on the
+  labels that arrived after each version, the challenger scored AUC 0.561
+  to 0.606 and the rule band rate 0.502 to 0.533 (for example version 104:
+  0.606, 95% interval 0.571 to 0.645, against 0.515, 0.501 to 0.528, on
+  1,846 records). These AUCs are on open orders and are compared only with
+  each other.
+- Repurchase labels wait 180 days, so the replay gives 1 shadow point (595
+  records, 26 repeat orders) and every scoring record still waits for a
+  label.
+- Training-serving skew, known at training: days to delivery and days late
+  differ between the train split and the scoring records (for example days
+  late on the model learned on version 105: PSI 0.22, missing 12.0% in
+  training and 18.1% when scoring), which doc 13 Known limits names.
+
+Cost, measured from the Glue runs: a monitor run took 202 to 429 seconds
+on 2 DPU (404 to 859 DPU-seconds, USD 0.05 to 0.10 at USD 0.44 per
+DPU-hour), with the 500 noise draws per feature. With at most 2 runs a day
+a family spends at most about USD 6 a month; the USD 5.00 monthly cap stops
+it first. The whole replay with its learns used about USD 1.25 of Glue.
