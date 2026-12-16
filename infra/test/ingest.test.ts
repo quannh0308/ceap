@@ -127,15 +127,19 @@ test('the workflow walks INGESTING, PROFILING and READY in order', () => {
     'ParseUpload',
     'ReadOwnerUnit',
     'MarkIngesting',
+    'GateIngest',
     'RunIngest',
     'MarkProfiling',
+    'GateProfile',
     'RunProfile',
     'ReadSummary',
     'KeepSnapshots',
     'MarkReady',
     'SendDatasetReady',
     'ProposeSchema',
+    'GateChecks',
     'RunChecks',
+    'GateAnomaly',
     'RunAnomaly',
     'MineQuestions',
     'RefreshHome',
@@ -202,10 +206,10 @@ test('the brain job trains with xgboost, writes only brain state, and the api st
 });
 
 test('a failed schema proposal and a failed check still end in Ready', () => {
-  expect(definition.States.RecordSchemaFailure.Next).toBe('RunChecks');
+  expect(definition.States.RecordSchemaFailure.Next).toBe('GateChecks');
   expect(definition.States.RunChecks.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'ChecksFailed' })]);
-  expect(definition.States.ChecksFailed.Next).toBe('RunAnomaly');
-  expect(definition.States.RunChecks.Next).toBe('RunAnomaly');
+  expect(definition.States.ChecksFailed.Next).toBe('GateAnomaly');
+  expect(definition.States.RunChecks.Next).toBe('GateAnomaly');
   expect(definition.States.RunAnomaly.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'AnomalyFailed' })]);
   expect(definition.States.AnomalyFailed.Next).toBe('MineQuestions');
   expect(definition.States.RunAnomaly.Next).toBe('MineQuestions');

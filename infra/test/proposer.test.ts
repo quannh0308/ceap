@@ -66,10 +66,10 @@ test('the proposer may invoke one Bedrock model and write only proposed checks a
 test('ProposeSchema runs after MarkReady and the DatasetReady event, and catches into RecordSchemaFailure', () => {
   expect(states.MarkReady.Next).toBe('SendDatasetReady');
   expect(states.SendDatasetReady.Next).toBe('ProposeSchema');
-  expect(states.ProposeSchema.Next).toBe('RunChecks');
+  expect(states.ProposeSchema.Next).toBe('GateChecks');
   expect(states.ProposeSchema.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'RecordSchemaFailure' })]);
   expect(states.ProposeSchema.Arguments?.Payload).toEqual({ datasetId: '{% $id %}', version: '{% $version %}' });
-  expect(states.RecordSchemaFailure.Next).toBe('RunChecks');
+  expect(states.RecordSchemaFailure.Next).toBe('GateChecks');
 });
 
 test('RecordSchemaFailure writes NEEDS_INPUT only on a READY version', () => {

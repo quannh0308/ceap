@@ -13,7 +13,7 @@ type Budget = components['schemas']['BudgetLimit'];
 type Limits = components['schemas']['UnitLimits'];
 type Input = components['schemas']['LimitsInput'];
 
-const BUDGET_NAMES: Record<string, string> = { ai: 'AI budget (model calls)', glue: 'Glue budget (data jobs)' };
+const BUDGET_NAMES: Record<string, string> = { ai: 'AI budget (model calls)', glue: 'Data jobs (Glue, copies, large queries)' };
 
 function fromText(b: Budget, unit: string): string {
   if (b.limit === undefined) return 'No unit on the path sets one';
@@ -66,7 +66,7 @@ function LimitsForm({ limits }: { limits: Limits }) {
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
   return (
     <form onSubmit={submit} aria-label="Set the limits" className="org-form">
-      {field('ai', 'AI budget, USD per month')}{field('glue', 'Glue budget, USD per month')}
+      {field('ai', 'AI budget, USD per month')}{field('glue', 'Data jobs budget, USD per month')}
       {field('asks', 'Most asks per person in 30 days')}{field('from', 'Quiet from, UTC hour')}{field('to', 'Quiet until, UTC hour')}
       <Button type="submit" disabled={save.isPending}>Save the limits</Button>
       {save.isError && <ErrorState error={save.error} />}

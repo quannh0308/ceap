@@ -14,7 +14,8 @@ import { anomalyJobName } from './anomaly-job';
 import { ChecksWorkflow, recordChecksSkipped } from './checks-workflow';
 import { ImportWorkflow } from './import-workflow';
 import { NAMESPACE } from './data-stack';
-import { GLUE_TIMEOUT_MINUTES, SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName } from './ingest-jobs';
+import { GLUE_TIMEOUT_MINUTES, GLUE_WORKERS, SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName } from './ingest-jobs';
+import { gateState, gatedArgs } from './gate-state';
 import { StageConfig } from './stage-config';
 
 
@@ -25,10 +26,12 @@ const READY_COUNTS = {
   columnCount: { N: '{% $string($summary.columnCount) %}' },
 };
 const NOW = '{% $states.context.State.EnteredTime %}';
+const VERSION_RECORD = { pk: "'DATASET#' & $id", sk: "'VERSION#' & $formatNumber($version, '000000')" };
 export const FAILURE_REASON = [
   "{% ($cause := $exists($states.input.Cause) ? $string($states.input.Cause) : '';",
   " $glue := $contains($cause, '\"ErrorMessage\"') ? $parse($cause).ErrorMessage : '';",
-  " $message := $glue ? $string($glue) : ($states.input.Error & ($cause = '' ? '' : ': ' & $cause));",
+  " $lambda := $contains($cause, '\"errorMessage\"') ? $parse($cause).errorMessage : '';",
+  " $message := $glue ? $string($glue) : ($lambda ? $string($lambda) : ($states.input.Error & ($cause = '' ? '' : ': ' & $cause)));",
   ' $substring($message, 0, 1000)) %}',
 ].join('');
 export const DATASET_READY = 'DatasetReady';
@@ -56,6 +59,7 @@ export interface IngestWorkflowProps {
   tableBucketArn: string;
   bus: events.IEventBus;
   removalPolicy: RemovalPolicy;
+  gate: lambda.IFunction;
 }
 
 export class IngestWorkflow extends Construct {
@@ -118,9 +122,11 @@ export class IngestWorkflow extends Construct {
       .when(sfn.Condition.jsonata('{% $exists($states.input.import) %}'), this.parseImport().next(owner))
       .otherwise(this.parseUpload().next(owner));
     owner.next(ingesting)
-      .next(catchInto(this.runJob(props.ingestJobName, 'RunIngest', {})))
+      .next(catchInto(this.gateJob(props, 'Ingest', props.ingestJobName, 'ingest')))
+      .next(catchInto(this.runJob(props.ingestJobName, 'RunIngest', gatedArgs('ingest', VERSION_RECORD))))
       .next(catchInto(this.markStatus(props, 'MarkProfiling', 'PROFILING', {})))
-      .next(catchInto(this.runJob(props.profileJobName, 'RunProfile', { '--summary_uri': buildSummaryUri(props.artifacts) })))
+      .next(catchInto(this.gateJob(props, 'Profile', props.profileJobName, 'profile')))
+      .next(catchInto(this.runJob(props.profileJobName, 'RunProfile', { '--summary_uri': buildSummaryUri(props.artifacts), ...gatedArgs('profile', VERSION_RECORD) })))
       .next(catchInto(this.readSummary(props)))
       .next(catchInto(this.keepSnapshots(props)))
       .next(catchInto(this.markStatus(props, 'MarkReady', 'READY', READY_COUNTS)))
@@ -128,19 +134,28 @@ export class IngestWorkflow extends Construct {
     return pick;
   }
 
-  private runGlueStep(props: IngestWorkflowProps, job: string, id: string, failedId: string, step: string, next: sfn.IChainable): tasks.GlueStartJobRun {
+  private gateJob(props: IngestWorkflowProps, id: string, job: string, step: string): tasks.LambdaInvoke {
+    return gateState(this, id, props.gate, { step, job, workers: GLUE_WORKERS, timeoutMinutes: GLUE_TIMEOUT_MINUTES, record: VERSION_RECORD });
+  }
+
+  private runGlueStep(props: IngestWorkflowProps, job: string, id: string, failedId: string, step: string, next: sfn.IChainable): sfn.TaskStateBase {
+    const cost = id.replace(/^Run/, '').toLowerCase();
     const checks = tasks.GlueStartJobRun.jsonata(this, id, {
       glueJobName: job,
       integrationPattern: sfn.IntegrationPattern.RUN_JOB,
+      workerConfiguration: { workerTypeV2: tasks.WorkerTypeV2.G_1X, numberOfWorkers: GLUE_WORKERS },
       taskTimeout: sfn.Timeout.duration(Duration.minutes(GLUE_TIMEOUT_MINUTES)),
-      arguments: sfn.TaskInput.fromObject({ '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}', '--unit': UNIT_ARG }),
+      arguments: sfn.TaskInput.fromObject({ '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}', '--unit': UNIT_ARG, ...gatedArgs(cost, VERSION_RECORD) }),
     });
     checks.addRetry(GLUE_BUSY_RETRY);
     const failed = recordChecksSkipped(this, failedId, props.table, step);
     failed.next(next);
     checks.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     checks.next(next);
-    return checks;
+    const gate = this.gateJob(props, id.replace(/^Run/, ''), job, cost);
+    gate.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    gate.next(checks);
+    return gate;
   }
 
   // A pin reads its numbers again on the snapshot it stored, so S3 Tables must never expire a dataset table's snapshots.
@@ -298,6 +313,7 @@ export class IngestWorkflow extends Construct {
     const run = tasks.GlueStartJobRun.jsonata(this, id, {
       glueJobName: jobName,
       integrationPattern: sfn.IntegrationPattern.RUN_JOB,
+      workerConfiguration: { workerTypeV2: tasks.WorkerTypeV2.G_1X, numberOfWorkers: GLUE_WORKERS },
       taskTimeout: sfn.Timeout.duration(Duration.minutes(GLUE_TIMEOUT_MINUTES)),
       arguments: sfn.TaskInput.fromObject({
         '--dataset_id': '{% $id %}',

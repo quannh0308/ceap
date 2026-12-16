@@ -4,7 +4,9 @@ import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
 import { UNIT_ARG, readOwnerUnit } from './owner-unit';
-import { busName, stateTableName } from './ingest-jobs';
+import { GLUE_WORKERS, busName, stateTableName } from './ingest-jobs';
+import { gateArn, gateState, gatedArgs } from './gate-state';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { MlStackProps } from './ml-stack';
 
 export const HYPERPARAMETERS = {
@@ -33,7 +35,7 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
     },
   });
   const champion = readChampion(scope, props);
-  const train = runGlue(scope, 'Train', props.trainJobName, {
+  const train = gatedGlue(scope, props, 'Train', props.trainJobName, {
     '--prefix': '{% $prefix %}', '--k': '{% $string($spec.budgetPerDay) %}', '--min_gain_at_budget': '{% $string($spec.minGainAtBudget) %}',
     '--model_key': `{% ${modelKey('booster.json')} %}`, '--trees_key': `{% ${modelKey('trees.json')} %}`,
     '--hyperparameters': `{% $string(${HYPER_EXPR}) %}`, '--unit': UNIT_ARG,
@@ -68,13 +70,13 @@ function readChampion(scope: Construct, props: TrainStateProps): tasks.CallAwsSe
   });
 }
 
-function ownThenFeatures(scope: Construct, props: TrainStateProps): { own: tasks.CallAwsService; features: tasks.GlueStartJobRun } {
-  const features = runGlue(scope, 'Features', props.featuresJobName, {
+function ownThenFeatures(scope: Construct, props: TrainStateProps): { own: tasks.CallAwsService; features: sfn.Chain } {
+  const features = gatedGlue(scope, props, 'Features', props.featuresJobName, {
     '--program': '{% $spec.program %}', '--dataset': '{% $spec.dataset %}', '--features_sql': '{% $spec.featuresSql %}', '--label': '{% $spec.label %}',
     '--run_day': '{% $day %}', '--unit': UNIT_ARG,
   });
   const own = ownModel(scope, props);
-  own.addCatch(features, { errors: ['DynamoDb.ConditionalCheckFailedException'] });
+  own.addCatch(features.startState, { errors: ['DynamoDb.ConditionalCheckFailedException'] });
   return { own, features };
 }
 
@@ -106,14 +108,21 @@ function nextVersion(scope: Construct, props: TrainStateProps): tasks.CallAwsSer
   });
 }
 
-function runGlue(scope: Construct, id: string, jobName: string, args: Record<string, string>, assign?: Record<string, string>): tasks.GlueStartJobRun {
-  return tasks.GlueStartJobRun.jsonata(scope, id, {
+const TRAIN_GLUE_MINUTES = 30;
+
+// gatedGlue reserves the run's largest cost on the program's unit, then runs the job with that reservation.
+function gatedGlue(scope: Construct, props: TrainStateProps, id: string, jobName: string, args: Record<string, string>, assign?: Record<string, string>): sfn.Chain {
+  const gate = lambda.Function.fromFunctionArn(scope, `${id}GateFunction`, gateArn(props.config));
+  const step = id.toLowerCase();
+  const job = tasks.GlueStartJobRun.jsonata(scope, id, {
     glueJobName: jobName,
     integrationPattern: sfn.IntegrationPattern.RUN_JOB,
-    taskTimeout: sfn.Timeout.duration(Duration.minutes(30)),
-    arguments: sfn.TaskInput.fromObject(args),
+    workerConfiguration: { workerTypeV2: tasks.WorkerTypeV2.G_1X, numberOfWorkers: GLUE_WORKERS },
+    taskTimeout: sfn.Timeout.duration(Duration.minutes(TRAIN_GLUE_MINUTES)),
+    arguments: sfn.TaskInput.fromObject({ ...args, ...gatedArgs(step) }),
     assign,
   });
+  return sfn.Chain.start(gateState(scope, id, gate, { step, job: jobName, workers: GLUE_WORKERS, timeoutMinutes: TRAIN_GLUE_MINUTES })).next(job);
 }
 
 function readMetrics(scope: Construct, props: TrainStateProps): tasks.CallAwsService {

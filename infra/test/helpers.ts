@@ -26,6 +26,8 @@ export const testConfig: StageConfig = {
   run: { maxBatchConcurrency: 10, batchSize: 500 },
   glue: { maxWorkers: 10, rowsPerWorker: 2_000_000 },
   imports: { maxObjects: 100_000, copyConcurrency: 8 },
+  limits: { dataJobsUsd: 20 },
+  athena: { heavyCutoffBytes: 200 * 1024 ** 3 },
   openBuckets: [{ bucket: 'noaa-ghcn-pds', region: 'us-east-1' }],
   sourceAccounts: ['111122223333'],
 };
@@ -52,7 +54,7 @@ export function fakeApiAsset(): string {
 
 function fakeCodes() {
   const code = () => lambda.Code.fromAsset(fakeApiAsset());
-  return { apiCode: code(), mcpCode: code(), proposerCode: code(), arbiterCode: code(), executorCode: code(), scorerCode: code(), workerCode: code(), installerCode: code(), copierCode: code() };
+  return { apiCode: code(), mcpCode: code(), proposerCode: code(), arbiterCode: code(), executorCode: code(), scorerCode: code(), workerCode: code(), installerCode: code(), copierCode: code(), gateCode: code() };
 }
 
 export interface Stacks {

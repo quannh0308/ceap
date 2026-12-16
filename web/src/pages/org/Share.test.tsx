@@ -19,7 +19,7 @@ test('Limits shows each budget with spend, the amount held and the limit above, 
   const { container } = renderApp('/settings/organization?tab=limits');
   await userEvent.selectOptions(await screen.findByLabelText('Unit'), 'u_retail');
   const table = await screen.findByRole('table', { name: 'Budgets of Retail' });
-  const glue = within(table).getByText('Glue budget (data jobs)').closest('tr')!;
+  const glue = within(table).getByText('Data jobs (Glue, copies, large queries)').closest('tr')!;
   expect(glue).toHaveTextContent('20.00 USD');
   expect(glue).toHaveTextContent('Set here');
   expect(glue).toHaveTextContent('4.10 USD');
@@ -28,7 +28,7 @@ test('Limits shows each budget with spend, the amount held and the limit above, 
   expect(within(table).getByText('AI budget (model calls)').closest('tr')).toHaveTextContent('From Example Group');
   expect(screen.getByText(/Most asks per person in 30 days: 4/)).toBeInTheDocument();
   expect(screen.getByText(/Quiet hours: 10 UTC hours/)).toBeInTheDocument();
-  const glueField = screen.getByLabelText('Glue budget, USD per month');
+  const glueField = screen.getByLabelText('Data jobs budget, USD per month');
   await userEvent.clear(glueField);
   await userEvent.type(glueField, '15');
   await userEvent.click(screen.getByRole('button', { name: 'Save the limits' }));

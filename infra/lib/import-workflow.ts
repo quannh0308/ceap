@@ -8,6 +8,8 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import { Construct } from 'constructs';
 import { IMPORTS_PREFIX } from './ingest-jobs';
+import { gateJson, settleJson } from './gate-state';
+import { ROOT_UNIT } from './owner-unit';
 import { StageConfig } from './stage-config';
 
 const COPY_BATCH = 20;
@@ -85,6 +87,7 @@ export interface ImportWorkflowProps {
   landing: s3.IBucket;
   copierCode: lambda.Code;
   removalPolicy: RemovalPolicy;
+  gate: lambda.IFunction;
 }
 
 /** ImportWorkflow lists a source into a plan and an estimate, then copies it server side and starts the ingest. */
@@ -103,7 +106,7 @@ export class ImportWorkflow extends Construct {
     });
     this.stateMachine = new sfn.StateMachine(this, 'StateMachine', {
       stateMachineName: importMachineName(config),
-      definitionBody: sfn.DefinitionBody.fromString(JSON.stringify(buildImportDefinition(config, props, this.copier.functionArn))),
+      definitionBody: sfn.DefinitionBody.fromString(JSON.stringify(buildImportDefinition(config, props, this.copier.functionArn, props.gate.functionArn))),
       timeout: Duration.hours(12),
       tracingEnabled: true,
       logs: { destination: logGroup, level: sfn.LogLevel.ALL, includeExecutionData: true },
@@ -149,7 +152,8 @@ export class ImportWorkflow extends Construct {
   private grantMachine(props: ImportWorkflowProps): void {
     const role = this.stateMachine.role;
     this.copier.grantInvoke(role);
-    role.addToPrincipalPolicy(new iam.PolicyStatement({ actions: ['dynamodb:UpdateItem'], resources: [props.table.tableArn] }));
+    props.gate.grantInvoke(role);
+    role.addToPrincipalPolicy(new iam.PolicyStatement({ actions: ['dynamodb:UpdateItem', 'dynamodb:GetItem'], resources: [props.table.tableArn] }));
     role.addToPrincipalPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.landing.arnForObjects(`${IMPORTS_PREFIX}*/_plan/*`)] }));
     role.addToPrincipalPolicy(new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [ingestMachineArn(props.config), importMachineArn(props.config)] }));
     role.addToPrincipalPolicy(
@@ -250,17 +254,43 @@ function listStates(table: dynamodb.ITableV2, copier: string): Record<string, St
   };
 }
 
-function copyStates(config: StageConfig, table: dynamodb.ITableV2, landing: s3.IBucket, copier: string): Record<string, State> {
+function getItem(table: dynamodb.ITableV2, key: string, assign: Record<string, string>, next: string): State {
+  return {
+    Type: 'Task',
+    Resource: 'arn:aws:states:::dynamodb:getItem',
+    Arguments: { TableName: table.tableName, Key: `{% ${key} %}`, ConsistentRead: true },
+    Assign: assign,
+    Output: '{% $states.input %}',
+    Catch: failTo('RecordFailure'),
+    Next: next,
+  };
+}
+
+const OWNER_KEY = "{'pk': {'S': 'DATASET#' & $id}, 'sk': {'S': 'OWNER'}}";
+const VERSION_RECORD = { pk: "'DATASET#' & $id", sk: "'VERSION#' & $formatNumber($version, '000000')" };
+export const COPY_TIMEOUT_MINUTES = 12 * 60;
+
+function gateCopyStates(table: dynamodb.ITableV2, gate: string): Record<string, State> {
+  return {
+    ReadOwnerUnit: getItem(table, OWNER_KEY, { unit: `{% $exists($states.result.Item.unit) ? $states.result.Item.unit.S : '${ROOT_UNIT}' %}` }, 'ReadCopyEstimate'),
+    ReadCopyEstimate: getItem(table, IMPORT_KEY, { copyUsd: '{% $max([$parse($states.result.Item.estimate.S).usd, 0.0001]) %}' }, 'GateCopy'),
+    GateCopy: gateJson(gate, { step: 'copy', timeoutMinutes: COPY_TIMEOUT_MINUTES, usd: '{% $copyUsd %}', record: VERSION_RECORD }, 'Copy', 'RecordFailure'),
+  };
+}
+
+function copyStates(config: StageConfig, table: dynamodb.ITableV2, landing: s3.IBucket, copier: string, gate: string): Record<string, State> {
   const copying = { ':s': { S: 'COPYING' }, ':t': { S: NOW }, ':e': { S: 'ESTIMATED' } };
   const uri = `'s3://${landing.bucketName}/imports/' & $id & '/' & $string($version) & '/data/'`;
   return {
     MarkCopying: {
-      ...updateItem(table, { key: VERSION_KEY, update: 'SET #s = :s, updatedAt = :t', names: STATUS, values: copying, condition: '#s = :e' }, 'Copy'),
+      ...updateItem(table, { key: VERSION_KEY, update: 'SET #s = :s, updatedAt = :t', names: STATUS, values: copying, condition: '#s = :e' }, 'ReadOwnerUnit'),
       Catch: [{ ErrorEquals: ['DynamoDb.ConditionalCheckFailedException'], Next: 'NotEstimated' }, ...failTo('RecordFailure')],
     },
     NotEstimated: { Type: 'Fail', Error: 'NotEstimated' },
+    ...gateCopyStates(table, gate),
     Copy: copyMap(config, landing, copier, 'items.json', true, 'Complete'),
-    Complete: copyMap(config, landing, copier, 'completes.json', false, 'StartIngest'),
+    Complete: copyMap(config, landing, copier, 'completes.json', false, 'SettleCopy'),
+    SettleCopy: settleJson(gate, 'copy', '{% $copyUsd %}', 'StartIngest', VERSION_RECORD),
     StartIngest: {
       Type: 'Task',
       Resource: 'arn:aws:states:::states:startExecution',
@@ -285,7 +315,7 @@ function failStates(table: dynamodb.ITableV2, copier: string): Record<string, St
 }
 
 /** buildImportDefinition writes the import state machine in JSONata: list and estimate, or copy, complete and hand off. */
-export function buildImportDefinition(config: StageConfig, props: { table: dynamodb.ITableV2; landing: s3.IBucket }, copier: string): State {
+export function buildImportDefinition(config: StageConfig, props: { table: dynamodb.ITableV2; landing: s3.IBucket }, copier: string, gate: string): State {
   const entry: Record<string, State> = {
     ReadInput: {
       Type: 'Pass',
@@ -298,6 +328,6 @@ export function buildImportDefinition(config: StageConfig, props: { table: dynam
   return {
     QueryLanguage: 'JSONata',
     StartAt: 'ReadInput',
-    States: { ...entry, ...listStates(props.table, copier), ...copyStates(config, props.table, props.landing, copier), ...failStates(props.table, copier) },
+    States: { ...entry, ...listStates(props.table, copier), ...copyStates(config, props.table, props.landing, copier, gate), ...failStates(props.table, copier) },
   };
 }

@@ -21,6 +21,8 @@ export interface StageConfig {
   run: { maxBatchConcurrency: number; batchSize: number };
   glue: { maxWorkers: number; rowsPerWorker: number };
   imports: { maxObjects: number; copyConcurrency: number };
+  limits: { dataJobsUsd: number };
+  athena: { heavyCutoffBytes: number };
   openBuckets: OpenBucket[];
   sourceAccounts: string[];
 }
@@ -102,6 +104,25 @@ function readCount(raw: Record<string, unknown>, group: string, key: string, fal
   return value;
 }
 
+export const DEFAULT_HEAVY_CUTOFF_BYTES = 200 * 1024 ** 3;
+const MIN_ATHENA_CUTOFF_BYTES = 10_000_000;
+
+function readDataJobsUsd(raw: Record<string, unknown>, budget: number): number {
+  const value = ((raw.limits ?? {}) as Record<string, unknown>).dataJobsUsd ?? budget;
+  if (typeof value !== 'number' || !(value > 0)) {
+    throw new Error('stage config limits.dataJobsUsd must be a positive number');
+  }
+  return value;
+}
+
+function readHeavyCutoff(raw: Record<string, unknown>): number {
+  const value = ((raw.athena ?? {}) as Record<string, unknown>).heavyCutoffBytes ?? DEFAULT_HEAVY_CUTOFF_BYTES;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < MIN_ATHENA_CUTOFF_BYTES) {
+    throw new Error('stage config athena.heavyCutoffBytes must be a whole number of at least 10,000,000');
+  }
+  return value;
+}
+
 function readRowCap(raw: Record<string, unknown>): number {
   const value = raw.anomalyRowCap ?? DEFAULT_ANOMALY_ROW_CAP;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
@@ -133,6 +154,8 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
       maxObjects: readCount(raw, 'imports', 'maxObjects', DEFAULT_IMPORTS.maxObjects),
       copyConcurrency: readCount(raw, 'imports', 'copyConcurrency', DEFAULT_IMPORTS.copyConcurrency),
     },
+    limits: { dataJobsUsd: readDataJobsUsd(raw, readBudget(raw)) },
+    athena: { heavyCutoffBytes: readHeavyCutoff(raw) },
     openBuckets: readOpenBuckets(raw),
     sourceAccounts: readAccounts(raw),
   };

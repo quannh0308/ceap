@@ -35,9 +35,11 @@ test('the import lists and estimates, or copies, completes and starts the ingest
   expect(imports.States.ListSource.Next).toBe('RecordEstimate');
   expect(imports.States.RecordEstimate.Next).toBe('MarkEstimated');
   expect(imports.States.MarkEstimated.Next).toBe('Estimated');
-  expect(imports.States.MarkCopying.Next).toBe('Copy');
+  expect(imports.States.MarkCopying.Next).toBe('ReadOwnerUnit');
+  expect(imports.States.GateCopy.Next).toBe('Copy');
   expect(imports.States.Copy.Next).toBe('Complete');
-  expect(imports.States.Complete.Next).toBe('StartIngest');
+  expect(imports.States.Complete.Next).toBe('SettleCopy');
+  expect(imports.States.SettleCopy.Next).toBe('StartIngest');
   expect(imports.States.StartIngest.End).toBe(true);
   expect(JSON.stringify(imports.States.StartIngest.Arguments)).toContain("'import'");
 });

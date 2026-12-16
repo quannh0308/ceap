@@ -24,6 +24,7 @@ import { addBrainSchedule } from './brain-schedule';
 import { addGlueEndTarget, addOrgDailySchedule } from './org-schedule';
 import { checksMachineArn } from './checks-workflow';
 import { copierName, copierRoleArn, importMachineArn } from './import-workflow';
+import { GateFunction } from './gate-state';
 import { brainJobName, busName, checksJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { MonitorGate } from './monitor-job';
@@ -196,6 +197,7 @@ export interface ControlStackProps extends StackProps {
   scorerCode: lambda.Code;
   workerCode: lambda.Code;
   copierCode: lambda.Code;
+  gateCode: lambda.Code;
   installerCode: lambda.Code;
   appsAsset: string;
   apps: LambdaApp[];
@@ -260,7 +262,7 @@ export class ControlStack extends Stack {
     [buildQueueSendStatement(this.work.queue), new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.key.keyArn] })].forEach((st) => this.apps.connectorScheduler.addToPolicy(st));
     [this.executor, this.arbiter].forEach((fn) => buildAppExecutorStatements(config).forEach((st) => fn.addToRolePolicy(st)));
     this.grantWorkerQueries(props);
-    const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, apiFunctionArn: apiFunctionArn(config), removalPolicy };
+    const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, apiFunctionArn: apiFunctionArn(config), removalPolicy, gate: new GateFunction(this, 'Gate', { config, key: props.key, table: this.table, code: props.gateCode, removalPolicy }).fn };
     this.run = new RunWorkflow(this, 'Run', runProps);
     const handler = this.createApiFunction(props);
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
@@ -275,7 +277,7 @@ export class ControlStack extends Stack {
     addGlueEndTarget(new FixResources(this, 'Fix', { config, executor: this.executor }).rule, handler);
     if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config, this.run.stateMachine.stateMachineArn);
     this.proposer = this.createProposerFunction(props);
-    this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, bus: this.bus, proposer: this.proposer, apiFunctionArn: apiFunctionArn(props.config), removalPolicy });
+    this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, bus: this.bus, proposer: this.proposer, apiFunctionArn: apiFunctionArn(props.config), removalPolicy, gate: runProps.gate });
     new MonitorGate(this, 'MonitorGate', { config, key: props.key, bus: this.bus, handler, removalPolicy });
     this.createDashboard(config, handler);
     this.slo = new SloAlarms(this, 'Slo', { config, key: props.key, api: this.api, queues: [this.work.queue], deadLetters: [this.work.deadLetters] });
@@ -407,6 +409,7 @@ export class ControlStack extends Stack {
       CEAP_IMPORT_STATE_MACHINE: importMachineArn(config),
       CEAP_COPIER_FUNCTION: copierName(config),
       CEAP_COPIER_ROLE_ARN: copierRoleArn(config),
+      CEAP_DATA_JOBS_USD: String(config.limits.dataJobsUsd),
       CEAP_OPEN_BUCKETS: JSON.stringify(config.openBuckets),
       CEAP_SOURCE_ACCOUNTS: config.sourceAccounts.join(','),
       CEAP_ANOMALY_JOB: anomalyJobName(config),

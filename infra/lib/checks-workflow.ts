@@ -6,12 +6,15 @@ import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
 import { anomalyJobName } from './anomaly-job';
-import { GLUE_TIMEOUT_MINUTES, checksJobName } from './ingest-jobs';
+import { GLUE_TIMEOUT_MINUTES, GLUE_WORKERS, checksJobName } from './ingest-jobs';
+import { gateState, gatedArgs } from './gate-state';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { UNIT_ARG, readOwnerUnit } from './owner-unit';
 import { StageConfig } from './stage-config';
 
 const VERSION_KEY =
   "{% {'pk': {'S': 'DATASET#' & $id}, 'sk': {'S': 'VERSION#' & $formatNumber($version, '000000')}} %}";
+const VERSION_RECORD = { pk: "'DATASET#' & $id", sk: "'VERSION#' & $formatNumber($version, '000000')" };
 
 export const CHECKS_QUEUE_RETRY: sfn.RetryProps = {
   errors: ['Glue.ConcurrentRunsExceededException'],
@@ -53,6 +56,7 @@ export interface ChecksWorkflowProps {
   key: kms.IKey;
   table: dynamodb.ITableV2;
   removalPolicy: RemovalPolicy;
+  gate: lambda.IFunction;
 }
 
 /** ChecksWorkflow runs the checks and anomaly jobs on one version, waiting while Glue is busy, so a confirm never loses its checks. */
@@ -99,18 +103,23 @@ export class ChecksWorkflow extends Construct {
       .next(checks);
   }
 
-  private runJob(props: ChecksWorkflowProps, job: string, id: string, skippedId: string, step: string, next: sfn.IChainable): tasks.GlueStartJobRun {
+  private runJob(props: ChecksWorkflowProps, job: string, id: string, skippedId: string, step: string, next: sfn.IChainable): sfn.TaskStateBase {
+    const cost = id.replace(/^Run/, '').toLowerCase();
     const run = tasks.GlueStartJobRun.jsonata(this, id, {
       glueJobName: job,
       integrationPattern: sfn.IntegrationPattern.RUN_JOB,
+      workerConfiguration: { workerTypeV2: tasks.WorkerTypeV2.G_1X, numberOfWorkers: GLUE_WORKERS },
       taskTimeout: sfn.Timeout.duration(Duration.minutes(GLUE_TIMEOUT_MINUTES)),
-      arguments: sfn.TaskInput.fromObject({ '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}', '--unit': UNIT_ARG }),
+      arguments: sfn.TaskInput.fromObject({ '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}', '--unit': UNIT_ARG, ...gatedArgs(cost, VERSION_RECORD) }),
     });
     run.addRetry(CHECKS_QUEUE_RETRY);
     const skipped = recordChecksSkipped(this, skippedId, props.table, step);
     skipped.next(next);
     run.addCatch(skipped, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     run.next(next);
-    return run;
+    const gate = gateState(this, id.replace(/^Run/, ''), props.gate, { step: cost, job, workers: GLUE_WORKERS, timeoutMinutes: GLUE_TIMEOUT_MINUTES, record: VERSION_RECORD });
+    gate.addCatch(skipped, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    gate.next(run);
+    return gate;
   }
 }

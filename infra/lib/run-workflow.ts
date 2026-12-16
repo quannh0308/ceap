@@ -11,6 +11,7 @@ import { Construct } from 'constructs';
 import { ROOT_UNIT, UNIT_ARG } from './owner-unit';
 import { GAPS_TIMEOUT_MINUTES } from './ingest-jobs';
 import { StageConfig } from './stage-config';
+import { gateState, gatedArgs } from './gate-state';
 
 export const RUN_TIMEOUT_SECONDS = 3600;
 export const CHOOSE_TIMEOUT_SECONDS = 240;
@@ -26,9 +27,11 @@ export const RUN_ERROR_CODES = [
   'proposals_missing',
   'estimate_failed',
   'write_failed',
+  'budget_refused',
 ];
 
 const RUN_KEY = "{% {'pk': {'S': 'PROGRAM#' & $programId}, 'sk': {'S': 'RUN#' & $runId}} %}";
+const RUN_RECORD = { pk: "'PROGRAM#' & $programId", sk: "'RUN#' & $runId" };
 const NOW = '{% $states.context.State.EnteredTime %}';
 const CAUSE_MESSAGE = [
   "($cause := $exists($states.input.Cause) ? $string($states.input.Cause) : '';",
@@ -39,9 +42,9 @@ const CAUSE_MESSAGE = [
 export const ERROR_MESSAGE = `{% $substring(${CAUSE_MESSAGE}, 0, 1000) %}`;
 export const FAILED_BATCHES = "{% $string($states.input.failedBatches) & ' of ' & $string($states.input.batches) & ' action batches failed after 3 tries' %}";
 export const ERROR_CODE = [
-  "{% $states.input.Error in ['States.Timeout', 'Sandbox.Timedout'] ? 'timeout' : (",
+  "{% $states.input.Error in ['States.Timeout', 'Sandbox.Timedout'] ? 'timeout' : ($states.input.Error = 'BudgetRefused' ? 'budget_refused' : (",
   `$found := $match(${CAUSE_MESSAGE}, /(${RUN_ERROR_CODES.join('|')})/);`,
-  " $count($found) > 0 ? $found[0].groups[0] : 'run_failed') %}",
+  " $count($found) > 0 ? $found[0].groups[0] : 'run_failed')) %}",
 ].join('');
 
 export interface RunWorkflowProps {
@@ -55,6 +58,7 @@ export interface RunWorkflowProps {
   artifacts: s3.IBucket;
   apiFunctionArn: string;
   removalPolicy: RemovalPolicy;
+  gate: lambda.IFunction;
 }
 
 export function glueWorkersExpression(config: StageConfig): string {
@@ -118,6 +122,7 @@ export class RunWorkflow extends Construct {
       .when(sfn.Condition.jsonata("{% $mode = 'live' %}"), arbitrate)
       .otherwise(unknownMode);
     return this.readRun()
+      .next(catchInto(gateState(this, 'Gaps', props.gate, { step: 'gaps', job: props.gapsJobName, workers: glueWorkersExpression(props.config), timeoutMinutes: GAPS_TIMEOUT_MINUTES, record: RUN_RECORD })))
       .next(catchInto(this.runGapJob(props)))
       .next(catchInto(this.invokeChoose(props)))
       .next(byMode);
@@ -155,6 +160,7 @@ export class RunWorkflow extends Construct {
         '--mode': '{% $mode %}',
         '--joins': '{% $string($joins) %}',
         '--unit': UNIT_ARG,
+        ...gatedArgs('gaps', RUN_RECORD),
       }),
       assign: {
         glue: '{% {"executionTime": $states.result.ExecutionTime, "workers": $states.result.NumberOfWorkers, "dpuSeconds": $states.result.DPUSeconds} %}',

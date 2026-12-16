@@ -34,9 +34,9 @@ describe('parseStageConfig', () => {
     const imports = { maxObjects: 50, copyConcurrency: 2 };
     const openBuckets = [{ bucket: 'noaa-ghcn-pds', region: 'us-east-1' }];
     const sourceAccounts = ['111122223333'];
-    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5, run, glue, imports, openBuckets, sourceAccounts });
-    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, proposerModelId: model, anomalyRowCap: 5, run, glue, imports, openBuckets, sourceAccounts });
-    expect(parseStageConfig('dev', base)).toEqual(expect.objectContaining({ imports: { maxObjects: 100_000, copyConcurrency: 8 }, openBuckets: [], sourceAccounts: [] }));
+    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5, run, glue, imports, openBuckets, sourceAccounts, limits: { dataJobsUsd: 30 }, athena: { heavyCutoffBytes: 50_000_000 } });
+    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, proposerModelId: model, anomalyRowCap: 5, run, glue, imports, openBuckets, sourceAccounts, limits: { dataJobsUsd: 30 }, athena: { heavyCutoffBytes: 50_000_000 } });
+    expect(parseStageConfig('dev', base)).toEqual(expect.objectContaining({ imports: { maxObjects: 100_000, copyConcurrency: 8 }, limits: { dataJobsUsd: 20 }, athena: { heavyCutoffBytes: 200 * 1024 ** 3 }, openBuckets: [], sourceAccounts: [] }));
   });
 
   test.each([
@@ -81,4 +81,11 @@ describe('loadStageConfig', () => {
     const app = new App({ context: { stage: 'example' } });
     expect(loadStageConfig(app).stage).toBe('example');
   });
+});
+
+test.each([
+  ['limits.dataJobsUsd', { ...base, limits: { dataJobsUsd: 0 } }],
+  ['athena.heavyCutoffBytes', { ...base, athena: { heavyCutoffBytes: 5 } }],
+])('rejects a bad %s', (key, raw) => {
+  expect(() => parseStageConfig('dev', raw)).toThrow(key);
 });

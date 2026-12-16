@@ -54,7 +54,7 @@ test('the train machine writes the model owner once, on the program unit, and go
   expect(args.ConditionExpression).toBe('attribute_not_exists(pk)');
   expect(args.Item).toContain("'sk': {'S': 'OWNER'}");
   expect(args.Item).toContain("'unit': {'S': $unit}");
-  expect(own.Next).toBe('Features');
-  expect(own.Catch).toEqual([{ ErrorEquals: ['DynamoDb.ConditionalCheckFailedException'], Next: 'Features' }]);
+  expect(own.Next).toBe('GateFeatures');
+  expect(own.Catch).toEqual([{ ErrorEquals: ['DynamoDb.ConditionalCheckFailedException'], Next: 'GateFeatures' }]);
   expect(states.NextVersion.Next).toBe('OwnModel');
 });

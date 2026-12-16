@@ -54,13 +54,13 @@ function walk(choice: number, picks: Record<string, number> = {}): string[] {
 }
 
 test('a dry run walks GapJob, Choose and Complete', () => {
-  expect(walk(0)).toEqual(['ReadRun', 'GapJob', 'Choose', 'ByMode', 'Complete', 'EmitCompleted', 'RefreshHome', 'Done']);
+  expect(walk(0)).toEqual(['ReadRun', 'GateGaps', 'GapJob', 'Choose', 'ByMode', 'Complete', 'EmitCompleted', 'RefreshHome', 'Done']);
   expect(states.ByMode.Default).toBe('UnknownMode');
   expect(states.UnknownMode.Next).toBe('RecordFailure');
 });
 
 test('a live run arbitrates, then executes the action batches in a distributed map', () => {
-  expect(walk(1, { AnyBatchFailed: 0 })).toEqual(['ReadRun', 'GapJob', 'Choose', 'ByMode', 'Arbitrate', 'Execute', 'AnyBatchFailed', 'Partial', 'EmitPartial', 'RefreshHome', 'Done']);
+  expect(walk(1, { AnyBatchFailed: 0 })).toEqual(['ReadRun', 'GateGaps', 'GapJob', 'Choose', 'ByMode', 'Arbitrate', 'Execute', 'AnyBatchFailed', 'Partial', 'EmitPartial', 'RefreshHome', 'Done']);
   expect(states.RefreshHome.Arguments?.Payload).toBe("{% $string({'refreshProgram': $programId}) %}");
   expect(states.RefreshHome.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'Done' })]);
   expect(states.AnyBatchFailed.Default).toBe('Complete');
