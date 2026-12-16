@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -27,20 +29,22 @@ type Datasets struct {
 }
 
 type datasetItem struct {
-	PK          string `dynamodbav:"pk"`
-	SK          string `dynamodbav:"sk"`
-	GSI1PK      string `dynamodbav:"gsi1pk,omitempty"`
-	GSI1SK      string `dynamodbav:"gsi1sk,omitempty"`
-	Status      string `dynamodbav:"status"`
-	Reason      string `dynamodbav:"reason,omitempty"`
-	Skipped     string `dynamodbav:"checksSkipped,omitempty"`
-	Format      string `dynamodbav:"format"`
-	FileName    string `dynamodbav:"fileName"`
-	Table       string `dynamodbav:"table"`
-	RowCount    int64  `dynamodbav:"rowCount,omitempty"`
-	ColumnCount int    `dynamodbav:"columnCount,omitempty"`
-	CreatedAt   string `dynamodbav:"createdAt"`
-	UpdatedAt   string `dynamodbav:"updatedAt"`
+	PK          string              `dynamodbav:"pk"`
+	SK          string              `dynamodbav:"sk"`
+	GSI1PK      string              `dynamodbav:"gsi1pk,omitempty"`
+	GSI1SK      string              `dynamodbav:"gsi1sk,omitempty"`
+	Status      string              `dynamodbav:"status"`
+	Reason      string              `dynamodbav:"reason,omitempty"`
+	Skipped     string              `dynamodbav:"checksSkipped,omitempty"`
+	Costs       map[string]costItem `dynamodbav:"costs,omitempty"`
+	Refusal     *refusalItem        `dynamodbav:"refusal,omitempty"`
+	Format      string              `dynamodbav:"format"`
+	FileName    string              `dynamodbav:"fileName"`
+	Table       string              `dynamodbav:"table"`
+	RowCount    int64               `dynamodbav:"rowCount,omitempty"`
+	ColumnCount int                 `dynamodbav:"columnCount,omitempty"`
+	CreatedAt   string              `dynamodbav:"createdAt"`
+	UpdatedAt   string              `dynamodbav:"updatedAt"`
 
 	SchemaStatus string      `dynamodbav:"schemaStatus,omitempty"`
 	Schema       *schemaItem `dynamodbav:"schema,omitempty"`
@@ -143,6 +147,7 @@ func convertItem(id string, item datasetItem) (dataset.Dataset, error) {
 		ID: id, Version: version, Format: dataset.Format(item.Format), FileName: item.FileName,
 		Status: dataset.Status(item.Status), Table: item.Table, RowCount: item.RowCount,
 		ColumnCount: item.ColumnCount, Reason: item.Reason, ChecksSkipped: item.Skipped, CreatedAt: created, UpdatedAt: updated, Schema: schema,
+		Costs: convertCosts(item.Costs), Refusal: convertRefusal(item.Refusal),
 	}, nil
 }
 
@@ -179,4 +184,38 @@ func (s *Datasets) ListDatasetVersions(ctx context.Context, id string) ([]datase
 		}
 		in.ExclusiveStartKey = page.LastEvaluatedKey
 	}
+}
+
+type costItem struct {
+	Estimate float64  `dynamodbav:"estimateUsd"`
+	Actual   *float64 `dynamodbav:"actualUsd,omitempty"`
+}
+
+type refusalItem struct {
+	Step     string  `dynamodbav:"step"`
+	Unit     string  `dynamodbav:"unit"`
+	UnitName string  `dynamodbav:"unitName"`
+	Limit    float64 `dynamodbav:"limitUsd"`
+	Used     float64 `dynamodbav:"usedUsd"`
+	Estimate float64 `dynamodbav:"estimateUsd"`
+	Message  string  `dynamodbav:"message"`
+}
+
+func convertCosts(items map[string]costItem) []dataset.StepCost {
+	if len(items) == 0 {
+		return nil
+	}
+	out := make([]dataset.StepCost, 0, len(items))
+	for step, c := range items {
+		out = append(out, dataset.StepCost{Step: step, Estimate: c.Estimate, Actual: aws.ToFloat64(c.Actual), HasActual: c.Actual != nil})
+	}
+	slices.SortFunc(out, func(a, b dataset.StepCost) int { return strings.Compare(a.Step, b.Step) })
+	return out
+}
+
+func convertRefusal(r *refusalItem) *dataset.Refusal {
+	if r == nil {
+		return nil
+	}
+	return &dataset.Refusal{Step: r.Step, Unit: r.Unit, UnitName: r.UnitName, Message: r.Message, Limit: r.Limit, Used: r.Used, Estimate: r.Estimate}
 }

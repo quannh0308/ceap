@@ -84,6 +84,22 @@ type Dataset struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	Schema        Schema
+	Costs         []StepCost
+	Refusal       *Refusal
+}
+
+// StepCost is what the budget gate held for one heavy step of a version, and what the step really cost.
+type StepCost struct {
+	Step      string
+	Estimate  float64
+	Actual    float64
+	HasActual bool
+}
+
+// Refusal is a heavy step the budget gate stopped before it started.
+type Refusal struct {
+	Step, Unit, UnitName, Message string
+	Limit, Used, Estimate         float64
 }
 
 type Registration struct {

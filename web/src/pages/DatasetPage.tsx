@@ -13,6 +13,7 @@ import { useDataHome } from './data/homeQueries';
 import { UsedByPrograms } from './CombinedDatasets';
 import { RelativeTime, ShowMore } from '../ui/Text';
 import { DatasetChecks } from './DatasetChecks';
+import { DatasetCosts } from './DatasetCosts';
 import { describeDistinct } from './ColumnRows';
 import { DatasetColumns, exampleValue } from './DatasetColumns';
 import { DatasetNeeds } from './DatasetNeeds';
@@ -171,7 +172,7 @@ type DetailSection = 'tables' | 'columns';
 
 function SectionContent({ section, dataset, columns }: { section: DetailSection; dataset: Dataset; columns: ColumnProfile[] }) {
   if (section === 'columns') return <><ColumnsTab dataset={dataset} columns={columns} /><DatasetChecks id={dataset.id} /></>;
-  return <><Overview dataset={dataset} columns={columns} /><Fold title="Programs that use it"><UsedByPrograms datasetId={dataset.id} /></Fold></>;
+  return <><Overview dataset={dataset} columns={columns} /><Fold title="Programs that use it"><UsedByPrograms datasetId={dataset.id} /></Fold><DatasetCosts dataset={dataset} /></>;
 }
 
 function useFamilyName(): string {

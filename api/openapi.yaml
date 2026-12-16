@@ -4302,6 +4302,7 @@ components:
         sql: { type: string }
         rows:
           type: array
+          maxItems: 100
           items:
             type: array
             items: { type: string }
@@ -4930,6 +4931,50 @@ components:
           description: What the checks found in this version, most rows affected first
           items:
             $ref: "#/components/schemas/Finding"
+        costs:
+          type: array
+          description: Each heavy step of this version with the cost its gate held before it started and the cost it really had
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/StepCost"
+        refusal:
+          $ref: "#/components/schemas/BudgetRefusal"
+    StepCost:
+      type: object
+      required: [step, estimateUsd]
+      properties:
+        step:
+          type: string
+        estimateUsd:
+          type: number
+          format: double
+          description: The largest cost the gate held, from the run's own workers and timeout or the copy estimate
+        actualUsd:
+          type: number
+          format: double
+          description: The cost the step really had, from the Glue run's DPU seconds; absent until the step ends
+    BudgetRefusal:
+      type: object
+      description: A heavy step the budget gate stopped before it started
+      required: [step, unit, unitName, limitUsd, usedUsd, estimateUsd, message]
+      properties:
+        step:
+          type: string
+        unit:
+          type: string
+        unitName:
+          type: string
+        limitUsd:
+          type: number
+          format: double
+        usedUsd:
+          type: number
+          format: double
+        estimateUsd:
+          type: number
+          format: double
+        message:
+          type: string
     TopValue:
       type: object
       required: [value, count]
@@ -7173,6 +7218,7 @@ components:
         queryId: { type: string }
         result:
           type: array
+          maxItems: 100
           items:
             type: array
             items: { type: string }
@@ -7222,12 +7268,14 @@ components:
         ranAt: { type: string, format: date-time }
         pinned:
           type: array
+          maxItems: 100
           description: The result CEAP pinned, to compare with result
           items:
             type: array
             items: { type: string }
         result:
           type: array
+          maxItems: 100
           items:
             type: array
             items: { type: string }

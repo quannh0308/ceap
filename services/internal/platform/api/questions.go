@@ -216,11 +216,7 @@ func convertDrill(d *business.Drill) *gen.DrillDown {
 	if d == nil {
 		return nil
 	}
-	rows := d.Rows
-	if rows == nil {
-		rows = [][]string{}
-	}
-	return &gen.DrillDown{AcceptedAt: d.AcceptedAt, Dataset: d.Dataset, Filter: d.Filter, GroupBy: d.GroupBy, Rows: rows, Sql: d.SQL}
+	return &gen.DrillDown{AcceptedAt: d.AcceptedAt, Dataset: d.Dataset, Filter: d.Filter, GroupBy: d.GroupBy, Rows: firstRows(d.Rows), Sql: d.SQL}
 }
 
 func convertRoleTags(tags []business.RoleTag) *[]gen.ColumnRole {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
 	"github.com/quannh0308/ceap/services/internal/prove/pin"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -35,10 +36,8 @@ func (s *Server) RerunPin(ctx context.Context, req gen.RerunPinRequestObject) (g
 	if err != nil {
 		return nil, err
 	}
-	if got.Rows == nil {
-		got.Rows = [][]string{}
-	}
-	return gen.RerunPin200JSONResponse(gen.PinRerun{Id: req.Id, Same: got.Same, Result: got.Rows, Pinned: &got.Pinned, QueryId: optional(got.QueryID), Sql: optional(got.SQL), RanAt: &got.RanAt}), nil
+	rows, pinned := firstRows(got.Rows), firstRows(got.Pinned)
+	return gen.RerunPin200JSONResponse(gen.PinRerun{Id: req.Id, Same: got.Same, Result: rows, Pinned: &pinned, QueryId: optional(got.QueryID), Sql: optional(got.SQL), RanAt: &got.RanAt}), nil
 }
 
 func convertPin(p *pin.Pin) gen.Pin {
@@ -55,7 +54,8 @@ func convertPin(p *pin.Pin) gen.Pin {
 		out.Reads = &reads
 	}
 	if p.Result != nil {
-		out.Result = &p.Result
+		rows := firstRows(p.Result)
+		out.Result = &rows
 	}
 	if p.Spilled != nil {
 		out.Spilled = &gen.PinSpill{Key: p.Spilled.Key, Size: p.Spilled.Size, Rows: p.Spilled.Rows}
@@ -73,4 +73,12 @@ func convertPin(p *pin.Pin) gen.Pin {
 		out.Links = &[]gen.PinLink{{Label: "the model health this monitor run wrote", To: "/models/" + p.Params["ref"] + "/health"}}
 	}
 	return out
+}
+
+// firstRows keeps at most the first 100 data rows of a result: no answer holds more, and a pin keeps the rest in its spill.
+func firstRows(rows [][]string) [][]string {
+	if rows == nil {
+		return [][]string{}
+	}
+	return rows[:min(len(rows), athenarun.MaxRows)]
 }

@@ -1853,6 +1853,17 @@ type BudgetLimit struct {
 // BudgetLimitKind defines model for BudgetLimit.Kind.
 type BudgetLimitKind string
 
+// BudgetRefusal A heavy step the budget gate stopped before it started
+type BudgetRefusal struct {
+	EstimateUsd float64 `json:"estimateUsd"`
+	LimitUsd    float64 `json:"limitUsd"`
+	Message     string  `json:"message"`
+	Step        string  `json:"step"`
+	Unit        string  `json:"unit"`
+	UnitName    string  `json:"unitName"`
+	UsedUsd     float64 `json:"usedUsd"`
+}
+
 // BudgetSpend defines model for BudgetSpend.
 type BudgetSpend struct {
 	Deferred int    `json:"deferred"`
@@ -2364,18 +2375,24 @@ type Dataset struct {
 	// Connectors The connectors that bring data into this dataset, with their last run
 	Connectors *[]Connector `json:"connectors,omitempty"`
 
+	// Costs Each heavy step of this version with the cost its gate held before it started and the cost it really had
+	Costs *[]StepCost `json:"costs,omitempty"`
+
 	// Findings What the checks found in this version, most rows affected first
 	Findings *[]Finding `json:"findings,omitempty"`
 	Id       string     `json:"id"`
 
 	// PersonalHidden True when the caller holds the dataset only through a grant, so its personal column findings are left out
-	PersonalHidden *bool         `json:"personalHidden,omitempty"`
-	Reason         *string       `json:"reason"`
-	RowCount       int64         `json:"rowCount"`
-	Schema         Schema        `json:"schema"`
-	Status         DatasetStatus `json:"status"`
-	Table          string        `json:"table"`
-	Version        int           `json:"version"`
+	PersonalHidden *bool   `json:"personalHidden,omitempty"`
+	Reason         *string `json:"reason"`
+
+	// Refusal A heavy step the budget gate stopped before it started
+	Refusal  *BudgetRefusal `json:"refusal,omitempty"`
+	RowCount int64          `json:"rowCount"`
+	Schema   Schema         `json:"schema"`
+	Status   DatasetStatus  `json:"status"`
+	Table    string         `json:"table"`
+	Version  int            `json:"version"`
 }
 
 // DatasetActions defines model for DatasetActions.
@@ -5100,6 +5117,16 @@ type StepCard struct {
 
 	// Text Example: 5 tables ready, 443,707 rows.
 	Text string `json:"text"`
+}
+
+// StepCost defines model for StepCost.
+type StepCost struct {
+	// ActualUsd The cost the step really had, from the Glue run's DPU seconds; absent until the step ends
+	ActualUsd *float64 `json:"actualUsd,omitempty"`
+
+	// EstimateUsd The largest cost the gate held, from the run's own workers and timeout or the copy estimate
+	EstimateUsd float64 `json:"estimateUsd"`
+	Step        string  `json:"step"`
 }
 
 // SuggestedAction defines model for SuggestedAction.

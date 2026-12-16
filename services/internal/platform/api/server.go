@@ -342,10 +342,25 @@ func convertDataset(d dataset.Dataset) gen.Dataset {
 	if d.Reason != "" {
 		reason = &d.Reason
 	}
-	return gen.Dataset{
+	out := gen.Dataset{
 		Id: d.ID, Version: d.Version, Status: gen.DatasetStatus(d.Status), Table: d.Table,
 		RowCount: d.RowCount, ColumnCount: d.ColumnCount, Reason: reason, Schema: convertSchema(d.Schema),
 	}
+	if len(d.Costs) > 0 {
+		costs := make([]gen.StepCost, 0, len(d.Costs))
+		for _, c := range d.Costs {
+			step := gen.StepCost{Step: c.Step, EstimateUsd: c.Estimate}
+			if c.HasActual {
+				step.ActualUsd = &c.Actual
+			}
+			costs = append(costs, step)
+		}
+		out.Costs = &costs
+	}
+	if r := d.Refusal; r != nil {
+		out.Refusal = &gen.BudgetRefusal{Step: r.Step, Unit: r.Unit, UnitName: r.UnitName, Message: r.Message, LimitUsd: r.Limit, UsedUsd: r.Used, EstimateUsd: r.Estimate}
+	}
+	return out
 }
 
 func convertSchema(s dataset.Schema) gen.Schema {

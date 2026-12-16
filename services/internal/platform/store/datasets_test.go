@@ -115,6 +115,37 @@ func TestGetLatestReadsStepFunctionsTimestamps(t *testing.T) {
 	if got.Version != 2 || got.Status != dataset.StatusFailed || got.Reason != "no data rows" || got.ChecksSkipped != "the checks did not run: Glue busy" {
 		t.Fatalf("got %+v", got)
 	}
+	if got.Costs != nil || got.Refusal != nil {
+		t.Fatalf("no costs: %+v %+v", got.Costs, got.Refusal)
+	}
+}
+
+func TestADatasetVersionReadsItsStepCostsAndRefusal(t *testing.T) {
+	n := func(v string) types.AttributeValue { return &types.AttributeValueMemberN{Value: v} }
+	m := func(v map[string]types.AttributeValue) types.AttributeValue { return &types.AttributeValueMemberM{Value: v} }
+	item := map[string]types.AttributeValue{
+		"pk": &types.AttributeValueMemberS{Value: "DATASET#d"}, "sk": &types.AttributeValueMemberS{Value: "VERSION#000001"},
+		"status":    &types.AttributeValueMemberS{Value: "FAILED"},
+		"createdAt": &types.AttributeValueMemberS{Value: "2026-12-10T10:00:00Z"}, "updatedAt": &types.AttributeValueMemberS{Value: "2026-12-10T10:00:00Z"},
+		"costs": m(map[string]types.AttributeValue{
+			"profile": m(map[string]types.AttributeValue{"estimateUsd": n("0.44")}),
+			"ingest":  m(map[string]types.AttributeValue{"estimateUsd": n("0.44"), "actualUsd": n("0.031533"), "reservation": &types.AttributeValueMemberS{Value: "r"}}),
+		}),
+		"refusal": m(map[string]types.AttributeValue{"step": &types.AttributeValueMemberS{Value: "checks"}, "unit": &types.AttributeValueMemberS{Value: "u_fraud"},
+			"unitName": &types.AttributeValueMemberS{Value: "Fraud"}, "limitUsd": n("0.3"), "usedUsd": n("0.1"), "estimateUsd": n("0.44"),
+			"message": &types.AttributeValueMemberS{Value: "checks did not start"}}),
+	}
+	got, err := NewDatasets(&fakeDynamo{items: []map[string]types.AttributeValue{item}}, "t").GetLatestDataset(context.Background(), "d")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []dataset.StepCost{{Step: "ingest", Estimate: 0.44, Actual: 0.031533, HasActual: true}, {Step: "profile", Estimate: 0.44}}
+	if len(got.Costs) != 2 || got.Costs[0] != want[0] || got.Costs[1] != want[1] {
+		t.Fatalf("costs %+v", got.Costs)
+	}
+	if r := got.Refusal; r == nil || r.Unit != "u_fraud" || r.Limit != 0.3 || r.Estimate != 0.44 {
+		t.Fatalf("refusal %+v", r)
+	}
 }
 
 func TestDatasetErrors(t *testing.T) {

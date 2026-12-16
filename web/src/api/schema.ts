@@ -3005,6 +3005,35 @@ export interface components {
             columns?: components["schemas"]["ColumnProfile"][];
             /** @description What the checks found in this version, most rows affected first */
             findings?: components["schemas"]["Finding"][];
+            /** @description Each heavy step of this version with the cost its gate held before it started and the cost it really had */
+            costs?: components["schemas"]["StepCost"][];
+            refusal?: components["schemas"]["BudgetRefusal"];
+        };
+        StepCost: {
+            step: string;
+            /**
+             * Format: double
+             * @description The largest cost the gate held, from the run's own workers and timeout or the copy estimate
+             */
+            estimateUsd: number;
+            /**
+             * Format: double
+             * @description The cost the step really had, from the Glue run's DPU seconds; absent until the step ends
+             */
+            actualUsd?: number;
+        };
+        /** @description A heavy step the budget gate stopped before it started */
+        BudgetRefusal: {
+            step: string;
+            unit: string;
+            unitName: string;
+            /** Format: double */
+            limitUsd: number;
+            /** Format: double */
+            usedUsd: number;
+            /** Format: double */
+            estimateUsd: number;
+            message: string;
         };
         TopValue: {
             value: string;
