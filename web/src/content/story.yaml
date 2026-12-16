@@ -93,8 +93,8 @@ safe:
     short: A control group, always
     icon: split
 welcome:
-  headline: An applied scientist that proposes the next step, at any stage.
-  sub: Give CEAP your data and a goal. Bad data gets a proposed fix. Good enough data gets a pipeline and actions. A model that drifts gets its gap found and a remedy. All in your own AWS account.
+  headline: A data platform that understands your company's data, fixes its issues and proposes business actions.
+  sub: Give CEAP your data and a goal. It finds what is wrong and proposes the fix, builds pipelines and actions on data that is good enough, and proves each action against a control group. In your own AWS account.
   demoNote: The demo runs on your laptop and needs no AWS account.
   hero:
     source: docs/12-real-data.md

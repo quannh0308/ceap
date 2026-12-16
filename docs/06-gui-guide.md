@@ -49,8 +49,9 @@ also names its steward or says "No steward named yet".
 
 ## Welcome (signed out)
 
-Before you sign in, the deployed site shows what CEAP does: it
-proposes the next step at any stage. A short animation plays once over
+Before you sign in, the deployed site shows what CEAP does: a data
+platform that understands your company's data, fixes its issues and
+proposes business actions, each proved against a control group. A short animation plays once over
 two loops on the Olist tables; loop 2 uses replayed versions with a
 planted shift. Loop 1, new data: explore, insights,
 then a fork: fix the data, or propose a pipeline and actions. Loop 2, a
