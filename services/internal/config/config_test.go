@@ -174,6 +174,7 @@ func TestLoadExecutorConfig(t *testing.T) {
 		Stage: "dev", TableName: "ceap-dev-state", BusName: "ceap-dev", ArtifactsBucket: "ceap-dev-artifacts",
 		ActionsStream: "ceap-dev-actions", ResultsStream: "ceap-dev-results", AnswerKeySecret: "ceap/dev/answer-token-key",
 		APIURL: "https://api.example", ConfigSet: "ceap-dev-asks", Workgroup: "ceap-dev", TableCatalog: "s3tablescatalog/ceap-dev-tables",
+		KeyID: "arn:aws:kms:eu-west-1:123456789012:key/example",
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("config (-want +got):\n%s", diff)

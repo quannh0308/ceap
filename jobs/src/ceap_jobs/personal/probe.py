@@ -3,6 +3,7 @@ import json
 import time
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from pyspark.sql import SparkSession
@@ -14,6 +15,7 @@ from ceap_jobs.personal.run import (
     build_personal_catalog_conf,
     delete_run_secret,
     read_run_credentials,
+    sweep_run_secrets,
     write_run_secret,
 )
 from ceap_jobs.session import Catalog, build_session
@@ -82,6 +84,7 @@ def run(
     args = parse_args(argv)
     for dataset in (args.dataset, args.other_dataset):
         check_dataset_id(dataset)
+    swept = sweep_run_secrets(secrets, args.run_secret_prefix, datetime.now(UTC))
     run_secret = f"{args.run_secret_prefix}{uuid.uuid4().hex}"
     write_run_secret(sts, secrets, args.read_role_arn, run_secret, args.dataset)
     try:
@@ -97,6 +100,7 @@ def run(
             spark.conf.set(key, value)
         result = {
             "dataset": creds.dataset,
+            "swept_secrets": len(swept),
             "lake_with_job_role": try_count(
                 spark, f"{args.catalog}.{NAMESPACE}.{MATCH_SAMPLE_TABLE}"
             ),

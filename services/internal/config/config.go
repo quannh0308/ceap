@@ -26,9 +26,12 @@ type Config struct {
 	Workgroup       string
 	TableCatalog    string
 	PersonalCatalog string
-	ActionsStream   string
-	RunMachine      string
-	TrainMachine    string
+	// PersonalReadRole is assumed with a dataset tag to read that dataset's personal table; PersonalWorkgroup runs it.
+	PersonalReadRole  string
+	PersonalWorkgroup string
+	ActionsStream     string
+	RunMachine        string
+	TrainMachine      string
 
 	ArtifactsBucket string
 	AuditBucket     string
@@ -203,18 +206,20 @@ func LoadExecutorConfig(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	return Config{
-		Stage:           values["CEAP_STAGE"],
-		TableName:       values["CEAP_TABLE_NAME"],
-		BusName:         values["CEAP_BUS_NAME"],
-		ArtifactsBucket: values["CEAP_ARTIFACTS_BUCKET"],
-		ActionsStream:   values["CEAP_ACTIONS_STREAM"],
-		ResultsStream:   values["CEAP_RESULTS_STREAM"],
-		AnswerKeySecret: values["CEAP_ANSWER_KEY_SECRET"],
-		APIURL:          values["CEAP_API_URL"],
-		ConfigSet:       values["CEAP_ASKS_CONFIG_SET"],
-		Workgroup:       values["CEAP_ATHENA_WORKGROUP"],
-		TableCatalog:    values["CEAP_TABLE_CATALOG"],
-		PersonalCatalog: getenv("CEAP_PERSONAL_CATALOG"),
+		Stage:            values["CEAP_STAGE"],
+		TableName:        values["CEAP_TABLE_NAME"],
+		BusName:          values["CEAP_BUS_NAME"],
+		ArtifactsBucket:  values["CEAP_ARTIFACTS_BUCKET"],
+		ActionsStream:    values["CEAP_ACTIONS_STREAM"],
+		ResultsStream:    values["CEAP_RESULTS_STREAM"],
+		AnswerKeySecret:  values["CEAP_ANSWER_KEY_SECRET"],
+		APIURL:           values["CEAP_API_URL"],
+		ConfigSet:        values["CEAP_ASKS_CONFIG_SET"],
+		Workgroup:        values["CEAP_ATHENA_WORKGROUP"],
+		TableCatalog:     values["CEAP_TABLE_CATALOG"],
+		PersonalCatalog:  getenv("CEAP_PERSONAL_CATALOG"),
+		PersonalReadRole: getenv("CEAP_PERSONAL_READ_ROLE"), PersonalWorkgroup: getenv("CEAP_PERSONAL_WORKGROUP"),
+		KeyID: getenv("CEAP_KEY_ID"),
 	}, nil
 }
 

@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -9,6 +10,7 @@ from ceap_jobs.personal.run import (
     build_personal_catalog_conf,
     delete_run_secret,
     read_run_credentials,
+    sweep_run_secrets,
     write_run_secret,
 )
 
@@ -28,6 +30,9 @@ class FakeSecrets:
 
     def delete_secret(self, **kwargs: Any) -> Any:
         self.deleted.append(kwargs)
+
+    def get_paginator(self, name: str) -> Any:
+        raise AssertionError(name)
 
 
 def test_read_run_credentials_names_the_dataset() -> None:
@@ -93,3 +98,37 @@ def test_write_run_secret_tags_the_session_with_the_dataset_only() -> None:
         "AKIA", "s", "t", "paysim"
     )
     assert "Expiration" not in secrets.created["ceap/dev/personal-run/r1"]
+
+
+class ListedSecrets(FakeSecrets):
+    def __init__(self, listed: list[dict[str, Any]]) -> None:
+        super().__init__({})
+        self.listed = listed
+
+    def get_paginator(self, name: str) -> Any:
+        assert name == "list_secrets"
+        listed = self.listed
+
+        class Pages:
+            def paginate(self, **kwargs: Any) -> Any:
+                assert kwargs["Filters"] == [{"Key": "name", "Values": ["ceap/dev/personal-run/"]}]
+                return [{"SecretList": listed}]
+
+        return Pages()
+
+
+def test_sweep_deletes_only_old_run_secrets_under_the_prefix() -> None:
+    now = datetime(2026, 12, 16, 4, 0, tzinfo=UTC)
+    secrets = ListedSecrets(
+        [
+            {"Name": "ceap/dev/personal-run/old", "CreatedDate": now - timedelta(hours=3)},
+            {"Name": "ceap/dev/personal-run/new", "CreatedDate": now - timedelta(minutes=5)},
+            {"Name": "ceap/dev/personal-key-run/old", "CreatedDate": now - timedelta(hours=3)},
+        ]
+    )
+    assert sweep_run_secrets(secrets, "ceap/dev/personal-run/", now) == [
+        "ceap/dev/personal-run/old"
+    ]
+    assert secrets.deleted == [
+        {"SecretId": "ceap/dev/personal-run/old", "ForceDeleteWithoutRecovery": True}
+    ]

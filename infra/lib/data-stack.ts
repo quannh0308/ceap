@@ -10,7 +10,7 @@ import { IngestJobs, PersonalAccess, TABLE_CATALOG } from './ingest-jobs';
 import { JOB_DATABASE_PERMISSIONS, JOB_TABLE_PERMISSIONS, READER_TABLE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
 import { LakeTables } from './lake-tables';
 import { OutcomeSchedules } from './outcome-schedules';
-import { PersonalStore, buildPersonalProbeStatements, buildPersonalStatements, personalBucketName, personalCatalogId, personalKeyName, personalReadRoleArn, personalRunSecretPrefix } from './personal-grants';
+import { PersonalStore, buildPersonalProbeStatements, buildPersonalStatements, personalBucketName, personalCatalogId, personalKeyName, personalReadRoleArn, personalRunSecretPrefix, personalWorkgroupName } from './personal-grants';
 import { StageConfig } from './stage-config';
 
 export const NAMESPACE = 'ceap';
@@ -60,6 +60,7 @@ export class DataStack extends Stack {
       tableBucketArn: tableBucket.attrTableBucketArn,
     });
     const workgroup = this.createWorkgroup(config, key, artifacts);
+    this.createPersonalWorkgroup(config, key);
     const personal = new PersonalStore(this, 'Personal', { config, removalPolicy: pickRemovalPolicy(config), dataKey: key });
     this.tableBucketArn = tableBucket.attrTableBucketArn;
     this.workgroup = workgroup.name;
@@ -98,6 +99,21 @@ export class DataStack extends Stack {
     const anomalyGrant = { config, tableBucketName, database: NAMESPACE, roleArn: this.anomaly.role.roleArn };
     grantDatabase(this, 'AnomalyDatabaseGrant', { ...anomalyGrant, permissions: ['DESCRIBE'] }).addResourceDependency(namespace);
     grantTables(this, 'AnomalyTablesGrant', { ...anomalyGrant, permissions: READER_TABLE_PERMISSIONS }).addResourceDependency(namespace);
+  }
+
+  private createPersonalWorkgroup(config: StageConfig, key: kms.IKey): athena.CfnWorkGroup {
+    return new athena.CfnWorkGroup(this, 'PersonalWorkgroup', {
+      name: personalWorkgroupName(config),
+      description: 'Reads one personal table per query with a session tagged by dataset; each query sets its own result place under athena-personal/<dataset>/.',
+      state: 'ENABLED',
+      recursiveDeleteOption: config.removal === 'destroy',
+      workGroupConfiguration: {
+        bytesScannedCutoffPerQuery: SCAN_LIMIT_BYTES,
+        enforceWorkGroupConfiguration: false,
+        publishCloudWatchMetricsEnabled: true,
+        resultConfiguration: { encryptionConfiguration: { encryptionOption: 'SSE_KMS', kmsKey: key.keyArn } },
+      },
+    });
   }
 
   private createWorkgroup(config: StageConfig, key: kms.IKey, artifacts: s3.IBucket): athena.CfnWorkGroup {

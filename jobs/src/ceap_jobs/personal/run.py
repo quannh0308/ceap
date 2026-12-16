@@ -1,11 +1,13 @@
 import json
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 S3TABLES_SIGNING_NAME = "s3tables"
 RUN_SECRET_KEYS = ("AccessKeyId", "SecretAccessKey", "SessionToken", "Dataset")
 RUN_TAG = "dataset"
 RUN_SESSION_SECONDS = 3600
+RUN_SECRET_MAX_AGE = timedelta(hours=2)
 
 
 class RunSecrets(Protocol):
@@ -14,6 +16,8 @@ class RunSecrets(Protocol):
     def get_secret_value(self, **kwargs: Any) -> Any: ...
 
     def delete_secret(self, **kwargs: Any) -> Any: ...
+
+    def get_paginator(self, name: str) -> Any: ...
 
 
 class RunSecretError(Exception):
@@ -55,6 +59,21 @@ def read_run_credentials(secrets: RunSecrets, name: str) -> RunCredentials:
 
 def delete_run_secret(secrets: RunSecrets, name: str) -> None:
     secrets.delete_secret(SecretId=name, ForceDeleteWithoutRecovery=True)
+
+
+def sweep_run_secrets(
+    secrets: RunSecrets, prefix: str, now: datetime, max_age: timedelta = RUN_SECRET_MAX_AGE
+) -> list[str]:
+    swept: list[str] = []
+    for page in secrets.get_paginator("list_secrets").paginate(
+        Filters=[{"Key": "name", "Values": [prefix]}]
+    ):
+        for secret in page["SecretList"]:
+            name = str(secret["Name"])
+            if name.startswith(prefix) and now - secret["CreatedDate"] > max_age:
+                delete_run_secret(secrets, name)
+                swept.append(name)
+    return swept
 
 
 def build_personal_catalog_conf(

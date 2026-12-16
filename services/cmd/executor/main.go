@@ -21,6 +21,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 
 	"github.com/quannh0308/ceap/apps"
 	"github.com/quannh0308/ceap/services/internal/app"
@@ -61,10 +62,24 @@ func buildAskDeps(ctx context.Context, awsCfg aws.Config, cfg config.Config, db 
 	}
 	return ask.Deps{
 		Sender: channels, Actions: store.NewActions(db, cfg.TableName), Records: writer, Secrets: secrets, Stage: cfg.Stage,
-		Contacts: &ask.AthenaContacts{Rows: rows, Catalog: cfg.TableCatalog, Personal: cfg.PersonalCatalog, Raw: true},
+		Contacts: &ask.AthenaContacts{Rows: rows, Catalog: cfg.TableCatalog, Personal: buildPersonalValues(awsCfg, cfg), Raw: true},
 		Events:   bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 		Links:    ask.NewLinkBuilder(cfg.APIURL, key, time.Now),
 		Sleep:    dataset.SleepContext, Jitter: addJitter, Now: time.Now,
+	}
+}
+
+func buildPersonalValues(awsCfg aws.Config, cfg config.Config) ask.PersonalValues {
+	if cfg.PersonalReadRole == "" {
+		return nil
+	}
+	return &ask.TaggedPersonal{
+		STS: sts.NewFromConfig(awsCfg), RoleARN: cfg.PersonalReadRole, Catalog: cfg.PersonalCatalog,
+		Runner: func(creds aws.CredentialsProvider, datasetID string) ask.QueryRunner {
+			client := athena.NewFromConfig(awsCfg, func(o *athena.Options) { o.Credentials = creds })
+			location := "s3://" + cfg.ArtifactsBucket + "/" + ask.PersonalResultsPrefix + datasetID + "/"
+			return chooser.NewAthenaGapReader(client, cfg.PersonalWorkgroup, cfg.PersonalCatalog, dataset.SleepContext).WithResults(location, cfg.KeyID)
+		},
 	}
 }
 

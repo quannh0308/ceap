@@ -40,7 +40,18 @@ type AthenaGapReader struct {
 	client    AthenaAPI
 	workgroup string
 	table     string
+	results   *types.ResultConfiguration
 	sleep     func(context.Context, time.Duration) error
+}
+
+// WithResults sends each query's results to its own place, encrypted with the given key. Only a workgroup that does
+// not enforce its own result place accepts it.
+func (r *AthenaGapReader) WithResults(location, kmsKey string) *AthenaGapReader {
+	r.results = &types.ResultConfiguration{
+		OutputLocation:          aws.String(location),
+		EncryptionConfiguration: &types.EncryptionConfiguration{EncryptionOption: types.EncryptionOptionSseKms, KmsKey: aws.String(kmsKey)},
+	}
+	return r
 }
 
 func NewAthenaGapReader(client AthenaAPI, workgroup, catalog string, sleep func(context.Context, time.Duration) error) *AthenaGapReader {
@@ -134,7 +145,7 @@ func (r *AthenaGapReader) QueryRows(ctx context.Context, sql string, params []st
 
 func (r *AthenaGapReader) runQuery(ctx context.Context, sql string, params []string) (rows [][]string, scanned int64, err error) {
 	start, err := r.client.StartQueryExecution(ctx, &athena.StartQueryExecutionInput{
-		QueryString: aws.String(sql), WorkGroup: aws.String(r.workgroup), ExecutionParameters: params,
+		QueryString: aws.String(sql), WorkGroup: aws.String(r.workgroup), ExecutionParameters: params, ResultConfiguration: r.results,
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("start gap query: %w: %w", ErrQueryFailed, err)

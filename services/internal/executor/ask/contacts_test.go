@@ -63,18 +63,19 @@ func TestAthenaContactsErrors(t *testing.T) {
 
 func TestAthenaContactsReadHashedColumnsFromThePersonalStore(t *testing.T) {
 	src := store.Contacts{Dataset: "bank_clients", Key: "client_id", Address: "email__h"}
-	rows := &fakeRows{rows: [][]string{{"c1", "an@example.com"}}}
-	send := &AthenaContacts{Rows: rows, Catalog: "s3tablescatalog/ceap-dev-tables", Personal: "s3tablescatalog/ceap-dev-personal", Raw: true}
+	rows := &fakeRows{rows: [][]string{{"c1", hashA}, {"c2", hashA}, {"c3", hashB}}}
+	personal := &fakePersonal{values: map[string]string{hashA: "an@example.com"}}
+	send := &AthenaContacts{Rows: rows, Catalog: "s3tablescatalog/ceap-dev-tables", Personal: personal, Raw: true}
 	got, err := send.ReadAddresses(context.Background(), liveRun, src)
-	if err != nil || got["c1"] != "an@example.com" {
-		t.Fatalf("addresses %v, err %v", got, err)
+	if diff := cmp.Diff(map[string]string{"c1": "an@example.com", "c2": "an@example.com"}, got); err != nil || diff != "" {
+		t.Fatalf("addresses (-want +got):\n%s, err %v", diff, err)
 	}
-	want := `SELECT g.subject, max(p.value) FROM "s3tablescatalog/ceap-dev-tables"."ceap"."gaps" g ` +
-		`JOIN "s3tablescatalog/ceap-dev-tables"."ceap"."ds_bank_clients" c ON CAST(c.client_id AS varchar) = g.subject ` +
-		`JOIN "s3tablescatalog/ceap-dev-personal"."ceap"."ds_bank_clients" p ON p.hash = c.email__h AND p.column_name = 'email' ` +
-		`WHERE g.program = ? AND g.run_day = CAST(? AS DATE) AND g.run_id = ? AND g.eligible GROUP BY g.subject`
-	if rows.sql != want {
-		t.Fatalf("sql %s", rows.sql)
+	if strings.Contains(rows.sql, "personal") || personal.dataset != "bank_clients" || personal.column != "email" || len(personal.hashes) != 2 {
+		t.Fatalf("lake sql %s, personal read %+v", rows.sql, personal)
+	}
+	personal.err = errBoom
+	if _, err := send.ReadAddresses(context.Background(), liveRun, src); !errors.Is(err, errBoom) {
+		t.Fatalf("err = %v", err)
 	}
 	keys := &fakeRows{}
 	if _, err := (&AthenaContacts{Rows: keys, Catalog: "c"}).ReadAddresses(context.Background(), liveRun, src); err != nil || strings.Contains(keys.sql, "personal") {

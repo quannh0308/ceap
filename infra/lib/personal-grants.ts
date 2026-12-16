@@ -82,20 +82,6 @@ export function personalCatalog(config: StageConfig): string {
   return `${TABLE_CATALOG}/${personalBucketName(config)}`;
 }
 
-export function buildPersonalReadStatements(config: StageConfig): iam.PolicyStatement[] {
-  const bucketArn = `arn:aws:s3tables:${config.region}:${config.account}:bucket/${personalBucketName(config)}`;
-  const arn = (resource: string) => `arn:aws:glue:${config.region}:${config.account}:${resource}`;
-  const catalog = personalCatalog(config);
-  return [
-    new iam.PolicyStatement({ actions: ['s3tables:GetTable', 's3tables:GetTableMetadataLocation', 's3tables:GetTableData'], resources: [`${bucketArn}/table/*`] }),
-    new iam.PolicyStatement({ actions: ['s3tables:GetTableBucket', 's3tables:GetNamespace'], resources: [bucketArn] }),
-    new iam.PolicyStatement({
-      actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable'],
-      resources: [arn(`catalog/${catalog}`), arn(`database/${catalog}/*`), arn(`table/${catalog}/*`)],
-    }),
-  ];
-}
-
 export const PERSONAL_READ_TAG = 'dataset';
 export const PERSONAL_READ_ACTIONS = ['s3tables:GetTable', 's3tables:GetTableMetadataLocation', 's3tables:GetTableData'];
 
@@ -105,6 +91,12 @@ export function personalReadRoleName(config: StageConfig): string {
 
 export function personalReadRoleArn(config: StageConfig): string {
   return `arn:aws:iam::${config.account}:role/${personalReadRoleName(config)}`;
+}
+
+export const PERSONAL_RESULTS_PREFIX = 'athena-personal/';
+
+export function personalWorkgroupName(config: StageConfig): string {
+  return `ceap-${config.stage}-personal`;
 }
 
 export function personalRunSecretPrefix(config: StageConfig): string {
@@ -131,13 +123,31 @@ export function buildTaggedPersonalReadStatements(config: StageConfig, dataKeyAr
       actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable'],
       resources: [arn(`catalog/${catalog}`), arn(`database/${catalog}/${PERSONAL_NAMESPACE}`), arn(`table/${catalog}/${PERSONAL_NAMESPACE}/${table}`)],
     }),
-    new iam.PolicyStatement({ actions: ['kms:Decrypt'], resources: [dataKeyArn] }),
+    new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey'], resources: [dataKeyArn] }),
+  ];
+}
+
+export function buildTaggedPersonalQueryStatements(config: StageConfig, artifactsBucketArn: string): iam.PolicyStatement[] {
+  const arn = (service: string, resource: string) => `arn:aws:${service}:${config.region}:${config.account}:${resource}`;
+  return [
+    new iam.PolicyStatement({
+      actions: ['athena:StartQueryExecution', 'athena:GetQueryExecution', 'athena:GetQueryResults'],
+      resources: [arn('athena', `workgroup/${personalWorkgroupName(config)}`)],
+    }),
+    new iam.PolicyStatement({
+      actions: ['s3:GetObject', 's3:PutObject'],
+      resources: [`${artifactsBucketArn}/${PERSONAL_RESULTS_PREFIX}\${aws:PrincipalTag/${PERSONAL_READ_TAG}}/*`],
+    }),
+    new iam.PolicyStatement({ actions: ['s3:GetBucketLocation'], resources: [artifactsBucketArn] }),
+    new iam.PolicyStatement({ actions: ['glue:GetCatalog'], resources: [arn('glue', 'catalog'), arn('glue', `catalog/${TABLE_CATALOG}`)] }),
+    new iam.PolicyStatement({ actions: ['lakeformation:GetDataAccess'], resources: ['*'] }),
   ];
 }
 
 export interface PersonalReadRoleProps {
   config: StageConfig;
   dataKey: kms.IKey;
+  artifactsBucketArn: string;
   trusted: string[];
 }
 
@@ -158,10 +168,13 @@ export class PersonalReadRole extends Construct {
       assumedBy: new iam.PrincipalWithConditions(new iam.SessionTagsPrincipal(new iam.CompositePrincipal(...principals)), conditions),
       maxSessionDuration: Duration.hours(1),
     });
-    buildTaggedPersonalReadStatements(config, props.dataKey.keyArn).forEach((st) => this.role.addToPolicy(st));
+    [...buildTaggedPersonalReadStatements(config, props.dataKey.keyArn), ...buildTaggedPersonalQueryStatements(config, props.artifactsBucketArn)].forEach((st) =>
+      this.role.addToPolicy(st),
+    );
     Validations.of(this.role).acknowledge({
       id: 'AwsSolutions-IAM5',
-      reason: 'The table wildcard is narrowed by the s3tables:tableName condition to ds_<the session tag dataset>.',
+      reason:
+        'The table wildcard is narrowed by the s3tables:tableName condition to ds_<the session tag dataset>; the result objects sit under athena-personal/<the session tag dataset>/; lakeformation:GetDataAccess has no resource form.',
     });
   }
 }
@@ -179,5 +192,6 @@ export function buildPersonalProbeStatements(config: StageConfig): iam.PolicySta
       actions: ['secretsmanager:CreateSecret', 'secretsmanager:GetSecretValue', 'secretsmanager:DeleteSecret'],
       resources: [`arn:aws:secretsmanager:${config.region}:${config.account}:secret:${personalRunSecretPrefix(config)}*`],
     }),
+    new iam.PolicyStatement({ actions: ['secretsmanager:ListSecrets'], resources: ['*'] }),
   ];
 }

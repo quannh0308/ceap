@@ -35,7 +35,7 @@ import { OpsDashboard } from './ops-dashboard';
 import { WorkQueue, buildQueueSendStatement } from './work-queue';
 import { SloAlarms, buildAlarmReadStatement } from './slo-alarms';
 import { OpsAgent } from './ops-agent';
-import { PersonalReadRole, buildPersonalReadStatements, personalCatalog } from './personal-grants';
+import { PersonalReadRole, buildAssumePersonalReadStatement, personalCatalog, personalReadRoleArn, personalWorkgroupName } from './personal-grants';
 import { StageConfig } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
 
@@ -535,15 +535,12 @@ export class ControlStack extends Stack {
   private createExecutorFunction(props: ControlStackProps): lambda.Function {
     const { config } = props;
     const name = `ceap-${config.stage}-executor`;
-    new PersonalReadRole(this, 'PersonalRead', { config, dataKey: props.key, trusted: [`arn:aws:iam::${config.account}:role/${probeRoleName(config)}`] });
     const logGroup = this.createLogGroup('ExecutorLogs', `/aws/lambda/${name}`, config);
-    const statements = buildExecutorStatements({
-      ...props,
-      table: this.table,
-      bus: this.bus,
-      answerKeyArn: this.ask.answerKey.secretArn,
-      configSetName: this.ask.configSet.configurationSetName,
-    }).concat(buildPersonalReadStatements(config));
+    const access = { ...props, table: this.table, bus: this.bus, answerKeyArn: this.ask.answerKey.secretArn, configSetName: this.ask.configSet.configurationSetName };
+    const statements = buildExecutorStatements(access).concat(buildAssumePersonalReadStatement(config));
+    const role = this.createRole('ExecutorRole', name, logGroup, statements);
+    const probe = `arn:aws:iam::${config.account}:role/${probeRoleName(config)}`;
+    new PersonalReadRole(this, 'PersonalRead', { config, dataKey: props.key, artifactsBucketArn: props.artifacts.bucketArn, trusted: [role.roleArn, probe] });
     return new lambda.Function(this, 'Executor', {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
@@ -553,7 +550,7 @@ export class ControlStack extends Stack {
       code: props.executorCode,
       memorySize: 512,
       timeout: Duration.seconds(EXECUTE_TIMEOUT_SECONDS - 5),
-      role: this.createRole('ExecutorRole', name, logGroup, statements),
+      role,
       logGroup,
       environment: {
         CEAP_STAGE: config.stage,
@@ -567,6 +564,9 @@ export class ControlStack extends Stack {
         CEAP_ATHENA_WORKGROUP: props.workgroup,
         CEAP_TABLE_CATALOG: props.tableCatalog,
         CEAP_PERSONAL_CATALOG: personalCatalog(config),
+        CEAP_PERSONAL_READ_ROLE: personalReadRoleArn(config),
+        CEAP_PERSONAL_WORKGROUP: personalWorkgroupName(config),
+        CEAP_KEY_ID: props.key.keyArn,
       },
     });
   }
