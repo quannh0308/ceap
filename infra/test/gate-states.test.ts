@@ -1,6 +1,7 @@
 import { App, Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import jsonata from 'jsonata';
+import { skippedReason } from '../lib/checks-workflow';
 import { GATE_PREFIX } from '../lib/gate-state';
 import { IMPORT_FAILURE_REASON } from '../lib/import-workflow';
 import { FAILURE_REASON } from '../lib/ingest-workflow';
@@ -131,6 +132,15 @@ test.each([
 ])('a refused step writes the gate message as the reason', async (reason, cause, want) => {
   const expression = reason.replace(/^\{%/, '').replace(/%\}$/, '');
   const error = cause === 'plain' ? 'States.TaskFailed' : 'BudgetRefused';
+  const bindings = { states: { input: { Error: error, Cause: cause } }, parse: (text: string) => JSON.parse(text) };
+  expect(await jsonata(expression).evaluate({}, bindings)).toBe(want);
+});
+
+test.each([
+  ['BudgetRefused', '{"errorMessage":"checks did not start: over","errorType":"BudgetRefused"}', 'checks did not start: over'],
+  ['Glue.ConcurrentRunsExceededException', 'busy', 'the checks did not run: Glue.ConcurrentRunsExceededException: busy'],
+])('a skipped check says why: %s', async (error, cause, want) => {
+  const expression = skippedReason('the checks').replace(/^\{%/, '').replace(/%\}$/, '');
   const bindings = { states: { input: { Error: error, Cause: cause } }, parse: (text: string) => JSON.parse(text) };
   expect(await jsonata(expression).evaluate({}, bindings)).toBe(want);
 });

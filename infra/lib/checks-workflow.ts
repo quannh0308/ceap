@@ -33,6 +33,15 @@ export function checksMachineArn(config: StageConfig): string {
   return `arn:aws:states:${config.region}:${config.account}:stateMachine:${checksMachineName(config)}`;
 }
 
+/** skippedReason is why a step did not run; a budget refusal gives the gate's own sentence. */
+export function skippedReason(step: string): string {
+  return [
+    "{% ($cause := $exists($states.input.Cause) ? $string($states.input.Cause) : '';",
+    " $refused := $states.input.Error = 'BudgetRefused' and $contains($cause, '\"errorMessage\"');",
+    ` $substring($refused ? $string($parse($cause).errorMessage) : '${step} did not run: ' & $states.input.Error & ($cause = '' ? '' : ': ' & $cause), 0, 500)) %}`,
+  ].join('');
+}
+
 /** recordChecksSkipped writes why a checks or anomaly job did not run on the version item, then goes on. */
 export function recordChecksSkipped(scope: Construct, id: string, table: dynamodb.ITableV2, step: string): tasks.CallAwsService {
   return tasks.CallAwsService.jsonata(scope, id, {
@@ -45,7 +54,7 @@ export function recordChecksSkipped(scope: Construct, id: string, table: dynamod
       Key: VERSION_KEY,
       UpdateExpression: 'SET checksSkipped = :r',
       ConditionExpression: 'attribute_exists(pk)',
-      ExpressionAttributeValues: { ':r': { S: `{% $substring('${step} did not run: ' & $states.input.Error & ($exists($states.input.Cause) ? ': ' & $string($states.input.Cause) : ''), 0, 500) %}` } },
+      ExpressionAttributeValues: { ':r': { S: skippedReason(step) } },
     },
     outputs: '{% $states.input %}',
   });
