@@ -600,9 +600,13 @@ the unit adds a person with a role, changes a role in its row and removes
 it. A change holds on the person's next request, within 60 seconds.
 
 Since milestone 41d Organization has three more tabs. **Limits** shows,
-for the picked unit, the AI budget and the Glue budget: the limit, which
-unit sets it, the spend this month, the amount held for running Glue jobs
-and the limit of the unit above. It also shows the contact rules that
+for the picked unit, the AI budget and the Data jobs budget (Glue jobs,
+copies and large queries): the limit, which unit sets it, the spend this
+month, the amount held for running jobs and the limit of the unit above.
+A dataset's Overview has a **Data job cost** fold since milestone 43b:
+each step of the version with what its gate held before it started and
+what it spent, and the unit, limit, spend and estimate of a job the
+budget stopped. It also shows the contact rules that
 hold there and where each comes from. An admin of the unit saves new
 values; a value above the unit above is refused with that unit's limit.
 **Ownership** lists the datasets owned by the unit and the units below

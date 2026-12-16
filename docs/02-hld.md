@@ -702,6 +702,25 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   person's hash, and every quiet hour. The daily score job now runs once
   per ranked program with its unit, through the API, and fix jobs carry
   `--unit`.
+- **The gate on every heavy job (milestone 43b).** The Glue budget is
+  named "Data jobs" and also counts copies and large queries. Every
+  state machine that starts a Glue job or a copy map runs a `Gate<Step>`
+  state just before it: the gate Lambda `ceap-<stage>-gate` reserves the
+  run's own workers times its timeout times 0.44 USD (a copy reserves
+  its estimate) on the unit path, or ends the step with `BudgetRefused`
+  and writes `refusal` (unit, limit, spend, estimate) on the version.
+  Nothing starts. The run carries `--reservation` and `--cost_step`, and
+  the Glue state change rule settles its `DPUSeconds` and writes
+  `costs.<step>` (held and spent) on the version, which the dataset page
+  shows. When no unit on the path sets a Glue limit, the stage limit
+  `limits.dataJobsUsd` (default `monthlyBudgetUsd`) holds on the root
+  unit, and before a stage has units it holds on the root record too.
+  The API's Glue wrapper sizes the reservation from the run, not from a
+  cached job default. Large queries run only in `ceap-<stage>-heavy`
+  (cutoff `athena.heavyCutoffBytes`, default 200 GiB) through the gated
+  runner `ceap-<stage>-heavy-query`. Every Athena statement of the Go
+  code goes through one runner (`platform/athenarun`), and no API list
+  of data rows holds more than 100 rows.
 - **Unit picker, rollups and audit by unit (milestone 41e).** The top
   bar has a **unit picker**: it reads `GET /me/units` and lists only the
   units in reach, with "All of <unit>" for a unit with units below it. The

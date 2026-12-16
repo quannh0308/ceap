@@ -52,9 +52,9 @@ Risks that could double a part:
   - [x] 2.3 Hand off to the target's workflow with `--manifest_uri`; the ingest role reads `imports/*` and `logwork/*`; lifecycle rules on `imports/`, `uploads/` and `logwork/` with noncurrent expiry, delete markers and incomplete uploads; CDK test for each rule
   - _Requirements: 2.1-2.8, 4.1-4.3_
 
-- [ ] 43a.3 URL import (3.1 and 3.2 built; the SHA-256 verify Lambda and 3.3 left) (1-1.5 days)
+- [ ] 43a.3 URL import (3.1 and 3.2 built, the SHA-256 verify Lambda with 43b; 3.3 left) (1-1.5 days)
   - [x] 3.1 Test first: https only; private, loopback, link-local and unique-local addresses refused before and after redirects; the checked address is the one used
-  - [ ] 3.2 Ranged path with `If-Match`, part retries and the 10,000 part bound; stream path with the 20 GiB cap and a 900 s timeout (built); SHA-256 verify Lambda under the ingest role (left)
+  - [x] 3.2 Ranged path with `If-Match`, part retries and the 10,000 part bound; stream path with the 20 GiB cap and a 900 s timeout; SHA-256 verify Lambda under the ingest role (built with 43b; it reads the landed file once for both paths)
   - [ ] 3.3 `csvurl.PullCSV` starts a URL import for files over 1 GiB
   - _Requirements: 3.1-3.6_
 
@@ -68,20 +68,20 @@ Risks that could double a part:
 
 ## Part 43b: Cost before spend, the gate on every job, no rows in the API (4-5.5 days)
 
-- [ ] 43b.1 Estimate (1-1.5 days)
-  - [ ] 1.1 Test first: Athena bytes from `$files` column sizes of the version partition with the 10 MB minimum; Glue workers, hours and cost from rows at 4,900 rows per worker-second; CSV rows from bytes and a sampled row size; copy cost with and without a Region change; ongoing monthly cost of all kept versions
-  - [ ] 1.2 Store `estimate` and `actual` on the import and job items; show both on the page
+- [x] 43b.1 Estimate (1-1.5 days)
+  - [x] 1.1 Test first: Athena bytes from `$files` column sizes of the version partition with the 10 MB minimum; Glue workers, hours and cost from rows at 4,900 rows per worker-second; CSV rows from bytes and a sampled row size; copy cost with and without a Region change; ongoing monthly cost of all kept versions
+  - [x] 1.2 Store `estimate` and `actual` on the import and job items; show both on the page (on the version item as `costs.<step>`; the import page keeps its copy estimate)
   - _Requirements: 5.1-5.6_
 
-- [ ] 43b.2 Gate on every job (2-2.5 days)
-  - [ ] 2.1 Test first: the gate state reserves from the run's workers and timeout; a copy, an ingest started by the state machine and a heavy query over the unit limit start nothing and record unit, limit, used and estimate; with no unit tree the stage default limit refuses; settle from `DPUSeconds` on the Glue state-change event
-  - [ ] 2.2 Gate and settle Lambdas; `CheckStart` stage default path; the API wrapper without the `costOf` cache; gate states in the ingest, import, run and train workflows (the logs workflow adds its own in 39c); CDK walk test that every Glue, copy-map and heavy Athena state has a gate before it
-  - [ ] 2.3 `ceap-<stage>-heavy` workgroup with the stage cutoff and the heavy runner Lambda as its only caller; Settings > Limits label "Data jobs"
+- [x] 43b.2 Gate on every job (2-2.5 days)
+  - [x] 2.1 Test first: the gate state reserves from the run's workers and timeout; a copy, an ingest started by the state machine and a heavy query over the unit limit start nothing and record unit, limit, used and estimate; with no unit tree the stage default limit refuses; settle from `DPUSeconds` on the Glue state-change event
+  - [x] 2.2 Gate and settle Lambdas (settle reuses the API's Glue state change target); `CheckStart` stage default path; the API wrapper without the `costOf` cache; gate states in the ingest, import, run and train workflows (the logs workflow adds its own in 39c); CDK walk test that every Glue, copy-map and heavy Athena state has a gate before it
+  - [x] 2.3 `ceap-<stage>-heavy` workgroup with the stage cutoff and the heavy runner Lambda as its only caller; Settings > Limits label "Data jobs"
   - _Requirements: 6.1-6.5_
 
-- [ ] 43b.3 No rows in the API (1-1.5 days)
-  - [ ] 3.1 Test first: `RunRows` refuses SQL with no `LIMIT` or a `LIMIT` over 100; the six call sites move to the runner; a grep test over all of `services/` fails on `StartQueryExecution` outside the runner
-  - [ ] 3.2 OpenAPI test: every list of data rows has `maxItems: 100`; the sampler reads the sample table, with the under-1 GiB fallback; a pin over 1 GiB becomes a heavy job; `make check` green
+- [ ] 43b.3 No rows in the API (1-1.5 days; a pin over 1 GiB as a heavy job is left)
+  - [x] 3.1 Test first: `RunRows` refuses SQL with no `LIMIT` or a `LIMIT` over 100; the six call sites move to the runner; a grep test over all of `services/` fails on `StartQueryExecution` outside the runner
+  - [ ] 3.2 OpenAPI test: every list of data rows has `maxItems: 100`; the sampler reads the sample table, with the under-1 GiB fallback (built); a pin over 1 GiB becomes a heavy job (left: the runner and workgroup exist, the API hand-off and confirm do not); `make check` green
   - _Requirements: 7.1-7.4_
 
 ## Part 43c: Big ingest and profiling (7.5-9.5 days)
