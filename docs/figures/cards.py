@@ -25,7 +25,7 @@ ICON = {
     "s3": aws(storage.S3), "sns": aws(integration.SNS), "sqs": aws(integration.SQS),
     "kinesis": aws(analytics.KinesisDataStreams), "users": aws(general.Users), "client": aws(general.Client),
     "sfn": aws(integration.StepFunctions), "eb": aws(integration.Eventbridge), "apigw": aws(network.APIGateway),
-    "cf": aws(network.CloudFront), "bedrock": aws(ml.Bedrock), "cognito": aws(security.Cognito), "athena": aws(analytics.Athena), "glue": aws(analytics.Glue), "sagemaker": aws(ml.Sagemaker), "firehose": aws(analytics.KinesisDataFirehose), "sched": aws(integration.EventbridgeScheduler) if hasattr(integration, "EventbridgeScheduler") else aws(integration.Eventbridge),
+    "cf": aws(network.CloudFront), "bedrock": aws(ml.Bedrock), "cognito": aws(security.Cognito), "athena": aws(analytics.Athena), "glue": aws(analytics.Glue), "firehose": aws(analytics.KinesisDataFirehose), "sched": aws(integration.EventbridgeScheduler) if hasattr(integration, "EventbridgeScheduler") else aws(integration.Eventbridge),
 }
 GLYPH = {  # simple white glyphs on a coloured tile, for non-AWS parts
     "upload": "<path d='M12 4l6 6h-4v6h-4v-6H6z M5 18h14v2H5z'/>",

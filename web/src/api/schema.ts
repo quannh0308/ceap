@@ -4090,6 +4090,7 @@ export interface components {
         };
         /** @description Everything needed to train the same model version again */
         Recipe: {
+            /** @description brain or program. sagemaker is kept only so that versions trained before milestone 42 still read; no new version writes it. */
             path?: string;
             data?: {
                 dataset: string;

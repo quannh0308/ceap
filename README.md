@@ -7,6 +7,59 @@
 2. **Act on what is wrong:** The cheapest action for each problem, within daily budgets, and a person approves the first real run.
 3. **Prove it worked:** A control group that CEAP leaves alone on purpose shows what the actions changed.
 
+<!-- map:start -->
+### The flow, and where its code lives
+
+```text
+1. Data in      services/internal/ingest       dataset records, uploads, personal values split
+2. Understand   services/internal/understand   story, checks, needs, data home, packs, business questions
+3. Act          services/internal/act          programs, gaps, chooser, arbiter, executors, result capture for Prove
+4. Prove        services/internal/prove        holdout readouts, memos, reports, pins, audit
+5. Model loop   services/internal/models       brain, registry, candidate gate, pipeline cards, health, remedy
+   Platform     services/internal/platform     API, MCP, access, store, LLM, apps, org
+
+services/cmd    api                     REST API Lambda
+                mcp                     MCP server, Lambda and stdio
+                worker                  work queue Lambda: long pulls and loads
+                proposer                schema proposal Lambda (Bedrock)
+                arbiter                 budgets and priority Lambda
+                executor                runs each action, by kind
+                scorer                  online score Lambda, in shadow
+                installer               app install steps
+                app-csv-url-connector   app: pull a CSV from a URL
+                app-github-route        app: open an issue for the owner
+                app-rag-enrich          app: fill from matching rows
+                app-slack-ask           app: ask a person in Slack
+                ceap                    command line tool
+                orgmove                 one-time move of records into the organization tree
+                auditcopy               one-time copy of old histories into the audit log
+
+jobs/src/ceap_jobs  ingest         file to Iceberg tables
+                    profile        column profiles
+                    personal       personal values split and hashed
+                    checks         built-in data checks, findings
+                    anomaly        unusual rows scan
+                    rollup         per-product rollup of a family
+                    status         per-record status columns
+                    gaps           a program's gap SQL, eligibility
+                    features       point-in-time features
+                    outcomes       outcomes and holdout readouts
+                    brain          learn outcome models
+                    train          program model training
+                    score          batch and online scoring
+                    trust          training checks, calibration, recipe
+                    monitor        drift and model health
+                    remedy         the fix ladder, retrain
+                    data           public data download, fixtures
+
+infra/lib (CDK stacks) · web/src (React GUI) · apps/ (app manifests)
+```
+
+Each model follows one [lifecycle](docs/13-how-ceap-learns.md#the-model-lifecycle).
+The state of every milestone is in the
+[implementation plan](docs/04-implementation-plan.md).
+<!-- map:end -->
+
 ### Measured on real runs
 
 - 1,016 of 1,036 product descriptions present and right after CEAP acted; 0 of 147 in the control group (UCI Online Retail II, 1,067,371 rows). ([source](docs/proof/2026-12-13.md))
@@ -56,21 +109,6 @@ Not for:
 - Install it in your own AWS account: [install guide](docs/07-install-on-aws.md).
 - Read [why CEAP](docs/11-why-ceap.md) for what it does for a bank, a shop or a marketplace.
 - Read [how CEAP learns](docs/13-how-ceap-learns.md) for the terms every doc uses, for example test set, holdout (control group) and rule baseline.
-
-### The flow, and where its code lives
-
-```text
-1. Data in      upload, profile, personal values split    services/internal/ingest, jobs/src/ceap_jobs/{ingest,profile,personal}
-2. Understand   story, column roles, checks, facts         services/internal/understand, jobs/src/ceap_jobs/{checks,anomaly}
-3. Act          gaps, chooser, arbiter, executors          services/internal/act, apps/
-4. Prove        holdout readout, memos, reports, pins      services/internal/prove
-5. Model loop   learn, gate, in use, monitor, fix ladder   services/internal/models, services/cmd/scorer, jobs/src/ceap_jobs/{brain,train,trust,monitor,remedy}
-   Platform     API, access, store, LLM, apps, infra, GUI  services/internal/platform, infra/lib, web/src
-```
-
-Each model follows one [lifecycle](docs/13-how-ceap-learns.md#the-model-lifecycle).
-The state of every milestone is in the
-[implementation plan](docs/04-implementation-plan.md).
 
 ## What problem does it solve?
 

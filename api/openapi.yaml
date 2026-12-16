@@ -6707,7 +6707,10 @@ components:
       type: object
       description: Everything needed to train the same model version again
       properties:
-        path: { type: string, pattern: "^(program|sagemaker|brain)$" }
+        path:
+          type: string
+          pattern: "^(program|sagemaker|brain)$"
+          description: brain or program. sagemaker is kept only so that versions trained before milestone 42 still read; no new version writes it.
         data:
           type: array
           items:

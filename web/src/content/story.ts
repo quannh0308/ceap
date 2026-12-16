@@ -123,11 +123,15 @@ function packLine(p: Pack): string {
   return `- **${p.title}** (${apps}): ${p.question} Needs: ${p.needs.charAt(0).toLowerCase()}${p.needs.slice(1)} ${p.wont}`;
 }
 
+const codeMap = '<!-- map:start --><!-- map:end -->';
+
 export function renderReadmeStory(s: Story): string {
   return [
     `**${s.headline} ${s.where}**`,
     '',
     ...s.steps.map((st, i) => `${i + 1}. **${st.title}:** ${st.text}`),
+    '',
+    codeMap,
     '',
     '### Measured on real runs',
     '',
@@ -154,5 +158,5 @@ export function renderReadmeStory(s: Story): string {
 
 export function readmeStoryBlock(readme: string): string | undefined {
   const m = /<!-- story:start -->\n([\s\S]*?)\n<!-- story:end -->/.exec(readme);
-  return m?.[1];
+  return m?.[1].replace(/<!-- map:start -->[\s\S]*?<!-- map:end -->/, codeMap);
 }

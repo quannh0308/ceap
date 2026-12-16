@@ -59,7 +59,7 @@ Milestone 38 (training recipe and trust) is built since 2026-12-15. Both kinds n
 - `entities`: no entity key is in both the train split and the test set.
 - `leak`: the leak check (see below).
 
-A version that fails any check gets the state `failed_checks` and a reason that names the checks, and CEAP trains no model for it. The checks and their details are saved in `ModelTrust.checks` (`name`, `passed`, `detail`). On the brain path `learn_outcome` in `brain/job.py` runs them. On the program model path the features job runs them (`jobs/src/ceap_jobs/features/job.py`). On a failure the train state machine stops at `FailedChecks` before SageMaker starts, so no training is paid for. On 2026-12-15 all three Olist version 9 models passed all six checks. The `response-propensity` model (program `olist-review-request`) versions 4 and 5 failed with "negatives (6 in the train split; 2 in the test set; need 10 in each)". Its health page says so and names the fix: train again on real answers, with at least 10 negatives in each split. Its replay labels are 98.65% positive.
+A version that fails any check gets the state `failed_checks` and a reason that names the checks, and CEAP trains no model for it. The checks and their details are saved in `ModelTrust.checks` (`name`, `passed`, `detail`). On the brain path `learn_outcome` in `brain/job.py` runs them. On the program model path the features job runs them (`jobs/src/ceap_jobs/features/job.py`). On a failure the train state machine stops at `FailedChecks` before the Glue train job starts, so no training is paid for. On 2026-12-15 all three Olist version 9 models passed all six checks. The `response-propensity` model (program `olist-review-request`) versions 4 and 5 failed with "negatives (6 in the train split; 2 in the test set; need 10 in each)". Its health page says so and names the fix: train again on real answers, with at least 10 negatives in each split. Its replay labels are 98.65% positive.
 
 ## Training and evaluation
 
@@ -127,9 +127,9 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 **Model card.** The GUI card for one model version. In CEAP: the cards on **What CEAP learned** (brain path) and on the program page and Settings, Models (program model path). Each card shows a trust line, the 95% intervals, the reliability table and the Recipe fold (`web/src/pages/Trust.tsx`). The trust line says "Not trusted" and names each failed check. Otherwise, on the brain path, it says that the chances are calibrated, with the calibration error. On the program model path it says that scores are ranked raw, and that the calibration error after calibration is used only to promote.
 
-**Champion model.** The model version in use for one decision. In CEAP: the `CHAMPION` pointer in the state table. Model statuses are `candidate`, `champion`, `rejected`, `retired`, `failed_checks` (`services/internal/models/model/registry.go`) and `no_labels`. Both paths write `failed_checks` and `no_labels`. "Champion" alone always means a champion model, a champion prompt or a champion method.
+**Champion model.** The model version in use for one decision. In CEAP: the `CHAMPION` pointer in the state table. Model statuses are `candidate`, `champion`, `rejected`, `retired`, `failed_checks` (`services/internal/models/registry/registry.go`) and `no_labels`. Both paths write `failed_checks` and `no_labels`. "Champion" alone always means a champion model, a champion prompt or a champion method.
 
-**Champion method.** The fill method in use for one program. In CEAP: the first fill method of the program spec, until a challenger method is promoted (milestone 23, evaluation; `services/internal/act/candidate/gate.go`).
+**Champion method.** The fill method in use for one program. In CEAP: the first fill method of the program spec, until a challenger method is promoted (milestone 23, evaluation; `services/internal/models/candidate/gate.go`).
 
 **Challenger.** A new model version or method that competes with the champion. In CEAP: a brain path version becomes the champion model only when it meets the promotion bar (`judge_challenger` and `find_failure` in `brain/judge.py`). Its AUC gap lower bound must be above 0. Its top-10% gain over the rule must be at least 0.10. Its calibration error after calibration must be at most 0.05. Otherwise its status is `rejected`, and the rule decides when no champion model exists. A champion model is `retired` when the rule baseline changes (`settle_champion` in `brain/job.py`). For fill methods, a challenger runs live on 20% of treated gaps (milestone 23, evaluation). Olist version 9: review-writer is the champion model (top-10% gain +20%, calibration error 0.017). low-score-risk is `rejected` with "lift < 0.10" (top-10% gain 2.8%). New versions write this reason as "top-10% gain < 10%". repurchase is `rejected` with "gap not above 0".
 
@@ -153,7 +153,7 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 **Holdout (control group).** People or records that CEAP keeps out of an action on purpose, to measure what the action changed. The GUI calls it the control group. In CEAP: each program sets `holdout` (from 0.01 to 0.5), and `services/internal/act/chooser/holdout.go` assigns the arm. A campaign keeps at least 10%. The readout compares treated with holdout (`services/internal/prove/readout`).
 
-**Uplift (treated minus holdout).** The extra outcome an action causes: the treated rate minus the holdout rate. An uplift model predicts it per person. In CEAP: the readout computes it with a 95% interval (`computeLift` in `services/internal/prove/readout/readout.go`, field `lift`). A fill-method arm uses the same difference: its rate minus the holdout rate (`services/internal/act/candidate/gate.go`). Each campaign run also saves its treated and holdout counts and answers (`CampaignOutcome` in `services/internal/understand/brain/outcome.go`). An uplift model is planned, no milestone yet.
+**Uplift (treated minus holdout).** The extra outcome an action causes: the treated rate minus the holdout rate. An uplift model predicts it per person. In CEAP: the readout computes it with a 95% interval (`computeLift` in `services/internal/prove/readout/readout.go`, field `lift`). A fill-method arm uses the same difference: its rate minus the holdout rate (`services/internal/models/candidate/gate.go`). Each campaign run also saves its treated and holdout counts and answers (`CampaignOutcome` in `services/internal/models/brain/outcome.go`). An uplift model is planned, no milestone yet.
 
 **Expected outcomes (treated × chance).** The number of treated records that should have the outcome: treated records times the chance. It is not the effect of the action. The chance includes outcomes that happen anyway, without the action. The effect needs uplift, and an uplift model is planned. In CEAP: `valueAction` in `services/internal/understand/home/predict.go`, saved under the code name `expectedValue`. Treated records are the reach minus the holdout. Actions rank by expected outcomes when CEAP has learned the outcome, otherwise by reach. On the brain path the chance is calibrated when a champion model sets it, and a band rate when the rule sets it.
 
@@ -175,7 +175,7 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 **RAG (retrieval-augmented generation).** The language model gets retrieved passages from your own data and writes only from them. In CEAP: grounded Enrich (`services/internal/platform/appkit/ragenrich/`) and question wording (`Retrieve` in `services/internal/understand/business/wording.go`).
 
-**Number guard.** Model text is kept only when every number and quoted value in it appears in the facts that CEAP computed. Otherwise CEAP shows its own facts. In CEAP: `GroundStory` in `services/internal/ingest/dataset/facts.go` for the dataset story, and `IsWordingGrounded` in `services/internal/understand/business/wording.go` for questions.
+**Number guard.** Model text is kept only when every number and quoted value in it appears in the facts that CEAP computed. Otherwise CEAP shows its own facts. In CEAP: `GroundStory` in `services/internal/understand/story/facts.go` for the dataset story, and `IsWordingGrounded` in `services/internal/understand/business/wording.go` for questions.
 
 **Meaning guard.** A worded question is kept only when its column words belong to the fact's columns, their roles or a short synonym list. In CEAP: `services/internal/understand/business/meaning.go`.
 
@@ -193,7 +193,7 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 ## The workbench (milestone 40a)
 
-**Loop 1 (cold start) [How CEAP read your data].** The eight steps from a problem to a decision policy: 0 problem framing, 1 ingest and parse, 2 EDA, 3 clean and resolve, 4 insights, 5 label and features, 6 baseline vs model, 7 decision policy. In CEAP: the step table `services/internal/understand/pipeline/steps.go`, read by `GET /families/{id}/pipeline` and drawn on a family's Pipeline page.
+**Loop 1 (cold start) [How CEAP read your data].** The eight steps from a problem to a decision policy: 0 problem framing, 1 ingest and parse, 2 EDA, 3 clean and resolve, 4 insights, 5 label and features, 6 baseline vs model, 7 decision policy. In CEAP: the step table `services/internal/models/pipeline/steps.go`, read by `GET /families/{id}/pipeline` and drawn on a family's Pipeline page.
 
 **Loop 2 (production) [Model health].** The five steps after a model is in use: 1 monitor, 2 shadow inference, 3 gap analysis, 4 remedy ladder, 5 gate. Since 40b the monitor and shadow inference run on each new data version; gap analysis and the remedy ladder come in 40c, and the weekly relearn stays the retrain step.
 
@@ -306,6 +306,7 @@ The learning parts above act on objects that a unit owns (`docs/05-entities.md`,
 - **The monitor cost is an estimate.** The job counts its own run time plus 90 s of Glue start-up at 2 DPU and USD 0.44 per DPU-hour.
 - **A remedy changes the score tables at the next learn run.** A passed rung moves the pointer or writes an override at once; the learn run reads them when it writes the score tables, so actions see the change after the next learn run (40c).
 - **Rungs 1 and 2 roll back by a person only.** The shadow comparison compares model versions, not calibration maps or cuts (40c).
+- **The `fraud-risk` move to the Glue train job is not proven yet (milestone 42).** Its parity run had 746 validation rows with only 6 positives, and both paths scored AUC 1.0 and PR-AUC 1.0. With so few positives the 0.01 bar cannot fail. Run the parity check again once `fraud-risk` has at least 50 positives in its validation split (a chosen bar, not a measured one). The `response-propensity` run (118 rows, AUC 0.6164 on both paths, score difference 0.0) is the evidence for the move today.
 - **One unpinned read.** The `olist-review-request` program reads `olist_orders_full` without a pinned version, so its recipe shows the data as v0.
 
 ## Code names

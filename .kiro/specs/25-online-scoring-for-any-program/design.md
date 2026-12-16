@@ -1,5 +1,7 @@
 # Design Document: Online scoring for any program
 
+> SageMaker was retired in milestone 42. Program models now train in the Glue train job, and no model is routed to SageMaker Serverless.
+
 ## Overview
 
 The fraud scorer from milestone 11 becomes a general scorer. Tree models
