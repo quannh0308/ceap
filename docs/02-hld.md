@@ -323,7 +323,9 @@ the pages from stored facts only.
 
 - **Summary:** one sentence, up to 4 headline numbers, the family tables,
   up to 2 mined facts, up to 5 quality issues with who can fix each one
-  (the data owner, customers or CEAP), and the top 3 actions.
+  (the data owner, customers or CEAP), and the top 3 actions. The page
+  shows the 3 largest issues and the top 2 actions, so it fits two
+  screens at 1280 px (milestone 42); Quality and Actions list the rest.
 - **Product rollup:** the Glue job `ceap-<stage>-rollup` writes one row per
   product to `rollup_<dataset>_product`: units, orders, buyers, revenue,
   reviews, score, buyers with no review, photos, completeness and flags.
