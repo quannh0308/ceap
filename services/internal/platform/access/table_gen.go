@@ -8,7 +8,7 @@ var Rows = map[string]Row{
 	"AnswerInboxRequest":      {Operation: "answerInboxRequest", Right: "read", Object: "dataset:path.dataset"},
 	"CheckSource":             {Operation: "checkSource", Right: "approve", Object: "source:path.id"},
 	"ConfirmDatasetLink":      {Operation: "confirmDatasetLink", Right: "build", Object: "dataset:path.id", Also: "dataset:body.dataset:use"},
-	"CreateImport":            {Operation: "createImport", Right: "build", Object: "dataset:path.id", Also: "source:body.source:read"},
+	"CreateImport":            {Operation: "createImport", Right: "build", Object: "dataset:path.id:create", Also: "source:body.source:read"},
 	"CreateMemo":              {Operation: "createMemo", Right: "analyse", Object: "memo:new", Also: "dataset:body.source.family:analyse"},
 	"CreateReport":            {Operation: "createReport", Right: "analyse", Object: "report:new"},
 	"CreateUnit":              {Operation: "createUnit", Right: "administer", Object: "unit:body.parent"},

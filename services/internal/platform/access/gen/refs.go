@@ -30,6 +30,19 @@ func buildRef(doc *document, op *Operation, form, right string, params []string,
 			return nil, fmt.Errorf("%s:new needs an owned kind and a request body", kind)
 		}
 		r.Form, op.Owns = "FormNew", "response"
+	case strings.HasPrefix(source, "path.") && strings.HasSuffix(source, ":create"):
+		if !slices.Contains(ownedKinds, kind) || r.Right != "build" {
+			return nil, fmt.Errorf("object %q: :create needs an owned kind and the build right", form)
+		}
+		refs, err := pathRef(r, form, strings.TrimSuffix(strings.TrimPrefix(source, "path."), ":create"), params)
+		if err != nil {
+			return nil, err
+		}
+		refs[0].Form, op.Owns = "FormCreate", "created"
+		if hasProperty(doc, body, "unit") {
+			refs[0].Unit = bodyExpr(op, "deref(b.Unit)")
+		}
+		return refs, nil
 	case strings.HasPrefix(source, "path."):
 		return pathRef(r, form, strings.TrimPrefix(source, "path."), params)
 	case strings.HasPrefix(source, "body."):
@@ -77,7 +90,7 @@ func bodyRef(doc *document, op *Operation, r *Ref, field string, body map[string
 	switch {
 	case r.Kind == "program" && field == "specYaml":
 		r.Form, op.Owns = "FormSpec", "created"
-	case field == "id" && r.Right == "build" && slices.Contains(ownedKinds, r.Kind):
+	case field == "id" && (r.Right == "build" || r.Right == "approve") && slices.Contains(ownedKinds, r.Kind):
 		r.Form, op.Owns = "FormCreate", "created"
 	}
 	return nil

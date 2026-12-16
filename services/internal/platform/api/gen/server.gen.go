@@ -3114,6 +3114,9 @@ type ImportEstimate struct {
 // ImportRequest defines model for ImportRequest.
 type ImportRequest struct {
 	Source string `json:"source"`
+
+	// Unit The unit that owns a new dataset; needed only when the person has roles on more than one unit
+	Unit *string `json:"unit,omitempty"`
 }
 
 // ImportStart defines model for ImportStart.

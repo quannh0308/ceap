@@ -2354,6 +2354,8 @@ export interface components {
         };
         ImportRequest: {
             source: string;
+            /** @description The unit that owns a new dataset; needed only when the person has roles on more than one unit */
+            unit?: string;
         };
         ImportStart: {
             estimateId: string;

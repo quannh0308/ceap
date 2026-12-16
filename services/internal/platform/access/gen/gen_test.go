@@ -156,3 +156,20 @@ func TestAnyKindReadsTheKindFromThePath(t *testing.T) {
 		t.Fatal("any needs the id from the path")
 	}
 }
+
+func TestPathCreateMakesANewObjectFromThePathID(t *testing.T) {
+	spec := strings.Replace(sampleSpec, "      x-ceap-right: build\n      x-ceap-object: dataset:path.id\n      x-ceap-also", "      x-ceap-right: build\n      x-ceap-object: dataset:path.id:create\n      x-ceap-also", 1)
+	ops, err := load(t, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range ops {
+		if op.ID == "putThing" && (op.Refs[0].Form != "FormCreate" || op.Owns != "created" || op.Refs[0].Unit == "") {
+			t.Fatalf("op %+v", op)
+		}
+	}
+	bad := strings.Replace(spec, "x-ceap-right: build\n      x-ceap-object: dataset:path.id:create", "x-ceap-right: read\n      x-ceap-object: dataset:path.id:create", 1)
+	if _, err := load(t, bad); err == nil || !strings.Contains(err.Error(), ":create needs") {
+		t.Fatalf("err %v", err)
+	}
+}

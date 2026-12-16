@@ -15,7 +15,7 @@ var (
 	rights      = []string{"read", "analyse", "build", "approve", "administer", "approve_run", "use", "none"}
 	whole       = []string{"self", "signed_in", "list", "org", "public"}
 	objectKinds = []string{"dataset", "program", "model", "memo", "report", "source", "family", "run", "pin", "connector-run", "unit", "any"}
-	ownedKinds  = []string{"dataset", "program", "model", "memo", "report"}
+	ownedKinds  = []string{"dataset", "program", "model", "memo", "report", "source"}
 	openOps     = []string{"getAnswerPage", "postResults"}
 )
 

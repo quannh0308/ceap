@@ -245,3 +245,39 @@ func TestAPinNeedsReadOnItsDatasetsOrOnTheRoot(t *testing.T) {
 		}
 	}
 }
+
+func (s *inner) CreateImport(_ context.Context, req gen.CreateImportRequestObject) (gen.CreateImportResponseObject, error) {
+	s.calls = append(s.calls, "CreateImport "+req.Id)
+	return gen.CreateImport202JSONResponse{}, nil
+}
+
+func (s *inner) RegisterSource(_ context.Context, req gen.RegisterSourceRequestObject) (gen.RegisterSourceResponseObject, error) {
+	s.calls = append(s.calls, "RegisterSource "+req.Body.Id)
+	return gen.RegisterSource201JSONResponse{}, nil
+}
+
+func TestAnImportCreatesItsDatasetAndASourceNeedsApprove(t *testing.T) {
+	r := newRig(org.ModeOn)
+	r.mem.Owners["source|noaa"] = org.Owner{Kind: "source", ID: "noaa", Unit: "u_orders"}
+	imp := func(id string) gen.CreateImportRequestObject {
+		return gen.CreateImportRequestObject{Id: id, Body: &gen.CreateImportJSONRequestBody{Source: "noaa"}}
+	}
+	if _, err := r.guard.CreateImport(as("tuan"), imp("orders_weather")); err != nil {
+		t.Fatal(err)
+	}
+	if o := r.mem.Owners["dataset|orders_weather"]; o.Unit != "u_orders" {
+		t.Fatalf("owner %+v", o)
+	}
+	if _, err := r.guard.CreateImport(as("tuan"), imp("paysim")); !errors.Is(err, org.ErrExists) {
+		t.Fatalf("taken %v", err)
+	}
+	src := func(id string) gen.RegisterSourceRequestObject {
+		return gen.RegisterSourceRequestObject{Body: &gen.RegisterSourceJSONRequestBody{Id: id, Kind: "s3", Target: "ingest"}}
+	}
+	if _, err := r.guard.RegisterSource(as("tuan"), src("orders_bucket")); !isForbidden("needs approve on Orders and delivery")(err) {
+		t.Fatalf("scientist %v", err)
+	}
+	if _, err := r.guard.RegisterSource(as("linh"), src("root_bucket")); err != nil || r.mem.Owners["source|root_bucket"].Kind != "source" {
+		t.Fatalf("admin %v %+v", err, r.mem.Owners)
+	}
+}

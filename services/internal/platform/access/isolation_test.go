@@ -61,7 +61,7 @@ func objectRows() map[string][3]string {
 	out := map[string][3]string{}
 	for method, row := range access.Rows {
 		kind, path, ok := strings.Cut(row.Object, ":path.")
-		if !ok || !isolationKinds[kind] {
+		if !ok || !isolationKinds[kind] || strings.HasSuffix(path, ":create") {
 			continue
 		}
 		r := []rune(path)

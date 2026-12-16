@@ -53,12 +53,15 @@ func (g *Guard) ConfirmDatasetLink(ctx context.Context, req gen.ConfirmDatasetLi
 
 func (g *Guard) CreateImport(ctx context.Context, req gen.CreateImportRequestObject) (gen.CreateImportResponseObject, error) {
 	c, err := g.check(ctx, "CreateImport",
-		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"},
+		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id", Form: FormCreate, Unit: text(req.Body, func(b *gen.CreateImportJSONRequestBody) string { return deref(b.Unit) })},
 		Ref{Kind: "source", Right: "read", ID: text(req.Body, func(b *gen.CreateImportJSONRequestBody) string { return string(b.Source) }), Field: "source"})
 	if err != nil {
 		return nil, err
 	}
 	resp, err := g.inner.CreateImport(c.ctx, req)
+	if err == nil {
+		g.own(c, "")
+	}
 	return resp, err
 }
 
@@ -1126,11 +1129,14 @@ func (g *Guard) PutUnitMember(ctx context.Context, req gen.PutUnitMemberRequestO
 
 func (g *Guard) RegisterSource(ctx context.Context, req gen.RegisterSourceRequestObject) (gen.RegisterSourceResponseObject, error) {
 	c, err := g.check(ctx, "RegisterSource",
-		Ref{Kind: "source", Right: "approve", ID: text(req.Body, func(b *gen.RegisterSourceJSONRequestBody) string { return string(b.Id) }), Field: "id"})
+		Ref{Kind: "source", Right: "approve", ID: text(req.Body, func(b *gen.RegisterSourceJSONRequestBody) string { return string(b.Id) }), Field: "id", Form: FormCreate, Unit: text(req.Body, func(b *gen.RegisterSourceJSONRequestBody) string { return deref(b.Unit) })})
 	if err != nil {
 		return nil, err
 	}
 	resp, err := g.inner.RegisterSource(c.ctx, req)
+	if err == nil {
+		g.own(c, "")
+	}
 	return resp, err
 }
 
