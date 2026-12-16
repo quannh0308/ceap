@@ -43,6 +43,13 @@ type Record struct {
 	Shadow               Shadow          `json:"shadow"`
 	Skew                 map[string]Skew `json:"skew"`
 	Ladder               Ladder          `json:"ladder"`
+	Gaps                 *GapsLine       `json:"gaps"`
+}
+
+// GapsLine is the summary of the slice error analysis the monitor ran with this record.
+type GapsLine struct {
+	Confirmed int    `json:"confirmed"`
+	Source    string `json:"source"`
 }
 
 // Ladder is what the monitor measured for rungs 0 to 2 on the new labels.

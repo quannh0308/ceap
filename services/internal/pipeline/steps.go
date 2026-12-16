@@ -41,7 +41,7 @@ var Steps = []Step{
 	{LoopColdStart, 7, "Decision policy", "actions ranked by expected outcomes, holdout test", "actions", Partial, "uplift model: planned, no milestone yet", ""},
 	{LoopProduction, 1, "Monitor", "data drift and label delay per model", "/models", Built, "", ""},
 	{LoopProduction, 2, "Shadow inference", "score new data with the champion and a challenger", "/models", Built, "", ""},
-	{LoopProduction, 3, "Gap analysis", "where the error comes from, by slice and feature", "brain", Missing, "slice error analysis", "40c"},
-	{LoopProduction, 4, "Remedy ladder", "the cheapest repair whose trigger holds", "brain", Partial, "rungs 0 to 3 picked automatically", "40c"},
-	{LoopProduction, 5, "Gate", "a model must pass the bar before an action uses it", "brain", Built, "rung gates and roll back", "40c"},
+	{LoopProduction, 3, "Gap analysis", "where the error comes from, by slice and feature", "/models", Built, "", ""},
+	{LoopProduction, 4, "Remedy ladder", "the cheapest repair whose trigger holds", "/models", Partial, "retrain on the response model path", ""},
+	{LoopProduction, 5, "Gate", "a model must pass the bar before an action uses it", "brain", Built, "", ""},
 }

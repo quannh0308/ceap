@@ -16,7 +16,7 @@ func (r *reader) monitor(s Step) Card {
 	case checked == 0:
 		return card(s, NotRun, "No drift check has run on these models yet.", "")
 	case watch > 0:
-		return card(s, Attention, fmt.Sprintf("%d of %d models in watch or attention on the newest data version.", watch, checked), "Open Models to see which features moved.")
+		return card(s, Attention, fmt.Sprintf("%d of the %d models learned on this dataset are in watch or attention on the newest data version.", watch, checked), "Open Models to see which features moved.")
 	}
 	return card(s, Done, fmt.Sprintf("%d models checked on the newest data version; none moved beyond noise.", checked), "")
 }
@@ -43,7 +43,15 @@ func (r *reader) healthBy(match func(*health.Record) bool) (checked, matched int
 }
 
 func (r *reader) gaps(s Step) Card {
-	return card(s, NotRun, "No slice error analysis has run yet.", "")
+	ran, found := r.healthBy(func(h *health.Record) bool { return h.Gaps != nil && h.Gaps.Confirmed > 0 })
+	analysed, _ := r.healthBy(func(h *health.Record) bool { return h.Gaps != nil })
+	switch {
+	case ran == 0 || analysed == 0:
+		return card(s, NotRun, "No slice error analysis has run yet: it runs when the monitor flags drift.", "")
+	case found > 0:
+		return card(s, Attention, fmt.Sprintf("%d of %d models have a slice that holds more error than its base rate explains.", found, ran), "Open a model's Where the error comes from page.")
+	}
+	return card(s, Done, fmt.Sprintf("%d models checked: no slice holds more error than its base rate explains.", ran), "")
 }
 
 func (r *reader) remedy(s Step) Card {
@@ -54,7 +62,7 @@ func (r *reader) remedy(s Step) Card {
 	if r.in.Now.Sub(at) > relearnWindow {
 		return card(s, Attention, "The weekly relearn has not run since "+at.Format("2 Jan 2006")+".", "Press Learn again on What CEAP learned.")
 	}
-	return card(s, NotRun, "No remedy rung is picked from a trigger yet. The weekly relearn ran on "+at.Format("2 Jan 2006")+".", "")
+	return card(s, Done, "The weekly relearn, the retrain rung, ran on "+at.Format("2 Jan 2006")+". Each model's Remedies page shows the rung CEAP picks now.", "")
 }
 
 func (r *reader) gate(s Step) Card {

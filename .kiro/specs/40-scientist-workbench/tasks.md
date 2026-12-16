@@ -146,38 +146,38 @@ Risks that could double a part:
 
 ## Part 40c: Slice error analysis, then the remedy ladder (6-7 days)
 
-- [ ] 40c.0 Contract (0.5 day)
-  - [ ] 0.1 `Slice`, `Gaps`, `Remedy` (rung, path, reason, gate, cost, mode), roll back; routes; `make generate`
+- [x] 40c.0 Contract (0.5 day)
+  - [x] 0.1 `Slice`, `Gaps`, `Remedy` (rung, path, reason, gate, cost, mode), roll back; routes; `make generate` (as built: `ModelGaps`, `GapSlice`, `DriftImpact`, `ModelRemedy`, `RemedyRung`, `RemedyEvent`, MCP `get_model_gaps`)
   - _Requirements: 7.7, 8.2_
 
-- [ ] 40c.1 Slice error analysis (1.5 days; ships first)
-  - [ ] 1.1 Test first: excess log loss against the slice constant; a slice at base rate 0.5 with a perfect model is not ranked high; error shares sum to 1 within a feature with "other"
-  - [ ] 1.2 Test first: rank on half A, confirm the top 10 on half B at 99.5% with 2,000 draws; a planted bad slice is confirmed; 100 null slices confirm none; slices under 200 examples or 20 positives are counted as too small; test set used and named when no new labels exist
-  - [ ] 1.3 Drift impact per feature above the null quantile; `GAPS#` record; run from the monitor on drift; the Where the error comes from page
+- [x] 40c.1 Slice error analysis (1.5 days; ships first)
+  - [x] 1.1 Test first: excess log loss against the slice constant; a slice at base rate 0.5 with a perfect model is not ranked high; error shares sum to 1 within a feature with "other"
+  - [x] 1.2 Test first: rank on half A, confirm the top 10 on half B at 99.5% with 2,000 draws; a planted bad slice is confirmed; 100 null slices confirm none; slices under 200 examples or 20 positives are counted as too small; test set used and named when no new labels exist
+  - [x] 1.3 Drift impact per feature above the null quantile; `GAPS#` record; run from the monitor on drift; the Where the error comes from page (RFM segments are not sliced yet; see design, as built)
   - _Requirements: 7.1-7.7_
 
-- [ ] 40c.2 Ladder decision (1 day)
-  - [ ] 2.1 Test first: a decision table with one case per trigger and per path; the lowest rung wins; rung 1 never on the response model path or when the rule decides; rung 0 runs in `propose`; `off` runs nothing; caps and one retrain a week turn a run into a proposal
-  - [ ] 2.2 `remedy.Decide` in `services/internal/remedy/ladder.go`
+- [x] 40c.2 Ladder decision (1 day)
+  - [x] 2.1 Test first: a decision table with one case per trigger and per path; the lowest rung wins; rung 1 never on the response model path or when the rule decides; rung 0 runs in `propose`; `off` runs nothing; caps and one retrain a week turn a run into a proposal
+  - [x] 2.2 `remedy.Decide` in `services/internal/remedy/ladder.go`
   - _Requirements: 8.2, 8.3, 8.5, 8.6_
 
 - [ ] 40c.3 Gates and the weekly relearn as rung 3 (1.5-2 days)
-  - [ ] 3.1 Test first: rung 1 fits on the oldest 70% and must beat the current map on the newest 30%; rung 2 picks on the oldest 70% and judges on the newest 30% with lower bound at least 0
-  - [ ] 3.2 Test first: the retrain test split shares no example with the train window or the replay sample; the replay sample comes only from before the window
-  - [ ] 3.3 Test first: the weekly job asks `Decide` for outcomes with a champion; `propose` makes a proposal and keeps the champion; `auto` moves the pointer and writes `PREV#`; an outcome with no champion promotes by the bar as today
-  - [ ] 3.4 Rungs 0, 1 and 2 in the brain job; rung 3 as a train with `window` and `replayShare` in the recipe on both paths
+  - [x] 3.1 Test first: rung 1 fits on the oldest 70% and must beat the current map on the newest 30%; rung 2 picks on the oldest 70% and judges on the newest 30% with lower bound at least 0
+  - [x] 3.2 Test first: the retrain test split shares no example with the train window or the replay sample; the replay sample comes only from before the window
+  - [x] 3.3 Test first: the weekly job asks `Decide` for outcomes with a champion; `propose` makes a proposal and keeps the champion; `auto` moves the pointer and writes `PREV#`; an outcome with no champion promotes by the bar as today
+  - [ ] 3.4 Rungs 0, 1 and 2 in the brain job; rung 3 as a train with `window` and `replayShare` in the recipe on both paths (as built: the gates of rungs 0 to 2 run in the monitor job and the learn run applies their override; rung 3 is built on the brain path only, the response model path is not yet)
   - _Requirements: 8.1, 8.4, 8.7_
 
-- [ ] 40c.4 Roll back and proposals (0.5-1 day)
-  - [ ] 4.1 Test first: roll back moves the pointer, writes `PREV#` and an audit entry; the automatic roll back by the rung's own metric after 500 labelled shadow records within 3 versions; "Not judged yet" below that; no automatic roll back for repurchase
-  - [ ] 4.2 Rungs 4 and 5 make a proposal with the slice evidence
+- [x] 40c.4 Roll back and proposals (0.5-1 day)
+  - [x] 4.1 Test first: roll back moves the pointer, writes `PREV#` and an audit entry; the automatic roll back by the rung's own metric after 500 labelled shadow records within 3 versions; "Not judged yet" below that; no automatic roll back for repurchase
+  - [x] 4.2 Rungs 4 and 5 make a proposal with the slice evidence
   - _Requirements: 8.8-8.10_
 
-- [ ] 40c.5 Web (0.5-1 day)
-  - [ ] 5.1 Remedies: the ladder with the rungs that apply on this path, the current rung, each gate result, costs against caps, mode switch, Roll back
+- [x] 40c.5 Web (0.5-1 day)
+  - [x] 5.1 Remedies: the ladder with the rungs that apply on this path, the current rung, each gate result, costs against caps, mode switch, Roll back
   - _Requirements: 8.5, 8.7_
 
-- [ ] 40c.6 Proof and docs (0.5 day)
-  - [ ] 6.1 Olist replayed versions on dev: slice error analysis on the planted version names the planted state; one rung 3 proposal from the weekly relearn with its gate result; one automatic rung in `auto` within its cap
-  - [ ] 6.2 Doc 13: slice, excess log loss, slice error analysis, remedy ladder, rung gate, replay (training); docs 02, 04, 06, 12; `make check` green
+- [x] 40c.6 Proof and docs (0.5 day)
+  - [x] 6.1 Olist replayed versions on dev: slice error analysis on the planted version names the planted state; one rung 3 proposal from the weekly relearn with its gate result; one automatic rung in `auto` within its cap
+  - [x] 6.2 Doc 13: slice, excess log loss, slice error analysis, remedy ladder, rung gate, replay (training); docs 02, 04, 06, 12; `make check` green
   - _Requirements: 13.1-13.4_

@@ -259,8 +259,23 @@ which an open order does not have yet.
 Simulated, not a real run: in the Olist `review-request` program, asked
 customers answered 61.6% of the time and the control group 5.7%. A model
 replayed the answers, so no ask went to a real person
-([source](docs/proof/2026-12-13.md)). The `response-propensity` champion
-model learned from these replayed labels.
+([source](docs/proof/2026-12-13.md)). The `response-propensity` model
+learned from these replayed labels; its versions 4 and 5 failed the label
+checks, and its health page names the fix.
+
+**Find the cause, then repair the cheapest way.** When the monitor flags
+drift, CEAP finds where the error comes from: the slices of examples whose
+log loss is above what their own base rate explains, ranked on one half of
+the examples and confirmed on the other. On the planted Olist version (+5
+days of delivery for orders in SP) it names buyer region = SP first for the
+bad-review and review-writer models. Then the remedy ladder picks the
+cheapest repair whose trigger holds: let the rule decide, recalibrate,
+retune the threshold, retrain on a recent window with replay, fix
+features, or a new model. Each rung has its own gate on records it did not
+see and its own monthly cost cap. The weekly relearn is the retrain rung:
+in Propose mode a better model waits for you, in Auto mode it becomes the
+champion, and Roll back brings the old one back. See [how CEAP
+learns](docs/13-how-ceap-learns.md).
 
 ## First programs, on free public data
 

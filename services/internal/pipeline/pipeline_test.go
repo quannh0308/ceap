@@ -99,7 +99,7 @@ func TestOlistCardsShowARunStatePerStep(t *testing.T) {
 	if got := states(p.ColdStart); got != "done,done,done,attention,done,attention,done,attention" {
 		t.Fatal(got)
 	}
-	if got := states(p.Production); got != "not_run,not_run,not_run,not_run,done" {
+	if got := states(p.Production); got != "not_run,not_run,not_run,done,done" {
 		t.Fatal(got)
 	}
 	ingest := p.ColdStart[1]

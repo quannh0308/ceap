@@ -83,6 +83,9 @@ function DriftPanel({ h }: { h: ModelHealth }) {
 }
 
 function PredictionPanel({ f }: { f: HealthFeature }) {
+  if (f.bins.length <= 2) {
+    return <Card title="Prediction drift"><p>Too few distinct chances to judge: the reference chances fall in {f.bins.length} bins, so a PSI says nothing.</p></Card>;
+  }
   return (
     <Card title="Prediction drift">
       <p className="muted">The model&apos;s chances on today&apos;s records against the reference records, in the bins of the reference. PSI <Score value={f.psi} pin={f.pin} label="PSI of the chances" />, noise gives up to {f.nullPsi.toFixed(3)}: {DRIFT_WORDS[f.state].toLowerCase()}.</p>
@@ -115,6 +118,18 @@ function SkewPanel({ h }: { h: ModelHealth }) {
   );
 }
 
+function waitNote(h: ModelHealth): string {
+  const l = h.labels;
+  if (!l) return '';
+  const horizon = l.horizonDays ? `; the horizon is ${l.horizonDays} days` : '';
+  return horizon + (h.records && l.waiting < h.records.value ? '; the rest already have one' : '');
+}
+
+function earlierConcept(h: ModelHealth): string {
+  const earlier = h.concept?.state === 'not_measured' && h.series.some((s) => s.reason.includes('concept drift'));
+  return earlier ? ' Concept drift in the timeline below was measured on earlier data versions.' : '';
+}
+
 function LabelsPanel({ h }: { h: ModelHealth }) {
   const l = h.labels;
   if (!l) return null;
@@ -122,9 +137,9 @@ function LabelsPanel({ h }: { h: ModelHealth }) {
     <Card title="Labels">
       <ul className="plain-list">
         <li>Newest label: {l.newestLabel ? dateTime(l.newestLabel) : 'none yet'}</li>
-        <li><PinnedValue value={l.waiting} unit="count" pin={l.pin} label="predictions that wait for a label" /> predictions of the newest 60 days still wait for a label{l.horizonDays ? `; the horizon is ${l.horizonDays} days` : ''}.</li>
+        <li><PinnedValue value={l.waiting} unit="count" pin={l.pin} label="predictions that wait for a label" /> predictions of the newest 60 days still wait for a label{waitNote(h)}.</li>
         {l.late && <li>No new label within the horizon.</li>}
-        {h.concept && <li>{h.concept.text} {h.concept.pin && <SourceButton pin={h.concept.pin} label="Source" />}</li>}
+        {h.concept && <li>{h.concept.text} {h.concept.pin && <SourceButton pin={h.concept.pin} label="Source" />}{earlierConcept(h)}</li>}
       </ul>
     </Card>
   );

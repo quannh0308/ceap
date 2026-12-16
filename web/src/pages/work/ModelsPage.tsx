@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { readSpec, useProgramIds, usePrograms } from '../../api/queries';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
-import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { Banner, Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { ModelCard } from '../ModelCard';
 import { useOpenSource } from './SourcePanel';
 import { HEALTH_WORDS, useCreateMemo, useModels, type ModelRow } from './docQueries';
@@ -71,6 +71,12 @@ function ProgramModels() {
   return <>{models.map((m) => <ModelCard key={m.name} {...m} />)}</>;
 }
 
+function ReplayNote({ data }: { data?: { items: ModelRow[] } }) {
+  const rows = data?.items ?? [];
+  if (!rows.some((r) => /\((planted|replayed)/.test(r.health.reason))) return null;
+  return <Banner tone="info" icon="info">Some health checks ran on replayed or planted data versions: the labels are real, only the arrival of versions is replayed, and the planted shift is labelled planted.</Banner>;
+}
+
 export function ModelsPage() {
   const models = useModels();
   const [showPrograms, setShowPrograms] = useState(false);
@@ -80,6 +86,7 @@ export function ModelsPage() {
       {models.isPending && <Skeleton label="Listing every model" />}
       {models.isError && <ErrorState error={models.error} onRetry={() => void models.refetch()} />}
       {models.data && models.data.items.length === 0 && <EmptyState title="No model yet" text="Open a dataset and press Learn on What CEAP learned." />}
+      <ReplayNote data={models.data} />
       {models.data && models.data.items.length > 0 && (
         <Card label="Models">
           <table className="stack">
