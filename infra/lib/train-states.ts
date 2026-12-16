@@ -4,6 +4,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
+import { UNIT_ARG, readOwnerUnit } from './owner-unit';
 import { busName, stateTableName } from './ingest-jobs';
 import type { MlStackProps } from './ml-stack';
 
@@ -51,10 +52,11 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
     .when(sfn.Condition.jsonata("{% $decision.status = 'champion' %}"), promote(scope, props).next(emitPromoted(scope, props)).next(new sfn.Succeed(scope, 'Promoted')))
     .otherwise(reject(scope, props).next(new sfn.Succeed(scope, 'Rejected')));
   champion
+    .next(readOwnerUnit(scope, 'ReadOwnerUnit', stateTableName(props.config), tableArn(props), "'PROGRAM#' & $spec.program"))
     .next(nextVersion(scope, props))
     .next(runGlue(scope, 'Features', props.featuresJobName, {
       '--program': '{% $spec.program %}', '--dataset': '{% $spec.dataset %}', '--features_sql': '{% $spec.featuresSql %}', '--label': '{% $spec.label %}',
-      '--run_day': '{% $day %}',
+      '--run_day': '{% $day %}', '--unit': UNIT_ARG,
     }))
     .next(readManifest(scope, props))
     .next(checkLabels(scope, props, train));
@@ -64,7 +66,7 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
     .next(runGlue(scope, 'Evaluate', props.trainJobName, {
       '--prefix': '{% $prefix %}', '--k': '{% $string($spec.budgetPerDay) %}', '--min_lift': '{% $string($spec.minLift) %}',
       '--model_artifact': '{% $artifact %}', '--trees_key': "{% 'models/' & $model & '/' & $string($version) & '/trees.json' %}",
-      '--hyperparameters': `{% $string(${HYPER_EXPR}) %}`, '--xgboost': XGBOOST_TAG,
+      '--hyperparameters': `{% $string(${HYPER_EXPR}) %}`, '--xgboost': XGBOOST_TAG, '--unit': UNIT_ARG,
     }))
     .next(readMetrics(scope, props))
     .next(readScores(scope, props))

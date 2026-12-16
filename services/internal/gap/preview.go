@@ -35,6 +35,7 @@ type RunInput struct {
 	RunDay         string              `json:"runDay"`
 	Mode           string              `json:"mode"`
 	Joins          []store.DatasetRead `json:"joins"`
+	Unit           string              `json:"unit"`
 }
 
 type Starter interface {

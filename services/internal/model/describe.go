@@ -54,6 +54,7 @@ var ErrTrainingInProgress = errors.New("training_in_progress")
 type Target struct {
 	Program string `json:"program"`
 	Dataset string `json:"dataset"`
+	Unit    string `json:"unit,omitempty"`
 }
 
 type WorkflowStarter interface {

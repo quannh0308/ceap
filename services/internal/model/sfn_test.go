@@ -45,11 +45,11 @@ func TestStartTraining(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			id, err := NewStepFunctionsTrainer(tc.fake, "arn:train").StartTraining(context.Background(), "response-propensity", Target{Program: "review-request", Dataset: "olist"})
+			id, err := NewStepFunctionsTrainer(tc.fake, "arn:train").StartTraining(context.Background(), "response-propensity", Target{Program: "review-request", Dataset: "olist", Unit: "u_orders"})
 			if (err != nil) != tc.wantErr || (tc.want != nil && !errors.Is(err, tc.want)) {
 				t.Fatalf("err = %v", err)
 			}
-			if !tc.wantErr && (!strings.HasPrefix(id, "arn:exec:response-propensity-") || *tc.fake.started.Input != `{"dataset":"olist","model":"response-propensity","program":"review-request"}`) {
+			if !tc.wantErr && (!strings.HasPrefix(id, "arn:exec:response-propensity-") || *tc.fake.started.Input != `{"dataset":"olist","model":"response-propensity","program":"review-request","unit":"u_orders"}`) {
 				t.Fatalf("id %q input %v", id, tc.fake.started)
 			}
 		})

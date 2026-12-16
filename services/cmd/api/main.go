@@ -162,7 +162,7 @@ func main() {
 		log.Fatalf("start api: %v", err)
 	}
 	db, athenaClient := dynamodb.NewFromConfig(awsCfg), athena.NewFromConfig(awsCfg)
-	datasets, catalog := store.NewDatasets(db, cfg.TableName), loadCatalog()
+	datasets, catalog, orgs := store.NewDatasets(db, cfg.TableName), loadCatalog(), store.NewOrgs(db, cfg.TableName)
 	presigner := dataset.NewS3Presigner(s3.NewPresignClient(s3.NewFromConfig(awsCfg)), cfg.LandingBucket)
 	deps := api.Deps{
 		Datasets:  datasets,
@@ -175,22 +175,22 @@ func main() {
 		Drafter: llm.NewBedrockDrafter(guardBedrock(awsCfg, "drafter"), cfg.BedrockModelID), DatasetVersions: datasets,
 		Runs: store.NewRuns(db, cfg.TableName), Catalog: store.NewCatalog(db, cfg.TableName),
 		Tokens: &api.DynamoTokens{Client: db, Table: cfg.TableName}, Approvers: api.ExecutorApprovers{Configs: store.NewExecutors(db, cfg.TableName)},
-		Starter: gap.NewStepFunctionsStarter(sfn.NewFromConfig(awsCfg), cfg.RunMachine),
+		Starter: unitRuns{Starter: gap.NewStepFunctionsStarter(sfn.NewFromConfig(awsCfg), cfg.RunMachine), owners: orgs},
 		Events:  bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 		Ask:     buildAskDeps(awsCfg, cfg, db), Fix: buildFixDeps(awsCfg, cfg, db),
 		Route: buildRouteDeps(awsCfg, cfg, db), Hold: buildHoldConnectDeps(awsCfg, cfg, db),
 		Results: buildResultDeps(ctx, awsCfg, cfg, db),
 		Counts:  store.NewActions(db, cfg.TableName), Candidates: candidate.NewRegistry(db, cfg.TableName),
 		ActionDetails: actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
-		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine)},
+		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: unitTrainer{WorkflowStarter: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine), owners: orgs}},
 		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient), ReceiptFiles: result.S3Files{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
-		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg), Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Miner: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction}, Briefs: brief.Reader{Converse: guardBedrock(awsCfg, "brief"), Model: brief.Model}, BriefLater: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction},
+		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg, orgs), Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Miner: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction}, Briefs: brief.Reader{Converse: guardBedrock(awsCfg, "brief"), Model: brief.Model}, BriefLater: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction},
 		Worder: buildWorder(awsCfg, cfg), Roles: buildRoleTagger(awsCfg, cfg, store.NewGroups(db, cfg.TableName)), Groups: store.NewGroups(db, cfg.TableName), PackChoices: store.NewPacks(db, cfg.TableName),
 		CheckStore: store.NewChecks(db, cfg.TableName), Needs: store.NewNeeds(db, cfg.TableName), Sender: buildNeedSender(awsCfg, cfg, db), Agent: store.NewAgentStore(db, cfg.TableName, cfg.Stage, store.DefaultAgentBudgetUSD),
-		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Shadow: obs.ShadowRefusals{Client: cloudwatch.NewFromConfig(awsCfg), Stage: cfg.Stage}, Schedules: buildProgramSchedules(awsCfg, cfg), Home: buildHomeDeps(awsCfg, cfg, store.NewBlobs(db, cfg.TableName)),
+		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Shadow: obs.ShadowRefusals{Client: cloudwatch.NewFromConfig(awsCfg), Stage: cfg.Stage}, Schedules: buildProgramSchedules(awsCfg, cfg), Home: buildHomeDeps(awsCfg, cfg, store.NewBlobs(db, cfg.TableName), orgs),
 		Pins: store.NewPins(db, cfg.TableName), PinObjects: pinObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.ArtifactsBucket}, Docs: store.NewDocs(db, cfg.TableName), Health: api.HealthDeps{Store: store.NewHealth(db, cfg.TableName), MonitorJob: cfg.MonitorJob},
 		Trail: store.NewAudit(db, cfg.TableName, cfg.Stage), MemoWords: guardBedrock(awsCfg, "memo"), AuditArchive: buildArchive(awsCfg, cfg), Org: store.NewOrgManager(db, cfg.TableName, cfg.Stage), Names: &ask.UserPool{Client: cognitoidentityprovider.NewFromConfig(awsCfg), PoolID: cfg.UserPoolID}}
-	startLambda(awsCfg, cfg, deps, store.NewOrgs(db, cfg.TableName))
+	startLambda(awsCfg, cfg, deps, orgs)
 }
 
 func buildReadoutDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, athenaClient *athena.Client) api.ReadoutDeps {

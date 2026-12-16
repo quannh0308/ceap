@@ -8,6 +8,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
+import { ROOT_UNIT, UNIT_ARG } from './owner-unit';
 import { GAPS_TIMEOUT_MINUTES } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
@@ -128,6 +129,7 @@ export class RunWorkflow extends Construct {
       assign: {
         runId: `{% ${input}.runId %}`,
         programId: `{% ${input}.programId %}`,
+        unit: `{% $exists(${input}.unit) ? ${input}.unit : '${ROOT_UNIT}' %}`,
         programVersion: `{% ${input}.programVersion %}`,
         datasetVersion: `{% ${input}.datasetVersion %}`,
         datasetRows: `{% $exists(${input}.datasetRows) ? ${input}.datasetRows : 0 %}`,
@@ -152,6 +154,7 @@ export class RunWorkflow extends Construct {
         '--run_day': '{% $runDay %}',
         '--mode': '{% $mode %}',
         '--joins': '{% $string($joins) %}',
+        '--unit': UNIT_ARG,
       }),
       assign: {
         glue: '{% {"executionTime": $states.result.ExecutionTime, "workers": $states.result.NumberOfWorkers, "dpuSeconds": $states.result.DPUSeconds} %}',

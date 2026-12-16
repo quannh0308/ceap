@@ -9,6 +9,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
+import { UNIT_ARG, readOwnerUnit } from './owner-unit';
 import { anomalyJobName } from './anomaly-job';
 import { NAMESPACE } from './data-stack';
 import { GLUE_TIMEOUT_MINUTES, SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName } from './ingest-jobs';
@@ -98,6 +99,7 @@ export class IngestWorkflow extends Construct {
     const propose = this.proposeSchema(props, checks);
     propose.next(checks);
     return this.parseUpload()
+      .next(readOwnerUnit(this, 'ReadOwnerUnit', props.table.tableName, props.table.tableArn, "'DATASET#' & $id"))
       .next(ingesting)
       .next(catchInto(this.runJob(props.ingestJobName, 'RunIngest', {})))
       .next(catchInto(this.markStatus(props, 'MarkProfiling', 'PROFILING', {})))
@@ -113,7 +115,7 @@ export class IngestWorkflow extends Construct {
       glueJobName: job,
       integrationPattern: sfn.IntegrationPattern.RUN_JOB,
       taskTimeout: sfn.Timeout.duration(Duration.minutes(GLUE_TIMEOUT_MINUTES)),
-      arguments: sfn.TaskInput.fromObject({ '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}' }),
+      arguments: sfn.TaskInput.fromObject({ '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}', '--unit': UNIT_ARG }),
     });
     const failed = sfn.Pass.jsonata(this, failedId, { outputs: '{% $states.input %}' });
     failed.next(next);
@@ -272,6 +274,7 @@ export class IngestWorkflow extends Construct {
         '--dataset_version': '{% $string($version) %}',
         '--source_uri': '{% $sourceUri %}',
         '--format': '{% $format %}',
+        '--unit': UNIT_ARG,
         ...extra,
       }),
     });

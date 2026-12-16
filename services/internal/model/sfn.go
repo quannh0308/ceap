@@ -38,7 +38,7 @@ func (s *StepFunctionsTrainer) StartTraining(ctx context.Context, name string, t
 			return "", ErrTrainingInProgress
 		}
 	}
-	body, err := json.Marshal(map[string]string{"model": name, "program": target.Program, "dataset": target.Dataset})
+	body, err := json.Marshal(map[string]string{"model": name, "program": target.Program, "dataset": target.Dataset, "unit": target.Unit})
 	if err != nil {
 		return "", fmt.Errorf("encode training %s: %w", name, err)
 	}

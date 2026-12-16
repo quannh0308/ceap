@@ -124,6 +124,7 @@ test('the workflow walks INGESTING, PROFILING and READY in order', () => {
   }
   expect(order).toEqual([
     'ParseUpload',
+    'ReadOwnerUnit',
     'MarkIngesting',
     'RunIngest',
     'MarkProfiling',

@@ -14,6 +14,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/check"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/org"
 )
 
 type glueStarter interface {
@@ -23,13 +24,18 @@ type glueStarter interface {
 type glueChecks struct {
 	client glueStarter
 	jobs   []string
+	owners org.OwnerReader
 }
 
 func (g glueChecks) StartChecks(ctx context.Context, datasetID string, version int) error {
+	unit, err := org.UnitOf(ctx, g.owners, "dataset", datasetID)
+	if err != nil {
+		return err
+	}
 	for _, job := range g.jobs {
 		_, err := g.client.StartJobRun(ctx, &glue.StartJobRunInput{
 			JobName:   aws.String(job),
-			Arguments: map[string]string{"--dataset_id": datasetID, "--dataset_version": strconv.Itoa(version)},
+			Arguments: map[string]string{"--dataset_id": datasetID, "--dataset_version": strconv.Itoa(version), "--unit": unit},
 		})
 		if err != nil {
 			return fmt.Errorf("start %s on %s version %d: %w", job, datasetID, version, err)
@@ -38,42 +44,47 @@ func (g glueChecks) StartChecks(ctx context.Context, datasetID string, version i
 	return nil
 }
 
-type glueJobs struct{ client glueStarter }
+type glueJobs struct {
+	client glueStarter
+	owners org.OwnerReader
+}
 
 func (g glueJobs) StartJob(ctx context.Context, job string, plan home.Plan) error {
-	body, err := json.Marshal(plan)
-	if err != nil {
-		return fmt.Errorf("encode the %s plan of %s: %w", job, plan.Dataset, err)
-	}
-	if _, err := g.client.StartJobRun(ctx, &glue.StartJobRunInput{JobName: aws.String(job), Arguments: map[string]string{"--plan": string(body)}}); err != nil {
-		return fmt.Errorf("start %s on %s: %w", job, plan.Dataset, err)
-	}
-	return nil
+	return g.startPlan(ctx, job, plan.Dataset, plan)
 }
 
 func (g glueJobs) StartBrain(ctx context.Context, job string, plan brain.Plan) error {
+	return g.startPlan(ctx, job, plan.Dataset, plan)
+}
+
+func (g glueJobs) startPlan(ctx context.Context, job, datasetID string, plan any) error {
 	body, err := json.Marshal(plan)
 	if err != nil {
-		return fmt.Errorf("encode the brain plan of %s: %w", plan.Dataset, err)
+		return fmt.Errorf("encode the %s plan of %s: %w", job, datasetID, err)
 	}
-	if _, err := g.client.StartJobRun(ctx, &glue.StartJobRunInput{JobName: aws.String(job), Arguments: map[string]string{"--plan": string(body)}}); err != nil {
-		return fmt.Errorf("start %s on %s: %w", job, plan.Dataset, err)
+	unit, err := org.UnitOf(ctx, g.owners, "dataset", datasetID)
+	if err != nil {
+		return err
+	}
+	args := map[string]string{"--plan": string(body), "--unit": unit}
+	if _, err := g.client.StartJobRun(ctx, &glue.StartJobRunInput{JobName: aws.String(job), Arguments: args}); err != nil {
+		return fmt.Errorf("start %s on %s: %w", job, datasetID, err)
 	}
 	return nil
 }
 
-func buildHomeDeps(awsCfg aws.Config, cfg config.Config, blobs home.BlobStore) api.HomeDeps {
+func buildHomeDeps(awsCfg aws.Config, cfg config.Config, blobs home.BlobStore, owners org.OwnerReader) api.HomeDeps {
 	deps := api.HomeDeps{Blobs: blobs, RollupJob: cfg.RollupJob, StatusJob: cfg.StatusJob, BrainJob: cfg.BrainJob}
 	if cfg.RollupJob != "" || cfg.StatusJob != "" {
-		deps.Jobs = glueJobs{client: glue.NewFromConfig(awsCfg)}
+		deps.Jobs = glueJobs{client: glue.NewFromConfig(awsCfg), owners: owners}
 	}
 	if cfg.BrainJob != "" {
-		deps.Brain = glueJobs{client: glue.NewFromConfig(awsCfg)}
+		deps.Brain = glueJobs{client: glue.NewFromConfig(awsCfg), owners: owners}
 	}
 	return deps
 }
 
-func buildChecksRunner(awsCfg aws.Config, cfg config.Config) check.Runner {
+func buildChecksRunner(awsCfg aws.Config, cfg config.Config, owners org.OwnerReader) check.Runner {
 	if cfg.ChecksJob == "" {
 		return nil
 	}
@@ -81,5 +92,5 @@ func buildChecksRunner(awsCfg aws.Config, cfg config.Config) check.Runner {
 	if cfg.AnomalyJob != "" {
 		jobs = append(jobs, cfg.AnomalyJob)
 	}
-	return glueChecks{client: glue.NewFromConfig(awsCfg), jobs: jobs}
+	return glueChecks{client: glue.NewFromConfig(awsCfg), jobs: jobs, owners: owners}
 }
