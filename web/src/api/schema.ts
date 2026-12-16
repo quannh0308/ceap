@@ -4183,6 +4183,8 @@ export interface components {
             unit: string;
             /** @description The value in its display format */
             text: string;
+            /** @description True when the pin reads a dataset outside the caller's reach; the value shows and its source does not */
+            otherUnit?: boolean;
         };
         MemoInterval: {
             kind: string;

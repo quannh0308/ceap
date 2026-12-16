@@ -102,7 +102,35 @@ func (s *Server) GetMemo(ctx context.Context, req gen.GetMemoRequestObject) (gen
 	if e, ok := s.readDecisions(ctx)[req.Id]; ok {
 		m.State, m.Decided = memo.StateDecided, s.decidedOf(ctx, m, row.Version, e)
 	}
-	return gen.GetMemo200JSONResponse(convertMemo(m, row.Version)), nil
+	out := convertMemo(m, row.Version)
+	if err := s.markOtherUnitPins(ctx, out.Numbers); err != nil {
+		return nil, err
+	}
+	return gen.GetMemo200JSONResponse(out), nil
+}
+
+// markOtherUnitPins marks each number whose pin reads a dataset the caller may not read: the memo shows its value
+// and keeps its source closed.
+func (s *Server) markOtherUnitPins(ctx context.Context, numbers []gen.MemoNumber) error {
+	reach := access.ReachOf(ctx)
+	if reach.System() {
+		return nil
+	}
+	for i := range numbers {
+		objs, err := s.pinObjects(ctx, numbers[i].Pin)
+		if err != nil {
+			return err
+		}
+		kept, err := access.Keep(ctx, reach, "memo_pin", "read", objs, func(o *access.Object) access.Object { return *o })
+		if err != nil {
+			return err
+		}
+		if len(kept) < len(objs) {
+			other := true
+			numbers[i].OtherUnit = &other
+		}
+	}
+	return nil
 }
 
 func (s *Server) UpdateMemo(ctx context.Context, req gen.UpdateMemoRequestObject) (gen.UpdateMemoResponseObject, error) {

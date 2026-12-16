@@ -6729,6 +6729,7 @@ components:
         value: { type: number, format: double }
         unit: { type: string }
         text: { type: string, description: The value in its display format }
+        otherUnit: { type: boolean, description: True when the pin reads a dataset outside the caller's reach; the value shows and its source does not }
     MemoInterval:
       type: object
       required: [kind, mid, low, high, pin, text]

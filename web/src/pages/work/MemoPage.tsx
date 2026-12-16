@@ -12,7 +12,9 @@ export function PinnedText({ text, numbers }: { text: string; numbers: MemoNumbe
   const open = useOpenSource();
   return (
     <>
-      {splitPlaceholders(text, numbers).map((p, i) => (p.number
+      {splitPlaceholders(text, numbers).map((p, i) => (p.number?.otherUnit
+        ? <span key={i}>{p.number.text} <span className="muted">(source in another unit)</span></span>
+        : p.number
         ? <button key={i} type="button" className="pin-value" onClick={() => open(p.number!.pin)} aria-label={`${p.number.text} ${p.number.label}: show the source`}>{p.number.text}</button>
         : <span key={i}>{p.text}</span>))}
     </>

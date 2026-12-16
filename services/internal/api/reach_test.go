@@ -285,3 +285,22 @@ func TestLineageDropsSourcesOutsideReachWithACount(t *testing.T) {
 		t.Fatalf("root admin: %+v", got)
 	}
 }
+
+func TestAMemoNumberOverADatasetOutsideReachShowsItsValueWithoutItsSource(t *testing.T) {
+	r := newReachRig(org.ModeOn, "customer_id")
+	r.srv.deps.Pins = &memPins{items: map[string][]byte{
+		"p-orders": []byte(`{"id":"p-orders","kind":"sql","reads":[{"dataset":"olist_orders","version":1}]}`),
+		"p-both":   []byte(`{"id":"p-both","kind":"sql","reads":[{"dataset":"olist_orders","version":1},{"dataset":"paysim","version":2}]}`),
+	}}
+	numbers := []gen.MemoNumber{{Pin: "p-orders"}, {Pin: "p-both"}}
+	if err := r.srv.markOtherUnitPins(r.as("tuan"), numbers); err != nil {
+		t.Fatal(err)
+	}
+	if numbers[0].OtherUnit != nil || numbers[1].OtherUnit == nil || !*numbers[1].OtherUnit {
+		t.Errorf("tuan's numbers: %+v", numbers)
+	}
+	numbers = []gen.MemoNumber{{Pin: "p-both"}}
+	if err := r.srv.markOtherUnitPins(r.as("linh"), numbers); err != nil || numbers[0].OtherUnit != nil {
+		t.Errorf("root admin: %+v %v", numbers, err)
+	}
+}

@@ -3041,7 +3041,10 @@ type MemoList struct {
 // MemoNumber defines model for MemoNumber.
 type MemoNumber struct {
 	Label string `json:"label"`
-	Pin   string `json:"pin"`
+
+	// OtherUnit True when the pin reads a dataset outside the caller's reach; the value shows and its source does not
+	OtherUnit *bool  `json:"otherUnit,omitempty"`
+	Pin       string `json:"pin"`
 
 	// Text The value in its display format
 	Text  string  `json:"text"`
