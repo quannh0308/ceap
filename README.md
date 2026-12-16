@@ -57,54 +57,20 @@ Not for:
 - Read [why CEAP](docs/11-why-ceap.md) for what it does for a bank, a shop or a marketplace.
 - Read [how CEAP learns](docs/13-how-ceap-learns.md) for the terms every doc uses, for example test set, holdout (control group) and rule baseline.
 
-> **Status:** milestones 1-28, 30-33 and 35-38 are built, tested and
-> running on a dev stage in AWS. Milestone 25 is fully built, with the
-> drift view on the Candidates tab and the online scoring cost in the
-> preview. Small parts are left, as the
-> [implementation plan](docs/04-implementation-plan.md) lists row by row:
-> the log and trace tools (24), the landing-file cleanup (26), Ask by
-> email or Slack and the 30-day reminder (30), joins in the train workflow
-> (31) and the combined program run (32). Milestone 29 is partly built,
-> and milestone 34 is specified. Milestone 30 lists the data a
-> table lacks, why it matters and what it unlocks, and sends a request to
-> the owner by copy, a signed webhook or a hand-off file; the owner answers
-> through `POST /results`. Milestone 29 runs on
-> dev: a weekly program hands its list to your campaign tool as one file
-> per run, reads the receipts the tool posts or drops next to the file, and
-> measures the result against a control group that is never exported. See
-> [reliability, AI actions and model serving](docs/09-reliability-and-ai.md)
-> and [scale and availability](docs/10-scale-and-availability.md).
-> Milestone 31 lets one program combine datasets: `joins:` names up to 4
-> more tables, the gap SQL reads them as `{{dataset:<name>}}`, each run
-> records the version of every table it read, and data health counts rows
-> with no match in each joined table.
-> Milestone 32 loads five real Olist tables (about 100,000 orders); a
-> combined review request over orders, customers and reviews found the
-> 646 delivered orders with no review that Athena counts
-> ([real data](docs/12-real-data.md)).
-> Milestones 35 (data home) and 36 (a brain for the data home) are
-> done. Milestone 37 (brief and proposals) is built: give CEAP data
-> alone, or data plus a short brief. CEAP checks each statement of the
-> brief against the data with pinned SQL; on Olist it contradicts
-> "customer_id is one person" with 99,441 ids for 96,096 people. It then
-> shows one proposal per goal to accept, edit or reject. Milestone 38
-> (training recipe and trust) is built: every new model version runs six
-> label checks before it trains, saves its recipe, and gets calibrated
-> chances and 95% intervals ([how CEAP learns](docs/13-how-ceap-learns.md)).
-> Milestone 33: CEAP mines a dataset and the tables linked
-> to it for notable facts and asks about the strongest ones, for example
-> why 1-star Olist reviews come with deliveries 21.3 days after purchase
-> against 10.7 days for 5-star ones. Every number comes from SQL pinned to
-> the current version of each table. CEAP mines once per new version and
-> stores the result; each question opens a prefilled program, check or
-> data request, and RFM segments (Champions, Loyal, New, At risk and
-> Dormant) group the customers. CEAP also lists who could review the items that have
-> none, ranked by need, recency and past reviews, words each question
-> with a grounded language model under the number guard, and proposes one
-> drill-down query that runs only when a person clicks it. The list uses
-> the score of the champion `response-propensity` model when one exists, column roles come
-> from rules, cached Titan embeddings and the model for unclear columns,
-> and a link CEAP found is joined for good with one click.
+### The flow, and where its code lives
+
+```text
+1. Data in      upload, profile, personal values split    jobs/src/ceap_jobs/{ingest,profile,personal}, services/internal/dataset
+2. Understand   story, column roles, checks, facts         jobs/src/ceap_jobs/{checks,anomaly}, services/internal/{check,brief,business,home}
+3. Act          gaps, chooser, arbiter, executors          apps/, services/internal/{program,gap,chooser,arbiter,executor}
+4. Prove        holdout readout, memos, reports, pins      services/internal/{readout,result,memo,report,pin}
+5. Model loop   learn, gate, in use, monitor, fix ladder   jobs/src/ceap_jobs/{brain,train,trust,monitor,remedy}, services/cmd/scorer
+   Platform     API, access, store, infra, GUI             services/internal/{api,access,org,store}, infra/lib, web/src
+```
+
+Each model follows one [lifecycle](docs/13-how-ceap-learns.md#the-model-lifecycle).
+The state of every milestone is in the
+[implementation plan](docs/04-implementation-plan.md).
 
 ## What problem does it solve?
 
@@ -324,49 +290,14 @@ small seeded synthetic fixtures.
 | Libraries | aws-sdk-go-v2, aws-lambda-go, oapi-codegen, MCP Go SDK, PySpark, XGBoost, scikit-learn |
 | Build and CI | AWS CDK, GitHub Actions, uv, npm workspaces, mise |
 
-## Repository layout
-
-```text
-services/   Go module: API, MCP server, chooser, arbiter, executors, scorer, CLI
-jobs/       Python: Glue jobs, training, data download
-apps/       app manifests; template apps hold a program spec, SQL and templates
-web/        React GUI
-infra/      AWS CDK app
-fixtures/   seeded synthetic test data
-docs/       design docs and figures
-```
-
 ## Roadmap
 
 ![Milestones](docs/figures/fig5_timeline.png)
 
-38 milestones are planned, each a feature with its own Kiro spec in
-[.kiro/specs](.kiro/specs). Milestones 1-8 build the core loop for Auto-fill
-and Ask (Gate A). Milestones 9-13 add agents, models, fraud holds, data fixes
-and the full GUI. Milestones 14-17 add the [App Store](docs/08-app-store.md),
-and 18 redesigns the GUI. Milestones 19-25 add
-[reliability and AI actions](docs/09-reliability-and-ai.md): idempotent app
-calls, queues, tracing, grounded Enrich (RAG), one evaluation harness, an
-operations agent and online scoring. Milestone 26 proves
-[scale and availability](docs/10-scale-and-availability.md). Milestone 27
-explains any dataset, finds what is wrong with it and proposes the fix.
-Milestones 28-38 cover the story, campaign lists, data requests, combined
-and real data, business questions, learned ranking, the data home, the
-brain, the brief, and the training recipe and trust. Milestone 41a adds
-organizations and teams: one tree of units, roles that hold on a subtree,
-and a move of a running stage into a root unit. Milestone 41b1 puts one
-generated guard in front of every caller (web app, MCP tools, ops agent and
-scorer): a person outside a team's reach gets 404, and inside it without
-the right gets 403. Milestone 41c gives every job its owning unit, and
-each reader of raw personal values reads only the table of the one dataset
-it works on. Milestone 41d names each dataset's steward, lets a team share
-an object read-only or for use for 90 days, sends data requests to the
-people who own the data, and caps each team's AI and Glue spend and how
-often it contacts customers. Milestone 41e adds a unit picker in the top
-bar, so each page shows one team's work; counts, rows, spend and models
-added up by unit, each number with its source; and an audit trail you can
-read for one team.
-See the [implementation plan](docs/04-implementation-plan.md).
+Each milestone is a feature with its own Kiro spec in
+[.kiro/specs](.kiro/specs). The
+[implementation plan](docs/04-implementation-plan.md) lists every
+milestone, what a user can do after it, its effort and its state.
 
 ## Docs
 
@@ -386,7 +317,7 @@ See the [implementation plan](docs/04-implementation-plan.md).
   and the trade-offs.
 - [High-level design](docs/02-hld.md): architecture, program spec, data
   model, datasets, model training, API and MCP, tech stack and plan.
-- [Implementation plan](docs/04-implementation-plan.md): 38 milestones,
+- [Implementation plan](docs/04-implementation-plan.md): every milestone,
   gates, effort and the test plan per milestone.
 - [Entities](docs/05-entities.md): logic entities, data-store entities,
   lifecycles and the rules they keep.
