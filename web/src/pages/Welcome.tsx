@@ -4,6 +4,7 @@ import { ProofTiles } from '../components/welcome/ProofTiles';
 import '../components/welcome/welcome.css';
 import { story } from '../content/story';
 import { Button } from '../ui/Button';
+import { Logo } from '../ui/Logo';
 
 const demoUrl = 'https://github.com/quannh0308/ceap#try-it';
 
@@ -13,6 +14,7 @@ export function Welcome({ onSignIn, error }: { onSignIn: () => void; error?: str
     <main className="wl">
       <section className="wl-hero" aria-labelledby="wl-headline">
         <div className="wl-pitch">
+          <Logo size={56} className="wl-logo" />
           <h1 id="wl-headline" className="wl-headline">{w.headline}</h1>
           <p className="wl-sub">{w.sub}</p>
           {error && <p role="alert">{error}</p>}

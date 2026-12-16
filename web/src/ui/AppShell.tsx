@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useUnit, withUnit } from '../lib/unit';
 import { Icon, type IconName } from './Icon';
+import { Logo } from './Logo';
 
 export interface Place {
   to: string;
@@ -56,7 +57,7 @@ export function AppShell({ demo, account, search, unit, badges = {}, children }:
   return (
     <div className="shell">
       <header className="top-bar">
-        <Link to="/" className="brand">CEAP</Link>
+        <Link to="/" className="brand"><Logo />CEAP</Link>
         {unit}
         {search}
         {demo && <span className="demo-chip" role="status">Demo data</span>}

@@ -1,3 +1,5 @@
+<img src="web/public/logo.svg" width="72" height="72" alt="CEAP logo: a loop around a data point that leaves as an arrow forward">
+
 # CEAP
 
 <!-- story:start -->
