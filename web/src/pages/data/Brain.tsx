@@ -77,8 +77,20 @@ function UsedBy({ id, model, actions }: { id: string; model: LearnedModel; actio
   );
 }
 
+const USE_STATES: Record<string, { label: string; tone: 'success' | 'warning' | 'neutral' }> = {
+  in_use: { label: 'In use', tone: 'success' },
+  test_only: { label: 'Champion, test only', tone: 'warning' },
+  rule_in_use: { label: 'Rule in use', tone: 'neutral' },
+  not_used: { label: 'Not in use', tone: 'neutral' },
+};
+
+function chipOf(model: LearnedModel) {
+  if (model.state === 'champion' && model.use) return USE_STATES[model.use.state];
+  return MODEL_STATES[model.state] ?? { label: model.state, tone: 'neutral' as const };
+}
+
 function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; actions: SuggestedAction[] }) {
-  const state = MODEL_STATES[model.state] ?? { label: model.state, tone: 'neutral' as const };
+  const state = chipOf(model);
   const drivers = model.decider === 'rule' ? [] : model.drivers ?? [];
   const title = <>{model.outcome} <Chip tone={state.tone}>{state.label}</Chip></>;
   const trained = model.version !== undefined;
@@ -88,6 +100,7 @@ function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; ac
         {trained && <TrustLine recipe={model.recipe} trust={model.trust} />}
         <p className="verdict">{describeModel(model)}</p>
         {!trained && <LabelCount model={model} />}
+        {model.use && <p className="use-line">{model.use.text}</p>}
         <RuleLines model={model} />
         <UsedBy id={id} model={model} actions={actions} />
         {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${model.outcome}`} /></>}

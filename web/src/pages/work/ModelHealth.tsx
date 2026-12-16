@@ -5,11 +5,19 @@ import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../../ui/Surface
 import { HEALTH_WORDS } from './docQueries';
 import { DRIFT_WORDS, PSI_DRIFTED, PSI_WATCH, scaleOf, share, useModelHealth, type HealthFeature, type ModelHealth, type ShadowPoint } from './healthQueries';
 import { PinnedValue, SourceButton, useOpenSource } from './SourcePanel';
-import { STATE_WORDS, type StepCard } from './queries';
+import { type StepCard } from './queries';
 
 const HEALTH_TONES: Record<string, Tone> = { healthy: 'success', watch: 'warning', attention: 'error', not_monitored: 'neutral' };
 const DRIFT_TONES: Record<string, Tone> = { stable: 'neutral', watch: 'warning', drifted: 'error' };
 const STEP_TONES: Record<string, Tone> = { done: 'success', attention: 'warning', not_run: 'neutral' };
+const STEP_WORDS: Record<string, string> = { done: 'Done', attention: 'Found something', not_run: 'Not run' };
+
+function StepLink({ link }: { link?: string }) {
+  if (!link) return null;
+  if (link.startsWith('#')) return <a href={link} className="text-link">Details</a>;
+  if (link.startsWith('/')) return <Link to={link} className="text-link">Open</Link>;
+  return null;
+}
 
 function StepView({ card }: { card: StepCard }) {
   return (
@@ -21,7 +29,7 @@ function StepView({ card }: { card: StepCard }) {
       <p className="step-does muted">{card.does}</p>
       <p className="step-text">{card.text}</p>
       {card.next && <p className="step-next"><strong>Next:</strong> {card.next}</p>}
-      <div className="step-foot"><Chip tone={STEP_TONES[card.state] ?? 'neutral'}>{STATE_WORDS[card.state]}</Chip></div>
+      <div className="step-foot"><Chip tone={STEP_TONES[card.state] ?? 'neutral'}>{STEP_WORDS[card.state] ?? card.state}</Chip> <StepLink link={card.link} /></div>
     </li>
   );
 }
@@ -122,6 +130,11 @@ function LabelsPanel({ h }: { h: ModelHealth }) {
   );
 }
 
+function gainText(v?: number): string {
+  if (v === undefined) return 'not measured';
+  return `${v >= 0 ? '+' : ''}${(100 * v).toFixed(1)}%`;
+}
+
 function PointRow({ p }: { p: ShadowPoint }) {
   const pos = (v: number) => `${Math.max(0, Math.min(100, (v - 0.4) / 0.6 * 100))}%`;
   const span = (lo: number, hi: number) => ({ left: pos(lo), width: `calc(${pos(hi)} - ${pos(lo)})` });
@@ -129,8 +142,9 @@ function PointRow({ p }: { p: ShadowPoint }) {
     <tr>
       <th scope="row">Data version {p.dataVersion}</th>
       <td>{count(p.records)} records, {count(p.positives)} positive</td>
-      <td>{p.championVersion ? `version ${p.championVersion}` : 'the rule'}: AUC {p.championAuc.toFixed(3)} ({p.championLow.toFixed(3)} to {p.championHigh.toFixed(3)})</td>
+      <td>{p.championVersion ? `version ${p.championVersion}` : 'the rule (band rates)'}: AUC {p.championAuc.toFixed(3)} ({p.championLow.toFixed(3)} to {p.championHigh.toFixed(3)})</td>
       <td>version {p.challengerVersion}: AUC <Score value={p.challengerAuc} pin={p.pin} label="challenger AUC" /> ({p.challengerLow.toFixed(3)} to {p.challengerHigh.toFixed(3)})</td>
+      <td>{gainText(p.challengerGain)}</td>
       <td className="ci-cell" aria-hidden="true">
         <span className="ci ci-champion" style={span(p.championLow, p.championHigh)} />
         <span className="ci ci-challenger" style={span(p.challengerLow, p.challengerHigh)} />
@@ -143,14 +157,15 @@ function ShadowPanel({ h }: { h: ModelHealth }) {
   return (
     <Card title="Champion vs challenger">
       {h.challenger === undefined ? <p>No challenger: no earlier champion and no other version that passed the label checks has a saved model.</p> : (
-        <p className="muted">Version {h.challenger} scores each new data version next to what decides now. No action reads its scores. When labels arrive, CEAP compares the two on the same records, with 95% intervals. It compares them only with each other: open records differ from the reviewed records of the test set.</p>
+        <p className="muted">Version {h.challenger}{h.challengerRole ? `, ${h.challengerRole},` : ''} scores each new data version next to what decides now. No action reads its scores. When labels arrive, CEAP compares the two on the same records, with 95% intervals. It compares them only with each other: open records differ from the reviewed records of the test set.</p>
       )}
       {h.points.length === 0 ? <p>No labels have arrived yet for shadow-scored records.</p> : (
         <table className="stack">
-          <thead><tr><th scope="col">Scored on</th><th scope="col">Labels</th><th scope="col">What decides</th><th scope="col">Challenger</th><th scope="col"><span className="visually-hidden">Intervals</span></th></tr></thead>
+          <thead><tr><th scope="col">Scored on</th><th scope="col">Labels</th><th scope="col">What decides</th><th scope="col">Challenger</th><th scope="col">Top-10% gain of the challenger</th><th scope="col"><span className="visually-hidden">Intervals</span></th></tr></thead>
           <tbody>{h.points.map((p) => <PointRow key={p.dataVersion} p={p} />)}</tbody>
         </table>
       )}
+      {h.gateText && <p className="muted" id="gate">{h.gateText}</p>}
     </Card>
   );
 }
@@ -160,8 +175,9 @@ function Series({ h }: { h: ModelHealth }) {
   return (
     <Card title="Health over data versions">
       <ol className="series-list">
-        {h.series.map((s) => <li key={s.dataVersion}><Chip tone={HEALTH_TONES[s.state]}>{HEALTH_WORDS[s.state]}</Chip> Data version {s.dataVersion}{s.replay ? ` (${s.replay})` : ''}: {s.reason}</li>)}
+        {h.series.map((s) => <li key={s.dataVersion}><Chip tone={HEALTH_TONES[s.state]}>{HEALTH_WORDS[s.state]}</Chip> Data version {s.dataVersion}{s.replay ? ` (${s.replay})` : ''}: {s.reason}{s.note && <span className="muted"> {s.note}</span>}</li>)}
       </ol>
+      <p className="muted">Concept drift is a change in how the features relate to the label; CEAP measures it only on new labels (doc 13, How CEAP learns).</p>
     </Card>
   );
 }
@@ -192,6 +208,17 @@ function BackLinks({ family }: { family?: string }) {
   return <p><Link to={`/data/${family}/brain`}>Back to What CEAP learned</Link> · <Link to="/models">All models</Link></p>;
 }
 
+function Notes({ h }: { h: ModelHealth }) {
+  return (
+    <>
+      {h.replay && <Banner tone="info" icon="info">Data version {h.dataVersion}: {h.replay}. The labels are real; only the arrival of versions is replayed{h.replay.startsWith('planted') ? ', and the shift is planted' : ''}.</Banner>}
+      {h.skipped && <Banner tone="info" icon="info">{h.skipped} This is a cost cap: the monitor runs at most 2 times a day per dataset and up to USD 5.00 a month. The next data version starts the next run.</Banner>}
+      {h.attention && <Banner tone="warning" icon="info">{h.attention}</Banner>}
+      {h.next && !h.attention && <p className="next-step"><strong>Next:</strong> {h.next} <Link to={`/models/${h.ref}/remedy`} className="text-link">Remedies</Link></p>}
+    </>
+  );
+}
+
 export function ModelHealthPage() {
   const { name = '' } = useParams();
   const health = useModelHealth(name);
@@ -203,14 +230,13 @@ export function ModelHealthPage() {
       <PageHeader title={`Model health: ${h.name}`} subtitle={`Learned on ${h.family ?? 'a program'}`}>
         <p className="verdict health-verdict"><Chip tone={HEALTH_TONES[h.state]}>{HEALTH_WORDS[h.state]}</Chip> {h.verdict}</p>
       </PageHeader>
-      {h.replay && <Banner tone="info" icon="info">Data version {h.dataVersion}: {h.replay}. The labels are real; only the arrival of versions is replayed{h.replay.startsWith('planted') ? ', and the shift is planted' : ''}.</Banner>}
-      {h.skipped && <Banner tone="warning" icon="info">{h.skipped}</Banner>}
+      <Notes h={h} />
       <section aria-label="Model health steps" className="loop">
         <ol className="step-grid step-grid-five">{h.steps.map((c) => <StepView key={c.number} card={c} />)}</ol>
       </section>
       <Reference h={h} />
       <Body h={h} />
-      <p className="muted">Where the error comes from: not run yet. Remedy ladder: not run yet; the weekly relearn retrains and promotes on its own.</p>
+      <p><Link to={`/models/${h.ref}/gaps`}>Where the error comes from</Link> · <Link to={`/models/${h.ref}/remedy`}>Remedies</Link></p>
       <BackLinks family={h.family} />
     </div>
   );

@@ -43,13 +43,22 @@ export function PinnedValue({ value, unit, pin, label }: { value: number; unit: 
   );
 }
 
+function DataVersions({ pin }: { pin: Pin }) {
+  const scored = pin.params?.dataVersion;
+  if (!scored) return null;
+  const ref = pin.params?.referenceDataVersion;
+  const replay = pin.params?.replay ? ` (${pin.params.replay})` : '';
+  return <p>Data version {scored}{replay}{ref ? `, compared with the reference from data version ${ref}` : ''}. Each table below is read at its own table version and cut to that data version.</p>;
+}
+
 function Reads({ pin }: { pin: Pin }) {
-  if (!pin.reads?.length) return null;
+  if (!pin.reads?.length) return <DataVersions pin={pin} />;
   return (
     <div>
       <h3 className="source-heading">Data it read</h3>
+      <DataVersions pin={pin} />
       <ul className="plain-list">
-        {pin.reads.map((r) => <li key={`${r.dataset}@${r.version}`}><code>{r.dataset}</code> version {r.version}</li>)}
+        {pin.reads.map((r) => <li key={`${r.dataset}@${r.version}`}><code>{r.dataset}</code> table version {r.version}</li>)}
       </ul>
       {pin.reads.some((r) => r.snapshot) && (
         <details className="source-details">

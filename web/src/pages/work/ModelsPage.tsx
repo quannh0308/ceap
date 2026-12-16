@@ -41,6 +41,7 @@ function Health({ row }: { row: ModelRow }) {
     <>
       {row.health.link ? <Link to={row.health.link} aria-label={`${HEALTH_WORDS[row.health.state]}: open the model health of ${row.name}`}>{chip}</Link> : chip}
       <br /><span className="muted">{row.health.reason}</span>
+      {row.health.next && <><br /><span><strong>Next:</strong> {row.health.next}</span></>}
     </>
   );
 }

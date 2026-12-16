@@ -16,7 +16,8 @@ test('the model health page leads with the verdict, then five loop 2 cards and t
   const cards = within(steps).getAllByRole('listitem');
   expect(cards).toHaveLength(5);
   expect(cards[0].className).toContain('step-attention');
-  expect(within(cards[0]).getByText('Needs attention')).toBeInTheDocument();
+  expect(within(cards[0]).getByText('Found something')).toBeInTheDocument();
+  expect(within(cards[3]).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/models/low-score-risk@olist_orders/remedy');
   const titles = [...container.querySelectorAll('.card h2, .card h3')].map((h) => h.textContent);
   expect(titles).toEqual(['Data drift per feature', 'Prediction drift', 'Training-serving skew (known at training)', 'Labels', 'Champion vs challenger', 'Health over data versions']);
   expect(screen.getByText(/Data version 7: planted/)).toHaveTextContent('and the shift is planted');
