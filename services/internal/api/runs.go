@@ -29,7 +29,11 @@ func buildRunRequest(id string, body *gen.PreviewRequest) gap.PreviewRequest {
 }
 
 func (s *Server) PostProgramRun(ctx context.Context, req gen.PostProgramRunRequestObject) (gen.PostProgramRunResponseObject, error) {
-	r, err := gap.StartLiveRun(ctx, s.buildGapDeps(), buildRunRequest(req.Id, req.Body))
+	in := buildRunRequest(req.Id, req.Body)
+	if err := s.checkRunReads(ctx, in.ProgramID, in.Version); err != nil {
+		return nil, err
+	}
+	r, err := gap.StartLiveRun(ctx, s.buildGapDeps(), in)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +60,11 @@ func (s *Server) PostRunApproval(ctx context.Context, req gen.PostRunApprovalReq
 }
 
 func (s *Server) PostProgramPreview(ctx context.Context, req gen.PostProgramPreviewRequestObject) (gen.PostProgramPreviewResponseObject, error) {
-	r, err := gap.StartPreview(ctx, s.buildGapDeps(), buildRunRequest(req.Id, req.Body))
+	in := buildRunRequest(req.Id, req.Body)
+	if err := s.checkRunReads(ctx, in.ProgramID, in.Version); err != nil {
+		return nil, err
+	}
+	r, err := gap.StartPreview(ctx, s.buildGapDeps(), in)
 	if err != nil {
 		return nil, err
 	}

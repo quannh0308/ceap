@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/gap"
@@ -20,6 +21,9 @@ func (s *Server) buildDatasetReader() program.DatasetReader {
 func (s *Server) PostPrograms(ctx context.Context, req gen.PostProgramsRequestObject) (gen.PostProgramsResponseObject, error) {
 	if req.Body == nil {
 		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
+	}
+	if err := checkProgramReads(ctx, access.ReachOf(ctx), req.Body.SpecYaml, req.Body.GapsSql); err != nil {
+		return nil, err
 	}
 	apps, pending := s.buildInstalledApps(ctx)
 	sub := program.Submission{SpecYAML: req.Body.SpecYaml, GapsSQL: req.Body.GapsSql, Actor: s.deps.Actor(ctx), Stage: s.cfg.Stage, Now: s.deps.Now(), Apps: apps}
@@ -135,6 +139,9 @@ func (s *Server) syncSchedule(ctx context.Context, v program.Version) error {
 }
 
 func (s *Server) StartScheduledRun(ctx context.Context, programID string) error {
+	if err := s.checkRunReads(ctx, programID, 0); err != nil {
+		return fmt.Errorf("start the scheduled run of %s: %w", programID, err)
+	}
 	r, err := gap.StartLiveRun(ctx, s.buildGapDeps(), gap.PreviewRequest{ProgramID: programID})
 	if err != nil {
 		return fmt.Errorf("start the scheduled run of %s: %w", programID, err)

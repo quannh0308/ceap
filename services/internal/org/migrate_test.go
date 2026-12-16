@@ -40,6 +40,9 @@ func TestPlanGivesApproversAdminAndOthersScientist(t *testing.T) {
 	if p.RootChannel.Kind != "webhook" || len(p.Overrides) != 1 || !strings.HasPrefix(p.Overrides[0], "paysim: copy") {
 		t.Fatalf("channel: %+v %v", p.RootChannel, p.Overrides)
 	}
+	if p.Org.HashKey != "default" {
+		t.Fatalf("the organization does not keep the 39a key ceap/<stage>/personal-key: %q", p.Org.HashKey)
+	}
 	if def, _ := org.PlanRootMove(org.Census{Pool: []org.PoolUser{{Sub: "s1", Approver: true}}}, "", moveAt); def.Root.Name != "Your organization" || def.RootChannel.Kind != "copy" {
 		t.Fatalf("defaults: %+v", def.Root)
 	}
