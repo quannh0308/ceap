@@ -68,7 +68,7 @@ export function DataPage() {
   const hidden = all.length - filterTestData(all, false).length;
   return (
     <div className="page">
-      <PageHeader title="Data" subtitle="The files CEAP reads. It never changes them; actions go to the places you connect." actions={<LinkButton to="/data/new" icon="upload">Upload a file</LinkButton>} />
+      <PageHeader title="Data" subtitle="The files CEAP reads. It never changes them; actions go to the places you connect." actions={<LinkButton to="/data/new" icon="upload">Add data</LinkButton>} />
       {hidden > 0 && <div className="chip-row"><Chip onClick={() => setShowTest(!showTest)} selected={showTest}>Show test data ({hidden})</Chip></div>}
       {list.isPending && <Skeleton />}
       {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}

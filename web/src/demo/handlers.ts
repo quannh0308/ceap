@@ -18,6 +18,7 @@ import { buildBrainHandlers, createBrainState, type BrainState } from './brain';
 import { buildBriefHandlers, createBriefState, type BriefState } from './briefs';
 import { buildWorkbenchHandlers } from './workbench';
 import { buildOrgHandlers, createOrgState, type OrgState } from './org';
+import { buildImportHandlers, createImportState, type ImportState } from './imports';
 
 type SchemaConfirmation = components['schemas']['SchemaConfirmation'];
 
@@ -40,6 +41,7 @@ export interface DemoState {
   briefs?: BriefState;
   docs?: DocState;
   org?: OrgState;
+  imports?: ImportState;
   joins: Record<string, string[]>;
 }
 
@@ -149,5 +151,6 @@ export function buildDemoHandlers(base: string, state: DemoState = createDemoSta
 }
 
 function buildDemoOrgHandlers(base: string, state: DemoState): HttpHandler[] {
-  return buildOrgHandlers(base, (state.org ??= createOrgState()));
+  const ready = (id: string) => { state.datasets[id] = { ...state.datasets.online_retail, id, version: 1, status: 'READY' }; };
+  return [...buildOrgHandlers(base, (state.org ??= createOrgState())), ...buildImportHandlers(base, (state.imports ??= createImportState()), ready)];
 }

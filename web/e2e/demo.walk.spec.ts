@@ -18,7 +18,7 @@ const STOPS: Stop[] = [
   { name: 'data-actions', path: '/data/olist_orders/actions', heading: 'Actions' },
   { name: 'data-tables', path: '/data/olist_orders/details/tables', heading: 'Olist orders' },
   { name: 'data-adds', path: '/data/olist_orders/details/adds', heading: 'Columns CEAP adds' },
-  { name: 'upload', path: '/data/new', heading: 'Upload a file' },
+  { name: 'upload', path: '/data/new', heading: 'Add data' },
   { name: 'programs', path: '/programs', heading: 'Programs' },
   { name: 'program-overview', path: '/programs/catalog-fill', heading: 'Every stock code should have a correct description' },
   { name: 'program-runs', path: '/programs/catalog-fill?tab=runs', heading: 'Every stock code should have a correct description' },
