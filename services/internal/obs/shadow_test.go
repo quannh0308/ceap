@@ -49,6 +49,7 @@ func TestShadowRefusalsSumsEachOperationOverTheWindow(t *testing.T) {
 	}
 	q := m.in[0]
 	if !strings.Contains(aws.ToString(q.MetricDataQueries[0].Expression), `{ceap-dev/access,operation} MetricName="ShadowRefusals"', 'Sum', 604800`) ||
+		aws.ToString(q.MetricDataQueries[0].Label) != "${PROP('Dim.operation')}" ||
 		!q.StartTime.Equal(now.Add(-7*24*time.Hour)) || aws.ToString(m.in[1].NextToken) != "next" {
 		t.Errorf("query: %+v", q)
 	}

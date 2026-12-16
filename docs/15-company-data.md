@@ -167,3 +167,50 @@ was refused. Such a pin now needs the right on the root unit.
 
 **To roll back.** An admin of the root sets the mode to `log` or `off` in
 Settings > Organization, or `PUT /org/enforce`. It holds within 60 seconds.
+
+## Reach inside lists, mining and responses (built in milestone 41b2)
+
+**Verdict:** on dev (mode `on`) a scientist of Orders and delivery gets
+404 on the PaySim dataset of Fraud, its personal findings, its data home,
+brain and questions. The scientist's lists and search hold nothing outside
+reach, and mining PaySim for Fraud read no Olist table.
+
+**How it filters.** The guard puts the person's reach on each call. Every
+catalog read takes it, and lists take `unit` to keep one subtree. Work the
+system does for a family (mining, link discovery, the data home, the
+brain) uses the reach of the unit that owns the family's main dataset. A
+dataset of another unit joins only through a `use` grant, and on a hashed
+key (`__h`) only with `joinHashed`. Through a grant, a dataset comes back
+without its personal column findings and with `personalHidden`.
+
+**What dev showed (2026-12-16, 04:28Z to 04:35Z).** Setup: `paysim` moved
+to Fraud; the test user got scientist on Orders and delivery. Every other
+object stays on the root unit.
+
+| Call | Orders scientist | Root admin |
+|---|---|---|
+| `GET /datasets/paysim`, `/insights`, `/brain`, `/home`, `/questions` | 404 | 200 |
+| `GET /models/repurchase@olist_orders_full/health`, `GET /memos/<memo>` (root objects) | 404 | 200 |
+| `GET /datasets`, `/programs`, `/models`, `/memos`, `/proposals`, `/search?q=pay` | 0 items | 8, 3, 5, 1, 1, 1 items |
+| `GET /datasets?unit=u_fraud` | 404 | `paysim` only |
+| `GET /alarms`, `GET /agent` | 403 needs read on Example Group | 200 (`/alarms` 500, a known IAM gap) |
+
+With a 1-hour `read` grant on `paysim` to Orders and delivery, the
+scientist saw `paysim` in `GET /datasets`. `getDatasetInsights` came back
+with `personalData` empty and `personalHidden: true`; the admin still saw
+`name_orig` and `name_dest`. A write (`PUT /datasets/paysim/brief`) gave
+403 "needs build on Fraud". The grant was deleted after the check.
+
+Mining `paysim` for Fraud logged 10 `access_denied` lines for person
+`unit:u_fraud` (7 datasets, 3 programs), and its reads are `paysim` only.
+
+**The 7-day count.** A log metric filter counts `access_denied_shadow` per
+operation (`ceap-dev/access`, `ShadowRefusals`). Dev runs in `on`, so two
+probe lines were written to the API log; Settings > Organization then
+showed "would have refused 2 calls".
+
+**Not checked live.** Dev holds no PaySim model version and no PaySim memo,
+so their 404 rests on unit tests (`services/internal/access`). The
+`joinHashed` rule, lineage counts and memo "source in another unit" are
+unit-tested only.
+

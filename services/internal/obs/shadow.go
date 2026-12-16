@@ -15,6 +15,9 @@ type MetricDataAPI interface {
 	GetMetricData(ctx context.Context, in *cloudwatch.GetMetricDataInput, opts ...func(*cloudwatch.Options)) (*cloudwatch.GetMetricDataOutput, error)
 }
 
+// operationLabel makes CloudWatch name each series by its operation; a search result is otherwise named by its metric.
+const operationLabel = "${PROP('Dim.operation')}"
+
 // ShadowCount is how many calls of one operation mode on would have refused.
 type ShadowCount struct {
 	Operation string
@@ -33,7 +36,7 @@ func (s ShadowRefusals) CountShadowRefusals(ctx context.Context, now time.Time, 
 	expr := fmt.Sprintf(`SEARCH('{ceap-%s/access,operation} MetricName="ShadowRefusals"', 'Sum', %d)`, s.Stage, period)
 	in := &cloudwatch.GetMetricDataInput{
 		StartTime: aws.Time(now.Add(-window)), EndTime: aws.Time(now),
-		MetricDataQueries: []types.MetricDataQuery{{Id: aws.String("shadow"), Expression: aws.String(expr), Period: aws.Int32(period)}},
+		MetricDataQueries: []types.MetricDataQuery{{Id: aws.String("shadow"), Expression: aws.String(expr), Period: aws.Int32(period), Label: aws.String(operationLabel)}},
 	}
 	sums := map[string]float64{}
 	for {
