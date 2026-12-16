@@ -190,29 +190,29 @@ func (m *Manager) MoveUnit(ctx context.Context, sub, id, parent string) (Unit, e
 	return moved[0], m.record(ctx, sub, u.ID, "unit.move", text, u)
 }
 
-func (m *Manager) SetMember(ctx context.Context, sub, unitID, person string, role Role) (Member, error) {
+func (m *Manager) SetMember(ctx context.Context, sub, unitID, person string, role Role) (MemberView, error) {
 	_, u, err := m.unitOf(ctx, unitID)
 	if err != nil {
-		return Member{}, err
+		return MemberView{}, err
 	}
 	if _, err := m.authorize(ctx, sub, u, Administer); err != nil {
-		return Member{}, err
+		return MemberView{}, err
 	}
 	who, err := m.findPerson(ctx, person)
 	if err != nil {
-		return Member{}, err
+		return MemberView{}, err
 	}
 	if role != Admin {
 		if err := m.keepAnAdmin(ctx, u, person); err != nil {
-			return Member{}, err
+			return MemberView{}, err
 		}
 	}
 	mb := Member{Sub: person, Unit: u.ID, Role: role, Email: who.Email, By: sub, At: m.Now().UTC()}
 	if err := m.Store.PutMember(ctx, mb); err != nil {
-		return Member{}, err
+		return MemberView{}, err
 	}
 	m.Resolver.Forget(person)
-	return mb, m.record(ctx, sub, u.ID, "member.set", fmt.Sprintf("Gave %s the role %s on %s", cmpOr(who.Email, person), role, u.Name), u)
+	return MemberView{Member: mb, UnitName: u.Name}, m.record(ctx, sub, u.ID, "member.set", fmt.Sprintf("Gave %s the role %s on %s", cmpOr(who.Email, person), role, u.Name), u)
 }
 
 func (m *Manager) RemoveMember(ctx context.Context, sub, unitID, person string) error {

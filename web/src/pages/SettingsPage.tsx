@@ -7,11 +7,13 @@ import { Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { AgentAccess } from './AgentAccess';
 import { OpsAgentCard } from './OpsAgentCard';
+import { OrgSection } from './org/OrgSection';
 import { CapabilityTable } from './work/Capabilities';
 
 const SECTIONS = [
   { id: 'agents', label: 'Agent access' },
   { id: 'operations', label: 'Operations agent' },
+  { id: 'organization', label: 'Organization' },
   { id: 'about', label: 'About' },
 ];
 
@@ -45,9 +47,10 @@ export function SettingsPage() {
   const current = SECTIONS.some((s) => s.id === section) ? section : 'agents';
   return (
     <div className="page">
-      <PageHeader title="Settings" subtitle="Agent access, the operations agent and this installation. Models moved to Models in the menu." />
+      <PageHeader title="Settings" subtitle="Your organization, agent access, the operations agent and this installation. Models moved to Models in the menu." />
       <Tabs label="Settings" tabs={SECTIONS} current={current} onSelect={(id) => navigate(`/settings/${id}`)} />
       <TabPanel id={current}>
+        {current === 'organization' && <OrgSection />}
         {current === 'agents' && <AgentAccess />}
         {current === 'operations' && <OpsAgentCard />}
         {current === 'about' && <AboutSection />}

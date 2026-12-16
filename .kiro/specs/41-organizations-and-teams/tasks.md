@@ -58,8 +58,8 @@ Risks that could double a part:
   - [x] 4.2 `services/cmd/orgmove`: org, root unit, owner items, members from `approvers` and the pool, channel carry-over, the stage switch to `log`
   - _Requirements: 3.1-3.9_
 
-- [ ] 41a.5 Settings > Organization, Tree and Members (0.5-1 day)
-  - [ ] 5.1 Test first: Tree shows units in reach with kind and member count, and units above as names only; Members adds, changes and removes a role; roles from above show as "from <unit>"; 390 px
+- [x] 41a.5 Settings > Organization, Tree and Members (0.5-1 day)
+  - [x] 5.1 Test first: Tree shows units in reach with kind and member count, and units above as names only; Members adds, changes and removes a role; roles from above show as "from <unit>"; 390 px
   - _Requirements: 12.2, 12.3_
 
 - [ ] 41a.6 Proof and docs (0.5 day)

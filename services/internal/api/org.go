@@ -174,7 +174,7 @@ func (s *Server) PutUnitMember(ctx context.Context, req gen.PutUnitMemberRequest
 	if err != nil {
 		return nil, err
 	}
-	return gen.PutUnitMember200JSONResponse(convertMember(org.MemberView{Member: mb})), nil
+	return gen.PutUnitMember200JSONResponse(convertMember(mb)), nil
 }
 
 func (s *Server) DeleteUnitMember(ctx context.Context, req gen.DeleteUnitMemberRequestObject) (gen.DeleteUnitMemberResponseObject, error) {

@@ -3372,3 +3372,39 @@ table.stack th {
     margin: 14mm;
   }
 }
+
+.org-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-unit {
+  padding: 8px 0;
+  padding-inline-start: calc(var(--org-depth, 0) * 20px);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  overflow-wrap: anywhere;
+}
+
+.org-unit-name {
+  font-weight: 600;
+}
+
+.org-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin-top: 12px;
+}
+
+@media (max-width: 599px) {
+  .org-unit {
+    padding-inline-start: calc(var(--org-depth, 0) * 8px);
+  }
+
+  .org-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

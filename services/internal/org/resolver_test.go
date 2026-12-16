@@ -135,7 +135,7 @@ func TestMembersAreChangedOnlyByAnAdminAndAudited(t *testing.T) {
 		t.Fatalf("approver set a role: %v", err)
 	}
 	mb, err := mg.SetMember(ctx, "linh", "u_care", "tuan", org.Scientist)
-	if err != nil || mb.Email != "tuan@example.com" || mb.By != "linh" {
+	if err != nil || mb.Email != "tuan@example.com" || mb.By != "linh" || mb.UnitName != "Customer care" {
 		t.Fatalf("set: %+v %v", mb, err)
 	}
 	if _, err := mg.SetMember(ctx, "linh", "u_care", "nobody", org.Viewer); !errors.Is(err, org.ErrNotFound) {
