@@ -47,7 +47,7 @@ class Metrics:
     k: int
     value_at_budget: float
     champion_value: float
-    lift: float
+    gain_at_budget: float
     precision_at_k: float
     auc: float
     replay_auc: float | None = None
@@ -114,19 +114,26 @@ def evaluate_candidate(
         raise TrainError("bad_scores", "candidate, champion and labels must cover the same rows")
     mine = value_at_budget(candidate, labels, k)
     theirs = value_at_budget(champion, labels, k)
-    lift = (mine - theirs) / theirs if theirs else (1.0 if mine > 0 else 0.0)
-    return Metrics(k, mine, theirs, lift, mine, score_auc(candidate, labels), replay_auc)
+    gain = (mine - theirs) / theirs if theirs else (1.0 if mine > 0 else 0.0)
+    return Metrics(k, mine, theirs, gain, mine, score_auc(candidate, labels), replay_auc)
 
 
-def decide_promotion(metrics: Metrics, min_lift: float, calibration: float = 0.0) -> Decision:
-    if metrics.lift < min_lift:
-        reason = f"gain at budget over the champion {metrics.lift:.4f} < {min_lift}"
+def decide_promotion(
+    metrics: Metrics, min_gain_at_budget: float, calibration: float = 0.0
+) -> Decision:
+    if metrics.gain_at_budget < min_gain_at_budget:
+        reason = (
+            f"gain at budget over the champion {metrics.gain_at_budget:.4f} < {min_gain_at_budget}"
+        )
         return Decision(REJECTED, reason)
     if calibration > MAX_CALIBRATION:
         return Decision(
             REJECTED, f"calibration error {calibration:.4f} > {MAX_CALIBRATION} after calibration"
         )
-    return Decision(CHAMPION, f"gain at budget over the champion {metrics.lift:.4f} >= {min_lift}")
+    return Decision(
+        CHAMPION,
+        f"gain at budget over the champion {metrics.gain_at_budget:.4f} >= {min_gain_at_budget}",
+    )
 
 
 def measure_ece(chances: Sequence[float], labels: Sequence[int]) -> float:
@@ -208,7 +215,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--artifacts_bucket", required=True)
     parser.add_argument("--prefix", required=True)
     parser.add_argument("--k", type=int, required=True)
-    parser.add_argument("--min_lift", type=float, default=0.02)
+    parser.add_argument("--min_gain_at_budget", type=float, default=0.02)
     parser.add_argument("--champion_scores")
     parser.add_argument("--replay_auc", type=float)
     for part in ("train", "validation", "calibration", "manifest"):
@@ -229,8 +236,8 @@ def write_recipe(manifest: Mapping[str, Any], args: argparse.Namespace, rule: st
         "seed": int(params["seed"]) if "seed" in params else None,
         "rule": {"name": rule},
         "judge": {
-            "measure": "lift",
-            "minLift": args.min_lift,
+            "measure": "gainAtBudget",
+            "minGainAtBudget": args.min_gain_at_budget,
             "budget": args.k,
             "maxCalibration": MAX_CALIBRATION,
             "draws": args.draws,
@@ -273,8 +280,11 @@ def run(argv: list[str], s3: ObjectStore, learn: Learner = train_xgboost) -> Dec
     trust = dict(manifest.get("trust", {})) | assess_trust(
         candidate, champion, labels, calibration, args.draws
     )
-    decision = decide_promotion(metrics, args.min_lift, trust["calibrationAfter"])
-    model = asdict(decision) | {"lift": metrics.lift, "recipe": write_recipe(manifest, args, rule)}
+    decision = decide_promotion(metrics, args.min_gain_at_budget, trust["calibrationAfter"])
+    model = asdict(decision) | {
+        "gainAtBudget": metrics.gain_at_budget,
+        "recipe": write_recipe(manifest, args, rule),
+    }
     model["trust"] = json.dumps(trust, sort_keys=True)
     write_outputs(s3, bucket, prefix, model, metrics)
     s3.put_object(Bucket=bucket, Key=args.model_key, Body=booster.save())

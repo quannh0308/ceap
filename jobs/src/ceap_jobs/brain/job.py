@@ -36,7 +36,7 @@ from ceap_jobs.brain.goal import GOAL_RULE, define_goal, is_goal
 from ceap_jobs.brain.judge import (
     CHAMPION,
     MAX_CALIBRATION,
-    MIN_LIFT,
+    MIN_GAIN_AT_TOP,
     judge_challenger,
     measure_calibration,
     rank_drivers,
@@ -170,8 +170,8 @@ def write_recipe(outcome: str, params: dict[str, Any], weight: float, draws: int
         "classWeight": {"scalePosWeight": weight},
         "rule": {"name": RULE_NAMES.get(outcome, outcome), "version": RULE_VERSION},
         "judge": {
-            "measure": "liftAtTop",
-            "minLiftAtTop": MIN_LIFT,
+            "measure": "gainAtTop",
+            "minGainAtTop": MIN_GAIN_AT_TOP,
             "minGapLow": 0.0,
             "maxCalibration": MAX_CALIBRATION,
             "draws": draws,
@@ -226,7 +226,7 @@ def learn_outcome(
         "calibrator": calibrator,
     }
     drivers = rank_drivers(gains, FEATURES, FEATURE_NAMES, to_matrix(rows), labels_of(rows))
-    numbers = {"auc": j.auc, "ruleAuc": j.rule_auc, "gapLow": j.gap_low, "liftAtTop": j.lift_at_top}
+    numbers = {"auc": j.auc, "ruleAuc": j.rule_auc, "gapLow": j.gap_low, "gainAtTop": j.gain_at_top}
     numbers = {k: round(v, 4) for k, v in (numbers | {"calibration": j.calibration}).items()}
     found = {"state": j.state, "reason": j.reason, "drivers": drivers}
     return out | numbers | found, Calibrated(predict, calibrator)
@@ -606,7 +606,7 @@ def record_version(
 ) -> dict[str, Any]:
     pk = {"S": f"MODEL#{name}"}
     version = int(previous.get("lastVersion") or previous.get("version") or 0) + 1
-    names = ("auc", "ruleAuc", "gapLow", "liftAtTop", "calibration")
+    names = ("auc", "ruleAuc", "gapLow", "gainAtTop", "calibration")
     metrics = {k: model[k] for k in names if k in model}
     body = metrics | {"examples": model["examples"], "positives": model["positives"]}
     item = {

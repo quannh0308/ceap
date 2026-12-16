@@ -38,7 +38,7 @@ test('models explain themselves and offer Train now only with outcomes', async (
   await userEvent.click((await screen.findAllByText('Program models: details and Train now')).at(-1)!);
   expect((await screen.findAllByText(/Train now appears once this program has outcomes/)).length).toBeGreaterThan(0);
   expect(describeModel(null, 'answered')[1]).toMatch(/not in use yet/);
-  expect(describeModel({ name: 'm', program: 'p', versions: [], champion: { version: 1, status: 'champion', trainedAt: '', metrics: { k: 1, valueAtBudget: 1, championValue: 1, lift: -0.1, precisionAtK: 0, auc: 0 } } }, 'x')[1]).toMatch(/does not beat/);
+  expect(describeModel({ name: 'm', program: 'p', versions: [], champion: { version: 1, status: 'champion', trainedAt: '', metrics: { k: 1, valueAtBudget: 1, championValue: 1, gainAtBudget: -0.1, precisionAtK: 0, auc: 0 } } }, 'x')[1]).toMatch(/does not beat/);
 });
 
 test('agent access lists tokens and creates one with plain choices', async () => {

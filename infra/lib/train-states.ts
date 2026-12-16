@@ -34,7 +34,7 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
   });
   const champion = readChampion(scope, props);
   const train = runGlue(scope, 'Train', props.trainJobName, {
-    '--prefix': '{% $prefix %}', '--k': '{% $string($spec.budgetPerDay) %}', '--min_lift': '{% $string($spec.minLift) %}',
+    '--prefix': '{% $prefix %}', '--k': '{% $string($spec.budgetPerDay) %}', '--min_gain_at_budget': '{% $string($spec.minGainAtBudget) %}',
     '--model_key': `{% ${modelKey('booster.json')} %}`, '--trees_key': `{% ${modelKey('trees.json')} %}`,
     '--hyperparameters': `{% $string(${HYPER_EXPR}) %}`, '--unit': UNIT_ARG,
   }, { artifact: `{% 's3://${props.artifacts.bucketName}/' & ${modelKey('booster.json')} %}` });
@@ -166,7 +166,7 @@ function readScores(scope: Construct, props: TrainStateProps): tasks.CallAwsServ
 
 const SCORE_FIELDS: [string, string][] = [
   ['k', 'k'], ['valueAtBudget', 'value_at_budget'], ['championValue', 'champion_value'],
-  ['lift', 'lift'], ['precisionAtK', 'precision_at_k'], ['auc', 'auc'],
+  ['gainAtBudget', 'gain_at_budget'], ['precisionAtK', 'precision_at_k'], ['auc', 'auc'],
 ];
 
 function metricsMap(): string {
@@ -184,7 +184,7 @@ function versionItem(status: string): string {
 
 function candidateItem(status: string): string {
   const id = "$model & '@' & $string($version)";
-  const card = "{'M': {'metric': {'S': 'lift_at_budget'}, 'value': {'N': $string($scores.lift ? $scores.lift : 0)}, "
+  const card = "{'M': {'metric': {'S': 'gain_at_budget'}, 'value': {'N': $string($scores.gain_at_budget ? $scores.gain_at_budget : 0)}, "
     + "'rows': {'N': $string($scores.k ? $scores.k : 0)}, 'failed': {'N': '0'}, 'coverage': {'N': '1'}, 'costPerAction': {'N': '0'}, "
     + "'auc': {'N': $string($scores.auc ? $scores.auc : 0)}}}";
   return `{'pk': {'S': 'CANDIDATE#' & $spec.program}, 'sk': {'S': 'model#' & ${id}}, 'program': {'S': $spec.program}, `
@@ -242,7 +242,7 @@ function emitPromoted(scope: Construct, props: TrainStateProps): tasks.CallAwsSe
         Source: 'ceap',
         DetailType: 'ModelPromoted',
         EventBusName: busName(props.config),
-        Detail: "{% $string({'model': $model, 'program': $spec.program, 'version': $version, 'previousVersion': $previous, 'lift': $decision.lift}) %}",
+        Detail: "{% $string({'model': $model, 'program': $spec.program, 'version': $version, 'previousVersion': $previous, 'gainAtBudget': $decision.gainAtBudget}) %}",
       }],
     },
     iamResources: [`arn:aws:events:${props.config.region}:${props.config.account}:event-bus/${busName(props.config)}`],

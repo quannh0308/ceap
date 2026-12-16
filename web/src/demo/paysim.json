@@ -1379,13 +1379,13 @@
       "target": 0.05
     },
     "kinds": [],
-    "lift": null,
+    "uplift": null,
     "metric": "loss_vs_holdout",
     "model": {
       "championVersion": 4,
       "k": 20,
       "modelValue": 0,
-      "offlineLift": 1,
+      "offlineGainAtBudget": 1,
       "replayed": false,
       "ruleValue": 0
     },

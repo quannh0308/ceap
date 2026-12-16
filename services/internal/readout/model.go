@@ -17,16 +17,16 @@ const (
 )
 
 type Champion struct {
-	Version     int
-	OfflineLift float64
+	Version             int
+	OfflineGainAtBudget float64
 }
 
 type ModelSection struct {
 	Version               int
-	OfflineLift           float64
+	OfflineGainAtBudget   float64
 	K                     int
 	ModelValue, RuleValue float64
-	HoldoutLift           *float64
+	HoldoutGainAtBudget   *float64
 	Replayed              bool
 	ReplayAUC             *float64
 }
@@ -91,11 +91,11 @@ func readModel(ctx context.Context, q QueryRunner, params []string, p program.Sp
 	if k <= 0 {
 		k = DefaultAskBudget
 	}
-	m := &ModelSection{Version: c.Version, OfflineLift: c.OfflineLift, K: k, ReplayAUC: replayAUC, Replayed: replayAUC != nil}
+	m := &ModelSection{Version: c.Version, OfflineGainAtBudget: c.OfflineGainAtBudget, K: k, ReplayAUC: replayAUC, Replayed: replayAUC != nil}
 	m.ModelValue, m.RuleValue = compareOrders(scored, k)
 	if m.RuleValue > 0 {
-		lift := round((m.ModelValue - m.RuleValue) / m.RuleValue)
-		m.HoldoutLift = &lift
+		gain := round((m.ModelValue - m.RuleValue) / m.RuleValue)
+		m.HoldoutGainAtBudget = &gain
 	}
 	return m, nil
 }

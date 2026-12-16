@@ -16,7 +16,7 @@ from tests.train.fake_model import train_fake_model
 
 RUN_DAY = date(2018, 10, 1)
 BUDGET = 20
-MIN_LIFT = 0.02
+MIN_GAIN_AT_BUDGET = 0.02
 COLUMNS = ("n_events", "avg_delay_days", "avg_purchase_hour", "avg_purchase_weekday")
 
 
@@ -33,7 +33,7 @@ def measure_gate_b(spark: SparkSession) -> dict[str, Any]:
         "train": len(train),
         "validation": len(validation),
         "metrics": metrics,
-        "decision": decide_promotion(metrics, MIN_LIFT),
+        "decision": decide_promotion(metrics, MIN_GAIN_AT_BUDGET),
         "leaks": sum(
             1
             for r in rows
@@ -49,7 +49,7 @@ def test_gate_b_response_model_against_the_rule_at_the_same_budget(spark: SparkS
     assert result["leaks"] == 0
     assert result["validation"] > BUDGET
     assert m.k == BUDGET
-    assert (result["decision"].status == "champion") == (m.lift >= MIN_LIFT)
+    assert (result["decision"].status == "champion") == (m.gain_at_budget >= MIN_GAIN_AT_BUDGET)
     assert (result["train"], result["validation"]) == (1738, 53)
     assert (m.value_at_budget, m.champion_value) == (0.75, 0.85)
     assert round(m.auc, 3) == 0.636
@@ -83,7 +83,12 @@ def test_gate_b_backtest_over_six_windows(spark: SparkSession) -> None:
     rule = sum(w[1] for w in windows) / len(windows)
     print(
         json.dumps(
-            {"windows": windows, "model": model, "rule": rule, "lift": (model - rule) / rule}
+            {
+                "windows": windows,
+                "model": model,
+                "rule": rule,
+                "gain_at_budget": (model - rule) / rule,
+            }
         )
     )
     assert windows == [

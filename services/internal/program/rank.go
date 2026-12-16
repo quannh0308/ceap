@@ -22,8 +22,8 @@ func ValidateRank(ctx context.Context, s Spec, dir fs.FS, owners ModelOwners) ([
 	}
 	var r report
 	checkRankFeatures(&r, s.Rank.Features, dir)
-	if s.Rank.MinLift < 0 || s.Rank.BudgetPerDay < 0 {
-		r.addProblem("rank", "min_lift and budget_per_day must be 0 or more")
+	if s.Rank.MinGainAtBudget < 0 || s.Rank.BudgetPerDay < 0 {
+		r.addProblem("rank", "min_gain_at_budget and budget_per_day must be 0 or more")
 	}
 	owner, err := owners.OwnerOfModel(ctx, s.Rank.Model)
 	if err != nil {

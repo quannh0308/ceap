@@ -43,9 +43,9 @@ func sampleActions() []home.Action {
 }
 
 func TestLearnedRows(t *testing.T) {
-	low := brain.Model{Name: "low-score-risk", Version: 12, State: "rejected", Decider: "rule", LiftAtTop: f64(0.0279), Scores: &brain.Scores{}, Trust: passed}
-	writer := brain.Model{Name: "review-writer", Version: 12, State: "champion", Decider: "model", LiftAtTop: f64(0.2007), Scores: &brain.Scores{}, Trust: passed}
-	repeat := brain.Model{Name: "repurchase", Version: 12, State: "rejected", LiftAtTop: f64(-0.3187), Trust: passed}
+	low := brain.Model{Name: "low-score-risk", Version: 12, State: "rejected", Decider: "rule", GainAtTop: f64(0.0279), Scores: &brain.Scores{}, Trust: passed}
+	writer := brain.Model{Name: "review-writer", Version: 12, State: "champion", Decider: "model", GainAtTop: f64(0.2007), Scores: &brain.Scores{}, Trust: passed}
+	repeat := brain.Model{Name: "repurchase", Version: 12, State: "rejected", GainAtTop: f64(-0.3187), Trust: passed}
 	failed := brain.Model{Name: "x", Version: 3, State: "failed_checks", Trust: json.RawMessage(`{"checks":[{"name":"negatives","passed":false,"detail":"6 in the train split"}]}`)}
 	actions := sampleActions()
 	cases := []struct {
@@ -84,7 +84,7 @@ func TestLearnedRows(t *testing.T) {
 }
 
 func TestChampionWithoutActionAndNoExpected(t *testing.T) {
-	m := brain.Model{Name: "goal", Version: 2, State: "champion", Decider: "model", LiftAtTop: f64(0.109), Scores: &brain.Scores{}}
+	m := brain.Model{Name: "goal", Version: 2, State: "champion", Decider: "model", GainAtTop: f64(0.109), Scores: &brain.Scores{}}
 	r, _ := Learned(context.Background(), &fakePins{}, "olist", nil, &m, nil)
 	if !strings.HasPrefix(r.Verdict, "Champion: 10.9% better") {
 		t.Fatal(r.Verdict)

@@ -17,7 +17,7 @@ export interface RankedProgram {
   featuresSql: string;
   label: string;
   budgetPerDay: number;
-  minLift: number;
+  minGainAtBudget: number;
   serving: string;
 }
 

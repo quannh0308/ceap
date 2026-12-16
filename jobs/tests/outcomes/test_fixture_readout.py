@@ -118,17 +118,17 @@ def readout(spark: SparkSession) -> dict[str, Any]:
     return {"model": model, "arms": summarize_arms(outcomes), "results": results, "first": first}
 
 
-def test_replayed_outcomes_join_on_the_fixture_and_show_a_lift(readout: dict[str, Any]) -> None:
+def test_replayed_outcomes_join_on_the_fixture_and_show_an_uplift(readout: dict[str, Any]) -> None:
     arms = readout["arms"]
     (nt, kt), (nh, kh) = arms["treated"], arms["holdout"]
-    lift = kt / nt - kh / nh
+    uplift = kt / nt - kh / nh
     print(
         f"replay AUC {readout['model'].auc:.3f}, treated {kt}/{nt}, "
-        f"holdout {kh}/{nh}, lift {lift:.3f}"
+        f"holdout {kh}/{nh}, uplift {uplift:.3f}"
     )
     assert nh >= 30 and nt >= 30
     assert abs(nh / (nt + nh) - SHARE) < 0.03
-    assert lift > 0.1
+    assert uplift > 0.1
 
 
 def test_replay_reruns_write_no_duplicate_answers(readout: dict[str, Any]) -> None:

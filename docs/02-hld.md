@@ -361,7 +361,7 @@ review, a repeat order) CEAP trains a model on past examples and judges
 it against the rule baseline on a time-based test set: the newest 20% of
 examples by label time. The model becomes the champion model only when it
 beats the rule clearly. Its AUC gap must be above 0 at the lower 95%
-bound, its top-10% gain over the rule (`liftAtTop`) must be at least
+bound, its top-10% gain over the rule (`gainAtTop`) must be at least
 0.10, and its calibration error after calibration must be at most 0.05.
 Otherwise its status is `rejected`, and the rule decides with band
 rates: each band of the rule gets the outcome rate measured on the

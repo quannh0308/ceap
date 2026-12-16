@@ -109,7 +109,7 @@ func (s *Server) readChampion(ctx context.Context, spec program.Spec) (*readout.
 	if err != nil || !found {
 		return nil, err
 	}
-	return &readout.Champion{Version: v.Version, OfflineLift: v.Metrics.Lift}, nil
+	return &readout.Champion{Version: v.Version, OfflineGainAtBudget: v.Metrics.GainAtBudget}, nil
 }
 
 func (s *Server) applyLiveCheck(ctx context.Context, programID string, r readout.Readout) (*gen.LiveCheck, error) {

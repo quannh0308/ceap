@@ -53,7 +53,7 @@ func (f *fakeDB) Query(_ context.Context, in *dynamodb.QueryInput, _ ...func(*dy
 func seed(t *testing.T) *fakeDB {
 	db := &fakeDB{items: map[string]map[string]types.AttributeValue{}}
 	for n, status := range []string{StatusRetired, StatusChampion, StatusRejected} {
-		db.put(t, "response-propensity", VersionKey(n+1), Version{Version: n + 1, Program: "review-request", Status: status, Metrics: Metrics{K: 20, Lift: 0.1}})
+		db.put(t, "response-propensity", VersionKey(n+1), Version{Version: n + 1, Program: "review-request", Status: status, Metrics: Metrics{K: 20, GainAtBudget: 0.1}})
 	}
 	db.put(t, "response-propensity", ChampionKey, pointerItem{Version: 2})
 	return db

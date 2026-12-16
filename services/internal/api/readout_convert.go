@@ -47,8 +47,8 @@ func convertReadout(r readout.Readout) gen.Readout {
 		out.Arms.Challenger = &arm
 	}
 	out.HoldoutShare.Target, out.HoldoutShare.Actual = r.HoldoutShare.Target, r.HoldoutShare.Actual
-	if r.Lift != nil {
-		out.Lift = &gen.Lift{Abs: r.Lift.Abs, Ci95: r.Lift.CI95[:]}
+	if r.Uplift != nil {
+		out.Uplift = &gen.Uplift{Abs: r.Uplift.Abs, Ci95: r.Uplift.CI95[:]}
 	}
 	if a := r.Autofill; a != nil {
 		out.Autofill = &gen.ReadoutAutofill{MaskedAccuracy: a.MaskedAccuracy, Checked: a.Checked, ExpectedCorrectRate: a.ExpectedCorrectRate}
@@ -69,8 +69,8 @@ func convertReadout(r readout.Readout) gen.Readout {
 	out.Value, out.Delivery = convertValue(r.Value), convertDelivery(r.Delivery)
 	if m := r.Model; m != nil {
 		out.Model = &gen.ReadoutModel{
-			ChampionVersion: m.Version, OfflineLift: m.OfflineLift, K: m.K, ModelValue: m.ModelValue, RuleValue: m.RuleValue,
-			HoldoutLift: m.HoldoutLift, Replayed: m.Replayed, ReplayAuc: m.ReplayAUC,
+			ChampionVersion: m.Version, OfflineGainAtBudget: m.OfflineGainAtBudget, K: m.K, ModelValue: m.ModelValue, RuleValue: m.RuleValue,
+			HoldoutGainAtBudget: m.HoldoutGainAtBudget, Replayed: m.Replayed, ReplayAuc: m.ReplayAUC,
 		}
 	}
 	return out

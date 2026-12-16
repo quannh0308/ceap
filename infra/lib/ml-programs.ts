@@ -3,7 +3,7 @@ import * as path from 'path';
 import type { RankedProgram } from './ml-stack';
 
 export const APPS_DIR = path.join(__dirname, '..', '..', 'apps');
-export const DEFAULT_MIN_LIFT = 0.02;
+export const DEFAULT_MIN_GAIN_AT_BUDGET = 0.02;
 export const DEFAULT_BUDGET = 20;
 
 export function readTopLevel(lines: string[]): Record<string, string> {
@@ -40,7 +40,7 @@ export function readRankedProgram(dir: string): RankedProgram | undefined {
     featuresSql: sql.replaceAll('{{subject}}', top.subject),
     label: rank.label ?? '',
     budgetPerDay: Number(rank.budget_per_day ?? DEFAULT_BUDGET),
-    minLift: Number(rank.min_lift ?? DEFAULT_MIN_LIFT),
+    minGainAtBudget: Number(rank.min_gain_at_budget ?? DEFAULT_MIN_GAIN_AT_BUDGET),
     serving: rank.serving ?? 'batch',
   };
 }

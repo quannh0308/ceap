@@ -24,7 +24,7 @@ function readDefinition(): string {
 test('the train state machine trains XGBoost in the Glue train job, with no SageMaker step', () => {
   template.hasResourceProperties('AWS::StepFunctions::StateMachine', { StateMachineName: 'ceap-test-train', TracingConfiguration: { Enabled: true } });
   const definition = readDefinition();
-  for (const part of ['glue:startJobRun.sync', 'transactWriteItems', 'ModelPromoted', 'CHAMPION', 'CANDIDATE#', 'CHAMPION#model', 'lift_at_budget']) {
+  for (const part of ['glue:startJobRun.sync', 'transactWriteItems', 'ModelPromoted', 'CHAMPION', 'CANDIDATE#', 'CHAMPION#model', 'gain_at_budget']) {
     expect(definition).toContain(part);
   }
   expect(definition.toLowerCase()).not.toContain('sagemaker');
@@ -67,7 +67,7 @@ test('training runs weekly per ranked program and scoring runs daily', () => {
 
 test('the ranked programs come from the program folders', () => {
   const ranked = listRankedPrograms();
-  expect(ranked.map((p) => [p.program, p.model, p.budgetPerDay, p.minLift])).toEqual([
+  expect(ranked.map((p) => [p.program, p.model, p.budgetPerDay, p.minGainAtBudget])).toEqual([
     ['fraud-check', 'fraud-risk', 20, 0.02],
     ['review-request', 'response-propensity', 20, 0.02],
   ]);
@@ -109,7 +109,7 @@ test('the train workflow may put and update the items its decision transaction w
 
 test('every version row carries the evaluation metrics the registry reads', () => {
   const definition = readDefinition();
-  for (const name of ['valueAtBudget', 'championValue', 'precisionAtK', 'auc', 'lift']) expect(definition).toContain(`'${name}'`);
+  for (const name of ['valueAtBudget', 'championValue', 'precisionAtK', 'auc', 'gainAtBudget']) expect(definition).toContain(`'${name}'`);
   expect(definition).toContain('metrics.json');
   expect(definition).toContain("'metrics': {'M'");
 });

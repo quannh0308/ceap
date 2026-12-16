@@ -145,9 +145,9 @@ def test_intervals_hold_the_point_values() -> None:
     model = [y + rng.random() for y in labels]
     rule = [rng.random() for _ in labels]
     found = bootstrap_intervals(model, rule, labels, draws=200)
-    assert set(found) == {"auc", "aucGap", "liftAtTop"}
+    assert set(found) == {"auc", "aucGap", "gainAtTop"}
     assert found["auc"]["low"] <= found["auc"]["high"] <= 1
-    assert found["aucGap"]["low"] > 0 and found["liftAtTop"]["low"] > 0
+    assert found["aucGap"]["low"] > 0 and found["gainAtTop"]["low"] > 0
     assert bootstrap_intervals(model, rule, labels, draws=200) == found
 
 

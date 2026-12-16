@@ -20,10 +20,10 @@ const (
 	StatusChampion      = "champion"
 	StatusRejected      = "rejected"
 
-	MetricExactMatch = "exact_match"
-	MetricLift       = "lift_at_budget"
-	BootstrapDraws   = 1000
-	MinSetRows       = 20
+	MetricExactMatch   = "exact_match"
+	MetricGainAtBudget = "gain_at_budget"
+	BootstrapDraws     = 1000
+	MinSetRows         = 20
 )
 
 type Scorecard struct {

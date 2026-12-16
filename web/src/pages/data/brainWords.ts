@@ -52,12 +52,12 @@ export function roundAbout(n: number): number {
 }
 
 export function describeVerdict(model: LearnedModel): string | undefined {
-  if (model.liftAtTop === undefined) return undefined;
+  if (model.gainAtTop === undefined) return undefined;
   const noun = model.outcomeNoun ?? 'outcomes';
-  const share = percent(Math.abs(model.liftAtTop));
+  const share = percent(Math.abs(model.gainAtTop));
   if (model.state === 'champion') return `Good enough to use: finds ${share} more ${noun} than the rule; ${BAR}.`;
-  if (model.liftAtTop < 0) return `Not used: finds ${share} fewer ${noun} than the rule; ${BAR}.`;
-  if (model.liftAtTop >= MIN_GAIN) return `Not used: finds ${share} more ${noun} than the rule, but it did not meet the promotion bar (${nameFailure(model)}).`;
+  if (model.gainAtTop < 0) return `Not used: finds ${share} fewer ${noun} than the rule; ${BAR}.`;
+  if (model.gainAtTop >= MIN_GAIN) return `Not used: finds ${share} more ${noun} than the rule, but it did not meet the promotion bar (${nameFailure(model)}).`;
   return `Not used: finds only ${share} more ${noun} than the rule; ${BAR}.`;
 }
 
@@ -238,7 +238,7 @@ export function listMeasures(model: LearnedModel): [string, string][] {
     ['All examples', count(model.examples)],
     ['With the outcome', `${count(model.positives)} (${percent(model.examples > 0 ? model.positives / model.examples : 0)})`],
     ['AUC, model vs rule', describeAuc(model)],
-    ['Top-10% gain over the rule', model.liftAtTop === undefined ? undefined : `${model.liftAtTop >= 0 ? '+' : ''}${percent(model.liftAtTop)}`],
+    ['Top-10% gain over the rule', model.gainAtTop === undefined ? undefined : `${model.gainAtTop >= 0 ? '+' : ''}${percent(model.gainAtTop)}`],
     ['Calibration error', model.calibration?.toFixed(3)],
     ['Version', model.version === undefined ? undefined : String(model.version)],
   ];

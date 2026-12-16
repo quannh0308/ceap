@@ -35,7 +35,7 @@ func TestValidateRank(t *testing.T) {
 		{"missing file", &Rank{Model: "m", Features: "nope.sql"}, []Problem{{"rank.features", "names nope.sql, which is not in the program folder"}}, nil},
 		{"bad name", &Rank{Model: "m", Features: "../x"}, []Problem{{"rank.features", "must name a .sql file that matches " + GapsFileRule}}, nil},
 		{"two statements", &Rank{Model: "m", Features: "two.sql"}, []Problem{{"rank.features", "must be one SELECT statement"}}, nil},
-		{"negative", &Rank{Model: "m", MinLift: -1}, []Problem{{"rank", "min_lift and budget_per_day must be 0 or more"}}, nil},
+		{"negative", &Rank{Model: "m", MinGainAtBudget: -1}, []Problem{{"rank", "min_gain_at_budget and budget_per_day must be 0 or more"}}, nil},
 		{"owned", &Rank{Model: "taken"}, nil, ErrModelOwned},
 	}
 	for _, tc := range cases {
@@ -58,11 +58,11 @@ func TestValidateRankWrapsStoreErrors(t *testing.T) {
 	}
 }
 
-func TestEffectiveMinLiftDefaultsTo2Percent(t *testing.T) {
-	if got := (Rank{}).EffectiveMinLift(); got != DefaultMinLift {
+func TestEffectiveMinGainAtBudgetDefaultsTo2Percent(t *testing.T) {
+	if got := (Rank{}).EffectiveMinGainAtBudget(); got != DefaultMinGainAtBudget {
 		t.Fatalf("got %v", got)
 	}
-	if got := (Rank{MinLift: 0.1}).EffectiveMinLift(); got != 0.1 {
+	if got := (Rank{MinGainAtBudget: 0.1}).EffectiveMinGainAtBudget(); got != 0.1 {
 		t.Fatalf("got %v", got)
 	}
 }

@@ -44,12 +44,12 @@ func convertModelVersion(v *model.Version) gen.ModelVersion {
 	return gen.ModelVersion{
 		Version: v.Version, Status: gen.ModelVersionStatus(v.Status), TrainedAt: v.TrainedAt,
 		Metrics: gen.ModelMetrics{
-			K: m.K, ValueAtBudget: m.ValueAtBudget, ChampionValue: m.ChampionValue, Lift: m.Lift,
+			K: m.K, ValueAtBudget: m.ValueAtBudget, ChampionValue: m.ChampionValue, GainAtBudget: m.GainAtBudget,
 			PrecisionAtK: m.PrecisionAtK, Auc: m.AUC, ReplayAuc: m.ReplayAUC,
 		},
 		Reason: optionalText(v.Reason),
-		Recipe: decodeAs[gen.Recipe]([]byte(v.Recipe)),
-		Trust:  decodeAs[gen.ModelTrust]([]byte(v.Trust)),
+		Recipe: decodeAs[gen.Recipe](model.RenameOldKeys([]byte(v.Recipe))),
+		Trust:  decodeAs[gen.ModelTrust](model.RenameOldKeys([]byte(v.Trust))),
 	}
 }
 

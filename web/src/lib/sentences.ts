@@ -89,9 +89,9 @@ function simulatedLead(readout: Readout): string {
 
 export function resultSentence(readout: Readout): string | null {
   if (readout.fraud) return describeFraud(readout.fraud);
-  if (!readout.lift || readout.status !== 'ok') return null;
+  if (!readout.uplift || readout.status !== 'ok') return null;
   const lead = RESULTS[readout.metric] ?? 'Records CEAP acted on met the goal';
-  const { abs, ci95 } = readout.lift;
+  const { abs, ci95 } = readout.uplift;
   const direction = abs >= 0 ? 'more' : 'less';
   const range = `(${Math.round(ci95[0] * 100)} to ${Math.round(ci95[1] * 100)} points)`;
   const chance = ci95[0] <= 0 && ci95[1] >= 0 ? ' The difference may be chance.' : '';

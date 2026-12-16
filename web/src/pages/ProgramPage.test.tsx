@@ -38,7 +38,7 @@ test('the overview leads with the result sentence, the bars and the latest run f
 });
 
 test('too few outcomes explain the wait instead of 0%', async () => {
-  server.use(http.get(`${API}/programs/:id/readout`, () => HttpResponse.json({ ...buildDemoReadout('catalog-fill'), status: 'insufficient_data', lift: null, arms: { treated: { outcomes: 0, successes: 0, rate: 0 }, holdout: { outcomes: 0, successes: 0, rate: 0 } } })));
+  server.use(http.get(`${API}/programs/:id/readout`, () => HttpResponse.json({ ...buildDemoReadout('catalog-fill'), status: 'insufficient_data', uplift: null, arms: { treated: { outcomes: 0, successes: 0, rate: 0 }, holdout: { outcomes: 0, successes: 0, rate: 0 } } })));
   renderApp('/programs/catalog-fill');
   expect(await screen.findByText(/Outcomes arrive after each run/)).toBeInTheDocument();
   expect(screen.queryByText('0%')).not.toBeInTheDocument();

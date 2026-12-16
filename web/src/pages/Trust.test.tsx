@@ -13,7 +13,7 @@ const RECIPE: Recipe = {
   seed: 7,
   classWeight: { scalePosWeight: 3 },
   rule: { name: 'the champion model' },
-  judge: { measure: 'lift', minLift: 0.02, budget: 20, maxCalibration: 0.05, draws: 1000 },
+  judge: { measure: 'gainAtBudget', minGainAtBudget: 0.02, budget: 20, maxCalibration: 0.05, draws: 1000 },
   code: { gitSha: 'abc1234', xgboost: '2.1.3', python: '3.11.9', numpy: '1.26.4' },
 };
 const TRUST: ModelTrust = {
@@ -25,7 +25,7 @@ const TRUST: ModelTrust = {
   brierBefore: 0.2,
   brierAfter: 0.15,
   reliability: [{ predicted: 0.1, observed: 0.12, examples: 30 }],
-  intervals: { auc: { low: 0.61, high: 0.7 }, aucGap: { low: 0.01, high: 0.05 }, liftAtTop: { low: -0.05, high: 0.3 } },
+  intervals: { auc: { low: 0.61, high: 0.7 }, aucGap: { low: 0.01, high: 0.05 }, gainAtTop: { low: -0.05, high: 0.3 } },
 };
 
 test('the trust line comes first and says why a model can or cannot be trusted', () => {
@@ -61,7 +61,7 @@ test('the recipe lists data, label, split, settings and code', () => {
   expect(rows['Promotion bar']).toMatch(/gain at budget 20 over the champion at least 0.02/);
   expect(rows.Calibration).toBe('platt; calibration error 0.120 \u2192 0.020; Brier score 0.200 \u2192 0.150');
   expect(rows.Code).toMatch(/git abc1234/);
-  const brain = Object.fromEntries(listRecipe({ path: 'brain', rule: { name: 'days late', version: 2 }, judge: { measure: 'liftAtTop', minLiftAtTop: 0.1, minGapLow: 0 } }));
+  const brain = Object.fromEntries(listRecipe({ path: 'brain', rule: { name: 'days late', version: 2 }, judge: { measure: 'gainAtTop', minGainAtTop: 0.1, minGapLow: 0 } }));
   expect(brain['Training path']).toBe('The brain');
   expect(Object.fromEntries(listRecipe({ path: 'sagemaker' }))['Training path']).toBe('A program model');
   expect(brain['Rule baseline']).toBe('days late (version 2)');

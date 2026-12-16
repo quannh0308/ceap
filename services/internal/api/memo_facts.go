@@ -180,8 +180,8 @@ func (mp *memoPins) fill(f *memo.Facts) {
 	base := float64(m.Positives) / math.Max(1, float64(m.Examples))
 	f.Base = mp.job("base rate of "+m.Name, "positives / examples on the training split", base, memo.UnitShare)
 	f.Examples = mp.job("examples "+m.Name+" learned from", "examples", float64(m.Examples), memo.UnitCount)
-	if m.LiftAtTop != nil {
-		g := mp.job("top-10% gain of "+m.Name+" over the rule", "top-10% gain over the rule on the test set", *m.LiftAtTop, memo.UnitShare)
+	if m.GainAtTop != nil {
+		g := mp.job("top-10% gain of "+m.Name+" over the rule", "top-10% gain over the rule on the test set", *m.GainAtTop, memo.UnitShare)
 		f.Gain = &g
 	}
 	for _, b := range m.Bands {
@@ -235,12 +235,12 @@ func (s *Server) memoReadout(ctx context.Context, mp memoPins, a *home.Action) *
 	}
 	got, err := s.GetProgramReadout(ctx, gen.GetProgramReadoutRequestObject{Id: a.ProgramID})
 	r, ok := got.(gen.GetProgramReadout200JSONResponse)
-	if err != nil || !ok || r.Lift == nil || r.Status != "ok" || len(r.Lift.Ci95) != 2 {
+	if err != nil || !ok || r.Uplift == nil || r.Status != "ok" || len(r.Uplift.Ci95) != 2 {
 		return nil
 	}
-	lift, ci := r.Lift, r.Lift.Ci95
+	uplift, ci := r.Uplift, r.Uplift.Ci95
 	return &memo.Readout{From: r.Window.From, To: r.Window.To, Simulated: r.Replayed,
-		Uplift: mp.job("uplift of "+a.Title, "readout uplift against the control group", lift.Abs, memo.UnitShare),
+		Uplift: mp.job("uplift of "+a.Title, "readout uplift against the control group", uplift.Abs, memo.UnitShare),
 		Low:    mp.job("low end of the uplift of "+a.Title, "readout 95% interval, low end", ci[0], memo.UnitShare),
 		High:   mp.job("high end of the uplift of "+a.Title, "readout 95% interval, high end", ci[1], memo.UnitShare)}
 }

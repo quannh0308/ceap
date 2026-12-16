@@ -20,9 +20,9 @@ const PURPOSE: Record<string, string> = {
 
 export function describeModel(model: Model | null, metric: string): string[] {
   const purpose = PURPOSE[metric] ?? 'Ranks the records so the daily budget goes to the ones most likely to pay off.';
-  const lift = model?.champion?.metrics.lift;
-  if (lift === undefined) return [purpose, 'It is not in use yet: CEAP ranks by the action order until a model beats it.'];
-  const better = lift >= 0 ? `Finds ${percent(lift)} more successes at the same budget than the model it replaced, or the action order for a first model.` : 'It does not beat the model in use yet.';
+  const gain = model?.champion?.metrics.gainAtBudget;
+  if (gain === undefined) return [purpose, 'It is not in use yet: CEAP ranks by the action order until a model beats it.'];
+  const better = gain >= 0 ? `Finds ${percent(gain)} more successes at the same budget than the model it replaced, or the action order for a first model.` : 'It does not beat the model in use yet.';
   return [purpose, better];
 }
 

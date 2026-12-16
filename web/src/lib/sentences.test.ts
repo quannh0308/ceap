@@ -16,7 +16,7 @@ function preview(proposed: Record<string, number>, holdout: number): Preview {
 const readout = (over: Partial<Readout>): Readout => ({
   programId: 'review-request', window: { from: '2026-12-11', to: '2027-02-28' }, metric: 'answered', status: 'ok',
   arms: { treated: { outcomes: 978, successes: 602, rate: 0.616 }, holdout: { outcomes: 106, successes: 6, rate: 0.057 } },
-  lift: { abs: 0.559, ci95: [0.51, 0.61] }, kinds: [], autofill: null, budget: [], holdoutShare: { target: 0.1, actual: 0.1 },
+  uplift: { abs: 0.559, ci95: [0.51, 0.61] }, kinds: [], autofill: null, budget: [], holdoutShare: { target: 0.1, actual: 0.1 },
   replayed: false, replayAuc: null, organicFactor: null, warnings: [], ...over,
 });
 
@@ -55,10 +55,10 @@ test('the funnel names the remainder of a real run', () => {
 
 test('the result sentence and the waiting sentence', () => {
   expect(resultSentence(readout({}))).toBe('Asked records got an answer 56 points more often than the control group (51 to 61 points).');
-  expect(resultSentence(readout({ metric: 'other', lift: { abs: -0.02, ci95: [-0.05, 0.01] } }))).toBe(
+  expect(resultSentence(readout({ metric: 'other', uplift: { abs: -0.02, ci95: [-0.05, 0.01] } }))).toBe(
     'Records CEAP acted on met the goal 2 points less often than the control group (-5 to 1 points). The difference may be chance.',
   );
-  expect(resultSentence(readout({ status: 'insufficient_data', lift: null }))).toBeNull();
+  expect(resultSentence(readout({ status: 'insufficient_data', uplift: null }))).toBeNull();
   const fraud = { treated: { lossPer1000: 12, payments: 1, loss: 1 }, holdout: { lossPer1000: 30, payments: 1, loss: 1 } } as unknown as Readout['fraud'];
   expect(resultSentence(readout({ fraud }))).toMatch(/Loss per 1,000 payments was 12 with CEAP and 30/);
   expect(waitingSentence(readout({ status: 'insufficient_data' }))).toMatch(/978 acted-on and 106 control-group outcomes are in; the first result shows after 30 of each/);

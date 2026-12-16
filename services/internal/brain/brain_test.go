@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -270,5 +271,19 @@ func TestAnInvoiceAndADateMakeAnOrdersTable(t *testing.T) {
 	}
 	if len(p.Supported()) != 0 {
 		t.Fatalf("supported %v", p.Supported())
+	}
+}
+
+func TestAStoredModelWithTheOldKeyReadsGainAtTop(t *testing.T) {
+	var old, current Model
+	if err := json.Unmarshal([]byte(`{"name": "m", "liftAtTop": 0.2}`), &old); err != nil || old.GainAtTop == nil || *old.GainAtTop != 0.2 || old.Name != "m" {
+		t.Fatalf("old %+v err %v", old, err)
+	}
+	if err := json.Unmarshal([]byte(`{"gainAtTop": 0.3, "liftAtTop": 0.2}`), &current); err != nil || *current.GainAtTop != 0.3 {
+		t.Fatalf("current %+v err %v", current, err)
+	}
+	out, _ := json.Marshal(old)
+	if !strings.Contains(string(out), `"gainAtTop":0.2`) || strings.Contains(string(out), "liftAtTop") {
+		t.Fatalf("written %s", out)
 	}
 }

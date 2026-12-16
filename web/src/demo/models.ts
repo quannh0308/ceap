@@ -33,8 +33,8 @@ export function buildDemoDrift(): NonNullable<CandidateBoard['drift']> {
   };
 }
 
-function buildVersion(version: number, status: ModelVersion['status'], lift: number, trainedAt: string): ModelVersion {
-  return { version, status, trainedAt, metrics: { k: 20, valueAtBudget: 14, championValue: 12, lift, precisionAtK: 0.7, auc: 0.74 } };
+function buildVersion(version: number, status: ModelVersion['status'], gainAtBudget: number, trainedAt: string): ModelVersion {
+  return { version, status, trainedAt, metrics: { k: 20, valueAtBudget: 14, championValue: 12, gainAtBudget, precisionAtK: 0.7, auc: 0.74 } };
 }
 
 export function buildDemoModels(): Record<string, Model> {

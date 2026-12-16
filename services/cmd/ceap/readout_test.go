@@ -27,7 +27,7 @@ func sampleReadout() gen.Readout {
 	auc, factor, per := 0.68, 0.1, 322.0
 	r := gen.Readout{
 		ProgramId: "review-request", Metric: "answered", Status: "ok", Window: gen.ReadoutWindow{From: "2026-11-11", To: "2026-12-08"},
-		Lift:          &gen.Lift{Abs: 0.255, Ci95: []float64{0.222, 0.288}},
+		Uplift:        &gen.Uplift{Abs: 0.255, Ci95: []float64{0.222, 0.288}},
 		Kinds:         []gen.KindStats{{Kind: "ask", Executed: 1640, SuccessRate: 0.322, AnswersPer1000: &per}},
 		Autofill:      &gen.ReadoutAutofill{MaskedAccuracy: 0.94, Checked: 412, ExpectedCorrectRate: 0.88},
 		Budget:        []gen.BudgetSpend{{Key: "asks_per_person_per_day", Used: 1640, Deferred: 180}},
@@ -63,7 +63,7 @@ func TestPrintReadoutWritesOneLinePerFact(t *testing.T) {
 
 func TestPrintReadoutExitCodes(t *testing.T) {
 	small := sampleReadout()
-	small.Status, small.Lift = "insufficient_data", nil
+	small.Status, small.Uplift = "insufficient_data", nil
 	cases := []struct {
 		name   string
 		api    *fakeReadouts

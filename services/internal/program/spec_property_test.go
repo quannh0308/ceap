@@ -89,8 +89,8 @@ func drawValidSpec(t *rapid.T) Spec {
 	if rapid.Bool().Draw(t, "hasRank") {
 		s.Rank = &Rank{
 			Model: genName.Draw(t, "model"), Label: rapid.SampledFrom([]string{"", "answered"}).Draw(t, "label"),
-			Features: rapid.SampledFrom([]string{"", "features.sql"}).Draw(t, "features"),
-			MinLift:  rapid.Float64Range(0, 1).Draw(t, "minLift"), BudgetPerDay: rapid.IntRange(0, 100).Draw(t, "budgetPerDay"),
+			Features:        rapid.SampledFrom([]string{"", "features.sql"}).Draw(t, "features"),
+			MinGainAtBudget: rapid.Float64Range(0, 1).Draw(t, "minGainAtBudget"), BudgetPerDay: rapid.IntRange(0, 100).Draw(t, "budgetPerDay"),
 		}
 	}
 	return s

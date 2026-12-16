@@ -48,7 +48,7 @@ type Model struct {
 	AUC          *float64        `json:"auc,omitempty"`
 	RuleAUC      *float64        `json:"ruleAuc,omitempty"`
 	GapLow       *float64        `json:"gapLow,omitempty"`
-	LiftAtTop    *float64        `json:"liftAtTop,omitempty"`
+	GainAtTop    *float64        `json:"gainAtTop,omitempty"`
 	Calibration  *float64        `json:"calibration,omitempty"`
 	Drivers      []Driver        `json:"drivers,omitempty"`
 	Scores       *Scores         `json:"scores,omitempty"`
@@ -58,6 +58,23 @@ type Model struct {
 	Bands        []Band          `json:"bands,omitempty"`
 	Recipe       json.RawMessage `json:"recipe,omitempty"`
 	Trust        json.RawMessage `json:"trust,omitempty"`
+}
+
+type modelFields Model
+
+func (m *Model) UnmarshalJSON(b []byte) error {
+	var f struct {
+		modelFields
+		OldGainAtTop *float64 `json:"liftAtTop"`
+	}
+	if err := json.Unmarshal(b, &f); err != nil {
+		return err
+	}
+	*m = Model(f.modelFields)
+	if m.GainAtTop == nil {
+		m.GainAtTop = f.OldGainAtTop
+	}
+	return nil
 }
 
 // Band is one band of the rule's values with the outcome rate measured on the training split.

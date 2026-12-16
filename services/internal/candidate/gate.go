@@ -58,10 +58,10 @@ func (a ArmResult) rate() float64 {
 	return float64(a.Successes) / float64(a.Outcomes)
 }
 
-func LiftInterval(arm, holdout ArmResult) [2]float64 {
-	lift := arm.rate() - holdout.rate()
+func UpliftInterval(arm, holdout ArmResult) [2]float64 {
+	uplift := arm.rate() - holdout.rate()
 	se := math.Sqrt(variance(arm) + variance(holdout))
-	return [2]float64{lift - 1.96*se, lift + 1.96*se}
+	return [2]float64{uplift - 1.96*se, uplift + 1.96*se}
 }
 
 func variance(a ArmResult) float64 {
@@ -76,7 +76,7 @@ func DecideLive(champion, challenger, holdout ArmResult, minOutcomes int) (promo
 	if challenger.Outcomes < minOutcomes || champion.Outcomes < minOutcomes || holdout.Outcomes < minOutcomes {
 		return false, fmt.Sprintf("needs %d outcomes per arm", minOutcomes)
 	}
-	chal, champ := LiftInterval(challenger, holdout), LiftInterval(champion, holdout)
+	chal, champ := UpliftInterval(challenger, holdout), UpliftInterval(champion, holdout)
 	if chal[0] <= champ[1] {
 		return false, fmt.Sprintf("challenger uplift %.3f..%.3f is not above the champion's %.3f..%.3f", chal[0], chal[1], champ[0], champ[1])
 	}

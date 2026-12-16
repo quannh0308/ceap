@@ -18,8 +18,8 @@ test.each([
   [0.19, 'champion', 'Good enough to use: finds 19% more written reviews than the rule; the bar is 10% more.'],
   [0.029, 'rejected', 'Not used: finds only 2.9% more written reviews than the rule; the bar is 10% more.'],
   [-0.25, 'rejected', 'Not used: finds 25% fewer written reviews than the rule; the bar is 10% more.'],
-])('describeVerdict(%s, %s) leads with a plain trust line', (lift, state, words) => {
-  expect(describeVerdict({ ...MODEL, state, liftAtTop: lift, outcomeNoun: 'written reviews' })).toBe(words);
+])('describeVerdict(%s, %s) leads with a plain trust line', (gain, state, words) => {
+  expect(describeVerdict({ ...MODEL, state, gainAtTop: gain, outcomeNoun: 'written reviews' })).toBe(words);
 });
 
 test('one sample size story: learned from the older split, tested on the newer one', () => {
@@ -93,10 +93,10 @@ test('shortTime keeps bad input as is', () => {
 });
 
 test('describeModel says why the rule won in plain words, never the raw measures', () => {
-  const lost = { ...MODEL, state: 'rejected', reason: 'AUC 0.729 vs rule 0.665, gap low 0.051, top-10% gain 3%: top-10% gain < 10%', liftAtTop: 0.03, outcomeNoun: 'bad reviews', ruleLabel: 'Days from purchase to delivery, orders not delivered at review time first' };
+  const lost = { ...MODEL, state: 'rejected', reason: 'AUC 0.729 vs rule 0.665, gap low 0.051, top-10% gain 3%: top-10% gain < 10%', gainAtTop: 0.03, outcomeNoun: 'bad reviews', ruleLabel: 'Days from purchase to delivery, orders not delivered at review time first' };
   expect(describeModel(lost)).toBe('Not used: finds only 3% more bad reviews than the rule; the bar is 10% more.');
   expect(describeModel({ ...MODEL, state: 'rejected' })).toBe('It did not meet the promotion bar, so CEAP keeps the rule.');
-  expect(describeModel({ ...MODEL, state: 'rejected', reason: 'AUC 0.6 vs rule 0.5, gap low 0.010, top-10% gain 20%: calibration error 0.080 > 0.05', liftAtTop: 0.2, outcomeNoun: 'reviews' })).toBe('Not used: finds 20% more reviews than the rule, but it did not meet the promotion bar (calibration error 0.080 > 0.05).');
+  expect(describeModel({ ...MODEL, state: 'rejected', reason: 'AUC 0.6 vs rule 0.5, gap low 0.010, top-10% gain 20%: calibration error 0.080 > 0.05', gainAtTop: 0.2, outcomeNoun: 'reviews' })).toBe('Not used: finds 20% more reviews than the rule, but it did not meet the promotion bar (calibration error 0.080 > 0.05).');
   expect(hintRisk('model')).toMatch(/set by the champion model$/);
   expect(hintRisk('rule')).toBe('Bad-review rate of similar reviewed orders (rule band), not a calibrated chance');
   expect(describeModel({ ...MODEL, state: 'no_labels', reason: 'needs a reviews table' })).toBe('needs a reviews table');
@@ -132,7 +132,7 @@ test('the brain helpers count models in use, see learning, list measures and gra
   expect(isLearning({ id: 'd', state: 'ready', models: [{ ...MODEL, state: 'training' }], loop: [] })).toBe(true);
   expect(isLearning(undefined)).toBe(false);
   expect(listMeasures(MODEL).map((r) => r[0])).toEqual(['All examples', 'With the outcome']);
-  expect(listMeasures({ ...MODEL, examples: 0, auc: 0.7, liftAtTop: -0.1 })).toContainEqual(['AUC, model vs rule', '0.70 vs \u2013']);
+  expect(listMeasures({ ...MODEL, examples: 0, auc: 0.7, gainAtTop: -0.1 })).toContainEqual(['AUC, model vs rule', '0.70 vs \u2013']);
   expect(describeRisk(0.3)).toEqual({ label: 'High 30%', tone: 'error' });
   expect(describeRisk(0.15).tone).toBe('warning');
   expect(describeRisk(0.05).tone).toBe('neutral');

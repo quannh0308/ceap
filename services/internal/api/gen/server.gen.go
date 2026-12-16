@@ -3046,8 +3046,8 @@ type LearnedModel struct {
 	Entity   string `json:"entity"`
 	Examples int64  `json:"examples"`
 
-	// LiftAtTop Top-10% gain over the rule - positive labels in the model's top 10% over those in the rule baseline's top 10%, minus 1
-	LiftAtTop *float64 `json:"liftAtTop,omitempty"`
+	// GainAtTop Top-10% gain over the rule - positive labels in the model's top 10% over those in the rule baseline's top 10%, minus 1
+	GainAtTop *float64 `json:"gainAtTop,omitempty"`
 
 	// Name Example: low-score-risk
 	Name string `json:"name"`
@@ -3082,12 +3082,6 @@ type LearnedModel struct {
 	Trust   *ModelTrust `json:"trust,omitempty"`
 	Use     *ModelUse   `json:"use,omitempty"`
 	Version *int        `json:"version,omitempty"`
-}
-
-// Lift defines model for Lift.
-type Lift struct {
-	Abs  float64   `json:"abs"`
-	Ci95 []float64 `json:"ci95"`
 }
 
 // LimitsInput defines model for LimitsInput.
@@ -3500,10 +3494,12 @@ type ModelList struct {
 
 // ModelMetrics defines model for ModelMetrics.
 type ModelMetrics struct {
-	Auc           float64  `json:"auc"`
-	ChampionValue float64  `json:"championValue"`
+	Auc           float64 `json:"auc"`
+	ChampionValue float64 `json:"championValue"`
+
+	// GainAtBudget Gain at budget over the champion, the value at the action budget over the champion's, minus 1
+	GainAtBudget  float64  `json:"gainAtBudget"`
 	K             int      `json:"k"`
-	Lift          float64  `json:"lift"`
 	PrecisionAtK  float64  `json:"precisionAtK"`
 	ReplayAuc     *float64 `json:"replayAuc,omitempty"`
 	ValueAtBudget float64  `json:"valueAtBudget"`
@@ -3585,7 +3581,7 @@ type ModelTrust struct {
 	Intervals *struct {
 		Auc       *Interval `json:"auc,omitempty"`
 		AucGap    *Interval `json:"aucGap,omitempty"`
-		LiftAtTop *Interval `json:"liftAtTop,omitempty"`
+		GainAtTop *Interval `json:"gainAtTop,omitempty"`
 	} `json:"intervals,omitempty"`
 	Reliability *[]struct {
 		Examples  int64   `json:"examples"`
@@ -4222,7 +4218,6 @@ type Readout struct {
 		Target float64 `json:"target"`
 	} `json:"holdoutShare"`
 	Kinds []KindStats `json:"kinds"`
-	Lift  *Lift       `json:"lift"`
 
 	// Live The live check of the challenger fill method against the champion and the holdout
 	Live          *LiveCheck    `json:"live,omitempty"`
@@ -4240,6 +4235,7 @@ type Readout struct {
 	Replayed  bool              `json:"replayed"`
 	Status    ReadoutStatus     `json:"status"`
 	TimeToFix *ReadoutTimeToFix `json:"timeToFix,omitempty"`
+	Uplift    *Uplift           `json:"uplift"`
 
 	// Value The average outcome value per subject in each arm (for example extra spend) from the outcome query, the difference and its 95% interval.
 	Value    *ReadoutValue `json:"value,omitempty"`
@@ -4286,14 +4282,14 @@ type ReadoutFraud struct {
 
 // ReadoutModel defines model for ReadoutModel.
 type ReadoutModel struct {
-	ChampionVersion int      `json:"championVersion"`
-	HoldoutLift     *float64 `json:"holdoutLift,omitempty"`
-	K               int      `json:"k"`
-	ModelValue      float64  `json:"modelValue"`
-	OfflineLift     float64  `json:"offlineLift"`
-	ReplayAuc       *float64 `json:"replayAuc,omitempty"`
-	Replayed        bool     `json:"replayed"`
-	RuleValue       float64  `json:"ruleValue"`
+	ChampionVersion     int      `json:"championVersion"`
+	HoldoutGainAtBudget *float64 `json:"holdoutGainAtBudget,omitempty"`
+	K                   int      `json:"k"`
+	ModelValue          float64  `json:"modelValue"`
+	OfflineGainAtBudget float64  `json:"offlineGainAtBudget"`
+	ReplayAuc           *float64 `json:"replayAuc,omitempty"`
+	Replayed            bool     `json:"replayed"`
+	RuleValue           float64  `json:"ruleValue"`
 }
 
 // ReadoutTimeToFix defines model for ReadoutTimeToFix.
@@ -4342,13 +4338,13 @@ type Recipe struct {
 	Features        *[]string       `json:"features,omitempty"`
 	Hyperparameters *map[string]any `json:"hyperparameters,omitempty"`
 	Judge           *struct {
-		Budget         *int     `json:"budget,omitempty"`
-		Draws          *int     `json:"draws,omitempty"`
-		MaxCalibration *float64 `json:"maxCalibration,omitempty"`
-		Measure        *string  `json:"measure,omitempty"`
-		MinGapLow      *float64 `json:"minGapLow,omitempty"`
-		MinLift        *float64 `json:"minLift,omitempty"`
-		MinLiftAtTop   *float64 `json:"minLiftAtTop,omitempty"`
+		Budget          *int     `json:"budget,omitempty"`
+		Draws           *int     `json:"draws,omitempty"`
+		MaxCalibration  *float64 `json:"maxCalibration,omitempty"`
+		Measure         *string  `json:"measure,omitempty"`
+		MinGainAtBudget *float64 `json:"minGainAtBudget,omitempty"`
+		MinGainAtTop    *float64 `json:"minGainAtTop,omitempty"`
+		MinGapLow       *float64 `json:"minGapLow,omitempty"`
 	} `json:"judge,omitempty"`
 	Label *struct {
 		// Bias Known selection bias of the examples
@@ -5099,6 +5095,12 @@ type UnitRollupPins struct {
 type UnitUpdate struct {
 	Kind *string `json:"kind,omitempty"`
 	Name *string `json:"name,omitempty"`
+}
+
+// Uplift Uplift, the success rate of the treated records minus that of the control group, with its 95% interval
+type Uplift struct {
+	Abs  float64   `json:"abs"`
+	Ci95 []float64 `json:"ci95"`
 }
 
 // ValueArm defines model for ValueArm.

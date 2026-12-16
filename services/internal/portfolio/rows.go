@@ -61,8 +61,8 @@ func deciderOf(m *brain.Model) string {
 
 func describeLearned(m *brain.Model, a *home.Action, failed []string, use brain.Use) string {
 	gain := 0.0
-	if m.LiftAtTop != nil {
-		gain = *m.LiftAtTop
+	if m.GainAtTop != nil {
+		gain = *m.GainAtTop
 	}
 	switch {
 	case len(failed) > 0:

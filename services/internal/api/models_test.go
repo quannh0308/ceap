@@ -40,8 +40,8 @@ func (f fakeTrainer) StartTraining(_ context.Context, name string, target model.
 func serveModel(t *testing.T, method, path string, busy bool) (status int, body map[string]any) {
 	t.Helper()
 	reg := fakeRegistry{"response-propensity": {
-		{Version: 2, Program: "review-request", Status: model.StatusRejected, Metrics: model.Metrics{K: 20, Lift: 0.004}},
-		{Version: 1, Program: "review-request", Status: model.StatusChampion, Metrics: model.Metrics{K: 20, Lift: 0.15}},
+		{Version: 2, Program: "review-request", Status: model.StatusRejected, Metrics: model.Metrics{K: 20, GainAtBudget: 0.004}},
+		{Version: 1, Program: "review-request", Status: model.StatusChampion, Metrics: model.Metrics{K: 20, GainAtBudget: 0.15}},
 	}}
 	catalog := &fakeCatalog{programs: []program.Version{
 		{ID: "fraud-check", SpecYAML: "program: fraud-check\ndataset: paysim\nrank:\n  model: fraud-score\n"},
@@ -90,11 +90,11 @@ func TestGetModelReturnsTheChampionAndVersions(t *testing.T) {
 }
 
 func TestReadChampionForTheReadout(t *testing.T) {
-	reg := fakeRegistry{"response-propensity": {{Version: 4, Status: model.StatusChampion, Metrics: model.Metrics{Lift: 0.15}}}}
+	reg := fakeRegistry{"response-propensity": {{Version: 4, Status: model.StatusChampion, Metrics: model.Metrics{GainAtBudget: 0.15}}}}
 	s := NewServer(config.Config{}, Deps{Models: ModelDeps{Registry: reg}})
 	ranked := program.Spec{Rank: &program.Rank{Model: "response-propensity"}}
 	got, err := s.readChampion(context.Background(), ranked)
-	if err != nil || got == nil || got.Version != 4 || got.OfflineLift != 0.15 {
+	if err != nil || got == nil || got.Version != 4 || got.OfflineGainAtBudget != 0.15 {
 		t.Fatalf("champion %+v err %v", got, err)
 	}
 	if got, _ := s.readChampion(context.Background(), program.Spec{}); got != nil {

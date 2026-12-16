@@ -39,13 +39,13 @@ func TestBuildReadoutAddsTheModelSection(t *testing.T) {
 	q := reviewRunner()
 	q.answers["JOIN gaps"] = []Row{{"a", "0.2", "true"}, {"b", "0.9", "true"}, {"c", "", "false"}, {"d", "0.8", "false"}}
 	auc := 0.78
-	x := Extras{Champion: &Champion{Version: 3, OfflineLift: 0.148}, ReplayAUC: &auc, OrganicFactor: 0.1}
+	x := Extras{Champion: &Champion{Version: 3, OfflineGainAtBudget: 0.148}, ReplayAUC: &auc, OrganicFactor: 0.1}
 	r, err := BuildReadout(context.Background(), q, rankedSpec(2), window, x)
 	if err != nil {
 		t.Fatal(err)
 	}
 	m := r.Model
-	if m == nil || m.Version != 3 || m.K != 2 || m.ModelValue != 0.5 || m.RuleValue != 1 || *m.HoldoutLift != -0.5 || !m.Replayed || *m.ReplayAUC != 0.78 {
+	if m == nil || m.Version != 3 || m.K != 2 || m.ModelValue != 0.5 || m.RuleValue != 1 || *m.HoldoutGainAtBudget != -0.5 || !m.Replayed || *m.ReplayAUC != 0.78 {
 		t.Fatalf("model %+v", m)
 	}
 }
@@ -60,7 +60,7 @@ func TestBuildReadoutWithoutAChampionHasNoModelSection(t *testing.T) {
 func TestReadModelDefaultsTheBudgetAndRejectsBadRows(t *testing.T) {
 	q := &fakeRunner{answers: map[string][]Row{"JOIN gaps": {{"a", "", "false"}}}}
 	m, err := readModel(context.Background(), q, nil, rankedSpec(0), Champion{Version: 1}, nil)
-	if err != nil || m.K != DefaultAskBudget || m.HoldoutLift != nil || m.Replayed {
+	if err != nil || m.K != DefaultAskBudget || m.HoldoutGainAtBudget != nil || m.Replayed {
 		t.Fatalf("model %+v err %v", m, err)
 	}
 	q.answers["JOIN gaps"] = []Row{{"a", "x", "true"}}

@@ -11,7 +11,7 @@ from ceap_jobs.trust.stats import TOP_SHARE, measure_gain, rank_average, score_a
 CHAMPION = "champion"
 REJECTED = "rejected"
 DRAWS = 1000
-MIN_LIFT = 0.10
+MIN_GAIN_AT_TOP = 0.10
 MIN_RHO = 0.01
 MAX_CALIBRATION = 0.05
 
@@ -21,7 +21,7 @@ class Judgement:
     auc: float
     rule_auc: float
     gap_low: float
-    lift_at_top: float
+    gain_at_top: float
     calibration: float
     state: str
     reason: str
@@ -34,7 +34,7 @@ def count_top(scores: Sequence[float], labels: Sequence[int], share: float = TOP
     return sum(labels[i] for i in order[:k])
 
 
-def lift_at_top(model: Sequence[float], rule: Sequence[float], labels: Sequence[int]) -> float:
+def gain_at_top(model: Sequence[float], rule: Sequence[float], labels: Sequence[int]) -> float:
     return measure_gain(count_top(model, labels), count_top(rule, labels))
 
 
@@ -69,19 +69,19 @@ def judge_challenger(
     rule_auc = score_auc_fast(np.asarray(rule, float), y)
     intervals = bootstrap_intervals(model, rule, labels, draws)
     low = intervals["aucGap"]["low"]
-    lift = lift_at_top(model, rule, labels)
+    gain = gain_at_top(model, rule, labels)
     calibration = measure_calibration(model if calibrated is None else calibrated, labels)
-    numbers = f"AUC {auc:.3f} vs rule {rule_auc:.3f}, gap low {low:.3f}, top-10% gain {lift:.0%}"
-    verdict = find_failure(low, lift, calibration)
+    numbers = f"AUC {auc:.3f} vs rule {rule_auc:.3f}, gap low {low:.3f}, top-10% gain {gain:.0%}"
+    verdict = find_failure(low, gain, calibration)
     state = REJECTED if verdict else CHAMPION
     reason = f"{numbers}: {verdict}" if verdict else numbers
-    return Judgement(auc, rule_auc, low, lift, calibration, state, reason, intervals)
+    return Judgement(auc, rule_auc, low, gain, calibration, state, reason, intervals)
 
 
-def find_failure(low: float, lift: float, calibration: float) -> str:
+def find_failure(low: float, gain: float, calibration: float) -> str:
     if low <= 0:
         return "gap not above 0"
-    if lift < MIN_LIFT:
+    if gain < MIN_GAIN_AT_TOP:
         return "top-10% gain < 10%"
     if calibration > MAX_CALIBRATION:
         return f"calibration error {calibration:.3f} > {MAX_CALIBRATION}"

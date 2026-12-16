@@ -14,7 +14,7 @@ const RISK_RECIPE = {
   seed: 7,
   classWeight: { scalePosWeight: 5.9 },
   rule: { name: 'days from purchase to delivery, undelivered orders first', version: 2 },
-  judge: { measure: 'liftAtTop', minLiftAtTop: 0.1, minGapLow: 0, maxCalibration: 0.05, draws: 1000 },
+  judge: { measure: 'gainAtTop', minGainAtTop: 0.1, minGapLow: 0, maxCalibration: 0.05, draws: 1000 },
   code: { gitSha: 'demo', xgboost: '2.1.3', python: '3.11', numpy: '1.26' },
 };
 const RISK_TRUST = {
@@ -26,7 +26,7 @@ const RISK_TRUST = {
   brierBefore: 0.17,
   brierAfter: 0.11,
   reliability: [{ predicted: 0.05, observed: 0.06, examples: 1930 }, { predicted: 0.42, observed: 0.4, examples: 1930 }],
-  intervals: { auc: { low: 0.7, high: 0.72 }, aucGap: { low: 0.07, high: 0.09 }, liftAtTop: { low: 0.71, high: 0.89 } },
+  intervals: { auc: { low: 0.7, high: 0.72 }, aucGap: { low: 0.07, high: 0.09 }, gainAtTop: { low: 0.71, high: 0.89 } },
 };
 
 export interface BrainState {
@@ -56,9 +56,9 @@ const RISK_DRIVERS = [
 
 function buildModels(learnedAt: string): LearnedModel[] {
   return [
-    { name: 'review-likely', outcome: 'The buyer writes a review after delivery', entity: 'order', state: 'champion', version: 2, trainedAt: learnedAt, examples: 96478, positives: 61264, auc: 0.74, ruleAuc: 0.61, liftAtTop: 0.6, calibration: 0.018, drivers: REVIEW_DRIVERS, actionIds: ['campaign-reviews', 'campaign-photos'] },
-    { name: 'low-score-risk', outcome: 'The order gets a 1 or 2 star review', entity: 'order', state: 'champion', version: 3, trainedAt: learnedAt, examples: 96478, positives: 13875, auc: 0.71, ruleAuc: 0.63, liftAtTop: 0.8, calibration: 0.021, drivers: RISK_DRIVERS, actionIds: ['check-review-before-delivery'], recipe: RISK_RECIPE, trust: RISK_TRUST },
-    { name: 'repeat-buyer', outcome: 'The customer buys again within 6 months', entity: 'customer', state: 'rejected', reason: 'It did not meet the promotion bar against the simple rule (days since the last order), so CEAP keeps the rule.', version: 1, trainedAt: learnedAt, examples: 96096, positives: 2997, auc: 0.58, ruleAuc: 0.57, liftAtTop: 0.03, calibration: 0.009 },
+    { name: 'review-likely', outcome: 'The buyer writes a review after delivery', entity: 'order', state: 'champion', version: 2, trainedAt: learnedAt, examples: 96478, positives: 61264, auc: 0.74, ruleAuc: 0.61, gainAtTop: 0.6, calibration: 0.018, drivers: REVIEW_DRIVERS, actionIds: ['campaign-reviews', 'campaign-photos'] },
+    { name: 'low-score-risk', outcome: 'The order gets a 1 or 2 star review', entity: 'order', state: 'champion', version: 3, trainedAt: learnedAt, examples: 96478, positives: 13875, auc: 0.71, ruleAuc: 0.63, gainAtTop: 0.8, calibration: 0.021, drivers: RISK_DRIVERS, actionIds: ['check-review-before-delivery'], recipe: RISK_RECIPE, trust: RISK_TRUST },
+    { name: 'repeat-buyer', outcome: 'The customer buys again within 6 months', entity: 'customer', state: 'rejected', reason: 'It did not meet the promotion bar against the simple rule (days since the last order), so CEAP keeps the rule.', version: 1, trainedAt: learnedAt, examples: 96096, positives: 2997, auc: 0.58, ruleAuc: 0.57, gainAtTop: 0.03, calibration: 0.009 },
     { name: 'answers-ask', outcome: 'The customer answers a CEAP ask', entity: 'customer', state: 'no_labels', reason: 'CEAP has not sent an ask yet, so there are no answers to learn from.', examples: 0, positives: 0 },
   ];
 }

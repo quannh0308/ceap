@@ -5544,7 +5544,7 @@ components:
           description: The question an Ask would send.
     Readout:
       type: object
-      required: [programId, window, metric, status, arms, lift, kinds, autofill, budget, holdoutShare, replayed, replayAuc, organicFactor, warnings]
+      required: [programId, window, metric, status, arms, uplift, kinds, autofill, budget, holdoutShare, replayed, replayAuc, organicFactor, warnings]
       properties:
         pins: { $ref: "#/components/schemas/PinMap" }
         overRateLimit:
@@ -5581,9 +5581,9 @@ components:
               $ref: "#/components/schemas/ArmStats"
         live:
           $ref: "#/components/schemas/LiveCheck"
-        lift:
+        uplift:
           oneOf:
-            - $ref: "#/components/schemas/Lift"
+            - $ref: "#/components/schemas/Uplift"
             - type: "null"
         kinds:
           type: array
@@ -5757,8 +5757,9 @@ components:
         rate:
           type: number
           format: double
-    Lift:
+    Uplift:
       type: object
+      description: Uplift, the success rate of the treated records minus that of the control group, with its 95% interval
       required: [abs, ci95]
       properties:
         abs:
@@ -5817,11 +5818,11 @@ components:
           type: integer
     ReadoutModel:
       type: object
-      required: [championVersion, offlineLift, k, modelValue, ruleValue, replayed]
+      required: [championVersion, offlineGainAtBudget, k, modelValue, ruleValue, replayed]
       properties:
         championVersion:
           type: integer
-        offlineLift:
+        offlineGainAtBudget:
           type: number
           format: double
         k:
@@ -5832,7 +5833,7 @@ components:
         ruleValue:
           type: number
           format: double
-        holdoutLift:
+        holdoutGainAtBudget:
           type: number
           format: double
         replayed:
@@ -5842,7 +5843,7 @@ components:
           format: double
     ModelMetrics:
       type: object
-      required: [k, valueAtBudget, championValue, lift, precisionAtK, auc]
+      required: [k, valueAtBudget, championValue, gainAtBudget, precisionAtK, auc]
       properties:
         k:
           type: integer
@@ -5852,9 +5853,10 @@ components:
         championValue:
           type: number
           format: double
-        lift:
+        gainAtBudget:
           type: number
           format: double
+          description: Gain at budget over the champion, the value at the action budget over the champion's, minus 1
         precisionAtK:
           type: number
           format: double
@@ -6668,7 +6670,7 @@ components:
         positives: { type: integer, format: int64 }
         auc: { type: number, format: double }
         ruleAuc: { type: number, format: double }
-        liftAtTop:
+        gainAtTop:
           type: number
           format: double
           description: Top-10% gain over the rule - positive labels in the model's top 10% over those in the rule baseline's top 10%, minus 1
@@ -6751,9 +6753,9 @@ components:
         judge:
           type: object
           properties:
-            measure: { type: string }
-            minLiftAtTop: { type: number, format: double }
-            minLift: { type: number, format: double }
+            measure: { type: string, pattern: "^(gainAtBudget|gainAtTop)$" }
+            minGainAtTop: { type: number, format: double }
+            minGainAtBudget: { type: number, format: double }
             minGapLow: { type: number, format: double }
             maxCalibration: { type: number, format: double }
             budget: { type: integer }
@@ -6807,7 +6809,7 @@ components:
           properties:
             auc: { $ref: "#/components/schemas/Interval" }
             aucGap: { $ref: "#/components/schemas/Interval" }
-            liftAtTop: { $ref: "#/components/schemas/Interval" }
+            gainAtTop: { $ref: "#/components/schemas/Interval" }
     Interval:
       type: object
       required: [low, high]

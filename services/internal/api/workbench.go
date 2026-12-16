@@ -293,8 +293,8 @@ func (s *Server) measureProgramOutcome(ctx context.Context, programID string) au
 		}
 		slices.Sort(pins)
 	}
-	if r.Status == "ok" && r.Lift != nil && len(r.Lift.Ci95) == 2 && r.Arms.Holdout.Outcomes > 0 {
-		return audit.Outcome{Holdout: &audit.Uplift{Abs: r.Lift.Abs, Low: r.Lift.Ci95[0], High: r.Lift.Ci95[1], From: r.Window.From, To: r.Window.To, Simulated: r.Replayed}, Pins: pins}
+	if r.Status == "ok" && r.Uplift != nil && len(r.Uplift.Ci95) == 2 && r.Arms.Holdout.Outcomes > 0 {
+		return audit.Outcome{Holdout: &audit.Uplift{Abs: r.Uplift.Abs, Low: r.Uplift.Ci95[0], High: r.Uplift.Ci95[1], From: r.Window.From, To: r.Window.To, Simulated: r.Replayed}, Pins: pins}
 	}
 	if r.Arms.Treated.Outcomes > 0 {
 		return audit.Outcome{Outcomes: fmt.Sprintf("%d of %d treated records had the outcome, %s to %s", r.Arms.Treated.Successes, r.Arms.Treated.Outcomes, r.Window.From, r.Window.To), Pins: pins}

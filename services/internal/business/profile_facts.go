@@ -14,7 +14,7 @@ import (
 const (
 	MinSupport      = 100
 	MinConcentrate  = 0.2
-	MinLift         = 3.0
+	MinOverEven     = 3.0
 	MinRepeatedText = 5
 	MinTextLength   = 20
 	MinSpike        = 5.0
@@ -76,8 +76,8 @@ func mineConcentration(t Table, c dataset.ColumnProfile) (Fact, bool) {
 	}
 	top := c.TopValues[0]
 	share := float64(top.Count) / float64(c.NonNullCount)
-	lift := share * float64(c.DistinctCount)
-	if share < MinConcentrate || lift < MinLift || share > 0.95 || isZeroMoney(c, top.Value) {
+	overEven := share * float64(c.DistinctCount)
+	if share < MinConcentrate || overEven < MinOverEven || share > 0.95 || isZeroMoney(c, top.Value) {
 		return Fact{}, false
 	}
 	finding := fmt.Sprintf("%s of %s rows have %s %q (%s of %s rows)", percent(share), t.Dataset, words(c.Name), top.Value, count(top.Count), count(c.NonNullCount))
@@ -88,7 +88,7 @@ func mineConcentration(t Table, c dataset.ColumnProfile) (Fact, bool) {
 		Kind: "concentration", Dataset: t.Dataset, Columns: []string{c.Name},
 		Question: fmt.Sprintf("Why does %s %q hold %s of %s rows, when %s has %d values?", words(c.Name), top.Value, percent(share), t.Dataset, words(c.Name), c.DistinctCount),
 		Finding:  finding + ".",
-		Score:    lift * share, Support: top.Count, Chart: topBars(c), Action: "explain",
+		Score:    overEven * share, Support: top.Count, Chart: topBars(c), Action: "explain",
 	}, true
 }
 

@@ -1,6 +1,7 @@
 package program
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -116,5 +117,14 @@ func TestMarshalSpecWritesParseableYAML(t *testing.T) {
 	}
 	if diff := cmp.Diff(spec, again); diff != "" {
 		t.Fatalf("round trip mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestParseSpecReadsTheOldMinGainKeyOfStoredVersions(t *testing.T) {
+	for key, want := range map[string]string{"min_lift": "0.05", "min_gain_at_budget": "0.07"} {
+		spec, problems := parseSpec([]byte(catalogFillYAML + "rank:\n  model: m\n  " + key + ": " + want + "\n"))
+		if len(problems) > 0 || spec.Rank == nil || fmt.Sprint(spec.Rank.MinGainAtBudget) != want {
+			t.Fatalf("%s: problems %v rank %+v", key, problems, spec.Rank)
+		}
 	}
 }

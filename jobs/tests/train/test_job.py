@@ -122,30 +122,30 @@ def test_score_auc() -> None:
 
 def test_evaluate_candidate_uses_the_same_rows_and_k() -> None:
     m = evaluate_candidate([0.9, 0.1, 0.8], [3, 2, 1], [1, 0, 1], 2, replay_auc=0.7)
-    assert (m.k, m.value_at_budget, m.champion_value, m.lift) == (2, 1.0, 0.5, 1.0)
+    assert (m.k, m.value_at_budget, m.champion_value, m.gain_at_budget) == (2, 1.0, 0.5, 1.0)
     assert m.replay_auc == 0.7
     with pytest.raises(TrainError, match="bad_scores"):
         evaluate_candidate([0.1], [1, 2], [1], 1)
 
 
 def test_evaluate_candidate_without_champion_value() -> None:
-    assert evaluate_candidate([0.9], [1], [0], 1).lift == 0.0
+    assert evaluate_candidate([0.9], [1], [0], 1).gain_at_budget == 0.0
 
 
-def build_metrics(lift: float) -> Metrics:
-    return Metrics(20, 0.3, 0.3, lift, 0.3, 0.7)
+def build_metrics(gain: float) -> Metrics:
+    return Metrics(20, 0.3, 0.3, gain, 0.3, 0.7)
 
 
 @pytest.mark.parametrize(
-    ("lift", "want"), [(0.019, "rejected"), (0.02, "champion"), (0.5, "champion")]
+    ("gain", "want"), [(0.019, "rejected"), (0.02, "champion"), (0.5, "champion")]
 )
-def test_decide_promotion_at_and_around_min_lift(lift: float, want: str) -> None:
-    assert decide_promotion(build_metrics(lift), 0.02).status == want
+def test_decide_promotion_at_and_around_min_gain(gain: float, want: str) -> None:
+    assert decide_promotion(build_metrics(gain), 0.02).status == want
 
 
-@given(min_lift=st.floats(0, 1), gap=st.floats(1e-9, 1))
-def test_lift_below_min_lift_is_never_promoted(min_lift: float, gap: float) -> None:
-    assert decide_promotion(build_metrics(min_lift - gap), min_lift).status == "rejected"
+@given(min_gain=st.floats(0, 1), gap=st.floats(1e-9, 1))
+def test_gain_below_the_bar_is_never_promoted(min_gain: float, gap: float) -> None:
+    assert decide_promotion(build_metrics(min_gain - gap), min_gain).status == "rejected"
 
 
 def test_format_xgboost_csv_puts_the_label_first() -> None:
@@ -177,7 +177,7 @@ def test_run_writes_model_and_metrics() -> None:
         "numpy": recipe["code"]["numpy"],
     }
     assert trust["calibrationMethod"] == "platt" and trust["calibrationAfter"] <= 0.05
-    assert set(trust["intervals"]) == {"auc", "aucGap", "liftAtTop"}
+    assert set(trust["intervals"]) == {"auc", "aucGap", "gainAtTop"}
 
 
 def test_run_rejects_a_model_whose_chances_stay_off() -> None:

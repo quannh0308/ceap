@@ -49,13 +49,13 @@ func readoutDeps(t *testing.T, q cannedQueries, x cannedExtras) Deps {
 	return Deps{Programs: st, Readouts: ReadoutDeps{Queries: q, Extras: x}}
 }
 
-func TestGetProgramReadoutReturnsArmsAndLift(t *testing.T) {
+func TestGetProgramReadoutReturnsArmsAndUplift(t *testing.T) {
 	code, body := serve(t, readoutDeps(t, cannedQueries{}, cannedExtras{}), http.MethodGet, "/programs/review-request/readout?from=2026-11-11&to=2026-12-08", "")
 	if code != http.StatusOK || body["status"] != "ok" || body["replayAuc"] != 0.68 || body["autofill"] != nil {
 		t.Fatalf("code %d body %v", code, body)
 	}
-	lift := body["lift"].(map[string]any)
-	if lift["abs"] != 0.255 || body["window"].(map[string]any)["from"] != "2026-11-11" {
+	uplift := body["uplift"].(map[string]any)
+	if uplift["abs"] != 0.255 || body["window"].(map[string]any)["from"] != "2026-11-11" {
 		t.Fatalf("body %v", body)
 	}
 }

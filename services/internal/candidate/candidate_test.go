@@ -97,7 +97,7 @@ func TestDecideLive(t *testing.T) {
 		want               bool
 	}{
 		{"too few outcomes", ArmResult{Outcomes: 1000, Successes: 150}, ArmResult{Outcomes: 10, Successes: 9}, false},
-		{"overlapping lift", ArmResult{Outcomes: 1000, Successes: 150}, ArmResult{Outcomes: 1000, Successes: 160}, false},
+		{"overlapping uplift", ArmResult{Outcomes: 1000, Successes: 150}, ArmResult{Outcomes: 1000, Successes: 160}, false},
 		{"clearly above", ArmResult{Outcomes: 1000, Successes: 150}, ArmResult{Outcomes: 1000, Successes: 300}, true},
 	}
 	for _, tt := range tests {
@@ -108,7 +108,7 @@ func TestDecideLive(t *testing.T) {
 			}
 		})
 	}
-	if iv := LiftInterval(ArmResult{}, ArmResult{}); iv != [2]float64{} {
+	if iv := UpliftInterval(ArmResult{}, ArmResult{}); iv != [2]float64{} {
 		t.Fatalf("empty interval %v", iv)
 	}
 }

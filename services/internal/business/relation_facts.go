@@ -201,7 +201,7 @@ func paretoFacts(t Table, col, sql string, rows [][]string) []Fact {
 
 const (
 	MaxRateProbes = 6
-	MinRateLift   = 2.0
+	MinRateRatio  = 2.0
 	MinRateHits   = 10
 )
 
@@ -241,7 +241,7 @@ func rateFacts(t Table, score, cat, sql string, rows [][]string) []Fact {
 	all, err2 := strconv.ParseFloat(rows[0][3], 64)
 	n, err3 := strconv.ParseFloat(rows[0][1], 64)
 	hits := int64(math.Round(top * n))
-	if err1 != nil || err2 != nil || err3 != nil || all <= 0 || top/all < MinRateLift || hits < MinRateHits {
+	if err1 != nil || err2 != nil || err3 != nil || all <= 0 || top/all < MinRateRatio || hits < MinRateHits {
 		return nil
 	}
 	var bars []Bar

@@ -12,6 +12,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/model"
 	"github.com/quannh0308/ceap/services/internal/packs"
 )
 
@@ -203,7 +204,7 @@ func markNoticed(loop []loopStep, minedAt time.Time) {
 
 func fillModel(m *gen.LearnedModel, got *brain.Model) {
 	m.State, m.Reason, m.Examples, m.Positives = got.State, optionalText(got.Reason), got.Examples, got.Positives
-	m.Auc, m.RuleAuc, m.LiftAtTop, m.Calibration = got.AUC, got.RuleAUC, got.LiftAtTop, got.Calibration
+	m.Auc, m.RuleAuc, m.GainAtTop, m.Calibration = got.AUC, got.RuleAUC, got.GainAtTop, got.Calibration
 	m.TrainedAt = parseBuiltAt(got.TrainedAt)
 	if got.Version > 0 {
 		m.Version = &got.Version
@@ -214,7 +215,7 @@ func fillModel(m *gen.LearnedModel, got *brain.Model) {
 	}
 	m.Drivers = &drivers
 	m.Decider = optionalText(brain.DeciderOf(got))
-	m.Recipe, m.Trust = decodeAs[gen.Recipe](got.Recipe), decodeAs[gen.ModelTrust](got.Trust)
+	m.Recipe, m.Trust = decodeAs[gen.Recipe](model.RenameOldKeys(got.Recipe)), decodeAs[gen.ModelTrust](model.RenameOldKeys(got.Trust))
 	if got.RuleExamples > 0 {
 		m.RuleExamples = &got.RuleExamples
 	}

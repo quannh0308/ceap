@@ -126,7 +126,7 @@ func createCatalogFill(ctx context.Context, t *testing.T, api *client.API, stamp
 
 func checkReadout(t *testing.T, r gen.Readout, review bool) {
 	t.Helper()
-	if review && (r.Status != "ok" || r.Lift == nil || !r.Replayed || r.ReplayAuc == nil) {
+	if review && (r.Status != "ok" || r.Uplift == nil || !r.Replayed || r.ReplayAuc == nil) {
 		t.Fatalf("review request readout = %+v", r)
 	}
 	if !review && (r.Autofill == nil || r.Autofill.Checked == 0) {

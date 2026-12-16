@@ -85,16 +85,16 @@ func (s *Server) pinReadout(ctx context.Context, programID string, out *gen.Read
 	run := programID + " " + out.Window.From + " to " + out.Window.To
 	values := map[string]float64{"treated": float64(out.Arms.Treated.Outcomes), "treatedSuccesses": float64(out.Arms.Treated.Successes),
 		"holdout": float64(out.Arms.Holdout.Outcomes), "holdoutSuccesses": float64(out.Arms.Holdout.Successes)}
-	if out.Lift != nil {
-		values["lift"] = out.Lift.Abs
-		if len(out.Lift.Ci95) == 2 {
-			values["liftLow"], values["liftHigh"] = out.Lift.Ci95[0], out.Lift.Ci95[1]
+	if out.Uplift != nil {
+		values["uplift"] = out.Uplift.Abs
+		if len(out.Uplift.Ci95) == 2 {
+			values["upliftLow"], values["upliftHigh"] = out.Uplift.Ci95[0], out.Uplift.Ci95[1]
 		}
 	}
 	pins := map[string]string{}
 	for name, v := range values {
 		label, output := name+" of "+programID, readoutWords[name]
-		if out.Replayed && strings.HasPrefix(name, "lift") {
+		if out.Replayed && strings.HasPrefix(name, "uplift") {
 			label, output = label+", on simulated answers", output+", on simulated answers (replayed, not real)"
 		}
 		p, err := w.Job(ctx, label, "readout", run, output, nil, map[string]string{"program": programID, "unit": "count"}, v)
@@ -111,5 +111,5 @@ func (s *Server) pinReadout(ctx context.Context, programID string, out *gen.Read
 var readoutWords = map[string]string{
 	"treated": "treated records with an outcome", "treatedSuccesses": "treated records that had the outcome",
 	"holdout": "control records with an outcome", "holdoutSuccesses": "control records that had the outcome",
-	"lift": "uplift against the control group", "liftLow": "uplift, low end of the 95% interval", "liftHigh": "uplift, high end of the 95% interval",
+	"uplift": "uplift against the control group", "upliftLow": "uplift, low end of the 95% interval", "upliftHigh": "uplift, high end of the 95% interval",
 }

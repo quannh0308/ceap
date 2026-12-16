@@ -20,6 +20,6 @@ rank:
   model: response-propensity
   label: answered
   features: features.sql
-  min_lift: 0.02
+  min_gain_at_budget: 0.02
   budget_per_day: 20
   serving: online

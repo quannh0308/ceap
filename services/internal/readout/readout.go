@@ -67,7 +67,7 @@ type ArmStats struct {
 	Rate                float64
 }
 
-type Lift struct {
+type Uplift struct {
 	Abs  float64
 	CI95 [2]float64
 }
@@ -103,7 +103,7 @@ type Readout struct {
 	ProgramID, Metric, Status string
 	Window                    Window
 	Arms                      map[string]ArmStats
-	Lift                      *Lift
+	Uplift                    *Uplift
 	Kinds                     []KindStats
 	Autofill                  *Autofill
 	Enrich                    *Grounded
@@ -151,13 +151,13 @@ func buildParams(programID string, w Window) (params []string, extra string, err
 
 func quote(v string) string { return "'" + v + "'" }
 
-func computeLift(t, h ArmStats) (Lift, bool) {
+func computeUplift(t, h ArmStats) (Uplift, bool) {
 	if t.Outcomes < MinArmOutcomes || h.Outcomes < MinArmOutcomes {
-		return Lift{}, false
+		return Uplift{}, false
 	}
 	d := t.Rate - h.Rate
 	se := math.Sqrt(t.Rate*(1-t.Rate)/float64(t.Outcomes) + h.Rate*(1-h.Rate)/float64(h.Outcomes))
-	return Lift{Abs: round(d), CI95: [2]float64{round(d - z95*se), round(d + z95*se)}}, true
+	return Uplift{Abs: round(d), CI95: [2]float64{round(d - z95*se), round(d + z95*se)}}, true
 }
 
 func checkHoldoutShare(target float64, treated, holdout int) []string {
@@ -198,8 +198,8 @@ func BuildReadout(ctx context.Context, q QueryRunner, p program.Spec, w Window, 
 	if r.Budget, err = readBudget(ctx, q, params[:3], p); err != nil {
 		return Readout{}, err
 	}
-	if lift, ok := computeLift(r.Arms[armTreated], r.Arms[armHoldout]); ok {
-		r.Lift, r.Status = &lift, StatusOK
+	if uplift, ok := computeUplift(r.Arms[armTreated], r.Arms[armHoldout]); ok {
+		r.Uplift, r.Status = &uplift, StatusOK
 	}
 	r.Autofill = buildAutofill(p, x.Masked, r.Arms[armTreated], r.Kinds)
 	r.Enrich = buildGrounded(x.EnrichMasked)

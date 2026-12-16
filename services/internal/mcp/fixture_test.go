@@ -214,7 +214,7 @@ type fixtureCandidates struct{}
 
 func (fixtureCandidates) ReadBoard(context.Context, string) (candidate.Board, error) {
 	c := candidate.Candidate{Program: "review-request", Kind: candidate.KindModel, ID: "response-propensity@1", Status: candidate.StatusChampion,
-		Reason: "lift 0.15 >= 0.01", EvalSet: "review-request/response-propensity/time-split",
-		Scorecard: candidate.Scorecard{Metric: candidate.MetricLift, Value: 0.15, Rows: 20}}
+		Reason: "gain at budget over the champion 0.15 >= 0.01", EvalSet: "review-request/response-propensity/time-split",
+		Scorecard: candidate.Scorecard{Metric: candidate.MetricGainAtBudget, Value: 0.15, Rows: 20}}
 	return candidate.Board{Candidates: []candidate.Candidate{c}, Champions: map[string]string{candidate.KindModel: c.ID}}, nil
 }

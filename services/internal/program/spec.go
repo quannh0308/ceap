@@ -5,18 +5,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 
 	"go.yaml.in/yaml/v4"
 )
 
 const (
-	MaxSpecBytes    = 64 << 10
-	MaxGapsSQLBytes = 32 << 10
-	DefaultChoose   = "best_value_minus_cost"
-	DefaultPriority = 50
-	DefaultMinLift  = 0.02
-	specPath        = "spec"
-	gapsPath        = "gaps"
+	MaxSpecBytes           = 64 << 10
+	MaxGapsSQLBytes        = 32 << 10
+	DefaultChoose          = "best_value_minus_cost"
+	DefaultPriority        = 50
+	DefaultMinGainAtBudget = 0.02
+	specPath               = "spec"
+	gapsPath               = "gaps"
 )
 
 type Spec struct {
@@ -83,12 +84,12 @@ type Arbitration struct {
 }
 
 type Rank struct {
-	Model        string  `yaml:"model"`
-	Label        string  `yaml:"label,omitempty"`
-	Features     string  `yaml:"features,omitempty"`
-	MinLift      float64 `yaml:"min_lift,omitempty"`
-	BudgetPerDay int     `yaml:"budget_per_day,omitempty"`
-	Serving      string  `yaml:"serving,omitempty"`
+	Model           string  `yaml:"model"`
+	Label           string  `yaml:"label,omitempty"`
+	Features        string  `yaml:"features,omitempty"`
+	MinGainAtBudget float64 `yaml:"min_gain_at_budget,omitempty"`
+	BudgetPerDay    int     `yaml:"budget_per_day,omitempty"`
+	Serving         string  `yaml:"serving,omitempty"`
 }
 
 const (
@@ -98,11 +99,11 @@ const (
 
 func (r Rank) Online() bool { return r.Serving == ServingOnline }
 
-func (r Rank) EffectiveMinLift() float64 {
-	if r.MinLift == 0 {
-		return DefaultMinLift
+func (r Rank) EffectiveMinGainAtBudget() float64 {
+	if r.MinGainAtBudget == 0 {
+		return DefaultMinGainAtBudget
 	}
-	return r.MinLift
+	return r.MinGainAtBudget
 }
 
 type Problem struct {
@@ -140,8 +141,11 @@ func ParseBundle(specYAML, gapsSQL []byte) (Bundle, []Problem) {
 	return Bundle{Spec: spec, SpecYAML: string(specYAML), GapsSQL: string(gapsSQL)}, problems
 }
 
+var oldMinGainKey = regexp.MustCompile(`(?m)^(\s+)min_lift:`)
+
 func parseSpec(data []byte) (Spec, []Problem) {
 	spec := buildDefaultSpec()
+	data = oldMinGainKey.ReplaceAll(data, []byte("${1}min_gain_at_budget:"))
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	err := dec.Decode(&spec)

@@ -56,8 +56,8 @@ function ReadoutSources({ readout }: { readout: Readout }) {
   if (!pins) return null;
   return (
     <p className="question-source">
-      <SourceButton pin={pins.lift} label="Source of the uplift" /> <SourceButton pin={pins.treated} label="Source of the treated count" /> <SourceButton pin={pins.holdout} label="Source of the control count" />
-      {pins.lift && <PinToReport block={{ kind: 'number', pin: pins.lift, label: readout.replayed ? 'uplift against the control group, on simulated answers' : 'uplift against the control group' }} />}
+      <SourceButton pin={pins.uplift} label="Source of the uplift" /> <SourceButton pin={pins.treated} label="Source of the treated count" /> <SourceButton pin={pins.holdout} label="Source of the control count" />
+      {pins.uplift && <PinToReport block={{ kind: 'number', pin: pins.uplift, label: readout.replayed ? 'uplift against the control group, on simulated answers' : 'uplift against the control group' }} />}
     </p>
   );
 }
@@ -73,7 +73,7 @@ function ResultView({ readout }: { readout: Readout }) {
       <ValueLine readout={readout} />
       <p className="result-sentence">{sentence}</p>
       <DeliveryLine readout={readout} />
-      <ResultBars treated={{ label: challenger ? 'Current method' : 'Acted on', ...treated }} trial={trial} control={{ label: 'Control group', ...holdout }} ci={readout.lift ? [readout.lift.ci95[0], readout.lift.ci95[1]] : undefined} />
+      <ResultBars treated={{ label: challenger ? 'Current method' : 'Acted on', ...treated }} trial={trial} control={{ label: 'Control group', ...holdout }} ci={readout.uplift ? [readout.uplift.ci95[0], readout.uplift.ci95[1]] : undefined} />
       {readout.live && <p className="muted">{liveSentence(readout.live)}</p>}
       <ReadoutSources readout={readout} />
       <KindChips readout={readout} />

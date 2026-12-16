@@ -198,7 +198,7 @@ def journey():
         ("Preview", "gaps, actions, cost; nothing runs", "chart", "blue", "about 1 min"),
         ("Connect actions", "email, webhook, MCP tool, budgets", "upload", "teal", "about 15 min"),
         ("Approve", "first run by hand", "check", "amber", "1 click"),
-        ("Results", "closed gaps, accuracy, lift", "gate", "green", "hours to days"),
+        ("Results", "closed gaps, accuracy, uplift", "gate", "green", "hours to days"),
     ]
     head = []
     for i, (t, s, _, c, e) in enumerate(stages):
@@ -246,7 +246,7 @@ def entities():
         row("Learn",
             group("Results", "green", card("Result", "answer, filled value, job status", glyph="doc", color="amber"), arrow(),
                   card("Outcome", "success metric per gap", glyph="check", color="green"), arrow(),
-                  card("Readout", "lift vs holdout", glyph="chart", color="green")),
+                  card("Readout", "uplift vs holdout", glyph="chart", color="green")),
             arrow("trains"),
             group("Models", "red", card("Model version", "scores proposals once promoted", glyph="chart", color="red"))) +
         legend([(None, "Some entities are computed, not stored (Proposal scores, Readout). The doc lists where each one lives.")]))

@@ -3310,7 +3310,7 @@ export interface components {
                 challenger?: components["schemas"]["ArmStats"];
             };
             live?: components["schemas"]["LiveCheck"];
-            lift: components["schemas"]["Lift"] | null;
+            uplift: components["schemas"]["Uplift"] | null;
             kinds: components["schemas"]["KindStats"][];
             autofill: components["schemas"]["ReadoutAutofill"] | null;
             enrich?: components["schemas"]["ReadoutEnrich"] | null;
@@ -3398,7 +3398,8 @@ export interface components {
             /** Format: double */
             rate: number;
         };
-        Lift: {
+        /** @description Uplift, the success rate of the treated records minus that of the control group, with its 95% interval */
+        Uplift: {
             /** Format: double */
             abs: number;
             ci95: number[];
@@ -3434,14 +3435,14 @@ export interface components {
         ReadoutModel: {
             championVersion: number;
             /** Format: double */
-            offlineLift: number;
+            offlineGainAtBudget: number;
             k: number;
             /** Format: double */
             modelValue: number;
             /** Format: double */
             ruleValue: number;
             /** Format: double */
-            holdoutLift?: number;
+            holdoutGainAtBudget?: number;
             replayed: boolean;
             /** Format: double */
             replayAuc?: number;
@@ -3452,8 +3453,11 @@ export interface components {
             valueAtBudget: number;
             /** Format: double */
             championValue: number;
-            /** Format: double */
-            lift: number;
+            /**
+             * Format: double
+             * @description Gain at budget over the champion, the value at the action budget over the champion's, minus 1
+             */
+            gainAtBudget: number;
             /** Format: double */
             precisionAtK: number;
             /** Format: double */
@@ -4065,7 +4069,7 @@ export interface components {
              * Format: double
              * @description Top-10% gain over the rule - positive labels in the model's top 10% over those in the rule baseline's top 10%, minus 1
              */
-            liftAtTop?: number;
+            gainAtTop?: number;
             /**
              * Format: double
              * @description Calibration error (ECE, 10 bins) of the chances CEAP uses, after calibration; 0 is perfect
@@ -4126,9 +4130,9 @@ export interface components {
             judge?: {
                 measure?: string;
                 /** Format: double */
-                minLiftAtTop?: number;
+                minGainAtTop?: number;
                 /** Format: double */
-                minLift?: number;
+                minGainAtBudget?: number;
                 /** Format: double */
                 minGapLow?: number;
                 /** Format: double */
@@ -4182,7 +4186,7 @@ export interface components {
             intervals?: {
                 auc?: components["schemas"]["Interval"];
                 aucGap?: components["schemas"]["Interval"];
-                liftAtTop?: components["schemas"]["Interval"];
+                gainAtTop?: components["schemas"]["Interval"];
             };
         };
         Interval: {

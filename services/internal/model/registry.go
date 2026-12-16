@@ -28,7 +28,7 @@ type Metrics struct {
 	K             int      `json:"k" dynamodbav:"k"`
 	ValueAtBudget float64  `json:"valueAtBudget" dynamodbav:"valueAtBudget"`
 	ChampionValue float64  `json:"championValue" dynamodbav:"championValue"`
-	Lift          float64  `json:"lift" dynamodbav:"lift"`
+	GainAtBudget  float64  `json:"gainAtBudget" dynamodbav:"gainAtBudget"`
 	PrecisionAtK  float64  `json:"precisionAtK" dynamodbav:"precisionAtK"`
 	AUC           float64  `json:"auc" dynamodbav:"auc"`
 	ReplayAUC     *float64 `json:"replayAuc,omitempty" dynamodbav:"replayAuc,omitempty"`
@@ -36,21 +36,25 @@ type Metrics struct {
 
 type metricsFields Metrics
 
+type storedMetrics struct {
+	metricsFields
+	OldGainAtBudget *float64 `json:"lift" dynamodbav:"lift"`
+}
+
 // UnmarshalDynamoDBAttributeValue reads a map (program models) or a JSON string (brain models, since M36).
 func (m *Metrics) UnmarshalDynamoDBAttributeValue(av types.AttributeValue) error {
+	var f storedMetrics
 	if s, ok := av.(*types.AttributeValueMemberS); ok {
-		var f metricsFields
 		if err := json.Unmarshal([]byte(s.Value), &f); err != nil {
 			return fmt.Errorf("decode model metrics: %w", err)
 		}
-		*m = Metrics(f)
-		return nil
-	}
-	var f metricsFields
-	if err := attributevalue.Unmarshal(av, &f); err != nil {
+	} else if err := attributevalue.Unmarshal(av, &f); err != nil {
 		return err
 	}
-	*m = Metrics(f)
+	*m = Metrics(f.metricsFields)
+	if f.OldGainAtBudget != nil && m.GainAtBudget == 0 {
+		m.GainAtBudget = *f.OldGainAtBudget
+	}
 	return nil
 }
 

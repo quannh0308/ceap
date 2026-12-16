@@ -277,8 +277,8 @@ func TestModelGapsMergesSlicesWithTheSameExamplesAndPinsEachOnItsOwn(t *testing.
 }
 
 func TestBarTextSaysTheGateReadsTheTestSet(t *testing.T) {
-	lift, calib := 0.028, 0.021
-	got := barText(&brain.Model{Version: 24, LiftAtTop: &lift, Calibration: &calib})
+	gain, calib := 0.028, 0.021
+	got := barText(&brain.Model{Version: 24, GainAtTop: &gain, Calibration: &calib})
 	if got != "The gate reads the test set, not these rows: on its own test set, version 24 finds +2.8% positives against the rule in the top 10%, with calibration error 0.021, under the 10% bar. The shadow rows are newly labelled open records." {
 		t.Fatal(got)
 	}

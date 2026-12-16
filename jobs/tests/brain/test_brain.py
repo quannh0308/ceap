@@ -31,8 +31,8 @@ from ceap_jobs.brain.judge import (
     bootstrap_gap_low,
     count_top,
     find_direction,
+    gain_at_top,
     judge_challenger,
-    lift_at_top,
     measure_calibration,
 )
 from ceap_jobs.trust.stats import score_auc_fast
@@ -288,14 +288,14 @@ def test_judge_scores_a_tied_rule_at_half() -> None:
     assert j.rule_auc == pytest.approx(0.5) and j.auc == pytest.approx(1.0)
 
 
-def test_judge_rejects_a_small_lift() -> None:
+def test_judge_rejects_a_small_gain_at_top() -> None:
     labels = [1] * 50 + [0] * 450
     model = [2.0] * 50 + [float(i) / 1000 for i in range(450)]
     rule = [1.0] * 50 + [0.0] * 450
     j = judge_challenger(
         model, [r + (0.5 if i % 2 else 0) for i, r in enumerate(rule)], labels, draws=50
     )
-    assert j.lift_at_top < 0.1 and j.state == "rejected"
+    assert j.gain_at_top < 0.1 and j.state == "rejected"
 
 
 @given(hs.lists(hs.tuples(hs.floats(0, 1), hs.integers(0, 1)), min_size=2, max_size=60))
@@ -308,11 +308,11 @@ def test_fast_auc_matches_the_plain_auc(pairs: list[tuple[float, int]]) -> None:
     assert abs(score_auc_fast(np.asarray(scores), np.asarray(labels)) - want) < 1e-9
 
 
-def test_lift_count_and_calibration() -> None:
+def test_gain_at_top_count_and_calibration() -> None:
     labels = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     assert count_top([9, 1, 1, 1, 1, 1, 1, 1, 1, 1], labels) == 1
-    assert lift_at_top([1] + [0] * 9, [0] * 9 + [1], labels) == 1.0
-    assert lift_at_top([0] * 10, [0] * 10, [0] * 10) == 0.0
+    assert gain_at_top([1] + [0] * 9, [0] * 9 + [1], labels) == 1.0
+    assert gain_at_top([0] * 10, [0] * 10, [0] * 10) == 0.0
     assert measure_calibration([0.1] * 10, labels) == pytest.approx(0.18)
     assert measure_calibration([], []) == 0.0
     assert bootstrap_gap_low([1.0, 0.0], [0.0, 1.0], [1, 0], draws=20) <= 1.0
@@ -406,7 +406,7 @@ def test_retraining_from_the_recipe_gives_the_same_metrics() -> None:
     shuffled = list(rows)
     random.Random(2).shuffle(shuffled)
     again = retrain_from_recipe(first["recipe"], shuffled, train_sklearn)
-    for key in ("auc", "liftAtTop", "calibration", "ruleAuc", "gapLow"):
+    for key in ("auc", "gainAtTop", "calibration", "ruleAuc", "gapLow"):
         assert abs(first[key] - again[key]) <= 1e-6, key
     assert abs(first["trust"]["brierAfter"] - again["trust"]["brierAfter"]) <= 1e-6
     recipe = first["recipe"]
@@ -418,7 +418,7 @@ def test_retraining_from_the_recipe_gives_the_same_metrics() -> None:
     assert split["cutoff"] == split["test"]["from"]
     trust = first["trust"]
     assert trust["calibrationMethod"] == "platt" and len(trust["reliability"]) == 10
-    assert set(trust["intervals"]) == {"auc", "aucGap", "liftAtTop"}
+    assert set(trust["intervals"]) == {"auc", "aucGap", "gainAtTop"}
     assert first["calibration"] == trust["calibrationAfter"]
 
 

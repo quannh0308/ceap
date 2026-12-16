@@ -40,7 +40,7 @@ export function listIntervals(recipe?: Recipe, trust?: ModelTrust): [string, str
   const rows: [string, string | undefined][] = [
     ['AUC, 95% interval', i.auc && `${i.auc.low.toFixed(2)} to ${i.auc.high.toFixed(2)}`],
     [`AUC gap over ${over}, 95% interval`, i.aucGap && `${i.aucGap.low.toFixed(3)} to ${i.aucGap.high.toFixed(3)}`],
-    [`Top-10% gain over ${over}, 95% interval`, i.liftAtTop && `${formatSigned(i.liftAtTop.low)} to ${formatSigned(i.liftAtTop.high)}`],
+    [`Top-10% gain over ${over}, 95% interval`, i.gainAtTop && `${formatSigned(i.gainAtTop.low)} to ${formatSigned(i.gainAtTop.high)}`],
   ];
   return rows.filter((r): r is [string, string] => r[1] !== undefined);
 }
@@ -65,7 +65,7 @@ function describeCalibration(trust?: ModelTrust): string | undefined {
 function describeJudge(recipe: Recipe): string | undefined {
   const j = recipe.judge;
   if (!j) return undefined;
-  const bar = j.measure === 'lift' ? `gain at budget ${count(j.budget ?? 0)} over the champion at least ${j.minLift}` : `top-10% gain over the rule at least ${percent(j.minLiftAtTop ?? 0)}, AUC gap low end above ${j.minGapLow ?? 0}`;
+  const bar = j.measure === 'gainAtBudget' ? `gain at budget ${count(j.budget ?? 0)} over the champion at least ${j.minGainAtBudget}` : `top-10% gain over the rule at least ${percent(j.minGainAtTop ?? 0)}, AUC gap low end above ${j.minGapLow ?? 0}`;
   return `${bar}; calibration error at most ${j.maxCalibration}; ${count(j.draws ?? 0)} bootstrap draws`;
 }
 

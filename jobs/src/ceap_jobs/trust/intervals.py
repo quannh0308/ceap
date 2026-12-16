@@ -18,14 +18,14 @@ def bootstrap_intervals(
 ) -> dict[str, Interval]:
     rng = np.random.default_rng(seed)
     m, r, y = np.asarray(model, float), np.asarray(rule, float), np.asarray(labels, int)
-    found: dict[str, list[float]] = {"auc": [], "aucGap": [], "liftAtTop": []}
+    found: dict[str, list[float]] = {"auc": [], "aucGap": [], "gainAtTop": []}
     for _ in range(draws):
         idx = rng.integers(0, len(y), len(y))
         auc = score_auc_fast(m[idx], y[idx])
         found["auc"].append(auc)
         found["aucGap"].append(auc - score_auc_fast(r[idx], y[idx]))
         mine, theirs = count_top_fast(m[idx], y[idx]), count_top_fast(r[idx], y[idx])
-        found["liftAtTop"].append(measure_gain(mine, theirs))
+        found["gainAtTop"].append(measure_gain(mine, theirs))
     return {
         name: {
             "low": round(float(np.quantile(v, 0.025)), 4),

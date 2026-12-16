@@ -50,14 +50,14 @@ func reviewRunner() *fakeRunner {
 	}}
 }
 
-func TestBuildReadoutReportsArmsLiftKindsAndBudget(t *testing.T) {
+func TestBuildReadoutReportsArmsUpliftKindsAndBudget(t *testing.T) {
 	auc := 0.68
 	r, err := BuildReadout(context.Background(), reviewRunner(), reviewRequest, window, Extras{OrganicFactor: 0.1, ReplayAUC: &auc})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Status != StatusOK || r.Lift == nil || r.Lift.Abs != 0.255 || r.Lift.CI95 != [2]float64{0.222, 0.288} {
-		t.Fatalf("readout %+v lift %+v", r, r.Lift)
+	if r.Status != StatusOK || r.Uplift == nil || r.Uplift.Abs != 0.255 || r.Uplift.CI95 != [2]float64{0.222, 0.288} {
+		t.Fatalf("readout %+v uplift %+v", r, r.Uplift)
 	}
 	if diff := cmp.Diff(ArmStats{Outcomes: 201, Successes: 7, Rate: 0.035}, r.Arms["holdout"]); diff != "" {
 		t.Fatalf("holdout (-want +got):\n%s", diff)
@@ -74,11 +74,11 @@ func TestBuildReadoutReportsArmsLiftKindsAndBudget(t *testing.T) {
 	}
 }
 
-func TestBuildReadoutWithASmallArmHasNoLift(t *testing.T) {
+func TestBuildReadoutWithASmallArmHasNoUplift(t *testing.T) {
 	q := reviewRunner()
 	q.answers["bool_or"] = []Row{{"treated", "300", "90", "false"}, {"holdout", "29", "1", "false"}}
 	r, err := BuildReadout(context.Background(), q, reviewRequest, window, Extras{})
-	if err != nil || r.Status != StatusInsufficient || r.Lift != nil || r.Replayed || r.ReplayAUC != nil {
+	if err != nil || r.Status != StatusInsufficient || r.Uplift != nil || r.Replayed || r.ReplayAUC != nil {
 		t.Fatalf("readout %+v, err %v", r, err)
 	}
 }
@@ -158,7 +158,7 @@ func TestResolveWindow(t *testing.T) {
 	}
 }
 
-func TestComputeLift(t *testing.T) {
+func TestComputeUplift(t *testing.T) {
 	cases := []struct {
 		name string
 		t, h ArmStats
@@ -172,15 +172,15 @@ func TestComputeLift(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, ok := computeLift(tc.t, tc.h)
+			got, ok := computeUplift(tc.t, tc.h)
 			if ok != tc.ok || got.Abs != tc.abs {
-				t.Fatalf("lift %+v, ok %v", got, ok)
+				t.Fatalf("uplift %+v, ok %v", got, ok)
 			}
 		})
 	}
 }
 
-func TestLiftOnlyWithEnoughOutcomesAndInsideItsInterval(t *testing.T) {
+func TestUpliftOnlyWithEnoughOutcomesAndInsideItsInterval(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		arm := func(label string) ArmStats {
 			n := rapid.IntRange(0, 5000).Draw(t, label+"n")
@@ -188,12 +188,12 @@ func TestLiftOnlyWithEnoughOutcomesAndInsideItsInterval(t *testing.T) {
 			return ArmStats{Outcomes: n, Successes: k, Rate: rate(k, n)}
 		}
 		tr, ho := arm("t"), arm("h")
-		lift, ok := computeLift(tr, ho)
+		uplift, ok := computeUplift(tr, ho)
 		if ok != (tr.Outcomes >= MinArmOutcomes && ho.Outcomes >= MinArmOutcomes) {
 			t.Fatalf("ok %v for %+v %+v", ok, tr, ho)
 		}
-		if ok && (lift.CI95[0] > lift.Abs || lift.CI95[1] < lift.Abs) {
-			t.Fatalf("lift %+v", lift)
+		if ok && (uplift.CI95[0] > uplift.Abs || uplift.CI95[1] < uplift.Abs) {
+			t.Fatalf("uplift %+v", uplift)
 		}
 	})
 }
