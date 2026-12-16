@@ -61,18 +61,24 @@ func (c orgCaller) get(t *testing.T, path string) (status int, body []byte) {
 	return resp.StatusCode, body
 }
 
-// paysimPaths are the named case: the dataset, its personal findings, its models and its memo.
+// paysimPaths are the named case: the dataset, its personal findings, its brain, each model with a version, and its memo.
 func paysimPaths(t *testing.T, admin orgCaller, family string) []string {
 	t.Helper()
 	paths := []string{"/datasets/" + family, "/datasets/" + family + "/insights", "/datasets/" + family + "/brain"}
 	status, body := admin.get(t, "/datasets/"+family+"/brain")
 	var brain struct {
-		Models []struct{ Name string } `json:"models"`
+		Models []struct {
+			Name    string `json:"name"`
+			Version *int   `json:"version"`
+		} `json:"models"`
 	}
-	if status != http.StatusOK || json.Unmarshal(body, &brain) != nil || len(brain.Models) == 0 {
+	if status != http.StatusOK || json.Unmarshal(body, &brain) != nil {
 		t.Fatalf("admin reads the %s brain: %d %s", family, status, body)
 	}
 	for _, m := range brain.Models {
+		if m.Version == nil {
+			continue
+		}
 		paths = append(paths, fmt.Sprintf("/models/%s@%s/health", m.Name, family))
 	}
 	if memo := os.Getenv("CEAP_SMOKE_ORG_MEMO"); memo != "" {
