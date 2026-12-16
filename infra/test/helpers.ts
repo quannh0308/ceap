@@ -25,6 +25,9 @@ export const testConfig: StageConfig = {
   anomalyRowCap: 10_000_000,
   run: { maxBatchConcurrency: 10, batchSize: 500 },
   glue: { maxWorkers: 10, rowsPerWorker: 2_000_000 },
+  imports: { maxObjects: 100_000, copyConcurrency: 8 },
+  openBuckets: [{ bucket: 'noaa-ghcn-pds', region: 'us-east-1' }],
+  sourceAccounts: ['111122223333'],
 };
 
 export const TEST_APPS = [{ id: 'slack-ask', hosts: ['slack.com'] }, { id: 'github-route', hosts: ['api.github.com'] }];
@@ -49,7 +52,7 @@ export function fakeApiAsset(): string {
 
 function fakeCodes() {
   const code = () => lambda.Code.fromAsset(fakeApiAsset());
-  return { apiCode: code(), mcpCode: code(), proposerCode: code(), arbiterCode: code(), executorCode: code(), scorerCode: code(), workerCode: code(), installerCode: code() };
+  return { apiCode: code(), mcpCode: code(), proposerCode: code(), arbiterCode: code(), executorCode: code(), scorerCode: code(), workerCode: code(), installerCode: code(), copierCode: code() };
 }
 
 export interface Stacks {

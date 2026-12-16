@@ -19,6 +19,7 @@ export const DEFAULT_WEB_DIST = path.join(__dirname, '..', '..', 'web', 'dist');
 export const DEFAULT_APPS_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'apps');
 export const DEFAULT_SCORER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'scorer');
 export const DEFAULT_WORKER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'worker');
+export const DEFAULT_COPIER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'copier');
 export const DEFAULT_INSTALLER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'installer');
 
 function loadCode(app: App, key: string, fallback: string): lambda.Code {
@@ -35,6 +36,7 @@ function loadCodes(app: App) {
     scorerCode: loadCode(app, 'scorerAsset', DEFAULT_SCORER_ASSET),
     workerCode: loadCode(app, 'workerAsset', DEFAULT_WORKER_ASSET),
     installerCode: loadCode(app, 'installerAsset', DEFAULT_INSTALLER_ASSET),
+    copierCode: loadCode(app, 'copierAsset', DEFAULT_COPIER_ASSET),
   };
 }
 

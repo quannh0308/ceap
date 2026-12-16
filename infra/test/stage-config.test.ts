@@ -31,8 +31,12 @@ describe('parseStageConfig', () => {
     const model = 'anthropic.claude-3-5-haiku-20241022-v1:0';
     const run = { maxBatchConcurrency: 4, batchSize: 100 };
     const glue = { maxWorkers: 20, rowsPerWorker: 1_000_000 };
-    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5, run, glue });
-    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, proposerModelId: model, anomalyRowCap: 5, run, glue });
+    const imports = { maxObjects: 50, copyConcurrency: 2 };
+    const openBuckets = [{ bucket: 'noaa-ghcn-pds', region: 'us-east-1' }];
+    const sourceAccounts = ['111122223333'];
+    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5, run, glue, imports, openBuckets, sourceAccounts });
+    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, proposerModelId: model, anomalyRowCap: 5, run, glue, imports, openBuckets, sourceAccounts });
+    expect(parseStageConfig('dev', base)).toEqual(expect.objectContaining({ imports: { maxObjects: 100_000, copyConcurrency: 8 }, openBuckets: [], sourceAccounts: [] }));
   });
 
   test.each([
@@ -45,6 +49,10 @@ describe('parseStageConfig', () => {
     ['anomalyRowCap', { ...base, anomalyRowCap: 1.5 }],
     ['run.batchSize', { ...base, run: { batchSize: 0 } }],
     ['glue.maxWorkers', { ...base, glue: { maxWorkers: 'ten' } }],
+    ['imports.copyConcurrency', { ...base, imports: { copyConcurrency: 0 } }],
+    ['openBuckets', { ...base, openBuckets: [{ bucket: 'Bad Bucket', region: 'us-east-1' }] }],
+    ['openBuckets', { ...base, openBuckets: 'noaa' }],
+    ['sourceAccounts', { ...base, sourceAccounts: ['12'] }],
   ])('rejects a bad %s', (key, raw) => {
     expect(() => parseStageConfig('dev', raw)).toThrow(key);
   });

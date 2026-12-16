@@ -41,14 +41,16 @@ test('the API may invoke the stage model, the embedding model and the brief mode
   expect(bedrock).toEqual([expect.objectContaining({ Action: 'bedrock:InvokeModel', Resource: [modelArn, expect.stringContaining('foundation-model/amazon.titan-embed-text-v2:0'), expect.stringContaining('foundation-model/amazon.nova-pro-v1:0')] })]);
 });
 
-test('the API may start only the run and train state machines and send only to the stage bus', () => {
+test('the API may start only the run, train, checks, import and install state machines and send only to the stage bus', () => {
   const start = statements.filter(hasPrefix('states:')).sort((a, b) => Number(JSON.stringify(a.Resource).includes('InstallStateMachine')) - Number(JSON.stringify(b.Resource).includes('InstallStateMachine')));
   expect(start).toEqual([
     expect.objectContaining({ Action: 'states:StartExecution' }),
     expect.objectContaining({ Action: ['states:StartExecution', 'states:ListExecutions'], Resource: expect.stringContaining('stateMachine:ceap-test-train') }),
     expect.objectContaining({ Action: 'states:StartExecution' }),
+    expect.objectContaining({ Action: 'states:StartExecution' }),
   ]);
-  expect(JSON.stringify(start[2].Resource)).toContain('InstallStateMachine');
+  expect(JSON.stringify(start[2].Resource)).toMatch(/ceap-test-checks.*ceap-test-import/);
+  expect(JSON.stringify(start[3].Resource)).toContain('InstallStateMachine');
   expect(JSON.stringify(start[0].Resource)).toContain('RunStateMachine');
   const send = statements.filter(hasPrefix('events:'));
   expect(send).toEqual([expect.objectContaining({ Action: 'events:PutEvents' })]);

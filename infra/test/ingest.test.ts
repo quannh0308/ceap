@@ -277,7 +277,7 @@ test.each(['RunIngest', 'MarkProfiling', 'RunProfile', 'ReadSummary', 'MarkReady
 
 test('an upload with no pending version stops without writing', () => {
   const marking = definition.States.MarkIngesting;
-  expect(marking.Arguments?.ConditionExpression).toBe('#s = :pending');
+  expect(marking.Arguments?.ConditionExpression).toBe('#s IN (:pending, :copying)');
   expect(marking.Catch).toEqual([{ ErrorEquals: ['DynamoDb.ConditionalCheckFailedException'], Next: 'NotPending' }]);
   expect(definition.States.NotPending.Type).toBe('Fail');
   expect(definition.States.RecordFailure.Next).toBe('IngestFailed');

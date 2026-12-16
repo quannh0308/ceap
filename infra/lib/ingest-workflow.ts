@@ -12,6 +12,7 @@ import { Construct } from 'constructs';
 import { UNIT_ARG, readOwnerUnit } from './owner-unit';
 import { anomalyJobName } from './anomaly-job';
 import { ChecksWorkflow, recordChecksSkipped } from './checks-workflow';
+import { ImportWorkflow } from './import-workflow';
 import { NAMESPACE } from './data-stack';
 import { GLUE_TIMEOUT_MINUTES, SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
@@ -50,6 +51,7 @@ export interface IngestWorkflowProps {
   ingestJobName: string;
   profileJobName: string;
   proposer: lambda.IFunction;
+  copierCode: lambda.Code;
   apiFunctionArn: string;
   tableBucketArn: string;
   bus: events.IEventBus;
@@ -60,6 +62,7 @@ export class IngestWorkflow extends Construct {
   readonly stateMachine: sfn.StateMachine;
   readonly rule: events.Rule;
   readonly checks: ChecksWorkflow;
+  readonly imports: ImportWorkflow;
 
   constructor(scope: Construct, id: string, props: IngestWorkflowProps) {
     super(scope, id);
@@ -93,6 +96,7 @@ export class IngestWorkflow extends Construct {
       targets: [new targets.SfnStateMachine(this.stateMachine)],
     });
     this.checks = new ChecksWorkflow(this, 'Checks', props);
+    this.imports = new ImportWorkflow(this, 'Import', props);
   }
 
   private buildDefinition(props: IngestWorkflowProps): sfn.IChainable {
@@ -103,15 +107,17 @@ export class IngestWorkflow extends Construct {
     failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: '{% $states.input.Error %}' }));
     const catchInto = (task: sfn.TaskStateBase): sfn.TaskStateBase =>
       task.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
-    const ingesting = this.markStatus(props, 'MarkIngesting', 'INGESTING', {}, "#s = :pending");
+    const ingesting = this.markStatus(props, 'MarkIngesting', 'INGESTING', {}, '#s IN (:pending, :copying)');
     ingesting.addCatch(sfn.Fail.jsonata(this, 'NotPending', { error: 'NotPending' }), {
       errors: ['DynamoDb.ConditionalCheckFailedException'],
     });
     const propose = this.proposeSchema(props, checks);
     propose.next(checks);
-    return this.parseUpload()
-      .next(readOwnerUnit(this, 'ReadOwnerUnit', props.table.tableName, props.table.tableArn, "'DATASET#' & $id"))
-      .next(ingesting)
+    const owner = readOwnerUnit(this, 'ReadOwnerUnit', props.table.tableName, props.table.tableArn, "'DATASET#' & $id");
+    const pick = sfn.Choice.jsonata(this, 'PickInput')
+      .when(sfn.Condition.jsonata('{% $exists($states.input.import) %}'), this.parseImport().next(owner))
+      .otherwise(this.parseUpload().next(owner));
+    owner.next(ingesting)
       .next(catchInto(this.runJob(props.ingestJobName, 'RunIngest', {})))
       .next(catchInto(this.markStatus(props, 'MarkProfiling', 'PROFILING', {})))
       .next(catchInto(this.runJob(props.profileJobName, 'RunProfile', { '--summary_uri': buildSummaryUri(props.artifacts) })))
@@ -119,6 +125,7 @@ export class IngestWorkflow extends Construct {
       .next(catchInto(this.keepSnapshots(props)))
       .next(catchInto(this.markStatus(props, 'MarkReady', 'READY', READY_COUNTS)))
       .next(this.sendReady(props, propose));
+    return pick;
   }
 
   private runGlueStep(props: IngestWorkflowProps, job: string, id: string, failedId: string, step: string, next: sfn.IChainable): tasks.GlueStartJobRun {
@@ -230,6 +237,16 @@ export class IngestWorkflow extends Construct {
     return propose.addCatch(record, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
   }
 
+  private parseImport(): sfn.Pass {
+    return sfn.Pass.jsonata(this, 'ParseImport', {
+      assign: {
+        id: '{% $states.input.import.id %}',
+        version: '{% $number($states.input.import.version) %}',
+        sourceUri: '{% $states.input.import.sourceUri %}',
+      },
+    });
+  }
+
   private parseUpload(): sfn.Pass {
     const key = '$states.input.detail.object.key';
     return sfn.Pass.jsonata(this, 'ParseUpload', {
@@ -256,6 +273,7 @@ export class IngestWorkflow extends Construct {
     }
     if (condition) {
       values[':pending'] = { S: 'PENDING_UPLOAD' };
+      values[':copying'] = { S: 'COPYING' };
     }
     const task = tasks.CallAwsService.jsonata(this, id, {
       service: 'dynamodb',

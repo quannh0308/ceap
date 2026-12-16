@@ -16,13 +16,14 @@ import { Construct } from 'constructs';
 import { AppTemplates, buildAppApiStatements, buildAppExecutorStatements } from './app-templates';
 import { LambdaApp } from './app-stack';
 import { AskResources, answerKeyName, listPublicRoutes } from './ask-resources';
-import { buildApiStatements, buildQueryStatements, buildTrainArn, buildModelArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
+import { buildApiStatements, buildImportApiStatements, buildQueryStatements, buildTrainArn, buildModelArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
 import { NAMESPACE } from './data-stack';
 import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
 import { addBrainSchedule } from './brain-schedule';
 import { addGlueEndTarget, addOrgDailySchedule } from './org-schedule';
 import { checksMachineArn } from './checks-workflow';
+import { copierName, copierRoleArn, importMachineArn } from './import-workflow';
 import { brainJobName, busName, checksJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { MonitorGate } from './monitor-job';
@@ -102,6 +103,12 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/datasets/{id}/profile', apigw.HttpMethod.GET],
   ['/datasets/{id}/insights', apigw.HttpMethod.GET],
   ['/datasets/{id}/insights/run', apigw.HttpMethod.POST],
+  ['/datasets/{id}/imports', apigw.HttpMethod.POST],
+  ['/datasets/{id}/imports/{version}', apigw.HttpMethod.GET],
+  ['/datasets/{id}/imports/{version}/start', apigw.HttpMethod.POST],
+  ['/sources', apigw.HttpMethod.POST],
+  ['/sources/{id}', apigw.HttpMethod.GET],
+  ['/sources/{id}/check', apigw.HttpMethod.POST],
   ['/datasets/{id}/questions', apigw.HttpMethod.GET],
   ['/datasets/{id}/questions/{n}/drill', apigw.HttpMethod.POST],
   ['/datasets/{id}/links', apigw.HttpMethod.POST],
@@ -188,6 +195,7 @@ export interface ControlStackProps extends StackProps {
   executorCode: lambda.Code;
   scorerCode: lambda.Code;
   workerCode: lambda.Code;
+  copierCode: lambda.Code;
   installerCode: lambda.Code;
   appsAsset: string;
   apps: LambdaApp[];
@@ -344,6 +352,7 @@ export class ControlStack extends Stack {
     const logGroup = this.createLogGroup('ApiLogs', `/aws/lambda/${name}`, config);
     addShadowRefusalFilter(this, 'ApiShadowRefusals', logGroup, config);
     const role = this.createApiRole(props, name, logGroup);
+    new iam.ManagedPolicy(this, 'ApiImportsPolicy', { managedPolicyName: `${name}-imports`, roles: [role], statements: buildImportApiStatements(config) });
     return new lambda.Function(this, 'Api', {
       functionName: name,
       runtime: lambda.Runtime.PROVIDED_AL2023,
@@ -395,6 +404,11 @@ export class ControlStack extends Stack {
       CEAP_API_FUNCTION_ARN: apiFunctionArn(config),
       CEAP_CHECKS_JOB: checksJobName(config),
       CEAP_CHECKS_STATE_MACHINE: checksMachineArn(config),
+      CEAP_IMPORT_STATE_MACHINE: importMachineArn(config),
+      CEAP_COPIER_FUNCTION: copierName(config),
+      CEAP_COPIER_ROLE_ARN: copierRoleArn(config),
+      CEAP_OPEN_BUCKETS: JSON.stringify(config.openBuckets),
+      CEAP_SOURCE_ACCOUNTS: config.sourceAccounts.join(','),
       CEAP_ANOMALY_JOB: anomalyJobName(config),
       CEAP_ROLLUP_JOB: rollupJobName(config),
       CEAP_STATUS_JOB: statusJobName(config),

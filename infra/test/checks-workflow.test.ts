@@ -49,10 +49,11 @@ test('the API may start the checks workflow and knows its ARN', () => {
     FunctionName: 'ceap-test-api',
     Environment: { Variables: Match.objectLike({ CEAP_CHECKS_STATE_MACHINE: Match.stringLikeRegexp('stateMachine:ceap-test-checks$') }) },
   });
-  control.hasResourceProperties('AWS::IAM::Policy', {
+  control.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+    ManagedPolicyName: 'ceap-test-api-imports',
     PolicyDocument: {
       Statement: Match.arrayWith([
-        Match.objectLike({ Action: 'states:StartExecution', Resource: Match.stringLikeRegexp('stateMachine:ceap-test-checks$') }),
+        Match.objectLike({ Action: 'states:StartExecution', Resource: Match.arrayWith([Match.stringLikeRegexp('stateMachine:ceap-test-checks$')]) }),
       ]),
     },
   });

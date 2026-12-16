@@ -31,7 +31,9 @@ export class FoundationStack extends Stack {
     super(scope, id, props);
     const { config } = props;
     this.key = this.createKey(config);
-    this.landing = this.createBucket(config, 'landing', true);
+    const landing = this.createBucket(config, 'landing', true);
+    addLandingLifecycle(landing);
+    this.landing = landing;
     this.artifacts = this.createBucket(config, 'artifacts', true);
     const pool = this.createUserPool(config);
     this.userPool = pool;
@@ -202,4 +204,14 @@ export class FoundationStack extends Stack {
     new CfnOutput(this, 'LandingBucket', { key: 'LandingBucket', value: this.landing.bucketName });
     new CfnOutput(this, 'ArtifactsBucket', { key: 'ArtifactsBucket', value: this.artifacts.bucketName });
   }
+}
+
+/** addLandingLifecycle removes import copies after 7 days and old versions after 1, so the versioned bucket keeps no bytes. */
+export function addLandingLifecycle(landing: s3.Bucket): void {
+  const versions = { noncurrentVersionExpiration: Duration.days(1) };
+  landing.addLifecycleRule({ id: 'imports', prefix: 'imports/', expiration: Duration.days(7), abortIncompleteMultipartUploadAfter: Duration.days(2), ...versions });
+  landing.addLifecycleRule({ id: 'imports-markers', prefix: 'imports/', expiredObjectDeleteMarker: true });
+  landing.addLifecycleRule({ id: 'uploads', prefix: 'uploads/', abortIncompleteMultipartUploadAfter: Duration.days(2), expiredObjectDeleteMarker: true, ...versions });
+  landing.addLifecycleRule({ id: 'logwork', prefix: 'logwork/', expiration: Duration.days(2), ...versions });
+  landing.addLifecycleRule({ id: 'logwork-markers', prefix: 'logwork/', expiredObjectDeleteMarker: true });
 }

@@ -18,6 +18,7 @@ export const BRAIN_TIMEOUT_MINUTES = 40;
 export const BRAIN_MODULES = 'xgboost==2.1.3';
 export const MONITOR_TIMEOUT_MINUTES = 30;
 export const UPLOADS_PREFIX = 'uploads/';
+export const IMPORTS_PREFIX = 'imports/';
 export const SUMMARY_PREFIX = 'ingest/';
 export const TABLE_CATALOG = 's3tablescatalog';
 export const REPLAY_PREFIX = 'replay/';
@@ -155,12 +156,12 @@ export function buildStorageStatements(props: IngestJobsProps): iam.PolicyStatem
   return [
     new iam.PolicyStatement({
       actions: ['s3:GetObject'],
-      resources: [props.landing.arnForObjects(`${UPLOADS_PREFIX}*`), props.landing.arnForObjects(TAXI_LANDING_KEY)],
+      resources: [props.landing.arnForObjects(`${UPLOADS_PREFIX}*`), props.landing.arnForObjects(`${IMPORTS_PREFIX}*`), props.landing.arnForObjects(TAXI_LANDING_KEY)],
     }),
     new iam.PolicyStatement({
       actions: ['s3:ListBucket'],
       resources: [props.landing.bucketArn],
-      conditions: { StringLike: { 's3:prefix': [`${UPLOADS_PREFIX}*`, TAXI_LANDING_KEY, `${TAXI_LANDING_KEY}/*`] } },
+      conditions: { StringLike: { 's3:prefix': [`${UPLOADS_PREFIX}*`, `${IMPORTS_PREFIX}*`, TAXI_LANDING_KEY, `${TAXI_LANDING_KEY}/*`] } },
     }),
     new iam.PolicyStatement({
       actions: ['s3:PutObject'],

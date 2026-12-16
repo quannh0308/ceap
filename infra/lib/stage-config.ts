@@ -20,10 +20,39 @@ export interface StageConfig {
   anomalyRowCap: number;
   run: { maxBatchConcurrency: number; batchSize: number };
   glue: { maxWorkers: number; rowsPerWorker: number };
+  imports: { maxObjects: number; copyConcurrency: number };
+  openBuckets: OpenBucket[];
+  sourceAccounts: string[];
+}
+
+export interface OpenBucket {
+  bucket: string;
+  region: string;
 }
 
 export const DEFAULT_RUN = { maxBatchConcurrency: 10, batchSize: 500 };
 export const DEFAULT_GLUE = { maxWorkers: 10, rowsPerWorker: 2_000_000 };
+export const DEFAULT_IMPORTS = { maxObjects: 100_000, copyConcurrency: 8 };
+const BUCKET_RULE = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+const REGION_RULE = /^[a-z]{2}(-[a-z]+)+-\d$/;
+
+function readOpenBuckets(raw: Record<string, unknown>): OpenBucket[] {
+  const value = raw.openBuckets ?? [];
+  const ok = (b: unknown): b is OpenBucket =>
+    typeof b === 'object' && b !== null && BUCKET_RULE.test(String((b as OpenBucket).bucket)) && REGION_RULE.test(String((b as OpenBucket).region));
+  if (!Array.isArray(value) || !value.every(ok)) {
+    throw new Error('stage config openBuckets must be a list of {"bucket", "region"}');
+  }
+  return value.map((b) => ({ bucket: b.bucket, region: b.region }));
+}
+
+function readAccounts(raw: Record<string, unknown>): string[] {
+  const value = raw.sourceAccounts ?? [];
+  if (!Array.isArray(value) || !value.every((a) => typeof a === 'string' && /^\d{12}$/.test(a))) {
+    throw new Error('stage config sourceAccounts must be a list of 12-digit account ids');
+  }
+  return value as string[];
+}
 
 export function validateStage(stage: string | undefined): string {
   if (!stage || !STAGE_RULE.test(stage)) {
@@ -100,6 +129,12 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
       maxWorkers: readCount(raw, 'glue', 'maxWorkers', DEFAULT_GLUE.maxWorkers),
       rowsPerWorker: readCount(raw, 'glue', 'rowsPerWorker', DEFAULT_GLUE.rowsPerWorker),
     },
+    imports: {
+      maxObjects: readCount(raw, 'imports', 'maxObjects', DEFAULT_IMPORTS.maxObjects),
+      copyConcurrency: readCount(raw, 'imports', 'copyConcurrency', DEFAULT_IMPORTS.copyConcurrency),
+    },
+    openBuckets: readOpenBuckets(raw),
+    sourceAccounts: readAccounts(raw),
   };
 }
 

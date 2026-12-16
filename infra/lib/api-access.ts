@@ -5,6 +5,7 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { anomalyJobName } from './anomaly-job';
 import { checksMachineArn } from './checks-workflow';
+import { copierName, importMachineArn } from './import-workflow';
 import { REPLAY_PREFIX, UPLOADS_PREFIX, brainJobName, checksJobName, monitorJobName, rollupJobName, scoreJobName, statusJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
@@ -141,7 +142,6 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
     }),
     new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [props.runMachineArn] }),
     new iam.PolicyStatement({ actions: ['states:StartExecution', 'states:ListExecutions'], resources: [buildTrainArn(props.config)] }),
-    new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [checksMachineArn(props.config)] }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
     buildKeyStatement(props),
     new iam.PolicyStatement({
@@ -175,6 +175,14 @@ export function buildMcpStatements(props: McpAccessProps): iam.PolicyStatement[]
 
 export function buildTrainArn(config: StageConfig): string {
   return `arn:aws:states:${config.region}:${config.account}:stateMachine:ceap-${config.stage}-train`;
+}
+
+/** buildImportApiStatements lets the API queue checks, start imports and run the copier's access check. */
+export function buildImportApiStatements(config: StageConfig): iam.PolicyStatement[] {
+  return [
+    new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [checksMachineArn(config), importMachineArn(config)] }),
+    new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [buildArn(config, 'lambda', `function:${copierName(config)}`)] }),
+  ];
 }
 
 export const EMBEDDING_MODEL = 'amazon.titan-embed-text-v2:0';

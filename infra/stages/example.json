@@ -13,5 +13,16 @@
   "glue": {
     "maxWorkers": 10,
     "rowsPerWorker": 2000000
-  }
+  },
+  "imports": {
+    "maxObjects": 100000,
+    "copyConcurrency": 8
+  },
+  "openBuckets": [
+    {
+      "bucket": "noaa-ghcn-pds",
+      "region": "us-east-1"
+    }
+  ],
+  "sourceAccounts": []
 }
