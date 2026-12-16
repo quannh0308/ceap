@@ -173,7 +173,9 @@ def plant_shift(base: DataFrame, plan: Plan) -> DataFrame:
     if not plant:
         return base
     days = sf.expr(f"INTERVAL {int(plant['days'])} DAYS")
-    moved = sf.when(sf.col("region") == sf.lit(str(plant["region"])), sf.col("delivered") + days)
+    shifted = sf.col("delivered") + days
+    inside = shifted <= sf.lit(read_cut(plan)).cast("timestamp")
+    moved = sf.when((sf.col("region") == sf.lit(str(plant["region"]))) & inside, shifted)
     return base.withColumn("delivered", sf.coalesce(moved, sf.col("delivered")))
 
 
