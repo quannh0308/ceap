@@ -3,7 +3,7 @@ import { FamilyOwners, OwnerLine } from '../../components/OwnerLine';
 import { sharedWords, useSharedWithMe } from '../../lib/shared';
 import { useDataset, useDatasets, useProgramList } from '../../api/queries';
 import { count } from '../../lib/format';
-import { readableName } from '../../lib/words';
+import { familyName, readableName } from '../../lib/words';
 import { Icon } from '../../ui/Icon';
 import { Banner, ErrorState, Skeleton } from '../../ui/Surfaces';
 import { findFamily, groupFamilies } from './families';
@@ -88,7 +88,7 @@ function useMenuData(id: string): MenuData {
   const programs = useProgramList().data?.items ?? [];
   const groups = groupFamilies(items, programs);
   const own = findFamily(groups, id);
-  const others = groups.filter((g) => g !== own).flatMap((g) => (g.main ? [{ id: g.main, label: g.name ?? readableName(g.main) }] : g.members.map((d) => ({ id: d.id, label: readableName(d.id) }))));
+  const others = groups.filter((g) => g !== own).flatMap((g) => (g.main ? [{ id: g.main, label: g.name ?? familyName(g.main) }] : g.members.map((d) => ({ id: d.id, label: familyName(d.id) }))));
   return { tables: own?.members.map((m) => m.id) ?? [], others };
 }
 
@@ -167,7 +167,7 @@ function DataHomeFrame({ id, family }: { id: string; family?: string }) {
   const home = useDataHome(id).data;
   const sections = useSections(id);
   const shared = useSharedWithMe().has(id);
-  const name = family ?? home?.family.name ?? readableName(id);
+  const name = family ?? home?.family.name ?? familyName(id);
   return (
     <div className="data-home">
       <DataMenu id={id} name={name} tables={home?.family.tables.length} sections={sections} />

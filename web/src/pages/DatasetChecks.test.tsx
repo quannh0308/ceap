@@ -19,7 +19,7 @@ function token(groups: string[]): string {
 
 async function openChecks(groups = ['approvers']) {
   const view = renderApp('/data/online_retail_full/quality', { token: token(groups) });
-  const card = (await screen.findByRole('heading', { name: 'Proposed, to review' })).closest('section') as HTMLElement;
+  const card = (await screen.findByRole('heading', { name: 'Proposed checks, to review' })).closest('section') as HTMLElement;
   return { ...view, card };
 }
 

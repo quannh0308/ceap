@@ -100,6 +100,10 @@ export const ACRONYMS: Record<string, string> = {
   api: 'API', csv: 'CSV', github: 'GitHub', id: 'ID', mcp: 'MCP', nyc: 'NYC', paysim: 'PaySim', sms: 'SMS', sql: 'SQL', uci: 'UCI', url: 'URL',
 };
 
+export function familyName(id: string): string {
+  return id.split(/[_\s]+/).filter(Boolean).map((w) => ACRONYMS[w.toLowerCase()] ?? w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
 export function readableName(id: string): string {
   return toSentence(id.replace(/-/g, ' ')).split(' ').map((w) => ACRONYMS[w.toLowerCase()] ?? w).join(' ');
 }

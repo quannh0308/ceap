@@ -65,7 +65,7 @@ test('a proposed dataset shows its meanings, editable roles and Confirm', async 
   await userEvent.clear(screen.getByLabelText('Meaning of Description'));
   await userEvent.type(screen.getByLabelText('Meaning of Description'), 'product text');
   await userEvent.click(screen.getByRole('button', { name: 'Confirm the meanings' }));
-  expect(await screen.findByText(/Confirmed on Dec 10\. CEAP uses these meanings\./)).toBeInTheDocument();
+  expect(await screen.findByText(/Meanings confirmed on Dec 10\. Open a row for its chart and detail\./)).toBeInTheDocument();
   expect(state.datasets.online_retail.schema).toMatchObject({ entityKey: ['StockCode', 'Invoice'], timeColumn: '', meanings: { Description: 'product text' } });
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
   expect(screen.getByRole('button', { name: 'Confirm the meanings' })).toBeInTheDocument();
@@ -179,16 +179,19 @@ test('helpers', () => {
   expect(listColumns(state.datasets.online_retail, [])).toEqual(['StockCode', 'Description']);
 });
 
-test('the full retail data shows its real gaps on the columns tab, with no chart of personal data', async () => {
+test('the full retail data shows one row per column, and a row opens its chart and detail', async () => {
   const { container } = renderApp('/data/online_retail_full/details/columns');
-  const table = await screen.findByRole('table', { name: 'Filled and empty values per column' });
-  expect(within(table).getByRole('row', { name: 'description 99.6% 4,382' })).toBeInTheDocument();
-  expect(within(table).getByRole('row', { name: 'customer_id 77.2% 243,007' })).toBeInTheDocument();
-  expect(screen.getByText('2 of 8 columns have empty values. Grey shows the empty share.')).toBeInTheDocument();
-  expect(screen.getByText('604 days with rows, 2009-12-01 to 2011-12-09.')).toBeInTheDocument();
-  expect(screen.getByText('9,668 below -3 and 10,197 above 108, in grey.')).toBeInTheDocument();
+  const rows = await screen.findByRole('list', { name: 'Columns' });
+  expect(await within(rows).findByText('22.8% empty')).toBeInTheDocument();
+  expect(within(rows).getAllByText(/% empty$/)).toHaveLength(8);
+  expect(charts).toHaveLength(0);
+  await userEvent.click(within(rows).getByText('Invoice date'));
+  expect(await screen.findByText('604 days with rows, 2009-12-01 to 2011-12-09.')).toBeInTheDocument();
+  await userEvent.click(within(rows).getByText('Customer ID'));
+  expect(await within(rows).findByText('Personal data: values are not shown.')).toBeInTheDocument();
   expect(screen.queryByRole('table', { name: /customer_id/ })).not.toBeInTheDocument();
-  expect(charts).toHaveLength(8);
+  expect(charts).toHaveLength(1);
+  expect(screen.getByRole('navigation', { name: 'On this page' })).toHaveTextContent('Built-in checks');
   await expectNoSeriousIssues(container);
 });
 
@@ -199,7 +202,7 @@ test('a disabled default app says which cards are gone and links to the App Stor
     { id: 'catalog-fill', version: '1.0.0', publisher: 'ceap', summary: 's', runtime: 'declarative', provides: {}, disabled: true },
   ] })));
   const { container } = renderApp('/data/online_retail_full/details/tables');
-  expect(await screen.findByText(/Data insights is turned off, so this page no longer shows the column charts/)).toBeInTheDocument();
+  expect(await screen.findByText(/Data insights is turned off, so CEAP no longer shows the column charts and the built-in checks .* on Columns and checks/)).toBeInTheDocument();
   expect(screen.getByText(/Anomaly watch is turned off/)).toBeInTheDocument();
   const links = screen.getAllByRole('link', { name: 'Open the app' });
   expect(links.map((l) => l.getAttribute('href'))).toEqual(['/apps/data-insights', '/apps/anomaly-watch']);

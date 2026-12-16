@@ -16,14 +16,33 @@ function AnswerRow({ answer }: { answer: DataAnswer }) {
   );
 }
 
+function AnswerList({ answers }: { answers: DataAnswer[] }) {
+  return <ul className="plain-list answer-list">{answers.map((a) => <AnswerRow key={`${a.pack}-${a.name}`} answer={a} />)}</ul>;
+}
+
+export function describeOthers(n: number): string {
+  return `${n} more ${n === 1 ? 'question does' : 'questions do'} not apply to this data yet: ${n === 1 ? 'it needs' : 'they need'} more data or cannot be tested fairly.`;
+}
+
 export function CanAnswer({ home }: { home: DataHome }) {
   const answers = home.answers ?? [];
   if (answers.length === 0) return null;
+  const apply = answers.filter((a) => a.state === 'can_learn');
+  const others = answers.length - apply.length;
+  const more = others > 0 && <p className="muted">{describeOthers(others)} <Link to={`/data/${home.id}/actions#can-answer`}>See them under Actions</Link></p>;
+  if (apply.length === 0) return <section aria-label="What your data can answer">{more}</section>;
   return (
     <Card title="What your data can answer" label="What your data can answer">
-      <ul className="plain-list answer-list">{answers.map((a) => <AnswerRow key={`${a.pack}-${a.name}`} answer={a} />)}</ul>
+      <AnswerList answers={apply} />
+      {more}
     </Card>
   );
+}
+
+export function AllAnswers({ home }: { home: DataHome }) {
+  const answers = home.answers ?? [];
+  if (answers.length === 0) return <p className="muted">CEAP found no question this data can answer yet.</p>;
+  return <AnswerList answers={answers} />;
 }
 
 export function StandsOut({ home }: { home: DataHome }) {

@@ -10,7 +10,7 @@ import { readableName } from '../lib/words';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { useSnackbar } from '../ui/Snackbar';
-import { Banner, Card, ErrorState, Skeleton } from '../ui/Surfaces';
+import { Banner, Card, ErrorState, Fold, Skeleton } from '../ui/Surfaces';
 
 export type DatasetCheck = components['schemas']['DatasetCheck'];
 type Review = components['schemas']['CheckReview'];
@@ -116,7 +116,7 @@ function CheckList({ label, checks, datasetId, canReview }: { label: string; che
 function ProposedCard({ checks, datasetId }: { checks: DatasetCheck[]; datasetId: string }) {
   const canReview = useCanReview();
   return (
-    <Card title="Proposed, to review">
+    <Card title="Proposed checks, to review" id="checks-proposed">
       <p className="muted">CEAP's language model proposed these from the findings. Each was run on the data once: a rule that matched no row or every row was dropped. An accepted check runs with the built-in checks.</p>
       {!canReview && <Banner tone="info" icon="person">{APPROVERS_ONLY}</Banner>}
       {checks.length === 0 ? <p className="muted">Nothing to review.</p> : <CheckList label="Proposed checks" checks={checks} datasetId={datasetId} canReview={canReview} />}
@@ -132,13 +132,15 @@ export function DatasetChecks({ id }: { id: string }) {
   return (
     <>
       <ProposedCard checks={proposed} datasetId={id} />
-      <Card title="Accepted">
+      <Card title="Accepted checks" id="checks-accepted">
         {accepted.length === 0 ? <p className="muted">No accepted checks yet. Accept a proposed check, or mark a finding as normal.</p> : <CheckList label="Accepted checks" checks={accepted} datasetId={id} />}
       </Card>
-      <Card title="Built-in">
-        <p className="muted">These run on every version and cannot be changed here.</p>
-        <ul className="plain-list" aria-label="Built-in checks">{builtIn.map((c) => <li key={c.checkId}>{c.explain}</li>)}</ul>
-      </Card>
+      <div id="checks-built-in">
+        <Fold title={`Built-in checks (${builtIn.length})`}>
+          <p className="muted">These run on every version and cannot be changed here.</p>
+          <ul className="plain-list" aria-label="Built-in checks">{builtIn.map((c) => <li key={c.checkId}>{c.explain}</li>)}</ul>
+        </Fold>
+      </div>
     </>
   );
 }

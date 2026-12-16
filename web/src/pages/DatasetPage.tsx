@@ -5,24 +5,21 @@ import { useApi } from '../api/context';
 import { useDatasets, useProgramList } from '../api/queries';
 import { readData } from '../api/result';
 import { count } from '../lib/format';
-import { label, readableName } from '../lib/words';
+import { familyName, label, readableName } from '../lib/words';
 import { Chip, StatusChip } from '../ui/Chip';
 import { Banner, Card, ErrorState, Fold, PageHeader, Skeleton } from '../ui/Surfaces';
 import { findFamily, groupFamilies } from './data/families';
+import { useDataHome } from './data/homeQueries';
 import { UsedByPrograms } from './CombinedDatasets';
 import { RelativeTime, ShowMore } from '../ui/Text';
 import { DatasetChecks } from './DatasetChecks';
+import { describeDistinct } from './ColumnRows';
 import { DatasetColumns, exampleValue } from './DatasetColumns';
 import { DatasetNeeds } from './DatasetNeeds';
 import { DatasetStory, useInsights } from './DatasetStory';
-import { GroupLinks, TaggedRoles } from './GroupRoles';
+import { GroupLinks } from './GroupRoles';
 import { DefaultAppNotes, useDisabledDefaults } from './DefaultAppNotes';
 import type { ColumnProfile, Dataset } from './schemaForm';
-
-export function describeDistinct(c: { distinctCount: number; rowCount: number; nullCount?: number }): string {
-  const exact = c.distinctCount <= 1000;
-  return `${exact ? '' : 'about '}${count(c.distinctCount)} different values`;
-}
 
 function Explanation({ dataset }: { dataset: Dataset }) {
   const text = dataset.schema.reasons.join(' ');
@@ -148,13 +145,20 @@ function Subtitle({ dataset, updatedAt }: { dataset: Dataset; updatedAt?: string
   return <>{count(dataset.rowCount)} rows, {count(dataset.columnCount)} columns{updatedAt && <>, updated <RelativeTime iso={updatedAt} /></>}</>;
 }
 
+function JumpLinks() {
+  return (
+    <nav className="jump-links" aria-label="On this page">
+      <span className="muted">On this page:</span> <a href="#columns">Columns</a> <a href="#checks-proposed">Proposed checks</a> <a href="#checks-accepted">Accepted checks</a> <a href="#checks-built-in">Built-in checks</a>
+    </nav>
+  );
+}
+
 function ColumnsTab({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
-  const disabled = useDisabledDefaults();
   return (
     <>
-      {dataset.schema.status === 'CONFIRMED' && <ColumnsAtAGlance dataset={dataset} columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} />}
-      <DatasetColumns key={dataset.schema.status} dataset={dataset} columns={columns} />
-      {dataset.schema.status === 'CONFIRMED' && <TaggedRoles id={dataset.id} />}
+      <JumpLinks />
+      <div id="columns"><DatasetColumns key={dataset.schema.status} dataset={dataset} columns={columns} /></div>
+      {dataset.schema.reasons.length > 0 && <Fold title="Why CEAP read it this way"><p>{dataset.schema.reasons.join(' ')}</p></Fold>}
     </>
   );
 }
@@ -166,13 +170,19 @@ function SectionContent({ section, dataset, columns }: { section: DetailSection;
   return <><Overview dataset={dataset} columns={columns} /><Fold title="Programs that use it"><UsedByPrograms datasetId={dataset.id} /></Fold></>;
 }
 
+function useFamilyName(): string {
+  const { id = '' } = useParams();
+  return useDataHome(id).data?.family.name ?? familyName(id);
+}
+
 function DatasetView({ dataset, section }: { dataset: Dataset; section: DetailSection }) {
+  const name = useFamilyName();
   const profile = useProfile(dataset.id, dataset.status === 'READY');
   const summary = useDatasets().data?.items.find((d) => d.id === dataset.id);
   const columns = profile.data?.columns ?? [];
   return (
     <div className="data-page">
-      <PageHeader title={readableName(dataset.id)} subtitle={<Subtitle dataset={dataset} updatedAt={summary?.updatedAt} />}>
+      <PageHeader title={name} subtitle={<Subtitle dataset={dataset} updatedAt={summary?.updatedAt} />}>
         <div className="chip-row"><StatusChip status={dataset.status} />{dataset.schema.status === 'CONFIRMED' ? <Chip tone="success" title="A person checked how CEAP reads the columns">Columns checked</Chip> : <StatusChip status={dataset.schema.status} />}</div>
       </PageHeader>
       <TablePicker current={dataset.id} section={section} />

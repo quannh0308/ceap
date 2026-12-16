@@ -21,7 +21,8 @@ test('a bank family confirms its pack, then the summary answers first and hides 
   const answers = await screen.findByRole('region', { name: 'What your data can answer' });
   expect(within(answers).getByText('The transaction is fraud').closest('li')).toHaveTextContent('Can learn57 of 5,000 transactions are fraud (1.1%)');
   expect(within(answers).getByRole('link', { name: 'Install the Fraud check app' })).toHaveAttribute('href', '/apps/fraud-check');
-  expect(within(answers).getByText(/Each account has 1 transaction/)).toBeInTheDocument();
+  expect(within(answers).queryByText(/Each account has 1 transaction/)).not.toBeInTheDocument();
+  expect(within(answers).getByRole('link', { name: 'See them under Actions' })).toHaveAttribute('href', '/data/paysim/actions#can-answer');
   expect(await screen.findByRole('region', { name: 'Role pack' })).toHaveTextContent('CEAP reads this data with the Bank pack');
   expect(within(screen.getByRole('region', { name: 'Role pack' })).getByRole('link', { name: 'See the outcomes the Bank pack adds' })).toHaveAttribute('href', '/data/paysim/brain');
   expect(within(screen.getByRole('region', { name: 'Suggested actions' })).getByText('Hold risky cash withdrawals: install Fraud check')).toBeInTheDocument();

@@ -10,11 +10,11 @@ beforeEach(() => {
   server.use(...buildDemoHandlers(API, createDemoState()));
 });
 
-test('the columns tab shows tagged roles with confidence and who tagged them', async () => {
+test('the columns tab shows tagged roles with confidence and who tagged them in the column row', async () => {
   renderApp('/data/online_retail_full?tab=columns');
-  const card = (await screen.findByRole('heading', { name: 'Roles CEAP tagged' })).closest('section') as HTMLElement;
-  expect(within(card).getByText('71%')).toBeInTheDocument();
-  expect(within(card).getByText('Similar columns')).toBeInTheDocument();
+  const rows = await screen.findByRole('list', { name: 'Columns' });
+  await userEvent.click(await within(rows).findByText('Description'));
+  expect(await within(rows).findByText(/tagged by similar columns at 71% confidence/)).toBeInTheDocument();
 });
 
 test('a found link is joined with one click', async () => {

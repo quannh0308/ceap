@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { count } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { DatasetQuestions } from '../DatasetQuestions';
 import { ActionStart, describeOutput, StateChip } from './ActionStart';
-import { useActions, useBrain, type LearnedModel, type SuggestedAction } from './homeQueries';
+import { useActions, useBrain, useDataHome, type LearnedModel, type SuggestedAction } from './homeQueries';
+import { AllAnswers } from './CanAnswer';
 import { describeReach, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { DriverBars } from './Brain';
@@ -140,12 +141,23 @@ function ActionList({ id }: { id: string }) {
   );
 }
 
+function AnswersFold({ id }: { id: string }) {
+  const home = useDataHome(id).data;
+  const asked = useLocation().hash === '#can-answer';
+  useEffect(() => {
+    if (asked && home) document.getElementById('can-answer')?.scrollIntoView();
+  }, [asked, home]);
+  if (!home) return null;
+  return <Fold title="What your data can answer" id="can-answer" open={asked}><AllAnswers home={home} /></Fold>;
+}
+
 export function Actions() {
   const { id = '' } = useParams();
   return (
     <div className="data-page">
       <PageHeader title="Actions" subtitle="What to do next. Actions that can start come first, then the ones that wait on a fix." />
       <ActionList id={id} />
+      <AnswersFold id={id} />
       <Fold title="Questions CEAP asked about this data"><DatasetQuestions id={id} /></Fold>
     </div>
   );

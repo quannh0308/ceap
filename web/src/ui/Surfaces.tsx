@@ -10,12 +10,13 @@ interface CardProps {
   label?: string;
   variant?: CardVariant;
   actions?: ReactNode;
+  id?: string;
   children?: ReactNode;
 }
 
-export function Card({ title, label, variant = 'outlined', actions, children }: CardProps) {
+export function Card({ title, label, variant = 'outlined', actions, id, children }: CardProps) {
   return (
-    <section className={`card card-${variant}`} aria-label={label ?? (typeof title === 'string' ? title : undefined)}>
+    <section className={`card card-${variant}`} id={id} aria-label={label ?? (typeof title === 'string' ? title : undefined)}>
       {(title || actions) && (
         <header className="card-header">
           {title && <h2 className="card-title">{title}</h2>}
@@ -109,9 +110,9 @@ export function PageHeader({ title, subtitle, actions, children }: { title: Reac
   );
 }
 
-export function Fold({ title, open = false, children }: { title: string; open?: boolean; children: ReactNode }) {
+export function Fold({ title, open = false, id, children }: { title: string; open?: boolean; id?: string; children: ReactNode }) {
   return (
-    <details className="fold" open={open}>
+    <details className="fold" open={open} id={id}>
       <summary className="fold-summary">{title}</summary>
       <div className="fold-body">{children}</div>
     </details>

@@ -9,6 +9,7 @@ import { Chip } from '../ui/Chip';
 import { DataTable, type Column } from '../ui/DataTable';
 import { Banner, Card, ErrorState } from '../ui/Surfaces';
 import { useSnackbar } from '../ui/Snackbar';
+import { ColumnRows } from './ColumnRows';
 import { useQuestions } from './DatasetQuestions';
 import { draftFromSchema, toggleName, type ColumnProfile, type Dataset, type SchemaDraft } from './schemaForm';
 
@@ -141,7 +142,7 @@ function ConfirmBar({ busy, error, onConfirm }: { busy: boolean; error: Error | 
 function ConfirmedBanner({ at, onEdit }: { at: string | null; onEdit: () => void }) {
   return (
     <Banner tone="success" icon="check" action={<Button variant="text" onClick={onEdit}>Edit</Button>}>
-      Confirmed{at ? ` on ${day(at)}` : ''}. CEAP uses these meanings.
+      Meanings confirmed{at ? ` on ${day(at)}` : ''}. Open a row for its chart and detail.
     </Banner>
   );
 }
@@ -151,21 +152,26 @@ function GrantNote({ hidden }: { hidden?: boolean }) {
   return <Banner tone="info" icon="info">Your unit reads this table through a grant, so which columns hold personal data is not shown.</Banner>;
 }
 
+function ColumnList({ edit, dataset, columns, names, draft, onChange, meanings }: { edit: boolean; dataset: Dataset; columns: ColumnProfile[]; names: string[]; draft: SchemaDraft; onChange: (d: SchemaDraft) => void; meanings: Map<string, string> }) {
+  if (!edit) return <ColumnRows dataset={dataset} columns={columns} names={names} meanings={meanings} />;
+  const profile = new Map(columns.map((c) => [c.name, c]));
+  return <DataTable caption="Columns" columns={buildColumns(draft, profile, onChange, { personal: dataset.schema.personal ?? [], packMeanings: meanings })} rows={names} rowKey={(c) => c} />;
+}
+
 export function DatasetColumns({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
   const confirmed = dataset.schema.status === 'CONFIRMED';
   const [editing, setEditing] = useState(!confirmed);
   const [draft, setDraft] = useState(() => draftFromSchema(dataset.schema));
   const confirm = useConfirm(dataset, () => setEditing(false));
-  const profile = new Map(columns.map((c) => [c.name, c]));
   const names = listColumns(dataset, columns);
   const showEdit = editing || !confirmed;
   const packMeanings = usePackMeanings(dataset);
   return (
-    <Card title="What each column means">
+    <Card title={showEdit ? 'What each column means' : `Columns (${names.length})`}>
       {confirmed && !editing && <ConfirmedBanner at={dataset.schema.confirmedAt} onEdit={() => setEditing(true)} />}
       {showEdit && <Banner tone="warning" icon="info">{describeSource(dataset.schema.source)} Check the roles, fix anything wrong, then confirm.</Banner>}
       <GrantNote hidden={dataset.personalHidden} />
-      <DataTable caption="Columns" columns={buildColumns(draft, profile, showEdit ? setDraft : undefined, { personal: dataset.schema.personal ?? [], packMeanings })} rows={names} rowKey={(c) => c} />
+      <ColumnList edit={showEdit} dataset={dataset} columns={columns} names={names} draft={draft} onChange={setDraft} meanings={packMeanings} />
       {showEdit && <ConfirmBar busy={confirm.isPending} error={confirm.error} onConfirm={() => confirm.mutate(draft)} />}
     </Card>
   );

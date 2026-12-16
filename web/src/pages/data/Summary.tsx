@@ -139,15 +139,15 @@ export function Summary() {
       <PageHeader title={home.data.family.name} subtitle={home.data.sentence} />
       <Headlines items={home.data.headline} />
       <TopProposal id={id} />
-      <StandsOut home={home.data} />
-      <CanAnswer home={home.data} />
-      <PackCard id={id} />
-      <Learned home={home.data} />
       <div className="summary-cards">
         <Contents home={home.data} />
         <Quality home={home.data} />
         <Suggested home={home.data} />
       </div>
+      <StandsOut home={home.data} />
+      <CanAnswer home={home.data} />
+      <PackCard id={id} />
+      <Learned home={home.data} />
     </div>
   );
 }

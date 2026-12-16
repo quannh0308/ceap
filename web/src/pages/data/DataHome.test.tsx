@@ -64,7 +64,7 @@ test('the menu gives each page its own address with counts, and a picker on smal
   expect(within(nav).getByText('Other data')).toBeInTheDocument();
   expect(within(nav).getByRole('link', { name: 'PaySim' })).toHaveAttribute('href', '/data/paysim');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Section' }), 'Details: Tables and links');
-  expect(await screen.findByRole('heading', { level: 1, name: 'Olist orders' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Olist store' })).toBeInTheDocument();
 });
 
 test('old tab links open the matching page', async () => {

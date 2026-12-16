@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
@@ -37,24 +37,29 @@ export function describeShare(share: number): string {
   return `${percent(share)} of all rows`;
 }
 
+function MoreAbout({ title, children }: { title: string; children: ReactNode }) {
+  return <details className="story-more"><summary>{title}</summary>{children}</details>;
+}
+
+function StoryNeeds({ needs }: { needs: string[] }) {
+  if (needs.length === 0) return <p className="muted">No checks have found a problem yet.</p>;
+  return <MoreAbout title={`What it needs (${needs.length})`}><ul className="story-needs">{needs.map((n) => <li key={n}>{n}</li>)}</ul></MoreAbout>;
+}
+
 export function AboutThisData({ story }: { story: Insights['story'] }) {
+  const [lead, ...rest] = story.about;
   return (
     <Card title="About this data">
       <div className="story">
-        {story.about.map((line) => <p key={line} className="story-lead">{line}</p>)}
+        {lead && <p className="story-lead">{lead}</p>}
+        {rest.length > 0 && <MoreAbout title="More about this data">{rest.map((line) => <p key={line} className="story-lead">{line}</p>)}</MoreAbout>}
         {story.goodFor.length > 0 && (
           <div>
             <p><strong>Good for:</strong></p>
             <ul className="story-needs" aria-label="Good for">{story.goodFor.map((g) => <li key={g}>{g}</li>)}</ul>
           </div>
         )}
-        {story.needs.length > 0 && (
-          <div>
-            <p><strong>What it needs:</strong></p>
-            <ul className="story-needs">{story.needs.map((n) => <li key={n}>{n}</li>)}</ul>
-          </div>
-        )}
-        {story.needs.length === 0 && <p className="muted">No checks have found a problem yet.</p>}
+        <StoryNeeds needs={story.needs} />
       </div>
     </Card>
   );
