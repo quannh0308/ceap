@@ -152,7 +152,7 @@ func TestBuildRunDepsHasRunDepsButNoSendChannels(t *testing.T) {
 	if deps.Ask.Sender != nil || deps.Ask.Secrets != nil || deps.Results.Results != nil || deps.Presigner != nil || deps.ActionDetails == nil {
 		t.Fatalf("send channels in deps = %+v", deps)
 	}
-	if deps.Ask.Configs == nil || deps.Tokens == nil || deps.Approvers == nil || deps.Runs == nil || deps.Starter == nil || deps.Events == nil {
+	if deps.Ask.Configs == nil || deps.Tokens == nil || deps.Approvers == nil || deps.Runs == nil || deps.Catalog == nil || deps.Starter == nil || deps.Events == nil {
 		t.Fatalf("run deps missing: %+v", deps)
 	}
 }
