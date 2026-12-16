@@ -16,7 +16,7 @@ func TestNoRecordIsNotMonitoredYet(t *testing.T) {
 	if l := LineOf(nil); l.State != NotMonitored || l.Reason != NotYet {
 		t.Fatalf("line %+v", l)
 	}
-	cards := Cards(nil, false)
+	cards := Cards(nil, false, "")
 	if len(cards) != 5 || cards[0].State != "not_run" || cards[0].Text != NotYet {
 		t.Fatalf("cards %+v", cards)
 	}
@@ -30,7 +30,7 @@ func TestVerdictLeadsWithTheStateAndNamesThePlantedVersion(t *testing.T) {
 	if CountDrifted(&r) != 1 || strings.Join(SkewedFeatures(&r), ",") != "days_late" {
 		t.Fatalf("drifted %d skew %v", CountDrifted(&r), SkewedFeatures(&r))
 	}
-	if c := Cards(&r, true); c[0].State != "attention" || c[4].State != "done" {
+	if c := Cards(&r, true, ""); c[0].State != "attention" || c[4].State != "done" {
 		t.Fatalf("cards %+v", c)
 	}
 }
@@ -45,12 +45,12 @@ func TestTooFewRecordsSaysHowMany(t *testing.T) {
 
 func TestShadowCardNamesTheChallenger(t *testing.T) {
 	r := record(Healthy, 3000)
-	if c := Cards(&r, false)[1]; c.State != "not_run" || !strings.HasPrefix(c.Text, "No challenger") {
+	if c := Cards(&r, false, "")[1]; c.State != "not_run" || !strings.HasPrefix(c.Text, "No challenger") {
 		t.Fatalf("card %+v", c)
 	}
 	v := 2
 	r.Shadow = Shadow{Challenger: &v, Scored: 3000}
-	if c := Cards(&r, false)[1]; c.State != "done" || !strings.Contains(c.Text, "No action reads these scores") {
+	if c := Cards(&r, false, "the previous champion")[1]; c.State != "done" || !strings.Contains(c.Text, "Version 2, the previous champion, scored 3,000 records") {
 		t.Fatalf("card %+v", c)
 	}
 }

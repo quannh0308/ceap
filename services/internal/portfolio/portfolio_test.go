@@ -54,7 +54,7 @@ func TestLearnedRows(t *testing.T) {
 		stake   string
 		health  string
 	}{
-		{low, "The rule decides: the model finds 2.8% more than the rule (a relative gain), and the bar is 10%.", "about 31 bad reviews spotted early in the 52 orders open now, one 60-day window (about 3.6 a week)", NotMonitored},
+		{low, "The rule decides; Watch open orders would use it and has not started. The model finds 2.8% more than the rule (a relative gain), and the bar is 10%.", "about 31 bad reviews spotted early in the 52 orders open now, one 60-day window (about 3.6 a week)", NotMonitored},
 		{writer, "Not in use: its action is blocked (no contact column", "0: the action is blocked", NotMonitored},
 		{repeat, "The rule decides, and no action uses it yet.", noActionReason, NotMonitored},
 		{failed, "Not trusted yet: version 3 failed its label checks (the health badge says which).", noActionReason, Attention},

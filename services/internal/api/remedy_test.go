@@ -181,3 +181,31 @@ func TestModelGapsNamesTheConfirmedSlice(t *testing.T) {
 		t.Fatalf("body %v", body)
 	}
 }
+
+func TestPlantedNoteSaysWhyAPlantedVersionIsHealthy(t *testing.T) {
+	h := health.Record{Replay: "planted: +5 days for RJ", Drift: health.Drift{Features: []health.Feature{{Feature: "days_to_delivery", PSI: 0.031, NullPSI: 0.002, State: "stable"}}}}
+	if got := plantedNote(&h); !strings.Contains(got, "PSI 0.031") || !strings.Contains(got, "under the 0.1 watch line") {
+		t.Fatal(got)
+	}
+	if plantedNote(&health.Record{Replay: "replayed: orders to 2018-05-31"}) != "" {
+		t.Fatal("a replayed version needs no note")
+	}
+}
+
+func TestHealthPageNamesThePreviousChampionAndTheNextStep(t *testing.T) {
+	h, mem, rem := remedyFixture(t)
+	prev := 20
+	mem.records[lowRef] = []health.Record{{Ref: lowRef, DataVersion: 104, State: "watch", Reason: "flagged once", Flags: []string{"drift:days_to_delivery"}, Shadow: health.Shadow{Challenger: &prev, Scored: 12556}}}
+	rem.champion[lowRef], rem.prev[lowRef] = 23, 20
+	code, body := serve(t, h.deps, http.MethodGet, "/models/"+lowRef+"/health", "")
+	if code != http.StatusOK || body["challengerRole"] != "the previous champion" || body["next"] == "" || body["gateText"] == "" {
+		t.Fatalf("code %d body %v", code, body)
+	}
+	steps := body["steps"].([]any)
+	if !strings.Contains(steps[1].(map[string]any)["text"].(string), "Version 20, the previous champion, scored 12,556 records") {
+		t.Fatalf("%v", steps[1])
+	}
+	if steps[3].(map[string]any)["link"] != "/models/"+lowRef+"/remedy" {
+		t.Fatalf("%v", steps[3])
+	}
+}

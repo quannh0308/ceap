@@ -6143,6 +6143,7 @@ components:
       type: object
       required: [name, outcome, entity, state, examples, positives]
       properties:
+        use: { $ref: "#/components/schemas/ModelUse" }
         name: { type: string, example: low-score-risk }
         outcome:
           type: string
@@ -6559,6 +6560,10 @@ components:
       type: object
       required: [ref, name, state, reason, verdict, steps, features, skew, series, points]
       properties:
+        challengerRole: { type: string, description: What the challenger is, for example the previous champion }
+        attention: { type: string, description: Why the model needs attention outside the monitor, with the fix }
+        next: { type: string, description: The next step from the remedy ladder }
+        gateText: { type: string, description: The bar a version must pass and how it differs from AUC }
         ref: { type: string }
         name: { type: string }
         family: { type: string }
@@ -6718,6 +6723,14 @@ components:
           pattern: "^(proposed|applied|accepted|rolled_back|capped|failed)$"
         text: { type: string }
         version: { type: integer }
+    ModelUse:
+      type: object
+      required: [state, text]
+      properties:
+        state:
+          type: string
+          pattern: "^(in_use|test_only|rule_in_use|not_used)$"
+        text: { type: string }
     ModelDrift:
       type: object
       required: [ref, features]
@@ -6792,6 +6805,7 @@ components:
       type: object
       required: [dataVersion, challengerVersion, records, positives, championAuc, championLow, championHigh, challengerAuc, challengerLow, challengerHigh, pin]
       properties:
+        challengerGain: { type: number, format: double, description: How many more positives the challenger finds in the top 10% than what decides, as a share }
         dataVersion: { type: integer }
         replay: { type: string }
         championVersion: { type: integer, description: Absent when the rule decides }
@@ -6809,6 +6823,7 @@ components:
       type: object
       required: [dataVersion, state, reason]
       properties:
+        note: { type: string, description: Why a planted version shows its state }
         dataVersion: { type: integer }
         replay: { type: string }
         state: { type: string }
@@ -6842,6 +6857,7 @@ components:
       type: object
       required: [state, reason]
       properties:
+        next: { type: string, description: The next step for this model, from the remedy ladder }
         link: { type: string, description: The model health page }
         dataVersion: { type: integer }
         state:

@@ -46,9 +46,9 @@ func TraceModel(family string, m *brain.Model, actions []home.Action) Lineage {
 		out.Nodes = append(out.Nodes, Node{Kind: NodeFeatures, ID: ref + "#features", Label: plural(len(rec.Features), "feature", "features"),
 			Note: strings.Join(rec.Features, ", "), Link: "/data/" + family + "/brain"})
 	}
-	out.Nodes = append(out.Nodes, Node{Kind: NodeModel, ID: ref, Label: fmt.Sprintf("%s, version %d (%s)", m.Name, m.Version, describeModel(m)), Link: "/data/" + family + "/brain?model=" + m.Name})
+	out.Nodes = append(out.Nodes, Node{Kind: NodeModel, ID: ref, Label: fmt.Sprintf("%s, version %d (%s)", m.Name, m.Version, describeModel(m)), Note: brain.UseOf(m, actions).Text, Link: "/data/" + family + "/brain?model=" + m.Name})
 	for i := range actions {
-		if a := &actions[i]; usesModel(a, m, ref) {
+		if a := &actions[i]; brain.UsesModel(a, m) {
 			out.Nodes = append(out.Nodes, Node{Kind: NodeAction, ID: a.ID, Label: a.Title, Note: describeAction(a), Link: "/data/" + family + "/actions?open=" + a.ID})
 		}
 	}
@@ -87,10 +87,6 @@ func FindModel(s brain.State, ref string) (*brain.Model, bool) {
 	return nil, false
 }
 
-func usesModel(a *home.Action, m *brain.Model, ref string) bool {
-	return a.Model == ref || a.Model == m.Name || strings.HasPrefix(a.Model, m.Name+"@")
-}
-
 func describeModel(m *brain.Model) string {
 	if brain.DeciderOf(m) == brain.DeciderRule {
 		return "the rule decides"
@@ -101,6 +97,9 @@ func describeModel(m *brain.Model) string {
 func describeAction(a *home.Action) string {
 	if a.State == home.StateBlocked && a.Blocked != "" {
 		return "blocked: " + a.Blocked
+	}
+	if a.Note == home.TestRun {
+		return "running as a test only, reaches no one"
 	}
 	return strings.ReplaceAll(a.State, "_", " ")
 }

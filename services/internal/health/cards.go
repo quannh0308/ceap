@@ -16,11 +16,20 @@ const (
 	notRun    = "not_run"
 )
 
-// Cards draws the five loop 2 steps of one model from its newest record.
-func Cards(r *Record, champion bool) []Card {
-	return []Card{monitorCard(r), shadowCard(r), {Number: 3, Name: "Gap analysis", Does: "where the error comes from, by slice and feature", State: notRun, Text: "No slice error analysis has run yet."},
-		{Number: 4, Name: "Remedy ladder", Does: "the cheapest repair whose trigger holds", State: notRun, Text: "No remedy rung is picked from a trigger yet. The weekly relearn is the retrain step and still promotes on its own."},
+// Cards draws the five loop 2 steps of one model from its newest record; role says what the challenger is.
+func Cards(r *Record, champion bool, role string) []Card {
+	return []Card{monitorCard(r), shadowCard(r, role), {Number: 3, Name: "Gap analysis", Does: "where the error comes from, by slice and feature", State: notRun, Text: "No slice error analysis has run yet."},
+		{Number: 4, Name: "Remedy ladder", Does: "the cheapest repair whose trigger holds", State: notRun, Text: "No rung is picked yet."},
 		gateCard(r, champion)}
+}
+
+// FormatCount writes a count with thousands commas.
+func FormatCount(n int) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 func monitorCard(r *Record) Card {
@@ -39,7 +48,7 @@ func monitorCard(r *Record) Card {
 	return c
 }
 
-func shadowCard(r *Record) Card {
+func shadowCard(r *Record, role string) Card {
 	c := Card{Number: 2, Name: "Shadow inference", Does: "score new data with the champion and a challenger", Link: "#shadow"}
 	switch {
 	case r == nil || r.Path == "program":
@@ -48,16 +57,18 @@ func shadowCard(r *Record) Card {
 		c.State, c.Text = notRun, "No challenger: no earlier champion and no other version that passed the label checks has a saved model."
 	default:
 		c.State = done
-		c.Text = fmt.Sprintf("Version %d scored %d records of data version %d next to what decides now. No action reads these scores.", *r.Shadow.Challenger, r.Shadow.Scored, r.DataVersion)
+		c.Text = fmt.Sprintf("Version %d, %s, scored %s records of data version %d next to what decides now. No action reads these scores.", *r.Shadow.Challenger, role, FormatCount(r.Shadow.Scored), r.DataVersion)
 	}
 	return c
 }
 
 func gateCard(r *Record, champion bool) Card {
-	c := Card{Number: 5, Name: "Gate", Does: "a model must pass the bar before an action uses it", Link: "brain"}
+	c := Card{Number: 5, Name: "Gate", Does: "a model must pass the bar before an action uses it", Link: "#shadow"}
 	switch {
+	case champion && r != nil && r.ModelVersion > 0:
+		c.State, c.Text = done, fmt.Sprintf("Version %d passed the bar and is the champion.", r.ModelVersion)
 	case champion:
-		c.State, c.Text = done, "The champion passed the bar before any action used it."
+		c.State, c.Text = done, "The champion passed the bar."
 	case r != nil && r.Decider == "rule":
 		c.State, c.Text = done, "No version passed the bar, so the rule decides."
 	default:

@@ -3680,6 +3680,7 @@ export interface components {
             actions?: string[];
         };
         LearnedModel: {
+            use?: components["schemas"]["ModelUse"];
             /** @example low-score-risk */
             name: string;
             /**
@@ -4013,6 +4014,14 @@ export interface components {
             link: string;
         };
         ModelHealth: {
+            /** @description What the challenger is */
+            challengerRole?: string;
+            /** @description Why the model needs attention outside the monitor */
+            attention?: string;
+            /** @description The next step from the remedy ladder */
+            next?: string;
+            /** @description The bar a version must pass and how it differs from AUC */
+            gateText?: string;
             ref: string;
             name: string;
             family?: string;
@@ -4169,6 +4178,10 @@ export interface components {
             text: string;
             version?: number;
         };
+        ModelUse: {
+            state: string;
+            text: string;
+        };
         ModelDrift: {
             ref: string;
             dataVersion?: number;
@@ -4235,6 +4248,11 @@ export interface components {
             pin?: string;
         };
         ShadowPoint: {
+            /**
+             * Format: double
+             * @description How many more positives the challenger finds in the top 10% than what decides
+             */
+            challengerGain?: number;
             dataVersion: number;
             replay?: string;
             /** @description Absent when the rule decides */
@@ -4257,6 +4275,8 @@ export interface components {
             pin: string;
         };
         HealthPoint: {
+            /** @description Why a planted version shows its state */
+            note?: string;
             dataVersion: number;
             replay?: string;
             state: string;
@@ -4286,6 +4306,8 @@ export interface components {
             flags: string[];
         };
         ModelHealthLine: {
+            /** @description The next step for this model */
+            next?: string;
             /** @description The model health page */
             link?: string;
             dataVersion?: number;

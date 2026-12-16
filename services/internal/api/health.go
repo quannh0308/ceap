@@ -72,13 +72,24 @@ func (s *Server) healthLine(ctx context.Context, ref string, keep gen.ModelHealt
 	link := "/models/" + ref + "/health"
 	l := health.LineOf(records)
 	if keep.State == health.Attention && l.State != health.Attention {
-		return gen.ModelHealthLine{State: keep.State, Reason: keep.Reason, Link: &link}
+		return gen.ModelHealthLine{State: keep.State, Reason: keep.Reason, Link: &link, Next: s.nextStep(ctx, ref)}
 	}
 	out := gen.ModelHealthLine{State: l.State, Reason: l.Reason, Link: &link}
 	if l.DataVersion > 0 {
 		out.DataVersion = &l.DataVersion
 	}
+	out.Next = s.nextStep(ctx, ref)
 	return out
+}
+
+// nextStep is the remedy ladder's next step for the portfolio row; a read failure leaves it out.
+func (s *Server) nextStep(ctx context.Context, ref string) *string {
+	v, err := s.remedyView(ctx, ref)
+	if err != nil {
+		slog.WarnContext(ctx, "remedy read failed", "ref", ref, "error", err)
+		return nil
+	}
+	return &v.Next
 }
 
 func (s *Server) GetModelHealth(ctx context.Context, req gen.GetModelHealthRequestObject) (gen.GetModelHealthResponseObject, error) {
@@ -96,19 +107,24 @@ func (s *Server) GetModelHealth(ctx context.Context, req gen.GetModelHealthReque
 		out.Family = &family
 	}
 	r := health.Newest(records)
-	out.Steps = convertHealthCards(health.Cards(r, m != nil && m.State == "champion"))
+	loop, err := s.loopTwo(ctx, req.Name, r, m)
+	if err != nil {
+		return nil, err
+	}
+	out.Steps, out.Attention, out.Next, out.ChallengerRole = loop.steps, optional(loop.attention), optional(loop.next), optional(loop.role)
+	out.GateText = optional(gateText(r))
 	if r == nil {
 		out.State, out.Reason, out.Verdict = health.NotMonitored, health.NotYet, health.NotYet
+		if loop.attention != "" {
+			out.State, out.Reason, out.Verdict = health.Attention, loop.attention, loop.attention
+		}
 		return gen.GetModelHealth200JSONResponse(out), nil
 	}
 	w := s.pinWriter(home.Family{ID: family})
 	if err := s.fillHealth(ctx, w, &out, r, m); err != nil {
 		return nil, err
 	}
-	for i := range records {
-		h := &records[i]
-		out.Series = append(out.Series, gen.HealthPoint{DataVersion: h.DataVersion, Replay: optional(h.Replay), State: h.State, Reason: health.Words(h.Reason), Drifted: intPtr(health.CountDrifted(h))})
-	}
+	out.Series = convertSeries(records)
 	if family != "" && s.deps.Health.Store != nil {
 		if skip, err := s.deps.Health.Store.ReadSkip(ctx, family); err == nil && skip != "" {
 			out.Skipped = &skip
@@ -165,6 +181,9 @@ func healthReads(r *health.Record) []pin.Read {
 
 func (s *Server) pinHealth(ctx context.Context, w *pin.Writer, r *health.Record, label, output, unit string, value float64) (string, error) {
 	params := map[string]string{"ref": r.Ref, "dataVersion": strconv.Itoa(r.DataVersion), "unit": unit}
+	if r.ReferenceDataVersion > 0 {
+		params["referenceDataVersion"] = strconv.Itoa(r.ReferenceDataVersion)
+	}
 	if r.Replay != "" {
 		params["replay"] = r.Replay
 	}
@@ -222,7 +241,7 @@ func (s *Server) fillLabels(ctx context.Context, w *pin.Writer, out *gen.ModelHe
 		}
 		out.Points = append(out.Points, gen.ShadowPoint{DataVersion: p.DataVersion, ChampionVersion: p.ChampionVersion, ChallengerVersion: derefInt(p.ChallengerVersion),
 			Records: p.Records, Positives: p.Positives, ChampionAuc: p.Champion.AUC, ChampionLow: p.Champion.Interval.Low, ChampionHigh: p.Champion.Interval.High,
-			ChallengerAuc: p.Challenger.AUC, ChallengerLow: p.Challenger.Interval.Low, ChallengerHigh: p.Challenger.Interval.High, Pin: pid})
+			ChallengerAuc: p.Challenger.AUC, ChallengerLow: p.Challenger.Interval.Low, ChallengerHigh: p.Challenger.Interval.High, Pin: pid, ChallengerGain: &p.ChallengerGain})
 	}
 	return nil
 }
@@ -292,6 +311,15 @@ func convertSkew(r *health.Record) []gen.HealthSkew {
 	for _, name := range health.SkewedFeatures(r) {
 		k := r.Skew[name]
 		out = append(out, gen.HealthSkew{Feature: name, Label: labelOf(name), Psi: k.PSI, MissingTrain: k.MissingTrain, MissingScoring: k.MissingScoring, Skewed: k.Skewed})
+	}
+	return out
+}
+
+func convertSeries(records []health.Record) []gen.HealthPoint {
+	out := make([]gen.HealthPoint, 0, len(records))
+	for i := range records {
+		h := &records[i]
+		out = append(out, gen.HealthPoint{DataVersion: h.DataVersion, Replay: optional(h.Replay), State: h.State, Reason: health.Words(h.Reason), Drifted: intPtr(health.CountDrifted(h)), Note: optional(plantedNote(h))})
 	}
 	return out
 }

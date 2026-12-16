@@ -2753,11 +2753,14 @@ type HealthFeature struct {
 
 // HealthPoint defines model for HealthPoint.
 type HealthPoint struct {
-	DataVersion int     `json:"dataVersion"`
-	Drifted     *int    `json:"drifted,omitempty"`
-	Reason      string  `json:"reason"`
-	Replay      *string `json:"replay,omitempty"`
-	State       string  `json:"state"`
+	DataVersion int  `json:"dataVersion"`
+	Drifted     *int `json:"drifted,omitempty"`
+
+	// Note Why a planted version shows its state
+	Note   *string `json:"note,omitempty"`
+	Reason string  `json:"reason"`
+	Replay *string `json:"replay,omitempty"`
+	State  string  `json:"state"`
 }
 
 // HealthSkew defines model for HealthSkew.
@@ -2871,6 +2874,7 @@ type LearnedModel struct {
 
 	// Trust Label checks, calibration and uncertainty of one model version
 	Trust   *ModelTrust `json:"trust,omitempty"`
+	Use     *ModelUse   `json:"use,omitempty"`
 	Version *int        `json:"version,omitempty"`
 }
 
@@ -3177,24 +3181,35 @@ type ModelGaps struct {
 
 // ModelHealth defines model for ModelHealth.
 type ModelHealth struct {
-	Challenger           *int            `json:"challenger,omitempty"`
-	CheckedAt            *string         `json:"checkedAt,omitempty"`
-	Concept              *ConceptDrift   `json:"concept,omitempty"`
-	DataVersion          *int            `json:"dataVersion,omitempty"`
-	Decider              *string         `json:"decider,omitempty"`
-	Family               *string         `json:"family,omitempty"`
-	Features             []HealthFeature `json:"features"`
-	Labels               *LabelDelay     `json:"labels,omitempty"`
-	ModelVersion         *int            `json:"modelVersion,omitempty"`
-	Name                 string          `json:"name"`
-	Points               []ShadowPoint   `json:"points"`
-	Prediction           *HealthFeature  `json:"prediction,omitempty"`
-	Reason               string          `json:"reason"`
-	Records              *PinnedCount    `json:"records,omitempty"`
-	Ref                  string          `json:"ref"`
-	ReferenceBuiltAt     *string         `json:"referenceBuiltAt,omitempty"`
-	ReferenceDataVersion *int            `json:"referenceDataVersion,omitempty"`
-	ReferenceReplay      *string         `json:"referenceReplay,omitempty"`
+	// Attention Why the model needs attention outside the monitor
+	Attention  *string `json:"attention,omitempty"`
+	Challenger *int    `json:"challenger,omitempty"`
+
+	// ChallengerRole What the challenger is
+	ChallengerRole *string         `json:"challengerRole,omitempty"`
+	CheckedAt      *string         `json:"checkedAt,omitempty"`
+	Concept        *ConceptDrift   `json:"concept,omitempty"`
+	DataVersion    *int            `json:"dataVersion,omitempty"`
+	Decider        *string         `json:"decider,omitempty"`
+	Family         *string         `json:"family,omitempty"`
+	Features       []HealthFeature `json:"features"`
+
+	// GateText The bar a version must pass and how it differs from AUC
+	GateText     *string     `json:"gateText,omitempty"`
+	Labels       *LabelDelay `json:"labels,omitempty"`
+	ModelVersion *int        `json:"modelVersion,omitempty"`
+	Name         string      `json:"name"`
+
+	// Next The next step from the remedy ladder
+	Next                 *string        `json:"next,omitempty"`
+	Points               []ShadowPoint  `json:"points"`
+	Prediction           *HealthFeature `json:"prediction,omitempty"`
+	Reason               string         `json:"reason"`
+	Records              *PinnedCount   `json:"records,omitempty"`
+	Ref                  string         `json:"ref"`
+	ReferenceBuiltAt     *string        `json:"referenceBuiltAt,omitempty"`
+	ReferenceDataVersion *int           `json:"referenceDataVersion,omitempty"`
+	ReferenceReplay      *string        `json:"referenceReplay,omitempty"`
 
 	// Replay The replay label when the data version is replayed or planted
 	Replay      *string       `json:"replay,omitempty"`
@@ -3217,7 +3232,10 @@ type ModelHealthLine struct {
 	DataVersion *int `json:"dataVersion,omitempty"`
 
 	// Link The model health page
-	Link   *string `json:"link,omitempty"`
+	Link *string `json:"link,omitempty"`
+
+	// Next The next step for this model
+	Next   *string `json:"next,omitempty"`
 	Reason string  `json:"reason"`
 	State  string  `json:"state"`
 }
@@ -3324,6 +3342,12 @@ type ModelTrust struct {
 type ModelTrustLine struct {
 	Flags   []string `json:"flags"`
 	Trusted bool     `json:"trusted"`
+}
+
+// ModelUse defines model for ModelUse.
+type ModelUse struct {
+	State string `json:"state"`
+	Text  string `json:"text"`
 }
 
 // ModelVersion defines model for ModelVersion.
@@ -4443,13 +4467,16 @@ type ShadowCount struct {
 
 // ShadowPoint defines model for ShadowPoint.
 type ShadowPoint struct {
-	ChallengerAuc     float64 `json:"challengerAuc"`
-	ChallengerHigh    float64 `json:"challengerHigh"`
-	ChallengerLow     float64 `json:"challengerLow"`
-	ChallengerVersion int     `json:"challengerVersion"`
-	ChampionAuc       float64 `json:"championAuc"`
-	ChampionHigh      float64 `json:"championHigh"`
-	ChampionLow       float64 `json:"championLow"`
+	ChallengerAuc float64 `json:"challengerAuc"`
+
+	// ChallengerGain How many more positives the challenger finds in the top 10% than what decides
+	ChallengerGain    *float64 `json:"challengerGain,omitempty"`
+	ChallengerHigh    float64  `json:"challengerHigh"`
+	ChallengerLow     float64  `json:"challengerLow"`
+	ChallengerVersion int      `json:"challengerVersion"`
+	ChampionAuc       float64  `json:"championAuc"`
+	ChampionHigh      float64  `json:"championHigh"`
+	ChampionLow       float64  `json:"championLow"`
 
 	// ChampionVersion Absent when the rule decides
 	ChampionVersion *int    `json:"championVersion,omitempty"`

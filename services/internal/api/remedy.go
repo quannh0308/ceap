@@ -96,7 +96,7 @@ func (s *Server) remedyView(ctx context.Context, ref string) (gen.ModelRemedy, e
 	if err != nil {
 		return gen.ModelRemedy{}, err
 	}
-	f.Attention = attentionStep(m, f.Health)
+	f.Attention = s.attentionFor(ctx, f, m)
 	d := remedy.Decide(remedy.InputOf(f, false))
 	rows := remedy.Rows(f, remedy.EvidenceOf(f))
 	outcome, _ := splitRef(ref)
@@ -125,6 +125,13 @@ func remedyVerdict(d remedy.Decision) string {
 		return "No rung's trigger holds: " + d.Reason + "."
 	}
 	return fmt.Sprintf("Rung %d, %s: %s.", d.Rung, remedy.Names[d.Rung], d.Reason)
+}
+
+func (s *Server) attentionFor(ctx context.Context, f remedy.Facts, m *brain.Model) string {
+	if text := attentionStep(m, f.Health); text != "" || f.Path != remedy.PathProgram {
+		return text
+	}
+	return s.programAttention(ctx, f.Ref)
 }
 
 // attentionStep is the next step when the newest version failed its label checks; the fix comes first.
@@ -364,7 +371,7 @@ func (s *Server) RemedyCheck(ctx context.Context, e RemedyCheckEvent) error {
 		slog.InfoContext(ctx, "automatic roll back", "ref", e.Ref, "why", why)
 		return s.rollBack(ctx, f, "CEAP")
 	}
-	f.Attention = attentionStep(m, f.Health)
+	f.Attention = s.attentionFor(ctx, f, m)
 	d := remedy.Decide(remedy.InputOf(f, false))
 	if d.Rung == remedy.None || d.Rung >= remedy.Retrain || done(f.Events, d.Rung, e.DataVersion) {
 		return nil

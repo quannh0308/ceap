@@ -139,7 +139,14 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 		out.Reason = optionalText(fmt.Sprintf("not learned yet; one run costs about %.2f USD", brain.EstimateCost(familyRows(f))))
 	}
 	for _, o := range p.Outcomes {
-		out.Models = append(out.Models, countLabels(f, describeModel(o, st)))
+		lm := countLabels(f, describeModel(o, st))
+		for i := range st.Models {
+			if st.Models[i].Name == o.Name && st.Models[i].Version > 0 {
+				use := brain.UseOf(&st.Models[i], actions)
+				lm.Use = &gen.ModelUse{State: use.State, Text: use.Text}
+			}
+		}
+		out.Models = append(out.Models, lm)
 	}
 	out.Loop = buildLoop(rollup, st, actions)
 	markNoticed(out.Loop, minedAt)

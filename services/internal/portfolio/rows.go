@@ -26,7 +26,7 @@ func Learned(ctx context.Context, p Pinner, family string, reads []pin.Read, m *
 	}
 	var used *home.Action
 	for i := range actions {
-		if usesModel(&actions[i], m) {
+		if brain.UsesModel(&actions[i], m) {
 			a := &actions[i]
 			r.Drives = append(r.Drives, Drive{ID: a.ID, Title: a.Title, State: a.State, Blocked: Blocked(a)})
 			used = cmpAction(used, a)
@@ -36,7 +36,7 @@ func Learned(ctx context.Context, p Pinner, family string, reads []pin.Read, m *
 	if err != nil {
 		return Row{}, err
 	}
-	r.AtStake, r.Verdict = stake, describeLearned(m, used, failed)
+	r.AtStake, r.Verdict = stake, describeLearned(m, used, failed, brain.UseOf(m, actions))
 	return r, nil
 }
 
@@ -59,7 +59,7 @@ func deciderOf(m *brain.Model) string {
 	return "none"
 }
 
-func describeLearned(m *brain.Model, a *home.Action, failed []string) string {
+func describeLearned(m *brain.Model, a *home.Action, failed []string, use brain.Use) string {
 	gain := 0.0
 	if m.LiftAtTop != nil {
 		gain = *m.LiftAtTop
@@ -70,9 +70,9 @@ func describeLearned(m *brain.Model, a *home.Action, failed []string) string {
 	case deciderOf(m) == brain.DeciderRule && a == nil:
 		return "The rule decides, and no action uses it yet."
 	case deciderOf(m) == brain.DeciderRule && gain < 0:
-		return "The rule decides: the model finds fewer outcomes than the rule."
+		return use.Text + " The model finds fewer outcomes than the rule."
 	case deciderOf(m) == brain.DeciderRule:
-		return fmt.Sprintf("The rule decides: the model finds %s more than the rule (a relative gain), and the bar is 10%%.", percentText(gain))
+		return fmt.Sprintf("%s The model finds %s more than the rule (a relative gain), and the bar is 10%%.", use.Text, percentText(gain))
 	case a != nil && Blocked(a) != "":
 		return fmt.Sprintf("Not in use: its action is blocked (%s). The model is %s better than the rule.", Blocked(a), percentText(gain))
 	case a == nil:

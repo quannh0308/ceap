@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/pin"
 )
@@ -119,10 +118,6 @@ func Blocked(a *home.Action) string {
 		return "no contact column, so it runs as a test and reaches no one"
 	}
 	return ""
-}
-
-func usesModel(a *home.Action, m *brain.Model) bool {
-	return a.Model != "" && (a.Model == fmt.Sprintf("%s@%d", m.Name, m.Version) || a.Model == "rule: "+brain.RuleOf(m.Name))
 }
 
 func percentText(v float64) string {
