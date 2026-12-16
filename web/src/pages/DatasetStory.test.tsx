@@ -28,14 +28,17 @@ test('the dataset overview opens with the story and the data health card', async
   expect(about).toHaveTextContent('4,382 product lines have no description.');
   expect(about).toHaveTextContent('(243,007) has no customer');
   const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
-  const rows = within(within(health).getByRole('list', { name: 'Findings' })).getAllByRole('listitem');
-  expect(rows).toHaveLength(7);
-  expect(rows[0]).toHaveTextContent('22.8% of all rows');
-  expect(rows[6]).toHaveTextContent('Under 0.1% of all rows');
-  expect(rows[5]).not.toHaveTextContent('Auto-fill');
+  const rows = within(within(health).getByRole('list', { name: 'Top issues' })).getAllByRole('listitem');
+  expect(rows).toHaveLength(3);
+  expect(health).toHaveTextContent('7 of 14 checks found rows to look at, most rows first. The 3 with the most rows; Quality lists all 7.');
+  expect(rows[0]).toHaveTextContent('22.8% of all rows, found by a built-in check');
+  expect(rows[2]).toHaveTextContent('2.2% of all rows');
   expect(within(health).queryByRole('button', { name: 'Fix it with a program' })).not.toBeInTheDocument();
-  expect(within(health).getByRole('link', { name: 'See what to do about each issue on Quality' })).toHaveAttribute('href', '/data/online_retail_full/quality');
+  expect(screen.getByRole('link', { name: 'every issue on Quality' })).toHaveAttribute('href', '/data/online_retail_full/quality');
+  expect(screen.getByRole('link', { name: 'each column, its charts and sample values in Columns and checks' })).toHaveAttribute('href', '/data/online_retail_full/details/columns?table=online_retail_full');
   expect(await within(health).findByRole('table')).toHaveTextContent('Rows affected per finding');
+  expect(screen.queryByRole('heading', { name: 'Sample values' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('table', { name: 'Filled and empty values per column' })).not.toBeInTheDocument();
   await expectNoSeriousIssues(container);
 });
 

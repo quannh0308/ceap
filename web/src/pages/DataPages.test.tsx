@@ -179,8 +179,8 @@ test('helpers', () => {
   expect(listColumns(state.datasets.online_retail, [])).toEqual(['StockCode', 'Description']);
 });
 
-test('the full retail data shows its real gaps, with no chart of personal data', async () => {
-  const { container } = renderApp('/data/online_retail_full/details/tables');
+test('the full retail data shows its real gaps on the columns tab, with no chart of personal data', async () => {
+  const { container } = renderApp('/data/online_retail_full/details/columns');
   const table = await screen.findByRole('table', { name: 'Filled and empty values per column' });
   expect(within(table).getByRole('row', { name: 'description 99.6% 4,382' })).toBeInTheDocument();
   expect(within(table).getByRole('row', { name: 'customer_id 77.2% 243,007' })).toBeInTheDocument();
@@ -188,8 +188,7 @@ test('the full retail data shows its real gaps, with no chart of personal data',
   expect(screen.getByText('604 days with rows, 2009-12-01 to 2011-12-09.')).toBeInTheDocument();
   expect(screen.getByText('9,668 below -3 and 10,197 above 108, in grey.')).toBeInTheDocument();
   expect(screen.queryByRole('table', { name: /customer_id/ })).not.toBeInTheDocument();
-  expect(await screen.findByText(/checks found rows to look at/)).toBeInTheDocument();
-  expect(charts).toHaveLength(9);
+  expect(charts).toHaveLength(8);
   await expectNoSeriousIssues(container);
 });
 

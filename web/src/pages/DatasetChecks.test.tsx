@@ -44,7 +44,7 @@ test('accepting the cancellation check moves it to accepted and marks the findin
   await userEvent.click(screen.getByRole('link', { name: 'Tables and links' }));
   const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
   const quantity = within(health).getAllByRole('listitem').find((li) => li.textContent?.includes('negative quantity')) as HTMLElement;
-  expect(quantity).toHaveTextContent('Proposed');
+  expect(quantity).toHaveTextContent('found by a proposed check');
   expect(quantity).toHaveTextContent('Invoices starting with C are cancellations');
 });
 
@@ -79,10 +79,10 @@ test('mark as expected on an explain-only finding shows a snackbar and turns it 
   renderApp('/data/online_retail_full/details/tables', { token: token(['approvers']) });
   const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
   const buttons = within(health).getAllByRole('button', { name: 'This is normal' });
-  expect(buttons).toHaveLength(3);
-  await userEvent.click(buttons[2]);
+  expect(buttons).toHaveLength(2);
+  await userEvent.click(buttons[1]);
   expect(await screen.findByText('Marked as normal. It shows as normal from now on.')).toBeInTheDocument();
-  expect(await within(health).findAllByRole('button', { name: 'This is normal' })).toHaveLength(2);
+  expect(await within(health).findAllByRole('button', { name: 'This is normal' })).toHaveLength(1);
 });
 
 test('approver rights come from the token groups', () => {

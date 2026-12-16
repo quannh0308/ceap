@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
@@ -9,7 +9,7 @@ import { count, percent } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { useSnackbar } from '../ui/Snackbar';
-import { Card, Skeleton } from '../ui/Surfaces';
+import { Card, Fold, Skeleton } from '../ui/Surfaces';
 import { APPROVERS_ONLY, useCanReview } from './DatasetChecks';
 import { ValueTiersCard } from './ValueTiers';
 
@@ -17,6 +17,7 @@ export type Insights = components['schemas']['DatasetInsights'];
 export type Finding = components['schemas']['Finding'];
 
 const SOURCES: Record<string, string> = { built_in: 'Built-in', proposed: 'Proposed', learned: 'Learned' };
+const FOUND_BY: Record<string, string> = { built_in: 'found by a built-in check', proposed: 'found by a proposed check', learned: 'found by the learned scan' };
 const FIT_TONES: Record<string, 'primary' | 'neutral' | 'warning'> = { expected: 'neutral', explain: 'neutral', fix: 'warning', hold: 'warning' };
 
 export function useInsights(id: string, enabled: boolean) {
@@ -87,8 +88,7 @@ function HealthRow({ datasetId, finding }: { datasetId: string; finding: Finding
   return (
     <li className="health-row">
       <p className="health-sentence">{finding.sentence ?? finding.explain}</p>
-      <p className="muted">{[describeShare(finding.share), trend].filter(Boolean).join(', ')}</p>
-      <div className="chip-row"><Chip>{SOURCES[finding.source] ?? finding.source}</Chip></div>
+      <p className="muted">{[describeShare(finding.share), trend, FOUND_BY[finding.source]].filter(Boolean).join(', ')}</p>
       {note && <p className="muted">{note}</p>}
       <MarkExpectedButton datasetId={datasetId} finding={finding} />
     </li>
@@ -122,22 +122,24 @@ function MarkExpectedButton({ datasetId, finding }: { datasetId: string; finding
   );
 }
 
-function QualityLink() {
-  const { id = '' } = useParams();
-  return <p><Link to={`/data/${id}/quality`}>See what to do about each issue on Quality</Link></p>;
-}
+export const TOP_FINDINGS = 3;
 
 const HealthChart = lazy(() => import('./HealthChart'));
+
+function describeFindings(found: number, run: number): string {
+  if (found === 0) return `All ${run} checks pass.`;
+  const top = found > TOP_FINDINGS ? ` The ${TOP_FINDINGS} with the most rows; Quality lists all ${found}.` : '';
+  return `${found} of ${run} checks found rows to look at, most rows first.${top}`;
+}
 
 export function DataHealth({ insights }: { insights: Insights }) {
   const { findings } = insights;
   if (insights.checksRun === 0) return <Card title="Data health"><p className="muted">The checks have not run on this version yet.</p></Card>;
   return (
     <Card title="Data health">
-      <p className="muted">{findings.length === 0 ? `All ${insights.checksRun} checks pass.` : `${findings.length} of ${insights.checksRun} checks found rows to look at, most rows first.`}</p>
-      {findings.length > 0 && <Suspense fallback={<Skeleton label="Loading chart" />}><HealthChart findings={findings} /></Suspense>}
-      <ul className="plain-list health-list" aria-label="Findings">{findings.map((f) => <HealthRow key={f.checkId} datasetId={insights.id} finding={f} />)}</ul>
-      {findings.length > 0 && <QualityLink />}
+      <p className="muted">{describeFindings(findings.length, insights.checksRun)}</p>
+      <ul className="plain-list health-list" aria-label="Top issues">{findings.slice(0, TOP_FINDINGS).map((f) => <HealthRow key={f.checkId} datasetId={insights.id} finding={f} />)}</ul>
+      {findings.length > 0 && <Fold title="Rows per issue, as a chart"><Suspense fallback={<Skeleton label="Loading chart" />}><HealthChart findings={findings} /></Suspense></Fold>}
     </Card>
   );
 }

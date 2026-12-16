@@ -361,12 +361,14 @@ meanings form.
 what one row is, the time span and size, what the data is good for, and
 what it needs, the top three gaps with their exact counts (for example
 "4,382 product lines have no description"). The counts come from the
-checks, never from the language model. **Data health** follows: a bar chart
-of the findings by rows affected and one row per finding with its count,
-share, source (Built-in, Proposed or Learned), the change since the last
-version, the cheapest action that fits (such as "Auto-fill", "Ask" or
-"Expected") with the reason, and "Fix it with a program", which opens the
-new program flow with the matching template or a drafted goal. On a
+checks, never from the language model. **Data health** follows: the three
+findings with the most rows, each with its count, share, the check that
+found it (built-in, proposed or learned) and the change since the last
+version, and a folded bar chart of all findings by rows affected. The
+page fits in two screens at 1280 px: a line at the end links to every
+issue on **Quality**, where each finding has its cheapest fix and "Fix it
+with a program", and to **Columns and checks**, which holds what the data
+is, a chart per column, completeness and sample values (milestone 42). On a
 transactions dataset (a person key, a time column and an amount) a
 **Customers by value** card follows: a bar chart of customers per tier (top,
 at risk, dormant, new, steady or growing), the ready-made programs that act

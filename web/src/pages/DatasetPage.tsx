@@ -14,7 +14,7 @@ import { RelativeTime, ShowMore } from '../ui/Text';
 import { DatasetChecks } from './DatasetChecks';
 import { DatasetColumns, exampleValue } from './DatasetColumns';
 import { DatasetNeeds } from './DatasetNeeds';
-import { DatasetStory } from './DatasetStory';
+import { DatasetStory, useInsights } from './DatasetStory';
 import { GroupLinks, TaggedRoles } from './GroupRoles';
 import { DefaultAppNotes, useDisabledDefaults } from './DefaultAppNotes';
 import type { ColumnProfile, Dataset } from './schemaForm';
@@ -61,18 +61,36 @@ function ReadyCards({ dataset }: { dataset: Dataset }) {
   const confirmed = dataset.schema.status === 'CONFIRMED';
   return (
     <>
-      <Fold title="About this data" open><DatasetStory id={dataset.id} enabled /></Fold>
+      <DatasetStory id={dataset.id} enabled />
       {confirmed && <Fold title="Links to other tables"><GroupLinks id={dataset.id} /></Fold>}
       {confirmed && <Fold title="What the data is missing"><DatasetNeeds id={dataset.id} /></Fold>}
     </>
   );
 }
 
-function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
-  const disabled = useDisabledDefaults();
+function ColumnsAtAGlance({ dataset, columns, hidden }: { dataset: Dataset; columns: ColumnProfile[]; hidden: boolean }) {
   return (
     <>
-      <DefaultAppNotes apps={disabled} />
+      <WhatItIs dataset={dataset} />
+      <ColumnCharts columns={columns} hidden={hidden} />
+      <Card title="Sample values">
+        <ul className="plain-list" aria-label="Sample values">
+          {columns.map((c) => <li key={c.name}><strong>{readableName(c.name)}</strong> <code className="column-code">{c.name}</code>: {exampleValue(c, dataset.schema.piiColumns.includes(c.name)) || 'empty'} <span className="muted">({describeDistinct(c)})</span></li>)}
+        </ul>
+      </Card>
+      <Explanation dataset={dataset} />
+    </>
+  );
+}
+
+function MoreLinks({ table }: { table: string }) {
+  const { id = '' } = useParams();
+  return <p>More detail: <Link to={`/data/${id}/quality`}>every issue on Quality</Link>, and <Link to={`/data/${id}/details/columns?table=${encodeURIComponent(table)}`}>each column, its charts and sample values in Columns and checks</Link>.</p>;
+}
+
+function StatusBanners({ dataset }: { dataset: Dataset }) {
+  return (
+    <>
       {dataset.status === 'FAILED' && <Banner tone="error" icon="error">Loading failed: {dataset.reason ?? 'no reason given'}</Banner>}
       {dataset.status !== 'READY' && dataset.status !== 'FAILED' && <Banner tone="info" icon="schedule">CEAP is still reading this file: {label(dataset.status).toLowerCase()}.</Banner>}
       {dataset.connectors?.map((c) => (
@@ -80,17 +98,24 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
           Updated by {readableName(c.appId)} on a schedule. {describeRun(c.lastRun?.status)}
         </Banner>
       ))}
-      {dataset.status === 'READY' && <ReadyCards dataset={dataset} />}
-      <Fold title="Columns at a glance" open={dataset.status !== 'READY'}>
-        <WhatItIs dataset={dataset} />
-        <ColumnCharts columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} />
-        <Card title="Sample values">
-          <ul className="plain-list" aria-label="Sample values">
-            {columns.map((c) => <li key={c.name}><strong>{readableName(c.name)}</strong> <code className="column-code">{c.name}</code>: {exampleValue(c, dataset.schema.piiColumns.includes(c.name)) || 'empty'} <span className="muted">({describeDistinct(c)})</span></li>)}
-          </ul>
-        </Card>
-      </Fold>
-      {dataset.schema.reasons.length > 0 && <Fold title="Why CEAP read it this way"><Explanation dataset={dataset} /></Fold>}
+    </>
+  );
+}
+
+function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
+  const disabled = useDisabledDefaults();
+  const ready = dataset.status === 'READY';
+  const glanceHere = !ready || dataset.schema.status !== 'CONFIRMED';
+  const insights = useInsights(dataset.id, ready).data;
+  const hasStory = insights !== undefined && (insights.story.about.length > 0 || insights.checksRun > 0);
+  return (
+    <>
+      <DefaultAppNotes apps={disabled} />
+      <StatusBanners dataset={dataset} />
+      {ready && <ReadyCards dataset={dataset} />}
+      {!glanceHere && !hasStory && <WhatItIs dataset={dataset} />}
+      {glanceHere && <ColumnsAtAGlance dataset={dataset} columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} />}
+      <MoreLinks table={dataset.id} />
     </>
   );
 }
@@ -124,8 +149,10 @@ function Subtitle({ dataset, updatedAt }: { dataset: Dataset; updatedAt?: string
 }
 
 function ColumnsTab({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
+  const disabled = useDisabledDefaults();
   return (
     <>
+      {dataset.schema.status === 'CONFIRMED' && <ColumnsAtAGlance dataset={dataset} columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} />}
       <DatasetColumns key={dataset.schema.status} dataset={dataset} columns={columns} />
       {dataset.schema.status === 'CONFIRMED' && <TaggedRoles id={dataset.id} />}
     </>
