@@ -98,6 +98,10 @@ def test_the_monitor_flags_a_planted_shift_and_scores_the_challenger(
     rows = {r["feature"]: r for r in body["drift"]["features"]}
     assert rows["days_to_delivery"]["state"] in ("watch", "drifted"), rows["days_to_delivery"]
     assert planted["cost"] >= 0
+    gaps = json.loads(db.items[("GAPS#low-score-risk@b_orders", "T#000004")]["body"]["S"])
+    assert gaps["source"] in ("new labels", "test set")
+    assert gaps["examples"] > 0 and gaps["slices"] > 0
+    assert body["gaps"]["source"] == gaps["source"]
     assert (
         db.items[
             ("MONITORCOST#b_orders", next(k[1] for k in db.items if k[0] == "MONITORCOST#b_orders"))

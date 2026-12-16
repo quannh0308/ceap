@@ -22,7 +22,9 @@ from ceap_jobs.brain.examples import (
 from ceap_jobs.brain.goal import is_goal
 from ceap_jobs.brain.job import Calibrated, load_booster, read_data_version, to_matrix
 from ceap_jobs.monitor import concept, drift, health
+from ceap_jobs.monitor.kinds import KINDS
 from ceap_jobs.monitor.store import REF, ModelStore, read_prev
+from ceap_jobs.remedy import slices
 from ceap_jobs.session import Catalog, build_session
 
 DPU = 2
@@ -155,6 +157,49 @@ def split_labels(
         )
 
     return concept.judge_concept(part(test), part(new))
+
+
+def pick_examples(
+    examples: Sequence[dict[str, Any]], ref: dict[str, Any]
+) -> tuple[str, list[dict[str, Any]]]:
+    start, end = parse_time(ref.get("testFrom")), parse_time(ref.get("testEnd"))
+    if end is None or start is None:
+        return slices.TEST_SET, []
+    new = [r for r in examples if r["label_time"] > end]
+    if concept.enough([int(r["label"]) for r in new]):
+        return slices.NEW_LABELS, new
+    return slices.TEST_SET, [r for r in examples if start <= r["label_time"] <= end]
+
+
+def read_weights(db: Any, table: str, ref: str, version: int) -> dict[str, float]:
+    key = {"pk": {"S": f"MODEL#{ref}"}, "sk": {"S": f"VERSION#{version:06d}"}}
+    item = db.get_item(TableName=table, Key=key).get("Item") or {}
+    drivers = json.loads(item.get("drivers", {}).get("S", "[]"))
+    return {str(d["feature"]).removesuffix("_code"): float(d["weight"]) for d in drivers}
+
+
+def run_gaps(
+    ctx: dict[str, Any],
+    base: dict[str, Any],
+    ref: dict[str, Any],
+    predict: Predict,
+    examples: Sequence[dict[str, Any]],
+    found: dict[str, Any],
+) -> dict[str, Any]:
+    source, rows = pick_examples(examples, ref)
+    raw = ctx.get("raw", {})
+    rows = [r | raw.get(str(r["entity_key"]), {}) for r in rows]
+    body = base | {"source": source, "modelVersion": int(ref["version"])}
+    if rows:
+        body |= slices.analyse(rows, predict(rows), KINDS, ctx.get("slice_draws", slices.DRAWS))
+    else:
+        body |= {"examples": 0, "positives": 0, "slices": 0, "tooSmall": 0, "confirmed": []}
+    weights = read_weights(ctx["db"], ctx["table"], ref["ref"], int(ref["version"]))
+    body["features"] = slices.rank_drift_impact(found.get("features", []), weights)
+    ctx["db"].put_item(
+        TableName=ctx["table"], Item=slices.gaps_item(base["ref"], ctx["version"], body)
+    )
+    return body
 
 
 def shadow_table(catalog: str, dataset: str, outcome: str) -> str:
@@ -290,6 +335,9 @@ def monitor_model(ctx: dict[str, Any], model: dict[str, Any]) -> dict[str, Any] 
     state, reason = health.judge_health(
         found, flags, previous.get("flags", []), bool(ref.get("failedChecks")), delay["late"]
     )
+    if flags:
+        gaps = run_gaps(ctx, base, ref, predict, examples, found)
+        base = base | {"gaps": {"confirmed": len(gaps["confirmed"]), "source": gaps["source"]}}
     body = base | {"state": state, "reason": reason, "flags": flags, "decider": decider}
     body |= {"modelVersion": int(ref["version"]), "referenceDataVersion": int(ref["dataVersion"])}
     body |= {"referenceReplay": ref.get("replay"), "referenceBuiltAt": ref.get("builtAt")}
@@ -367,7 +415,8 @@ def run(
     )
     base, reviews = build_base(spark, args.catalog, plan)
     base = base.cache()
-    recent = recent_rows(build_scoring(base, reviews))
+    scoring = build_scoring(base, reviews)
+    recent = recent_rows(scoring)
     now = base.agg(sf.max("ordered")).collect()[0][0]
     ctx: dict[str, Any] = {
         "db": db,
@@ -399,6 +448,10 @@ def run(
         "bus": args.bus_name,
     }
     ctx["load"] = load
+    ctx["raw"] = {
+        str(r["entity_key"]): {"category": r["category"], "region": r["region"]}
+        for r in scoring.select("entity_key", "category", "region").collect()
+    }
     ctx["examples"] = lambda o: [r.asDict() for r in build_examples(base, reviews, o).collect()]
     if s3 is not None and args.artifacts_bucket:
         ctx["store"] = ModelStore(s3, args.artifacts_bucket)
