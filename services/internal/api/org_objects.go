@@ -141,22 +141,25 @@ func (s *Server) ListOwnedObjects(ctx context.Context, req gen.ListOwnedObjectsR
 	}
 	out := gen.OwnedList{Items: make([]gen.OwnedObject, 0, len(objs))}
 	for i := range objs {
-		o := &objs[i]
-		if o.Kind == "report" && !live[o.ID] {
+		if objs[i].Kind == "report" && !live[objs[i].ID] {
 			continue
 		}
-		item := gen.OwnedObject{Kind: o.Kind, Id: o.ID, Unit: o.Unit, UnitName: o.UnitName, Steward: optional(o.Steward), Grants: convertGrants(o.Grants)}
-		if o.Steward != "" {
-			item.StewardEmail = optional(s.personName(ctx, &audit.Entry{ActorKind: audit.ActorPerson, Actor: o.Steward}))
-		}
-		if o.Kind == "dataset" {
-			if ch, err := s.datasetOverride(ctx, o.ID, root); err == nil && ch != "" {
-				item.ChannelBeforeUnits = &ch
-			}
-		}
-		out.Items = append(out.Items, item)
+		out.Items = append(out.Items, s.convertOwned(ctx, &objs[i], root))
 	}
 	return gen.ListOwnedObjects200JSONResponse(out), nil
+}
+
+func (s *Server) convertOwned(ctx context.Context, o *org.ObjectView, root need.Owner) gen.OwnedObject {
+	item := gen.OwnedObject{Kind: o.Kind, Id: o.ID, Unit: o.Unit, UnitName: o.UnitName, Steward: optional(o.Steward), Grants: convertGrants(o.Grants)}
+	if o.Steward != "" {
+		item.StewardEmail = optional(s.personName(ctx, &audit.Entry{ActorKind: audit.ActorPerson, Actor: o.Steward}))
+	}
+	if o.Kind == "dataset" {
+		if ch, err := s.datasetOverride(ctx, o.ID, root); err == nil && ch != "" {
+			item.ChannelBeforeUnits = &ch
+		}
+	}
+	return item
 }
 
 // liveReports is the set of reports the report list holds; an owner item of a deleted report stays behind.

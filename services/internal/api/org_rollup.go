@@ -137,13 +137,7 @@ func (s *Server) readOwnParts(ctx context.Context, t org.Tree, views []org.UnitV
 		if err != nil {
 			return nil, err
 		}
-		p := ownPart{figures: org.Figures{Members: v.Members, SpendUSD: ownSpend[v.ID]}, objects: map[string][]string{}}
-		for _, o := range objs {
-			if _, listed := attention[o.ID]; o.Kind == "model" && !listed {
-				continue
-			}
-			p.objects[o.Kind] = append(p.objects[o.Kind], o.ID)
-		}
+		p := ownPart{figures: org.Figures{Members: v.Members, SpendUSD: ownSpend[v.ID]}, objects: groupListed(objs, attention)}
 		for _, id := range p.objects["dataset"] {
 			p.rows = append(p.rows, namedCount{name: id, value: rows[id]})
 			p.figures.Rows += rows[id]
@@ -155,6 +149,18 @@ func (s *Server) readOwnParts(ctx context.Context, t org.Tree, views []org.UnitV
 		out[v.ID] = p
 	}
 	return out, nil
+}
+
+// groupListed groups a unit's objects by kind, keeping only the models the Models page lists.
+func groupListed(objs []org.Owner, listedModels map[string]bool) map[string][]string {
+	out := map[string][]string{}
+	for _, o := range objs {
+		if _, listed := listedModels[o.ID]; o.Kind == "model" && !listed {
+			continue
+		}
+		out[o.Kind] = append(out[o.Kind], o.ID)
+	}
+	return out
 }
 
 func countIn(ids []string, set map[string]bool) int {

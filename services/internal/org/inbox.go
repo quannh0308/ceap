@@ -166,33 +166,47 @@ func unitsHolding(t Tree, ms []Member, right Right) []Unit {
 // notices lists the grant notices of the units a person administers: one per grant, even when the person
 // administers both the giving and the receiving unit, and none for a grant that has already ended.
 func (m *Manager) notices(ctx context.Context, r Records, t Tree, ms []Member) ([]Notice, error) {
-	out, seen, live := []Notice{}, map[string]bool{}, map[string]map[string]bool{}
+	all := []Notice{}
 	for _, u := range unitsHolding(t, ms, Administer) {
 		ns, err := r.ListNotices(ctx, u.ID)
 		if err != nil {
 			return nil, err
 		}
-		for _, n := range ns {
-			if seen[n.Text] {
-				continue
-			}
-			seen[n.Text] = true
-			unit, grant, ok := noticeGrant(t, n)
-			if !ok {
-				out = append(out, n)
-				continue
-			}
-			if live[unit] == nil {
-				if live[unit], err = liveGrants(ctx, r, unit, m.Now()); err != nil {
-					return nil, err
-				}
-			}
-			if live[unit][grant] {
-				out = append(out, n)
-			}
+		all = append(all, ns...)
+	}
+	out, seen, live := []Notice{}, map[string]bool{}, liveCache{}
+	for _, n := range all {
+		if seen[n.Text] {
+			continue
+		}
+		seen[n.Text] = true
+		keep, err := live.keeps(ctx, r, t, n, m.Now())
+		if err != nil {
+			return nil, err
+		}
+		if keep {
+			out = append(out, n)
 		}
 	}
 	return out, nil
+}
+
+// liveCache holds, per receiving unit, the grants that have not ended.
+type liveCache map[string]map[string]bool
+
+func (c liveCache) keeps(ctx context.Context, r Records, t Tree, n Notice, now time.Time) (bool, error) {
+	unit, grant, ok := noticeGrant(t, n)
+	if !ok {
+		return true, nil
+	}
+	if c[unit] == nil {
+		live, err := liveGrants(ctx, r, unit, now)
+		if err != nil {
+			return false, err
+		}
+		c[unit] = live
+	}
+	return c[unit][grant], nil
 }
 
 var noticeText = regexp.MustCompile(`^The \w+ grant of (.+) on the (\w+) (\S+) expires on (\d{4}-\d{2}-\d{2});`)
