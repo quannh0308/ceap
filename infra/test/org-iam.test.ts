@@ -22,7 +22,7 @@ const onGsi2 = (s: Statement) => [s.Action].flat().includes('dynamodb:Query') &&
 test('the API role may query gsi2, check a condition inside a transaction and delete only unit, member and grant items', () => {
   const api = statementsOf('ceap-test-api-eu-west-1');
   expect(api.filter(onGsi2)).toHaveLength(1);
-  const check = api.find((s) => s.Action === 'dynamodb:ConditionCheckItem');
+  const check = api.find((s) => [s.Action].flat().includes('dynamodb:ConditionCheckItem'));
   expect(JSON.stringify(check?.Resource)).toContain('State');
   expect(JSON.stringify(check?.Resource)).not.toContain('index');
   const orgDelete = api.find((s) => s.Action === 'dynamodb:DeleteItem' && JSON.stringify(s.Condition).includes('UNIT#*'));

@@ -20,5 +20,5 @@ test('every org route sits behind the JWT authorizer', () => {
   for (const [path, method] of ORG_ROUTES) {
     control.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: `${method} ${path}`, AuthorizationType: 'JWT' });
   }
-  expect(ORG_ROUTES).toHaveLength(23);
+  expect(ORG_ROUTES).toHaveLength(25);
 });

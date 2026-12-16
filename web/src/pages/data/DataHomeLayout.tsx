@@ -154,8 +154,8 @@ function DataHomeFrame({ id, family }: { id: string; family?: string }) {
       <div className="data-home-main">
         <Link to="/data" className="back-link data-back"><Icon name="back" size={18} /> Data</Link>
         <SectionPicker id={id} sections={sections} />
-        <OwnerLine kind="dataset" id={id} />
         <Outlet />
+        <OwnerLine kind="dataset" id={id} />
       </div>
     </div>
   );

@@ -116,8 +116,7 @@ export const ORG_DELETE_KEYS = ['UNIT#*', 'MEMBER#*', 'GRANT#*'];
 export function buildOrgStatements(props: ApiAccessProps): iam.PolicyStatement[] {
   return [
     new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi2`] }),
-    new iam.PolicyStatement({ actions: ['dynamodb:ConditionCheckItem'], resources: [props.table.tableArn] }),
-    new iam.PolicyStatement({ actions: ['dynamodb:BatchGetItem'], resources: [props.table.tableArn] }),
+    new iam.PolicyStatement({ actions: ['dynamodb:ConditionCheckItem', 'dynamodb:BatchGetItem'], resources: [props.table.tableArn] }),
     new iam.PolicyStatement({
       actions: ['dynamodb:DeleteItem'],
       resources: [props.table.tableArn],
