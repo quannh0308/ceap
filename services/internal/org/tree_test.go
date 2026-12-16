@@ -154,3 +154,14 @@ func TestTreeNamesAndAncestors(t *testing.T) {
 		t.Fatal("unknown unit")
 	}
 }
+
+func TestSubtreeIsDepthFirst(t *testing.T) {
+	tree := org.BuildTree(orgtest.Example().ListUnitsNow())
+	ids := []string{}
+	for _, u := range tree.Subtree(org.RootUnit) {
+		ids = append(ids, u.ID)
+	}
+	if strings.Join(ids, " ") != "u_root u_payments u_fraud u_retail u_care u_orders" {
+		t.Fatal(ids)
+	}
+}

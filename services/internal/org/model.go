@@ -80,13 +80,14 @@ type Org struct {
 
 // Unit is one node of the tree. Only unit records store the path; every other record stores the unit id.
 type Unit struct {
-	ID     string
-	Org    string
-	Parent string
-	Path   []string
-	Name   string
-	Kind   string
-	Rev    int
+	ID      string
+	Org     string
+	Parent  string
+	Path    []string
+	Name    string
+	Kind    string
+	Rev     int
+	Channel *Channel
 }
 
 func (u Unit) Depth() int { return len(u.Path) }

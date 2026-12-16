@@ -47,15 +47,15 @@ func (t Tree) Children(id string) []Unit {
 	return out
 }
 
-// Subtree lists a unit and every unit below it, parents before children.
+// Subtree lists a unit and every unit below it, depth first, each parent before its children.
 func (t Tree) Subtree(id string) []Unit {
 	u, ok := t.byID[id]
 	if !ok {
 		return nil
 	}
 	out := []Unit{u}
-	for i := 0; i < len(out); i++ {
-		out = append(out, t.Children(out[i].ID)...)
+	for _, c := range t.children[id] {
+		out = append(out, t.Subtree(c)...)
 	}
 	return out
 }

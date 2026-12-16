@@ -182,6 +182,14 @@ func (m *Mem) PutPerson(_ context.Context, _ string, p org.Person) error {
 	return nil
 }
 
+func (m *Mem) PutNewPerson(_ context.Context, _ string, p org.Person) error {
+	if _, ok := m.People[p.Sub]; ok {
+		return org.ErrExists
+	}
+	m.People[p.Sub] = p
+	return nil
+}
+
 func (m *Mem) GetOwner(_ context.Context, kind, id string) (org.Owner, bool, error) {
 	if err := m.read(); err != nil {
 		return org.Owner{}, false, err

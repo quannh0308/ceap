@@ -75,6 +75,10 @@ type unitItem struct {
 	Rev    int    `dynamodbav:"rev"`
 	GSI1PK string `dynamodbav:"gsi1pk"`
 	GSI1SK string `dynamodbav:"gsi1sk"`
+
+	Channel       string `dynamodbav:"channel,omitempty"`
+	ChannelURL    string `dynamodbav:"channelUrl,omitempty"`
+	ChannelSecret string `dynamodbav:"channelSecret,omitempty"`
 }
 
 type memberItem struct {
@@ -208,13 +212,25 @@ func (s *Orgs) PutOrg(ctx context.Context, o org.Org) error {
 }
 
 func toUnitItem(u org.Unit) unitItem {
+	ch := org.Channel{}
+	if u.Channel != nil {
+		ch = *u.Channel
+	}
 	return unitItem{PK: UnitKey(u.ID), SK: metaSK, Org: u.Org, Parent: u.Parent, Path: "/" + strings.Join(u.Path, "/"), Depth: u.Depth(),
-		Name: u.Name, Kind: u.Kind, Rev: u.Rev, GSI1PK: "ORGUNITS#" + u.Org, GSI1SK: u.ID}
+		Name: u.Name, Kind: u.Kind, Rev: u.Rev, GSI1PK: "ORGUNITS#" + u.Org, GSI1SK: u.ID,
+		Channel: ch.Kind, ChannelURL: ch.URL, ChannelSecret: ch.SecretName}
 }
 
 func fromUnitItem(it unitItem) org.Unit {
 	return org.Unit{ID: strings.TrimPrefix(it.PK, "UNIT#"), Org: it.Org, Parent: it.Parent, Path: strings.Split(strings.TrimPrefix(it.Path, "/"), "/"),
-		Name: it.Name, Kind: it.Kind, Rev: it.Rev}
+		Name: it.Name, Kind: it.Kind, Rev: it.Rev, Channel: readChannel(it)}
+}
+
+func readChannel(it unitItem) *org.Channel {
+	if it.Channel == "" {
+		return nil
+	}
+	return &org.Channel{Kind: it.Channel, URL: it.ChannelURL, SecretName: it.ChannelSecret}
 }
 
 func (s *Orgs) ListUnits(ctx context.Context, orgID string) ([]org.Unit, error) {
@@ -360,11 +376,15 @@ func (s *Orgs) ListPeople(ctx context.Context, orgID string) ([]org.Person, erro
 
 // PutPerson records a person once; a person already recorded is kept as it is.
 func (s *Orgs) PutPerson(ctx context.Context, orgID string, p org.Person) error {
-	err := s.putNew(ctx, personItem{PK: PersonKey(p.Sub), SK: metaSK, Org: orgID, Email: p.Email, At: formatTime(time.Now()), GSI1PK: "PEOPLE#" + orgID, GSI1SK: p.Sub})
-	if errors.Is(err, org.ErrExists) {
-		return nil
+	if err := s.PutNewPerson(ctx, orgID, p); !errors.Is(err, org.ErrExists) {
+		return err
 	}
-	return err
+	return nil
+}
+
+// PutNewPerson records a person only when absent; a person already recorded gives org.ErrExists.
+func (s *Orgs) PutNewPerson(ctx context.Context, orgID string, p org.Person) error {
+	return s.putNew(ctx, personItem{PK: PersonKey(p.Sub), SK: metaSK, Org: orgID, Email: p.Email, At: formatTime(time.Now()), GSI1PK: "PEOPLE#" + orgID, GSI1SK: p.Sub})
 }
 
 func (s *Orgs) GetOwner(ctx context.Context, kind, id string) (org.Owner, bool, error) {

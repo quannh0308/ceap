@@ -50,12 +50,12 @@ Risks that could double a part:
 
 - [x] 41a.3 Index and IAM (0.5 day)
   - [x] 3.1 Test first: `gsi2` on the state table in `control-stack.ts` (`infra/test/org-index.test.ts`); the 41a rows of the design's IAM table (`infra/test/org-iam.test.ts`)
-  - [ ] 3.2 Deploy to dev; wait for the index to be active; one `TransactWriteItems` from the API role on dev to confirm the per-action IAM rule
+  - [x] 3.2 Deploy to dev; wait for the index to be active; one `TransactWriteItems` from the API role on dev to confirm the per-action IAM rule
   - _Requirements: 5.1_
 
-- [ ] 41a.4 The move (1-1.5 days)
-  - [ ] 4.1 Test first: an empty `approvers` group stops the move before any write; the dry run prints counts, future admins, the rights a scientist loses and each differing data owner channel; only conditional writes; a second run writes zero; a missing owner item fails the check; run approver lists get no role
-  - [ ] 4.2 `services/cmd/orgmove`: org, root unit, owner items, members from `approvers` and the pool, channel carry-over, the stage switch to `log`
+- [x] 41a.4 The move (1-1.5 days)
+  - [x] 4.1 Test first: an empty `approvers` group stops the move before any write; the dry run prints counts, future admins, the rights a scientist loses and each differing data owner channel; only conditional writes; a second run writes zero; a missing owner item fails the check; run approver lists get no role
+  - [x] 4.2 `services/cmd/orgmove`: org, root unit, owner items, members from `approvers` and the pool, channel carry-over, the stage switch to `log`
   - _Requirements: 3.1-3.9_
 
 - [ ] 41a.5 Settings > Organization, Tree and Members (0.5-1 day)
