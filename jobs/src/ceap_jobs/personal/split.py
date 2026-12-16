@@ -2,7 +2,7 @@ import hashlib
 import unicodedata
 from typing import Any, Protocol
 
-from pyspark.sql import Column, DataFrame
+from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as sf
 from pyspark.sql import types as st
 
@@ -128,11 +128,18 @@ def write_findings(
 ) -> None:
     spark = df.sparkSession
     rows = [(dataset, version, f.column, f.kind, f.reason, f.normaliser) for f in found]
-    findings = spark.createDataFrame(rows, FINDINGS_SCHEMA)
+    findings = build_findings(spark, rows)
     if not spark.catalog.tableExists(table):
         findings.writeTo(table).using("iceberg").tableProperty(VECTORIZED, "false").create()
         return
     spark.sql(
         f"DELETE FROM {table} WHERE dataset_id = '{dataset}' AND dataset_version = {int(version)}"
     )
-    findings.writeTo(table).append()
+    if rows:
+        findings.writeTo(table).append()
+
+
+def build_findings(spark: SparkSession, rows: list[tuple[Any, ...]]) -> DataFrame:
+    if not rows:
+        return spark.createDataFrame(spark.sparkContext.emptyRDD(), FINDINGS_SCHEMA)
+    return spark.createDataFrame(rows, FINDINGS_SCHEMA).coalesce(1)

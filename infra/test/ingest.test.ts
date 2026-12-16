@@ -14,6 +14,7 @@ interface State {
   Next?: string;
   Catch?: { ErrorEquals: string[]; Next: string }[];
   Arguments?: Record<string, unknown>;
+  Retry?: { ErrorEquals: string[]; MaxAttempts?: number }[];
 }
 
 function readDefinition(): { States: Record<string, State>; QueryLanguage: string } {
@@ -280,6 +281,12 @@ test('an upload with no pending version stops without writing', () => {
   expect(marking.Catch).toEqual([{ ErrorEquals: ['DynamoDb.ConditionalCheckFailedException'], Next: 'NotPending' }]);
   expect(definition.States.NotPending.Type).toBe('Fail');
   expect(definition.States.RecordFailure.Next).toBe('IngestFailed');
+});
+
+test.each(['RunIngest', 'RunProfile', 'RunChecks', 'RunAnomaly'])('%s waits and retries when Glue has too many runs of the job', (name) => {
+  expect(definition.States[name].Retry).toEqual([
+    expect.objectContaining({ ErrorEquals: ['Glue.ConcurrentRunsExceededException'], MaxAttempts: 6, JitterStrategy: 'FULL' }),
+  ]);
 });
 
 test('the Glue tasks keep the 30 minute job timeout', () => {

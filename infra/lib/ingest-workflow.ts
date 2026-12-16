@@ -30,6 +30,14 @@ export const FAILURE_REASON = [
   ' $substring($message, 0, 1000)) %}',
 ].join('');
 export const DATASET_READY = 'DatasetReady';
+export const GLUE_BUSY_RETRY: sfn.RetryProps = {
+  errors: ['Glue.ConcurrentRunsExceededException'],
+  interval: Duration.seconds(30),
+  backoffRate: 2,
+  maxAttempts: 6,
+  maxDelay: Duration.minutes(5),
+  jitterStrategy: sfn.JitterType.FULL,
+};
 export const SCHEMA_FAILURE_REASON = "{% 'the schema proposal failed: ' & $states.input.Error %}";
 
 export interface IngestWorkflowProps {
@@ -117,6 +125,7 @@ export class IngestWorkflow extends Construct {
       taskTimeout: sfn.Timeout.duration(Duration.minutes(GLUE_TIMEOUT_MINUTES)),
       arguments: sfn.TaskInput.fromObject({ '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}', '--unit': UNIT_ARG }),
     });
+    checks.addRetry(GLUE_BUSY_RETRY);
     const failed = sfn.Pass.jsonata(this, failedId, { outputs: '{% $states.input %}' });
     failed.next(next);
     checks.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.input %}' });
@@ -265,7 +274,7 @@ export class IngestWorkflow extends Construct {
   }
 
   private runJob(jobName: string, id: string, extra: Record<string, string>): tasks.GlueStartJobRun {
-    return tasks.GlueStartJobRun.jsonata(this, id, {
+    const run = tasks.GlueStartJobRun.jsonata(this, id, {
       glueJobName: jobName,
       integrationPattern: sfn.IntegrationPattern.RUN_JOB,
       taskTimeout: sfn.Timeout.duration(Duration.minutes(GLUE_TIMEOUT_MINUTES)),
@@ -278,6 +287,8 @@ export class IngestWorkflow extends Construct {
         ...extra,
       }),
     });
+    run.addRetry(GLUE_BUSY_RETRY);
+    return run;
   }
 
   private readSummary(props: IngestWorkflowProps): tasks.CallAwsService {

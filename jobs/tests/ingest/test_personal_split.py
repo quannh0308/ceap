@@ -8,8 +8,9 @@ from pyspark.sql import functions as sf
 
 from ceap_jobs.data.bank import write_bank
 from ceap_jobs.ingest.job import IngestError, main
+from ceap_jobs.personal.detect import Finding
 from ceap_jobs.personal.hash import hash_value
-from ceap_jobs.personal.split import hash_column
+from ceap_jobs.personal.split import build_findings, hash_column, write_findings
 
 FIXTURES = Path(__file__).parents[3] / "fixtures"
 KEY = "test-key"
@@ -91,3 +92,23 @@ def test_spark_hashes_equal_python_hashes(spark: SparkSession) -> None:
         )
         assert row is not None
         assert row["h"] == hash_value(KEY.encode(), kind, value), (kind, value)
+
+
+def test_findings_write_no_empty_partition(spark: SparkSession) -> None:
+    row = ("ds", 1, "phone", "phone", "values look like phones", "phone@1")
+    assert build_findings(spark, [row, row]).rdd.getNumPartitions() == 1
+    assert build_findings(spark, []).rdd.getNumPartitions() == 0
+
+
+def test_no_findings_append_nothing(spark: SparkSession) -> None:
+    table = "local.ceap.personal_columns_empty"
+    df = spark.createDataFrame([("x",)], ["plain"])
+    found = [Finding("phone", "phone", "values look like phones", "phone@1")]
+    write_findings(df, found, "ds_a", 1, table)
+    appends = f"SELECT count(*) AS n FROM {table}.snapshots WHERE operation = 'append'"
+    before = spark.sql(appends).first()
+    write_findings(df, [], "ds_b", 1, table)
+    after = spark.sql(appends).first()
+    assert before is not None and after is not None
+    assert after["n"] == before["n"]
+    assert spark.table(table).count() == 1
