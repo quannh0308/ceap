@@ -558,6 +558,28 @@ the same record from `score/online.py`. No action role, lake grant or
 program SQL may read a `shadow_` table. Routes: `GET /models/{name}/health`,
 `GET /models/{name}/drift`. MCP read tool: `get_model_health`.
 
+**Slice error analysis and the remedy ladder (milestone 40c).** When a
+health record has a flag, the monitor job also runs slice error analysis
+(`jobs/src/ceap_jobs/remedy/slices.py`): excess log loss per slice on the
+new labels or the test set, ranked on half A and confirmed on half B with
+2,000 draws at 99.5%, plus the drift impact of each feature, written to
+`GAPS#<model>` / `T#<version>`. It also measures the gates of rungs 0 to 2
+on new labels (`remedy/gates.py`) into the health record, and sends
+`ModelChecked`. The rule `ceap-<stage>-model-checked` passes that to the API
+function, which runs `remedy.Decide` (`services/internal/remedy/`), checks
+the automatic roll back, and in `auto` mode applies a passed rung 0 to 2
+within its cap as an override (`REMEDYSTATE#<model>`); rung 0 also runs in
+`propose` mode. The weekly relearn is rung 3: for an outcome with a
+champion the learn run trains on the newest 180 days plus a 30% replay of
+older examples, judges the AUC gain over the champion on its own test
+split, and either proposes (`PROPOSAL#3`) or, in `auto` mode, moves the
+pointer and keeps the old one in `PREV#`. Events, proposals and costs live
+in `REMEDY#<model>` and `REMEDYCOST#<model>`; every change writes an audit
+entry. The learn run reads the pointer and the override when it writes the
+score tables. Routes: `GET /models/{name}/gaps`, `GET` and `PUT
+/models/{name}/remedy`, `POST /models/{name}/remedy/{rung}/run`, `POST
+/models/{name}/rollback`. MCP read tool: `get_model_gaps`.
+
 ### Organizations and teams (milestones 41a, 41b1 and 41b2)
 
 CEAP keeps one tree of **org units** per deployment. The root is the

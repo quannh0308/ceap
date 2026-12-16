@@ -138,7 +138,26 @@ page. Each page has its own address, so you can share a link to it.
   (known at training), Labels (newest label, how many wait, concept drift)
   and Champion vs challenger with 95% intervals. A replayed or planted data
   version says so in a banner. A model with no check yet says "Not
-  monitored yet: the first check runs on the next data version".
+  monitored yet: the first check runs on the next data version". A model
+  whose newest version failed its label checks says so first, with the fix.
+  Cards 3 and 4 open the two pages below; the Gate card opens the bar and
+  the champion vs challenger table, which shows each challenger's top-10%
+  gain next to its AUC. The challenger is named, for example "the previous
+  champion".
+- **Where the error comes from** (Models > model > Gap analysis) leads with
+  the slice that holds the most error beyond its base rate, then the
+  confirmed slices (at most 5) with examples, excess log loss and its
+  interval, AUC, calibration gap, error share and row share, then the top 5
+  features by drift impact. Each number opens its source. When no slice is
+  confirmed it says "No slice holds more error than its base rate explains".
+- **Remedies** (Models > model > Remedy ladder) leads with the next step,
+  then the mode switch (Off, Propose, Auto), the six rungs with whether each
+  applies on this path, its trigger, its gate result, who runs it and its
+  cost against its cap, then Roll back and what ran. A rung whose gate
+  passed and waits for you has a Run or Accept button.
+- The **Models** page shows the same next step under each health badge.
+  What CEAP learned, Models and Pipeline use one in-use state per model:
+  in use, champion used by a test only, the rule in use, or not in use.
 - **Audit trail** (Reports > Open the audit trail, or `/audit`) lists who
   decided what, with the numbers shown at that time, and what happened
   after. Rows copied from older histories say "from before the audit trail".

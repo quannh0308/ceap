@@ -45,11 +45,15 @@ def query_all(db: Any, table: str, pk: str) -> list[dict[str, Any]]:
     return items
 
 
-def pick_reference(db: Any, table: str, ref: str, data_version: int) -> dict[str, Any] | None:
+def pick_reference(
+    db: Any, table: str, ref: str, data_version: int, replay: bool = False
+) -> dict[str, Any] | None:
     items = query_all(db, table, f"MODEL#{ref}")
     refs = [json.loads(i["body"]["S"]) for i in items if i["sk"]["S"].startswith(REF)]
     refs = [r for r in refs if r.get("decider") != "proposal"]
     older = [r for r in refs if int(r["dataVersion"]) < data_version]
+    if replay and any(r.get("replay") for r in older):
+        older = [r for r in older if r.get("replay")]
     pointer = next((i for i in items if i["sk"]["S"] == "CHAMPION"), None)
     champion = int(pointer["version"]["N"]) if pointer else None
     mine = [r for r in older if int(r["version"]) == champion]
@@ -315,7 +319,7 @@ def run_shadow(
 def monitor_model(ctx: dict[str, Any], model: dict[str, Any]) -> dict[str, Any] | None:
     outcome = model["name"]
     name = f"{outcome}@{ctx['dataset']}"
-    ref = pick_reference(ctx["db"], ctx["table"], name, ctx["version"])
+    ref = pick_reference(ctx["db"], ctx["table"], name, ctx["version"], bool(ctx["replay"]))
     base = {
         "ref": name,
         "dataVersion": ctx["version"],

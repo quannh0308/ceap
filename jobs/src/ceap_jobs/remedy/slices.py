@@ -20,6 +20,7 @@ TOP_VALUES = 20
 MAX_COUNT = 5
 EPSILON = 1e-6
 OTHER = "other"
+MISSING = "missing"
 NEW_LABELS = "new labels"
 TEST_SET = "test set"
 Floats = NDArray[np.float64]
@@ -49,19 +50,19 @@ def cut_continuous(values: Sequence[Any]) -> tuple[list[str], NDArray[np.int64]]
     x = np.asarray([number(v) for v in values], float)
     known = x[~np.isnan(x)]
     if not len(known):
-        return [OTHER], np.zeros(len(x), np.int64)
+        return [MISSING], np.zeros(len(x), np.int64)
     edges = sorted(set(np.quantile(known, np.linspace(0, 1, QUANTILE_BINS + 1)[1:-1]).round(4)))
     labels = [f"under {edges[0]:g}"]
     labels += [f"{a:g} to under {b:g}" for a, b in zip(edges, edges[1:], strict=False)]
     labels.append(f"{edges[-1]:g} or more")
     idx = np.searchsorted(np.asarray(edges), np.nan_to_num(x, nan=0.0), side="right")
     idx[np.isnan(x)] = len(labels)
-    return [*labels, OTHER], idx.astype(np.int64)
+    return [*labels, MISSING], idx.astype(np.int64)
 
 
 def cut_count(values: Sequence[Any]) -> tuple[list[str], NDArray[np.int64]]:
     x = np.asarray([number(v) for v in values], float)
-    labels = [*(str(i) for i in range(MAX_COUNT + 1)), f"{MAX_COUNT + 1} or more", OTHER]
+    labels = [*(str(i) for i in range(MAX_COUNT + 1)), f"{MAX_COUNT + 1} or more", MISSING]
     idx = np.clip(np.nan_to_num(x, nan=-1.0), -1, MAX_COUNT + 1).astype(np.int64)
     idx[idx < 0] = len(labels) - 1
     return labels, idx

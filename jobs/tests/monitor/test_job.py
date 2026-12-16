@@ -170,7 +170,9 @@ def test_the_reference_is_the_champion_s_when_one_decides() -> None:
     db = FakeDb()
     pk = "MODEL#m@d"
     for v, data in ((3, 101), (5, 1), (6, 1)):
-        body = {"version": v, "dataVersion": data, "decider": "proposal" if v == 6 else "model"}
+        body: dict[str, Any] = {"version": v, "dataVersion": data}
+        body["decider"] = "proposal" if v == 6 else "model"
+        body["replay"] = "replayed" if data > 100 else None
         db.items[(pk, f"REF#{v:06d}")] = {
             "pk": {"S": pk},
             "sk": {"S": f"REF#{v:06d}"},
@@ -179,3 +181,6 @@ def test_the_reference_is_the_champion_s_when_one_decides() -> None:
     assert monitor.pick_reference(db, "t", "m@d", 109)["version"] == 5  # type: ignore[index]
     db.items[(pk, "CHAMPION")] = {"pk": {"S": pk}, "sk": {"S": "CHAMPION"}, "version": {"N": "3"}}
     assert monitor.pick_reference(db, "t", "m@d", 109)["version"] == 3  # type: ignore[index]
+    db.items[(pk, "CHAMPION")]["version"] = {"N": "5"}
+    replayed = monitor.pick_reference(db, "t", "m@d", 109, replay=True)
+    assert replayed["version"] == 3  # type: ignore[index]

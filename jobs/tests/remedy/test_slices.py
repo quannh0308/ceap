@@ -44,7 +44,7 @@ def test_error_shares_sum_to_one_within_a_feature_with_other() -> None:
     loss = slices.log_loss(np.asarray(chances), labels)
     for feature in KINDS:
         mine = [s for s in built if s["feature"] == feature]
-        assert mine[-1]["value"] == slices.OTHER
+        assert mine[-1]["value"] in (slices.OTHER, slices.MISSING)
         share = sum(
             slices.describe_slice(s, np.asarray(chances), labels, loss)["errorShare"] for s in mine
         )
@@ -54,13 +54,13 @@ def test_error_shares_sum_to_one_within_a_feature_with_other() -> None:
 
 def test_count_slices_are_zero_to_five_and_six_or_more() -> None:
     labels, idx = slices.cut_count([0, 5, 6, 40, None])
-    assert labels == ["0", "1", "2", "3", "4", "5", "6 or more", "other"]
+    assert labels == ["0", "1", "2", "3", "4", "5", "6 or more", "missing"]
     assert idx.tolist() == [0, 5, 6, 6, 7]
 
 
 def test_continuous_slices_are_five_quantile_bins() -> None:
     labels, idx = slices.cut_continuous(list(range(100)))
-    assert len(labels) == 6 and labels[-1] == slices.OTHER
+    assert len(labels) == 6 and labels[-1] == slices.MISSING
     assert sorted(set(idx.tolist())) == [0, 1, 2, 3, 4]
 
 
