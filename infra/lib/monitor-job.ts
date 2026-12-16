@@ -57,7 +57,7 @@ export class MonitorGate extends Construct {
       definitionBody: sfn.DefinitionBody.fromChainable(read.next(mark).next(wait).next(gate)),
       timeout: Duration.minutes(30),
       tracingEnabled: true,
-      logs: { destination: logGroup, level: sfn.LogLevel.ERROR, includeExecutionData: false },
+      logs: { destination: logGroup, level: sfn.LogLevel.ALL, includeExecutionData: true },
     });
     props.key.grantEncryptDecrypt(this.stateMachine);
     Validations.of(this.stateMachine.role).acknowledge({
