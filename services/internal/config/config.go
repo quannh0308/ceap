@@ -60,6 +60,7 @@ type Config struct {
 	RollupJob       string
 	StatusJob       string
 	BrainJob        string
+	MonitorJob      string
 
 	BatchSize    int
 	ChannelShare float64
@@ -113,21 +114,21 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		AnswerKeySecret: values["CEAP_ANSWER_KEY_SECRET"],
 		ResultsStream:   values["CEAP_RESULTS_STREAM"],
 		ArtifactsBucket: getenv("CEAP_ARTIFACTS_BUCKET"), AuditBucket: getenv("CEAP_AUDIT_BUCKET"),
-		TrainMachine:      getenv("CEAP_TRAIN_STATE_MACHINE"),
-		Region:            getenv("AWS_REGION"),
-		AppDeployerRole:   getenv("CEAP_APP_DEPLOYER_ROLE"),
-		AppCodePrefix:     getenv("CEAP_APP_CODE_PREFIX"),
-		InstallMachine:    getenv("CEAP_INSTALL_MACHINE"),
-		ConnectorTarget:   getenv("CEAP_CONNECTOR_TARGET_ARN"),
-		ConnectorRole:     getenv("CEAP_CONNECTOR_ROLE_ARN"),
-		ProgramRole:       getenv("CEAP_PROGRAM_SCHEDULE_ROLE_ARN"),
-		APIFunction:       getenv("CEAP_API_FUNCTION_ARN"),
-		WorkQueueURL:      getenv("CEAP_WORK_QUEUE_URL"),
-		ChecksJob:         getenv("CEAP_CHECKS_JOB"),
-		AnomalyJob:        getenv("CEAP_ANOMALY_JOB"),
-		RollupJob:         getenv("CEAP_ROLLUP_JOB"),
-		StatusJob:         getenv("CEAP_STATUS_JOB"),
-		BrainJob:          getenv("CEAP_BRAIN_JOB"),
+		TrainMachine:    getenv("CEAP_TRAIN_STATE_MACHINE"),
+		Region:          getenv("AWS_REGION"),
+		AppDeployerRole: getenv("CEAP_APP_DEPLOYER_ROLE"),
+		AppCodePrefix:   getenv("CEAP_APP_CODE_PREFIX"),
+		InstallMachine:  getenv("CEAP_INSTALL_MACHINE"),
+		ConnectorTarget: getenv("CEAP_CONNECTOR_TARGET_ARN"),
+		ConnectorRole:   getenv("CEAP_CONNECTOR_ROLE_ARN"),
+		ProgramRole:     getenv("CEAP_PROGRAM_SCHEDULE_ROLE_ARN"),
+		APIFunction:     getenv("CEAP_API_FUNCTION_ARN"),
+		WorkQueueURL:    getenv("CEAP_WORK_QUEUE_URL"),
+		ChecksJob:       getenv("CEAP_CHECKS_JOB"),
+		AnomalyJob:      getenv("CEAP_ANOMALY_JOB"),
+		RollupJob:       getenv("CEAP_ROLLUP_JOB"),
+		StatusJob:       getenv("CEAP_STATUS_JOB"),
+		BrainJob:        getenv("CEAP_BRAIN_JOB"), MonitorJob: getenv("CEAP_MONITOR_JOB"),
 		TestWebhookStatus: readPositiveInt(getenv("CEAP_TEST_WEBHOOK_STATUS"), 0),
 	}, nil
 }

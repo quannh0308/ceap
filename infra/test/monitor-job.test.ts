@@ -31,7 +31,9 @@ test('the ingest sends DatasetReady to the CEAP bus right after MarkReady', () =
 
 test('the gate waits 15 minutes and then asks the API function to check the caps', () => {
   const def = definitionOf('ceap-test-monitor-gate');
-  expect(def.StartAt).toBe('QuietTime');
+  expect(def.StartAt).toBe('ReadEvent');
+  expect(def.States.MarkReady.Next).toBe('QuietTime');
+  expect(JSON.stringify(def.States.MarkReady)).toContain('mark');
   expect(def.States.QuietTime.Seconds).toBe(QUIET_SECONDS);
   expect(QUIET_SECONDS).toBe(900);
   expect(JSON.stringify(def.States.CheckCapsAndStart)).toContain('monitorGate');

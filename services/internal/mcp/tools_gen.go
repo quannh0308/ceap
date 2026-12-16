@@ -186,6 +186,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "get_model_health",
+		Operation:   "GetModelHealth",
+		Description: "Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"name":{"maxLength":200,"pattern":"^[A-Za-z0-9_@.-]{1,200}$","type":"string"}},"required":["name"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Name string `json:"name"`
+			}
+			if err := decodeArgs(args, &in, "name"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetModelHealth(ctx, gen.GetModelHealthRequestObject{Name: in.Name})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetModelHealthResponse)
+		},
+	},
+	{
 		Name:        "get_pipeline",
 		Operation:   "GetPipeline",
 		Description: "Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts",

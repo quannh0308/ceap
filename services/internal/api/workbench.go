@@ -48,7 +48,9 @@ func (s *Server) ListModels(ctx context.Context, _ gen.ListModelsRequestObject) 
 	portfolio.Sort(rows)
 	out := gen.ModelList{Items: make([]gen.ModelRow, 0, len(rows))}
 	for i := range rows {
-		out.Items = append(out.Items, convertModelRow(&rows[i]))
+		row := convertModelRow(&rows[i])
+		row.Health = s.healthLine(ctx, rows[i].Ref, row.Health)
+		out.Items = append(out.Items, row)
 	}
 	return gen.ListModels200JSONResponse(out), nil
 }

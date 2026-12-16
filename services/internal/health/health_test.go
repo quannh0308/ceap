@@ -1,0 +1,56 @@
+package health
+
+import (
+	"strings"
+	"testing"
+)
+
+func record(state string, n int) Record {
+	ks := 0.31
+	return Record{Ref: "low-score-risk@shop", DataVersion: 4, Replay: "planted", State: state, Reason: "the same flag on 2 data versions in a row: drift:days_to_delivery",
+		Drift: Drift{Records: &n, Features: []Feature{{Feature: "days_to_delivery", State: Drifted, PSI: 0.4, KS: &ks}, {Feature: "price", State: "stable"}}},
+		Skew:  map[string]Skew{"days_late": {Skewed: true}, "price": {}}}
+}
+
+func TestNoRecordIsNotMonitoredYet(t *testing.T) {
+	if l := LineOf(nil); l.State != NotMonitored || l.Reason != NotYet {
+		t.Fatalf("line %+v", l)
+	}
+	cards := Cards(nil, false)
+	if len(cards) != 5 || cards[0].State != "not_run" || cards[0].Text != NotYet {
+		t.Fatalf("cards %+v", cards)
+	}
+}
+
+func TestVerdictLeadsWithTheStateAndNamesThePlantedVersion(t *testing.T) {
+	r := record(Attention, 3000)
+	if v := Verdict(&r); !strings.HasPrefix(v, "Needs attention on data version 4 (planted)") {
+		t.Fatalf("verdict %q", v)
+	}
+	if CountDrifted(&r) != 1 || strings.Join(SkewedFeatures(&r), ",") != "days_late" {
+		t.Fatalf("drifted %d skew %v", CountDrifted(&r), SkewedFeatures(&r))
+	}
+	if c := Cards(&r, true); c[0].State != "attention" || c[4].State != "done" {
+		t.Fatalf("cards %+v", c)
+	}
+}
+
+func TestTooFewRecordsSaysHowMany(t *testing.T) {
+	r := record(NotMonitored, 52)
+	r.Drift.TooFew = true
+	if v := Verdict(&r); v != "Too few records to judge on data version 4 (planted) (52, need 500)." {
+		t.Fatalf("verdict %q", v)
+	}
+}
+
+func TestShadowCardNamesTheChallenger(t *testing.T) {
+	r := record(Healthy, 3000)
+	if c := Cards(&r, false)[1]; c.State != "not_run" || !strings.HasPrefix(c.Text, "No challenger") {
+		t.Fatalf("card %+v", c)
+	}
+	v := 2
+	r.Shadow = Shadow{Challenger: &v, Scored: 3000}
+	if c := Cards(&r, false)[1]; c.State != "done" || !strings.Contains(c.Text, "No action reads these scores") {
+		t.Fatalf("card %+v", c)
+	}
+}

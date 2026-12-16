@@ -1,19 +1,45 @@
 package pipeline
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/brain"
+	"github.com/quannh0308/ceap/services/internal/health"
 )
 
 const relearnWindow = 8 * 24 * time.Hour
 
 func (r *reader) monitor(s Step) Card {
-	return card(s, NotRun, "No drift check has run on these models yet.", "")
+	checked, watch := r.healthBy(func(h *health.Record) bool { return h.State == health.Attention || h.State == health.Watch })
+	switch {
+	case checked == 0:
+		return card(s, NotRun, "No drift check has run on these models yet.", "")
+	case watch > 0:
+		return card(s, Attention, fmt.Sprintf("%d of %d models in watch or attention on the newest data version.", watch, checked), "Open Models to see which features moved.")
+	}
+	return card(s, Done, fmt.Sprintf("%d models checked on the newest data version; none moved beyond noise.", checked), "")
 }
 
 func (r *reader) shadow(s Step) Card {
-	return card(s, NotRun, "No challenger scores new data yet.", "")
+	checked, scored := r.healthBy(func(h *health.Record) bool { return h.Shadow.Challenger != nil })
+	if checked == 0 || scored == 0 {
+		return card(s, NotRun, "No challenger scores new data yet.", "")
+	}
+	return card(s, Done, fmt.Sprintf("%d of %d models have a challenger that scored the newest data version. No action reads these scores.", scored, checked), "")
+}
+
+func (r *reader) healthBy(match func(*health.Record) bool) (checked, matched int) {
+	for _, h := range r.in.Health {
+		if h == nil {
+			continue
+		}
+		checked++
+		if match(h) {
+			matched++
+		}
+	}
+	return checked, matched
 }
 
 func (r *reader) gaps(s Step) Card {

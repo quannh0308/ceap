@@ -1399,6 +1399,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/models/{name}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions */
+        get: operations["getModelHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/models/{name}/drift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** Read the data drift of each feature of one model on its newest monitored data version */
+        get: operations["getModelDrift"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/models/{name}": {
         parameters: {
             query?: never;
@@ -3885,6 +3923,132 @@ export interface components {
             health: components["schemas"]["ModelHealthLine"];
             link: string;
         };
+        ModelHealth: {
+            ref: string;
+            name: string;
+            family?: string;
+            state: string;
+            reason: string;
+            /** @example Healthy on data version 5: no feature moved beyond noise. */
+            verdict: string;
+            dataVersion?: number;
+            /** @description The replay label when the data version is replayed or planted */
+            replay?: string;
+            checkedAt?: string;
+            modelVersion?: number;
+            decider?: string;
+            referenceDataVersion?: number;
+            referenceReplay?: string;
+            referenceBuiltAt?: string;
+            records?: components["schemas"]["PinnedCount"];
+            tooFew?: boolean;
+            /** @description Why the gate skipped the newest data version */
+            skipped?: string;
+            steps: components["schemas"]["StepCard"][];
+            features: components["schemas"]["HealthFeature"][];
+            prediction?: components["schemas"]["HealthFeature"];
+            skew: components["schemas"]["HealthSkew"][];
+            labels?: components["schemas"]["LabelDelay"];
+            concept?: components["schemas"]["ConceptDrift"];
+            challenger?: number;
+            shadowTable?: string;
+            points: components["schemas"]["ShadowPoint"][];
+            series: components["schemas"]["HealthPoint"][];
+        };
+        ModelDrift: {
+            ref: string;
+            dataVersion?: number;
+            features: components["schemas"]["HealthFeature"][];
+        };
+        HealthFeature: {
+            feature: string;
+            label: string;
+            kind: string;
+            /** Format: double */
+            psi: number;
+            /**
+             * Format: double
+             * @description The 95th percentile of PSI that noise alone gives for this many records
+             */
+            nullPsi: number;
+            /** Format: double */
+            ks?: number;
+            /** Format: double */
+            nullKs?: number;
+            /** Format: double */
+            missingRef: number;
+            /** Format: double */
+            missingNow: number;
+            /** Format: double */
+            importance?: number;
+            state: string;
+            planted?: boolean;
+            bins: string[];
+            refShares: number[];
+            nowShares: number[];
+            pin: string;
+        };
+        HealthSkew: {
+            feature: string;
+            label: string;
+            /** Format: double */
+            psi: number;
+            /** Format: double */
+            missingTrain: number;
+            /** Format: double */
+            missingScoring: number;
+            skewed: boolean;
+        };
+        LabelDelay: {
+            newestLabel?: string;
+            waiting: number;
+            horizonDays?: number;
+            late: boolean;
+            pin: string;
+        };
+        ConceptDrift: {
+            state: string;
+            text: string;
+            /** Format: double */
+            testAuc?: number;
+            /** Format: double */
+            newAuc?: number;
+            newLabels?: number;
+            /** Format: double */
+            gapLow?: number;
+            /** Format: double */
+            gapHigh?: number;
+            pin?: string;
+        };
+        ShadowPoint: {
+            dataVersion: number;
+            replay?: string;
+            /** @description Absent when the rule decides */
+            championVersion?: number;
+            challengerVersion: number;
+            records: number;
+            positives: number;
+            /** Format: double */
+            championAuc: number;
+            /** Format: double */
+            championLow: number;
+            /** Format: double */
+            championHigh: number;
+            /** Format: double */
+            challengerAuc: number;
+            /** Format: double */
+            challengerLow: number;
+            /** Format: double */
+            challengerHigh: number;
+            pin: string;
+        };
+        HealthPoint: {
+            dataVersion: number;
+            replay?: string;
+            state: string;
+            reason: string;
+            drifted?: number;
+        };
         ModelDrive: {
             id: string;
             title: string;
@@ -3908,6 +4072,9 @@ export interface components {
             flags: string[];
         };
         ModelHealthLine: {
+            /** @description The model health page */
+            link?: string;
+            dataVersion?: number;
             state: string;
             reason: string;
         };
@@ -6708,6 +6875,56 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Gone"];
+        };
+    };
+    getModelHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The model health */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelHealth"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getModelDrift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The features, most drifted first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDrift"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getModel: {

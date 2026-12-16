@@ -1780,6 +1780,18 @@ type ColumnRole struct {
 // ColumnRoleSource defines model for ColumnRole.Source.
 type ColumnRoleSource string
 
+// ConceptDrift defines model for ConceptDrift.
+type ConceptDrift struct {
+	GapHigh   *float64 `json:"gapHigh,omitempty"`
+	GapLow    *float64 `json:"gapLow,omitempty"`
+	NewAuc    *float64 `json:"newAuc,omitempty"`
+	NewLabels *int     `json:"newLabels,omitempty"`
+	Pin       *string  `json:"pin,omitempty"`
+	State     string   `json:"state"`
+	TestAuc   *float64 `json:"testAuc,omitempty"`
+	Text      string   `json:"text"`
+}
+
 // Connector defines model for Connector.
 type Connector struct {
 	AppId        string            `json:"appId"`
@@ -2668,6 +2680,47 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HealthFeature defines model for HealthFeature.
+type HealthFeature struct {
+	Bins       []string  `json:"bins"`
+	Feature    string    `json:"feature"`
+	Importance *float64  `json:"importance,omitempty"`
+	Kind       string    `json:"kind"`
+	Ks         *float64  `json:"ks,omitempty"`
+	Label      string    `json:"label"`
+	MissingNow float64   `json:"missingNow"`
+	MissingRef float64   `json:"missingRef"`
+	NowShares  []float64 `json:"nowShares"`
+	NullKs     *float64  `json:"nullKs,omitempty"`
+
+	// NullPsi The 95th percentile of PSI that noise alone gives for this many records
+	NullPsi   float64   `json:"nullPsi"`
+	Pin       string    `json:"pin"`
+	Planted   *bool     `json:"planted,omitempty"`
+	Psi       float64   `json:"psi"`
+	RefShares []float64 `json:"refShares"`
+	State     string    `json:"state"`
+}
+
+// HealthPoint defines model for HealthPoint.
+type HealthPoint struct {
+	DataVersion int     `json:"dataVersion"`
+	Drifted     *int    `json:"drifted,omitempty"`
+	Reason      string  `json:"reason"`
+	Replay      *string `json:"replay,omitempty"`
+	State       string  `json:"state"`
+}
+
+// HealthSkew defines model for HealthSkew.
+type HealthSkew struct {
+	Feature        string  `json:"feature"`
+	Label          string  `json:"label"`
+	MissingScoring float64 `json:"missingScoring"`
+	MissingTrain   float64 `json:"missingTrain"`
+	Psi            float64 `json:"psi"`
+	Skewed         bool    `json:"skewed"`
+}
+
 // Histogram defines model for Histogram.
 type Histogram struct {
 	Above  int64   `json:"above"`
@@ -2707,6 +2760,15 @@ type KindStats struct {
 	Executed       int      `json:"executed"`
 	Kind           string   `json:"kind"`
 	SuccessRate    float64  `json:"successRate"`
+}
+
+// LabelDelay defines model for LabelDelay.
+type LabelDelay struct {
+	HorizonDays *int    `json:"horizonDays,omitempty"`
+	Late        bool    `json:"late"`
+	NewestLabel *string `json:"newestLabel,omitempty"`
+	Pin         string  `json:"pin"`
+	Waiting     int     `json:"waiting"`
 }
 
 // LearnedModel defines model for LearnedModel.
@@ -2984,6 +3046,13 @@ type Model struct {
 	Versions []ModelVersion `json:"versions"`
 }
 
+// ModelDrift defines model for ModelDrift.
+type ModelDrift struct {
+	DataVersion *int            `json:"dataVersion,omitempty"`
+	Features    []HealthFeature `json:"features"`
+	Ref         string          `json:"ref"`
+}
+
 // ModelDrive defines model for ModelDrive.
 type ModelDrive struct {
 	Blocked *string `json:"blocked,omitempty"`
@@ -2992,10 +3061,51 @@ type ModelDrive struct {
 	Title   string  `json:"title"`
 }
 
+// ModelHealth defines model for ModelHealth.
+type ModelHealth struct {
+	Challenger           *int            `json:"challenger,omitempty"`
+	CheckedAt            *string         `json:"checkedAt,omitempty"`
+	Concept              *ConceptDrift   `json:"concept,omitempty"`
+	DataVersion          *int            `json:"dataVersion,omitempty"`
+	Decider              *string         `json:"decider,omitempty"`
+	Family               *string         `json:"family,omitempty"`
+	Features             []HealthFeature `json:"features"`
+	Labels               *LabelDelay     `json:"labels,omitempty"`
+	ModelVersion         *int            `json:"modelVersion,omitempty"`
+	Name                 string          `json:"name"`
+	Points               []ShadowPoint   `json:"points"`
+	Prediction           *HealthFeature  `json:"prediction,omitempty"`
+	Reason               string          `json:"reason"`
+	Records              *PinnedCount    `json:"records,omitempty"`
+	Ref                  string          `json:"ref"`
+	ReferenceBuiltAt     *string         `json:"referenceBuiltAt,omitempty"`
+	ReferenceDataVersion *int            `json:"referenceDataVersion,omitempty"`
+	ReferenceReplay      *string         `json:"referenceReplay,omitempty"`
+
+	// Replay The replay label when the data version is replayed or planted
+	Replay      *string       `json:"replay,omitempty"`
+	Series      []HealthPoint `json:"series"`
+	ShadowTable *string       `json:"shadowTable,omitempty"`
+	Skew        []HealthSkew  `json:"skew"`
+
+	// Skipped Why the gate skipped the newest data version
+	Skipped *string    `json:"skipped,omitempty"`
+	State   string     `json:"state"`
+	Steps   []StepCard `json:"steps"`
+	TooFew  *bool      `json:"tooFew,omitempty"`
+
+	// Verdict Example: Healthy on data version 5: no feature moved beyond noise.
+	Verdict string `json:"verdict"`
+}
+
 // ModelHealthLine defines model for ModelHealthLine.
 type ModelHealthLine struct {
-	Reason string `json:"reason"`
-	State  string `json:"state"`
+	DataVersion *int `json:"dataVersion,omitempty"`
+
+	// Link The model health page
+	Link   *string `json:"link,omitempty"`
+	Reason string  `json:"reason"`
+	State  string  `json:"state"`
 }
 
 // ModelList defines model for ModelList.
@@ -4133,6 +4243,25 @@ type SearchHits struct {
 	Items []SearchHit `json:"items"`
 }
 
+// ShadowPoint defines model for ShadowPoint.
+type ShadowPoint struct {
+	ChallengerAuc     float64 `json:"challengerAuc"`
+	ChallengerHigh    float64 `json:"challengerHigh"`
+	ChallengerLow     float64 `json:"challengerLow"`
+	ChallengerVersion int     `json:"challengerVersion"`
+	ChampionAuc       float64 `json:"championAuc"`
+	ChampionHigh      float64 `json:"championHigh"`
+	ChampionLow       float64 `json:"championLow"`
+
+	// ChampionVersion Absent when the rule decides
+	ChampionVersion *int    `json:"championVersion,omitempty"`
+	DataVersion     int     `json:"dataVersion"`
+	Pin             string  `json:"pin"`
+	Positives       int     `json:"positives"`
+	Records         int     `json:"records"`
+	Replay          *string `json:"replay,omitempty"`
+}
+
 // StandOut defines model for StandOut.
 type StandOut struct {
 	Dataset  string `json:"dataset"`
@@ -5154,6 +5283,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /models/{name} (the `GetModel` operationId).
 	GetModel(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetModelDrift Read the data drift of each feature of one model on its newest monitored data version
+	//
+	// Corresponds with GET /models/{name}/drift (the `GetModelDrift` operationId).
+	GetModelDrift(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetModelHealth Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions
+	//
+	// Corresponds with GET /models/{name}/health (the `GetModelHealth` operationId).
+	GetModelHealth(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostModelTraining Start the training workflow for a model now
 	//
@@ -6738,6 +6877,36 @@ func (c *Client) ListModels(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /models/{name} (the `GetModel` operationId).
 func (c *Client) GetModel(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetModelRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetModelDrift Read the data drift of each feature of one model on its newest monitored data version
+//
+// Corresponds with GET /models/{name}/drift (the `GetModelDrift` operationId).
+func (c *Client) GetModelDrift(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetModelDriftRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetModelHealth Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions
+//
+// Corresponds with GET /models/{name}/health (the `GetModelHealth` operationId).
+func (c *Client) GetModelHealth(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetModelHealthRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -10169,6 +10338,74 @@ func NewGetModelRequest(server string, name string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetModelDriftRequest constructs an http.Request for the GetModelDrift method
+func NewGetModelDriftRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models/" + pathParam0 + "/drift"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetModelHealthRequest constructs an http.Request for the GetModelHealth method
+func NewGetModelHealthRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models/" + pathParam0 + "/health"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPostModelTrainingRequest constructs an http.Request for the PostModelTraining method
 func NewPostModelTrainingRequest(server string, name string) (*http.Request, error) {
 	var err error
@@ -12678,6 +12915,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /models/{name} (the `GetModel` operationId).
 	GetModelWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelResponse, error)
+
+	// GetModelDriftWithResponse Read the data drift of each feature of one model on its newest monitored data version
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /models/{name}/drift (the `GetModelDrift` operationId).
+	GetModelDriftWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelDriftResponse, error)
+
+	// GetModelHealthWithResponse Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /models/{name}/health (the `GetModelHealth` operationId).
+	GetModelHealthWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelHealthResponse, error)
 
 	// PostModelTrainingWithResponse Start the training workflow for a model now
 	//
@@ -16780,6 +17031,130 @@ func (r GetModelResponse) ContentType() string {
 	return ""
 }
 
+type GetModelDriftResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelDrift
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetModelDriftResponse) GetJSON200() *ModelDrift {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetModelDriftResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetModelDriftResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetModelDriftResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetModelDriftResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetModelDriftResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetModelDriftResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetModelDriftResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetModelHealthResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelHealth
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetModelHealthResponse) GetJSON200() *ModelHealth {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetModelHealthResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetModelHealthResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetModelHealthResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetModelHealthResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetModelHealthResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetModelHealthResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetModelHealthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PostModelTrainingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20642,6 +21017,32 @@ func (c *ClientWithResponses) GetModelWithResponse(ctx context.Context, name str
 	return ParseGetModelResponse(rsp)
 }
 
+// GetModelDriftWithResponse Read the data drift of each feature of one model on its newest monitored data version
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /models/{name}/drift (the `GetModelDrift` operationId).
+func (c *ClientWithResponses) GetModelDriftWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelDriftResponse, error) {
+	rsp, err := c.GetModelDrift(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetModelDriftResponse(rsp)
+}
+
+// GetModelHealthWithResponse Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /models/{name}/health (the `GetModelHealth` operationId).
+func (c *ClientWithResponses) GetModelHealthWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelHealthResponse, error) {
+	rsp, err := c.GetModelHealth(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetModelHealthResponse(rsp)
+}
+
 // PostModelTrainingWithResponse Start the training workflow for a model now
 //
 // Returns a wrapper object for the known response body format(s).
@@ -24251,6 +24652,100 @@ func ParseGetModelResponse(rsp *http.Response) (*GetModelResponse, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetModelDriftResponse parses an HTTP response from a GetModelDriftWithResponse call
+func ParseGetModelDriftResponse(rsp *http.Response) (*GetModelDriftResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetModelDriftResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelDrift
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetModelHealthResponse parses an HTTP response from a GetModelHealthWithResponse call
+func ParseGetModelHealthResponse(rsp *http.Response) (*GetModelHealthResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetModelHealthResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelHealth
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

@@ -2150,6 +2150,52 @@ paths:
           $ref: "#/components/responses/Conflict"
         "410":
           $ref: "#/components/responses/Gone"
+  /models/{name}/health:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string, maxLength: 200, pattern: "^[A-Za-z0-9_@.-]{1,200}$" }
+    get:
+      operationId: getModelHealth
+      x-mcp-tool: get_model_health
+      x-mcp-access: read
+      summary: Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions
+      responses:
+        "200":
+          description: The model health
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelHealth"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /models/{name}/drift:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string, maxLength: 200, pattern: "^[A-Za-z0-9_@.-]{1,200}$" }
+    get:
+      operationId: getModelDrift
+      summary: Read the data drift of each feature of one model on its newest monitored data version
+      responses:
+        "200":
+          description: The features, most drifted first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelDrift"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /models/{name}:
     parameters:
       - name: name
@@ -6091,6 +6137,145 @@ components:
         trust: { $ref: "#/components/schemas/ModelTrustLine" }
         health: { $ref: "#/components/schemas/ModelHealthLine" }
         link: { type: string }
+    ModelHealth:
+      type: object
+      required: [ref, name, state, reason, verdict, steps, features, skew, series, points]
+      properties:
+        ref: { type: string }
+        name: { type: string }
+        family: { type: string }
+        state:
+          type: string
+          pattern: "^(healthy|watch|attention|not_monitored)$"
+        reason: { type: string }
+        verdict: { type: string, example: "Healthy on data version 5: no feature moved beyond noise." }
+        dataVersion: { type: integer }
+        replay: { type: string, description: The replay label when the data version is replayed or planted }
+        checkedAt: { type: string }
+        modelVersion: { type: integer }
+        decider: { type: string }
+        referenceDataVersion: { type: integer }
+        referenceReplay: { type: string }
+        referenceBuiltAt: { type: string }
+        records: { $ref: "#/components/schemas/PinnedCount" }
+        tooFew: { type: boolean }
+        skipped: { type: string, description: Why the gate skipped the newest data version }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/StepCard" }
+        features:
+          type: array
+          items: { $ref: "#/components/schemas/HealthFeature" }
+        prediction: { $ref: "#/components/schemas/HealthFeature" }
+        skew:
+          type: array
+          items: { $ref: "#/components/schemas/HealthSkew" }
+        labels: { $ref: "#/components/schemas/LabelDelay" }
+        concept: { $ref: "#/components/schemas/ConceptDrift" }
+        challenger: { type: integer }
+        shadowTable: { type: string }
+        points:
+          type: array
+          items: { $ref: "#/components/schemas/ShadowPoint" }
+        series:
+          type: array
+          items: { $ref: "#/components/schemas/HealthPoint" }
+    ModelDrift:
+      type: object
+      required: [ref, features]
+      properties:
+        ref: { type: string }
+        dataVersion: { type: integer }
+        features:
+          type: array
+          items: { $ref: "#/components/schemas/HealthFeature" }
+    HealthFeature:
+      type: object
+      required: [feature, label, kind, psi, nullPsi, missingRef, missingNow, state, bins, refShares, nowShares, pin]
+      properties:
+        feature: { type: string }
+        label: { type: string }
+        kind: { type: string }
+        psi: { type: number, format: double }
+        nullPsi: { type: number, format: double, description: The 95th percentile of PSI that noise alone gives for this many records }
+        ks: { type: number, format: double }
+        nullKs: { type: number, format: double }
+        missingRef: { type: number, format: double }
+        missingNow: { type: number, format: double }
+        importance: { type: number, format: double }
+        state:
+          type: string
+          pattern: "^(stable|watch|drifted)$"
+        planted: { type: boolean }
+        bins:
+          type: array
+          items: { type: string }
+        refShares:
+          type: array
+          items: { type: number, format: double }
+        nowShares:
+          type: array
+          items: { type: number, format: double }
+        pin: { type: string }
+    HealthSkew:
+      type: object
+      required: [feature, label, psi, missingTrain, missingScoring, skewed]
+      properties:
+        feature: { type: string }
+        label: { type: string }
+        psi: { type: number, format: double }
+        missingTrain: { type: number, format: double }
+        missingScoring: { type: number, format: double }
+        skewed: { type: boolean }
+    LabelDelay:
+      type: object
+      required: [waiting, late, pin]
+      properties:
+        newestLabel: { type: string }
+        waiting: { type: integer }
+        horizonDays: { type: integer }
+        late: { type: boolean }
+        pin: { type: string }
+    ConceptDrift:
+      type: object
+      required: [state, text]
+      properties:
+        state:
+          type: string
+          pattern: "^(stable|drifted|not_measured)$"
+        text: { type: string }
+        testAuc: { type: number, format: double }
+        newAuc: { type: number, format: double }
+        newLabels: { type: integer }
+        gapLow: { type: number, format: double }
+        gapHigh: { type: number, format: double }
+        pin: { type: string }
+    ShadowPoint:
+      type: object
+      required: [dataVersion, challengerVersion, records, positives, championAuc, championLow, championHigh, challengerAuc, challengerLow, challengerHigh, pin]
+      properties:
+        dataVersion: { type: integer }
+        replay: { type: string }
+        championVersion: { type: integer, description: Absent when the rule decides }
+        challengerVersion: { type: integer }
+        records: { type: integer }
+        positives: { type: integer }
+        championAuc: { type: number, format: double }
+        championLow: { type: number, format: double }
+        championHigh: { type: number, format: double }
+        challengerAuc: { type: number, format: double }
+        challengerLow: { type: number, format: double }
+        challengerHigh: { type: number, format: double }
+        pin: { type: string }
+    HealthPoint:
+      type: object
+      required: [dataVersion, state, reason]
+      properties:
+        dataVersion: { type: integer }
+        replay: { type: string }
+        state: { type: string }
+        reason: { type: string }
+        drifted: { type: integer }
     ModelDrive:
       type: object
       required: [id, title, state]
@@ -6119,6 +6304,8 @@ components:
       type: object
       required: [state, reason]
       properties:
+        link: { type: string, description: The model health page }
+        dataVersion: { type: integer }
         state:
           type: string
           pattern: "^(healthy|watch|attention|not_monitored)$"

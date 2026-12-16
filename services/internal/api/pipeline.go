@@ -85,6 +85,7 @@ func (s *Server) readPipelineInput(ctx context.Context, id string) (pipeline.Inp
 		return pipeline.Input{}, err
 	}
 	in.Mode, in.Goals, in.Runs = st.Mode(), len(st.Read.Goals), runsOf(x, in.Brain)
+	in.Health = s.newestHealth(ctx, x.Family.ID, in.Brain)
 	findings, err := s.listFamilyFindings(ctx, x.Family)
 	for _, all := range findings {
 		in.Findings += len(all)

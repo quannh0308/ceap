@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/quannh0308/ceap/services/internal/brain"
+	"github.com/quannh0308/ceap/services/internal/health"
 	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/model"
 	"github.com/quannh0308/ceap/services/internal/pin"
@@ -14,7 +15,7 @@ import (
 // Learned makes the row of one model CEAP learned on a family, with its actions and the pins of what is at stake.
 func Learned(ctx context.Context, p Pinner, family string, reads []pin.Read, m *brain.Model, actions []home.Action) (Row, error) {
 	r := Row{Ref: m.Name + "@" + family, Name: m.Name, Path: PathLearned, Family: family, Version: m.Version, Outcome: m.Name,
-		Decider: deciderOf(m), Drives: []Drive{}, Health: Health{State: NotMonitored, Reason: "CEAP does not watch model health yet."},
+		Decider: deciderOf(m), Drives: []Drive{}, Health: Health{State: NotMonitored, Reason: health.NotYet},
 		Link: "/data/" + family + "/brain"}
 	failed := FailedChecks(m.Trust)
 	r.Trust = Trust{Trusted: len(failed) == 0, Flags: failed}
@@ -105,7 +106,7 @@ func buildStake(ctx context.Context, p Pinner, family string, reads []pin.Read, 
 // Program makes the row of a model that ranks a program's records.
 func Program(programID string, view model.View) Row {
 	r := Row{Ref: view.Name, Name: view.Name, Path: PathProgram, Program: programID, Outcome: "ranks the records of " + programID,
-		Drives: []Drive{{ID: programID, Title: "program " + programID, State: "ranks"}}, Health: Health{State: NotMonitored, Reason: "CEAP does not watch model health yet."},
+		Drives: []Drive{{ID: programID, Title: "program " + programID, State: "ranks"}}, Health: Health{State: NotMonitored, Reason: health.NotYet},
 		Link: "/programs/" + programID, Decider: "none"}
 	newest := newestVersion(view)
 	failed := []string{}

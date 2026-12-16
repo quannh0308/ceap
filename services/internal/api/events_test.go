@@ -14,6 +14,24 @@ import (
 type fakeScheduledRuns struct {
 	started, files, mined, refreshed, briefs []string
 	learned                                  int
+	gates                                    []MonitorGateEvent
+}
+
+func (f *fakeScheduledRuns) MonitorGate(_ context.Context, e MonitorGateEvent) error {
+	f.gates = append(f.gates, e)
+	return nil
+}
+
+func TestRouteEventsSendsTheMonitorGate(t *testing.T) {
+	runs := &fakeScheduledRuns{}
+	route := RouteEvents(nil, runs)
+	raw := `{"monitorGate":{"dataset":"olist_orders_full","version":2,"readyAt":"2026-12-16T01:00:00Z","phase":"start"}}`
+	if _, err := route(context.Background(), json.RawMessage(raw)); err != nil {
+		t.Fatal(err)
+	}
+	if len(runs.gates) != 1 || runs.gates[0].Dataset != "olist_orders_full" || runs.gates[0].Phase != "start" {
+		t.Fatalf("gates = %+v", runs.gates)
+	}
 }
 
 func (f *fakeScheduledRuns) ArchiveAudit(_ context.Context, raw json.RawMessage) (bool, error) {

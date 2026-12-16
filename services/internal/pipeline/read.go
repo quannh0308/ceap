@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/brain"
+	"github.com/quannh0308/ceap/services/internal/health"
 	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/pin"
 )
@@ -29,6 +30,7 @@ type Input struct {
 	Now      time.Time
 	RowPins  map[string]string
 	Runs     map[string]Run
+	Health   map[string]*health.Record
 }
 
 // Run is the job run that made a number: its id and start time, when CEAP keeps them.

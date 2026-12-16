@@ -88,6 +88,7 @@ type Deps struct {
 	Needs           NeedStore
 	Sender          NeedSender
 	Home            HomeDeps
+	Health          HealthDeps
 	Briefs          brief.ClaimReader
 	BriefLater      BriefLater
 	Pins            pin.Store

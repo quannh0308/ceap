@@ -39,22 +39,22 @@ export class MonitorGate extends Construct {
       retention: logs.RetentionDays.ONE_MONTH,
       removalPolicy: props.removalPolicy,
     });
+    const call = (stepId: string, phase: string): tasks.LambdaInvoke =>
+      tasks.LambdaInvoke.jsonata(this, stepId, {
+        lambdaFunction: props.handler,
+        payload: sfn.TaskInput.fromObject({
+          monitorGate: { dataset: '{% $ready.dataset %}', version: '{% $ready.version %}', readyAt: '{% $ready.readyAt %}', phase },
+        }),
+        taskTimeout: sfn.Timeout.duration(Duration.seconds(60)),
+      });
+    const mark = call('MarkReady', 'mark');
+    const read = sfn.Pass.jsonata(this, 'ReadEvent', { assign: { ready: '{% $states.input.detail %}' } });
     const wait = sfn.Wait.jsonata(this, 'QuietTime', { time: sfn.WaitTime.duration(Duration.seconds(QUIET_SECONDS)) });
-    const gate = tasks.LambdaInvoke.jsonata(this, 'CheckCapsAndStart', {
-      lambdaFunction: props.handler,
-      payload: sfn.TaskInput.fromObject({
-        monitorGate: {
-          dataset: '{% $states.input.detail.dataset %}',
-          version: '{% $states.input.detail.version %}',
-          readyAt: '{% $states.input.detail.readyAt %}',
-        },
-      }),
-      taskTimeout: sfn.Timeout.duration(Duration.seconds(60)),
-    });
+    const gate = call('CheckCapsAndStart', 'start');
     this.stateMachine = new sfn.StateMachine(this, 'StateMachine', {
       stateMachineName: monitorGateName(config),
       queryLanguage: sfn.QueryLanguage.JSONATA,
-      definitionBody: sfn.DefinitionBody.fromChainable(wait.next(gate)),
+      definitionBody: sfn.DefinitionBody.fromChainable(read.next(mark).next(wait).next(gate)),
       timeout: Duration.minutes(30),
       tracingEnabled: true,
       logs: { destination: logGroup, level: sfn.LogLevel.ERROR, includeExecutionData: false },
