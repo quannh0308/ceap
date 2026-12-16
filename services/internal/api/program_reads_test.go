@@ -62,7 +62,9 @@ type oneProgram struct {
 	v program.Version
 }
 
-func (o oneProgram) GetLatestProgram(context.Context, string) (program.Version, error) { return o.v, nil }
+func (o oneProgram) GetLatestProgram(context.Context, string) (program.Version, error) {
+	return o.v, nil
+}
 
 func (o oneProgram) GetProgramVersion(_ context.Context, _ string, n int) (program.Version, error) {
 	v := o.v
