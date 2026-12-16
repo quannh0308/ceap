@@ -47,7 +47,8 @@ test('the copy map runs batches of 20 at the stage concurrency and never retries
   expect(copy.ItemBatcher?.MaxItemsPerBatch).toBe(20);
   expect(copy.MaxConcurrency).toBe(8);
   expect(copy.ItemReader?.Arguments.Key).toContain("/_plan/' & 'items.json'");
-  const child = copy.ItemProcessor?.States.Child;
+  const child = copy.ItemProcessor?.States.CopyBatch;
+  expect(Object.keys(imports.States.Complete.ItemProcessor?.States ?? {})).toEqual(['CompleteUpload']);
   expect(child?.Retry?.[0]).toEqual({ ErrorEquals: ['SourceChanged'], MaxAttempts: 0 });
   expect(child?.Retry?.[1]).toEqual(expect.objectContaining({ ErrorEquals: ['States.ALL'], MaxAttempts: 3 }));
   expect(imports.States.Complete.ItemReader?.Arguments.Key).toContain('completes.json');
@@ -83,7 +84,7 @@ test('the API knows the import machine and the copier and may start and invoke t
       }),
     },
   });
-  control.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-copier', Timeout: 900, MemorySize: 512 });
+  control.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-copier', Timeout: 900, MemorySize: 1024 });
 });
 
 test('the ingest role reads imports/ of the landing bucket', () => {
