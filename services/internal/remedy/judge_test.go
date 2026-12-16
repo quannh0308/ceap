@@ -93,3 +93,18 @@ func TestNextNamesTheDriftedTopFeatureForTheWeeklyRetrain(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestARollBackOrAnAcceptCarriesNoGateResult(t *testing.T) {
+	events := []Event{{Rung: Retrain, Action: "failed", Text: "failed"}, {Rung: Retrain, Action: "rolled_back"}}
+	if lastAction(events, Retrain) != "failed" {
+		t.Fatal("a roll back hid the failed gate")
+	}
+	if state, _ := retrainGate(nil, events); state != GateFailed {
+		t.Fatal(state)
+	}
+	events = append(events, Event{Rung: FixFeatures, Action: "accepted"})
+	f := Facts{Events: events, Champion: 13}
+	if got := Next(f, Decision{Rung: FixFeatures, Action: ActPropose}, nil); !strings.HasPrefix(got, "A person accepted the feature fix") {
+		t.Fatal(got)
+	}
+}

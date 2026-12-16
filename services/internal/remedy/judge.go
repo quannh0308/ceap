@@ -28,6 +28,8 @@ func Next(f Facts, d Decision, rows []Row) string {
 		return fmt.Sprintf("CEAP retrains it with replay at the next weekly relearn, Monday 03:00 UTC, because %s.%s", Triggers(d), waitNote(f.Mode))
 	case d.Action == ActRun:
 		return fmt.Sprintf("CEAP runs rung %d, %s, on its own within its cap.", d.Rung, lower(name))
+	case d.Rung == FixFeatures && Accepted(f.Events, FixFeatures):
+		return "A person accepted the feature fix: change how the feature is built, then learn again. CEAP changes no model until then."
 	case d.Rung == FixFeatures:
 		return fixText(f.Gaps)
 	case d.Rung == NewModel:

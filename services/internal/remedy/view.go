@@ -93,13 +93,36 @@ func topDrifted(r *health.Record, drivers map[string]float64) string {
 	return ""
 }
 
+// gateActions are the events that carry a gate result; a cap, a roll back or an accept carries none.
+var gateActions = map[string]bool{"proposed": true, "applied": true, "failed": true}
+
 func lastAction(events []Event, rung int) string {
-	for i := len(events) - 1; i >= 0; i-- {
-		if events[i].Rung == rung {
-			return events[i].Action
-		}
+	if e := lastGate(events, rung); e != nil {
+		return e.Action
 	}
 	return ""
+}
+
+func lastGate(events []Event, rung int) *Event {
+	for i := len(events) - 1; i >= 0; i-- {
+		if events[i].Rung == rung && gateActions[events[i].Action] {
+			return &events[i]
+		}
+	}
+	return nil
+}
+
+// Accepted says whether a person accepted a rung after its trigger last came up.
+func Accepted(events []Event, rung int) bool {
+	for i := len(events) - 1; i >= 0; i-- {
+		switch {
+		case events[i].Rung == rung && events[i].Action == "accepted":
+			return true
+		case events[i].Rung == Retrain && events[i].Action == "failed":
+			return false
+		}
+	}
+	return false
 }
 
 // RetrainThisWeek says whether a retrain ran or was accepted in the ISO week of now.
@@ -107,7 +130,7 @@ func RetrainThisWeek(events []Event, now time.Time) bool {
 	y, w := now.UTC().ISOWeek()
 	for _, e := range events {
 		at, err := time.Parse(time.RFC3339, e.At)
-		if err != nil || e.Rung != Retrain || e.Action == "capped" {
+		if err != nil || e.Rung != Retrain || !gateActions[e.Action] {
 			continue
 		}
 		if ey, ew := at.ISOWeek(); ey == y && ew == w {
@@ -234,11 +257,7 @@ func tuneGate(g *health.TuneGate) (state, detail string) {
 }
 
 func retrainGate(p *Proposal, events []Event) (state, detail string) {
-	for i := len(events) - 1; i >= 0; i-- {
-		e := events[i]
-		if e.Rung != Retrain || e.Action == "capped" {
-			continue
-		}
+	if e := lastGate(events, Retrain); e != nil {
 		if e.Action == "failed" {
 			return GateFailed, e.Text
 		}
