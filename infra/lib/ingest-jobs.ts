@@ -72,8 +72,7 @@ export class IngestJobs extends Construct {
       '--catalog': TABLE_CATALOG,
       '--catalog_id': `${config.account}:${TABLE_CATALOG}/${props.tableBucketName}`,
       '--warehouse': props.artifacts.s3UrlForObject('warehouse/'),
-      '--enable-metrics': 'true',
-      '--enable-continuous-cloudwatch-log': 'true',
+      '--enable-metrics': 'true', '--enable-continuous-cloudwatch-log': 'true',
     };
     this.ingestJobName = this.createJob(config, 'ingest', { ...args, ...props.personal.args }, security, GLUE_TIMEOUT_MINUTES, this.ingestRole).ref;
     this.profileJobName = this.createJob(config, 'profile', args, security).ref;

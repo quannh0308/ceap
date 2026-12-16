@@ -216,8 +216,7 @@ export class ControlStack extends Stack {
 
   constructor(scope: Construct, id: string, props: ControlStackProps) {
     super(scope, id, props);
-    const { config } = props;
-    this.config = config;
+    const config = (this.config = props.config);
     this.tableBucketName = props.tableCatalog.split('/')[1];
     this.table = this.createTable(config, props.key);
     this.bus = new events.EventBus(this, 'Bus', { eventBusName: busName(config) });
