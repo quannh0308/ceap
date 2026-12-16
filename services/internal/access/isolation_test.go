@@ -48,8 +48,10 @@ func callGuarded(g access.Guarded, method, field, id, person string) (reached bo
 	}()
 	fn := reflect.ValueOf(g).MethodByName(method)
 	req := reflect.New(fn.Type().In(1)).Elem()
-	f := req.FieldByName(field)
-	f.Set(reflect.ValueOf(id).Convert(f.Type()))
+	if field != "" {
+		f := req.FieldByName(field)
+		f.Set(reflect.ValueOf(id).Convert(f.Type()))
+	}
 	out := fn.Call([]reflect.Value{reflect.ValueOf(as(person)), req})
 	err, _ = out[1].Interface().(error)
 	return false, err
@@ -105,4 +107,17 @@ func TestEveryGuardMethodGivesARetailViewerTheRolesAnswer(t *testing.T) {
 func admitsBodyRefusal(row access.Row, err error) bool {
 	var field *org.FieldError
 	return row.Also != "" && errors.As(err, &field)
+}
+
+func TestAlarmsAndAgentSettingsNeedARoleOnTheRoot(t *testing.T) {
+	g, _ := isolationGuard("u_fraud", "fraud")
+	var forbidden *org.ForbiddenError
+	for _, method := range []string{"ListAlarms", "GetAgentSettings"} {
+		for person, allow := range map[string]bool{"tuan": false, "khoa": false, "linh": true} {
+			reached, err := callGuarded(g, method, "", "", person)
+			if reached != allow || !allow && !errors.As(err, &forbidden) {
+				t.Errorf("%s as %s: reached %v, %v", method, person, reached, err)
+			}
+		}
+	}
 }

@@ -22,7 +22,7 @@ func (g *Guard) decideRef(ctx context.Context, c *call, person string, r Ref) (r
 	case "signed_in", "list":
 		return g.decideMember(ctx, person)
 	case "org":
-		return g.decideUnit(ctx, person, org.RootUnit, r.Right)
+		return g.decideRoot(ctx, person, r.Right)
 	case "unit":
 		return g.decideUnit(ctx, person, r.ID, r.Right)
 	}
