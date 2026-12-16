@@ -62,7 +62,13 @@ func (g *Guard) objectsOf(ctx context.Context, r Ref) ([]Object, error) {
 	return g.cfg.Parents.ObjectsOf(ctx, r.Kind, r.ID)
 }
 
+// Root stands for the root unit where a child record names no object, such as a pin that reads no dataset.
+var Root = Object{Kind: "org"}
+
 func (g *Guard) decideObject(ctx context.Context, person string, o Object, right org.Right) (refusal, err error) {
+	if o == Root {
+		return g.decideRoot(ctx, person, right)
+	}
 	if right == ApproveRun {
 		return g.decideRunApproval(ctx, person, o)
 	}
@@ -150,6 +156,26 @@ func (g *Guard) decideUnit(ctx context.Context, person, id string, right org.Rig
 		return nil, nil
 	}
 	return fmt.Errorf("unit %s: %w", id, org.ErrNotFound), nil
+}
+
+// decideRoot needs a role on the root unit itself: unlike a unit's name, an object of the root is not readable from below.
+func (g *Guard) decideRoot(ctx context.Context, person string, right org.Right) (refusal, err error) {
+	t, err := g.cfg.Decider.Resolver.Tree(ctx)
+	if err != nil {
+		return nil, err
+	}
+	root, ok := t.Unit(org.RootUnit)
+	if !ok {
+		return fmt.Errorf("unit %s: %w", org.RootUnit, org.ErrNotFound), nil
+	}
+	ms, err := g.cfg.Decider.Members(ctx, person)
+	if err != nil {
+		return nil, err
+	}
+	if grip, found := org.HighestRole(t, ms, root); found && org.Holds(grip.Role, right) {
+		return nil, nil
+	}
+	return &org.ForbiddenError{Need: right, Unit: root.ID, UnitName: root.Name}, nil
 }
 
 func isAbove(t org.Tree, ms []org.Member, u org.Unit) bool {

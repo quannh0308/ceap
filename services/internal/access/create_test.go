@@ -206,3 +206,42 @@ func TestATokenStopsWhenItsGranterLosesTheRight(t *testing.T) {
 		t.Error("mode log answers with the list")
 	}
 }
+
+type pins struct{}
+
+func (pins) ObjectsOf(_ context.Context, kind, id string) ([]access.Object, error) {
+	switch {
+	case kind != "pin":
+		return nil, nil
+	case id == "fraud-count":
+		return []access.Object{{Kind: "dataset", ID: "paysim"}}, nil
+	case id == "derived":
+		return []access.Object{access.Root}, nil
+	}
+	return nil, nil
+}
+
+func (s *inner) GetPin(_ context.Context, req gen.GetPinRequestObject) (gen.GetPinResponseObject, error) {
+	s.calls = append(s.calls, "GetPin "+req.Id)
+	return gen.GetPin200JSONResponse{}, nil
+}
+
+func TestAPinNeedsReadOnItsDatasetsOrOnTheRoot(t *testing.T) {
+	m, d := exampleDecider(nil)
+	m.Enforce = org.ModeOn
+	g := access.Wrap(&inner{}, access.Config{Decider: d, Parents: pins{}, Person: readPerson, Log: slog.New(slog.DiscardHandler)})
+	cases := []struct {
+		who, pin string
+		want     func(error) bool
+	}{
+		{"tuan", "fraud-count", func(err error) bool { return errors.Is(err, org.ErrNotFound) }},
+		{"tuan", "derived", isForbidden("needs read on Example Group")},
+		{"linh", "derived", func(err error) bool { return err == nil }},
+		{"linh", "gone", func(err error) bool { return errors.Is(err, org.ErrNotFound) }},
+	}
+	for _, c := range cases {
+		if _, err := g.GetPin(as(c.who), gen.GetPinRequestObject{Id: c.pin}); !c.want(err) {
+			t.Errorf("%s %s: %v", c.who, c.pin, err)
+		}
+	}
+}

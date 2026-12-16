@@ -50,5 +50,8 @@ func (s *Server) pinObjects(ctx context.Context, id string) ([]access.Object, er
 	for _, r := range p.Reads {
 		out = append(out, access.Object{Kind: "dataset", ID: r.Dataset})
 	}
+	if len(out) == 0 {
+		return []access.Object{access.Root}, nil
+	}
 	return out, nil
 }
