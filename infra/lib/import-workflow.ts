@@ -7,7 +7,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import { Construct } from 'constructs';
-import { IMPORTS_PREFIX } from './ingest-jobs';
+import { IMPORTS_PREFIX, ingestRoleName, verifyName } from './ingest-jobs';
 import { gateJson, settleJson } from './gate-state';
 import { ROOT_UNIT } from './owner-unit';
 import { StageConfig } from './stage-config';
@@ -97,12 +97,14 @@ export interface ImportWorkflowProps {
 /** ImportWorkflow lists a source into a plan and an estimate, then copies it server side and starts the ingest. */
 export class ImportWorkflow extends Construct {
   readonly copier: lambda.Function;
+  readonly verify: lambda.Function;
   readonly stateMachine: sfn.StateMachine;
 
   constructor(scope: Construct, id: string, props: ImportWorkflowProps) {
     super(scope, id);
     const { config } = props;
     this.copier = this.createCopier(props);
+    this.verify = this.createVerify(props);
     const logGroup = new logs.LogGroup(this, 'Logs', {
       logGroupName: `/aws/vendedlogs/states/${importMachineName(config)}`,
       retention: logs.RetentionDays.ONE_MONTH,
@@ -110,7 +112,7 @@ export class ImportWorkflow extends Construct {
     });
     this.stateMachine = new sfn.StateMachine(this, 'StateMachine', {
       stateMachineName: importMachineName(config),
-      definitionBody: sfn.DefinitionBody.fromString(JSON.stringify(buildImportDefinition(config, props, this.copier.functionArn, props.gate.functionArn))),
+      definitionBody: sfn.DefinitionBody.fromString(JSON.stringify(buildImportDefinition(config, props, { copier: this.copier.functionArn, gate: props.gate.functionArn, verify: this.verify.functionArn }))),
       timeout: Duration.hours(12),
       tracingEnabled: true,
       logs: { destination: logGroup, level: sfn.LogLevel.ALL, includeExecutionData: true },
@@ -119,6 +121,24 @@ export class ImportWorkflow extends Construct {
     Validations.of(this.stateMachine.role).acknowledge({
       id: 'AwsSolutions-IAM5',
       reason: 'The plan read is limited to the imports/ prefix, the child executions of the map are this machine only, and X-Ray and log delivery need *.',
+    });
+  }
+
+  // createVerify runs the SHA-256 check of a URL import as the ingest role, because only that role reads landed bytes.
+  private createVerify(props: ImportWorkflowProps): lambda.Function {
+    const name = verifyName(props.config);
+    const logGroup = new logs.LogGroup(this, 'VerifyLogs', { logGroupName: `/aws/lambda/${name}`, retention: logs.RetentionDays.ONE_MONTH, removalPolicy: props.removalPolicy });
+    return new lambda.Function(this, 'Verify', {
+      functionName: name,
+      runtime: lambda.Runtime.PROVIDED_AL2023,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'bootstrap',
+      code: props.copierCode,
+      role: iam.Role.fromRoleName(this, 'IngestRole', ingestRoleName(props.config), { mutable: false }),
+      memorySize: 1024,
+      timeout: Duration.seconds(900),
+      logGroup,
+      environment: { CEAP_LANDING_BUCKET: props.landing.bucketName, CEAP_ACCOUNT: props.config.account },
     });
   }
 
@@ -156,6 +176,7 @@ export class ImportWorkflow extends Construct {
   private grantMachine(props: ImportWorkflowProps): void {
     const role = this.stateMachine.role;
     this.copier.grantInvoke(role);
+    this.verify.grantInvoke(role);
     props.gate.grantInvoke(role);
     role.addToPrincipalPolicy(new iam.PolicyStatement({ actions: ['dynamodb:UpdateItem', 'dynamodb:GetItem'], resources: [props.table.tableArn] }));
     role.addToPrincipalPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.landing.arnForObjects(`${IMPORTS_PREFIX}*/_plan/*`)] }));
@@ -282,7 +303,8 @@ function gateCopyStates(table: dynamodb.ITableV2, gate: string): Record<string, 
   };
 }
 
-function copyStates(config: StageConfig, table: dynamodb.ITableV2, landing: s3.IBucket, copier: string, gate: string): Record<string, State> {
+function copyStates(config: StageConfig, table: dynamodb.ITableV2, landing: s3.IBucket, fns: { copier: string; gate: string; verify: string }): Record<string, State> {
+  const { copier, gate, verify } = fns;
   const copying = { ':s': { S: 'COPYING' }, ':t': { S: NOW }, ':e': { S: 'ESTIMATED' } };
   const uri = `'s3://${landing.bucketName}/imports/' & $id & '/' & $string($version) & '/data/'`;
   return {
@@ -294,7 +316,13 @@ function copyStates(config: StageConfig, table: dynamodb.ITableV2, landing: s3.I
     ...gateCopyStates(table, gate),
     Copy: copyMap(config, landing, copier, 'items.json', true, 'Complete'),
     Complete: copyMap(config, landing, copier, 'completes.json', false, 'SettleCopy'),
-    SettleCopy: settleJson(gate, 'copy', '{% $copyUsd %}', 'StartIngest', VERSION_RECORD),
+    SettleCopy: settleJson(gate, 'copy', '{% $copyUsd %}', 'PickVerify', VERSION_RECORD),
+    PickVerify: { Type: 'Choice', Choices: [{ Condition: "{% $exists($source.sha256) and $source.sha256 != '' %}", Next: 'VerifyChecksum' }], Default: 'StartIngest' },
+    VerifyChecksum: {
+      ...invokeCopier(verify, "{% {'op': 'verify', 'dataset': $id, 'version': $version, 'sha256': $source.sha256} %}", 'StartIngest', [{ ErrorEquals: ['Lambda.TooManyRequestsException', 'Lambda.ServiceException'], IntervalSeconds: 5, BackoffRate: 2, MaxAttempts: 3 }]),
+      Output: '{% $states.input %}',
+      Catch: failTo('RecordFailure'),
+    },
     StartIngest: {
       Type: 'Task',
       Resource: 'arn:aws:states:::states:startExecution',
@@ -319,7 +347,8 @@ function failStates(table: dynamodb.ITableV2, copier: string): Record<string, St
 }
 
 /** buildImportDefinition writes the import state machine in JSONata: list and estimate, or copy, complete and hand off. */
-export function buildImportDefinition(config: StageConfig, props: { table: dynamodb.ITableV2; landing: s3.IBucket }, copier: string, gate: string): State {
+export function buildImportDefinition(config: StageConfig, props: { table: dynamodb.ITableV2; landing: s3.IBucket }, fns: { copier: string; gate: string; verify: string }): State {
+  const { copier } = fns;
   const entry: Record<string, State> = {
     ReadInput: {
       Type: 'Pass',
@@ -332,6 +361,6 @@ export function buildImportDefinition(config: StageConfig, props: { table: dynam
   return {
     QueryLanguage: 'JSONata',
     StartAt: 'ReadInput',
-    States: { ...entry, ...listStates(props.table, copier), ...copyStates(config, props.table, props.landing, copier, gate), ...failStates(props.table, copier) },
+    States: { ...entry, ...listStates(props.table, copier), ...copyStates(config, props.table, props.landing, fns), ...failStates(props.table, copier) },
   };
 }

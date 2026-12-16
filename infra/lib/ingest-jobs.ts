@@ -66,7 +66,8 @@ export class IngestJobs extends Construct {
     super(scope, id);
     const { config } = props;
     this.role = this.createRole(props, 'Role', `ceap-${config.stage}-glue-${config.region}`, []);
-    this.ingestRole = this.createRole(props, 'IngestRole', `ceap-${config.stage}-glue-ingest-${config.region}`, props.personal.statements);
+    this.ingestRole = this.createRole(props, 'IngestRole', ingestRoleName(config), props.personal.statements);
+    allowVerify(this.ingestRole, config);
     const security = (this.securityConfiguration = this.createSecurityConfiguration(props));
     const library = new assets.Asset(this, 'Library', { path: path.join(JOBS_DIR, 'src'), exclude: ['**/__pycache__', '**/*.pyc'] });
     [this.role, this.ingestRole].forEach((role) => library.grantRead(role));
@@ -212,6 +213,21 @@ export function buildCatalogStatements(props: IngestJobsProps): iam.PolicyStatem
       conditions: { StringEquals: { 'cloudwatch:namespace': 'Glue' } },
     }),
   ];
+}
+
+export function ingestRoleName(config: StageConfig): string {
+  return `ceap-${config.stage}-glue-ingest-${config.region}`;
+}
+
+export function verifyName(config: StageConfig): string {
+  return `ceap-${config.stage}-verify`;
+}
+
+// allowVerify lets the SHA-256 verify Lambda run as the ingest role, the one role that reads raw landed bytes.
+function allowVerify(role: iam.Role, config: StageConfig): void {
+  role.assumeRolePolicy?.addStatements(new iam.PolicyStatement({ actions: ['sts:AssumeRole'], principals: [new iam.ServicePrincipal('lambda.amazonaws.com')] }));
+  const logs = `arn:aws:logs:${config.region}:${config.account}:log-group:/aws/lambda/${verifyName(config)}:*`;
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:CreateLogStream', 'logs:PutLogEvents'], resources: [logs] }));
 }
 
 export function probeRoleName(config: StageConfig): string {

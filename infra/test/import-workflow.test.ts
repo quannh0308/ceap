@@ -39,7 +39,7 @@ test('the import lists and estimates, or copies, completes and starts the ingest
   expect(imports.States.GateCopy.Next).toBe('Copy');
   expect(imports.States.Copy.Next).toBe('Complete');
   expect(imports.States.Complete.Next).toBe('SettleCopy');
-  expect(imports.States.SettleCopy.Next).toBe('StartIngest');
+  expect(imports.States.SettleCopy.Next).toBe('PickVerify');
   expect(imports.States.StartIngest.End).toBe(true);
   expect(JSON.stringify(imports.States.StartIngest.Arguments)).toContain("'import'");
 });
@@ -110,4 +110,18 @@ test('the landing bucket drops import copies after 7 days and old versions after
       ]),
     },
   });
+});
+
+test('a URL import with a SHA-256 is verified by a Lambda that runs as the ingest role, then ingested', () => {
+  control.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'ceap-test-verify',
+    Role: { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::123456789012:role/ceap-test-glue-ingest-eu-west-1']] },
+  });
+  expect(imports.States.SettleCopy.Next).toBe('PickVerify');
+  expect(JSON.stringify(imports.States.PickVerify)).toContain('$source.sha256');
+  expect(imports.States.VerifyChecksum.Next).toBe('StartIngest');
+  const roles = data.findResources('AWS::IAM::Role', { Properties: { RoleName: 'ceap-test-glue-ingest-eu-west-1' } });
+  const trust = JSON.stringify(Object.values(roles)[0].Properties.AssumeRolePolicyDocument);
+  expect(trust).toContain('lambda.amazonaws.com');
+  expect(trust).toContain('glue.amazonaws.com');
 });

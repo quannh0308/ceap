@@ -26,6 +26,7 @@ type event struct {
 	Version  int             `json:"version"`
 	Items    []source.Item   `json:"items"`
 	Complete source.Complete `json:"complete"`
+	SHA256   string          `json:"sha256"`
 }
 
 type result struct {
@@ -48,7 +49,7 @@ func nameError(err error) error {
 	return err
 }
 
-func newHandler(c source.Copier) func(context.Context, event) (result, error) {
+func newHandler(c source.Copier, landed source.ObjectReader) func(context.Context, event) (result, error) {
 	return func(ctx context.Context, e event) (result, error) {
 		switch e.Op {
 		case "check":
@@ -61,6 +62,8 @@ func newHandler(c source.Copier) func(context.Context, event) (result, error) {
 			return result{}, nameError(c.CopyItems(ctx, e.Source, e.Items))
 		case "complete":
 			return result{}, c.CompleteUpload(ctx, e.Complete)
+		case "verify":
+			return result{}, source.VerifySHA256(ctx, landed, c.Landing, e.Dataset, e.Version, e.SHA256)
 		case "abort":
 			n, err := c.AbortUploads(ctx, e.Dataset, e.Version)
 			return result{Aborted: n}, err
@@ -92,5 +95,5 @@ func main() {
 		S3: client, Fetch: fetch, Landing: os.Getenv("CEAP_LANDING_BUCKET"), Account: os.Getenv("CEAP_ACCOUNT"),
 		StageRegion: awsCfg.Region, MaxObjects: readMaxObjects(os.Getenv), ListBudget: 10 * time.Minute, Now: time.Now,
 	}
-	lambda.Start(newHandler(c))
+	lambda.Start(newHandler(c, client))
 }
