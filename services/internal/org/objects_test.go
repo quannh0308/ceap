@@ -284,3 +284,15 @@ func TestTheEndMovesRealCostToSpentAndTheSweepReleasesALostReservation(t *testin
 		t.Fatalf("AI check: %v", err)
 	}
 }
+
+func TestASecondSendOfAnOpenRequestAddsNoItem(t *testing.T) {
+	m, r := newRecords(t)
+	for range 2 {
+		if err := m.AddRequest(context.Background(), org.InboxItem{Dataset: "reviews", NeedID: "n1", What: "review text", By: "x"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(r.Inbox["reviews"]) != 1 {
+		t.Fatalf("inbox %+v", r.Inbox)
+	}
+}

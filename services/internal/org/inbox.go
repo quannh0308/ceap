@@ -66,6 +66,13 @@ func (m *Manager) AddRequest(ctx context.Context, it InboxItem) error {
 	if err != nil {
 		return err
 	}
+	open, err := r.ListInbox(ctx, it.Dataset)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(open, func(o InboxItem) bool { return o.NeedID == it.NeedID && o.Status == InboxOpen }) {
+		return nil
+	}
 	it.At = m.Now().UTC()
 	it.Key = "T#" + it.At.Format(time.RFC3339Nano) + "#" + it.NeedID
 	it.Status = InboxOpen
