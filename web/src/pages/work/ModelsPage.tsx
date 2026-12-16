@@ -29,7 +29,7 @@ function describeWhere(row: ModelRow): string {
 }
 
 function Verdict({ row }: { row: ModelRow }) {
-  const flag = !row.trust.trusted && row.trust.flags.length > 0 ? row.trust.flags[0] : '';
+  const flag = !row.trust.trusted && row.trust.flags.length > 0 && row.health.state !== 'attention' ? row.trust.flags[0] : '';
   return <>{row.verdict}{flag && <span className="muted"> Labels: {flag}.</span>}</>;
 }
 
@@ -51,7 +51,7 @@ function Row({ row }: { row: ModelRow }) {
       <td data-l="Verdict" className="verdict"><Verdict row={row} /></td>
       <td data-l="Model"><Link to={row.link}><strong>{row.name}</strong></Link><br /><span className="muted">{describeWhere(row)}</span></td>
       <td data-l="What decides">{DECIDER_WORDS[row.decider]}</td>
-      <td data-l="At stake per week"><Stake row={row} /></td>
+      <td data-l="At stake"><Stake row={row} /></td>
       <td data-l="Health"><Health row={row} /></td>
       <td data-l="Memo"><MakeMemo row={row} /></td>
     </tr>
@@ -75,14 +75,14 @@ export function ModelsPage() {
   const [showPrograms, setShowPrograms] = useState(false);
   return (
     <div className="page">
-      <PageHeader title="Model portfolio" subtitle="Every model of both training paths. At stake is expected outcomes per week (treated × chance) of the actions the model ranks, not the effect of the actions." />
+      <PageHeader title="Model portfolio" subtitle="Every model of both training paths. At stake is the expected outcomes (treated × chance) of the action the model ranks, over the period the action covers and per week; it is not the effect of the action." />
       {models.isPending && <Skeleton label="Listing every model" />}
       {models.isError && <ErrorState error={models.error} onRetry={() => void models.refetch()} />}
       {models.data && models.data.items.length === 0 && <EmptyState title="No model yet" text="Open a dataset and press Learn on What CEAP learned." />}
       {models.data && models.data.items.length > 0 && (
         <Card label="Models">
           <table className="stack">
-            <thead><tr><th>Verdict</th><th>Model</th><th>What decides</th><th>At stake per week</th><th>Health</th><th><span className="visually-hidden">Memo</span></th></tr></thead>
+            <thead><tr><th>Verdict</th><th>Model</th><th>What decides</th><th>At stake</th><th>Health</th><th><span className="visually-hidden">Memo</span></th></tr></thead>
             <tbody>{models.data.items.map((r) => <Row key={r.ref} row={r} />)}</tbody>
           </table>
           <p className="muted">Rows with the most at stake come first. Health comes from the monitor, which checks each new data version against the data the model learned on; open it for the drift per feature.</p>

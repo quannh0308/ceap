@@ -76,3 +76,7 @@ test('the value sentence gives both averages, the difference and its interval', 
   const small = valueSentence({ ...v, holdout: { subjects: 8, mean: 10 }, ci95: [-1, 6], windowDays: 0 });
   expect(small).toMatch(/control group: 2.50 more \(-1.00 to 6.00\)\. The difference may be chance\. Based on 400 acted-on and 8 control-group customers, a small sample\.$/);
 });
+
+test('an uplift on replayed answers says it is simulated', () => {
+  expect(resultSentence({ ...readout({}), replayed: true })).toMatch(/^Simulated answers, replayed and not real: Asked records got an answer 56 points more/);
+});

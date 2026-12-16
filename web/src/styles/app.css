@@ -3066,6 +3066,40 @@ details > summary {
   font-weight: 500;
 }
 
+.memo-period {
+  font-size: 13px;
+  color: var(--md-sys-color-on-surface-variant);
+  margin: 2px 0 6px;
+}
+
+.memo-decided {
+  border-left: 4px solid var(--md-sys-color-primary);
+  padding: 4px var(--space-2);
+  margin: 6px 0;
+}
+
+.block-note {
+  display: block;
+  font-size: 13px;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-top: 4px;
+}
+
+.typed-footer {
+  color: var(--md-sys-color-error);
+  font-weight: 500;
+}
+
+.source-note {
+  border-left: 4px solid var(--md-sys-color-tertiary, var(--md-sys-color-primary));
+  padding: 4px var(--space-2);
+}
+
+.audit-pins {
+  font-size: 13px;
+  margin-top: 4px;
+}
+
 .memo-changed {
   border-left: 4px solid var(--md-sys-color-tertiary, var(--md-sys-color-primary));
   padding: var(--space-2) var(--space-3);

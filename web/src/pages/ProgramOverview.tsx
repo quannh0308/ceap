@@ -57,7 +57,7 @@ function ReadoutSources({ readout }: { readout: Readout }) {
   return (
     <p className="question-source">
       <SourceButton pin={pins.lift} label="Source of the uplift" /> <SourceButton pin={pins.treated} label="Source of the treated count" /> <SourceButton pin={pins.holdout} label="Source of the control count" />
-      {pins.lift && <PinToReport block={{ kind: 'number', pin: pins.lift, label: 'uplift against the control group' }} />}
+      {pins.lift && <PinToReport block={{ kind: 'number', pin: pins.lift, label: readout.replayed ? 'uplift against the control group, on simulated answers' : 'uplift against the control group' }} />}
     </p>
   );
 }

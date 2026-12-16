@@ -11,7 +11,8 @@ const SourceContext = createContext<(id: string) => void>(() => {});
 
 export function formatPinned(value: number, unit: string): string {
   if (unit === 'share') return percent(value);
-  return Number.isInteger(value) ? count(value) : value.toLocaleString('en-US', { maximumFractionDigits: 1 });
+  if (Number.isInteger(value) || Math.abs(value) >= 10) return count(Math.round(value));
+  return value.toLocaleString('en-US', { maximumFractionDigits: 1 });
 }
 
 export function SourceProvider({ children }: { children: ReactNode }) {
@@ -47,8 +48,14 @@ function Reads({ pin }: { pin: Pin }) {
     <div>
       <h3 className="source-heading">Data it read</h3>
       <ul className="plain-list">
-        {pin.reads.map((r) => <li key={`${r.dataset}@${r.version}`}><code>{r.dataset}</code> version {r.version}{r.snapshot ? <>, snapshot <code>{r.snapshot}</code></> : null}</li>)}
+        {pin.reads.map((r) => <li key={`${r.dataset}@${r.version}`}><code>{r.dataset}</code> version {r.version}</li>)}
       </ul>
+      {pin.reads.some((r) => r.snapshot) && (
+        <details className="source-details">
+          <summary>Details: table snapshots</summary>
+          <ul className="plain-list">{pin.reads.filter((r) => r.snapshot).map((r) => <li key={r.snapshot}><code>{r.dataset}</code>: <code>{r.snapshot}</code></li>)}</ul>
+        </details>
+      )}
     </div>
   );
 }
@@ -96,7 +103,7 @@ function describeRun(pin: Pin): string {
 function JobSql({ sql, evidence }: { sql?: string; evidence?: string }) {
   if (sql) return <><h3 className="source-heading">SQL the job ran</h3><pre className="source-sql"><code>{sql}</code></pre></>;
   if (evidence) return <><h3 className="source-heading">Query behind the suggestion</h3><pre className="source-sql"><code>{evidence}</code></pre><p className="muted">CEAP did not pin this number to the query: the query gives another number, or it reads a personal column. The number is the one the job wrote.</p></>;
-  return <p className="muted">This job ran no SQL that CEAP keeps. It wrote the number from the data versions below; open its run to see what it read.</p>;
+  return <p className="muted">This number was made inside the job, and CEAP keeps no query that gives it again, so it has no Run again. It comes from the data versions below; open the run to see what it read.</p>;
 }
 
 function JobSource({ pin }: { pin: Pin }) {
@@ -119,7 +126,7 @@ const JOB_WORDS: Record<string, string> = {
   mine: 'Fact mining', brain: 'Learn run (What CEAP learned)', home: 'Data home (suggested actions)', brief: 'Brief reader', readout: 'Readout', packs: 'Domain packs',
 };
 
-function InputPin({ id }: { id: string }) {
+export function InputPin({ id }: { id: string }) {
   const open = useOpenSource();
   const input = usePin(id);
   const p = input.data;
@@ -166,6 +173,7 @@ function PinBody({ pin }: { pin: Pin }) {
   return (
     <>
       <p className="source-value">{pin.value !== undefined && formatPinned(pin.value, unitOf(pin))} <span className="muted">{pin.label}</span></p>
+      {pin.params?.note && <p className="source-note">{pin.params.note}</p>}
       <p className="muted">{describeKind(pin)}</p>
       {Source && <Source pin={pin} />}
       <Reads pin={pin} />

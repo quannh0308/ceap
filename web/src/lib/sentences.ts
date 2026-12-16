@@ -83,6 +83,10 @@ function describeFraud(fraud: NonNullable<Readout['fraud']>): string {
   return `Loss per 1,000 payments was ${count(fraud.treated.lossPer1000)} with CEAP and ${count(fraud.holdout.lossPer1000)} in the control group.`;
 }
 
+function simulatedLead(readout: Readout): string {
+  return readout.replayed ? 'Simulated answers, replayed and not real: ' : '';
+}
+
 export function resultSentence(readout: Readout): string | null {
   if (readout.fraud) return describeFraud(readout.fraud);
   if (!readout.lift || readout.status !== 'ok') return null;
@@ -91,7 +95,7 @@ export function resultSentence(readout: Readout): string | null {
   const direction = abs >= 0 ? 'more' : 'less';
   const range = `(${Math.round(ci95[0] * 100)} to ${Math.round(ci95[1] * 100)} points)`;
   const chance = ci95[0] <= 0 && ci95[1] >= 0 ? ' The difference may be chance.' : '';
-  return `${lead} ${points(abs)} ${direction} often than the control group ${range}.${chance}`;
+  return `${simulatedLead(readout)}${lead} ${points(abs)} ${direction} often than the control group ${range}.${chance}`;
 }
 
 export function waitingSentence(readout: Readout, minOutcomes = 30): string {

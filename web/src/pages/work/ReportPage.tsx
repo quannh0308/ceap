@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { count } from '../../lib/format';
 import { Button, IconButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { ErrorState, Skeleton } from '../../ui/Surfaces';
 import { BandBars } from './MemoPage';
 import { PinnedValue } from './SourcePanel';
-import { MEMO_STATE_WORDS, useMemos, useReport, useSaveReport, type ReportBlock } from './docQueries';
+import { MEMO_STATE_WORDS, useDeleteReport, useMemos, useReport, useSaveReport, type ReportBlock } from './docQueries';
 
 export function moveBlock(blocks: ReportBlock[], i: number, by: number): ReportBlock[] {
   const j = i + by;
@@ -27,7 +27,7 @@ function MemoBlock({ id }: { id: string }) {
 const BODIES: Record<string, (p: { b: ReportBlock; onText: (t: string) => void }) => ReactNode> = {
   heading: TextBody,
   text: TextBody,
-  number: ({ b }) => <span><PinnedValue value={b.value ?? 0} unit={b.unit ?? 'count'} pin={b.pin} label={b.label ?? ''} /> {b.label}</span>,
+  number: ({ b }) => <span><PinnedValue value={b.value ?? 0} unit={b.unit ?? 'count'} pin={b.pin} label={b.label ?? ''} /> {b.label}{b.note && <span className="block-note">{b.note}</span>}</span>,
   chart: ({ b }) => (b.chart ? <BandBars chart={b.chart} /> : null),
   memo: ({ b }) => <MemoBlock id={b.memo ?? ''} />,
 };
@@ -55,6 +55,7 @@ function BlockRow({ b, i, n, onChange }: { b: ReportBlock; i: number; n: number;
       </div>
       <BlockBody b={b} onText={(t) => onChange((all) => all.map((x, k) => (k === i ? { ...x, text: t } : x)))} />
       {b.footer && <p className="block-footer muted">{b.footer}</p>}
+      {b.typed && <p className="block-footer typed-footer">Typed, not pinned: a person typed this number, and it has no source.</p>}
       {i < n - 1 && <hr className="print-break" />}
     </li>
   );
@@ -78,6 +79,8 @@ export function ReportPage() {
   const { id = '' } = useParams();
   const report = useReport(id);
   const save = useSaveReport(id);
+  const del = useDeleteReport();
+  const go = useNavigate();
   const [blocks, setBlocks] = useState<ReportBlock[]>([]);
   const [title, setTitle] = useState('');
   useEffect(() => {
@@ -88,6 +91,9 @@ export function ReportPage() {
   }, [report.data]);
   if (report.isPending) return <Skeleton label="Reading the report" />;
   if (report.isError) return <ErrorState error={report.error} onRetry={() => void report.refetch()} />;
+  const remove = () => {
+    if (window.confirm(`Delete the report "${title}"? It goes off the list, and the audit trail keeps the delete.`)) del.mutate(id, { onSuccess: () => go('/reports') });
+  };
   const store = (exportIt: boolean) => save.mutate({ title, blocks, export: exportIt }, { onSuccess: () => exportIt && window.print() });
   return (
     <div className="page report-page">
@@ -97,10 +103,11 @@ export function ReportPage() {
       <div className="memo-actions noprint">
         <Button onClick={() => store(false)} disabled={save.isPending}>Save</Button>
         <Button variant="outlined" onClick={() => store(true)}>Export PDF</Button>
-        <Chip title="One block becomes one 16:9 slide; slide export is not built">Slides: later</Chip>
+        <Button variant="outlined" icon="close" onClick={remove} disabled={del.isPending}>Delete</Button>
         <span className="muted">Version {report.data.version}, {count(blocks.length)} {blocks.length === 1 ? 'block' : 'blocks'}</span>
       </div>
       {save.isError && <ErrorState error={save.error} />}
+      {del.isError && <ErrorState error={del.error} />}
       <p className="lead noprint">Pin any number or chart with Pin to report. Numbers you type are marked "typed, not pinned".</p>
       <ol className="report-blocks">{blocks.map((b, i) => <BlockRow key={`${b.id ?? i}-${i}`} b={b} i={i} n={blocks.length} onChange={(next) => setBlocks(typeof next === 'function' ? next : () => next)} />)}</ol>
       <AddBlocks onAdd={(b) => setBlocks((all) => [...all, b])} />

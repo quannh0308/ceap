@@ -82,6 +82,21 @@ export function useSaveReport(id?: string) {
   });
 }
 
+export function useDeleteReport() {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error, response } = await api.DELETE('/reports/{id}', { params: { path: { id } } });
+      if (error || !response.ok) throw new Error(`Could not delete the report (${response.status})`);
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['reports'] });
+      void client.invalidateQueries({ queryKey: ['audit'] });
+    },
+  });
+}
+
 export function useAudit() {
   const api = useApi();
   return useQuery({ queryKey: ['audit'], queryFn: async () => readData(await api.GET('/audit', { params: { query: { limit: 100 } } })) });

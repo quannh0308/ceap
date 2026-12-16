@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
+import { count, dateTime } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { useReports, useSaveReport, type ReportBlock } from './docQueries';
 
@@ -35,7 +36,7 @@ export function PinToReport({ block }: { block: ReportBlock }) {
       <Button variant="text" icon="add" aria-expanded={open} onClick={() => setOpen((o) => !o)}>Pin to report</Button>
       {open && (
         <ul className="pin-menu" role="menu" aria-label="Pin to which report">
-          {(reports.data?.items ?? []).slice(0, 6).map((r) => <li key={r.id}><button type="button" role="menuitem" className="text-link" onClick={() => void pick(r.id)}>{r.title}</button></li>)}
+          {(reports.data?.items ?? []).slice(0, 6).map((r) => <li key={r.id}><button type="button" role="menuitem" className="text-link" onClick={() => void pick(r.id)}>{r.title} <span className="muted">({count(r.blocks)} {r.blocks === 1 ? 'block' : 'blocks'}, saved {dateTime(r.savedAt)})</span></button></li>)}
           <li><button type="button" role="menuitem" className="text-link" onClick={() => void pick(null)}>Start a new report</button></li>
         </ul>
       )}

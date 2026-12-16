@@ -1,7 +1,9 @@
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { dateTime } from '../../lib/format';
 import { Chip } from '../../ui/Chip';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { InputPin } from './SourcePanel';
 import { useAudit, type AuditEntry } from './docQueries';
 
 const ACTOR_WORDS: Record<string, string> = { ceap: 'CEAP', agent: 'Operations agent' };
@@ -18,16 +20,27 @@ function What({ e }: { e: AuditEntry }) {
 }
 
 function describeWho(e: AuditEntry): string {
-  return ACTOR_WORDS[e.actorKind ?? ''] ?? `Person ${e.actor.slice(0, 8)}`;
+  return ACTOR_WORDS[e.actorKind ?? ''] ?? e.actorName ?? `Person ${e.actor.slice(0, 8)}`;
+}
+
+function Shown({ e }: { e: AuditEntry }) {
+  const [open, setOpen] = useState(false);
+  if (e.pins.length === 0) return <>none</>;
+  return (
+    <>
+      <button type="button" className="text-link" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{e.pins.length} pinned</button>
+      {open && <ul className="plain-list audit-pins">{e.pins.map((id) => <li key={id}><InputPin id={id} /></li>)}</ul>}
+    </>
+  );
 }
 
 function Row({ e }: { e: AuditEntry }) {
   return (
-    <tr>
+    <tr id={e.id}>
       <td data-l="When">{dateTime(e.at)}</td>
       <td data-l="Who">{describeWho(e)}</td>
       <td data-l="What"><What e={e} /></td>
-      <td data-l="Numbers shown">{e.pins.length === 0 ? 'none' : `${e.pins.length} pinned`}</td>
+      <td data-l="Numbers shown"><Shown e={e} /></td>
       <td data-l="What happened after">{e.happenedAfter?.text}</td>
     </tr>
   );
@@ -35,6 +48,10 @@ function Row({ e }: { e: AuditEntry }) {
 
 export function AuditPage() {
   const audit = useAudit();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (audit.data && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' });
+  }, [audit.data, hash]);
   return (
     <div className="page">
       <PageHeader title="Audit trail" subtitle="Who decided what, with the numbers shown at that time, and what happened after. Nobody can edit or delete an entry; each one also has a locked copy." />

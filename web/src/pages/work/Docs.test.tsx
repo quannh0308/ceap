@@ -30,13 +30,20 @@ test('a proposal makes a memo with six parts, every number a pin, and the interv
   expect(await screen.findByRole('heading', { level: 1, name: 'Decision memo' })).toBeInTheDocument();
   for (const part of ['Problem', 'Evidence', 'Proposal', 'Expected outcome', 'Risks', 'Ask']) expect(screen.getByRole('region', { name: part })).toBeInTheDocument();
   const outcome = screen.getByRole('region', { name: 'Expected outcome' });
-  expect(outcome).toHaveTextContent('About 31 bad reviews expected, range about 24 to 38.');
-  expect(outcome).toHaveTextContent('likely too high');
+  expect(outcome).toHaveTextContent(/^Expected outcomeThis count is likely too high/);
+  expect(outcome).toHaveTextContent('If the rate holds: about 31 bad reviews in the 52 orders open as of 2018-10-17, range about 24 to 38.');
+  expect(outcome).toHaveTextContent('Cautious case, with the rate of the band "delivered in 21 to 70 days" (15.8%): about 8.2, range about 4 to 14.');
+  expect(within(outcome).getByRole('button', { name: 'Pin to report' })).toBeInTheDocument();
+  expect(screen.getByText(/Open orders: placed in the 60 days before 2018-10-17/)).toBeInTheDocument();
   expect(outcome).toHaveTextContent('not the effect of the action');
   expect(within(outcome).getByRole('button', { name: /24 low end: show the source/ })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Share' }));
   expect(await screen.findByText('Waiting for a decision')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
   await expectNoSeriousIssues(container);
+  await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  expect(await screen.findByText(/Decided: Decided on the memo: approve, .* by demo@example.com, on this version \(1\)\./)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
 });
 
 test('the audit trail lists each decision with what happened after', async () => {
@@ -58,7 +65,19 @@ test('a report starts empty, takes a typed number marked as typed, and reorders 
   await userEvent.type(screen.getByRole('textbox', { name: 'Typed number value' }), '2');
   await userEvent.click(screen.getByRole('button', { name: 'Add typed number' }));
   expect(screen.getByText('typed, not pinned')).toBeInTheDocument();
+  expect(screen.getByText('Typed, not pinned: a person typed this number, and it has no source.')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Move block 2 up' }));
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText(/Version 2, 2 blocks/)).toBeInTheDocument();
+});
+
+test('a report can be deleted after a confirm, and Slides: later is gone', async () => {
+  renderApp('/reports');
+  await userEvent.click(await screen.findByRole('button', { name: 'New report' }));
+  await screen.findByRole('textbox', { name: 'Report title' });
+  expect(screen.queryByText('Slides: later')).not.toBeInTheDocument();
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Reports' })).toBeInTheDocument();
+  expect(await screen.findByText(/No report yet/)).toBeInTheDocument();
 });

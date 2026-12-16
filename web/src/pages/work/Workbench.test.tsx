@@ -66,15 +66,15 @@ test('a job pin shows its job, run and the page that holds it', async () => {
   const panel = await screen.findByRole('dialog', { name: 'Source of this number' });
   expect(await within(panel).findByText(/one run per table version \(olist_orders@1\)/)).toBeInTheDocument();
   expect(within(panel).getByText('Written by a CEAP job', { exact: false })).toBeInTheDocument();
-  expect(within(panel).getByText(/This job ran no SQL that CEAP keeps/)).toBeInTheDocument();
+  expect(within(panel).getByText(/CEAP keeps no query that gives it again/)).toBeInTheDocument();
   expect(within(panel).getByRole('button', { name: 'Pin to report' })).toBeInTheDocument();
 });
 
 test('/models opens the models page and /settings/models redirects to it; Reports says what comes', async () => {
   renderApp('/settings/models');
   expect(await screen.findByRole('heading', { level: 1, name: 'Model portfolio' })).toBeInTheDocument();
-  expect(await screen.findByText('The rule decides: the model is 2.8% better, under the 10% bar.')).toBeInTheDocument();
-  expect(screen.getByText('about 3.6 bad reviews spotted early a week')).toBeInTheDocument();
+  expect(await screen.findByText('The rule decides: the model finds 2.8% more than the rule (a relative gain), and the bar is 10%.')).toBeInTheDocument();
+  expect(screen.getByText('about 31 bad reviews spotted early in the 52 orders open now, one 60-day window (about 3.6 a week)')).toBeInTheDocument();
   renderApp('/reports');
   expect(await screen.findByText('No memo yet')).toBeInTheDocument();
 });
@@ -101,7 +101,8 @@ test('helpers count states, format pinned values and read a pin unit', () => {
   expect(tallyStates([card('done'), card('done'), card('attention'), card('not_run')])).toEqual([{ state: 'done', n: 2 }, { state: 'attention', n: 1 }, { state: 'not_run', n: 1 }]);
   expect(formatPinned(0.9501, 'share')).toBe('95%');
   expect(formatPinned(443707, 'count')).toBe('443,707');
-  expect(formatPinned(31.105, 'count')).toBe('31.1');
+  expect(formatPinned(31.105, 'count')).toBe('31');
+  expect(formatPinned(3.64, 'count')).toBe('3.6');
   expect(unitOf({ ...sqlPin, value: 0.95 })).toBe('share');
   expect(unitOf({ ...sqlPin, params: { unit: 'count' } })).toBe('count');
   expect(unitOf({ ...sqlPin, value: 31.1 })).toBe('count');
