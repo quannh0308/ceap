@@ -117,7 +117,14 @@ func checkGapsSQL(r *report, text string, joins map[string]string) {
 			r.addProblem(gapsPath, "has the unknown placeholder {{%s}}; use {{dataset}}, {{run_day}} or {{dataset:<join>}} for a name in joins", name)
 		}
 	}
+	if slices.ContainsFunc(scan.words, isShadowTable) {
+		r.addProblem(gapsPath, "must not read a shadow_ table: only the monitor reads challenger scores")
+	}
 	checkJoinsUsed(r, scan.placeholders, joins)
+}
+
+func isShadowTable(word string) bool {
+	return strings.HasPrefix(word, "SHADOW_")
 }
 
 func checkExclude(r *report, names []string) {

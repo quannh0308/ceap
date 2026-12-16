@@ -252,8 +252,8 @@ model passed, with a top-10% gain over the rule of +20% and a calibration
 error of 0.017. The bad-review and repeat-order models did not, so the
 rule decides there. Limits: the ranking models of programs still serve
 raw scores (their calibration only gates promotion), models trained
-before milestone 38 show "Recipe not recorded", and the brain has no
-drift check yet. The bad-review rule has a training-serving skew: its band
+before milestone 38 show "Recipe not recorded", and the monitor sees only
+a change of the features until new labels arrive. The bad-review rule has a training-serving skew: its band
 "not delivered when reviewed" uses the delivery state at the review time,
 which an open order does not have yet.
 

@@ -114,3 +114,10 @@ func TestBannedKeywordInsideCommentsIsIgnored(t *testing.T) {
 		}
 	})
 }
+
+func TestProgramSQLMustNotReadShadowScores(t *testing.T) {
+	got := checkSQL("SELECT * FROM {{dataset}} d JOIN ceap.shadow_olist_orders_full_low_score_risk s ON s.entity_key = d.id")
+	if len(got) != 1 || !strings.Contains(got[0].Message, "shadow_") {
+		t.Fatalf("problems %+v", got)
+	}
+}

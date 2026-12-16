@@ -520,8 +520,8 @@ or unknown token keeps CEAP's own text. A report (`services/internal/report`,
 `REPORT#<id>` / `V#<n>`) is an ordered list of blocks with a layout hint per
 block for a later slide export; Export PDF is the browser print. `GET
 /models` (`services/internal/portfolio`) lists every model with a verdict,
-the actions it drives and the expected outcomes per week at stake; health
-is `not_monitored` until 40b. The audit trail is `AUDIT#<account>` /
+the actions it drives, the expected outcomes per week at stake and the
+health from the newest monitor record (40b). The audit trail is `AUDIT#<account>` /
 `T#<time>#<id>`, written once with a `unit` field (`u_root`); the API role
 has an IAM deny on `UpdateItem` and `DeleteItem` for `AUDIT#` keys, and a
 DynamoDB stream copies each entry into the `ceap-<stage>-audit-<account>`
@@ -532,6 +532,28 @@ makes is a `sql` pin where the pin rules allow it, and the same pin on every
 page. Routes: `GET /models`, `GET/POST /memos`, `GET/PUT /memos/{id}`,
 `GET/POST /reports`, `GET/PUT /reports/{id}`, `GET /audit`. MCP read tools:
 `list_models`, `get_memo`, `list_audit`.
+
+**Model health and shadow inference (milestone 40b).** Each brain learn
+saves a reference distribution (`REF#<version>` under the model) from
+`build_scoring` on its own data version, the training-serving skew between
+the train split and those scoring records, a 20,000-record sample and the
+saved booster under `models/brain/` in the artifacts bucket.
+`settle_champion` writes `PREV#` each time the pointer moves. The ingest
+sends `DatasetReady` to the CEAP bus after `MarkReady`; the state machine
+`ceap-<stage>-monitor-gate` waits 15 minutes (a later load restarts the
+wait) and asks the API function to check the caps (2 runs per family per
+day, USD 5.00 a month in `MONITORCOST#<family>`) before it starts the Glue
+job `ceap-<stage>-monitor` (`jobs/src/ceap_jobs/monitor/`). The job
+compares the scoring records of the newest 60 days with the reference: PSI
+per feature, KS on continuous features, the missing share, PSI of the
+chances, each against a null quantile from 500 draws; concept drift on new
+labels with 1,000 bootstrap draws; label delay; and shadow scores of the
+champion (or the rule) and the challenger in `shadow_<family>_<outcome>`.
+It writes `HEALTH#<model>` / `T#<version>` and raises `ModelDrifted` once
+per state change (`HEALTHSTATE#<model>`). The response model path writes
+the same record from `score/online.py`. No action role, lake grant or
+program SQL may read a `shadow_` table. Routes: `GET /models/{name}/health`,
+`GET /models/{name}/drift`. MCP read tool: `get_model_health`.
 
 ### Organizations and teams (milestone 41a)
 

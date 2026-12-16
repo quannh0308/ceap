@@ -124,7 +124,17 @@ page. Each page has its own address, so you can share a link to it.
 - **Models** is the model portfolio: one row per model, the verdict first
   (for example "The rule decides: the model is 2.8% better, under the 10%
   bar"), then what decides, the actions it drives, what is at stake per
-  week and its health (Not monitored yet until the monitor runs).
+  week and its health. The health chip opens **Models > model**, the model
+  health page.
+- **Model health** (Models > model, or Model health on a model card in What
+  CEAP learned) leads with a verdict, then the five loop 2 steps as cards,
+  then Data drift per feature (a bar per feature, sorted, with a thin line
+  at 0.1, a thick line at 0.2 and a tick for what noise alone gives),
+  Prediction drift (reference against today per bin), Training-serving skew
+  (known at training), Labels (newest label, how many wait, concept drift)
+  and Champion vs challenger with 95% intervals. A replayed or planted data
+  version says so in a banner. A model with no check yet says "Not
+  monitored yet: the first check runs on the next data version".
 - **Audit trail** (Reports > Open the audit trail, or `/audit`) lists who
   decided what, with the numbers shown at that time, and what happened
   after. Rows copied from older histories say "from before the audit trail".

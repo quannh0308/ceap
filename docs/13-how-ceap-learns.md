@@ -57,7 +57,7 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 **Data leakage.** A feature value that is not known at the prediction time. A model with leakage looks good offline and fails in use. In CEAP: the response model path builds point-in-time features as of the action time, so no event after the prediction time is used. The brain path uses delivery features only when the delivery came before the label time (`gate_delivery` in `brain/examples.py`). The label time is later than the prediction time, so this gate is weaker than the definition. Known limits below names the gap.
 
-**Training-serving skew.** A feature or a rule band means one thing in the training examples and another at prediction time. In CEAP: the bad-review band "not delivered when reviewed" (see Known limits).
+**Training-serving skew.** A feature or a rule band means one thing in the training examples and another at prediction time. In CEAP: the bad-review band "not delivered when reviewed" (see Known limits). Since milestone 40b CEAP measures it once per model version, at train time: PSI and missing share between the train split and the reference scoring records. The model health page shows it as "Training-serving skew (known at training)", never as drift.
 
 **Leak check.** A screen for target leakage: it flags any single feature with an AUC above 0.98. It is not a proof. It misses weak leaks and leaks spread over several features, and it cannot show that a feature is point in time. The main guard is the point-in-time feature build, which the Gate B test checks. In CEAP: the label check `leak` on both paths. It scores each feature alone on the train split, and the best single-feature AUC (in either direction) must be at most 0.98 (`MAX_SINGLE_AUC` in `trust/checks.py`). Olist version 9: the best single features scored 0.570 (low-score-risk, `days_to_delivery`), 0.529 (review-writer, `price`) and 0.540 (repurchase, `past_orders`). On the response model path the Gate B test also counts rows with an event at or after the action time and expects 0 (`jobs/tests/train/test_gate_b.py`).
 
@@ -119,7 +119,7 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 **Guardrails.** Fixed limits that hold whatever a model or language model says. In CEAP: budgets on every action (`services/internal/arbiter/budget.go`), masking of personal data before any language model call (`services/internal/llm/prompt.go`), the number guard and the meaning guard.
 
-**Drift and PSI.** Drift is a change between the data a model trained on and the data it scores now. PSI (population stability index) measures it per feature. In CEAP: only on the response model path. A weekly check writes `DRIFT#<program>` and raises `ModelDrifted` when any PSI is above 0.2 (`services/internal/candidate/drift.go`, `jobs/src/ceap_jobs/score/job.py`). The 0.2 limit is a common rule of thumb in credit scoring, not a value CEAP measured. The Candidates tab shows the newest check per model input, with its PSI and a "Drifted" chip (`DriftCard` in `web/src/pages/CandidatesCard.tsx`). The brain path has no drift check.
+**Drift and PSI.** Drift is a change between the data a model trained on and the data it scores now. PSI (population stability index) measures it per feature: the sum over the bins of (now share minus reference share) times the log of their ratio, with a floor of 0.0001 per share. Under 0.1 is stable, 0.1 to 0.2 is watch, above 0.2 is drifted; these limits are a common rule of thumb, not values CEAP measured. In CEAP: both paths. The response model path keeps its weekly check in `jobs/src/ceap_jobs/score/online.py` (`DRIFT#<program>`, `ModelDrifted` above 0.2, the Candidates tab) and now also writes the shared health record. The brain path runs the monitor on each new data version (Model health, below).
 
 **Anomaly detection.** Finding rows that differ from most rows. In CEAP: an isolation forest in `jobs/src/ceap_jobs/anomaly/model.py`.
 
@@ -173,7 +173,7 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 **Loop 1 (cold start) [How CEAP read your data].** The eight steps from a problem to a decision policy: 0 problem framing, 1 ingest and parse, 2 EDA, 3 clean and resolve, 4 insights, 5 label and features, 6 baseline vs model, 7 decision policy. In CEAP: the step table `services/internal/pipeline/steps.go`, read by `GET /families/{id}/pipeline` and drawn on a family's Pipeline page.
 
-**Loop 2 (production) [Model health].** The five steps after a model is in use: 1 monitor, 2 shadow inference, 3 gap analysis, 4 remedy ladder, 5 gate. In 40a only the gate and the weekly relearn (part of the remedy ladder) run; the rest show "not run".
+**Loop 2 (production) [Model health].** The five steps after a model is in use: 1 monitor, 2 shadow inference, 3 gap analysis, 4 remedy ladder, 5 gate. Since 40b the monitor and shadow inference run on each new data version; gap analysis and the remedy ladder come in 40c, and the weekly relearn stays the retrain step.
 
 **EDA (exploratory data analysis).** The first look at the data: distributions, missing values, distinct counts and time coverage. In CEAP: the profile and Data health.
 
@@ -197,11 +197,37 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 
 **Report.** An ordered list of blocks: heading, text, number, chart and memo. A number or chart block keeps its pin; a number a person types, or text with a digit outside a placeholder, is marked "typed, not pinned". **Export PDF** is the browser print, with a footer per block: the pin id, the data versions and the run time. Each block has a layout hint (`full`, `half`, `title`) so that a later slide export can map one block to one 16:9 slide from the same JSON; that export is not built. In CEAP: `services/internal/report`, `GET/POST /reports`, `GET/PUT /reports/{id}`.
 
-**Model portfolio [Models].** One row per model of both training paths: a verdict sentence first, then the model, what decides, the action it drives, what is at stake per week and its health. Health is `not_monitored` on every row until the monitor (milestone 40b) runs; a model whose newest version failed its label checks counts as `attention`. In CEAP: `services/internal/portfolio`, `GET /models`.
+**Model portfolio [Models].** One row per model of both training paths: a verdict sentence first, then the model, what decides, the action it drives, what is at stake per week and its health. Health comes from the newest model health record (below); a model with none is `not_monitored`, and a model whose newest version failed its label checks counts as `attention`. In CEAP: `services/internal/portfolio`, `GET /models`.
 
 **At stake.** The expected outcomes per week of the action that the model ranks: the action's expected outcomes divided by its window in days, times 7, as a `derived` pin. The watch on open orders covers the open orders of the last 60 days; a weekly campaign covers 7 days. A blocked action gives 0 and the reason; a model no action uses says "None: no action uses it". It is not the effect of the action.
 
 **Audit trail.** The append-only list of decisions: accept, edit or reject a proposal; start an action; approve or reject a live run; a model made champion or retired by a learn run; share, export or decide a memo; export a report; enable an app. Each entry stores who, when, what, the pins shown at that time, a link to the object and a `unit` (`u_root` until organizations exist, milestone 41). Items are `AUDIT#<account>` / `T#<time>#<id>`, written with `attribute_not_exists(pk)`. The API role has no `UpdateItem` or `DeleteItem` on `AUDIT#` items (an IAM deny), and the API has no route that changes an entry. A DynamoDB stream copies each new or overwritten entry to `s3://ceap-<stage>-audit-<account>/<account>/<time>-<id>.json`, a bucket with Object Lock in governance mode for 400 days, so an overwrite shows as a second object version. **What happened after** is read at view time: a readout uplift against a control group, the outcomes only for an action with no holdout ("they cannot show the effect"), a before-and-after readout worded "before and after, not a test", or model health after 14 days. Older histories (proposal decisions, run approvals, champions and app enables) are copied in once by `services/cmd/auditcopy`, marked "from before the audit trail".
+
+## Model health (milestone 40b)
+
+**Covariate shift.** The distribution of the features changes. PSI and KS measure only the change of each feature; they cannot show whether the relation between the features and the label stays the same. Only new labels can show that (concept drift).
+
+**KS statistic (Kolmogorov-Smirnov).** The largest gap between two cumulative distributions of one continuous feature, from 0 to 1. CEAP uses it as an effect size, not as a test, and never reads its p-value. KS is not valid on features with many ties, so CEAP runs it only on the continuous features (`monitor/kinds.py`). Watch above 0.1, drifted above 0.2 (defaults, not measured).
+
+**Null quantile.** The 95th percentile of PSI (or KS) that noise alone gives for a set of the same size: 500 draws of n records from the reference sample (seed 7). A feature is flagged only when its value is above the limit and above this quantile, or when its missing share moved by more than 10 points. With fewer than 500 scoring records CEAP marks no feature and says "Too few records to judge (n, need 500)". In CEAP: `draw_null` in `jobs/src/ceap_jobs/monitor/stats.py`.
+
+**Reference distribution.** The bins of each feature and of the chances on the scoring records of the data version the model trained on: `build_scoring` on that version, the orders of its last 60 days. CEAP compares scoring records with scoring records; the labelled train split differs from open orders, so it would raise a false alarm. Continuous features get 10 quantile bins with duplicate edges removed, count features one bin per value 0 to 5 and "6 or more", the raw `category` and `region` strings their top 20 values and "other". It is saved as `REF#<version>` under the model, with a sample of at most 20,000 records and the saved booster in `s3://<artifacts>/models/brain/<model>/v<version>/`. In CEAP: `monitor.drift.build_reference`, called from `brain/job.py`.
+
+**Prediction drift.** The model's chances on today's scoring records differ from its chances on the reference scoring records. CEAP measures it with PSI on 10 bins of the reference chances.
+
+**Concept drift.** The relation between the features and the label changes. CEAP measures it only on new labels: examples rebuilt as for training whose label time is after the version's test set end. It bootstraps the AUC difference to the test set (1,000 draws) and marks concept drift when the upper 95% bound is below 0, or the lower bound of the calibration error is above 0.05. It needs 200 new labels with 20 positives; after a relearn the new test set covers the newest labels, so it reads "not measured yet" until later labels arrive. In CEAP: `monitor/concept.py`.
+
+**Label delay.** The time from prediction to label. The health record keeps the newest label time, the predictions of the last 60 days that still wait for a label and the horizon (180 days for repurchase).
+
+**Model health.** One record per model and data version, `HEALTH#<model>` / `T#<version>`: the drift per feature, prediction drift, skew, labels, concept drift and the shadow scores, each number a `job` pin of the monitor run. The state is `healthy`, `watch` (a flag on this version only, a feature in watch, or labels older than the horizon), `attention` (the same flag on 2 data versions in a row, or failed label checks) or `not_monitored`. CEAP raises `ModelDrifted` once per change of state (`HEALTHSTATE#<model>`), not once per version. In CEAP: `jobs/src/ceap_jobs/monitor/`, `GET /models/{name}/health`, `GET /models/{name}/drift`, MCP `get_model_health` and the page Models > model.
+
+**Monitor gate.** The ingest sends `DatasetReady` after `MarkReady`. The gate state machine `ceap-<stage>-monitor-gate` waits 15 minutes; a later load of the same family restarts the wait, so a load of 5 tables starts one run. It then checks the caps before any Glue job starts: at most 2 monitor runs per family per day and USD 5.00 a month (`MONITORCOST#<family>`). At a cap it starts nothing and the model health page says why.
+
+**Shadow inference.** On each monitored version CEAP scores the records of the last 60 days with what decides now (the champion, or the rule band rate) and with the challenger, and writes both to `shadow_<family>_<outcome>` (Iceberg, partitioned by data version). No action and no program reads a `shadow_` table. When labels arrive, CEAP stores a point of champion vs challenger: AUC on the same records with a 95% interval. It compares the two only with each other, never with the test set, because open records differ from reviewed ones.
+
+**Challenger.** The previous champion (`PREV#`, written by `settle_champion` each time the pointer moves), else the newest version that passed the label checks and is not the champion, else none.
+
+**Replayed data versions.** For the proof, CEAP replays Olist orders March to August 2018 as 6 monthly versions: each version sees only the orders, deliveries and reviews up to its month end. A seventh version plants a shift (+5 days on delivery for orders in RJ). The labels are real; only the arrival of versions is replayed, and the planted version is labelled planted. The 6 months give few new repurchase labels, because the horizon is 180 days.
 
 ## Known limits (milestone 38)
 
@@ -210,7 +236,8 @@ A version that fails any check gets the state `failed_checks` and a reason that 
 - **`response-propensity` learned from simulated labels.** Its Olist answers are replayed, not real (see Simulated labels). Gate B is met only on these replayed labels.
 - **The response model path serves raw scores.** CEAP records its calibration and uses the calibration error in the promotion bar. It does not apply the calibration map when it serves scores, because that path only ranks records inside a budget.
 - **Older versions have no recipe.** A version saved before milestone 38 has no `Recipe` or `ModelTrust`. A brain version saved before git `93db8ca` stored the snapshot id as a number, and the API drops that recipe. The card then shows "Recipe not recorded".
-- **No drift check on the brain path yet.** Only the response model path checks PSI.
+- **Covariate shift only, between relearns.** The monitor sees a change of the features. Only new labels show whether the relation between features and label changed (concept drift), and repurchase labels arrive 180 days late.
+- **The monitor cost is an estimate.** The job counts its own run time at 2 DPU and USD 0.44 per DPU-hour; Glue start-up time is not in it.
 - **One unpinned read.** The `olist-review-request` program reads `olist_orders_full` without a pinned version, so its recipe shows the data as v0.
 
 ## Code names
