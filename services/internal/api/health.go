@@ -161,8 +161,8 @@ func healthReads(r *health.Record) []pin.Read {
 	return out
 }
 
-func (s *Server) pinHealth(ctx context.Context, w *pin.Writer, r *health.Record, label, output string, value float64) (string, error) {
-	params := map[string]string{"ref": r.Ref, "dataVersion": strconv.Itoa(r.DataVersion)}
+func (s *Server) pinHealth(ctx context.Context, w *pin.Writer, r *health.Record, label, output, unit string, value float64) (string, error) {
+	params := map[string]string{"ref": r.Ref, "dataVersion": strconv.Itoa(r.DataVersion), "unit": unit}
 	if r.Replay != "" {
 		params["replay"] = r.Replay
 	}
@@ -179,7 +179,7 @@ func (s *Server) fillHealth(ctx context.Context, w *pin.Writer, out *gen.ModelHe
 	}
 	out.ReferenceReplay, out.ReferenceBuiltAt = optional(r.ReferenceReplay), optional(r.ReferenceBuiltAt)
 	if r.Drift.Records != nil {
-		id, err := s.pinHealth(ctx, w, r, "records the monitor checked", "scoring records of the newest 60 days", float64(*r.Drift.Records))
+		id, err := s.pinHealth(ctx, w, r, "records the monitor checked", "scoring records of the newest 60 days", "count", float64(*r.Drift.Records))
 		if err != nil {
 			return err
 		}
@@ -202,7 +202,7 @@ func (s *Server) fillHealth(ctx context.Context, w *pin.Writer, out *gen.ModelHe
 }
 
 func (s *Server) fillLabels(ctx context.Context, w *pin.Writer, out *gen.ModelHealth, r *health.Record) error {
-	id, err := s.pinHealth(ctx, w, r, "predictions that wait for a label", "records of the newest 60 days with no label yet", float64(r.Labels.Waiting))
+	id, err := s.pinHealth(ctx, w, r, "predictions that wait for a label", "records of the newest 60 days with no label yet", "count", float64(r.Labels.Waiting))
 	if err != nil {
 		return err
 	}
@@ -214,7 +214,7 @@ func (s *Server) fillLabels(ctx context.Context, w *pin.Writer, out *gen.ModelHe
 	}
 	out.Challenger, out.ShadowTable = r.Shadow.Challenger, optional(r.Shadow.Table)
 	for _, p := range r.Shadow.Points {
-		pid, err := s.pinHealth(ctx, w, r, fmt.Sprintf("challenger AUC on the labelled records of data version %d", p.DataVersion), "shadow scores joined to the labels that arrived since", p.Challenger.AUC)
+		pid, err := s.pinHealth(ctx, w, r, fmt.Sprintf("challenger AUC on the labelled records of data version %d", p.DataVersion), "shadow scores joined to the labels that arrived since", "score", p.Challenger.AUC)
 		if err != nil {
 			return err
 		}
@@ -234,7 +234,7 @@ func (s *Server) convertConcept(ctx context.Context, w *pin.Writer, r *health.Re
 	if c.New == nil || c.Test == nil || c.AUCGap == nil {
 		return out, nil
 	}
-	id, err := s.pinHealth(ctx, w, r, "AUC on the new labels", fmt.Sprintf("%d new labels against %d test-set labels, 1,000 draws", c.New.Records, c.Test.Records), c.New.AUC)
+	id, err := s.pinHealth(ctx, w, r, "AUC on the new labels", fmt.Sprintf("%d new labels against %d test-set labels, 1,000 draws", c.New.Records, c.Test.Records), "score", c.New.AUC)
 	out.TestAuc, out.NewAuc, out.NewLabels = &c.Test.AUC, &c.New.AUC, &c.New.Records
 	out.GapLow, out.GapHigh, out.Pin = &c.AUCGap.Low, &c.AUCGap.High, &id
 	return out, err
@@ -276,7 +276,7 @@ func (s *Server) pinFeature(ctx context.Context, w *pin.Writer, r *health.Record
 	if f.KS != nil && f.NullKS != nil {
 		output += fmt.Sprintf(", KS %.4f (noise gives up to %.4f)", *f.KS, *f.NullKS)
 	}
-	id, err := s.pinHealth(ctx, w, r, "PSI of "+labelOf(f.Feature), output, f.PSI)
+	id, err := s.pinHealth(ctx, w, r, "PSI of "+labelOf(f.Feature), output, "score", f.PSI)
 	g := gen.HealthFeature{Feature: f.Feature, Label: labelOf(f.Feature), Kind: f.Kind, Psi: f.PSI, NullPsi: f.NullPSI, Ks: f.KS, NullKs: f.NullKS,
 		MissingRef: f.MissingRef, MissingNow: f.MissingNow, State: f.State, Bins: f.Bins, RefShares: f.RefShares, NowShares: f.NowShares, Pin: id}
 	if weight > 0 {

@@ -11,6 +11,7 @@ const SourceContext = createContext<(id: string) => void>(() => {});
 
 export function formatPinned(value: number, unit: string): string {
   if (unit === 'share') return percent(value);
+  if (unit === 'score') return value.toFixed(3);
   if (Number.isInteger(value) || Math.abs(value) >= 10) return count(Math.round(value));
   return value.toLocaleString('en-US', { maximumFractionDigits: 1 });
 }
