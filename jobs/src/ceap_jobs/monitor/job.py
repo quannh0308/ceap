@@ -24,7 +24,7 @@ from ceap_jobs.brain.job import Calibrated, load_booster, read_data_version, to_
 from ceap_jobs.monitor import concept, drift, health
 from ceap_jobs.monitor.kinds import KINDS
 from ceap_jobs.monitor.store import REF, ModelStore, read_prev
-from ceap_jobs.remedy import slices
+from ceap_jobs.remedy import gates, slices
 from ceap_jobs.session import Catalog, build_session
 
 DPU = 2
@@ -51,6 +51,7 @@ def pick_reference(db: Any, table: str, ref: str, data_version: int) -> dict[str
         for i in query_all(db, table, f"MODEL#{ref}")
         if i["sk"]["S"].startswith(REF)
     ]
+    refs = [r for r in refs if r.get("decider") != "proposal"]
     older = [r for r in refs if int(r["dataVersion"]) < data_version]
     return max(older, key=lambda r: int(r["version"])) if older else None
 
@@ -169,6 +170,18 @@ def pick_examples(
     if concept.enough([int(r["label"]) for r in new]):
         return slices.NEW_LABELS, new
     return slices.TEST_SET, [r for r in examples if start <= r["label_time"] <= end]
+
+
+def run_ladder(
+    ref: dict[str, Any], predict: Predict, examples: Sequence[dict[str, Any]], decider: str
+) -> dict[str, Any]:
+    start, end = parse_time(ref.get("testFrom")), parse_time(ref.get("testEnd"))
+    if not examples or start is None or end is None:
+        return {"state": "not_measured", "newLabels": 0}
+    new = [r for r in examples if r["label_time"] > end]
+    test = [r for r in examples if start <= r["label_time"] <= end]
+    held = (predict(test) if test else [], [int(r["label"]) for r in test])
+    return gates.check_ladder(new, predict(new) if new else [], held, decider)
 
 
 def read_weights(db: Any, table: str, ref: str, version: int) -> dict[str, float]:
@@ -341,6 +354,7 @@ def monitor_model(ctx: dict[str, Any], model: dict[str, Any]) -> dict[str, Any] 
     body = base | {"state": state, "reason": reason, "flags": flags, "decider": decider}
     body |= {"modelVersion": int(ref["version"]), "referenceDataVersion": int(ref["dataVersion"])}
     body |= {"referenceReplay": ref.get("replay"), "referenceBuiltAt": ref.get("builtAt")}
+    body["ladder"] = run_ladder(ref, predict, examples, decider)
     body |= {
         "drift": found,
         "concept": measured,

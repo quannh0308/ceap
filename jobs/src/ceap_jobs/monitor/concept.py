@@ -88,11 +88,12 @@ def compare_shadow(
         np.asarray(labels, np.int64),
     )
     rng = np.random.default_rng(SEED)
-    aucs: dict[str, list[float]] = {"champion": [], "challenger": []}
+    aucs: dict[str, list[float]] = {"champion": [], "challenger": [], "gap": []}
     for _ in range(draws):
         i = rng.integers(0, len(y), len(y))
         aucs["champion"].append(score_auc_fast(c[i], y[i]))
         aucs["challenger"].append(score_auc_fast(h[i], y[i]))
+        aucs["gap"].append(aucs["challenger"][-1] - aucs["champion"][-1])
     gain = measure_gain(count_top_fast(h, y), count_top_fast(c, y))
     return {
         "records": len(y),
@@ -103,4 +104,8 @@ def compare_shadow(
             "interval": bound(aucs["challenger"]),
         },
         "challengerGainAtTop": round(gain, 4),
+        "gap": bound(aucs["gap"]),
+        "championGainOverChallenger": round(
+            measure_gain(count_top_fast(c, y), count_top_fast(h, y)), 4
+        ),
     }

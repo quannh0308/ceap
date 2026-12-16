@@ -42,7 +42,8 @@ from ceap_jobs.brain.judge import (
 )
 from ceap_jobs.monitor import drift
 from ceap_jobs.monitor.kinds import KINDS
-from ceap_jobs.monitor.store import ModelStore, model_key, ref_item, write_prev
+from ceap_jobs.monitor.store import ModelStore, model_key, read_ref, ref_item, write_prev
+from ceap_jobs.remedy import retrain
 from ceap_jobs.session import Catalog, build_session
 from ceap_jobs.trust.calibrate import (
     apply_calibration,
@@ -419,27 +420,48 @@ def learn_one(
     table = f"{catalog}.{NAMESPACE}.{example_table(dataset, outcome['name'])}"
     write_examples(spark, examples, table)
     found = [r.asDict() for r in examples.collect()]
+    examples.unpersist()
+    name = f"{outcome['name']}@{dataset}"
+    current = read_champion(ctx["db"], ctx["state_table"], name)
+    champion = load_champion(ctx, name, current) if current is not None else None
+    if current is not None and champion is not None:
+        return relearn(spark, ctx, outcome, previous, found, (current, champion))
     learned, predict = learn_outcome(
         found, ctx["train"], ctx["draws"], outcome["name"], ctx["data_end"]
     )
-    examples.unpersist()
     model = {"name": outcome["name"]} | learned
     if model["state"] == "no_labels":
         return model
     model["recipe"] |= {"data": ctx["data"], "code": ctx["code"]}
-    fit = [r for r in found if r["split"] == "train"]
-    rules = [float(r["rule"] or 0.0) for r in fit]
-    model["bands"] = build_bands(outcome["name"], rules, [int(r["label"]) for r in fit])
-    model["ruleExamples"] = len(fit)
-    name = f"{outcome['name']}@{dataset}"
+    fit = add_bands(model, outcome["name"], found)
     model = record_version(ctx["db"], ctx["state_table"], name, model, previous, ctx["stamp"])
     chances = choose_chances(model, predict, ctx["scoring"], outcome["name"])
     save_reference(ctx, name, model, predict, fit, chances)
-    scores = f"{catalog}.{NAMESPACE}.{score_table(dataset, outcome['name'])}"
-    rows = write_scores(spark, ctx["scoring"], chances, model["version"], scores)
+    return publish_scores(spark, ctx, outcome["name"], model, chances)
+
+
+def add_bands(model: dict[str, Any], outcome: str, rows: Sequence[dict[str, Any]]) -> list[Any]:
+    fit = [r for r in rows if r["split"] == "train"]
+    rules = [float(r["rule"] or 0.0) for r in fit]
+    model["bands"] = build_bands(outcome, rules, [int(r["label"]) for r in fit])
+    model["ruleExamples"] = len(fit)
+    return fit
+
+
+def publish_scores(
+    spark: SparkSession,
+    ctx: dict[str, Any],
+    outcome: str,
+    model: dict[str, Any],
+    chances: Sequence[float],
+    version: int | None = None,
+) -> dict[str, Any]:
+    dataset, catalog = ctx["dataset"], ctx["catalog"]
+    scores = f"{catalog}.{NAMESPACE}.{score_table(dataset, outcome)}"
+    rows = write_scores(spark, ctx["scoring"], chances, version or model["version"], scores)
     model["scores"] = summarize_scores(rows) | summarize_people(ctx["scoring"], chances)
-    model["scores"]["table"] = score_table(dataset, outcome["name"])
-    if outcome["name"] == "low-score-risk":
+    model["scores"]["table"] = score_table(dataset, outcome)
+    if outcome == "low-score-risk":
         risk = f"risk_{dataset}_product"
         model["scores"]["products"] = write_product_risk(
             rows, ctx["products"], f"{catalog}.{NAMESPACE}.{risk}"
@@ -447,6 +469,126 @@ def learn_one(
         model["scores"]["productTable"] = risk
     rows.unpersist()
     return model
+
+
+def read_champion(db: StateTable, table: str, name: str) -> int | None:
+    key = {"pk": {"S": f"MODEL#{name}"}, "sk": {"S": "CHAMPION"}}
+    got = db.get_item(TableName=table, Key=key).get("Item")
+    if not got or int(got.get("ruleVersion", {}).get("N", "0")) != RULE_VERSION:
+        return None
+    return int(got["version"]["N"])
+
+
+def load_champion(ctx: dict[str, Any], name: str, version: int) -> Predict | None:
+    db, table, store = ctx["db"], ctx["state_table"], ctx.get("store")
+    ref = read_ref(db, table, name, version) or {}
+    key = {"pk": {"S": f"MODEL#{name}"}, "sk": {"S": f"VERSION#{version:06d}"}}
+    item = db.get_item(TableName=table, Key=key).get("Item") or {}
+    calibrator = json.loads(item.get("trust", {}).get("S", "{}")).get("calibrator")
+    if store is None or not ref.get("modelKey") or not calibrator:
+        return None
+    return Calibrated(ctx["load"](store.get(ref["modelKey"])), calibrator)
+
+
+def keep_champion(
+    spark: SparkSession,
+    ctx: dict[str, Any],
+    outcome: str,
+    kept: dict[str, Any],
+    champion: tuple[int, Predict],
+) -> dict[str, Any]:
+    version, predict = champion
+    kept |= {"decider": "model", "champion": version}
+    chances = list(predict(to_matrix(ctx["scoring"]))) if ctx["scoring"] else []
+    return publish_scores(spark, ctx, outcome, kept, chances, version)
+
+
+def relearn(
+    spark: SparkSession,
+    ctx: dict[str, Any],
+    outcome: dict[str, Any],
+    previous: dict[str, Any],
+    found: Sequence[dict[str, Any]],
+    pointer: tuple[int, Predict],
+) -> dict[str, Any]:
+    name = f"{outcome['name']}@{ctx['dataset']}"
+    db, table = ctx["db"], ctx["state_table"]
+    mode, allowed = retrain.read_mode(outcome)
+    current, champion = pointer
+    kept = {k: v for k, v in previous.items() if k not in ("proposal", "remedy")}
+    kept["name"] = outcome["name"]
+    if mode == retrain.OFF or not allowed:
+        return skip_relearn(spark, ctx, name, kept, (mode, pointer))
+    rows, window = retrain.build_window(found, outcome["name"])
+    learned, predict = learn_outcome(
+        rows, ctx["train"], ctx["draws"], outcome["name"], ctx["data_end"]
+    )
+    if learned["state"] == "no_labels" or predict is None:
+        kept["remedy"] = {"rung": 3, "mode": mode, "state": "failed", "reason": learned["reason"]}
+        retrain.record_event(db, table, name, "failed", learned["reason"], {})
+        return keep_champion(spark, ctx, outcome["name"], kept, pointer)
+    model = {"name": outcome["name"]} | learned
+    model["recipe"] |= {"data": ctx["data"], "code": ctx["code"], "window": window}
+    model["recipe"]["replayShare"] = retrain.REPLAY_SHARE
+    fit = add_bands(model, outcome["name"], rows)
+    test = [r for r in rows if r["split"] == "test"]
+    gate = retrain.judge_retrain(
+        labels_of(test), predict(to_matrix(test)), champion(to_matrix(test)), ctx["draws"]
+    )
+    gate |= {"bar": learned["state"] == CHAMPION, "barReason": learned.get("reason", "")}
+    gate["current"] = current
+    passed = gate["bar"] and gate["passed"]
+    if learned["state"] == CHAMPION and not (passed and mode == retrain.AUTO):
+        model["state"] = retrain.PROPOSED if passed else retrain.GATE_FAILED
+    model = record_version(db, table, name, model, previous, ctx["stamp"])
+    gate["version"] = model["version"]
+    kept["lastVersion"] = model["version"]
+    if model["state"] == CHAMPION:
+        retrain.record_event(db, table, name, "applied", applied_text(gate), gate)
+        chances = choose_chances(model, predict, ctx["scoring"], outcome["name"])
+        save_reference(ctx, name, model, predict, fit, chances)
+        return publish_scores(spark, ctx, outcome["name"], model | {"remedy": gate}, chances)
+    new_chances = list(predict(to_matrix(ctx["scoring"]))) if ctx["scoring"] else []
+    save_reference(ctx, name, model | {"decider": "proposal"}, predict, fit, new_chances)
+    if passed:
+        retrain.record_proposal(db, table, name, gate | {"state": "waiting"})
+    action = "proposed" if passed else "failed"
+    retrain.record_event(db, table, name, action, applied_text(gate), gate)
+    kept["remedy"] = {"rung": 3, "mode": mode, "state": action} | gate
+    return keep_champion(spark, ctx, outcome["name"], kept, pointer)
+
+
+def skip_relearn(
+    spark: SparkSession,
+    ctx: dict[str, Any],
+    name: str,
+    kept: dict[str, Any],
+    how: tuple[str, tuple[int, Predict]],
+) -> dict[str, Any]:
+    mode, pointer = how
+    why = skip_reason(mode)
+    if mode != retrain.OFF:
+        db, table = ctx["db"], ctx["state_table"]
+        retrain.record_proposal(db, table, name, {"state": "capped", "reason": why})
+        retrain.record_event(db, table, name, "capped", why, {})
+    kept["remedy"] = {"rung": retrain.RUNG, "mode": mode, "state": "skipped", "reason": why}
+    return keep_champion(spark, ctx, kept["name"], kept, pointer)
+
+
+def skip_reason(mode: str) -> str:
+    if mode == retrain.OFF:
+        return "the remedy mode is off, so CEAP trains nothing for this outcome"
+    return "a retrain already ran this week, so the next one waits for a person"
+
+
+def applied_text(gate: dict[str, Any]) -> str:
+    verdict = "passed" if gate["bar"] and gate["passed"] else "failed"
+    return (
+        f"Retrain with replay, version {gate.get('version')}: the gate {verdict}. "
+        f"AUC {gate['auc']:.3f} against the champion's {gate['currentAuc']:.3f} "
+        f"on the retrain's own test split; the difference is "
+        f"{gate['gapLow']:.3f} to {gate['gapHigh']:.3f}."
+    )
 
 
 def read_previous(db: StateTable, table: str, dataset: str) -> dict[str, Any]:
@@ -464,7 +606,7 @@ def record_version(
     stamp: str,
 ) -> dict[str, Any]:
     pk = {"S": f"MODEL#{name}"}
-    version = int(previous.get("version") or 0) + 1
+    version = int(previous.get("lastVersion") or previous.get("version") or 0) + 1
     names = ("auc", "ruleAuc", "gapLow", "liftAtTop", "calibration")
     metrics = {k: model[k] for k in names if k in model}
     body = metrics | {"examples": model["examples"], "positives": model["positives"]}
@@ -585,6 +727,7 @@ def run(
     train: Trainer = train_xgboost,
     draws: int = 1000,
     s3: Any = None,
+    load: Callable[[bytes], Any] = load_booster,
 ) -> dict[str, Any]:
     args = parse_args(argv)
     plan: Plan = args.plan
@@ -597,7 +740,7 @@ def run(
     ctx = {"dataset": plan["dataset"], "catalog": args.catalog, "base": base, "reviews": reviews}
     ctx |= {"train": train, "draws": draws, "db": db, "state_table": args.state_table}
     scoring = [r.asDict() for r in build_scoring(base, reviews).collect()]
-    ctx |= {"stamp": stamp, "scoring": scoring}
+    ctx |= {"stamp": stamp, "scoring": scoring, "load": load}
     ctx["products"] = read_order_products(spark, args.catalog, plan)
     ctx["data_end"] = base.agg(sf.max("ordered")).collect()[0][0]
     ctx["data"] = list_data(spark, args.catalog, plan)
