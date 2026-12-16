@@ -163,13 +163,16 @@ def write_shadow(
 ) -> None:
     schema = (
         "entity_key string, data_version int, champion_version int, challenger_version int, "
-        "champion_chance double, challenger_chance double, decider string, run_id string"
+        "champion_chance double, challenger_chance double, decider string, run_id string, "
+        "scored_at timestamp"
     )
     frame = spark.createDataFrame(rows, schema)
     if not spark.catalog.tableExists(table):
         frame.limit(0).writeTo(table).using("iceberg").partitionedBy(
             sf.col("data_version")
         ).create()
+    if "scored_at" not in spark.table(table).columns:
+        spark.sql(f"ALTER TABLE {table} ADD COLUMNS (scored_at timestamp)")
     spark.sql(f"DELETE FROM {table} WHERE data_version = {int(version)}")
     frame.writeTo(table).append()
 
@@ -179,17 +182,21 @@ def read_points(
 ) -> list[dict[str, Any]]:
     if not spark.catalog.tableExists(table):
         return []
-    labels = {str(r["entity_key"]): int(r["label"]) for r in examples}
+    labels = {str(r["entity_key"]): (int(r["label"]), r["label_time"]) for r in examples}
     old = (
         spark.table(table)
         .where(sf.col("data_version") < version)
         .where("challenger_version IS NOT NULL")
     )
-    rows = [r.asDict() for r in old.collect() if str(r["entity_key"]) in labels]
+    rows = [
+        r
+        for r in (x.asDict() for x in old.collect())
+        if arrived_after(labels.get(r["entity_key"]), r)
+    ]
     points = []
     for v in sorted({r["data_version"] for r in rows}):
         part = [r for r in rows if r["data_version"] == v]
-        y = [labels[str(r["entity_key"])] for r in part]
+        y = [labels[str(r["entity_key"])][0] for r in part]
         if concept.enough(y) or (len(y) >= 50 and 0 < sum(y) < len(y)):
             got = concept.compare_shadow(
                 [r["champion_chance"] for r in part], [r["challenger_chance"] for r in part], y
@@ -200,6 +207,11 @@ def read_points(
             }
             points.append({"dataVersion": v} | pair | got)
     return points
+
+
+def arrived_after(label: tuple[int, Any] | None, row: dict[str, Any]) -> bool:
+    scored = row.get("scored_at")
+    return label is not None and scored is not None and label[1] > scored
 
 
 def run_shadow(
@@ -226,6 +238,7 @@ def run_shadow(
                 float(b),
                 decider,
                 ctx["run_id"],
+                ctx["now"],
             )
             for r, a, b in zip(ctx["recent"], chances, theirs, strict=True)
         ]

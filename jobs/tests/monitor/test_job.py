@@ -138,3 +138,13 @@ def test_the_challenger_is_prev_else_the_newest_passed_version() -> None:
     db.items[(pk, "PREV#")] = {"pk": {"S": pk}, "sk": {"S": "PREV#"}, "version": {"N": "1"}}
     assert monitor.choose_challenger(ctx, "m@d", 2)[0] == 1  # type: ignore[index]
     assert monitor.choose_challenger(ctx, "m@d", None)[0] == 1  # type: ignore[index]
+
+
+def test_a_shadow_point_counts_only_labels_that_arrived_after_scoring() -> None:
+    from datetime import datetime
+
+    scored = datetime(2018, 4, 30)
+    assert monitor.arrived_after((1, datetime(2018, 5, 3)), {"scored_at": scored})
+    assert not monitor.arrived_after((1, datetime(2018, 4, 2)), {"scored_at": scored})
+    assert not monitor.arrived_after(None, {"scored_at": scored})
+    assert not monitor.arrived_after((1, datetime(2018, 5, 3)), {"scored_at": None})
