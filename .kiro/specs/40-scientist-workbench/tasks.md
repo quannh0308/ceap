@@ -107,41 +107,41 @@ Risks that could double a part:
 
 ## Part 40b: Model health and shadow inference (7-8 days)
 
-- [ ] 40b.0 Contract and event (1 day)
-  - [ ] 0.1 `ModelRef`, `Health`, `FeatureDrift` with KS, null quantiles and missing share, `Skew`, `ShadowPoint`, `LabelDelay`; health fields on `PortfolioRow`; routes; MCP `get_model_health`; `make generate`
-  - [ ] 0.2 Infra test first: the ingest workflow sends `DatasetReady` after `MarkReady`, with its IAM
+- [x] 40b.0 Contract and event (1 day)
+  - [x] 0.1 `ModelRef`, `Health`, `FeatureDrift` with KS, null quantiles and missing share, `Skew`, `ShadowPoint`, `LabelDelay`; health fields on `PortfolioRow`; routes; MCP `get_model_health`; `make generate`
+  - [x] 0.2 Infra test first: the ingest workflow sends `DatasetReady` after `MarkReady`, with its IAM
   - _Requirements: 4.4, 6.2_
 
-- [ ] 40b.1 Reference, skew and `PREV#` (1.5 days)
-  - [ ] 1.1 Test first: the feature kinds table; bins of a known sample with duplicate edges removed; count bins 0 to 5 and "6 or more"; top 20 raw values plus other
-  - [ ] 1.2 Test first: the reference is built from `build_scoring` on the training version, not from the train split; skew is stored once; the KS sample goes to S3
-  - [ ] 1.3 Test first: `settle_champion` writes `PREV#` on each pointer move
-  - [ ] 1.4 `monitor.build_reference` called from `brain/job.py` and `train/job.py`; `REF#` record
+- [x] 40b.1 Reference, skew and `PREV#` (1.5 days)
+  - [x] 1.1 Test first: the feature kinds table; bins of a known sample with duplicate edges removed; count bins 0 to 5 and "6 or more"; top 20 raw values plus other
+  - [x] 1.2 Test first: the reference is built from `build_scoring` on the training version, not from the train split; skew is stored once; the KS sample goes to S3
+  - [x] 1.3 Test first: `settle_champion` writes `PREV#` on each pointer move
+  - [x] 1.4 `monitor.build_reference` called from `brain/job.py` and `train/job.py`; `REF#` record
   - _Requirements: 4.1-4.3, 5.1_
 
-- [ ] 40b.2 Monitor job (2-2.5 days)
-  - [ ] 2.1 Test first: PSI of equal samples is 0; PSI of a known shift; empty bin floor; KS of a known shift; KS skipped on count and categorical features; a new category does not move other values
-  - [ ] 2.2 Test first: n = 52 with no shift gives "too few records"; n = 5,000 with no shift flags nothing; a point-mass count feature is not flagged; a missing share move of 11 points flags `drifted`
-  - [ ] 2.3 Test first: concept drift by the bootstrapped difference; "not measured yet" after a relearn; 2 versions in a row before `attention`; one `ModelDrifted` per state change
-  - [ ] 2.4 `jobs/glue/monitor.py`, `HEALTH#` and `HEALTHSTATE#` records; the response model path writes the same record from `score/online.py`
-  - [ ] 2.5 Measure the run time and cost on Olist, with the 500 permutation draws, before wiring the gate
+- [x] 40b.2 Monitor job (2-2.5 days)
+  - [x] 2.1 Test first: PSI of equal samples is 0; PSI of a known shift; empty bin floor; KS of a known shift; KS skipped on count and categorical features; a new category does not move other values
+  - [x] 2.2 Test first: n = 52 with no shift gives "too few records"; n = 5,000 with no shift flags nothing; a point-mass count feature is not flagged; a missing share move of 11 points flags `drifted`
+  - [x] 2.3 Test first: concept drift by the bootstrapped difference; "not measured yet" after a relearn; 2 versions in a row before `attention`; one `ModelDrifted` per state change
+  - [x] 2.4 `jobs/glue/monitor.py`, `HEALTH#` and `HEALTHSTATE#` records; the response model path writes the same record from `score/online.py`
+  - [x] 2.5 Measure the run time and cost on Olist, with the 500 permutation draws, before wiring the gate
   - _Requirements: 4.4-4.11_
 
-- [ ] 40b.3 Gate and shadow inference (1 day)
-  - [ ] 3.1 Infra test first: `monitor-job.ts` with the `DatasetReady` rule, the gate Lambda, the 15-minute quiet time and the caps (2 runs a day, $5.00 a month); a capped run starts no Glue job; no action role and no program SQL reads `shadow_*`
-  - [ ] 3.2 Test first: challenger choice (`PREV#`, else newest passed non-champion, else none); band rate in the champion column when the rule decides
-  - [ ] 3.3 Shadow table per family and outcome; champion vs challenger points on new labels, compared only with each other
+- [x] 40b.3 Gate and shadow inference (1 day)
+  - [x] 3.1 Infra test first: `monitor-job.ts` with the `DatasetReady` rule, the gate Lambda, the 15-minute quiet time and the caps (2 runs a day, $5.00 a month); a capped run starts no Glue job; no action role and no program SQL reads `shadow_*`
+  - [x] 3.2 Test first: challenger choice (`PREV#`, else newest passed non-champion, else none); band rate in the champion column when the rule decides
+  - [x] 3.3 Shadow table per family and outcome; champion vs challenger points on new labels, compared only with each other
   - _Requirements: 5.2-5.6_
 
-- [ ] 40b.4 API and web (1-1.5 days)
-  - [ ] 4.1 `GET /models` health fields, `/models/{ref}/health`, `/models/{ref}/drift`
-  - [ ] 4.2 Test first: verdict first; five loop 2 cards; drift bars sorted with the 0.1 and 0.2 lines and the null quantile tick; prediction drift bins; skew panel; labels panel; champion vs challenger chart; "Too few records" and "Not monitored yet" states; links to and from What CEAP learned
-  - [ ] 4.3 Portfolio health column
+- [x] 40b.4 API and web (1-1.5 days)
+  - [x] 4.1 `GET /models` health fields, `/models/{ref}/health`, `/models/{ref}/drift`
+  - [x] 4.2 Test first: verdict first; five loop 2 cards; drift bars sorted with the 0.1 and 0.2 lines and the null quantile tick; prediction drift bins; skew panel; labels panel; champion vs challenger chart; "Too few records" and "Not monitored yet" states; links to and from What CEAP learned
+  - [x] 4.3 Portfolio health column
   - _Requirements: 6.1-6.6, 11.3_
 
-- [ ] 40b.5 Proof and docs (0.5-1 day)
-  - [ ] 5.1 Olist March to August 2018 as 6 versions plus one planted-shift version on dev: drift per version (no feature flagged on the real months is the expected result), the planted feature flagged, shadow points, label delay for repurchase; measured cost per run
-  - [ ] 5.2 Doc 13: covariate shift (PSI and KS show only the change of the features), KS, null quantile, reference distribution, training-serving skew as measured, prediction drift, concept drift, label delay, shadow inference, challenger; move the PSI pointer to `score/online.py`; remove "No drift check on the brain path" from Known limits; docs 02, 04, 06, 12; `make check` green
+- [x] 40b.5 Proof and docs (0.5-1 day)
+  - [x] 5.1 Olist March to August 2018 as 6 versions plus one planted-shift version on dev: drift per version (no feature flagged on the real months is the expected result), the planted feature flagged, shadow points, label delay for repurchase; measured cost per run
+  - [x] 5.2 Doc 13: covariate shift (PSI and KS show only the change of the features), KS, null quantile, reference distribution, training-serving skew as measured, prediction drift, concept drift, label delay, shadow inference, challenger; move the PSI pointer to `score/online.py`; remove "No drift check on the brain path" from Known limits; docs 02, 04, 06, 12; `make check` green
   - _Requirements: 13.1-13.4_
 
 ## Part 40c: Slice error analysis, then the remedy ladder (6-7 days)

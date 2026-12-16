@@ -488,6 +488,9 @@ the August version with a planted shift of +5 days on the delivery date,
 for orders in RJ (107) and SP (108), and keep the version 106 model. The
 labels are real; only the arrival of versions is replayed and the shifts
 are planted. A last learn on the full tables restored the live models.
+The replayed versions keep their health records, and 108 is the highest
+data version, so dev still shows the planted SP version as current health,
+under its replay banner, until a real load passes version 108.
 
 Each monitored version has 12,275 to 13,876 scoring records (the orders of
 its last 60 days), so the noise limit of PSI is 0.001 to 0.04.
@@ -536,3 +539,17 @@ on 2 DPU (404 to 859 DPU-seconds, USD 0.05 to 0.10 at USD 0.44 per
 DPU-hour), with the 500 noise draws per feature. With at most 2 runs a day
 a family spends at most about USD 6 a month; the USD 5.00 monthly cap stops
 it first. The whole replay with its learns used about USD 1.25 of Glue.
+
+The gate on dev, 2026-12-16. Two real loads 21 seconds apart
+(`olist_order_items` at 03:33:47Z, `olist_order_reviews` at 03:34:08Z)
+started one monitor run (`jr_2f000c1b...`, 03:49:09Z, 15 minutes after the
+second load); the gate run of the first load saw the later ready time and
+stopped. A `DatasetReady` event at 03:50:32Z started the second run of the
+day at 04:05:41Z. A third event at 04:06:35Z started no Glue job: at
+04:21:36Z the gate wrote "The monitor skipped olist_order_reviews version 1:
+the family already had 2 monitor runs today."
+
+The two gated runs billed 269 and 298 DPU-seconds, but the job booked only
+its own run time, about half of that, because Glue also bills its start-up.
+The job now adds 90 seconds per run (69 to 80 seconds measured), so the
+USD 5.00 cap counts what Glue bills.
