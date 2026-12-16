@@ -287,6 +287,33 @@ grant can expire after the save. One organization keeps the 39a hash key
 - A session of one dataset could call `GetQueryResults` on another
   dataset's query in the personal workgroup if it knew the query id. The
   role cannot list query ids.
-- The daily score job still runs once for every ranked program, and the
-  executor's fix jobs do not carry `--unit`. The jobs read `--unit` from
-  milestone 41d, when they write spend records.
+- Milestone 41d closed the last gap: the daily score job runs once per
+  ranked program with its unit, and fix jobs carry `--unit`.
+
+## Ownership, sharing, data requests and limits (built in milestone 41d)
+
+The proof ran on dev on 2026-12-16, on the example tree of milestone 41a:
+Example Group, Retail (Orders and delivery, Customer care) and Payments
+(Fraud). The guard is in mode `on`.
+
+| Requirement | What was done on dev | Answer |
+|---|---|---|
+| 8.4 move | the root admin moves `olist_order_reviews` from Example Group to Customer care | 200, owning unit Customer care |
+| 8.4 both units | the Customer care admin moves it to Retail | 403 "needs administer on Retail" |
+| 8.1 steward | the Customer care admin names a person with a role there; a person with none | 200; 400 "must hold a role on Customer care" |
+| 9.4 old body | `PUT /datasets/{id}/owner` with a channel | 400 "is set on the unit now" |
+| 9.3 unit channel | a hand-off channel on Retail; a request on `olist_order_reviews` | delivered as the hand-off file `handoff/needs/olist_order_reviews/...` |
+| 9.1, 9.2 inbox | a request sent while the dataset sat in Example Group, then the move | the Customer care admin sees it after the move |
+| 9.5 answer | the steward accepts it | the request status is `accepted`, and the audit trail names who answered |
+| 8.5 grant | `paysim` (Fraud) to Orders and delivery, no level | 200, `read`, 90 days |
+| 8.7 | a `build` grant | 400 "a grant never gives build, approve or administer" |
+| 8.6 sweep | a grant ending in 3 days and one ending in 2 minutes | notices for both units' admins; the expired one deleted with an audit entry |
+| 10.4 | a Fraud Glue limit of 1 USD under a Payments limit of 0.50 USD | 400 "must not be above the limit of Payments, 0.50 USD" |
+| 10.2, 10.3, 10.5 | the checks of `paysim` with Payments at 0.50 USD | the checks job held 0.44 USD; the anomaly job was stopped with 409 "the Glue budget of Payments is reached" |
+| 10.3 end | the checks run (84 DPU seconds) and two score runs (165 and 275) ended | each reservation closed; spent 0.0103, 0.0202 and 0.0336 USD, the Glue price of the DPU seconds |
+| 10.6 | Retail 4 asks per person in 30 days and quiet 21 to 7 UTC; Customer care 5, and a shorter quiet window | both refused; Customer care 2 accepted, quiet hours from Retail |
+| scores | the daily score event | one run per ranked program, each with `--unit` and `--reservation` |
+
+Evidence lives outside the repository with the run notes. The proof
+limits were removed afterwards.
+
