@@ -88,3 +88,45 @@ All numbers are from dev account 945304529654, read between 18:20Z and 19:00Z.
 ### Rules
 
 In Vietnam, the Personal Data Protection Law (Law 91/2025/QH15) and Decree 356/2025/ND-CP are in force since 1 January 2026. They replaced Decree 13/2023/ND-CP, which set the rules from July 2023. CEAP hashes and separates raw columns by default so that a company's own teams can decide what to allow. This doc gives no legal advice.
+
+## Organizations and teams (built in milestone 41a)
+
+**Verdict:** on dev the move put every one of the 29 objects into the root
+unit and gave each of the 3 pool users a role. It added 38 records and
+changed or removed none. A second run wrote 0 records.
+
+CEAP keeps one tree of units per deployment. The root is the organization.
+A person has one role per unit: viewer, analyst, scientist, approver or
+admin. A role on a unit holds on its whole subtree, and the highest role on
+the path wins. Units above a person's reach show as names only. Sibling
+teams do not show.
+
+**The move to a root unit.** `make org-move STAGE=<stage> DRY=1` prints:
+
+- the owner items it would write, per kind;
+- the future admins (the `approvers` group) and scientists (every other
+  user);
+- the rights a scientist loses: `decideProposal`, `decideDataProposal` and
+  `startDatasetAction` for actions other than data requests;
+- each dataset whose data owner channel differs from the root unit's.
+
+Without `DRY=1` it writes the root unit, one owner item per object, and
+one person and one role per pool user, each only when absent. It then
+checks that every object has an owner item and every pool user a role. Only
+then does it write the organization and set the access switch to `log`.
+People on a program's run approver list get no extra role.
+
+**Proof on dev (account 945304529654, 2026-12-16):**
+
+| Step | Result |
+|---|---|
+| Dry run | 8 datasets, 3 programs, 7 models, 1 memo, 10 reports: 29 owner items; 2 admins, 1 scientist; 0 datasets with another channel |
+| Move on a copy of the state table | wrote 1 unit, 29 owners, 3 people, 3 roles, 1 organization, 1 switch |
+| Move on the state table | the same counts; the table went from 2,291 to 2,329 items; 0 items changed, 0 removed |
+| Second run | wrote 0 of each |
+| Units through the API | Example Group with Retail (Orders and delivery, Customer care) and Payments (Fraud); Fraud moved below Payments in one transaction (200) |
+| Rules | a second "Customer care" below Retail: 409 `name_taken`; remove Retail with 2 units below: 409 `unit_not_empty`; move Retail below itself: 400 |
+| Roles | a scientist adding a unit: 403 "needs administer on Retail"; a role given at 01:30:20 held 1 s later; removed, it was refused at once |
+
+Access checks stay in `log` in 41a. No handler reads the switch yet; the
+guard of milestone 41b1 does.

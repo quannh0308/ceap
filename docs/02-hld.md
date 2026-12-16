@@ -533,6 +533,36 @@ page. Routes: `GET /models`, `GET/POST /memos`, `GET/PUT /memos/{id}`,
 `GET/POST /reports`, `GET/PUT /reports/{id}`, `GET /audit`. MCP read tools:
 `list_models`, `get_memo`, `list_audit`.
 
+### Organizations and teams (milestone 41a)
+
+CEAP keeps one tree of **org units** per deployment. The root is the
+**organization**. Full rules: `docs/15-company-data.md`, section
+"Organizations and teams".
+
+- **Roles live in the state table.** A member item `MEMBER#<sub>` /
+  `UNIT#<unit>` holds one of five roles: viewer, analyst, scientist,
+  approver, admin. A role on a unit holds on its whole subtree. The API
+  reads roles per request and keeps them for 60 seconds, so a change holds
+  within a minute with no sign-out.
+- **Only unit items store a path.** `UNIT#<unit>` / `META` holds the unit
+  path, the depth (at most 8) and a `rev`. Member and owner items store the
+  unit id. A unit move rewrites only unit items, in one `TransactWriteItems`
+  with a condition on each `rev`, so a request sees the old tree or the new
+  one. A move of more than 99 units is refused.
+- **One owner item per object.** `<KIND>#<id>` / `OWNER` names the owning
+  unit, and index `gsi2` (`UNITOBJ#<unit>`) lists a unit's objects.
+- **The move to a root unit.** `make org-move STAGE=<stage>` runs
+  `services/cmd/orgmove`. It refuses an empty `approvers` group, writes only
+  with `attribute_not_exists` conditions, checks that every object has an
+  owner item and every pool user a role, and only then writes the
+  organization and sets the stage switch to `log`. `DRY=1` writes nothing.
+- **The stage switch.** `ORGCONFIG` / `ENFORCE` is `off`, `log` or `on`.
+  In 41a no handler reads it yet; the guard of milestone 41b1 does.
+- **Routes.** `GET/POST /org/units`, `GET/PUT/DELETE /org/units/{id}`,
+  `POST /org/units/{id}/move`, `GET /org/units/{id}/members`,
+  `PUT/DELETE /org/units/{id}/members/{sub}`, `GET /me/units`,
+  `GET/PUT /org/enforce`. MCP read tools `list_units` and `get_unit`.
+
 ## 5. Model training
 
 ![Model training](figures/fig4_training.png)
@@ -607,7 +637,7 @@ exists yet, so no endpoint is deployed.
   `explain_action`, `get_readout`, `list_findings`, `list_data_needs` and the data home reads
   (`data_home`, `list_products`, `dataset_customers`, `list_actions`,
   `status_columns`) and the brief reads (`read_brief`, `list_claims`,
-  `list_proposals`) and the pipeline read (`get_pipeline`). Read tools are open. Tools that execute
+  `list_proposals`) and the pipeline read (`get_pipeline`) and the unit reads (`list_units`, `get_unit`). Read tools are open. Tools that execute
   actions need an approval token.
 - **An operations agent only proposes (milestone 24).** When a run fails,
   the Lambda `ceap-<stage>-agent` reads the run, program, dataset and apps

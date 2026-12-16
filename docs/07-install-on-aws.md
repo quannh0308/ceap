@@ -125,6 +125,20 @@ stack uses its CloudFront address. If you deploy one stack at a time with
 with "No export named ceap-dev-web:...". `make admin`
 creates your user in Cognito, which emails you a temporary password.
 
+Then move the stage into one organization (milestone 41a). Run the dry run
+first: it prints how many owner items it would write, who becomes an admin
+(the `approvers` group), who becomes a scientist (every other user), and
+the rights a scientist loses. It writes nothing.
+
+```text
+make org-move STAGE=dev DRY=1 NAME="Your company"
+make org-move STAGE=dev NAME="Your company"
+```
+
+The move only adds records. It stops when the `approvers` group is empty.
+A second run writes nothing. The stage is then in access mode `log`:
+CEAP works out what each role allows and refuses nothing yet.
+
 ## 4. Open the GUI
 
 Get the GUI address from the web stack:

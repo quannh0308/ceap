@@ -41,6 +41,7 @@ Not for:
 - A person approves the first real run of every program version. ([source](services/internal/gap/live.go))
 - Budgets cap every action, for example asks per person per day. ([source](services/internal/arbiter/budget.go))
 - App changes, accepted checks and agent proposals are written to an audit log. ([source](services/internal/store/audit.go))
+- One tree of teams: each person gets one role on a unit, and the role holds on the units below it. A role change holds within 60 seconds. ([source](services/internal/org/resolver.go))
 - Every program keeps a control group that CEAP leaves alone on purpose. ([source](services/internal/chooser/holdout.go))
 <!-- story:end -->
 
@@ -337,7 +338,9 @@ operations agent and online scoring. Milestone 26 proves
 explains any dataset, finds what is wrong with it and proposes the fix.
 Milestones 28-38 cover the story, campaign lists, data requests, combined
 and real data, business questions, learned ranking, the data home, the
-brain, the brief, and the training recipe and trust.
+brain, the brief, and the training recipe and trust. Milestone 41a adds
+organizations and teams: one tree of units, roles that hold on a subtree,
+and a move of a running stage into a root unit.
 See the [implementation plan](docs/04-implementation-plan.md).
 
 ## Docs

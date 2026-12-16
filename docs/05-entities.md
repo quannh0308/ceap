@@ -2,7 +2,7 @@
 
 **Status:** draft for review, 2026-12-09.
 
-**Summary:** CEAP has 17 entities in three groups: Define (what the
+**Summary:** CEAP has 17 entities in three groups, plus the units, roles and owners of milestone 41a: Define (what the
 customer brings and wants), Run (one pass of the flow) and Learn (what came
 back and what it taught). Some entities are flows, such as a Run. Some are
 computed and never stored, such as a Proposal or a Readout. Section 3 says
@@ -62,6 +62,21 @@ lifecycle, whether or not it has its own row.
 | **Model** | a trained scorer for one program decision | name, target, features | `response-propensity` |
 | **Model version** | one trained copy with its metrics: the champion model or a challenger | version, metrics, status (`candidate`, `champion`, `rejected`, `retired`, `failed_checks`, `no_labels`), reason, recipe, trust (milestone 38) | v5, champion |
 
+### Organize: who owns what and who may do what (milestone 41a)
+
+| Entity | What it is | Key fields | Example (invented) |
+|---|---|---|---|
+| **Organization** | the root unit of the one tree; milestone 41 has one per deployment | id (`default`), name, root unit | Example Group |
+| **Org unit (unit)** | one node of the tree, of any depth up to 8 levels | id, name, kind, parent, unit path | Customer care, team |
+| **Kind** | a free label on a unit, 1 to 40 characters; CEAP decides nothing by it | text | `business unit`, `team`, `region`, `branch` |
+| **Unit path** | the unit ids from the root to a unit; only unit records store it | ids | `/u_root/u_retail/u_care` |
+| **Owning unit** | the one unit that owns a dataset, program, model, memo or report | unit id on the owner item | `u_root` for every object after the move |
+| **Member** | a person with a role on a unit, known by the `sub` of their sign-in token | sub, unit, role, who gave it, when | tuan@example.com, scientist on Customer care |
+| **Role** | one of five fixed roles; each holds the rights of the roles before it; a role on a unit holds on its whole subtree | `viewer`, `analyst`, `scientist`, `approver`, `admin` | approver |
+| **Right** | what a role allows | `read`, `analyse`, `build`, `approve`, `administer` | `approve` needs approver or admin |
+| **Reach** | the objects a person may see: those owned by a unit in the subtree of a unit where the person has a role, plus objects granted to such a unit or a unit above it | computed | a Customer care admin reaches Customer care only |
+| **Run approver list** | the `ApproverIDs` of a program's executor config; people on it approve that program's runs and get no wider role | person subs | the review request program's approvers |
+
 ## 2. Lifecycles
 
 | Entity | States, in order | Who moves it |
@@ -100,6 +115,12 @@ Every stored entity has one home. Iceberg tables live in namespace `ceap`.
 | DynamoDB | Finding | `FINDING#<dataset>#<version>` / `<checkId>` |
 | DynamoDB | Proposed data need | `NEED#<dataset>` / `proposed:<column>` |
 | DynamoDB | Data request | `NEED#<dataset>` / `REQUEST#<needId>` |
+| DynamoDB | Organization | `ORG#default` / `META` |
+| DynamoDB | Unit, with its path and rev | `UNIT#<unit>` / `META`; `gsi1` `ORGUNITS#<org>` |
+| DynamoDB | Member (a role on a unit) | `MEMBER#<sub>` / `UNIT#<unit>`; `gsi1` `UNITMEMBERS#<unit>` |
+| DynamoDB | Person seen at sign-in or by the move | `PERSON#<sub>` / `META`; `gsi1` `PEOPLE#<org>` |
+| DynamoDB | Owner of an object | `<KIND>#<id>` / `OWNER`; `gsi2` `UNITOBJ#<unit>` |
+| DynamoDB | Stage access switch (`off`, `log`, `on`) | `ORGCONFIG` / `ENFORCE` |
 | Iceberg | Gap | `gaps` (run, subject, gap type) |
 | Iceberg | Action, copied for analytics | `actions` |
 | Iceberg | Result | `results`, written by Firehose |

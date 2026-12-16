@@ -505,12 +505,25 @@ loops with Built, Partly built or Not built yet, and what is planned.
 
 **Reports** says that memos and reports come next (milestone 40d).
 
+**Organization** (milestone 41a) has two tabs. **Tree** shows the units
+you reach, each with its kind (a free label such as team or region), its
+member count and your role. Units above your reach show as names only,
+with "Above your reach: name only", and sibling teams are not shown. An
+admin adds a unit below a unit they administer, with any kind. A line at
+the bottom says what the access checks do now: Off, Log (CEAP records what
+it would refuse and refuses nothing) or On. **Members** lists the roles on
+the picked unit and the roles held above it as "from <unit>". An admin of
+the unit adds a person with a role, changes a role in its row and removes
+it. A change holds on the person's next request, within 60 seconds.
+
 The gear in the top bar opens Settings with **Agent access**,
-**Operations agent** and **About**.
+**Operations agent**, **Organization** and **About**.
 
 ![Models](images/gui/models.png)
 
 ![Agent access](images/gui/agents.png)
+
+![Organization](images/gui/organization.png)
 
 ![About](images/gui/about.png)
 
