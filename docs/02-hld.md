@@ -580,7 +580,7 @@ score tables. Routes: `GET /models/{name}/gaps`, `GET` and `PUT
 /models/{name}/remedy`, `POST /models/{name}/remedy/{rung}/run`, `POST
 /models/{name}/rollback`. MCP read tool: `get_model_gaps`.
 
-### Organizations and teams (milestones 41a, 41b1 and 41b2)
+### Organizations and teams (milestones 41a to 41e)
 
 CEAP keeps one tree of **org units** per deployment. The root is the
 **organization**. Full rules: `docs/15-company-data.md`, section
@@ -682,6 +682,40 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   person's hash, and every quiet hour. The daily score job now runs once
   per ranked program with its unit, through the API, and fix jobs carry
   `--unit`.
+- **Unit picker, rollups and audit by unit (milestone 41e).** The top
+  bar has a **unit picker**: it reads `GET /me/units` and lists only the
+  units in reach, with "All of <unit>" for a unit with units below it. The
+  pick goes in the URL (`?unit=u_care`), and the menu links keep it. Home,
+  Data, Models, Reports and Programs send it as `unit` on their lists, so
+  each shows the subtree of the picked unit. Each object page (data home,
+  program, model health, memo, report) reads
+  `GET /objects/{kind}/{id}/owner` and says which unit owns the object
+  and, for a dataset, who its steward is. `GET /org/tree` adds a
+  **rollup** to each unit in reach: members, datasets, rows, models,
+  models in attention, memos waiting and spend this month. A rollup is
+  the unit's own part plus the rollup of each child unit, and each number
+  is a `derived` pin whose inputs are the pins of the child units. Spend
+  comes from the unit spend items, which already add up the subtree, so
+  the own part of spend is the unit's item less its children's.
+  `groupBy=unit` on `GET /models` groups the portfolio by owning unit,
+  with a `derived` pin over the at stake per week of the unit's models.
+  On `GET /memos` it groups memos by unit and counts those waiting for a
+  decision. Leader Home shows one row per child unit of the picked unit.
+- **Audit by unit (milestone 41e).** Each audit entry names the unit that
+  owns its object at the time of the decision: the API reads the owner
+  item of the object (for a proposal or an action, its dataset; for a
+  run, its program). Each new entry gets an index item
+  `AUDITIDX#<unit>` / the entry's sort key, with `ref` (the `AUDIT#` key)
+  and `path`, in the same `TransactWriteItems` as the entry; the brain
+  job writes both the same way. The index key is the unit id, so a unit
+  move does not make old index items wrong. `make audit-index
+  STAGE=<stage>` writes the index item of each older entry, each with
+  `attribute_not_exists`, and changes no `AUDIT#` item; a second run
+  writes nothing. `GET /audit?unit=` runs one `Query` per unit of the
+  subtree, merges by time and reads the entries with `BatchGetItem`. A
+  person whose reach is not the whole organization reads the index of
+  the units in reach. The API role keeps its deny on `UpdateItem` and
+  `DeleteItem`, now on `AUDIT#*` and `AUDITIDX#*`.
 - **Routes.** `GET/POST /org/units`, `GET/PUT/DELETE /org/units/{id}`,
   `POST /org/units/{id}/move`, `GET /org/units/{id}/members`,
   `PUT/DELETE /org/units/{id}/members/{sub}`, `GET /me/units`,
@@ -691,8 +725,10 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   /objects/{kind}/{id}/grants/{unit}`, `GET /org/inbox`,
   `POST /org/inbox/{dataset}/{needId}`, `GET/PUT /org/units/{id}/limits`,
   `PUT /org/units/{id}/channel`, `GET /org/units/{id}/objects` and
-  `GET /org/units/{id}/received`. MCP read tools `list_units` and
-  `get_unit`.
+  `GET /org/units/{id}/received`. From 41e: `GET /org/tree`,
+  `GET /objects/{kind}/{id}/owner`, `groupBy=unit` on `GET /models` and
+  `GET /memos`, and `unit` on `GET /audit`. MCP read tools `list_units`
+  and `get_unit`.
 
 ## 5. Model training
 

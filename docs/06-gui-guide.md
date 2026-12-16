@@ -35,6 +35,18 @@ model must beat. [How CEAP learns](13-how-ceap-learns.md) defines these
 terms. Lists hide test datasets and programs whose id starts with `smoke_`
 or `smoke-`; tick "Show test data" to see them.
 
+**The unit picker** (milestone 41e) sits next to CEAP in the top bar and
+shows the unit you work in, for example "Example Group › Retail ›
+Customer care". Press it to open a list of the units you reach, with a
+filter box; on a phone it opens as a sheet from the bottom of the screen.
+"All of Retail" picks Retail and every unit below it. The pick filters
+Home, Data, Models, Reports and Programs, and stays in the address as
+`?unit=u_care`, so a link opens the same view. The menu links keep it.
+Each object page names its owning unit, for example
+"Owned by Example Group › Retail › Customer care": under the title of a
+program, model, memo or report, and at the foot of a data home, which
+also names its steward or says "No steward named yet".
+
 ## Welcome (signed out)
 
 Before you sign in, the deployed site shows what CEAP does. A short
@@ -73,6 +85,15 @@ program".
 ![Home](images/gui/home.png)
 
 ![Home on a phone](images/gui/home-phone.png)
+
+**View as Leader** starts with a card for the picked unit (milestone 41e):
+its datasets, rows, models in attention and memos waiting, then one row
+per child unit with the same numbers and the spend this month. Each
+number adds up the unit and every unit below it, and opens its source:
+a formula such as "Orders and delivery 245,042 + Customer care 198,665 =
+443,707". A unit name picks that unit. A team with no unit below it
+shows one row, its own.
+
 
 ## Data
 
@@ -129,7 +150,11 @@ page. Each page has its own address, so you can share a link to it.
   (a relative gain), and the bar is 10%"), then what decides, the actions
   it drives, what is at stake over the action's window and per week, and
   its health. The health chip opens **Models > model**, the model
-  health page.
+  health page. Since milestone 41e the rows group by owning unit: each
+  group starts with the unit path and the at stake per week of its
+  models, for example "Example Group › Retail › Orders and delivery ·
+  about 3.6 bad reviews spotted early a week", and the total opens its
+  source.
 - **Model health** (Models > model, or Model health on a model card in What
   CEAP learned) leads with a verdict, then the five loop 2 steps as cards,
   then Data drift per feature (a bar per feature, sorted, with a thin line
@@ -161,6 +186,11 @@ page. Each page has its own address, so you can share a link to it.
 - **Audit trail** (Reports > Open the audit trail, or `/audit`) lists who
   decided what, with the numbers shown at that time, and what happened
   after. Rows copied from older histories say "from before the audit trail".
+  Since milestone 41e each row names its unit: the unit that owned the
+  object when the decision was made. The trail shows the subtree of the
+  picked unit; a person who does not reach the whole organization sees
+  only the units they reach. Reports lists memos by unit, with how many
+  wait for a decision in each.
 - **Proposals** shows one card per goal. A badge says where the goal came
   from: **From your brief**, **Found in the data** or **Brief and data**.
   Each card says what CEAP saw (with numbers), what it would do (links to
@@ -541,7 +571,10 @@ loops with Built, Partly built or Not built yet, and what is planned.
 **Organization** (milestone 41a) has two tabs. **Tree** shows the units
 you reach, each with its kind (a free label such as team or region), its
 member count and your role. Units above your reach show as names only,
-with "Above your reach: name only", and sibling teams are not shown. An
+with "Above your reach: name only", and sibling teams are not shown.
+Since milestone 41e each unit in reach also shows its datasets, rows,
+models and spend this month; each number adds up the unit and every unit
+below it and opens its source. An
 admin adds a unit below a unit they administer, with any kind. A line at
 the bottom says what the access checks do now: Off, Log (CEAP records what
 it would refuse and refuses nothing) or On. In Log and On the same line

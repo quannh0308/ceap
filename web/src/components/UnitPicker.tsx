@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useSetUnit, useUnit } from '../lib/unit';
 import { hasChildren, namesOf, topInReach, useMyUnits, type Unit } from '../pages/org/orgQueries';
 import { Button } from '../ui/Button';
@@ -55,7 +56,7 @@ export function UnitPicker() {
         <span className="unit-picker-path">{path.join(' › ')}</span>
         <span className="unit-picker-last">{current.name}</span>
       </button>
-      {open && (
+      {open && createPortal(
         <div className="scrim unit-scrim" onClick={() => setOpen(false)}>
           <div role="dialog" aria-modal="true" aria-labelledby="unit-pick-title" className="unit-sheet" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => closeOnEscape(e, () => setOpen(false))}>
             <div className="unit-sheet-head">
@@ -64,7 +65,8 @@ export function UnitPicker() {
             </div>
             <PickList units={units} current={current.id} onPick={pick} />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

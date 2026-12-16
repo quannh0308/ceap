@@ -362,7 +362,10 @@ each reader of raw personal values reads only the table of the one dataset
 it works on. Milestone 41d names each dataset's steward, lets a team share
 an object read-only or for use for 90 days, sends data requests to the
 people who own the data, and caps each team's AI and Glue spend and how
-often it contacts customers.
+often it contacts customers. Milestone 41e adds a unit picker in the top
+bar, so each page shows one team's work; counts, rows, spend and models
+added up by unit, each number with its source; and an audit trail you can
+read for one team.
 See the [implementation plan](docs/04-implementation-plan.md).
 
 ## Docs

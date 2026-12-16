@@ -317,3 +317,29 @@ Example Group, Retail (Orders and delivery, Customer care) and Payments
 Evidence lives outside the repository with the run notes. The proof
 limits were removed afterwards.
 
+
+## Unit picker, rollups and audit by unit (built in milestone 41e)
+
+The proof ran on dev on 2026-12-16, on the same example tree, in mode
+`on`. Most objects still belong to the root unit; `olist_order_reviews`
+belongs to Customer care and `paysim` to Fraud. The test user is admin of
+Customer care and scientist of Orders and delivery.
+
+| Requirement | What was done on dev | Answer |
+|---|---|---|
+| 11.1 picker | `GET /me/units` as the test user | Customer care and Orders and delivery in reach; Example Group and Retail as names only |
+| 11.2 filter | `GET /datasets?unit=u_retail` as the root admin; `?unit=u_fraud` as the test user | `olist_order_reviews` only; 404 |
+| 11.3 owner | `GET /objects/dataset/olist_order_reviews/owner` | "Example Group > Retail > Customer care", steward `scientist@example.com` |
+| 11.4 phone | the picker at 390 px in dark mode | a sheet from the bottom of the screen; no page scrolls sideways |
+| 12.2, 13.3 rollups | `GET /org/tree` as the root admin, in 1.6 s | 8 datasets and 453,707 rows on Example Group; each unit equals its own part plus its child units |
+| 13.4 pins | the derived pin of the rows of Example Group | "... + Payments 5,000 + Retail 99,224 = 453,707"; its inputs are the pins of Payments and Retail |
+| 13.1, 13.2 groups | `GET /models?groupBy=unit`, `GET /memos?groupBy=unit` | one group per owning unit, with at stake per week (a derived pin) and the memos waiting |
+| 14.2 backfill | `make audit-index STAGE=dev`, twice | 90 index items, then 0; the 92 `AUDIT#dev` items had the same hash before and after |
+| 14.1 new entry | the test user makes and deletes a report in Customer care | the delete entry names Customer care; its index item came in the same transaction |
+| 14.3 org change | a role given and removed on Customer care | two entries of Customer care |
+| 14.2 read | `GET /audit?unit=u_retail` as the root admin; `GET /audit` as the test user | Customer care entries only; only the units in reach |
+| IAM | `SimulatePrincipalPolicy` on the API role for `AUDITIDX#u_customer_care` | `UpdateItem` and `DeleteItem` explicitDeny, `PutItem` allowed |
+
+Two of the 92 `AUDIT#dev` items are short items from before the audit
+trail (sort key `AT#`). The trail does not list them, so they got no
+index item. Evidence lives outside the repository with the run notes.

@@ -154,21 +154,21 @@ Risks that could double a part:
 
 ## Part 41e: Unit picker, rollups and audit by unit (4.5-5.5 days)
 
-- [ ] 41e.1 Picker (1.5 days)
-  - [ ] 1.1 Test first: `GET /me/units`; the picker lists only units in reach; `?unit=` filters Home, Data, Models and Reports; bottom sheet at 390 px
-  - [ ] 1.2 Owning unit and steward on each object page
+- [x] 41e.1 Picker (1.5 days)
+  - [x] 1.1 Test first: `GET /me/units`; the picker lists only units in reach; `?unit=` filters Home, Data, Models and Reports; bottom sheet at 390 px
+  - [x] 1.2 Owning unit and steward on each object page
   - _Requirements: 11.1-11.4_
 
-- [ ] 41e.2 Rollups (1-1.5 days)
-  - [ ] 2.1 Test first: rollups equal the sum of children; each is a `derived` pin; the portfolio groups by unit with at stake per week; memos group by unit
-  - [ ] 2.2 Leader Home rows per child unit
+- [x] 41e.2 Rollups (1-1.5 days)
+  - [x] 2.1 Test first: rollups equal the sum of children; each is a `derived` pin; the portfolio groups by unit with at stake per week; memos group by unit
+  - [x] 2.2 Leader Home rows per child unit
   - _Requirements: 13.1-13.4, 12.2_
 
-- [ ] 41e.3 Audit by unit (1-1.5 days)
-  - [ ] 3.1 Test first: each new entry gets an `AUDITIDX#<unit>` item in the same transaction; the backfill writes an index item per old entry and changes no `AUDIT#` item; `GET /audit?unit=` reads one subtree; the API role has no update or delete on `AUDITIDX#`
+- [x] 41e.3 Audit by unit (1-1.5 days)
+  - [x] 3.1 Test first: each new entry gets an `AUDITIDX#<unit>` item in the same transaction; the backfill writes an index item per old entry and changes no `AUDIT#` item; `GET /audit?unit=` reads one subtree; the API role has no update or delete on `AUDITIDX#`
   - _Requirements: 14.1-14.3_
 
 - [ ] 41e.4 Proof and docs (1 day)
-  - [ ] 4.1 No-context usability review at 1280 px light and 390 px dark; axe checks
-  - [ ] 4.2 Docs 02, 04, 05, 06, README; screenshots
+  - [ ] 4.1 No-context usability review at 1280 px light and 390 px dark; axe checks. Left for a separate no-context review after 41e lands; the builder's own shots and axe checks are in the 41e proof
+  - [x] 4.2 Docs 02, 04, 05, 06, README; screenshots
   - _Requirements: 15.2, 15.3_

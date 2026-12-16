@@ -777,6 +777,30 @@ update or delete those items. 41 never changes them.
   with `BatchGetItem`. The index key uses the unit id, not the path,
   so a unit move does not make old index items wrong.
 
+### As built in 41e
+
+- **Picker.** `web/src/components/UnitPicker.tsx` reads `GET /me/units`.
+  The pick is `?unit=` in the URL, with a copy in session storage so that
+  a page without the parameter keeps it; the menu links add it. Picking
+  the only top unit in reach clears it. The picker is a panel below the
+  top bar on a wide screen and a bottom sheet at 839 px and below.
+- **Owner line.** `GET /objects/{kind}/{id}/owner` (`read` on the object)
+  returns the owner with `unitPath` and `stewardEmail`; an object with no
+  owner item answers the root unit. `OwnerLine` shows it on the data
+  home, the program page, the model health page, the memo and the report.
+- **Rollups.** `GET /org/tree` reads, per unit in reach, the owner items
+  (`gsi2`), the member count, row counts from the catalog, models in
+  attention from the portfolio, memos shared and not decided, and the
+  unit spend items of this month. The response is not cached; the pins
+  are written each time and an existing pin is read back. Children are
+  listed in id order, so Payments comes before Retail.
+- **Audit unit.** The API names the unit from the object's owner item at
+  write time; a proposal and an action use their dataset, a run its
+  program. The brain job writes the unit it runs for (`--unit`), and its
+  index item's `path` is the unit id alone, because the job does not read
+  the tree. `ListAudit` reads the whole trail when the reach covers the
+  root unit, and the index otherwise.
+
 ## IAM statements by role
 
 Each statement gets a CDK test in `infra/test/org-iam.test.ts` that
@@ -796,7 +820,8 @@ conditions.
 | Personal read role (`personal-grants.ts`) | 41c | trust and policy as in Part 41c; test: no `s3tables:*`, every `s3tables` statement has the `tableName` condition |
 | Brain and train job roles (`ingest-jobs.ts`, lines 244-248; `train-states.ts`, line 270) | 41d | `PutItem` on `MODEL#*` owner items with `attribute_not_exists(pk)`; add `MODEL#*` to `LeadingKeys` where missing |
 | Match job role (39b) | 41c | `secretsmanager:GetSecretValue` and `DeleteSecret` on `ceap/<stage>/personal-run/*` |
-| API (40d audit rule) | 41e | `PutItem` on `AUDITIDX#*`; no `UpdateItem` or `DeleteItem` on `AUDITIDX#*` |
+| API (40d audit rule) | 41e | `PutItem` on `AUDITIDX#*`; no `UpdateItem` or `DeleteItem` on `AUDITIDX#*`; `BatchGetItem` on the table (as built) |
+| MCP, ops agent, brain job role | 41e (as built) | MCP `BatchGetItem` for `list_audit`; ops agent and brain job `PutItem` on `AUDITIDX#*` |
 | State table (`control-stack.ts`, lines 231-247) | 41a | `gsi2` with `gsi2pk`, `gsi2sk`, projection all |
 
 ## API summary

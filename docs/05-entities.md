@@ -62,7 +62,7 @@ lifecycle, whether or not it has its own row.
 | **Model** | a trained scorer for one program decision | name, target, features | `response-propensity` |
 | **Model version** | one trained copy with its metrics: the champion model or a challenger | version, metrics, status (`candidate`, `champion`, `rejected`, `retired`, `failed_checks`, `no_labels`), reason, recipe, trust (milestone 38) | v5, champion |
 
-### Organize: who owns what and who may do what (milestones 41a, 41b1 and 41b2)
+### Organize: who owns what and who may do what (milestones 41a to 41e)
 
 | Entity | What it is | Key fields | Example (invented) |
 |---|---|---|---|
@@ -98,6 +98,9 @@ lifecycle, whether or not it has its own row.
 | **Unit spend** | what a unit and its subtree spent this month on model calls or Glue jobs, and what running Glue jobs hold | spent, reserved | Retail Glue: 4.10 USD spent, 0.44 USD held |
 | **Glue reservation** | the largest cost of one Glue start (DPU count times timeout times 0.44 USD), held on every unit of its path from the start to the end of the job | units, amount, until | 0.44 USD for a 2 DPU, 30 minute job |
 | **Contact rule** | the most asks per person in 30 days and the quiet UTC hours; the strictest value on the program's path holds, and asks by every unit count toward one person by the person's hash | asks, quiet hours | 4 asks, quiet from 21 to 7 UTC |
+| **Unit picker** | the button in the top bar that sets the unit you work in; it lists only units in your reach, and "All of <unit>" picks a unit with every unit below it; the pick stays in the URL as `?unit=`; milestone 41e | unit id | "Example Group › Retail › Customer care" |
+| **Rollup** | a number of a unit's whole subtree: the unit's own part plus the rollup of each child unit; each rollup number is a `derived` pin over the pins of the child units | members, datasets, rows, models, models in attention, memos waiting, spend this month | Retail rows: Orders and delivery 245,042 + Customer care 198,665 = 443,707 |
+| **Audit index item** | one item per audit entry under the unit that owned the entry's object at the time, written in the same transaction as the entry, so the trail of one subtree reads without a scan; it never changes the entry | unit, entry key (`ref`), unit path | `AUDITIDX#u_care` for "Accepted the proposal ..." |
 | **Fixed principal** | a caller that is not a person and whose role is set in code: the ops agent is a viewer of the root unit, so it reads every object and changes none | name, role | `agent`, viewer of `u_root` |
 
 ## 2. Lifecycles
@@ -150,6 +153,7 @@ Every stored entity has one home. Iceberg tables live in namespace `ceap`.
 | DynamoDB | Grant notice | `NOTICE#<unit>` / `T#<time>#<kind>#<id>`, kept 30 days |
 | DynamoDB | Unit spend | `BUDGET#UNIT#<unit>#<ai or glue>` / `MONTH#<yyyy-mm>` |
 | DynamoDB | Glue reservation | `RESERVE#<id>` / `META`; `gsi1` `RESERVATIONS` while open |
+| DynamoDB | Audit index item | `AUDITIDX#<unit>` / `T#<time>#<id>` (the entry's own sort key), with `ref` and `path` |
 | DynamoDB | Asks to one person in a 30-day window | `BUDGET#shared#person30:<hash>` / `WINDOW#<n>` |
 | Iceberg | Gap | `gaps` (run, subject, gap type) |
 | Iceberg | Action, copied for analytics | `actions` |
