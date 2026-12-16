@@ -100,6 +100,7 @@ type Deps struct {
 	MemoWords       llm.Converser
 	AuditArchive    ArchiveObjects
 	Org             *org.Manager
+	Access          *access.Decider
 	Names           NameReader
 
 	Now    func() time.Time
@@ -149,6 +150,9 @@ func NewServer(cfg config.Config, deps Deps) *Server {
 // Guard builds the server and puts the guard in front of it; every caller that acts for a person takes the result.
 func Guard(cfg config.Config, deps Deps, d *access.Decider, owners access.Owners) *access.Guard {
 	srv := NewServer(cfg, deps)
+	if srv.deps.Access == nil {
+		srv.deps.Access = d
+	}
 	g := access.Wrap(srv, access.Config{Decider: d, Owners: owners, Parents: srv, Listed: deps.Approvers, Person: srv.deps.Person})
 	if deps.Approvers != nil {
 		srv.deps.Approvers = g.RunApprovers()
@@ -167,7 +171,11 @@ func StageGuard(cfg config.Config, deps Deps, orgs OrgRecords) *access.Guard {
 	if deps.Org == nil || orgs == nil {
 		return Guard(cfg, deps, nil, nil)
 	}
-	return Guard(cfg, deps, access.NewDecider(deps.Org.Resolver, orgs, nil), orgs)
+	d := deps.Access
+	if d == nil {
+		d = access.NewDecider(deps.Org.Resolver, orgs, nil)
+	}
+	return Guard(cfg, deps, d, orgs)
 }
 
 func NewHandler(g access.Guarded) http.Handler {

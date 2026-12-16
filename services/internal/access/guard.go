@@ -104,11 +104,14 @@ func (g *Guard) check(ctx context.Context, op string, refs ...Ref) (*call, error
 	if err != nil {
 		return nil, fmt.Errorf("read the access mode: %w", err)
 	}
+	person := g.cfg.Person(ctx)
+	if g.cfg.Decider != nil {
+		ctx = WithReach(ctx, g.cfg.Decider.InReach(person, mode, g.cfg.Log))
+	}
 	c := &call{ctx: ctx, mode: mode}
 	if mode == org.ModeOff {
 		return c, nil
 	}
-	person := g.cfg.Person(ctx)
 	for _, r := range refs {
 		refusal, err := g.decideRef(ctx, c, person, r)
 		if err != nil && mode == org.ModeOn {

@@ -4481,6 +4481,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
+        UnitFilter: string;
         UnitId: string;
         NeedId: string;
         DocId: string;
@@ -4830,7 +4832,10 @@ export interface operations {
     };
     listProposals: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
+                unit?: components["parameters"]["UnitFilter"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4846,7 +4851,9 @@ export interface operations {
                     "application/json": components["schemas"]["ProposalList"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     decideProposal: {
@@ -4956,7 +4963,10 @@ export interface operations {
     };
     listDatasets: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
+                unit?: components["parameters"]["UnitFilter"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4972,7 +4982,9 @@ export interface operations {
                     "application/json": components["schemas"]["DatasetList"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     postDatasets: {
@@ -5395,7 +5407,10 @@ export interface operations {
     };
     listModels: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
+                unit?: components["parameters"]["UnitFilter"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5411,12 +5426,17 @@ export interface operations {
                     "application/json": components["schemas"]["ModelList"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listMemos: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
+                unit?: components["parameters"]["UnitFilter"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5432,7 +5452,9 @@ export interface operations {
                     "application/json": components["schemas"]["MemoList"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     createMemo: {
@@ -5520,7 +5542,10 @@ export interface operations {
     };
     listReports: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
+                unit?: components["parameters"]["UnitFilter"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5536,7 +5561,9 @@ export interface operations {
                     "application/json": components["schemas"]["ReportList"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     createReport: {
@@ -6318,7 +6345,10 @@ export interface operations {
     };
     listPrograms: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
+                unit?: components["parameters"]["UnitFilter"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6334,7 +6364,9 @@ export interface operations {
                     "application/json": components["schemas"]["ProgramList"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     postPrograms: {

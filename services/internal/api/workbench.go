@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/audit"
 	"github.com/quannh0308/ceap/services/internal/brain"
@@ -35,12 +36,16 @@ func (s *Server) record(ctx context.Context, e audit.Entry) error {
 	return err
 }
 
-func (s *Server) ListModels(ctx context.Context, _ gen.ListModelsRequestObject) (gen.ListModelsResponseObject, error) {
-	rows, err := s.listLearnedRows(ctx)
+func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject) (gen.ListModelsResponseObject, error) {
+	reach, err := readReach(ctx, req.Params.Unit)
 	if err != nil {
 		return nil, err
 	}
-	programRows, err := s.listProgramRows(ctx)
+	rows, err := s.listLearnedRows(ctx, reach)
+	if err != nil {
+		return nil, err
+	}
+	programRows, err := s.listProgramRows(ctx, reach)
 	if err != nil {
 		return nil, err
 	}
@@ -55,11 +60,11 @@ func (s *Server) ListModels(ctx context.Context, _ gen.ListModelsRequestObject) 
 	return gen.ListModels200JSONResponse(out), nil
 }
 
-func (s *Server) listLearnedRows(ctx context.Context) ([]portfolio.Row, error) {
+func (s *Server) listLearnedRows(ctx context.Context, reach access.Reach) ([]portfolio.Row, error) {
 	if s.deps.Home.Blobs == nil {
 		return nil, nil
 	}
-	families, err := brain.ReadIndex(ctx, s.deps.Home.Blobs)
+	families, err := s.readFamilies(ctx, reach, "list_models")
 	if err != nil {
 		return nil, err
 	}
@@ -89,11 +94,11 @@ func (s *Server) listLearnedRows(ctx context.Context) ([]portfolio.Row, error) {
 	return out, nil
 }
 
-func (s *Server) listProgramRows(ctx context.Context) ([]portfolio.Row, error) {
+func (s *Server) listProgramRows(ctx context.Context, reach access.Reach) ([]portfolio.Row, error) {
 	if s.deps.Catalog == nil || s.deps.Models.Registry == nil {
 		return nil, nil
 	}
-	programs, err := s.deps.Catalog.ListPrograms(ctx)
+	programs, err := s.deps.Catalog.ListPrograms(ctx, reach)
 	if err != nil {
 		return nil, fmt.Errorf("list program models: %w", err)
 	}

@@ -41,7 +41,11 @@ func (s *Server) loadFamily(ctx context.Context, id string) (home.Family, busine
 	if err != nil {
 		return home.Family{}, business.Stored{}, err
 	}
-	programs, _, err := s.readCatalog(ctx)
+	reach, err := s.familyReach(ctx, id)
+	if err != nil {
+		return home.Family{}, business.Stored{}, err
+	}
+	programs, _, err := s.readCatalog(ctx, reach)
 	if err != nil {
 		return home.Family{}, business.Stored{}, err
 	}
@@ -53,7 +57,8 @@ func (s *Server) loadFamily(ctx context.Context, id string) (home.Family, busine
 	if err != nil {
 		return home.Family{}, business.Stored{}, err
 	}
-	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Confirmed: confirmed, Packs: active}
+	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Confirmed: confirmed, Packs: active,
+		Admit: admitIn(reach)}
 	f, err := home.LoadFamily(ctx, src, id, stored.Result)
 	if errors.Is(err, business.ErrNoReadyVersion) {
 		return home.Family{}, business.Stored{}, fmt.Errorf("data home of %s: %w", id, dataset.ErrNotFound)

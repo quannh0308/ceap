@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -14,17 +15,21 @@ import (
 )
 
 type Catalog interface {
-	ListDatasets(ctx context.Context) ([]dataset.Dataset, error)
-	ListPrograms(ctx context.Context) ([]program.Version, error)
+	ListDatasets(ctx context.Context, reach access.Reach) ([]dataset.Dataset, error)
+	ListPrograms(ctx context.Context, reach access.Reach) ([]program.Version, error)
 	ListProgramRuns(ctx context.Context, programID string, limit int) ([]store.Run, error)
 }
 
-func (s *Server) ListDatasets(ctx context.Context, _ gen.ListDatasetsRequestObject) (gen.ListDatasetsResponseObject, error) {
-	datasets, err := s.deps.Catalog.ListDatasets(ctx)
+func (s *Server) ListDatasets(ctx context.Context, req gen.ListDatasetsRequestObject) (gen.ListDatasetsResponseObject, error) {
+	reach, err := readReach(ctx, req.Params.Unit)
+	if err != nil {
+		return nil, err
+	}
+	datasets, err := s.deps.Catalog.ListDatasets(ctx, reach)
 	if err != nil {
 		return nil, fmt.Errorf("list datasets: %w", err)
 	}
-	places, err := s.placeTables(ctx, datasets)
+	places, err := s.placeTables(ctx, reach, datasets)
 	if err != nil {
 		return nil, fmt.Errorf("list datasets: %w", err)
 	}
@@ -40,8 +45,8 @@ func (s *Server) ListDatasets(ctx context.Context, _ gen.ListDatasetsRequestObje
 	return gen.ListDatasets200JSONResponse{Items: items}, nil
 }
 
-func (s *Server) placeTables(ctx context.Context, datasets []dataset.Dataset) (map[string]home.Placement, error) {
-	programs, err := s.deps.Catalog.ListPrograms(ctx)
+func (s *Server) placeTables(ctx context.Context, reach access.Reach, datasets []dataset.Dataset) (map[string]home.Placement, error) {
+	programs, err := s.deps.Catalog.ListPrograms(ctx, reach)
 	if err != nil {
 		return nil, err
 	}
@@ -87,8 +92,12 @@ func (s *Server) findLinked(ctx context.Context, id string, programs []program.V
 	return ids, named, nil
 }
 
-func (s *Server) ListPrograms(ctx context.Context, _ gen.ListProgramsRequestObject) (gen.ListProgramsResponseObject, error) {
-	programs, err := s.deps.Catalog.ListPrograms(ctx)
+func (s *Server) ListPrograms(ctx context.Context, req gen.ListProgramsRequestObject) (gen.ListProgramsResponseObject, error) {
+	reach, err := readReach(ctx, req.Params.Unit)
+	if err != nil {
+		return nil, err
+	}
+	programs, err := s.deps.Catalog.ListPrograms(ctx, reach)
 	if err != nil {
 		return nil, fmt.Errorf("list programs: %w", err)
 	}

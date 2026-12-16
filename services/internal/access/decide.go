@@ -32,11 +32,12 @@ type Records interface {
 
 // Decision is the answer: allow, or refuse with 404 outside reach and 403 inside it.
 type Decision struct {
-	Allow    bool
-	ViaGrant bool
-	Status   int
-	Need     org.Right
-	Owner    org.Unit
+	Allow      bool
+	ViaGrant   bool
+	JoinHashed bool
+	Status     int
+	Need       org.Right
+	Owner      org.Unit
 }
 
 type entry[V any] struct {
@@ -65,6 +66,14 @@ func NewDecider(r *org.Resolver, rec Records, now func() time.Time) *Decider {
 
 // Decide answers whether a person may use a right on an object.
 func (d *Decider) Decide(ctx context.Context, person string, obj Object, right org.Right) (Decision, error) {
+	ms, err := d.Members(ctx, person)
+	if err != nil {
+		return Decision{}, err
+	}
+	return d.decideFor(ctx, ms, obj, right)
+}
+
+func (d *Decider) decideFor(ctx context.Context, ms []org.Member, obj Object, right org.Right) (Decision, error) {
 	owner, found, err := d.readOwner(ctx, obj)
 	if err != nil || !found {
 		return Decision{Status: http.StatusNotFound, Need: right}, err
@@ -77,10 +86,6 @@ func (d *Decider) Decide(ctx context.Context, person string, obj Object, right o
 	if !ok {
 		return Decision{Status: http.StatusNotFound, Need: right}, nil
 	}
-	ms, err := d.Members(ctx, person)
-	if err != nil {
-		return Decision{}, err
-	}
 	out := Decision{Need: right, Owner: unit}
 	g, hasRole := org.HighestRole(t, ms, unit)
 	if hasRole && (org.Holds(g.Role, right) || right == Use && org.Holds(g.Role, org.Build)) {
@@ -91,8 +96,8 @@ func (d *Decider) Decide(ctx context.Context, person string, obj Object, right o
 	if err != nil {
 		return Decision{}, err
 	}
-	if granted && fits(level, right) {
-		out.Allow, out.ViaGrant = true, true
+	if granted && fits(level.Level, right) {
+		out.Allow, out.ViaGrant, out.JoinHashed = true, true, level.JoinHashed
 		return out, nil
 	}
 	out.Status = http.StatusNotFound
@@ -121,20 +126,30 @@ func fits(level string, right org.Right) bool {
 }
 
 // grantLevel finds the best live grant whose unit is on the path of a unit where the person has a role.
-func (d *Decider) grantLevel(ctx context.Context, t org.Tree, ms []org.Member, obj Object) (level string, found bool, err error) {
+func (d *Decider) grantLevel(ctx context.Context, t org.Tree, ms []org.Member, obj Object) (best org.Grant, found bool, err error) {
 	grants, err := d.readGrants(ctx, obj)
 	if err != nil {
-		return "", false, err
+		return org.Grant{}, false, err
 	}
 	for _, gr := range grants {
 		if !gr.Expires.IsZero() && !d.Now().Before(gr.Expires) {
 			continue
 		}
-		if to, ok := t.Unit(gr.Unit); ok && reachesMember(t, ms, to) && level != "use" {
-			level, found = gr.Level, true
+		if to, ok := t.Unit(gr.Unit); ok && reachesMember(t, ms, to) && better(gr, best, found) {
+			best, found = gr, true
 		}
 	}
-	return level, found, nil
+	return best, found, nil
+}
+
+func better(gr, best org.Grant, found bool) bool {
+	switch {
+	case !found:
+		return true
+	case gr.Level != best.Level:
+		return gr.Level == "use"
+	}
+	return gr.JoinHashed && !best.JoinHashed
 }
 
 func reachesMember(t org.Tree, ms []org.Member, to org.Unit) bool {

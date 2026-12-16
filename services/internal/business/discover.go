@@ -113,7 +113,11 @@ func NameMatch(a, b string) float64 {
 
 func Discover(ctx context.Context, q readout.QueryRunner, s Sources, g Group, all []dataset.Dataset) (Group, error) {
 	for len(g.Tables) < MaxTables {
-		ids, found := linkedCandidates(ctx, q, g, FindCandidates(g, all))
+		cands, err := admittedCandidates(ctx, s, FindCandidates(g, all))
+		if err != nil {
+			return Group{}, err
+		}
+		ids, found := linkedCandidates(ctx, q, g, cands)
 		g.Found = append(g.Found, found...)
 		if len(ids) == 0 {
 			break
@@ -126,6 +130,20 @@ func Discover(ctx context.Context, q readout.QueryRunner, s Sources, g Group, al
 	}
 	g.Links = FindLinks(g.Tables)
 	return g, nil
+}
+
+func admittedCandidates(ctx context.Context, s Sources, cands []Candidate) ([]Candidate, error) {
+	out := cands[:0:0]
+	for _, c := range cands {
+		ok, err := s.Admits(ctx, c.Table.Dataset, c.Column)
+		if err != nil {
+			return nil, fmt.Errorf("link candidate %s: %w", c.Table.Dataset, err)
+		}
+		if ok {
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 func linkedCandidates(ctx context.Context, q readout.QueryRunner, g Group, cands []Candidate) ([]string, []FoundLink) {

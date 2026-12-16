@@ -58,6 +58,19 @@ type Sources struct {
 	Roles     RoleReader
 	Confirmed []string
 	Packs     []packs.Pack
+	Admit     Admit
+}
+
+// Admit says whether a family may take a dataset joined on a column; an empty column is a join named by a program,
+// a confirmed link or a stored mining result. A nil Admit takes every dataset.
+type Admit func(ctx context.Context, dataset, column string) (bool, error)
+
+// Admits applies the filter; the family's own main table is always taken.
+func (s Sources) Admits(ctx context.Context, dataset, column string) (bool, error) {
+	if s.Admit == nil {
+		return true, nil
+	}
+	return s.Admit(ctx, dataset, column)
 }
 
 type RoleReader interface {
@@ -113,7 +126,10 @@ func LoadGroup(ctx context.Context, s Sources, id string) (Group, error) {
 	if err != nil {
 		return Group{}, err
 	}
-	ids, found := joinedIDs(id, s)
+	ids, found, err := admittedJoins(ctx, s, id)
+	if err != nil {
+		return Group{}, err
+	}
 	joined, err := loadTables(ctx, s, ids)
 	if err != nil {
 		return Group{}, err
@@ -124,6 +140,22 @@ func LoadGroup(ctx context.Context, s Sources, id string) (Group, error) {
 		g.Found[i].Column = linkColumn(g, g.Found[i].Dataset)
 	}
 	return g, nil
+}
+
+func admittedJoins(ctx context.Context, s Sources, id string) ([]string, []FoundLink, error) {
+	ids, found := joinedIDs(id, s)
+	var keepIDs []string
+	var keepFound []FoundLink
+	for n, j := range ids {
+		ok, err := s.Admits(ctx, j, "")
+		if err != nil {
+			return nil, nil, fmt.Errorf("join %s: %w", j, err)
+		}
+		if ok {
+			keepIDs, keepFound = append(keepIDs, j), append(keepFound, found[n])
+		}
+	}
+	return keepIDs, keepFound, nil
 }
 
 func joinedIDs(id string, s Sources) ([]string, []FoundLink) {

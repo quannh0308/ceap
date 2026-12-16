@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/quannh0308/ceap/services/internal/access"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -57,7 +58,7 @@ func TestListDatasetsKeepsTheNewestVersionOfEachAcrossPages(t *testing.T) {
 		{putDatasetItem(t, "orders", 2), putDatasetItem(t, "orders", 1)},
 		{putDatasetItem(t, "catalog", 5)},
 	}}
-	got, err := NewCatalog(fake, "t").ListDatasets(context.Background())
+	got, err := NewCatalog(fake, "t").ListDatasets(context.Background(), access.SystemReach)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestListDatasetsReturnsMoreThanOnePageOfDatasets(t *testing.T) {
 	for i := range ListPageSize + 25 {
 		page = append(page, putDatasetItem(t, fmt.Sprintf("ds%03d", i), 1))
 	}
-	got, err := NewCatalog(&catalogDynamo{pages: [][]map[string]types.AttributeValue{page}}, "t").ListDatasets(context.Background())
+	got, err := NewCatalog(&catalogDynamo{pages: [][]map[string]types.AttributeValue{page}}, "t").ListDatasets(context.Background(), access.SystemReach)
 	if err != nil || len(got) != ListPageSize+25 {
 		t.Fatalf("len = %d, err = %v", len(got), err)
 	}
@@ -85,7 +86,7 @@ func TestListDatasetsStopsAtTheCatalogSize(t *testing.T) {
 	for i := range CatalogListSize + 5 {
 		page = append(page, putDatasetItem(t, fmt.Sprintf("ds%04d", i), 1))
 	}
-	got, err := NewCatalog(&catalogDynamo{pages: [][]map[string]types.AttributeValue{page}}, "t").ListDatasets(context.Background())
+	got, err := NewCatalog(&catalogDynamo{pages: [][]map[string]types.AttributeValue{page}}, "t").ListDatasets(context.Background(), access.SystemReach)
 	if err != nil || len(got) != CatalogListSize {
 		t.Fatalf("len = %d, err = %v", len(got), err)
 	}
@@ -96,7 +97,7 @@ func TestListProgramsReadsTheCatalog(t *testing.T) {
 	if err := NewPrograms(fake, "t").PutProgramVersion(context.Background(), sampleProgram()); err != nil {
 		t.Fatal(err)
 	}
-	got, err := NewCatalog(&catalogDynamo{pages: [][]map[string]types.AttributeValue{{fake.put.Item}}}, "t").ListPrograms(context.Background())
+	got, err := NewCatalog(&catalogDynamo{pages: [][]map[string]types.AttributeValue{{fake.put.Item}}}, "t").ListPrograms(context.Background(), access.SystemReach)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,10 +127,10 @@ func TestListProgramRunsQueriesNewestFirstWithTheLimit(t *testing.T) {
 func TestCatalogErrors(t *testing.T) {
 	ctx := context.Background()
 	catalog := NewCatalog(&catalogDynamo{fakeDynamo: fakeDynamo{err: errBoom}}, "t")
-	if _, err := catalog.ListDatasets(ctx); !errors.Is(err, errBoom) {
+	if _, err := catalog.ListDatasets(ctx, access.SystemReach); !errors.Is(err, errBoom) {
 		t.Fatalf("datasets err = %v", err)
 	}
-	if _, err := catalog.ListPrograms(ctx); !errors.Is(err, errBoom) {
+	if _, err := catalog.ListPrograms(ctx, access.SystemReach); !errors.Is(err, errBoom) {
 		t.Fatalf("programs err = %v", err)
 	}
 	if _, err := NewCatalog(&fakeDynamo{err: errBoom}, "t").ListProgramRuns(ctx, "p", 1); !errors.Is(err, errBoom) {
@@ -137,11 +138,11 @@ func TestCatalogErrors(t *testing.T) {
 	}
 	bad := map[string]types.AttributeValue{"gsi1sk": &types.AttributeValueMemberS{Value: "x#VERSION#1"}, "sk": &types.AttributeValueMemberS{Value: "bad"}}
 	broken := NewCatalog(&catalogDynamo{pages: [][]map[string]types.AttributeValue{{bad}}}, "t")
-	if _, err := broken.ListDatasets(ctx); err == nil {
+	if _, err := broken.ListDatasets(ctx, access.SystemReach); err == nil {
 		t.Fatal("want a decode error for datasets")
 	}
 	broken = NewCatalog(&catalogDynamo{pages: [][]map[string]types.AttributeValue{{bad}}}, "t")
-	if _, err := broken.ListPrograms(ctx); err == nil {
+	if _, err := broken.ListPrograms(ctx, access.SystemReach); err == nil {
 		t.Fatal("want a decode error for programs")
 	}
 	if _, err := NewCatalog(&fakeDynamo{items: []map[string]types.AttributeValue{bad}}, "t").ListProgramRuns(ctx, "p", 1); err == nil {

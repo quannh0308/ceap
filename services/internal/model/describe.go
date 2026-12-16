@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/quannh0308/ceap/services/internal/access"
 
 	"github.com/quannh0308/ceap/services/internal/program"
 )
@@ -60,7 +61,7 @@ type WorkflowStarter interface {
 }
 
 type ProgramLister interface {
-	ListPrograms(ctx context.Context) ([]program.Version, error)
+	ListPrograms(ctx context.Context, reach access.Reach) ([]program.Version, error)
 }
 
 func StartTraining(ctx context.Context, programs ProgramLister, w WorkflowStarter, name string) (string, error) {
@@ -76,7 +77,7 @@ func StartTraining(ctx context.Context, programs ProgramLister, w WorkflowStarte
 }
 
 func FindTrainingTarget(ctx context.Context, programs ProgramLister, name string) (Target, error) {
-	all, err := programs.ListPrograms(ctx)
+	all, err := programs.ListPrograms(ctx, access.ReachOf(ctx))
 	if err != nil {
 		return Target{}, fmt.Errorf("find program of model %s: %w", name, err)
 	}

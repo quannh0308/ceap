@@ -16,6 +16,13 @@ func LoadFamily(ctx context.Context, src business.Sources, id string, mined busi
 		if g.Table(r.Dataset).Dataset != "" {
 			continue
 		}
+		ok, err := src.Admits(ctx, r.Dataset, "")
+		if err != nil {
+			return Family{}, err
+		}
+		if !ok {
+			continue
+		}
 		t, err := business.LoadTable(ctx, src, r.Dataset)
 		if errors.Is(err, business.ErrNoReadyVersion) {
 			continue

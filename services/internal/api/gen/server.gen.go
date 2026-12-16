@@ -4585,6 +4585,9 @@ type NeedId = string
 // PinId defines model for PinId.
 type PinId = string
 
+// UnitFilter defines model for UnitFilter.
+type UnitFilter = string
+
 // UnitId defines model for UnitId.
 type UnitId = string
 
@@ -4630,6 +4633,12 @@ type ListAuditParams struct {
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListDatasetsParams defines parameters for ListDatasets.
+type ListDatasetsParams struct {
+	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
+	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
+}
+
 // GetDatasetParams defines parameters for GetDataset.
 type GetDatasetParams struct {
 	Include *GetDatasetParamsInclude `form:"include,omitempty" json:"include,omitempty"`
@@ -4666,9 +4675,27 @@ type GetLineageParams struct {
 	Model string `form:"model" json:"model"`
 }
 
+// ListMemosParams defines parameters for ListMemos.
+type ListMemosParams struct {
+	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
+	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
+}
+
 // GetMemoParams defines parameters for GetMemo.
 type GetMemoParams struct {
 	Version *int `form:"version,omitempty" json:"version,omitempty"`
+}
+
+// ListModelsParams defines parameters for ListModels.
+type ListModelsParams struct {
+	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
+	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
+}
+
+// ListProgramsParams defines parameters for ListPrograms.
+type ListProgramsParams struct {
+	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
+	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
 }
 
 // GetProgramParams defines parameters for GetProgram.
@@ -4692,6 +4719,18 @@ type GetProgramReadoutParams struct {
 // ListProgramRunsParams defines parameters for ListProgramRuns.
 type ListProgramRunsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListProposalsParams defines parameters for ListProposals.
+type ListProposalsParams struct {
+	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
+	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
+}
+
+// ListReportsParams defines parameters for ListReports.
+type ListReportsParams struct {
+	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
+	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
 }
 
 // GetRunParams defines parameters for GetRun.
@@ -4866,7 +4905,7 @@ type ServerInterface interface {
 	GetConnectorRun(w http.ResponseWriter, r *http.Request, id string)
 	// ListDatasets List the latest version of each dataset, at most 20
 	// (GET /datasets)
-	ListDatasets(w http.ResponseWriter, r *http.Request)
+	ListDatasets(w http.ResponseWriter, r *http.Request, params ListDatasetsParams)
 	// PostDatasets Register the next version of a dataset and get a presigned upload
 	// (POST /datasets)
 	PostDatasets(w http.ResponseWriter, r *http.Request)
@@ -4977,7 +5016,7 @@ type ServerInterface interface {
 	ListMyUnits(w http.ResponseWriter, r *http.Request)
 	// ListMemos List the decision memos, newest first
 	// (GET /memos)
-	ListMemos(w http.ResponseWriter, r *http.Request)
+	ListMemos(w http.ResponseWriter, r *http.Request, params ListMemosParams)
 	// CreateMemo Make a one-page decision memo from a goal, a proposal or a model, with every number frozen as a pin
 	// (POST /memos)
 	CreateMemo(w http.ResponseWriter, r *http.Request)
@@ -4989,7 +5028,7 @@ type ServerInterface interface {
 	UpdateMemo(w http.ResponseWriter, r *http.Request, id DocId)
 	// ListModels List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
 	// (GET /models)
-	ListModels(w http.ResponseWriter, r *http.Request)
+	ListModels(w http.ResponseWriter, r *http.Request, params ListModelsParams)
 	// GetModel Read a model's champion, its metrics and the last 10 versions
 	// (GET /models/{name})
 	GetModel(w http.ResponseWriter, r *http.Request, name string)
@@ -5046,7 +5085,7 @@ type ServerInterface interface {
 	RerunPin(w http.ResponseWriter, r *http.Request, id PinId)
 	// ListPrograms List the latest version of each program with its last run status, at most 20
 	// (GET /programs)
-	ListPrograms(w http.ResponseWriter, r *http.Request)
+	ListPrograms(w http.ResponseWriter, r *http.Request, params ListProgramsParams)
 	// PostPrograms Validate a program spec and its gap SQL and store them as the next version
 	// (POST /programs)
 	PostPrograms(w http.ResponseWriter, r *http.Request)
@@ -5097,13 +5136,13 @@ type ServerInterface interface {
 	PostProgramScore(w http.ResponseWriter, r *http.Request, id string)
 	// ListProposals List the operations agent's proposals, newest first, and whether the agent is paused for today
 	// (GET /proposals)
-	ListProposals(w http.ResponseWriter, r *http.Request)
+	ListProposals(w http.ResponseWriter, r *http.Request, params ListProposalsParams)
 	// DecideProposal Accept or dismiss one open proposal; accepting records the decision, the change itself goes through the normal routes
 	// (POST /proposals/{itemId}/decision)
 	DecideProposal(w http.ResponseWriter, r *http.Request, itemId string)
 	// ListReports List the reports, newest first
 	// (GET /reports)
-	ListReports(w http.ResponseWriter, r *http.Request)
+	ListReports(w http.ResponseWriter, r *http.Request, params ListReportsParams)
 	// CreateReport Make a report from an ordered list of blocks
 	// (POST /reports)
 	CreateReport(w http.ResponseWriter, r *http.Request)
@@ -5538,8 +5577,27 @@ func (siw *ServerInterfaceWrapper) GetConnectorRun(w http.ResponseWriter, r *htt
 // ListDatasets operation middleware
 func (siw *ServerInterfaceWrapper) ListDatasets(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDatasetsParams
+
+	// ------------- Optional query parameter "unit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unit", r.URL.Query(), &params.Unit, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDatasets(w, r)
+		siw.Handler.ListDatasets(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6606,8 +6664,27 @@ func (siw *ServerInterfaceWrapper) ListMyUnits(w http.ResponseWriter, r *http.Re
 // ListMemos operation middleware
 func (siw *ServerInterfaceWrapper) ListMemos(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMemosParams
+
+	// ------------- Optional query parameter "unit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unit", r.URL.Query(), &params.Unit, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListMemos(w, r)
+		siw.Handler.ListMemos(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6702,8 +6779,27 @@ func (siw *ServerInterfaceWrapper) UpdateMemo(w http.ResponseWriter, r *http.Req
 // ListModels operation middleware
 func (siw *ServerInterfaceWrapper) ListModels(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListModelsParams
+
+	// ------------- Optional query parameter "unit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unit", r.URL.Query(), &params.Unit, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListModels(w, r)
+		siw.Handler.ListModels(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7142,8 +7238,27 @@ func (siw *ServerInterfaceWrapper) RerunPin(w http.ResponseWriter, r *http.Reque
 // ListPrograms operation middleware
 func (siw *ServerInterfaceWrapper) ListPrograms(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProgramsParams
+
+	// ------------- Optional query parameter "unit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unit", r.URL.Query(), &params.Unit, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPrograms(w, r)
+		siw.Handler.ListPrograms(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7656,8 +7771,27 @@ func (siw *ServerInterfaceWrapper) PostProgramScore(w http.ResponseWriter, r *ht
 // ListProposals operation middleware
 func (siw *ServerInterfaceWrapper) ListProposals(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProposalsParams
+
+	// ------------- Optional query parameter "unit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unit", r.URL.Query(), &params.Unit, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListProposals(w, r)
+		siw.Handler.ListProposals(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7696,8 +7830,27 @@ func (siw *ServerInterfaceWrapper) DecideProposal(w http.ResponseWriter, r *http
 // ListReports operation middleware
 func (siw *ServerInterfaceWrapper) ListReports(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListReportsParams
+
+	// ------------- Optional query parameter "unit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unit", r.URL.Query(), &params.Unit, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListReports(w, r)
+		siw.Handler.ListReports(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9104,6 +9257,7 @@ func (response GetConnectorRun404JSONResponse) VisitGetConnectorRunResponse(w ht
 }
 
 type ListDatasetsRequestObject struct {
+	Params ListDatasetsParams
 }
 
 type ListDatasetsResponseObject interface {
@@ -9124,6 +9278,20 @@ func (response ListDatasets200JSONResponse) VisitListDatasetsResponse(w http.Res
 	return err
 }
 
+type ListDatasets400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListDatasets400JSONResponse) VisitListDatasetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListDatasets401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response ListDatasets401JSONResponse) VisitListDatasetsResponse(w http.ResponseWriter) error {
@@ -9134,6 +9302,20 @@ func (response ListDatasets401JSONResponse) VisitListDatasetsResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatasets404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListDatasets404JSONResponse) VisitListDatasetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11839,6 +12021,7 @@ func (response ListMyUnits401JSONResponse) VisitListMyUnitsResponse(w http.Respo
 }
 
 type ListMemosRequestObject struct {
+	Params ListMemosParams
 }
 
 type ListMemosResponseObject interface {
@@ -11859,6 +12042,20 @@ func (response ListMemos200JSONResponse) VisitListMemosResponse(w http.ResponseW
 	return err
 }
 
+type ListMemos400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListMemos400JSONResponse) VisitListMemosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMemos401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response ListMemos401JSONResponse) VisitListMemosResponse(w http.ResponseWriter) error {
@@ -11869,6 +12066,20 @@ func (response ListMemos401JSONResponse) VisitListMemosResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemos404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListMemos404JSONResponse) VisitListMemosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -12068,6 +12279,7 @@ func (response UpdateMemo404JSONResponse) VisitUpdateMemoResponse(w http.Respons
 }
 
 type ListModelsRequestObject struct {
+	Params ListModelsParams
 }
 
 type ListModelsResponseObject interface {
@@ -12088,6 +12300,20 @@ func (response ListModels200JSONResponse) VisitListModelsResponse(w http.Respons
 	return err
 }
 
+type ListModels400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListModels400JSONResponse) VisitListModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListModels401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response ListModels401JSONResponse) VisitListModelsResponse(w http.ResponseWriter) error {
@@ -12098,6 +12324,20 @@ func (response ListModels401JSONResponse) VisitListModelsResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListModels404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListModels404JSONResponse) VisitListModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -13371,6 +13611,7 @@ func (response RerunPin502JSONResponse) VisitRerunPinResponse(w http.ResponseWri
 }
 
 type ListProgramsRequestObject struct {
+	Params ListProgramsParams
 }
 
 type ListProgramsResponseObject interface {
@@ -13391,6 +13632,20 @@ func (response ListPrograms200JSONResponse) VisitListProgramsResponse(w http.Res
 	return err
 }
 
+type ListPrograms400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListPrograms400JSONResponse) VisitListProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPrograms401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response ListPrograms401JSONResponse) VisitListProgramsResponse(w http.ResponseWriter) error {
@@ -13401,6 +13656,20 @@ func (response ListPrograms401JSONResponse) VisitListProgramsResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPrograms404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListPrograms404JSONResponse) VisitListProgramsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -14541,6 +14810,7 @@ func (response PostProgramScore404JSONResponse) VisitPostProgramScoreResponse(w 
 }
 
 type ListProposalsRequestObject struct {
+	Params ListProposalsParams
 }
 
 type ListProposalsResponseObject interface {
@@ -14561,6 +14831,20 @@ func (response ListProposals200JSONResponse) VisitListProposalsResponse(w http.R
 	return err
 }
 
+type ListProposals400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListProposals400JSONResponse) VisitListProposalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProposals401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response ListProposals401JSONResponse) VisitListProposalsResponse(w http.ResponseWriter) error {
@@ -14571,6 +14855,20 @@ func (response ListProposals401JSONResponse) VisitListProposalsResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProposals404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListProposals404JSONResponse) VisitListProposalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -14641,6 +14939,7 @@ func (response DecideProposal409JSONResponse) VisitDecideProposalResponse(w http
 }
 
 type ListReportsRequestObject struct {
+	Params ListReportsParams
 }
 
 type ListReportsResponseObject interface {
@@ -14661,6 +14960,20 @@ func (response ListReports200JSONResponse) VisitListReportsResponse(w http.Respo
 	return err
 }
 
+type ListReports400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListReports400JSONResponse) VisitListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListReports401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response ListReports401JSONResponse) VisitListReportsResponse(w http.ResponseWriter) error {
@@ -14671,6 +14984,20 @@ func (response ListReports401JSONResponse) VisitListReportsResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReports404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListReports404JSONResponse) VisitListReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -16179,8 +16506,10 @@ func (sh *strictHandler) GetConnectorRun(w http.ResponseWriter, r *http.Request,
 }
 
 // ListDatasets operation middleware
-func (sh *strictHandler) ListDatasets(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListDatasets(w http.ResponseWriter, r *http.Request, params ListDatasetsParams) {
 	var request ListDatasetsRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ListDatasets(ctx, request.(ListDatasetsRequestObject))
@@ -17226,8 +17555,10 @@ func (sh *strictHandler) ListMyUnits(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListMemos operation middleware
-func (sh *strictHandler) ListMemos(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListMemos(w http.ResponseWriter, r *http.Request, params ListMemosParams) {
 	var request ListMemosRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ListMemos(ctx, request.(ListMemosRequestObject))
@@ -17341,8 +17672,10 @@ func (sh *strictHandler) UpdateMemo(w http.ResponseWriter, r *http.Request, id D
 }
 
 // ListModels operation middleware
-func (sh *strictHandler) ListModels(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListModels(w http.ResponseWriter, r *http.Request, params ListModelsParams) {
 	var request ListModelsRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ListModels(ctx, request.(ListModelsRequestObject))
@@ -17860,8 +18193,10 @@ func (sh *strictHandler) RerunPin(w http.ResponseWriter, r *http.Request, id Pin
 }
 
 // ListPrograms operation middleware
-func (sh *strictHandler) ListPrograms(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListPrograms(w http.ResponseWriter, r *http.Request, params ListProgramsParams) {
 	var request ListProgramsRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ListPrograms(ctx, request.(ListProgramsRequestObject))
@@ -18357,8 +18692,10 @@ func (sh *strictHandler) PostProgramScore(w http.ResponseWriter, r *http.Request
 }
 
 // ListProposals operation middleware
-func (sh *strictHandler) ListProposals(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListProposals(w http.ResponseWriter, r *http.Request, params ListProposalsParams) {
 	var request ListProposalsRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ListProposals(ctx, request.(ListProposalsRequestObject))
@@ -18414,8 +18751,10 @@ func (sh *strictHandler) DecideProposal(w http.ResponseWriter, r *http.Request, 
 }
 
 // ListReports operation middleware
-func (sh *strictHandler) ListReports(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListReports(w http.ResponseWriter, r *http.Request, params ListReportsParams) {
 	var request ListReportsRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ListReports(ctx, request.(ListReportsRequestObject))

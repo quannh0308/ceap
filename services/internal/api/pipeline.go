@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -155,21 +156,22 @@ func (s *Server) ListCapabilities(_ context.Context, _ gen.ListCapabilitiesReque
 func (s *Server) Search(ctx context.Context, req gen.SearchRequestObject) (gen.SearchResponseObject, error) {
 	q := strings.ToLower(strings.TrimSpace(req.Params.Q))
 	hits := []gen.SearchHit{}
-	datasets, err := s.deps.Catalog.ListDatasets(ctx)
+	reach := access.ReachOf(ctx)
+	datasets, err := s.deps.Catalog.ListDatasets(ctx, reach)
 	if err != nil {
 		return nil, fmt.Errorf("search: %w", err)
 	}
 	for i := range datasets {
 		hits = append(hits, gen.SearchHit{Kind: "dataset", Id: datasets[i].ID, Label: datasets[i].ID, To: "/data/" + datasets[i].ID})
 	}
-	programs, err := s.deps.Catalog.ListPrograms(ctx)
+	programs, err := s.deps.Catalog.ListPrograms(ctx, reach)
 	if err != nil {
 		return nil, fmt.Errorf("search: %w", err)
 	}
 	for i := range programs {
 		hits = append(hits, gen.SearchHit{Kind: "program", Id: programs[i].ID, Label: programs[i].ID, Note: optional("on " + programs[i].DatasetID), To: "/programs/" + programs[i].ID})
 	}
-	models, err := s.listBrainModels(ctx)
+	models, err := s.listBrainModels(ctx, reach)
 	if err != nil {
 		return nil, err
 	}
@@ -179,11 +181,11 @@ func (s *Server) Search(ctx context.Context, req gen.SearchRequestObject) (gen.S
 	return gen.Search200JSONResponse(gen.SearchHits{Items: hits[:min(maxHits, len(hits))]}), nil
 }
 
-func (s *Server) listBrainModels(ctx context.Context) ([]gen.SearchHit, error) {
+func (s *Server) listBrainModels(ctx context.Context, reach access.Reach) ([]gen.SearchHit, error) {
 	if s.deps.Home.Blobs == nil {
 		return nil, nil
 	}
-	families, err := brain.ReadIndex(ctx, s.deps.Home.Blobs)
+	families, err := s.readFamilies(ctx, reach, "search")
 	if err != nil {
 		return nil, err
 	}

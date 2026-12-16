@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/quannh0308/ceap/services/internal/access"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -28,12 +29,22 @@ type fakeCatalog struct {
 	lastLimit int
 }
 
-func (f *fakeCatalog) ListDatasets(context.Context) ([]dataset.Dataset, error) {
-	return f.datasets, f.err
+func (f *fakeCatalog) ListDatasets(ctx context.Context, reach access.Reach) ([]dataset.Dataset, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return access.Keep(ctx, reach, "catalog_datasets", "read", f.datasets, func(d *dataset.Dataset) access.Object {
+		return access.Object{Kind: "dataset", ID: d.ID}
+	})
 }
 
-func (f *fakeCatalog) ListPrograms(context.Context) ([]program.Version, error) {
-	return f.programs, f.err
+func (f *fakeCatalog) ListPrograms(ctx context.Context, reach access.Reach) ([]program.Version, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return access.Keep(ctx, reach, "catalog_programs", "read", f.programs, func(v *program.Version) access.Object {
+		return access.Object{Kind: "program", ID: v.ID}
+	})
 }
 
 func (f *fakeCatalog) ListProgramRuns(_ context.Context, id string, limit int) ([]store.Run, error) {

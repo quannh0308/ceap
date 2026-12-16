@@ -35,6 +35,7 @@ import (
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 
 	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api"
 	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/app/install"
@@ -210,6 +211,9 @@ func buildProgramSchedules(awsCfg aws.Config, cfg config.Config) api.ProgramSche
 }
 
 func startLambda(awsCfg aws.Config, cfg config.Config, deps api.Deps, orgs api.OrgRecords) {
+	if deps.Org != nil {
+		deps.Access = access.NewDecider(deps.Org.Resolver, orgs, nil)
+	}
 	proxy := httpadapter.NewV2(api.WithTestWebhook(cfg.Stage, buildTestWebhookDeps(awsCfg, cfg), api.NewHandler(api.StageGuard(cfg, deps, orgs)))).ProxyWithContext
 	lambda.Start(api.RouteEvents(proxy, api.NewServer(cfg, deps)))
 }

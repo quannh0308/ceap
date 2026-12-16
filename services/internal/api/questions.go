@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/dataset"
@@ -104,7 +105,11 @@ func (s *Server) startMining(ctx context.Context, id string) error {
 }
 
 func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored, error) {
-	programs, all, err := s.readCatalog(ctx)
+	reach, err := s.familyReach(ctx, id)
+	if err != nil {
+		return business.Stored{}, err
+	}
+	programs, all, err := s.readCatalog(ctx, reach)
 	if err != nil {
 		return business.Stored{}, err
 	}
@@ -117,7 +122,7 @@ func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored,
 		return business.Stored{}, err
 	}
 	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Worder: s.deps.Worder,
-		Models: s.deps.Models.Registry, Roles: s.deps.Roles, Confirmed: confirmed, Packs: active}
+		Models: s.deps.Models.Registry, Roles: s.deps.Roles, Confirmed: confirmed, Packs: active, Admit: admitIn(reach)}
 	st := s.deps.Questions
 	if st == nil {
 		st = discardQuestions{}
@@ -142,15 +147,15 @@ func (discardQuestions) ReadQuestions(context.Context, string) (business.Stored,
 
 func (discardQuestions) WriteQuestions(context.Context, business.Stored) error { return nil }
 
-func (s *Server) readCatalog(ctx context.Context) ([]program.Version, []dataset.Dataset, error) {
+func (s *Server) readCatalog(ctx context.Context, reach access.Reach) ([]program.Version, []dataset.Dataset, error) {
 	if s.deps.Catalog == nil {
 		return nil, nil, nil
 	}
-	programs, err := s.deps.Catalog.ListPrograms(ctx)
+	programs, err := s.deps.Catalog.ListPrograms(ctx, reach)
 	if err != nil {
 		return nil, nil, err
 	}
-	all, err := s.deps.Catalog.ListDatasets(ctx)
+	all, err := s.deps.Catalog.ListDatasets(ctx, reach)
 	return programs, all, err
 }
 

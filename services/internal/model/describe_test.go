@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"errors"
+	"github.com/quannh0308/ceap/services/internal/access"
 	"testing"
 	"time"
 
@@ -14,7 +15,7 @@ type fakePrograms struct {
 	err      error
 }
 
-func (f fakePrograms) ListPrograms(context.Context) ([]program.Version, error) {
+func (f fakePrograms) ListPrograms(context.Context, access.Reach) ([]program.Version, error) {
 	return f.versions, f.err
 }
 

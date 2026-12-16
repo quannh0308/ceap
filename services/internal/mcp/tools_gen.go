@@ -418,14 +418,15 @@ var Tools = []Tool{
 		Name:        "list_models",
 		Operation:   "ListModels",
 		Description: "List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health",
-		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{},"required":[],"type":"object"}`),
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"query":{"additionalProperties":false,"properties":{"unit":{"pattern":"^u_[a-z0-9_]{1,37}$","type":"string"}},"type":"object"}},"required":[],"type":"object"}`),
 		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
 			var in struct {
+				Query gen.ListModelsParams `json:"query"`
 			}
 			if err := decodeArgs(args, &in); err != nil {
 				return Result{}, err
 			}
-			resp, err := h.ListModels(ctx, gen.ListModelsRequestObject{})
+			resp, err := h.ListModels(ctx, gen.ListModelsRequestObject{Params: in.Query})
 			if err != nil {
 				return describeError(err), nil
 			}

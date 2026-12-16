@@ -313,6 +313,8 @@ paths:
       x-ceap-right: read
       x-ceap-object: list
       summary: List the operations agent's proposals, newest first, and whether the agent is paused for today
+      parameters:
+        - $ref: "#/components/parameters/UnitFilter"
       responses:
         "200":
           description: The proposals
@@ -322,6 +324,10 @@ paths:
                 $ref: "#/components/schemas/ProposalList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /proposals/{itemId}/decision:
     parameters:
       - name: itemId
@@ -415,6 +421,8 @@ paths:
       x-ceap-right: read
       x-ceap-object: list
       summary: List the latest version of each dataset, at most 20
+      parameters:
+        - $ref: "#/components/parameters/UnitFilter"
       responses:
         "200":
           description: The datasets
@@ -424,6 +432,10 @@ paths:
                 $ref: "#/components/schemas/DatasetList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       operationId: postDatasets
       x-ceap-right: build
@@ -820,6 +832,8 @@ paths:
       x-mcp-tool: list_models
       x-mcp-access: read
       summary: List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
+      parameters:
+        - $ref: "#/components/parameters/UnitFilter"
       responses:
         "200":
           description: One row per model, the most at stake first
@@ -829,12 +843,18 @@ paths:
                 $ref: "#/components/schemas/ModelList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /memos:
     get:
       operationId: listMemos
       x-ceap-right: read
       x-ceap-object: list
       summary: List the decision memos, newest first
+      parameters:
+        - $ref: "#/components/parameters/UnitFilter"
       responses:
         "200":
           description: The memos
@@ -844,6 +864,10 @@ paths:
                 $ref: "#/components/schemas/MemoList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       operationId: createMemo
       x-ceap-right: analyse
@@ -927,6 +951,8 @@ paths:
       x-ceap-right: read
       x-ceap-object: list
       summary: List the reports, newest first
+      parameters:
+        - $ref: "#/components/parameters/UnitFilter"
       responses:
         "200":
           description: The reports
@@ -936,6 +962,10 @@ paths:
                 $ref: "#/components/schemas/ReportList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       operationId: createReport
       x-ceap-right: analyse
@@ -1685,6 +1715,8 @@ paths:
       x-ceap-right: read
       x-ceap-object: list
       summary: List the latest version of each program with its last run status, at most 20
+      parameters:
+        - $ref: "#/components/parameters/UnitFilter"
       responses:
         "200":
           description: The programs
@@ -1694,6 +1726,10 @@ paths:
                 $ref: "#/components/schemas/ProgramList"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       operationId: postPrograms
       x-ceap-right: build
@@ -2726,6 +2762,12 @@ paths:
           $ref: "#/components/responses/Conflict"
 components:
   parameters:
+    UnitFilter:
+      name: unit
+      in: query
+      required: false
+      description: Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
+      schema: { type: string, pattern: "^u_[a-z0-9_]{1,37}$" }
     UnitId:
       name: id
       in: path

@@ -10,7 +10,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
@@ -77,7 +79,8 @@ func readCatalogID(item map[string]types.AttributeValue) string {
 	return id
 }
 
-func (c *Catalog) ListDatasets(ctx context.Context) ([]dataset.Dataset, error) {
+// ListDatasets reads the latest version of each dataset and keeps the ones in reach.
+func (c *Catalog) ListDatasets(ctx context.Context, reach access.Reach) ([]dataset.Dataset, error) {
 	items, err := c.queryLatestItems(ctx, DatasetCatalogKey)
 	if err != nil {
 		return nil, err
@@ -94,10 +97,13 @@ func (c *Catalog) ListDatasets(ctx context.Context) ([]dataset.Dataset, error) {
 		}
 		out = append(out, d)
 	}
-	return out, nil
+	return access.Keep(ctx, reach, "catalog_datasets", org.Read, out, func(d *dataset.Dataset) access.Object {
+		return access.Object{Kind: "dataset", ID: d.ID}
+	})
 }
 
-func (c *Catalog) ListPrograms(ctx context.Context) ([]program.Version, error) {
+// ListPrograms reads the latest version of each program and keeps the ones in reach.
+func (c *Catalog) ListPrograms(ctx context.Context, reach access.Reach) ([]program.Version, error) {
 	items, err := c.queryLatestItems(ctx, ProgramCatalogKey)
 	if err != nil {
 		return nil, err
@@ -110,7 +116,9 @@ func (c *Catalog) ListPrograms(ctx context.Context) ([]program.Version, error) {
 		}
 		out = append(out, v)
 	}
-	return out, nil
+	return access.Keep(ctx, reach, "catalog_programs", org.Read, out, func(v *program.Version) access.Object {
+		return access.Object{Kind: "program", ID: v.ID}
+	})
 }
 
 func (c *Catalog) ListProgramRuns(ctx context.Context, programID string, limit int) ([]Run, error) {
