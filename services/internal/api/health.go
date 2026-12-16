@@ -46,21 +46,7 @@ type MonitorGateEvent struct {
 	Phase   string `json:"phase"`
 }
 
-var featureLabels = map[string]string{
-	"days_to_delivery": "Days from purchase to delivery", "days_late": "Days late against the promised date",
-	"freight_share": "Freight as a share of the price", "item_count": "Items in the order", "price": "Order price",
-	"category": "Product category", "photos": "Product photos", "description_length": "Product description length",
-	"region": "Buyer region", "past_orders": "Buyer's earlier orders", "past_reviews": "Buyer's earlier reviews",
-	"past_written": "Buyer's earlier written reviews", "days_since_prev": "Days since the buyer's last order",
-	"chance": "The model's chances",
-}
-
-func labelOf(feature string) string {
-	if l, ok := featureLabels[feature]; ok {
-		return l
-	}
-	return strings.ReplaceAll(feature, "_", " ")
-}
+func labelOf(feature string) string { return health.LabelOf(feature) }
 
 func splitRef(ref string) (outcome, family string) {
 	outcome, family, _ = strings.Cut(ref, "@")
@@ -119,7 +105,7 @@ func (s *Server) GetModelHealth(ctx context.Context, req gen.GetModelHealthReque
 	}
 	for i := range records {
 		h := &records[i]
-		out.Series = append(out.Series, gen.HealthPoint{DataVersion: h.DataVersion, Replay: optional(h.Replay), State: h.State, Reason: h.Reason, Drifted: intPtr(health.CountDrifted(h))})
+		out.Series = append(out.Series, gen.HealthPoint{DataVersion: h.DataVersion, Replay: optional(h.Replay), State: h.State, Reason: health.Words(h.Reason), Drifted: intPtr(health.CountDrifted(h))})
 	}
 	if family != "" && s.deps.Health.Store != nil {
 		if skip, err := s.deps.Health.Store.ReadSkip(ctx, family); err == nil && skip != "" {
@@ -185,7 +171,7 @@ func (s *Server) pinHealth(ctx context.Context, w *pin.Writer, r *health.Record,
 }
 
 func (s *Server) fillHealth(ctx context.Context, w *pin.Writer, out *gen.ModelHealth, r *health.Record, m *brain.Model) error {
-	out.State, out.Reason, out.Verdict = r.State, r.Reason, health.Verdict(r)
+	out.State, out.Reason, out.Verdict = r.State, health.Words(r.Reason), health.Verdict(r)
 	out.DataVersion, out.Replay, out.CheckedAt = &r.DataVersion, optional(r.Replay), optional(r.At)
 	out.Decider, out.TooFew = optional(r.Decider), &r.Drift.TooFew
 	if r.ModelVersion > 0 {

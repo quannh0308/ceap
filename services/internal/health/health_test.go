@@ -54,3 +54,10 @@ func TestShadowCardNamesTheChallenger(t *testing.T) {
 		t.Fatalf("card %+v", c)
 	}
 }
+
+func TestWordsNamesTheFlags(t *testing.T) {
+	got := Words("the same flag on 2 data versions in a row: concept, drift:days_late, drift:chance")
+	if got != "the same flag on 2 data versions in a row: concept drift, days late against the promised date, the model's chances" {
+		t.Fatalf("got %q", got)
+	}
+}

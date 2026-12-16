@@ -4,6 +4,7 @@ package health
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -132,6 +133,35 @@ type Line struct {
 	DataVersion   int
 }
 
+var FeatureLabels = map[string]string{
+	"days_to_delivery": "Days from purchase to delivery", "days_late": "Days late against the promised date",
+	"freight_share": "Freight as a share of the price", "item_count": "Items in the order", "price": "Order price",
+	"category": "Product category", "photos": "Product photos", "description_length": "Product description length",
+	"region": "Buyer region", "past_orders": "Buyer's earlier orders", "past_reviews": "Buyer's earlier reviews",
+	"past_written": "Buyer's earlier written reviews", "days_since_prev": "Days since the buyer's last order",
+	"chance": "The model's chances",
+}
+
+// LabelOf names a feature in plain words.
+func LabelOf(feature string) string {
+	if l, ok := FeatureLabels[feature]; ok {
+		return l
+	}
+	return strings.ReplaceAll(feature, "_", " ")
+}
+
+var flagWord = regexp.MustCompile(`drift:([a-z_]+)|\bconcept\b`)
+
+// Words names the flags of a monitor reason in plain words.
+func Words(reason string) string {
+	return flagWord.ReplaceAllStringFunc(reason, func(m string) string {
+		if m == "concept" {
+			return "concept drift"
+		}
+		return strings.ToLower(LabelOf(strings.TrimPrefix(m, "drift:"))[:1]) + LabelOf(strings.TrimPrefix(m, "drift:"))[1:]
+	})
+}
+
 // Newest returns the newest record, or nil.
 func Newest(records []Record) *Record {
 	if len(records) == 0 {
@@ -158,17 +188,18 @@ func Verdict(r *Record) string {
 	if r.Replay != "" {
 		where += " (" + r.Replay + ")"
 	}
+	reason := Words(r.Reason)
 	switch {
 	case r.Drift.TooFew && r.Drift.Records != nil:
 		return fmt.Sprintf("Too few records to judge on %s (%d, need %d).", where, *r.Drift.Records, MinRecords)
 	case r.State == Attention:
-		return "Needs attention on " + where + ": " + r.Reason + "."
+		return "Needs attention on " + where + ": " + reason + "."
 	case r.State == Watch:
-		return "Watch on " + where + ": " + r.Reason + "."
+		return "Watch on " + where + ": " + reason + "."
 	case r.State == NotMonitored:
-		return "Not monitored on " + where + ": " + r.Reason + "."
+		return "Not monitored on " + where + ": " + reason + "."
 	}
-	return "Healthy on " + where + ": " + r.Reason + "."
+	return "Healthy on " + where + ": " + reason + "."
 }
 
 // CountDrifted counts the features in state drifted.
