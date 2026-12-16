@@ -273,6 +273,7 @@ func (s *Server) PutEnforce(ctx context.Context, req gen.PutEnforceRequestObject
 func mapOrgError(err error, body gen.Error) (int, gen.Error, bool) {
 	var field *org.FieldError
 	var forbidden *org.ForbiddenError
+	var limit *org.LimitError
 	switch {
 	case errors.As(err, &field):
 		body.Code, body.Details = "invalid_request", []any{map[string]string{"field": field.Field, "reason": field.Reason}}
@@ -281,6 +282,10 @@ func mapOrgError(err error, body gen.Error) (int, gen.Error, bool) {
 		body.Code, body.Message = "forbidden", forbidden.Error()
 		body.Details = []any{map[string]string{"right": string(forbidden.Need), "unit": forbidden.Unit}}
 		return http.StatusForbidden, body, true
+	case errors.As(err, &limit):
+		body.Code, body.Message = "limit_reached", limit.Error()
+		body.Details = []any{map[string]string{"kind": limit.Kind, "unit": limit.Unit}}
+		return http.StatusConflict, body, true
 	case errors.Is(err, org.ErrNoPerson):
 		body.Code = "unauthorized"
 		return http.StatusUnauthorized, body, true

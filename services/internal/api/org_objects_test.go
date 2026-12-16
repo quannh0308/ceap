@@ -2,10 +2,13 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/need"
 	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/org/orgtest"
@@ -82,5 +85,13 @@ func TestSetDataOwnerTakesUnitAndSteward(t *testing.T) {
 	}
 	if code, _ := serve(t, deps, http.MethodPut, "/org/units/u_care/limits", `{"glueUsdMonth":6}`); code != http.StatusBadRequest {
 		t.Fatalf("child above parent: %d", code)
+	}
+}
+
+func TestALimitRefusalIsAConflictThatNamesTheUnit(t *testing.T) {
+	err := fmt.Errorf("start ceap-dev-checks: %w", &org.LimitError{Kind: org.KindGlue, Unit: "u_payments", UnitName: "Payments", Limit: 0.5, Used: 0.44})
+	code, body, ok := mapOrgError(err, gen.Error{})
+	if !ok || code != http.StatusConflict || body.Code != "limit_reached" || !strings.Contains(body.Message, "Glue budget of Payments") {
+		t.Fatalf("%d %+v", code, body)
 	}
 }
