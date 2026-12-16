@@ -141,9 +141,9 @@ function ConfirmBar({ busy, error, onConfirm }: { busy: boolean; error: Error | 
 
 function ConfirmedBanner({ at, onEdit }: { at: string | null; onEdit: () => void }) {
   return (
-    <Banner tone="success" icon="check" action={<Button variant="text" onClick={onEdit}>Edit</Button>}>
-      Meanings confirmed{at ? ` on ${day(at)}` : ''}. Open a row for its chart and detail.
-    </Banner>
+    <p className="muted confirmed-line">
+      Meanings confirmed{at ? ` on ${day(at)}` : ''}. Open a row for its chart and detail. <Button variant="text" onClick={onEdit}>Edit</Button>
+    </p>
   );
 }
 
