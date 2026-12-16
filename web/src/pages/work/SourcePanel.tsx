@@ -158,6 +158,7 @@ const KIND_WORDS: Record<string, string> = { sql: 'Counted by SQL', job: 'Writte
 
 export function unitOf(pin: Pin): string {
   if (pin.params?.unit) return pin.params.unit;
+  if (pin.job === 'monitor' && /^PSI |AUC/.test(pin.label ?? '')) return 'score';
   const v = pin.value;
   return v !== undefined && !Number.isInteger(v) && v >= 0 && v <= 1 ? 'share' : 'count';
 }

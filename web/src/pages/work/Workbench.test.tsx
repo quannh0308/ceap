@@ -107,4 +107,5 @@ test('helpers count states, format pinned values and read a pin unit', () => {
   expect(unitOf({ ...sqlPin, value: 0.95 })).toBe('share');
   expect(unitOf({ ...sqlPin, params: { unit: 'count' } })).toBe('count');
   expect(unitOf({ ...sqlPin, value: 31.1 })).toBe('count');
+  expect(unitOf({ ...sqlPin, kind: 'job', job: 'monitor', label: 'PSI of Days late', value: 0.39 })).toBe('score');
 });
