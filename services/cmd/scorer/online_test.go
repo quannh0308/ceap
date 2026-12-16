@@ -31,22 +31,6 @@ func (f *fakeOnline) PutOnlineScore(_ context.Context, o store.OnlineScore) erro
 
 func (f *fakeOnline) GetShadowState(context.Context, string) (bool, error) { return !f.live, nil }
 
-type endpointRegistry struct{ endpoint string }
-
-func (e endpointRegistry) GetChampion(context.Context, string) (model.Version, bool, error) {
-	return model.Version{Version: 9, Endpoint: e.endpoint}, true, nil
-}
-
-type flakyRemote struct{ calls, fails int }
-
-func (f *flakyRemote) InvokeEndpoint(context.Context, string, []string, map[string]float64) (float64, error) {
-	f.calls++
-	if f.calls <= f.fails {
-		return 0, errors.New("cold")
-	}
-	return 0.4, nil
-}
-
 func newOnlineScorer(t *testing.T, spec string, st *fakeOnline) *OnlineScorer {
 	t.Helper()
 	c, _ := newTestChecker(t)
@@ -100,25 +84,6 @@ func TestScoreRecordErrors(t *testing.T) {
 	s.Programs = fakePrograms{spec: "program: ["}
 	if _, err := s.ScoreRecord(context.Background(), "p", gen.ScoreRequest{Subject: "o1"}); err == nil {
 		t.Fatal("want parse error")
-	}
-}
-
-func TestScoreRecordUsesTheEndpointWithOneRetry(t *testing.T) {
-	remote := &flakyRemote{fails: 1}
-	s := newOnlineScorer(t, reviewSpec(t), &fakeOnline{row: map[string]float64{"a": 1}})
-	s.Registry, s.Remote = endpointRegistry{endpoint: "ceap-dev-response"}, remote
-	record := map[string]float64{"b": 2}
-	got, err := s.ScoreRecord(context.Background(), "review-request", gen.ScoreRequest{Subject: "o1", Record: &record})
-	if err != nil || got.Score != 0.4 || got.ModelVersion != 9 || remote.calls != 2 {
-		t.Fatalf("got %+v err %v calls %d", got, err, remote.calls)
-	}
-	remote.calls, remote.fails = 0, 2
-	if _, err := s.ScoreRecord(context.Background(), "review-request", gen.ScoreRequest{Subject: "o1"}); err == nil {
-		t.Fatal("two cold calls must fail so batch is the fallback")
-	}
-	s.Remote = nil
-	if _, err := s.ScoreRecord(context.Background(), "review-request", gen.ScoreRequest{Subject: "o1"}); err == nil {
-		t.Fatal("no client must fail")
 	}
 }
 

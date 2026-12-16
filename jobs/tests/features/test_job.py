@@ -116,7 +116,7 @@ def test_write_features_records_cutoff_and_versions(olist: SparkSession) -> None
     assert body["dataset_versions"] == {"olist_fixture": 3}
     assert body["rows"] == manifest.rows > 0
     recipe = body["recipe"]
-    assert recipe["path"] == "sagemaker" and recipe["data"][0]["dataset"] == "olist_fixture"
+    assert recipe["path"] == "program" and recipe["data"][0]["dataset"] == "olist_fixture"
     assert "holdout (control group)" in recipe["label"]["bias"]
     split = recipe["split"]
     assert split["train"]["rows"] + split["calibration"]["rows"] + split["test"]["rows"] > 500

@@ -4,7 +4,7 @@ import { TrustDetails, TrustLine } from './Trust';
 import { describeTrust, listIntervals, listRecipe, nameBaseline, type ModelTrust, type Recipe } from './trustWords';
 
 const RECIPE: Recipe = {
-  path: 'sagemaker',
+  path: 'program',
   data: [{ dataset: 'olist', version: 3, snapshot: '5133812957082448255' }],
   features: ['n_events', 'avg_delay_days'],
   label: { definition: 'the final success outcome of a treated action', bias: 'trains only on people CEAP acted on' },
@@ -14,7 +14,7 @@ const RECIPE: Recipe = {
   classWeight: { scalePosWeight: 3 },
   rule: { name: 'the champion model' },
   judge: { measure: 'lift', minLift: 0.02, budget: 20, maxCalibration: 0.05, draws: 1000 },
-  code: { gitSha: 'abc1234', xgboost: 'sagemaker-xgboost:1.7-1', python: '3.11.9', numpy: '1.26.4' },
+  code: { gitSha: 'abc1234', xgboost: '2.1.3', python: '3.11.9', numpy: '1.26.4' },
 };
 const TRUST: ModelTrust = {
   baseRate: 0.25,
@@ -41,6 +41,7 @@ test('the trust line comes first and says why a model can or cannot be trusted',
 test('intervals name the baseline each path compares with', () => {
   expect(nameBaseline(RECIPE)).toBe('the champion model');
   expect(nameBaseline({ path: 'brain' })).toBe('the rule');
+  expect(nameBaseline({ path: 'program' })).toBe('the baseline');
   expect(nameBaseline({ path: 'sagemaker' })).toBe('the baseline');
   expect(listIntervals(RECIPE, TRUST)).toEqual([
     ['AUC, 95% interval', '0.61 to 0.70'],
@@ -62,6 +63,7 @@ test('the recipe lists data, label, split, settings and code', () => {
   expect(rows.Code).toMatch(/git abc1234/);
   const brain = Object.fromEntries(listRecipe({ path: 'brain', rule: { name: 'days late', version: 2 }, judge: { measure: 'liftAtTop', minLiftAtTop: 0.1, minGapLow: 0 } }));
   expect(brain['Training path']).toBe('The brain');
+  expect(Object.fromEntries(listRecipe({ path: 'sagemaker' }))['Training path']).toBe('A program model');
   expect(brain['Rule baseline']).toBe('days late (version 2)');
   expect(brain['Promotion bar']).toMatch(/top-10% gain over the rule at least 10%/);
 });

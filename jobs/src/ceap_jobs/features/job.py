@@ -235,7 +235,7 @@ def export_training_csv(
     s3: ObjectWriter, bucket: str, prefix: str, features: DataFrame
 ) -> dict[str, Any]:
     columns = list_model_features(features.columns)
-    recipe: dict[str, Any] = {"path": "sagemaker", "features": columns}
+    recipe: dict[str, Any] = {"path": "program", "features": columns}
     try:
         train, validation = split_by_time([r.asDict() for r in features.collect()])
     except TrainError as err:

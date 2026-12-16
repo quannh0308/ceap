@@ -214,7 +214,7 @@ erDiagram
 - A Run always points to one Program version, so a readout can be traced to
   the exact spec that produced it. It also records the version of every
   dataset it read, so a replay of a combined program reads the same rows.
-- On the response model path, a Model version becomes the champion model
+- On the program model path, a Model version becomes the champion model
   only by beating the current champion model (or the rule baseline when
   there is none) at the same budget. On the
   brain path, it becomes the champion model only by beating the rule

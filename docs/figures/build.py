@@ -122,8 +122,7 @@ def training():
             arrow(),
             group("Step Functions workflow", "purple",
                   card("Features", "Glue Spark, point in time", icon="glue"), arrow(),
-                  card("Train", "SageMaker job, XGBoost", icon="sagemaker"), arrow(),
-                  card("Evaluate", "offline, vs champion, at a fixed action budget", glyph="check", color="amber"), arrow("wins"),
+                  card("Train and judge", "Glue job, XGBoost, vs champion at a fixed action budget", icon="glue"), arrow("wins"),
                   card("Register", "S3 model file, DynamoDB record", icon="ddb"))) +
         row("Score",
             group("Batch", "blue", card("Glue scoring job", "daily gaps", icon="glue")),
@@ -249,7 +248,7 @@ def entities():
                   card("Outcome", "success metric per gap", glyph="check", color="green"), arrow(),
                   card("Readout", "lift vs holdout", glyph="chart", color="green")),
             arrow("trains"),
-            group("Models", "red", card("Model version", "scores proposals once promoted", icon="sagemaker"))) +
+            group("Models", "red", card("Model version", "scores proposals once promoted", glyph="chart", color="red"))) +
         legend([(None, "Some entities are computed, not stored (Proposal scores, Readout). The doc lists where each one lives.")]))
     render("fig7_entities", "CEAP entities: define, run, learn", body)
 

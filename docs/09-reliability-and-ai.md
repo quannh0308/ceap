@@ -76,7 +76,7 @@ person or an approval token decides.
 | Long app calls | SQS and a worker Lambda (20) | Step Functions per run | raise the API timeout (capped at 29 s by API Gateway) |
 | Vector store for Enrich | S3 Vectors, scales to zero (22) | OpenSearch Serverless (hourly minimum cost) | pgvector on Aurora (always on) |
 | Agent runtime | Lambda with Bedrock Converse tool use (24) | Bedrock Agents | an outside agent framework on containers |
-| Online scoring | Lambda scorer for tree models, SageMaker Serverless Inference only for others (25) | always-on SageMaker endpoints | batch only |
+| Online scoring | Lambda scorer for tree models (25) | always-on SageMaker endpoints | batch only |
 
 Same criteria for each choice: cost when idle, failure modes, effort, and
 how much new infrastructure a reader must learn.
@@ -152,8 +152,8 @@ and field names are in [how CEAP learns](13-how-ceap-learns.md).
   set), `top10` (a top-10% list can hold 5 positives), `maturity` (every
   example had its full follow-up time), `entities` (no entity in both
   splits) and `leak` (no single feature has an AUC above 0.98). A failure
-  sets the state `failed_checks`. On the response model path the state
-  machine then stops before SageMaker, so no training is paid for.
+  sets the state `failed_checks`. On the program model path the state
+  machine then stops before the train job, so no training is paid for.
 - **Calibrated chances.** An isotonic calibration map is fitted on the
   calibration slice, the newest 15% of the train split. Platt scaling
   replaces it when the test set has fewer than 1,000 examples. Each
@@ -183,7 +183,7 @@ The `response-propensity` model of `olist-review-request` (version 4)
 has state `failed_checks`: its replay labels are 98.65% positive, so the
 train split holds 6 negatives and the test set 2, under the 10 needed.
 
-**Limits.** The response model path serves raw scores: its calibration
+**Limits.** The program model path serves raw scores: its calibration
 gates promotion only. Versions saved before milestone 38 show "Recipe
 not recorded". The brain path has no drift check yet.
 

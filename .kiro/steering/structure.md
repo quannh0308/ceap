@@ -42,7 +42,7 @@ jobs/                       Python uv project, package ceap_jobs
   src/ceap_jobs/status      per-record status columns (milestone 35)
   src/ceap_jobs/gaps        run a program's gap SQL, eligibility
   src/ceap_jobs/features    point-in-time features
-  src/ceap_jobs/train       SageMaker training entry point
+  src/ceap_jobs/train       program model training (Glue)
   src/ceap_jobs/score       batch scoring
   src/ceap_jobs/outcomes    outcomes and holdout readouts
   src/ceap_jobs/data        public dataset download, fixture generator
@@ -63,7 +63,7 @@ import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 | `ceap-<stage>-foundation` | Cognito, KMS key, landing and artifacts buckets, Secrets Manager prefix, Budgets alarm |
 | `ceap-<stage>-data` | S3 table bucket, namespace `ceap`, Glue jobs, Athena workgroup, Firehose |
 | `ceap-<stage>-control` | HTTP API, Lambdas, DynamoDB table, Step Functions, EventBridge bus |
-| `ceap-<stage>-ml` | SageMaker role, training workflow, Scheduler (from milestone 10) |
+| `ceap-<stage>-ml` | training workflow, Scheduler (from milestone 10) |
 | `ceap-<stage>-web` | GUI bucket and CloudFront (from milestone 13) |
 | `ceap-<stage>-app-<id>` | one Lambda app's function and role (from milestone 15) |
 

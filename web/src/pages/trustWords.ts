@@ -7,11 +7,15 @@ type Span = components['schemas']['RowSpan'];
 
 const MAX_CALIBRATION = 0.05;
 
+function isProgramModel(recipe?: Recipe): boolean {
+  return recipe?.path === 'program' || recipe?.path === 'sagemaker';
+}
+
 export function describeTrust(recipe?: Recipe, trust?: ModelTrust): string {
   if (!recipe && !trust) return 'Recipe not recorded: this version was trained before CEAP saved recipes.';
   const failed = (trust?.checks ?? []).filter((c) => !c.passed);
   if (failed.length > 0) return `Not trusted: ${failed.map((c) => `${c.name} check failed (${c.detail})`).join('; ')}.`;
-  return describeCalibrated(trust?.calibrationAfter, recipe?.path === 'sagemaker');
+  return describeCalibrated(trust?.calibrationAfter, isProgramModel(recipe));
 }
 
 function describeCalibrated(after: number | undefined, ranked: boolean): string {
@@ -22,7 +26,7 @@ function describeCalibrated(after: number | undefined, ranked: boolean): string 
 }
 
 export function nameBaseline(recipe?: Recipe): string {
-  return recipe?.path === 'sagemaker' ? recipe.rule?.name ?? 'the baseline' : 'the rule';
+  return isProgramModel(recipe) ? recipe?.rule?.name ?? 'the baseline' : 'the rule';
 }
 
 function formatSigned(n: number): string {
@@ -82,7 +86,7 @@ function keep(rows: [string, string | undefined][]): [string, string][] {
 function listSource(recipe: Recipe): [string, string | undefined][] {
   const label = recipe.label;
   return [
-    ['Training path', recipe.path === 'sagemaker' ? 'SageMaker' : 'The brain'],
+    ['Training path', isProgramModel(recipe) ? 'A program model' : 'The brain'],
     ['Data read', describeData(recipe)],
     ['Features', recipe.features && `${count(recipe.features.length)}: ${recipe.features.join(', ')}`],
     ['Label', label?.definition],

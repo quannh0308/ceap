@@ -12,7 +12,7 @@ from ceap_jobs.train.job import (
     split_by_time,
 )
 from tests.features.olist import PROGRAM, load_olist
-from tests.train.fake_sagemaker import train_fake_model
+from tests.train.fake_model import train_fake_model
 
 RUN_DAY = date(2018, 10, 1)
 BUDGET = 20

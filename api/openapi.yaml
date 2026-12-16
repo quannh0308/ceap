@@ -6705,7 +6705,7 @@ components:
       type: object
       description: Everything needed to train the same model version again
       properties:
-        path: { type: string, pattern: "^(sagemaker|brain)$" }
+        path: { type: string, pattern: "^(program|sagemaker|brain)$" }
         data:
           type: array
           items:

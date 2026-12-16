@@ -1,6 +1,5 @@
 import { Duration } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
@@ -8,18 +7,11 @@ import { UNIT_ARG, readOwnerUnit } from './owner-unit';
 import { busName, stateTableName } from './ingest-jobs';
 import type { MlStackProps } from './ml-stack';
 
-export const XGBOOST_ACCOUNTS: Record<string, string> = {
-  'us-east-1': '683313688378',
-  'us-west-2': '246618743249',
-  'eu-west-1': '141502667606',
-  'eu-central-1': '492215442770',
+export const HYPERPARAMETERS = {
+  objective: 'binary:logistic', num_round: '200', max_depth: '4', eta: '0.1', eval_metric: 'auc', seed: '7', tree_method: 'exact', base_score: '0.5',
 };
-export const XGBOOST_TAG = 'sagemaker-xgboost:1.7-1';
-export const HYPERPARAMETERS = { objective: 'binary:logistic', num_round: '200', max_depth: '4', eta: '0.1', eval_metric: 'auc', seed: '7' };
 
-interface TrainStateProps extends MlStackProps {
-  sagemakerRole: iam.IRole;
-}
+type TrainStateProps = MlStackProps;
 
 const TRAIN_DAY_EXPR = '($exists($states.input.run_day) ? $states.input.run_day : $substring($states.context.Execution.StartTime, 0, 10))';
 const TRAIN_DAY = `{% ${TRAIN_DAY_EXPR} %}`;
@@ -27,11 +19,7 @@ const TARGET_EXPR = "$merge([$exists($states.input.program) ? {'program': $state
 const programExpr = (template: string) => `$exists($states.input.program) ? $states.input.program : ${template}.program`;
 const MODEL_PK = "{'S': 'MODEL#' & $model}";
 const HYPER_EXPR = `$merge([${JSON.stringify(HYPERPARAMETERS)}, {'scale_pos_weight': $string($manifest.recipe.classWeight.scalePosWeight)}])`;
-const s3Uri = (bucket: s3.IBucket, key: string) => `{% 's3://${bucket.bucketName}/' & ${key} %}`;
-
-export function xgboostImage(region: string): string {
-  return `${XGBOOST_ACCOUNTS[region] ?? XGBOOST_ACCOUNTS['us-east-1']}.dkr.ecr.${region}.amazonaws.com/${XGBOOST_TAG}`;
-}
+const modelKey = (file: string) => `'models/' & $model & '/' & $string($version) & '/${file}'`;
 
 export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.IChainable {
   const programs = Object.fromEntries(props.programs.map((p) => [p.model, p]));
@@ -45,7 +33,11 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
     },
   });
   const champion = readChampion(scope, props);
-  const train = trainJob(scope, props);
+  const train = runGlue(scope, 'Train', props.trainJobName, {
+    '--prefix': '{% $prefix %}', '--k': '{% $string($spec.budgetPerDay) %}', '--min_lift': '{% $string($spec.minLift) %}',
+    '--model_key': `{% ${modelKey('booster.json')} %}`, '--trees_key': `{% ${modelKey('trees.json')} %}`,
+    '--hyperparameters': `{% $string(${HYPER_EXPR}) %}`, '--unit': UNIT_ARG,
+  }, { artifact: `{% 's3://${props.artifacts.bucketName}/' & ${modelKey('booster.json')} %}` });
   const unknown = new sfn.Fail(scope, 'UnknownModel', { error: 'model_not_found', cause: 'the model is not declared by any program' });
   const known = sfn.Choice.jsonata(scope, 'IsKnown').when(sfn.Condition.jsonata('{% $exists($spec) %}'), champion).otherwise(unknown);
   const decide = sfn.Choice.jsonata(scope, 'Decide')
@@ -60,13 +52,6 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
     .next(readManifest(scope, props))
     .next(checkLabels(scope, props, train));
   train
-    .next(createModel(scope, props))
-    .next(transformJob(scope, props))
-    .next(runGlue(scope, 'Evaluate', props.trainJobName, {
-      '--prefix': '{% $prefix %}', '--k': '{% $string($spec.budgetPerDay) %}', '--min_lift': '{% $string($spec.minLift) %}',
-      '--model_artifact': '{% $artifact %}', '--trees_key': "{% 'models/' & $model & '/' & $string($version) & '/trees.json' %}",
-      '--hyperparameters': `{% $string(${HYPER_EXPR}) %}`, '--xgboost': XGBOOST_TAG, '--unit': UNIT_ARG,
-    }))
     .next(readMetrics(scope, props))
     .next(readScores(scope, props))
     .next(decide);
@@ -117,74 +102,17 @@ function nextVersion(scope: Construct, props: TrainStateProps): tasks.CallAwsSer
       ReturnValues: 'UPDATED_NEW',
     },
     iamResources: [tableArn(props)],
-    assign: { version: '{% $number($states.result.Attributes.next.N) %}', job: "{% 'ceap-' & $model & '-' & $states.result.Attributes.next.N %}" },
+    assign: { version: '{% $number($states.result.Attributes.next.N) %}' },
   });
 }
 
-function runGlue(scope: Construct, id: string, jobName: string, args: Record<string, string>): tasks.GlueStartJobRun {
+function runGlue(scope: Construct, id: string, jobName: string, args: Record<string, string>, assign?: Record<string, string>): tasks.GlueStartJobRun {
   return tasks.GlueStartJobRun.jsonata(scope, id, {
     glueJobName: jobName,
     integrationPattern: sfn.IntegrationPattern.RUN_JOB,
     taskTimeout: sfn.Timeout.duration(Duration.minutes(30)),
     arguments: sfn.TaskInput.fromObject(args),
-  });
-}
-
-function trainJob(scope: Construct, props: TrainStateProps): sfn.CustomState {
-  return new sfn.CustomState(scope, 'Train', {
-    stateJson: {
-      Type: 'Task',
-      Resource: 'arn:aws:states:::sagemaker:createTrainingJob.sync',
-      Arguments: {
-        TrainingJobName: '{% $job %}',
-        RoleArn: props.sagemakerRole.roleArn,
-        AlgorithmSpecification: { TrainingImage: xgboostImage(props.config.region), TrainingInputMode: 'File' },
-        HyperParameters: `{% ${HYPER_EXPR} %}`,
-        InputDataConfig: [{
-          ChannelName: 'train',
-          ContentType: 'text/csv',
-          DataSource: { S3DataSource: { S3DataType: 'S3Prefix', S3Uri: s3Uri(props.artifacts, "$prefix & '/train.csv'") } },
-        }],
-        OutputDataConfig: { S3OutputPath: s3Uri(props.artifacts, "'models/' & $model & '/'"), KmsKeyId: props.key.keyArn },
-        ResourceConfig: { InstanceCount: 1, InstanceType: 'ml.m5.large', VolumeSizeInGB: 10, VolumeKmsKeyId: props.key.keyArn },
-        StoppingCondition: { MaxRuntimeInSeconds: 3600 },
-      },
-      Assign: { artifact: '{% $states.result.ModelArtifacts.S3ModelArtifacts %}' },
-    },
-  });
-}
-
-function createModel(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
-  return tasks.CallAwsService.jsonata(scope, 'CreateModel', {
-    service: 'sagemaker',
-    action: 'createModel',
-    parameters: {
-      ModelName: '{% $job %}',
-      ExecutionRoleArn: props.sagemakerRole.roleArn,
-      PrimaryContainer: { Image: xgboostImage(props.config.region), ModelDataUrl: '{% $artifact %}' },
-    },
-    iamResources: [`arn:aws:sagemaker:${props.config.region}:${props.config.account}:model/ceap-*`],
-  });
-}
-
-function transformJob(scope: Construct, props: TrainStateProps): sfn.CustomState {
-  return new sfn.CustomState(scope, 'ScoreValidation', {
-    stateJson: {
-      Type: 'Task',
-      Resource: 'arn:aws:states:::sagemaker:createTransformJob.sync',
-      Arguments: {
-        TransformJobName: '{% $job %}',
-        ModelName: '{% $job %}',
-        TransformInput: {
-          ContentType: 'text/csv',
-          SplitType: 'Line',
-          DataSource: { S3DataSource: { S3DataType: 'S3Prefix', S3Uri: s3Uri(props.artifacts, "$prefix & '/score/'") } },
-        },
-        DataProcessing: { InputFilter: '$[1:]' },
-        TransformOutput: { S3OutputPath: s3Uri(props.artifacts, "$prefix & '/predictions/'"), KmsKeyId: props.key.keyArn },
-        TransformResources: { InstanceCount: 1, InstanceType: 'ml.m5.large', VolumeKmsKeyId: props.key.keyArn },
-      },
-    },
+    assign,
   });
 }
 

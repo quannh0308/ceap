@@ -3,12 +3,13 @@ import json
 import math
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any, Protocol
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
-from ceap_jobs import audit
+from ceap_jobs import audit, learn
 from ceap_jobs.brain.bands import build_bands, chance_per_person, predict_by_band
 from ceap_jobs.brain.examples import (
     CALIBRATION_SHARE,
@@ -93,26 +94,7 @@ HYPERPARAMETERS: dict[str, Any] = {
 }
 
 
-class Booster:
-    def __init__(self, booster: Any) -> None:
-        self.booster = booster
-
-    def __call__(self, rows: list[list[float]]) -> Sequence[float]:
-        import xgboost  # type: ignore[import-not-found]
-
-        matrix = xgboost.DMatrix(rows, feature_names=list(FEATURES))
-        return [float(v) for v in self.booster.predict(matrix)]
-
-    def save(self) -> bytes:
-        return bytes(self.booster.save_raw("json"))
-
-
-def load_booster(raw: bytes) -> Booster:
-    import xgboost
-
-    booster = xgboost.Booster()
-    booster.load_model(bytearray(raw))
-    return Booster(booster)
+load_booster = partial(learn.load_booster, names=FEATURES)
 
 
 class Calibrated:
@@ -127,15 +109,7 @@ class Calibrated:
         return save() if save else None
 
 
-def train_xgboost(
-    x: list[list[float]], y: list[int], params: dict[str, Any]
-) -> tuple[Predict, dict[str, float]]:
-    import xgboost
-
-    settings = {k: v for k, v in params.items() if k != "num_round"}
-    matrix = xgboost.DMatrix(x, label=y, feature_names=list(FEATURES))
-    booster = xgboost.train(settings, matrix, int(params["num_round"]))
-    return Booster(booster), dict(booster.get_score(importance_type="total_gain"))
+train_xgboost = partial(learn.train_xgboost, names=FEATURES)
 
 
 def to_matrix(rows: Sequence[dict[str, Any]]) -> list[list[float]]:

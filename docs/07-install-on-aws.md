@@ -14,7 +14,7 @@ nothing runs, the cost is a few dollars a month.
 
 | Need | Why |
 |---|---|
-| An AWS account and a region with Amazon S3 Tables, AWS Glue 5.0, Amazon Bedrock and Amazon SageMaker | CEAP uses all four |
+| An AWS account and a region with Amazon S3 Tables, AWS Glue 5.0, and Amazon Bedrock | CEAP uses all three |
 | An IAM role or user that can create CloudFormation stacks and IAM roles (for example `AdministratorAccess` on a sandbox account) | the deploy creates roles, buckets, tables and Lambdas |
 | A machine with `git`, `bash`, `make` and [mise](https://mise.jdx.dev) | mise installs the pinned Go, Python, Node, uv and Java |
 | The AWS CLI v2, signed in to that account (`aws sts get-caller-identity` works) | the deploy and the admin step call AWS |
@@ -222,7 +222,7 @@ approval token that you create in the GUI under **Settings > Agent access**.
 
 - **Idle:** a few dollars a month, mostly S3 storage, DynamoDB on demand and
   CloudWatch logs. Nothing bills by the hour.
-- **Per run:** cents on the sample data. Glue, Athena and SageMaker bill per
+- **Per run:** cents on the sample data. Glue and Athena bill per
   use. Check the current prices for your region.
 - **Know your data:** every new dataset version runs two Glue jobs after
   profiling: `ceap-<stage>-checks` (built-in checks and the fill share of

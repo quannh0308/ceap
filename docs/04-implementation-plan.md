@@ -93,6 +93,7 @@ days, tests included.
 | 41c | Jobs and personal data by unit (built 2026-12-16; proof in `docs/15-company-data.md`) | every job carries its owning unit, and each reader of raw personal values reads only the table of the one dataset it works on | 4.5-5.5 (estimate) | 41b1, 39a |
 | 41d | Ownership, sharing, data requests and limits (built 2026-12-16; proof in `docs/15-company-data.md`) | each dataset names its owning team and steward, a team shares an object read-only or for use, data requests reach the approvers of the owning unit, and budgets and contact rules add up the tree | 5.5-6.5 (estimate) | 41b1 |
 | 41e | Unit picker, rollups and audit by unit (built 2026-12-16; proof in `docs/15-company-data.md`; the no-context usability review is left for a separate review) | pick the unit you work in, see counts, costs and results by unit, and read the audit trail of one subtree | 4.5-5.5 (estimate) | 41b2, 41d, 40a, 40d |
+| 42 | Clear and easy to use (in progress 2026-12-16: the README map and one training path are built; code by flow stage, one meaning per lift term and a short dataset page come next) | see the whole flow and where its code lives on one README screen, have every model learn in Glue with no SageMaker, read one word per idea, and see a dataset's verdict, top issues and next action on one or two screens | 3-4 (estimate) | 41e |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.
 

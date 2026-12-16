@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
@@ -23,16 +21,11 @@ type OnlineStore interface {
 	GetShadowState(ctx context.Context, programID string) (bool, error)
 }
 
-type RemoteModel interface {
-	InvokeEndpoint(ctx context.Context, endpoint string, names []string, row map[string]float64) (float64, error)
-}
-
 type OnlineScorer struct {
 	Programs  ProgramReader
 	Registry  ChampionReader
 	Champions *ChampionCache
 	Store     OnlineStore
-	Remote    RemoteModel
 	Now       func() time.Time
 }
 
@@ -86,15 +79,9 @@ func readRecord(r gen.ScoreRequest) map[string]float64 {
 }
 
 func (o *OnlineScorer) scoreWithChampion(ctx context.Context, name string, lookup, record map[string]float64) (score float64, version int, cold bool, err error) {
-	champ, found, readErr := o.Registry.GetChampion(ctx, name)
+	_, found, readErr := o.Registry.GetChampion(ctx, name)
 	if readErr != nil || !found {
 		return 0, 0, false, fmt.Errorf("read champion of %s: %w", name, errors.Join(readErr, model.ErrModelNotFound))
-	}
-	if champ.Endpoint != "" {
-		names := slices.Sorted(maps.Keys(mergeKeys(lookup, record)))
-		row, isCold := model.MergeFeatures(names, lookup, record)
-		score, err = o.invokeTwice(ctx, champ.Endpoint, names, row)
-		return score, champ.Version, isCold, err
 	}
 	e, v, err := o.Champions.Read(ctx, name)
 	if err != nil {
@@ -102,28 +89,4 @@ func (o *OnlineScorer) scoreWithChampion(ctx context.Context, name string, looku
 	}
 	row, isCold := model.MergeFeatures(e.Features, lookup, record)
 	return e.Predict(row), v, isCold, nil
-}
-
-func mergeKeys(a, b map[string]float64) map[string]float64 {
-	out := maps.Clone(a)
-	if out == nil {
-		out = map[string]float64{}
-	}
-	maps.Copy(out, b)
-	return out
-}
-
-func (o *OnlineScorer) invokeTwice(ctx context.Context, endpoint string, names []string, row map[string]float64) (float64, error) {
-	if o.Remote == nil {
-		return 0, fmt.Errorf("score on endpoint %s: no serverless client: %w", endpoint, model.ErrModelNotFound)
-	}
-	score, err := o.Remote.InvokeEndpoint(ctx, endpoint, names, row)
-	if err == nil {
-		return score, nil
-	}
-	score, err = o.Remote.InvokeEndpoint(ctx, endpoint, names, row)
-	if err != nil {
-		return 0, fmt.Errorf("score on endpoint %s after one retry: %w", endpoint, err)
-	}
-	return score, nil
 }

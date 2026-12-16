@@ -10,7 +10,7 @@
 | State | one DynamoDB table `ceap-<stage>-state`, on-demand |
 | Orchestration | Step Functions (Standard), EventBridge bus `ceap-<stage>`, EventBridge Scheduler |
 | Ingest | S3 presigned upload, Amazon Data Firehose into Iceberg |
-| ML | SageMaker training jobs (built-in XGBoost); batch scoring in Glue; online scoring in a Go Lambda |
+| ML | XGBoost trained in Glue jobs; batch scoring in Glue; online scoring in a Go Lambda |
 | AI | Amazon Bedrock (Claude), called only from the control plane |
 | Access and secrets | Cognito user pool, AWS Secrets Manager |
 | Delivery | SES, SNS, signed webhooks |

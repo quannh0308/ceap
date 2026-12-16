@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { Match, Template } from 'aws-cdk-lib/assertions';
+import { Template } from 'aws-cdk-lib/assertions';
 import { listRankedPrograms, readBlock } from '../lib/ml-programs';
 import { SCORE_CRON, TRAIN_CRON } from '../lib/ml-schedules';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
@@ -20,20 +20,23 @@ function readDefinition(): string {
   return JSON.stringify(machine.Properties.DefinitionString);
 }
 
-test('the train state machine trains XGBoost on one ml.m5.large for at most an hour', () => {
+test('the train state machine trains XGBoost in the Glue train job, with no SageMaker step', () => {
   template.hasResourceProperties('AWS::StepFunctions::StateMachine', { StateMachineName: 'ceap-test-train', TracingConfiguration: { Enabled: true } });
   const definition = readDefinition();
-  for (const part of ['createTrainingJob.sync', 'createTransformJob.sync', 'sagemaker-xgboost:1.7-1', 'ml.m5.large', '3600', 'transactWriteItems', 'ModelPromoted', 'CHAMPION', 'CANDIDATE#', 'CHAMPION#model', 'lift_at_budget']) {
+  for (const part of ['glue:startJobRun.sync', 'transactWriteItems', 'ModelPromoted', 'CHAMPION', 'CANDIDATE#', 'CHAMPION#model', 'lift_at_budget']) {
     expect(definition).toContain(part);
   }
+  expect(definition.toLowerCase()).not.toContain('sagemaker');
+  expect(JSON.stringify(template.toJSON()).toLowerCase()).not.toContain('sagemaker');
 });
 
-test('the workflow reads the champion, runs the features and evaluate jobs and writes the decision', () => {
+test('the workflow reads the champion, runs the features and train jobs and writes the decision', () => {
   const definition = readDefinition();
-  for (const state of ['ReadChampion', 'NextVersion', 'Features', 'Train', 'ScoreValidation', 'Evaluate', 'ReadMetrics', 'ReadScores', 'Promote', 'Reject', 'EmitPromoted']) {
+  for (const state of ['ReadChampion', 'NextVersion', 'Features', 'Train', 'ReadMetrics', 'ReadScores', 'Promote', 'Reject', 'EmitPromoted']) {
     expect(definition).toContain(`\\"${state}\\"`);
   }
-  expect(definition).toContain('--model_artifact');
+  for (const gone of ['ScoreValidation', 'Evaluate', 'CreateModel']) expect(definition).not.toContain(`\\"${gone}\\"`);
+  expect(definition).toContain('/booster.json');
   expect(definition).toContain('/trees.json');
 });
 
@@ -49,15 +52,6 @@ test('a training reads the program and dataset it is started for, and the templa
   expect(definition).toContain("$exists($states.input.program) ? {'program': $states.input.program}");
   expect(definition).toContain("'features/' & ($exists($states.input.program) ? $states.input.program");
   expect(definition).not.toContain(': undefined');
-});
-
-test('the SageMaker role reads features and writes models only in the artifacts bucket', () => {
-  const roles = template.findResources('AWS::IAM::Role', { Properties: { AssumeRolePolicyDocument: { Statement: [Match.objectLike({ Principal: { Service: 'sagemaker.amazonaws.com' } })] } } });
-  expect(Object.keys(roles)).toHaveLength(1);
-  const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
-  expect(policies).toContain('/features/*');
-  expect(policies).toContain('/models/*');
-  expect(policies).not.toMatch(/"s3:\*"/);
 });
 
 test('training runs weekly per ranked program and scoring runs daily', () => {
@@ -89,19 +83,11 @@ test('a program without a rank block is not ranked', () => {
   expect(readBlock(['rank:', '  model: m', 'next: x'], 'rank')).toEqual({ model: 'm' });
 });
 
-test('SageMaker and the train workflow may create KMS grants only for AWS resources', () => {
+test('nothing in the ml stack may create KMS grants or write under the features prefix', () => {
   const policies = Object.values(template.findResources('AWS::IAM::Policy')) as { Properties: { PolicyDocument: { Statement: Record<string, unknown>[] } } }[];
-  const grants = policies.flatMap((p) => p.Properties.PolicyDocument.Statement).filter((st) => JSON.stringify(st.Action).includes('kms:CreateGrant'));
-  expect(grants.length).toBe(2);
-  for (const st of grants) expect(st.Condition).toEqual({ Bool: { 'kms:GrantIsForAWSResource': 'true' } });
-});
-
-test('SageMaker may write validation predictions under the features prefix and nothing else there', () => {
-  const policies = Object.values(template.findResources('AWS::IAM::Policy')) as { Properties: { PolicyDocument: { Statement: Record<string, unknown>[] } } }[];
-  const writes = policies.flatMap((p) => p.Properties.PolicyDocument.Statement)
-    .filter((st) => st.Action === 's3:PutObject' && JSON.stringify(st.Resource).includes('features/'));
-  expect(writes.length).toBe(1);
-  expect(JSON.stringify(writes[0].Resource)).toContain('features/*/predictions/*');
+  const statements = policies.flatMap((p) => p.Properties.PolicyDocument.Statement);
+  expect(statements.filter((st) => JSON.stringify(st.Action).includes('kms:CreateGrant'))).toEqual([]);
+  expect(statements.filter((st) => st.Action === 's3:PutObject' && JSON.stringify(st.Resource).includes('features/'))).toEqual([]);
 });
 
 test('the train workflow may put the promoted event on the stage bus', () => {
@@ -127,7 +113,7 @@ test('every version row carries the evaluation metrics the registry reads', () =
   expect(definition).toContain("'metrics': {'M'");
 });
 
-test('a failed label check writes the version and stops before SageMaker', () => {
+test('a failed label check writes the version and stops before training', () => {
   const definition = readDefinition();
   for (const state of ['ReadManifest', 'Checks', 'RecordChecks', 'FailedChecks']) {
     expect(definition).toContain(`\\"${state}\\"`);
@@ -135,5 +121,4 @@ test('a failed label check writes the version and stops before SageMaker', () =>
   expect(definition).toContain("$manifest.checks.state = 'passed'");
   expect(definition).toContain("'recipe': {'S': $decision.recipe}, 'trust': {'S': $decision.trust}");
   expect(definition).toContain('scale_pos_weight');
-  expect(definition).toContain("/score/'");
 });

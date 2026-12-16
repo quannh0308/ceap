@@ -1,13 +1,11 @@
 import argparse
-import io
 import json
-import tarfile
-import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
+from ceap_jobs.learn import train_xgboost
 from ceap_jobs.train.trees import export_trees
 from ceap_jobs.trust.calibrate import (
     apply_calibration,
@@ -33,6 +31,9 @@ class TrainError(Exception):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(f"{code}: {message}")
         self.code = code
+
+
+Learner = Callable[[list[list[float]], list[int], dict[str, Any], Sequence[str]], tuple[Any, Any]]
 
 
 class ObjectStore(Protocol):
@@ -166,6 +167,24 @@ def read_predictions(text: str) -> list[float]:
     return [float(line.split(",")[0]) for line in text.splitlines() if line.strip()]
 
 
+def read_matrix(text: str) -> tuple[list[list[float]], list[int]]:
+    rows = [[float(v) for v in line.split(",")] for line in text.splitlines() if line.strip()]
+    return [r[1:] for r in rows], [int(r[0]) for r in rows]
+
+
+def read_params(hyperparameters: Mapping[str, Any]) -> dict[str, Any]:
+    return {k: parse_number(v) for k, v in hyperparameters.items()}
+
+
+def parse_number(value: Any) -> Any:
+    for kind in (int, float):
+        try:
+            return kind(value)
+        except (TypeError, ValueError):
+            continue
+    return value
+
+
 def write_outputs(
     s3: ObjectStore, bucket: str, prefix: str, model: Mapping[str, Any], metrics: Metrics
 ) -> None:
@@ -184,32 +203,6 @@ def list_model_features(columns: Sequence[str]) -> list[str]:
     return [c for c in columns if c == "n_events" or c.startswith(("avg_", "days_"))]
 
 
-def load_booster(archive: bytes) -> Any:
-    import xgboost  # type: ignore[import-not-found]
-
-    booster = xgboost.Booster()
-    with (
-        tempfile.TemporaryDirectory() as tmp,
-        tarfile.open(fileobj=io.BytesIO(archive)) as tar,
-    ):
-        tar.extract("xgboost-model", tmp, filter="data")
-        booster.load_model(f"{tmp}/xgboost-model")
-    return booster
-
-
-def write_trees(
-    s3: ObjectStore,
-    bucket: str,
-    args: argparse.Namespace,
-    load: Callable[[bytes], Any] = load_booster,
-) -> None:
-    manifest = json.loads(read_text(s3, bucket, f"{args.prefix}/manifest.json"))
-    model_bucket, _, key = args.model_artifact.removeprefix("s3://").partition("/")
-    archive: bytes = s3.get_object(Bucket=model_bucket, Key=key)["Body"].read()
-    trees = export_trees(load(archive), list_model_features(manifest["columns"]))
-    s3.put_object(Bucket=bucket, Key=args.trees_key, Body=trees.encode())
-
-
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-evaluate")
     parser.add_argument("--artifacts_bucket", required=True)
@@ -218,18 +211,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--min_lift", type=float, default=0.02)
     parser.add_argument("--champion_scores")
     parser.add_argument("--replay_auc", type=float)
-    parser.add_argument("--model_artifact")
-    parser.add_argument("--trees_key")
+    parser.add_argument("--model_key", required=True)
+    parser.add_argument("--trees_key", required=True)
     parser.add_argument("--hyperparameters", type=json.loads, default={})
     parser.add_argument("--code_version", default="")
-    parser.add_argument("--xgboost", default="")
     parser.add_argument("--draws", type=int, default=DRAWS)
     args, _ = parser.parse_known_args(argv)
     return args
-
-
-def read_labels(s3: ObjectStore, bucket: str, prefix: str, name: str) -> list[int]:
-    return [int(x) for x in read_predictions(read_text(s3, bucket, f"{prefix}/score/{name}.csv"))]
 
 
 def write_recipe(manifest: Mapping[str, Any], args: argparse.Namespace, rule: str) -> str:
@@ -245,16 +233,23 @@ def write_recipe(manifest: Mapping[str, Any], args: argparse.Namespace, rule: st
             "maxCalibration": MAX_CALIBRATION,
             "draws": args.draws,
         },
-        "code": list_code_versions(args.code_version, args.xgboost),
+        "code": list_code_versions(args.code_version),
     }
     return json.dumps(compact(recipe), sort_keys=True)
 
 
-def run(argv: list[str], s3: ObjectStore, load: Callable[[bytes], Any] = load_booster) -> Decision:
+def run(argv: list[str], s3: ObjectStore, learn: Learner = train_xgboost) -> Decision:
     args = parse_args(argv)
     bucket, prefix = args.artifacts_bucket, args.prefix
-    labels = read_labels(s3, bucket, prefix, "validation")
-    candidate = read_predictions(read_text(s3, bucket, f"{prefix}/predictions/validation.csv.out"))
+    manifest = json.loads(read_text(s3, bucket, f"{prefix}/manifest.json"))
+    names = list_model_features(manifest.get("columns", []))
+    x, y = read_matrix(read_text(s3, bucket, f"{prefix}/train.csv"))
+    booster, _ = learn(x, y, read_params(args.hyperparameters), names)
+    scored = {
+        part: read_matrix(read_text(s3, bucket, f"{prefix}/score/{part}.csv"))
+        for part in ("validation", "calibration")
+    }
+    candidate, labels = list(booster(scored["validation"][0])), scored["validation"][1]
     rule = "the champion model" if args.champion_scores else "the action order"
     champion = (
         read_predictions(read_text(s3, bucket, args.champion_scores))
@@ -262,11 +257,7 @@ def run(argv: list[str], s3: ObjectStore, load: Callable[[bytes], Any] = load_bo
         else score_rule_order([{}] * len(labels))
     )
     metrics = evaluate_candidate(candidate, champion, labels, args.k, args.replay_auc)
-    calibration = (
-        read_predictions(read_text(s3, bucket, f"{prefix}/predictions/calibration.csv.out")),
-        read_labels(s3, bucket, prefix, "calibration"),
-    )
-    manifest = json.loads(read_text(s3, bucket, f"{prefix}/manifest.json"))
+    calibration = (list(booster(scored["calibration"][0])), scored["calibration"][1])
     trust = dict(manifest.get("trust", {})) | assess_trust(
         candidate, champion, labels, calibration, args.draws
     )
@@ -274,6 +265,8 @@ def run(argv: list[str], s3: ObjectStore, load: Callable[[bytes], Any] = load_bo
     model = asdict(decision) | {"lift": metrics.lift, "recipe": write_recipe(manifest, args, rule)}
     model["trust"] = json.dumps(trust, sort_keys=True)
     write_outputs(s3, bucket, prefix, model, metrics)
-    if args.model_artifact and args.trees_key:
-        write_trees(s3, bucket, args, load)
+    s3.put_object(Bucket=bucket, Key=args.model_key, Body=booster.save())
+    s3.put_object(
+        Bucket=bucket, Key=args.trees_key, Body=export_trees(booster.booster, names).encode()
+    )
     return decision

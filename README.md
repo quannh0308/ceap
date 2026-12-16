@@ -268,11 +268,10 @@ small seeded synthetic fixtures.
 - **Two doors, one service:** the REST API (OpenAPI 3.1) is the contract for
   the GUI and scripts. The MCP server is a thin adapter so AI agents can draft
   programs, preview runs and read results.
-- **Model training:** two paths. A weekly Step Functions workflow builds
-  point-in-time features, trains XGBoost on SageMaker and promotes a
-  challenger only when it beats the champion model at the same action
-  budget. The brain Glue job trains one XGBoost model per outcome of a
-  dataset family and uses it only when it beats the rule baseline.
+- **Model training:** one path, XGBoost in Glue. A program model is
+  promoted only when it beats the champion model at the same action
+  budget; a brain model is used only when it beats the rule baseline. See
+  [the model lifecycle](docs/13-how-ceap-learns.md#the-model-lifecycle).
 - **Idle cost near zero:** no always-on endpoints or clusters.
 
 ## Tech stack
@@ -283,7 +282,7 @@ small seeded synthetic fixtures.
 | Compute and orchestration | AWS Lambda, Step Functions, EventBridge and EventBridge Scheduler |
 | Data | Amazon S3 Tables (Apache Iceberg), AWS Glue, Amazon Athena, Amazon Data Firehose |
 | State | Amazon DynamoDB |
-| ML and AI | Amazon SageMaker training jobs (XGBoost), Amazon Bedrock |
+| ML and AI | XGBoost in AWS Glue, Amazon Bedrock |
 | API and access | Amazon API Gateway (HTTP API), Amazon Cognito, AWS Secrets Manager, Model Context Protocol (MCP) |
 | Delivery | Amazon SES, Amazon SNS, webhooks |
 | Web | React, Vite, TanStack Query, CloudFront |

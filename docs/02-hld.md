@@ -553,7 +553,7 @@ chances, each against a null quantile from 500 draws; concept drift on new
 labels with 1,000 bootstrap draws; label delay; and shadow scores of the
 champion (or the rule) and the challenger in `shadow_<family>_<outcome>`.
 It writes `HEALTH#<model>` / `T#<version>` and raises `ModelDrifted` once
-per state change (`HEALTHSTATE#<model>`). The response model path writes
+per state change (`HEALTHSTATE#<model>`). The program model path writes
 the same record from `score/online.py`. No action role, lake grant or
 program SQL may read a `shadow_` table. Routes: `GET /models/{name}/health`,
 `GET /models/{name}/drift`. MCP read tool: `get_model_health`.
@@ -739,8 +739,8 @@ CEAP keeps one tree of **org units** per deployment. The root is the
 | Scope | any program declares `rank.model` |
 | Trigger | EventBridge Scheduler weekly, or on demand |
 | Features | Glue Spark jobs, point in time, so no data from after the action leaks in (no data leakage); the Gate B test checks it |
-| Label checks | the features job runs the six label checks of milestone 38 and writes a manifest; on a failure the state machine records `failed_checks` or `no_labels` and stops at `FailedChecks` before SageMaker |
-| Train | SageMaker training job, built-in XGBoost, seed 7, `scale_pos_weight` from the manifest |
+| Label checks | the features job runs the six label checks of milestone 38 and writes a manifest; on a failure the state machine records `failed_checks` or `no_labels` and stops at `FailedChecks` before training |
+| Train | the Glue train job, XGBoost 2.1.3 with the exact tree method and a base score of 0.5, seed 7, `scale_pos_weight` from the manifest |
 | Evaluate | offline in the job on the newest 28 days (a time-based split), must beat the champion model at a fixed action budget and have a calibration error of at most 0.05 after calibration; the result is written as a candidate with its `Recipe` and `ModelTrust` |
 | Register, deploy | model file in S3, record in DynamoDB |
 | Score | Glue batch job daily for gaps; Go Lambda online for any program with `rank.serving: online` (milestone 25); both serve raw scores, not calibrated chances |
@@ -788,9 +788,8 @@ check per feature (`drift` in `GET /programs/{id}/candidates`). The
 preview of an online program adds `cost.online`: the monthly cost of
 scoring as many new records as the dataset holds now, at Lambda request
 and arm GB-second prices for a 512 MB, 20 ms score plus one DynamoDB read
-and one write, about $1.08 per million records. A champion model with an `endpoint` field is
-scored on SageMaker Serverless Inference with one retry; no such model
-exists yet, so no endpoint is deployed.
+and one write, about $1.08 per million records. The online scorer serves
+tree models only.
 
 ## 6. API and MCP
 
@@ -821,7 +820,7 @@ exists yet, so no endpoint is deployed.
 | Layer | Choice |
 |---|---|
 | Languages | **Go** 1.26+ (API, MCP server, action chooser, arbiter, executors, online scorer, CLI); **Python** 3.11 (Glue PySpark jobs, training scripts, data download); **TypeScript** (React GUI, CDK); **SQL** (Athena, Spark SQL); **Rust** optional (online scorer stretch goal) |
-| AWS | Lambda, API Gateway HTTP API, Step Functions, EventBridge and Scheduler, Firehose, S3 Tables (Iceberg), Glue, Athena, SageMaker training jobs, DynamoDB, Bedrock, Cognito, Secrets Manager, SES, SNS, CloudFront, Budgets |
+| AWS | Lambda, API Gateway HTTP API, Step Functions, EventBridge and Scheduler, Firehose, S3 Tables (Iceberg), Glue, Athena, DynamoDB, Bedrock, Cognito, Secrets Manager, SES, SNS, CloudFront, Budgets |
 | Go libraries | aws-sdk-go-v2, aws-lambda-go, oapi-codegen, the official MCP Go SDK, a pure-Go tree-model library for scoring (to be checked) |
 | Python libraries | PySpark, XGBoost, scikit-learn, uv, pytest |
 | Web | React, Vite, TanStack Query, Vitest |
