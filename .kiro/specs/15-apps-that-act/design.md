@@ -14,7 +14,7 @@ performs the action.
 ```mermaid
 flowchart LR
   ARB[arbiter allowed] --> EX[cmd/executor]
-  EX --> DISP[internal/app Dispatch]
+  EX --> DISP[internal/platform/app Dispatch]
   DISP -->|lambda:Invoke| AL[ceap-stage-app-id Lambda]
   DISP -->|HTTPS signed| EXT[external endpoint]
   AL --> SM[(secrets ceap/stage/app/id/)]
@@ -26,7 +26,7 @@ flowchart LR
 
 ## Components and Interfaces
 
-### `services/internal/app` (dispatch)
+### `services/internal/platform/app` (dispatch)
 
 ```go
 type Invoker interface {
@@ -58,7 +58,7 @@ is sent as the contract's `config`.
 
 ### Executor
 
-`internal/executor/appcall` runs the allowed actions of one kind of a live
+`internal/act/executor/appcall` runs the allowed actions of one kind of a live
 run through the app. The executor takes this path before the built-in kinds
 when the program's action for that kind names an `app:` reference. A Lambda
 app's target is `ceap-<stage>-app-<id>`; an external app's target is the
@@ -93,7 +93,7 @@ is left for a later milestone.
 
 `apps/slack-ask/` and `apps/github-route/` hold the manifests. Their Go
 handlers live in the services module, `cmd/app-slack-ask` and
-`cmd/app-github-route`, on top of `internal/appkit` (signature check,
+`cmd/app-github-route`, on top of `internal/platform/appkit` (signature check,
 egress allow list, replies); `make build-lambdas` zips them to
 `services/build/apps/<id>/handler.zip`.
 

@@ -16,8 +16,8 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/cloudformation"
 
-	"github.com/quannh0308/ceap/services/internal/client"
-	"github.com/quannh0308/ceap/services/internal/client/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/client"
+	"github.com/quannh0308/ceap/services/internal/platform/client/gen"
 )
 
 const groundedApp = "rag-enrich"

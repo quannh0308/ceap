@@ -9,7 +9,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 
-	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
 )
 
 const modeDeadLetter = "dead_letter"

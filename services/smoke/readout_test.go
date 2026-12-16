@@ -15,9 +15,9 @@ import (
 	gluetypes "github.com/aws/aws-sdk-go-v2/service/glue/types"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/quannh0308/ceap/services/internal/client"
-	"github.com/quannh0308/ceap/services/internal/client/gen"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/platform/client"
+	"github.com/quannh0308/ceap/services/internal/platform/client/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 const (

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/quannh0308/ceap/services/internal/org"
-	"github.com/quannh0308/ceap/services/internal/org/orgtest"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/platform/org/orgtest"
 )
 
 func TestBackfillWritesTheMissingModelOwnersOnce(t *testing.T) {

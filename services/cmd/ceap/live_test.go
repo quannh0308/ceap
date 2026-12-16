@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/quannh0308/ceap/services/internal/client"
-	"github.com/quannh0308/ceap/services/internal/client/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/client"
+	"github.com/quannh0308/ceap/services/internal/platform/client/gen"
 )
 
 func buildAutofill() *gen.AutofillSummary {

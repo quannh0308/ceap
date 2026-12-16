@@ -35,7 +35,7 @@ its tests and keeps `make check` green.
 
 - [x] 5. Add the chooser
   - [x] 5.1 Add `Gap`, `Estimate`, `Estimator`, `Proposal` and
-    `ProposeActions` in `services/internal/chooser`
+    `ProposeActions` in `services/internal/act/chooser`
   - [x] 5.2 Mark kinds with no estimator `executor_missing`; propose `none`
     when nothing applies; stop above 100,000 gaps
   - [x] 5.3 Table tests for spec order, fall-through and the limit
@@ -60,7 +60,7 @@ its tests and keeps `make check` green.
 - [x] 8. Checkpoint: make check green
 
 - [x] 9. Add the run store and the state machine
-  - [x] 9.1 Add `RunStore` and GSI `gsi1` in `services/internal/store`
+  - [x] 9.1 Add `RunStore` and GSI `gsi1` in `services/internal/platform/store`
   - [x] 9.2 Add state machine `ceap-<stage>-run` with `GapJob`, `Choose`,
     `Complete`, `Fail` and a 1,800 second timeout
   - [x] 9.3 Store tests with a fake client; CDK assertion tests

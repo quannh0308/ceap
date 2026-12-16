@@ -111,7 +111,7 @@ What the build does where it differs from the design above:
   audited as actor `agent`. Accept opens the attention item's page, where
   the person makes the change through the normal routes. There is no
   program diff view and no decision by approval token yet.
-- **Evaluation set.** `services/internal/agent/testdata/incidents.json`
+- **Evaluation set.** `services/internal/platform/agent/testdata/incidents.json`
   holds 16 seeded incidents with the expected cause. The model turns were
   recorded from one live run on Amazon Nova Lite (13 of 16 right, $0.0058).
   CI replays the recorded turns against the recorded tool replies, checks

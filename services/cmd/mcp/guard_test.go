@@ -11,10 +11,10 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 
-	"github.com/quannh0308/ceap/services/internal/api"
-	"github.com/quannh0308/ceap/services/internal/config"
-	"github.com/quannh0308/ceap/services/internal/org"
-	"github.com/quannh0308/ceap/services/internal/org/orgtest"
+	"github.com/quannh0308/ceap/services/internal/platform/api"
+	"github.com/quannh0308/ceap/services/internal/platform/config"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/platform/org/orgtest"
 )
 
 func exampleOrg(mode org.Mode) (*orgtest.Mem, api.Deps) {

@@ -166,8 +166,8 @@ lint, so that budgets and sends stay correct as programs grow.
 
 #### Acceptance Criteria
 
-1. THE System SHALL have table tests for `internal/chooser`,
-   `internal/arbiter`, `internal/executor/ask`, `internal/result`, the new
+1. THE System SHALL have table tests for `internal/act/chooser`,
+   `internal/act/arbiter`, `internal/act/executor/ask`, `internal/act/result`, the new
    handlers, the CLI commands and the CDK resources added here.
 2. THE System SHALL have the property test "budgets never exceed caps": for
    any caps and any interleaving of concurrent arbitration calls, no counter

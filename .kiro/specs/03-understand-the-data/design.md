@@ -38,7 +38,7 @@ Input from the state machine: `{"datasetId":"online_retail","version":1}`.
 It builds the Athena, DynamoDB and Bedrock clients and calls
 `dataset.ProposeSchema`.
 
-### `services/internal/dataset`
+### `services/internal/ingest/dataset`
 
 ```go
 type SchemaStatus string
@@ -89,7 +89,7 @@ func MaskProfile(cols []ColumnProfile, s Schema) []ColumnProfile
 `GetDatasetVersion(ctx, id, version)` and `PutSchema(ctx, id, version,
 Schema)`; `PutSchema` uses a condition on `status = READY`.
 
-### `services/internal/llm`
+### `services/internal/platform/llm`
 
 ```go
 type Converser interface {
@@ -132,11 +132,11 @@ build an unmasked prompt. `IsSafe` re-checks the categorical-safe rule
 unmask a column. The prompt asks Bedrock to answer through one
 tool, `propose_schema`, whose input schema is `SchemaLabels`.
 
-### `services/internal/store` and the Athena sampler
+### `services/internal/platform/store` and the Athena sampler
 
 `store` adds `GetDatasetVersion` and `PutSchema` on the dataset version
 item. The Athena `RowSampler` is `dataset.AthenaRowSampler` in
-`services/internal/dataset/sample.go`, next to the milestone 2
+`services/internal/ingest/dataset/sample.go`, next to the milestone 2
 `AthenaProfileReader`, so both share one Athena poll loop. It takes the
 `Dataset` because the sample percent needs the row count:
 

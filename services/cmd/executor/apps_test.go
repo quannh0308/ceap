@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/app"
-	"github.com/quannh0308/ceap/services/internal/executor/appcall"
-	"github.com/quannh0308/ceap/services/internal/executor/ask"
-	"github.com/quannh0308/ceap/services/internal/program"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/act/executor/appcall"
+	"github.com/quannh0308/ceap/services/internal/act/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 type slackInstalls struct{}

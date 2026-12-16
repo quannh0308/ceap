@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/quannh0308/ceap/services/internal/gap"
-	"github.com/quannh0308/ceap/services/internal/model"
-	"github.com/quannh0308/ceap/services/internal/org"
-	"github.com/quannh0308/ceap/services/internal/org/orgtest"
+	"github.com/quannh0308/ceap/services/internal/act/gap"
+	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/platform/org/orgtest"
 )
 
 type gotRun struct{ in gap.RunInput }

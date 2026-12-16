@@ -10,7 +10,7 @@ Each task ships with its tests and keeps `make check` green.
 
 - [x] 1. Add the spec model and parser
   - [x] 1.1 Add `Spec`, `Action`, `Eligibility`, `Arbitration`, `Rank` and
-    `Problem` in `services/internal/program`
+    `Problem` in `services/internal/act/program`
   - [x] 1.2 Add `parseSpec` and `ParseBundle` with strict keys, defaults and
     size limits
   - [x] 1.3 Add `MarshalSpec`, and table tests for well-formed, malformed and
@@ -39,7 +39,7 @@ Each task ships with its tests and keeps `make check` green.
 
 - [x] 5. Store program versions
   - [x] 5.1 Add `ProgramStore` with `PutProgramVersion`,
-    `GetLatestProgram` and `GetProgramVersion` in `services/internal/store`
+    `GetLatestProgram` and `GetProgramVersion` in `services/internal/platform/store`
   - [x] 5.2 Use a conditional put and zero-padded version keys
   - [x] 5.3 Add `HashBundle`, and tests with a fake DynamoDB client for
     create, same hash, conflict and missing version
@@ -48,7 +48,7 @@ Each task ships with its tests and keeps `make check` green.
 - [x] 6. Add `POST /programs` and `GET /programs/{id}`
   - [x] 6.1 Add the routes and schemas to `api/openapi.yaml` and regenerate
     the server
-  - [x] 6.2 Add the handlers in `services/internal/api`, with 201, 200, 400,
+  - [x] 6.2 Add the handlers in `services/internal/platform/api`, with 201, 200, 400,
     404, 409 and 413 paths
   - [x] 6.3 Add 409 `schema_not_confirmed` when the dataset has no
     confirmed schema
@@ -99,7 +99,7 @@ Each task ships with its tests and keeps `make check` green.
 
 - Depends on milestone 1 for the API, Cognito and the state table, on
   milestone 2 for dataset records and profiles, and on milestone 3 for the
-  confirmed schema, the entity key and masking in `internal/llm`.
+  confirmed schema, the entity key and masking in `internal/platform/llm`.
 - Milestone 5 fills the gap SQL placeholders and checks its output columns.
 - Milestones 6 and 7 add executors for `auto_fill` and `ask` and remove their
   warnings. Milestone 10 checks `rank.model` against the model registry.

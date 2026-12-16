@@ -1,0 +1,119 @@
+package home
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/packs"
+)
+
+const (
+	MaxStandsOut  = 3
+	SmallSample   = 500
+	ActionFraud   = "install-fraud-check"
+	FraudApp      = "fraud-check"
+	fraudTemplate = "fraud"
+)
+
+// Pages says which family pages apply: Products needs an item column and Customers a person column.
+type Pages struct {
+	Products, Customers bool
+}
+
+func FindPages(f Family) Pages {
+	tags := f.Tags
+	if len(tags) == 0 {
+		for _, t := range f.Group.Tables {
+			tags = append(tags, business.RuleRoles(t, f.Group.Packs...)...)
+		}
+	}
+	has := func(role string) bool {
+		return slices.ContainsFunc(tags, func(t business.RoleTag) bool { return t.Role == role })
+	}
+	return Pages{Products: has("item"), Customers: has("person")}
+}
+
+// Answers states each outcome template of the active packs on the family's tables.
+func Answers(f Family) []packs.Answer {
+	var tables []packs.TableFacts
+	for _, t := range f.Group.Tables {
+		tf := packs.TableFacts{Dataset: t.Dataset, Rows: t.Rows}
+		for _, tag := range business.PackRoles(t, f.Group.Packs) {
+			c, _ := t.Column(tag.Column)
+			tf.Columns = append(tf.Columns, packs.Column{Name: tag.Column, Role: tag.PackRole, Distinct: c.DistinctCount})
+		}
+		tables = append(tables, tf)
+	}
+	out := packs.Outcomes(f.Group.Packs, tables)
+	for i := range out {
+		if a := &out[i]; a.State == packs.StateCanLearn && a.Flag != "" {
+			if label, ok := describeLabel(f.Table(a.Dataset), a.Flag, a.Entity); ok {
+				a.Reason = label + ". " + appNote(a.App)
+			}
+		}
+	}
+	return out
+}
+
+func describeLabel(t business.Table, flag, entity string) (string, bool) {
+	n, ok := countPositives(t, flag)
+	if !ok || t.Rows == 0 {
+		return "", false
+	}
+	return fmt.Sprintf("%s of %s %ss are fraud (%.1f%%)", formatCount(n), formatCount(t.Rows), entity, 100*float64(n)/float64(t.Rows)), true
+}
+
+func appNote(app string) string {
+	return "CEAP's own models do not learn this outcome; the " + packs.AppTitle(app) + " app does"
+}
+
+func pickStandsOut(questions []business.Fact) []business.Fact {
+	return questions[:min(len(questions), MaxStandsOut)]
+}
+
+func fraudAction(x Facts) (Action, bool) {
+	i := slices.IndexFunc(x.Answers, func(a packs.Answer) bool { return a.Name == fraudTemplate && a.State == packs.StateCanLearn })
+	if i < 0 || slices.Contains(x.Installed, FraudApp) {
+		return Action{}, false
+	}
+	ans := x.Answers[i]
+	t := x.Family.Table(ans.Dataset)
+	a := Action{ID: ActionFraud, Kind: KindProgram, By: ByCEAP, Title: "Hold risky payments: install Fraud check",
+		Count: t.Rows, Unit: "transactions", Dataset: ans.Dataset, Column: ans.Flag, Link: "/apps/" + FraudApp, State: StateSuggested}
+	parts := []string{ans.Reason + "."}
+	if fact, ok := findFlagFact(x.Questions, ans.Flag); ok {
+		if strings.Contains(fact.Finding, "cash withdrawal") {
+			a.Title = "Hold risky cash withdrawals: install Fraud check"
+		}
+		parts = append(parts, strings.TrimSuffix(fact.Finding, ".")+".")
+	}
+	if n, ok := countPositives(t, ans.Flag); ok && n < SmallSample {
+		parts = append(parts, fmt.Sprintf("Small sample: %s fraud rows, under %d examples, so the first model is a rough guide.", formatCount(n), SmallSample))
+	}
+	a.Why = strings.Join(parts, " ")
+	return a, true
+}
+
+func findFlagFact(questions []business.Fact, flag string) (business.Fact, bool) {
+	i := slices.IndexFunc(questions, func(q business.Fact) bool { return slices.Contains(q.Columns, flag) })
+	if i < 0 {
+		return business.Fact{}, false
+	}
+	return questions[i], true
+}
+
+// CountLabels counts a 0/1 flag's positives and all examples in a table, from its profile.
+func CountLabels(t business.Table, flag string) (positives, examples int64, ok bool) {
+	n, ok := countPositives(t, flag)
+	return n, t.Rows, ok
+}
+
+func countPositives(t business.Table, flag string) (int64, bool) {
+	c, ok := t.Column(flag)
+	if !ok || c.Mean == nil {
+		return 0, false
+	}
+	return int64(*c.Mean*float64(t.Rows) + 0.5), true
+}

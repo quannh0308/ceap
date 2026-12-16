@@ -60,7 +60,7 @@ flowchart LR
   EX --> SNS[SNS]
   EX --> WH[webhook]
   P[person] -->|GET /answer, POST /results| API
-  API --> RES[internal/result]
+  API --> RES[internal/act/result]
   EX --> FHA[Firehose actions]
   RES --> FHR[Firehose results]
   FHA --> IA[(actions)]
@@ -70,7 +70,7 @@ flowchart LR
 
 ## Components and Interfaces
 
-### `services/internal/chooser`
+### `services/internal/act/chooser`
 
 ```go
 type Option struct {
@@ -101,7 +101,7 @@ func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []G
 or kind `none`. Each `Proposal` carries its `Choice`.
 `ExecutorSet` reports which kinds and channels are enabled.
 
-### `services/internal/arbiter`
+### `services/internal/act/arbiter`
 
 ```go
 type BudgetStore interface {
@@ -141,7 +141,7 @@ person, so it counts only against the per-program owner key
 declares `asks_per_owner_per_day`. Caps are the declared numbers rounded
 down.
 
-### `services/internal/executor/ask`
+### `services/internal/act/executor/ask`
 
 ```go
 type Sender interface {
@@ -164,7 +164,7 @@ Action item `allowed -> sending` under a condition before it sends, then
 so it sends nothing; an item left in `sending` by a crash is never resent.
 `cmd/executor` dispatches by `kind` to `ExecuteAsks`.
 
-### `services/internal/result`
+### `services/internal/act/result`
 
 ```go
 func SignToken(key []byte, runID, actionID string, expires time.Time) string

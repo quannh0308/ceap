@@ -16,11 +16,11 @@ The build starts after 40d.
 
 | Part | New | Builds on | Main code |
 |---|---|---|---|
-| 41a | unit tree, members, roles, the resolver, the move to a root unit, the stage switch | sign-in (1), state table, `approvers` group | `services/internal/org`, `services/cmd/orgmove` |
-| 41b1 | a right and an object on every operation, one generated guard used by HTTP, MCP and the agent, body ids, the run approval rule | 41a, `api/openapi.yaml`, `services/internal/api` | `services/internal/access`, `services/internal/access/gen` |
-| 41b2 | `access.InReach` in every catalog read, lists by unit, link rules, personal field redaction, isolation tests | 41b1, questions, discover, home, brain, lineage, search | `services/internal/access`, `services/internal/business` |
+| 41a | unit tree, members, roles, the resolver, the move to a root unit, the stage switch | sign-in (1), state table, `approvers` group | `services/internal/platform/org`, `services/cmd/orgmove` |
+| 41b1 | a right and an object on every operation, one generated guard used by HTTP, MCP and the agent, body ids, the run approval rule | 41a, `api/openapi.yaml`, `services/internal/platform/api` | `services/internal/platform/access`, `services/internal/platform/access/gen` |
+| 41b2 | `access.InReach` in every catalog read, lists by unit, link rules, personal field redaction, isolation tests | 41b1, questions, discover, home, brain, lineage, search | `services/internal/platform/access`, `services/internal/understand/business` |
 | 41c | unit on every job input, per-object scheduled work, the personal read role with a session tag | 39a personal bucket, executor, 39b match job | `infra/lib/personal-grants.ts`, `jobs/src/ceap_jobs/personal/` |
-| 41d | owning unit and steward, grants, data requests by dataset, budgets with a Glue reservation, contact rules by unit | 41b1, needs (7), `arbiter/budget.go`, `store/spend.go` | `services/internal/org`, `services/internal/need` |
+| 41d | owning unit and steward, grants, data requests by dataset, budgets with a Glue reservation, contact rules by unit | 41b1, needs (7), `arbiter/budget.go`, `store/spend.go` | `services/internal/platform/org`, `services/internal/understand/need` |
 | 41e | unit picker, Settings > Organization, rollups, audit index | 40a menu, 40d portfolio, memos and audit | `web/src/pages/org/`, `web/src/ui/AppShell.tsx` |
 
 The mockup is `docs/mockups/org.html`.
@@ -34,9 +34,9 @@ Read on 2026-12-15 on `develop` at `fbe0fc1`.
   `infra/lib/foundation-stack.ts`, created at line 133). Two clients,
   `CliClient` and `WebClient`; both are user clients (lines 38-45 and
   154-167). The API reads `sub` for the person (`readPersonSubject` in
-  `services/internal/api/server.go`) and `cognito:groups` for the
+  `services/internal/platform/api/server.go`) and `cognito:groups` for the
   approver check (`readApproverGroup` in `app_admin.go`). The MCP
-  `readUser` (`services/internal/mcp/server.go`, lines 151-162) prefers
+  `readUser` (`services/internal/platform/mcp/server.go`, lines 151-162) prefers
   `username`, then `cognito:username`, `client_id` and `sub`.
 - **The approver check.** `checkAppApprover` guards 11 calls:
   `needs.go:95` (`findNeedForWrite`, used by `reviewDataNeed`),
@@ -50,7 +50,7 @@ Read on 2026-12-15 on `develop` at `fbe0fc1`.
   a signed-in person, including both proposal decisions.
 - **Run approvers.** A program's executor config holds `ApproverIDs`
   (person subs). `ExecutorApprovers.IsApprover`
-  (`services/internal/api/tokens.go`, lines 73-81) allows a listed
+  (`services/internal/platform/api/tokens.go`, lines 73-81) allows a listed
   person to approve that program's runs and grant approval tokens.
   `VerifyApproval` (line 139) re-checks only the list at each use.
 - **Who calls the handlers.** `api.NewHandler` (`server.go`, line 131)
@@ -60,15 +60,15 @@ Read on 2026-12-15 on `develop` at `fbe0fc1`.
   `services/cmd/mcp/agent.go:61` (agent tools) and
   `services/cmd/api/main.go:213` (`RouteEvents`, scheduled events).
   Each MCP tool calls a method of the raw server
-  (`services/internal/mcp/tools_gen.go`).
-- **Catalog readers.** `readCatalog` (`services/internal/api/questions.go`,
+  (`services/internal/platform/mcp/tools_gen.go`).
+- **Catalog readers.** `readCatalog` (`services/internal/platform/api/questions.go`,
   lines 144-153) feeds `business.FindCandidates` and `Discover`
-  (`services/internal/business/discover.go`, lines 45-140). These run
+  (`services/internal/understand/business/discover.go`, lines 45-140). These run
   overlap SQL between a group's tables and every ready dataset, and
   return the found links in the questions response. `getLineage` and
   `search` (40a) also read every catalog.
 - **Body ids.** `postDatasets` takes `body.id`; `RegisterDataset`
-  (`services/internal/dataset/dataset.go`, lines 183-210) appends
+  (`services/internal/ingest/dataset/dataset.go`, lines 183-210) appends
   version N+1 to an existing id. `postPrograms` (body id),
   `confirmDatasetLink` (linked dataset in the body), `postTokens`
   (`programId` in the body) and `postProgramDraft` have the same shape.
@@ -294,9 +294,9 @@ lists a draft declaration for every one of today's 82 operations.
 
 ### The generated guard
 
-`services/internal/access/gen` is a small generator, like
-`services/internal/mcp/gen`. From the declarations it writes
-`services/internal/access/guard_gen.go`: a type `Guard` that implements
+`services/internal/platform/access/gen` is a small generator, like
+`services/internal/platform/mcp/gen`. From the declarations it writes
+`services/internal/platform/access/guard_gen.go`: a type `Guard` that implements
 `gen.StrictServerInterface`. Each method does three steps: read the
 object from the request object, call `access.Decide` for each declared
 object, then call the same method on the inner server or return the
@@ -384,10 +384,10 @@ takes a reach and drops the rest:
 
 | Reader | File | Rule |
 |---|---|---|
-| `readCatalog` | `services/internal/api/questions.go` | only datasets in reach |
-| link discovery | `services/internal/business/discover.go` | a dataset of another unit only with a `use` grant, and `joinHashed` when the key is a `__h` column |
-| home refresh | `services/internal/home` | only datasets in reach of the dataset's owning unit |
-| brain family assembly | `LearnBrains` in `services/internal/api` | per family, the reach of the family's owning unit |
+| `readCatalog` | `services/internal/platform/api/questions.go` | only datasets in reach |
+| link discovery | `services/internal/understand/business/discover.go` | a dataset of another unit only with a `use` grant, and `joinHashed` when the key is a `__h` column |
+| home refresh | `services/internal/understand/home` | only datasets in reach of the dataset's owning unit |
+| brain family assembly | `LearnBrains` in `services/internal/platform/api` | per family, the reach of the family's owning unit |
 | lineage | `getLineage` | nodes outside reach are dropped, with a count "n sources in another unit" |
 | search | `search` | only objects in reach |
 
@@ -425,7 +425,7 @@ the text "source in another unit".
 
 ### Isolation tests
 
-- `services/internal/access/isolation_test.go` builds the example tree
+- `services/internal/platform/access/isolation_test.go` builds the example tree
   (Example Group, Retail with Orders and delivery and Customer care,
   Payments with Fraud) in a fake store. It calls every method of the
   guard with fake parameters as three people: a scientist of Orders and
@@ -434,7 +434,7 @@ the text "source in another unit".
   and an admin of the root (expects 200).
 - `services/cmd/mcp/isolation_test.go`: the MCP server built as in
   `lambda.go`; a Fraud tool call as the Orders scientist returns 404.
-- `services/internal/api/questions_reach_test.go`: mining on `olist_*`
+- `services/internal/platform/api/questions_reach_test.go`: mining on `olist_*`
   while `paysim` exists returns no PaySim link.
 - The named case: a scientist of Orders and delivery calls
   `getDataset paysim`, `getModel` on the fraud model and the fraud
@@ -452,7 +452,7 @@ into every spend record they make (41d).
 
 **Scheduled work runs per object.** There is no start Lambda per
 object today. The weekly `LearnBrains` event is one event for all
-families (`services/internal/api/events.go`, lines 21-26). After 41c,
+families (`services/internal/platform/api/events.go`, lines 21-26). After 41c,
 the learn loop calls `org.OwnerOf(family main dataset)` for each
 family, uses that unit's reach for family assembly, and checks the
 unit limits before each family. The score schedule and the 40b monitor
@@ -850,10 +850,10 @@ this list is a plan and each part rebases on `develop` first.
 
 ### New files milestone 41 owns
 
-- `services/internal/org/` (tree, members, resolver, move, limits,
+- `services/internal/platform/org/` (tree, members, resolver, move, limits,
   rollup, with tests)
-- `services/internal/access/` (decide, reach, redact, `guard_gen.go`,
-  isolation test) and `services/internal/access/gen/`
+- `services/internal/platform/access/` (decide, reach, redact, `guard_gen.go`,
+  isolation test) and `services/internal/platform/access/gen/`
 - `services/cmd/orgmove/`, `services/smoke/org_test.go`,
   `services/cmd/mcp/isolation_test.go`
 - `infra/test/org-index.test.ts`, `infra/test/org-iam.test.ts`
@@ -864,15 +864,15 @@ this list is a plan and each part rebases on `develop` first.
 | File | Edit |
 |---|---|
 | `api/openapi.yaml`, generated code | new routes, `x-ceap-right`, `x-ceap-object`, `x-ceap-also`, `unit` on lists; `make generate` |
-| `services/internal/api/server.go` | `NewHandler` takes `access.Guarded` |
-| `services/cmd/mcp/lambda.go`, `agent.go`; `services/internal/mcp/server.go` | pass `access.Guarded`; `readUser` uses `sub` only |
+| `services/internal/platform/api/server.go` | `NewHandler` takes `access.Guarded` |
+| `services/cmd/mcp/lambda.go`, `agent.go`; `services/internal/platform/mcp/server.go` | pass `access.Guarded`; `readUser` uses `sub` only |
 | `services/cmd/api/main.go` | build the guard once; `RouteEvents` keeps the raw server as `system` |
-| `services/internal/api/app_admin.go`, `apps.go`, `checks.go`, `needs.go`, `needs_owner.go`, `agent.go`, `datahome_actions.go` | `checkAppApprover` calls become rows |
-| `services/internal/api/tokens.go` | `approve_run` in `IsApprover` and `VerifyApproval` |
-| `services/internal/api/questions.go`, `services/internal/business/discover.go`, `services/internal/home`, `events.go` | reach filter; per-family unit in `LearnBrains` |
-| `services/internal/dataset/dataset.go` | create or append rule in `RegisterDataset` |
-| `services/internal/arbiter/budget.go`, `store/spend.go` | unit spend, reservation and contact rules |
-| `services/internal/program/` | `use` and `joinHashed` checks on save |
+| `services/internal/platform/api/app_admin.go`, `apps.go`, `checks.go`, `needs.go`, `needs_owner.go`, `agent.go`, `datahome_actions.go` | `checkAppApprover` calls become rows |
+| `services/internal/platform/api/tokens.go` | `approve_run` in `IsApprover` and `VerifyApproval` |
+| `services/internal/platform/api/questions.go`, `services/internal/understand/business/discover.go`, `services/internal/understand/home`, `events.go` | reach filter; per-family unit in `LearnBrains` |
+| `services/internal/ingest/dataset/dataset.go` | create or append rule in `RegisterDataset` |
+| `services/internal/act/arbiter/budget.go`, `store/spend.go` | unit spend, reservation and contact rules |
+| `services/internal/act/program/` | `use` and `joinHashed` checks on save |
 | `infra/lib/control-stack.ts` | `gsi2`; executor personal statements |
 | `infra/lib/api-access.ts` | the statements above |
 | `infra/lib/personal-grants.ts` | the personal read role |
@@ -931,7 +931,7 @@ row against its handler. `approve_run` is the run approval rule.
 
 **Confirmed by task 41b1.1 (2026-12-16).** The declarations now live in
 `api/openapi.yaml` on all 106 operations (40 and 41a added 24), and
-`services/internal/access/table_gen.go` lists them. Changes from the
+`services/internal/platform/access/table_gen.go` lists them. Changes from the
 draft below, each read from the handler:
 
 - `listApps`, `getApp` and `getEnforce` are `signed_in`, not `org`:

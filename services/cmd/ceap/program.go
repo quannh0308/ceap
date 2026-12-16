@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/quannh0308/ceap/services/internal/client"
-	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/platform/client"
 )
 
 func runProgram(ctx context.Context, args []string) int {

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/quannh0308/ceap/services/internal/client"
-	"github.com/quannh0308/ceap/services/internal/client/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/client"
+	"github.com/quannh0308/ceap/services/internal/platform/client/gen"
 )
 
 func TestConfirmDatasetPrintsTheConfirmedSchema(t *testing.T) {

@@ -22,7 +22,7 @@ flowchart LR
 
 ### Logging
 
-One `slog` JSON handler in `services/internal/obs` reads the trace id from
+One `slog` JSON handler in `services/internal/platform/obs` reads the trace id from
 the Lambda context and adds it with the run and action ids. Python jobs
 log JSON with the run id.
 

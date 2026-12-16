@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/quannh0308/ceap/services/internal/app"
-	"github.com/quannh0308/ceap/services/internal/executor/appcall"
+	"github.com/quannh0308/ceap/services/internal/act/executor/appcall"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
 )
 
 func executeAppKind(ctx context.Context, deps executeDeps, in executeInput) (sum any, handled bool, err error) {

@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/quannh0308/ceap/services/internal/dataset"
-	"github.com/quannh0308/ceap/services/internal/llm"
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/platform/llm"
 )
 
 type fakeRepo struct{ status dataset.Status }

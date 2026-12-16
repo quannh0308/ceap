@@ -9,7 +9,7 @@ with the Gate A smoke scenario for catalog fill and review request.
 
 ## Tasks
 
-- [x] 1. Assign arms in `internal/chooser`
+- [x] 1. Assign arms in `internal/act/chooser`
   - [x] 1.1 Implement `AssignArm` and `SplitArms` with table tests for the
     edge shares 0.01 and 0.5
   - [x] 1.2 Property test "holdout share stays within 1 point of target" and
@@ -64,7 +64,7 @@ with the Gate A smoke scenario for catalog fill and review request.
 
 - [x] 8. Checkpoint: make check green
 
-- [x] 9. Build the readout in `internal/readout`
+- [x] 9. Build the readout in `internal/prove/readout`
   - [x] 9.1 Implement the Athena `QueryRunner` with positional parameters and
     the 25 s limit
   - [x] 9.2 Implement `BuildReadout`, `computeLift` and the

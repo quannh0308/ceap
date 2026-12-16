@@ -10,7 +10,7 @@ with its tests.
 ## Tasks
 
 - [x] 1. Add the `rank` block to the program spec
-  - [x] 1.1 Add `Rank` to `services/internal/program` with the default
+  - [x] 1.1 Add `Rank` to `services/internal/act/program` with the default
     `min_lift` of 0.02
   - [x] 1.2 Add `validateRank` with the features file check and the
     `ModelOwners` interface for the 422 owner check
@@ -47,7 +47,7 @@ with its tests.
 
 - [x] 5. Checkpoint: make check green
 
-- [x] 6. Add the model registry in `services/internal/model`
+- [x] 6. Add the model registry in `services/internal/models/model`
   - [x] 6.1 Add `Registry` with `GetChampion` and `ListVersions` over the
     `MODEL#<name>` items (a narrow `DynamoReader`, there is no `store.Client`) and the `CHAMPION` pointer
   - [x] 6.2 Add `describeModel` and the 404 for unknown names
@@ -59,7 +59,7 @@ with its tests.
 - [x] 7. Add the model routes
   - [x] 7.1 Add `GET /models/{name}` and `POST /models/{name}/train` to
     `api/openapi.yaml` and regenerate the server
-  - [x] 7.2 Add handlers in `services/internal/api` with a `WorkflowStarter`
+  - [x] 7.2 Add handlers in `services/internal/platform/api` with a `WorkflowStarter`
     interface and the 409 for a running training
   - [x] 7.3 Handler tests for 200, 202, 404 and 409
   - _Requirements: 3.2, 5.4, 5.5_
@@ -84,9 +84,9 @@ with its tests.
 
 - [x] 11. Use scores in the chooser and the readout
   - [x] 11.1 Add `successChance` and use it in `expectedValue` and
-    `rankGaps` in `internal/chooser`
+    `rankGaps` in `internal/act/chooser`
   - [x] 11.2 Add the `model` section and the holdout lift at the same ask
-    budget to `internal/readout`
+    budget to `internal/prove/readout`
   - [x] 11.3 Table tests; `rapid` property test that rule order is kept when
     no champion exists
   - _Requirements: 6.3, 6.4, 7.1, 7.2, 7.3_
@@ -110,7 +110,7 @@ with its tests.
   AUC 0.636), so the promotion rule rejects it and it stays a candidate.
   Over six consecutive 28-day windows the model wins five, 0.858 against
   0.733 (lift +17.0%). The windows are small; Gate B is not yet passed.
-- Milestone 11 extends `internal/model` with an online tree scorer for the
+- Milestone 11 extends `internal/models/model` with an online tree scorer for the
   `fraud-risk` model in `cmd/scorer`.
 - The notebook toolkit for tuning and comparison is not part of this
   milestone.

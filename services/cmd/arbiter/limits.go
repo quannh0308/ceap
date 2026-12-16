@@ -1,8 +1,8 @@
 package main
 
 import (
-	"github.com/quannh0308/ceap/services/internal/app"
-	"github.com/quannh0308/ceap/services/internal/arbiter"
+	"github.com/quannh0308/ceap/services/internal/act/arbiter"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
 )
 
 const (

@@ -2,7 +2,7 @@
 
 ## Overview
 
-`services/internal/business` mines facts and turns them into questions.
+`services/internal/understand/business` mines facts and turns them into questions.
 Every step is deterministic; the language model only words and proposes.
 
 1. **Group** (`group.go`, `discover.go`): `LoadGroup` reads the current

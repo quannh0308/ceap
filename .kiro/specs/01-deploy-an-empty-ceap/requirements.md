@@ -159,7 +159,7 @@ so that fast building does not lower quality.
 5. THE System SHALL fail `make check` when any function nests deeper than
    4 levels, using `nestif`, `PLR1702` and `max-depth: 4`.
 6. THE System SHALL fail `make check` when `depguard` finds a domain package
-   that imports `internal/api`, `internal/mcp` or `cmd`.
+   that imports `internal/platform/api`, `internal/platform/mcp` or `cmd`.
 7. WHEN an operator runs `make smoke STAGE=dev`, THE System SHALL sign in
    as the smoke user, expect 200 from `GET /health` with a token and 401
    without one.

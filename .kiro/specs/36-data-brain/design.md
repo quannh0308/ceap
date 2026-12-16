@@ -17,7 +17,7 @@ Contract: `GET /datasets/{id}/brain` (`DataBrain`, MCP `data_brain`),
 `model` and `drivers` on `SuggestedAction`, optional `risk` on
 `ProductRow`.
 
-## Labels and features (`jobs/glue/brain.py`, `services/internal/brain`)
+## Labels and features (`jobs/glue/brain.py`, `services/internal/understand/brain`)
 
 `brain.PlanOutcomes(group)` picks the outcomes the family supports from
 the column roles (milestones 33 and 35) and writes a job plan. The

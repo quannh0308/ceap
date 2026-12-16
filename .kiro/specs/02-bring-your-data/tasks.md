@@ -39,8 +39,8 @@ profile.
 
 - [x] 5. Build the dataset domain
   - [x] 5.1 Write `ValidateDatasetID`, `RegisterDataset` and
-    `ReadDatasetProfile` in `services/internal/dataset`, with table tests
-  - [x] 5.2 Implement `dataset.Repository` in `services/internal/store`,
+    `ReadDatasetProfile` in `services/internal/ingest/dataset`, with table tests
+  - [x] 5.2 Implement `dataset.Repository` in `services/internal/platform/store`,
     with tests on a fake DynamoDB client
   - [x] 5.3 Write the S3 presigner and the Athena profile reader behind
     their interfaces, with tests on fakes
@@ -49,7 +49,7 @@ profile.
 - [x] 6. Serve the dataset routes
   - [x] 6.1 Add `POST /datasets`, `GET /datasets/{id}` and
     `GET /datasets/{id}/profile` to `api/openapi.yaml` and regenerate
-  - [x] 6.2 Implement the handlers and `mapError` in `services/internal/api`,
+  - [x] 6.2 Implement the handlers and `mapError` in `services/internal/platform/api`,
     with tests for 201, 400, 404 and 409
   - [x] 6.3 Wire the new clients in `services/cmd/api`
   - _Requirements: 1.1, 1.2, 1.3, 1.5, 4.1, 4.2, 4.3, 4.4, 6.1_
@@ -67,7 +67,7 @@ profile.
 
 - [x] 9. Upload from the CLI
   - [x] 9.1 Add `ceap dataset upload` and `ceap dataset show` to
-    `services/cmd/ceap` through `services/internal/client`
+    `services/cmd/ceap` through `services/internal/platform/client`
   - [x] 9.2 Test the poll loop with a fake clock: `READY`, `FAILED` and the
     15 minute timeout
   - _Requirements: 4.5_
@@ -93,8 +93,8 @@ profile.
 
 ## Notes
 
-- Depends on milestone 1: the stacks, `services/internal/config`,
-  `services/internal/client`, the generated server and `services/smoke`.
+- Depends on milestone 1: the stacks, `services/internal/platform/config`,
+  `services/internal/platform/client`, the generated server and `services/smoke`.
 - Milestone 3 adds the schema proposal step to the `ceap-<stage>-ingest`
   state machine, masks PII in the profile response, and adds
   `PATCH /datasets/{id}/schema`.

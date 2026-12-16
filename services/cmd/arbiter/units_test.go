@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/arbiter"
-	"github.com/quannh0308/ceap/services/internal/org"
-	"github.com/quannh0308/ceap/services/internal/org/orgtest"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/act/arbiter"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/platform/org/orgtest"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 type memSpend struct{ total float64 }

@@ -154,9 +154,9 @@ the milestone keeps the quality bar.
 
 #### Acceptance Criteria
 
-1. THE System SHALL have unit tests for `internal/executor/hold`,
-   `internal/model` (tree scorer), `internal/arbiter`, `internal/result`,
-   `internal/api` and `cmd/scorer`.
+1. THE System SHALL have unit tests for `internal/act/executor/hold`,
+   `internal/models/model` (tree scorer), `internal/act/arbiter`, `internal/act/result`,
+   `internal/platform/api` and `cmd/scorer`.
 2. THE System SHALL have a `rapid` property test that a held item is never
    released without a result.
 3. THE System SHALL have a parity test against a golden file of Python

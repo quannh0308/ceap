@@ -11,11 +11,11 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 
-	"github.com/quannh0308/ceap/services/internal/access"
-	"github.com/quannh0308/ceap/services/internal/agent"
-	"github.com/quannh0308/ceap/services/internal/api"
-	"github.com/quannh0308/ceap/services/internal/api/gen"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/platform/access"
+	"github.com/quannh0308/ceap/services/internal/platform/agent"
+	"github.com/quannh0308/ceap/services/internal/platform/api"
+	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 type runReader struct {

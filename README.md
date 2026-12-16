@@ -38,10 +38,10 @@ Not for:
 
 - Runs in your own AWS account. Your data does not leave it. ([source](docs/07-install-on-aws.md))
 - Raw personal values (names, phones, citizen ids) stay in a separate store that only the loading job writes and the send step reads. Shared tables hold hashes, and a guard refuses any model call that holds a personal value. ([source](docs/15-company-data.md))
-- A person approves the first real run of every program version. ([source](services/internal/gap/live.go))
-- Budgets cap every action, for example asks per person per day. ([source](services/internal/arbiter/budget.go))
-- App changes, accepted checks and agent proposals are written to an audit log. ([source](services/internal/store/audit.go))
-- Every program keeps a control group that CEAP leaves alone on purpose. ([source](services/internal/chooser/holdout.go))
+- A person approves the first real run of every program version. ([source](services/internal/act/gap/live.go))
+- Budgets cap every action, for example asks per person per day. ([source](services/internal/act/arbiter/budget.go))
+- App changes, accepted checks and agent proposals are written to an audit log. ([source](services/internal/platform/store/audit.go))
+- Every program keeps a control group that CEAP leaves alone on purpose. ([source](services/internal/act/chooser/holdout.go))
 <!-- story:end -->
 
 | Understand your data | Act on what is wrong | Prove it worked |
@@ -60,12 +60,12 @@ Not for:
 ### The flow, and where its code lives
 
 ```text
-1. Data in      upload, profile, personal values split    jobs/src/ceap_jobs/{ingest,profile,personal}, services/internal/dataset
-2. Understand   story, column roles, checks, facts         jobs/src/ceap_jobs/{checks,anomaly}, services/internal/{check,brief,business,home}
-3. Act          gaps, chooser, arbiter, executors          apps/, services/internal/{program,gap,chooser,arbiter,executor}
-4. Prove        holdout readout, memos, reports, pins      services/internal/{readout,result,memo,report,pin}
-5. Model loop   learn, gate, in use, monitor, fix ladder   jobs/src/ceap_jobs/{brain,train,trust,monitor,remedy}, services/cmd/scorer
-   Platform     API, access, store, infra, GUI             services/internal/{api,access,org,store}, infra/lib, web/src
+1. Data in      upload, profile, personal values split    services/internal/ingest, jobs/src/ceap_jobs/{ingest,profile,personal}
+2. Understand   story, column roles, checks, facts         services/internal/understand, jobs/src/ceap_jobs/{checks,anomaly}
+3. Act          gaps, chooser, arbiter, executors          services/internal/act, apps/
+4. Prove        holdout readout, memos, reports, pins      services/internal/prove
+5. Model loop   learn, gate, in use, monitor, fix ladder   services/internal/models, services/cmd/scorer, jobs/src/ceap_jobs/{brain,train,trust,monitor,remedy}
+   Platform     API, access, store, LLM, apps, infra, GUI  services/internal/platform, infra/lib, web/src
 ```
 
 Each model follows one [lifecycle](docs/13-how-ceap-learns.md#the-model-lifecycle).

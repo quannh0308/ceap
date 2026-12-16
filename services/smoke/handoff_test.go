@@ -21,9 +21,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/scheduler"
 
-	"github.com/quannh0308/ceap/services/internal/client"
-	"github.com/quannh0308/ceap/services/internal/client/gen"
-	"github.com/quannh0308/ceap/services/internal/executor/handoff"
+	"github.com/quannh0308/ceap/services/internal/act/executor/handoff"
+	"github.com/quannh0308/ceap/services/internal/platform/client"
+	"github.com/quannh0308/ceap/services/internal/platform/client/gen"
 )
 
 const (

@@ -14,9 +14,9 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/quannh0308/ceap/apps"
-	"github.com/quannh0308/ceap/services/internal/app"
-	"github.com/quannh0308/ceap/services/internal/client"
-	"github.com/quannh0308/ceap/services/internal/client/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
+	"github.com/quannh0308/ceap/services/internal/platform/client"
+	"github.com/quannh0308/ceap/services/internal/platform/client/gen"
 )
 
 const wantPreview = `program catalog-fill v3, dry run on online_retail v1 (4,000 rows), run day 2026-12-09

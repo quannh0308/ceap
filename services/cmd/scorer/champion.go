@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/model"
+	"github.com/quannh0308/ceap/services/internal/models/model"
 )
 
 const ReloadEvery = 60 * time.Second

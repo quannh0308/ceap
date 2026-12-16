@@ -12,12 +12,12 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 
 	"github.com/quannh0308/ceap/apps"
-	"github.com/quannh0308/ceap/services/internal/app"
-	"github.com/quannh0308/ceap/services/internal/config"
-	"github.com/quannh0308/ceap/services/internal/dataset"
-	"github.com/quannh0308/ceap/services/internal/llm"
-	"github.com/quannh0308/ceap/services/internal/obs"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
+	"github.com/quannh0308/ceap/services/internal/platform/config"
+	"github.com/quannh0308/ceap/services/internal/platform/llm"
+	"github.com/quannh0308/ceap/services/internal/platform/obs"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 type event struct {

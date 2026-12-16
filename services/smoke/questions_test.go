@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	gen "github.com/quannh0308/ceap/services/internal/client/gen"
+	gen "github.com/quannh0308/ceap/services/internal/platform/client/gen"
 )
 
 func TestQuestionsAreMinedFromEachDataset(t *testing.T) {

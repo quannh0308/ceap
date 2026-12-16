@@ -11,7 +11,7 @@ and the workflow step. Each task ships with its tests and keeps
 
 - [x] 1. Add normalization and scoring
   - [x] 1.1 Add `NormalizeValue`, `Candidate` and `ScoreCandidate` in
-    `services/internal/executor/autofill`
+    `services/internal/act/executor/autofill`
   - [x] 1.2 Add the top-value pick with ties broken by sort order
   - [x] 1.3 Table tests for white space, case, ties and empty input
   - [x] 1.4 Property tests: scores are in [0, 1) and stable; normalization
@@ -57,7 +57,7 @@ and the workflow step. Each task ships with its tests and keeps
 - [x] 7. Add the `results` stream
   - [x] 7.1 Define Iceberg `results` and Firehose stream
     `ceap-<stage>-results` in `ceap-<stage>-data`
-  - [x] 7.2 Add `result.Row` in `services/internal/result`
+  - [x] 7.2 Add `result.Row` in `services/internal/act/result`
   - [x] 7.3 CDK assertion tests and `cdk-nag`
   - _Requirements: 5.2, 7.5_
 

@@ -9,12 +9,12 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 
-	"github.com/quannh0308/ceap/services/internal/api"
-	"github.com/quannh0308/ceap/services/internal/brain"
-	"github.com/quannh0308/ceap/services/internal/check"
-	"github.com/quannh0308/ceap/services/internal/config"
-	"github.com/quannh0308/ceap/services/internal/home"
-	"github.com/quannh0308/ceap/services/internal/org"
+	"github.com/quannh0308/ceap/services/internal/platform/api"
+	"github.com/quannh0308/ceap/services/internal/platform/config"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/understand/brain"
+	"github.com/quannh0308/ceap/services/internal/understand/check"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
 type glueStarter interface {

@@ -25,7 +25,7 @@ flowchart LR
   API -->|StartExecution| SFN[ceap-stage-run]
   SFN --> GJ[GapJob]
   GJ --> CH[Choose<br/>cmd/arbiter]
-  CH --> EST[internal/executor/autofill<br/>Estimator + masked check]
+  CH --> EST[internal/act/executor/autofill<br/>Estimator + masked check]
   EST -->|Athena| DS[(ceap.ds_dataset)]
   CH -->|proposals jsonl| S3[(artifacts bucket)]
   CH --> C{mode}
@@ -40,7 +40,7 @@ flowchart LR
 
 ## Components and Interfaces
 
-### Changes to `services/internal/chooser`
+### Changes to `services/internal/act/chooser`
 
 `Estimate` and `Proposal` from milestone 5 gain two fields. Existing callers
 keep working, because the new fields are empty for other kinds.
@@ -75,7 +75,7 @@ The handler builds a new `autofill.Estimator` for each invocation, because
 the estimator records the masked checks and the fell-through count that
 `Summarize` turns into the `autofill` section of the preview.
 
-### `services/internal/executor/autofill`
+### `services/internal/act/executor/autofill`
 
 ```go
 type Querier interface {

@@ -189,8 +189,8 @@ that the milestone keeps the quality bar.
 #### Acceptance Criteria
 
 1. THE System SHALL have `vitest` tests with Testing Library and `msw` for
-   every page and form, and Go unit tests for `internal/api` (tokens, list
-   routes) and `internal/mcp` (write tools).
+   every page and form, and Go unit tests for `internal/platform/api` (tokens, list
+   routes) and `internal/platform/mcp` (write tools).
 2. THE System SHALL have a `rapid` property test that a token is never
    accepted after expiry, revocation or its last use.
 3. THE System SHALL keep line coverage at or above 80% for

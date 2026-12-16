@@ -204,7 +204,7 @@ flowchart LR
 ### Questions CEAP asks (milestone 33)
 
 CEAP mines the data for notable facts and asks about the strongest ones,
-in `services/internal/business`.
+in `services/internal/understand/business`.
 
 - **The group:** the dataset, the datasets its programs join, and READY
   datasets linked by a key whose distinct values overlap by 50% or more
@@ -317,7 +317,7 @@ one sentence. Asking by email or Slack (the Ask channel) is not built.
 
 A dataset opens as the home of its family: the main table and the tables
 its programs join or its confirmed links name. The package
-`services/internal/home` gives each table a role from its column roles
+`services/internal/understand/home` gives each table a role from its column roles
 (order lines, products, reviews, customers, orders or other) and builds
 the pages from stored facts only.
 
@@ -402,7 +402,7 @@ The 5 reads are also MCP tools: `data_home`, `list_products`,
 
 CEAP starts from the data alone, or from the data plus a brief: free text
 of up to 4,000 characters with what the data means, the goals and the
-limits. Both inputs run through one pipeline in `services/internal/brief`.
+limits. Both inputs run through one pipeline in `services/internal/understand/brief`.
 
 - **Read:** the stage model `amazon.nova-pro-v1:0` splits the brief into
   claims of three kinds: definitions, goals and limits. Each claim keeps
@@ -496,10 +496,10 @@ Routes: `GET /packs`, `GET` and `PUT /families/{id}/packs`. MCP read tool:
 `list_packs`.
 
 **Workbench (milestone 40a).** A family's Pipeline page draws loop 1 and
-loop 2 as one card per step (`services/internal/pipeline`). The step table
+loop 2 as one card per step (`services/internal/understand/pipeline`). The step table
 in `steps.go` names each step's capability state; the API reads each run
 state and its counts from the family's facts, brain state, brief and
-actions. Every count carries a **pin** (`services/internal/pin`), stored
+actions. Every count carries a **pin** (`services/internal/prove/pin`), stored
 once as `PIN#<sha256>`: kind `sql` (SQL, dataset versions, Iceberg snapshot
 ids, Athena query id, result), `job` (job, run id, output) or `derived`
 (formula and input pins). The writer refuses SQL that could show a
@@ -512,17 +512,17 @@ too. Routes: `GET /families/{id}/pipeline`, `GET /pins/{id}`, `POST
 /about/capabilities`. MCP read tool: `get_pipeline`.
 
 **Memos, reports, portfolio and audit trail (milestone 40d).** A decision
-memo (`services/internal/memo`) is one page per goal, proposal or model in
+memo (`services/internal/prove/memo`) is one page per goal, proposal or model in
 six parts, stored as `MEMO#<id>` / `V#<n>`, each version written once. Every
 number is a pin. The expected outcome is a 95% predictive interval: a rate
 drawn from Beta(k + 1, n − k + 1) of the band, then a binomial count of the
 treated records, 10,000 draws with seed 7, pinned as `derived` pins. The
 stage model may word the problem and the summary through the guarded
 client, with `{pin:<id>}` and `{label:<n>}` tokens and no digits; any digit
-or unknown token keeps CEAP's own text. A report (`services/internal/report`,
+or unknown token keeps CEAP's own text. A report (`services/internal/prove/report`,
 `REPORT#<id>` / `V#<n>`) is an ordered list of blocks with a layout hint per
 block for a later slide export; Export PDF is the browser print. `GET
-/models` (`services/internal/portfolio`) lists every model with a verdict,
+/models` (`services/internal/prove/portfolio`) lists every model with a verdict,
 the actions it drives, the expected outcomes per week at stake and the
 health from the newest monitor record (40b). The audit trail is `AUDIT#<account>` /
 `T#<time>#<id>`, written once with a `unit` field (`u_root`); the API role
@@ -566,7 +566,7 @@ new labels or the test set, ranked on half A and confirmed on half B with
 `GAPS#<model>` / `T#<version>`. It also measures the gates of rungs 0 to 2
 on new labels (`remedy/gates.py`) into the health record, and sends
 `ModelChecked`. The rule `ceap-<stage>-model-checked` passes that to the API
-function, which runs `remedy.Decide` (`services/internal/remedy/`), checks
+function, which runs `remedy.Decide` (`services/internal/models/remedy/`), checks
 the automatic roll back, and in `auto` mode applies a passed rung 0 to 2
 within its cap as an override (`REMEDYSTATE#<model>`); rung 0 also runs in
 `propose` mode. The weekly relearn is rung 3: for an outcome with a
@@ -607,7 +607,7 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   read by the guard with the 60-second cache.
 - **One guard for every caller (milestone 41b1).** Each operation in
   `api/openapi.yaml` declares its right and object (`x-ceap-right`,
-  `x-ceap-object`, `x-ceap-also`). `services/internal/access/gen` writes
+  `x-ceap-object`, `x-ceap-also`). `services/internal/platform/access/gen` writes
   `table_gen.go` and `guard_gen.go`; the build fails when an operation has
   no declaration. `api.NewHandler`, `mcp.NewServer` and the agent's tools
   take `access.Guarded`, which only `access.Wrap` makes, so a raw server

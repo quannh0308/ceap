@@ -57,7 +57,7 @@ receipts:
 
 ### Hand-off executor
 
-`services/internal/executor/handoff`: collects the run's `hand_off`
+`services/internal/act/executor/handoff`: collects the run's `hand_off`
 actions, writes `handoff/<program>/<runId>.jsonl` (or CSV) to the
 customer's prefix with server-side encryption, then for `webhook` sends one
 signed request (`X-Ceap-Signature`, milestone 15) with the rows or a

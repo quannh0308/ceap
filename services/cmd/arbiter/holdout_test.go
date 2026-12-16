@@ -7,8 +7,8 @@ import (
 
 	"pgregory.net/rapid"
 
-	"github.com/quannh0308/ceap/services/internal/chooser"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/act/chooser"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 func runLiveChoose(t testing.TB, deps chooseDeps) {

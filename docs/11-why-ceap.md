@@ -117,16 +117,16 @@ CEAP's core.
 - **Runs in your own AWS account.** Your data never leaves it.
   ([install guide](07-install-on-aws.md))
 - **Personal data is masked** before any language model sees a sample.
-  ([code](../services/internal/llm/prompt.go))
+  ([code](../services/internal/platform/llm/prompt.go))
 - **A person approves the first real run** of every program version, and
   only approvers can install apps or accept checks.
-  ([code](../services/internal/gap/live.go), [App Store](08-app-store.md))
+  ([code](../services/internal/act/gap/live.go), [App Store](08-app-store.md))
 - **Budgets cap every action**: contacts per person per day, API spend per
-  day, holds and job reruns. ([code](../services/internal/arbiter/budget.go))
+  day, holds and job reruns. ([code](../services/internal/act/arbiter/budget.go))
 - **Changes are audited**: app installs and settings, accepted checks and
-  the operations agent's proposals. ([code](../services/internal/store/audit.go))
+  the operations agent's proposals. ([code](../services/internal/platform/store/audit.go))
 - **A holdout is always kept**, so every result is compared with
-  records CEAP left alone. ([code](../services/internal/chooser/holdout.go))
+  records CEAP left alone. ([code](../services/internal/act/chooser/holdout.go))
 
 ## What CEAP is not
 

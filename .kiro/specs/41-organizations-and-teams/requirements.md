@@ -8,7 +8,7 @@ line 133). A member of that group may install apps, accept checks,
 answer data requests and set a dataset's data owner. Every other
 signed-in person can read and change every dataset, program and model.
 The data owner is a webhook, a hand-off folder or a copy, set per
-dataset (`services/internal/api/needs_owner.go`).
+dataset (`services/internal/platform/api/needs_owner.go`).
 
 This does not work for a company with several teams. A fraud team and a
 customer care team see each other's data and models. Nobody can say
@@ -99,7 +99,7 @@ part's docs task.
 - **Grant:** a record that lets one other unit and its subtree read
   (`read`) or use (`use`) one object. Read-only by default.
 - **Run approver list:** the `ApproverIDs` of a program's executor
-  config (`services/internal/api/tokens.go`, lines 69-81).
+  config (`services/internal/platform/api/tokens.go`, lines 69-81).
 - **Limit:** a setting on a unit that caps its subtree: the AI budget,
   the Glue budget and the contact rules.
 - **Rollup:** a count or a cost of a unit, summed over its subtree.

@@ -33,14 +33,14 @@ flowchart LR
   RES --> OJ
   GAPS[(gaps)] --> OJ
   DS[(ds_dataset)] --> OJ
-  API[cmd/api] -->|GET /programs/id/readout| RO[internal/readout]
+  API[cmd/api] -->|GET /programs/id/readout| RO[internal/prove/readout]
   RO -->|Athena| OUT
   CLI[ceap readout] --> API
 ```
 
 ## Components and Interfaces
 
-### `services/internal/chooser`
+### `services/internal/act/chooser`
 
 ```go
 type Arm string
@@ -59,7 +59,7 @@ first 8 bytes as a big-endian `uint64`, takes it modulo 10,000 and returns
 `holdout` when the value is below `round(share * 10000)`. The key has no
 version, so arms stay stable across versions with the same share.
 
-### `services/internal/readout`
+### `services/internal/prove/readout`
 
 ```go
 type QueryRunner interface {

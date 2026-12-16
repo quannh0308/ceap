@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/client/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/client/gen"
 )
 
 func installTemplateApp(ctx context.Context, t *testing.T, id string) {

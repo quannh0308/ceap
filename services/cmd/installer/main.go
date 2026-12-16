@@ -12,10 +12,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 
-	"github.com/quannh0308/ceap/services/internal/app"
-	"github.com/quannh0308/ceap/services/internal/app/install"
-	"github.com/quannh0308/ceap/services/internal/obs"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
+	"github.com/quannh0308/ceap/services/internal/platform/app/install"
+	"github.com/quannh0308/ceap/services/internal/platform/obs"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 func readSettings(getenv func(string) string) install.Settings {

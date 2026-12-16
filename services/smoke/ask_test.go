@@ -15,12 +15,12 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/athena"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 
-	"github.com/quannh0308/ceap/services/internal/chooser"
-	"github.com/quannh0308/ceap/services/internal/client"
-	"github.com/quannh0308/ceap/services/internal/client/gen"
-	"github.com/quannh0308/ceap/services/internal/dataset"
-	"github.com/quannh0308/ceap/services/internal/executor/ask"
-	"github.com/quannh0308/ceap/services/internal/result"
+	"github.com/quannh0308/ceap/services/internal/act/chooser"
+	"github.com/quannh0308/ceap/services/internal/act/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/act/result"
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/platform/client"
+	"github.com/quannh0308/ceap/services/internal/platform/client/gen"
 )
 
 const (

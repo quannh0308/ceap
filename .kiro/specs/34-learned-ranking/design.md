@@ -5,10 +5,10 @@
 Two parts share one rule: a learned order is a candidate (milestone 23)
 and must beat the fixed order it replaces, measured against a control.
 
-1. **Question ranking** (`services/internal/business/rank`): a
+1. **Question ranking** (`services/internal/understand/business/rank`): a
    Thompson-sampling bandit over arms (question kind x dataset role)
    reorders the milestone 33 questions per session.
-2. **Ask lists** (`services/internal/business/asklist`): a question
+2. **Ask lists** (`services/internal/understand/business/asklist`): a question
    whose action is "ask these people" becomes a list ordered by the
    propensity champion, split into holdout, random and ranked arms.
 

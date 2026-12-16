@@ -157,8 +157,8 @@ so that the milestone keeps the quality bar.
 
 #### Acceptance Criteria
 
-1. THE System SHALL have unit tests for `internal/program` (rank block),
-   `internal/model`, `internal/chooser`, `internal/readout`,
+1. THE System SHALL have unit tests for `internal/act/program` (rank block),
+   `internal/models/model`, `internal/act/chooser`, `internal/prove/readout`,
    `ceap_jobs.features`, `ceap_jobs.train` and `ceap_jobs.score`.
 2. THE System SHALL have a `hypothesis` property test that no feature row
    uses data with an event time at or after its action time.

@@ -15,15 +15,15 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 
 	"github.com/quannh0308/ceap/apps"
-	"github.com/quannh0308/ceap/services/internal/app"
-	"github.com/quannh0308/ceap/services/internal/chooser"
-	"github.com/quannh0308/ceap/services/internal/config"
-	"github.com/quannh0308/ceap/services/internal/dataset"
-	"github.com/quannh0308/ceap/services/internal/executor/ask"
-	"github.com/quannh0308/ceap/services/internal/executor/enrich"
-	"github.com/quannh0308/ceap/services/internal/gap"
-	"github.com/quannh0308/ceap/services/internal/obs"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/act/chooser"
+	"github.com/quannh0308/ceap/services/internal/act/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/act/executor/enrich"
+	"github.com/quannh0308/ceap/services/internal/act/gap"
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
+	"github.com/quannh0308/ceap/services/internal/platform/config"
+	"github.com/quannh0308/ceap/services/internal/platform/obs"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 func buildIndexer(awsCfg aws.Config, cfg config.Config, datasets *store.Datasets, c app.ConnectorDeps) enrich.Indexer {

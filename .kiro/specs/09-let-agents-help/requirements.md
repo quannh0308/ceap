@@ -76,7 +76,7 @@ contract, so that the API and MCP never drift apart.
 3. IF a tagged operation is not marked `x-mcp-access: read`, THEN THE System
    SHALL fail generation, so no write route becomes a tool by mistake.
 4. THE System SHALL call the generated strict-server handler of
-   `internal/api` in process, with the caller's claims from the token.
+   `internal/platform/api` in process, with the caller's claims from the token.
 5. WHEN a handler returns a 4xx or 5xx status, THE System SHALL return a
    tool result with `isError: true`, the status and the API error code.
 
@@ -158,7 +158,7 @@ that agents keep working as the API grows.
    size cap, the log line, stdio forwarding and the new routes.
 2. THE System SHALL keep line coverage at 80% or more for `services/internal`
    and pass `golangci-lint` with nesting of 4 or less and the `depguard`
-   rule that domain packages do not import `internal/mcp`.
+   rule that domain packages do not import `internal/platform/mcp`.
 3. THE System SHALL have CDK assertion tests for the `/mcp` route, its
    authorizer, its throttle and the `cmd/mcp` Lambda, and pass `cdk-nag`.
 4. WHEN `make smoke STAGE=dev SCENARIO=mcp` runs, THE System SHALL connect

@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/quannh0308/ceap/apps"
-	"github.com/quannh0308/ceap/services/internal/app"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
 )
 
 func loadCatalog(t *testing.T) app.Catalog {

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/quannh0308/ceap/services/internal/chooser"
-	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/act/chooser"
+	"github.com/quannh0308/ceap/services/internal/act/program"
 )
 
 type fakeEnrich struct{ summary *chooser.EnrichSummary }

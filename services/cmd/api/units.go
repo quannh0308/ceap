@@ -3,9 +3,9 @@ package main
 import (
 	"context"
 
-	"github.com/quannh0308/ceap/services/internal/gap"
-	"github.com/quannh0308/ceap/services/internal/model"
-	"github.com/quannh0308/ceap/services/internal/org"
+	"github.com/quannh0308/ceap/services/internal/act/gap"
+	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
 )
 
 // unitRuns starts a program run with the unit that owns the program in its input.

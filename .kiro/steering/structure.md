@@ -14,25 +14,26 @@ services/                   Go module github.com/quannh0308/ceap/services
   cmd/executor              one Lambda, dispatches by action kind
   cmd/scorer                online fraud scorer Lambda
   cmd/ceap                  CLI
-  internal/program          spec model, loader, validation
-  internal/dataset          dataset records, schema confirmation
-  internal/gap              gap records, preview
-  internal/chooser          choose action per gap
-  internal/arbiter          budgets and priority
-  internal/executor/<kind>  ask, autofill, enrich, fix, hold, route
-  internal/result           result capture
-  internal/readout          readouts from Athena
-  internal/model            model registry
-  internal/llm              Bedrock client, masking, prompts
-  internal/need             data needs, ranking, data requests (milestone 30)
-  internal/home             data home: family roles, rollup and status plans, actions (milestone 35)
-  internal/store            DynamoDB access
-  internal/bus              EventBridge publisher for the ceap events
-  internal/api              handlers for generated OpenAPI server
-  internal/mcp              MCP tools, mapped to internal/api handlers
-  internal/config           stage config loading
-  internal/app              app manifests, catalog, channel contract (milestone 14)
-  internal/client           generated REST client, sign-in, token store
+  internal/<stage>/<package>        stages: ingest, understand, act, prove, models, platform
+  internal/act/program              spec model, loader, validation
+  internal/ingest/dataset           dataset records, schema confirmation
+  internal/act/gap                  gap records, preview
+  internal/act/chooser              choose action per gap
+  internal/act/arbiter              budgets and priority
+  internal/act/executor/<kind>      ask, autofill, enrich, fix, hold, route
+  internal/act/result               result capture
+  internal/prove/readout            readouts from Athena
+  internal/models/model             model registry
+  internal/platform/llm             Bedrock client, masking, prompts
+  internal/understand/need          data needs, ranking, data requests (milestone 30)
+  internal/understand/home          data home: family roles, rollup and status plans, actions (milestone 35)
+  internal/platform/store           DynamoDB access
+  internal/platform/bus             EventBridge publisher for the ceap events
+  internal/platform/api             handlers for generated OpenAPI server
+  internal/platform/mcp             MCP tools, mapped to internal/platform/api handlers
+  internal/platform/config          stage config loading
+  internal/platform/app             app manifests, catalog, channel contract (milestone 14)
+  internal/platform/client          generated REST client, sign-in, token store
   smoke/                    Go smoke tests, build tag smoke
 jobs/                       Python uv project, package ceap_jobs
   src/ceap_jobs/ingest      file to Iceberg
@@ -53,7 +54,7 @@ fixtures/                   generated synthetic data, committed, small
 docs/                       design docs and figures
 ```
 
-Import direction: `cmd` imports `internal`; `internal/api` and `internal/mcp`
+Import direction: `cmd` imports `internal`; `internal/platform/api` and `internal/platform/mcp`
 import domain packages; domain packages never import `api`, `mcp` or `cmd`.
 
 ## CDK stacks

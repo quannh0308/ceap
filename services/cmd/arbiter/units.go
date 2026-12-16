@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/arbiter"
-	"github.com/quannh0308/ceap/services/internal/executor/enrich"
-	"github.com/quannh0308/ceap/services/internal/org"
+	"github.com/quannh0308/ceap/services/internal/act/arbiter"
+	"github.com/quannh0308/ceap/services/internal/act/executor/enrich"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
 )
 
 // unitRules reads the unit of a program and the limits on its path.

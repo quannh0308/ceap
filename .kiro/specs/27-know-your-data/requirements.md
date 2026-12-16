@@ -180,22 +180,22 @@ Checked on dev (`online_retail_full`, version 1) on 2026-12-12.
 | Requirement | Status | Where | Reason if not Done |
 |---|---|---|---|
 | 1.1 "What this data is" card | Done | `web/src/pages/DatasetStory.tsx` | |
-| 1.2 Sentence with the schema, full explanation | Done | `services/internal/llm/bedrock.go`, `dataset/propose.go` | |
+| 1.2 Sentence with the schema, full explanation | Done | `services/internal/platform/llm/bedrock.go`, `dataset/propose.go` | |
 | 1.3 One chart per column | Done | `web/src/pages/DatasetCharts.tsx` | |
 | 1.4 Histogram buckets, rows per day | Done | `jobs/src/ceap_jobs/profile/job.py` | |
-| 1.5 "About this data" story | Done | `GET /datasets/{id}/insights` (`story`), `services/internal/check/uses.go` | Good for lists only templates whose columns and findings exist in the dataset |
+| 1.5 "About this data" story | Done | `GET /datasets/{id}/insights` (`story`), `services/internal/understand/check/uses.go` | Good for lists only templates whose columns and findings exist in the dataset |
 | 1.6 Apache ECharts with fallbacks | Done | `web/src/ui/Chart.tsx` | |
 | 2.1 Built-in checks after every profile | Done | `jobs/src/ceap_jobs/checks/plan.py`, Glue `ceap-<stage>-checks` | |
 | 2.2 Up to 10 proposed checks, reviewed | Done | `PUT /datasets/{id}/checks/{checkId}`, Checks tab | The model still proposes the two cancellation rules apart; a person edits one into the shared `expected` rule |
 | 2.3 Isolation forest scan | Done | `jobs/src/ceap_jobs/anomaly` | |
 | 2.4 Finding count, share, examples, source, change | Done | `GET /datasets/{id}/insights` | |
 | 2.5 Growth over 50% on Home | Done | Home attention items | |
-| 3.1 Fit per finding | Done | `services/internal/check/story.go` | |
+| 3.1 Fit per finding | Done | `services/internal/understand/check/story.go` | |
 | 3.2 Predictability of empty values | Done | `jobs/src/ceap_jobs/checks/predict.py` | Exact match on a 5% sample; model fill moved out of scope (masked values cannot be scored), see the criterion |
 | 3.3 "Fix it with a program" | Done | `web/src/pages/DatasetStory.tsx`, `/programs/new` | |
 | 3.4 "Mark as expected" | Done | `POST /datasets/{id}/findings/{checkId}/expected` | |
 | 4.1 Default install, App Store label | Done | `apps/data-insights`, `apps/anomaly-watch` | |
-| 4.2 `checks` contribution and panels | Done | `services/internal/app` | |
+| 4.2 `checks` contribution and panels | Done | `services/internal/platform/app` | |
 | 4.3 Disabled default app notes | Done | dataset page | |
 | 4.4 Cost per run, row cap | Done | App Store, `anomalyRowCap` | |
 | 5.1 "Show more" shows the full text | Done | `bugs.md` | |

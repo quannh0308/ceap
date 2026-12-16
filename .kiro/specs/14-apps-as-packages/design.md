@@ -3,7 +3,7 @@
 ## Overview
 
 This milestone adds the app model of `docs/08-app-store.md` (option A) with
-no app code yet. A new Go package `internal/app` parses and validates
+no app code yet. A new Go package `internal/platform/app` parses and validates
 manifests, loads the catalog from the embedded `apps/` folder, and exposes
 the catalog's templates as an `fs.FS` that `program.DraftProgram` already
 accepts. The app registry is two new DynamoDB item types. Four REST routes
@@ -14,13 +14,13 @@ read the catalog and install or uninstall declarative apps.
 ```mermaid
 flowchart LR
   REPO[apps/ folder] --> EMB[apps module embed.FS]
-  EMB --> CAT[internal/app LoadCatalog]
+  EMB --> CAT[internal/platform/app LoadCatalog]
   CAT --> TPL[catalog TemplateFS]
   TPL --> DRAFT[program.DraftProgram]
   USER[GUI CLI] --> API[HTTP API /apps]
-  API --> H[internal/api app handlers]
+  API --> H[internal/platform/api app handlers]
   H --> CAT
-  H --> REG[internal/store Apps]
+  H --> REG[internal/platform/store Apps]
   REG --> DDB[(state table APP# INSTALL#)]
 ```
 
@@ -56,7 +56,7 @@ provides:
       dir: template
 ```
 
-### `services/internal/app`
+### `services/internal/platform/app`
 
 ```go
 type Manifest struct {
@@ -83,7 +83,7 @@ the runtime of the first channel or method. `TemplateFS` maps
 with known fields only. A template is valid when its `program.yaml` parses
 and its gaps file exists.
 
-### `services/internal/store` (apps)
+### `services/internal/platform/store` (apps)
 
 ```go
 type Apps struct{ client AppAPI; table, stage string }

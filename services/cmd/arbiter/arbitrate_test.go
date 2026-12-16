@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/apps"
-	"github.com/quannh0308/ceap/services/internal/app"
-	"github.com/quannh0308/ceap/services/internal/arbiter"
-	"github.com/quannh0308/ceap/services/internal/chooser"
-	"github.com/quannh0308/ceap/services/internal/program"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/act/arbiter"
+	"github.com/quannh0308/ceap/services/internal/act/chooser"
+	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 var errBoom = errors.New("boom")

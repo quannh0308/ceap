@@ -8,13 +8,13 @@ template also needs milestone 39b's entity path. 39c edits no milestone
 
 | Part | Reuses | Adds | Code |
 |---|---|---|---|
-| Log connector app | connector contract (16), work queue (20) | `handoff` reply, S3 list access | `apps/log-connector`, `services/internal/appkit/logconn` |
+| Log connector app | connector contract (16), work queue (20) | `handoff` reply, S3 list access | `apps/log-connector`, `services/internal/platform/appkit/logconn` |
 | Platform log job | Glue jobs (31), ingest workflow | masks, miner state, template matching | `jobs/glue/logs.py`, `jobs/src/ceap_jobs/logmine/` |
 | Personal data in logs | 39a normalisers, hashes, guard | typed parameters | `jobs/src/ceap_jobs/logmine/params.py` |
 | Telco pack | 39a packs, 39b entity outcomes | two new kinds, telco roles and templates | `packs/telco/` |
 
 Contract (task 0): connector reply status `handoff` (beside
-`StatusSent` in `services/internal/app/contract.go`), app permission
+`StatusSent` in `services/internal/platform/app/contract.go`), app permission
 `storage` (read and list on one S3 prefix), and the new kinds
 `duration` and `count`.
 
@@ -48,7 +48,7 @@ permissions:
 `logconn.Pull` lists the files under the prefix that are newer than the
 last READY run, and answers
 `{"status":"handoff","result":{"files":[{"key":..., "bytes":...}]}}`.
-The manifest check in `services/internal/app/manifest.go` (line 292)
+The manifest check in `services/internal/platform/app/manifest.go` (line 292)
 keeps `lambda` as the only connector runtime. Install writes one
 read-only bucket policy grant for the platform log job's role on the
 named prefix, and shows "CEAP reads files under s3://... and never
@@ -197,17 +197,17 @@ table, and network events as RFC 5424 syslog lines for the log job.
 ## Files
 
 New: `apps/log-connector/app.yaml`, `services/cmd/app-log-connector/main.go`,
-`services/internal/appkit/logconn/` (`logconn.go`, tests),
+`services/internal/platform/appkit/logconn/` (`logconn.go`, tests),
 `jobs/glue/logs.py`, `jobs/src/ceap_jobs/logmine/` (`job.py`,
 `formats.py`, `masks.json`, `params.py`, `state.py`),
 `jobs/tests/logmine/`, `infra/lib/logs-job.ts`, `packs/telco/`,
 `jobs/src/ceap_jobs/data/telco.py`, `scripts/log-bench.sh`.
 
-Edited: `services/internal/app/contract.go`, `connector.go`, `work.go`,
-`manifest.go` (the `storage` permission), `services/internal/app/install/`,
+Edited: `services/internal/platform/app/contract.go`, `connector.go`, `work.go`,
+`manifest.go` (the `storage` permission), `services/internal/platform/app/install/`,
 `api/openapi.yaml` and generated code, `infra/lib/control-stack.ts`,
 `app-stack.ts`, `ingest-jobs.ts`, `personal-grants.ts`,
-`services/internal/packs/` (two kinds), `Makefile` (`log-bench`),
+`services/internal/understand/packs/` (two kinds), `Makefile` (`log-bench`),
 `jobs/pyproject.toml` (`drain3`), docs 02, 05, 08, 12, 15, README.
 
 ## Testing

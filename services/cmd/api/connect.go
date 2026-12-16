@@ -13,15 +13,15 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 
-	"github.com/quannh0308/ceap/services/internal/api"
-	"github.com/quannh0308/ceap/services/internal/config"
-	"github.com/quannh0308/ceap/services/internal/dataset"
-	"github.com/quannh0308/ceap/services/internal/executor/ask"
-	"github.com/quannh0308/ceap/services/internal/executor/fix"
-	"github.com/quannh0308/ceap/services/internal/executor/hold"
-	"github.com/quannh0308/ceap/services/internal/executor/route"
-	"github.com/quannh0308/ceap/services/internal/gap"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/act/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/act/executor/fix"
+	"github.com/quannh0308/ceap/services/internal/act/executor/hold"
+	"github.com/quannh0308/ceap/services/internal/act/executor/route"
+	"github.com/quannh0308/ceap/services/internal/act/gap"
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/platform/api"
+	"github.com/quannh0308/ceap/services/internal/platform/config"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 type glueGetter interface {

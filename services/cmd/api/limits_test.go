@@ -11,8 +11,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 	gluetypes "github.com/aws/aws-sdk-go-v2/service/glue/types"
 
-	"github.com/quannh0308/ceap/services/internal/org"
-	"github.com/quannh0308/ceap/services/internal/org/orgtest"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/platform/org/orgtest"
 )
 
 type fakeGlue struct {

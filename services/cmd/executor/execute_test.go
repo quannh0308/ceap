@@ -8,14 +8,14 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/apps"
-	"github.com/quannh0308/ceap/services/internal/app"
-	"github.com/quannh0308/ceap/services/internal/chooser"
-	"github.com/quannh0308/ceap/services/internal/executor/ask"
-	"github.com/quannh0308/ceap/services/internal/executor/autofill"
-	"github.com/quannh0308/ceap/services/internal/executor/hold"
-	"github.com/quannh0308/ceap/services/internal/program"
-	"github.com/quannh0308/ceap/services/internal/result"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/act/chooser"
+	"github.com/quannh0308/ceap/services/internal/act/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/act/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/act/executor/hold"
+	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/act/result"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 const runID = "01JF3Q8M6Y4K2T9W0B5N7C1D2E"

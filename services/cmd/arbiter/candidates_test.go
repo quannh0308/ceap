@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/candidate"
-	"github.com/quannh0308/ceap/services/internal/chooser"
-	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/act/candidate"
+	"github.com/quannh0308/ceap/services/internal/act/chooser"
+	"github.com/quannh0308/ceap/services/internal/act/program"
 )
 
 type fakeCandidates struct {

@@ -13,8 +13,8 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 
-	"github.com/quannh0308/ceap/services/internal/audit"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
+	"github.com/quannh0308/ceap/services/internal/prove/audit"
 )
 
 type scanner interface {

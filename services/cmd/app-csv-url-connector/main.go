@@ -10,11 +10,11 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 
-	"github.com/quannh0308/ceap/services/internal/app"
-	"github.com/quannh0308/ceap/services/internal/appkit"
-	"github.com/quannh0308/ceap/services/internal/appkit/csvurl"
-	"github.com/quannh0308/ceap/services/internal/executor/ask"
-	"github.com/quannh0308/ceap/services/internal/obs"
+	"github.com/quannh0308/ceap/services/internal/act/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
+	"github.com/quannh0308/ceap/services/internal/platform/appkit"
+	"github.com/quannh0308/ceap/services/internal/platform/appkit/csvurl"
+	"github.com/quannh0308/ceap/services/internal/platform/obs"
 )
 
 func main() {

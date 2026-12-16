@@ -498,7 +498,7 @@ that I can send to my CEO, so that a decision takes one read.
    most 3 charts), Proposal, Expected outcome with interval, Risks, Ask.
 3. Every number SHALL be a pin. The language model SHALL write text
    with `{pin:<id>}` placeholders and no digits, through the guarded
-   client (39a `services/internal/llm/guard.go`). CEAP SHALL put each
+   client (39a `services/internal/platform/llm/guard.go`). CEAP SHALL put each
    pinned number in place of its placeholder. WHEN the model's text
    holds any digit or a pin id not in the memo THEN CEAP SHALL use its
    own text from the facts.

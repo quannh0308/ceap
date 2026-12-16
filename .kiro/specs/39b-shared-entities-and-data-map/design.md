@@ -148,16 +148,16 @@ New: `services/internal/match/` (`plan.go`, `record.go`, tests),
 `jobs/glue/match.py`, `jobs/src/ceap_jobs/match/`, `jobs/tests/match/`,
 `infra/lib/match-job.ts`, `jobs/src/ceap_jobs/brain/entities.py`,
 `jobs/tests/brain/test_entities.py`, `services/internal/datamap/`,
-`services/internal/api/datamap.go`, `matches.go`,
+`services/internal/platform/api/datamap.go`, `matches.go`,
 `web/src/pages/DataMap.tsx`, `DataMap.test.tsx`, `dataMapWords.ts`.
 
-Edited: `services/internal/business/group.go`, `discover.go`,
-`services/internal/brain/plan.go`, `services/internal/brief/outcome.go`
-(one function), `services/internal/brief/goals.go` caller wiring (pass
+Edited: `services/internal/understand/business/group.go`, `discover.go`,
+`services/internal/understand/brain/plan.go`, `services/internal/understand/brief/outcome.go`
+(one function), `services/internal/understand/brief/goals.go` caller wiring (pass
 pack candidates), `jobs/src/ceap_jobs/brain/job.py`,
 `jobs/src/ceap_jobs/data/bank.py`,
-`services/internal/appkit/csvurl/csvurl.go`, `api/openapi.yaml`,
-`services/internal/api/server.go` and generated code,
+`services/internal/platform/appkit/csvurl/csvurl.go`, `api/openapi.yaml`,
+`services/internal/platform/api/server.go` and generated code,
 `infra/lib/control-stack.ts`, `api-access.ts`, `personal-grants.ts`,
 `web/src/App.tsx`, `web/src/components/Layout.tsx`, docs 02, 05, 06,
 12, 15, README.

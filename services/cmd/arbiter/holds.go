@@ -3,9 +3,9 @@ package main
 import (
 	"context"
 
-	"github.com/quannh0308/ceap/services/internal/arbiter"
-	"github.com/quannh0308/ceap/services/internal/program"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/act/arbiter"
+	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 func arbitrateHolds(ctx context.Context, deps arbitrateDeps, run store.Run, spec program.Spec, out arbitrateOutput, allowed map[string][]string) (arbitrateOutput, error) {

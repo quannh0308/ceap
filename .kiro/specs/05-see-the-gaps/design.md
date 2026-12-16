@@ -26,7 +26,7 @@ flowchart LR
   GJ -->|read cooldown| ACT[(ceap.actions)]
   GJ -->|write| GAPS[(ceap.gaps)]
   GJ -->|GapsFound| BUS[bus ceap-stage]
-  SFN --> CH[cmd/arbiter choose<br/>internal/chooser]
+  SFN --> CH[cmd/arbiter choose<br/>internal/act/chooser]
   CH -->|Athena| GAPS
   CH -->|Firehose ceap-stage-actions| ACT
   CH -->|preview totals| DDB
@@ -73,13 +73,13 @@ flowchart LR
 }
 ```
 
-`internal/gap.StartPreview` holds the start logic behind the route: it reads
+`internal/act/gap.StartPreview` holds the start logic behind the route: it reads
 the program version, picks the run day and the dataset version, refuses a
 second running dry run, stores the Run item, emits `RunStarted` and then
 starts the execution named after the run id. The dataset version's ingest
 day is the UTC day it was registered.
 
-### `services/internal/store`
+### `services/internal/platform/store`
 
 ```go
 type Run struct {
@@ -102,7 +102,7 @@ the run through `gsi1` and then updates the item under the program's key. `GetRu
 RUN#<runId>`, `gsi1sk = RUN`), because the Run item sits under the program's
 `pk`.
 
-### `services/internal/chooser`
+### `services/internal/act/chooser`
 
 ```go
 type Gap struct {
@@ -163,7 +163,7 @@ counts per reason, the eligible gaps (at most 100,001, so the limit check
 needs no full read) and the first 20 gaps by id. It calls `ProposeActions`,
 sends proposals to Firehose in batches of 500, stores the preview on the
 Run item (status stays `running`) and emits `ActionsChosen` through
-`internal/bus`. Glue DPU-seconds are `dpuSeconds` when Glue reports it,
+`internal/platform/bus`. Glue DPU-seconds are `dpuSeconds` when Glue reports it,
 otherwise execution time times workers (G.1X is 1 DPU). Failures return an
 error whose message carries the error code, for the state machine's `Fail`
 step. Firehose records carry `chosen_at` as `yyyy-MM-ddTHH:mm:ss.SSSZ`. Milestone 7 adds the `arbitrate` handler

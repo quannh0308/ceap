@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/quannh0308/ceap/services/internal/chooser"
-	"github.com/quannh0308/ceap/services/internal/executor/autofill"
-	"github.com/quannh0308/ceap/services/internal/executor/enrich"
-	"github.com/quannh0308/ceap/services/internal/program"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/act/chooser"
+	"github.com/quannh0308/ceap/services/internal/act/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/act/executor/enrich"
+	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 type batchWriter interface {

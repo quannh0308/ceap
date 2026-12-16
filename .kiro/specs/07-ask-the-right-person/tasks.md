@@ -16,7 +16,7 @@ fixture against the SES mailbox simulator.
     generator with the new fields
   - _Requirements: 2.5, 7.1_
 
-- [x] 2. Choose one action per gap in `internal/chooser`
+- [x] 2. Choose one action per gap in `internal/act/chooser`
   - [x] 2.1 Implement `expectedValue`, `rankGaps` and `ChooseAction` with
     tie-break by spec order and the kind `none` case
   - [x] 2.2 Record considered options with EV and reason on the choice
@@ -24,7 +24,7 @@ fixture against the SES mailbox simulator.
     action has the highest EV and EV above 0"
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 7.1_
 
-- [x] 3. Arbitrate budgets in `internal/arbiter`
+- [x] 3. Arbitrate budgets in `internal/act/arbiter`
   - [x] 3.1 Implement `budgetKeys` for the shared person key and the
     per-program owner key, with UTC day and 8-day TTL
   - [x] 3.2 Implement the DynamoDB `BudgetStore.Reserve` with one transaction
@@ -46,7 +46,7 @@ fixture against the SES mailbox simulator.
   - [x] 5.4 Handler table tests with fakes for SES, SNS, HTTP and Cognito
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 7.1_
 
-- [x] 6. Send asks in `internal/executor/ask`
+- [x] 6. Send asks in `internal/act/executor/ask`
   - [x] 6.1 Implement contact lookup, `renderAsk` with answer and opt-out
     links, and the three channel senders behind `Sender`
   - [x] 6.2 Implement retry with backoff and the no-retry 4xx rule
@@ -55,7 +55,7 @@ fixture against the SES mailbox simulator.
   - [x] 6.4 Property test "one send per action id" over repeated invocations
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 7.3_
 
-- [x] 7. Capture answers in `internal/result`
+- [x] 7. Capture answers in `internal/act/result`
   - [x] 7.1 Implement `SignToken` and `VerifyToken` with expiry, plus the
     tamper property test
   - [x] 7.2 Implement `GET /answer` and `POST /results` for `answer` and

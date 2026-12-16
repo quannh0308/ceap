@@ -21,13 +21,13 @@ linters:
           list-mode: lax
           files:
             - '**/internal/**'
-            - '!**/internal/api/**'
-            - '!**/internal/mcp/**'
-            - '!**/internal/access/**'
+            - '!**/internal/platform/api/**'
+            - '!**/internal/platform/mcp/**'
+            - '!**/internal/platform/access/**'
           deny:
-            - pkg: github.com/quannh0308/ceap/services/internal/api
+            - pkg: github.com/quannh0308/ceap/services/internal/platform/api
               desc: domain packages must not import the REST layer
-            - pkg: github.com/quannh0308/ceap/services/internal/mcp
+            - pkg: github.com/quannh0308/ceap/services/internal/platform/mcp
               desc: domain packages must not import the MCP layer
             - pkg: github.com/quannh0308/ceap/services/cmd
               desc: domain packages must not import binaries

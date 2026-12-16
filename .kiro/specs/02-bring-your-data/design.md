@@ -66,7 +66,7 @@ GET /datasets/{id}/profile
   { "name": "description", "type": "string", "rowCount": 3000, "nullCount": 61, "nonNullCount": 2939, "distinctCount": 412, "min": "ALARM CLOCK", "max": "ZINC HEART", "mean": null, "topValues": [ { "value": "WHITE HANGING HEART T-LIGHT HOLDER", "count": 38 } ] } ] }
 ```
 
-### `services/internal/dataset`
+### `services/internal/ingest/dataset`
 
 ```go
 type Status string
@@ -106,18 +106,18 @@ func ReadDatasetProfile(ctx context.Context, repo Repository, r ProfileReader, i
 `RegisterDataset` returns `ErrBusy` when the latest version is
 `INGESTING` or `PROFILING`, and writes version `n+1` with a not-exists
 condition; a lost write returns `ErrVersionTaken`. `ReadDataset` validates
-the id and reads the latest version. `services/internal/store` implements
+the id and reads the latest version. `services/internal/platform/store` implements
 `Repository`; `GetLatestDataset` queries `pk = DATASET#<id>` newest first,
 `Limit=1`. The adapters `S3Presigner` (S3 presigned POST with a
 `content-length-range` of 1 byte to 1 GiB and an exact `key`) and
 `AthenaProfileReader` (parameterized query on
 `"<catalog>"."ceap"."profiles"`, top values as JSON) live in
-`services/internal/dataset` behind small SDK interfaces. File names match
+`services/internal/ingest/dataset` behind small SDK interfaces. File names match
 `^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$`.
 
 ### API, client and CLI
 
-`services/internal/api` adds `PostDatasets`, `GetDataset` and
+`services/internal/platform/api` adds `PostDatasets`, `GetDataset` and
 `GetDatasetProfile`; `NewServer` takes `Deps` (the repository, presigner,
 profile reader and a clock). Handlers return domain errors, and the strict
 server's error hook calls `mapError`, which maps them to status codes and
@@ -129,7 +129,7 @@ reads `CEAP_LANDING_BUCKET`, `CEAP_ATHENA_WORKGROUP` and
 `CEAP_TABLE_CATALOG` (`s3tablescatalog/<table bucket>`). The CLI
 adds `ceap dataset upload <file> --id <id>`, which polls `GET
 /datasets/{id}` every 10 seconds, and `ceap dataset show <id> [--profile]`.
-`services/internal/client` adds `API` (`RegisterDataset`, `FetchDataset`,
+`services/internal/platform/client` adds `API` (`RegisterDataset`, `FetchDataset`,
 `FetchDatasetProfile`), `UploadFile` (multipart POST with a fixed
 `Content-Length`, fields first, file last) and `WaitForDataset`, which
 takes a `Clock` so tests run the 15 minute limit without waiting. The

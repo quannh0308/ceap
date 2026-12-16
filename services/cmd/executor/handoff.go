@@ -3,8 +3,8 @@ package main
 import (
 	"context"
 
-	"github.com/quannh0308/ceap/services/internal/executor/handoff"
-	"github.com/quannh0308/ceap/services/internal/program"
+	"github.com/quannh0308/ceap/services/internal/act/executor/handoff"
+	"github.com/quannh0308/ceap/services/internal/act/program"
 )
 
 func executeHandOffs(ctx context.Context, deps executeDeps, in executeInput) (handoff.Summary, error) {

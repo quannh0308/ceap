@@ -7,10 +7,10 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
-	"github.com/quannh0308/ceap/services/internal/audit"
-	"github.com/quannh0308/ceap/services/internal/brain"
-	"github.com/quannh0308/ceap/services/internal/brief"
-	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/prove/audit"
+	"github.com/quannh0308/ceap/services/internal/understand/brain"
+	"github.com/quannh0308/ceap/services/internal/understand/brief"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
 type item = map[string]types.AttributeValue

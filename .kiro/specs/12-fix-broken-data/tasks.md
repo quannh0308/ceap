@@ -27,7 +27,7 @@ commit with its tests.
   - _Requirements: 1.1, 2.1, 2.2, 2.3_
 
 - [x] 3. Validate the fix and route actions
-  - [x] 3.1 Add `fix` and `route` action fields to `internal/program`
+  - [x] 3.1 Add `fix` and `route` action fields to `internal/act/program`
   - [x] 3.2 Add the `job_not_allowed` check after stage resolution
   - [x] 3.3 Table tests for valid and invalid specs
   - _Requirements: 1.2, 1.3, 1.4_
@@ -35,7 +35,7 @@ commit with its tests.
 - [x] 4. Checkpoint: make check green
 
 - [x] 5. Add the Fix executor
-  - [x] 5.1 Add `runFix` in `internal/executor/fix` with the
+  - [x] 5.1 Add `runFix` in `internal/act/executor/fix` with the
     `FIX#<program>#<subject>` attempt item and the stuck-start recovery
   - [x] 5.2 Add the `JobRunner` Glue adapter in `cmd/executor`
   - [x] 5.3 Unit tests for new, repeated and stuck attempts
@@ -43,16 +43,16 @@ commit with its tests.
   - _Requirements: 3.1, 3.2, 8.2_
 
 - [x] 6. Add the rerun budgets
-  - [x] 6.1 Add `rerunKeys` and `BudgetStore.Release` to `internal/arbiter`
+  - [x] 6.1 Add `rerunKeys` and `BudgetStore.Release` to `internal/act/arbiter`
   - [x] 6.2 Log `rerun_budget_full` and keep the gap for the next run
   - [x] 6.3 Table tests; `rapid` property test that counters never exceed
     2 running and 10 per day
   - _Requirements: 3.4, 3.5, 4.4_
 
 - [x] 7. Capture Glue job results
-  - [x] 7.1 Add `captureJobState` to `internal/result`
+  - [x] 7.1 Add `captureJobState` to `internal/act/result`
   - [x] 7.2 Start the next attempt or fall through to Route in
-    `internal/chooser`
+    `internal/act/chooser`
   - [x] 7.3 Unit tests for each Glue state and for the fall-through
   - _Requirements: 4.1, 4.2, 4.3_
 
@@ -77,7 +77,7 @@ commit with its tests.
   - [x] 11.1 Add `ceap-<stage>-taxi-load` to the data stack, and the Glue
     state rule and dev-only `POST /test/webhook` to the control stack
   - [x] 11.2 CDK assertion tests and `cdk-nag`
-  - [x] 11.3 Add time to fix and `closed_by` counts to `internal/readout`,
+  - [x] 11.3 Add time to fix and `closed_by` counts to `internal/prove/readout`,
     with unit tests, and the `time_to_fix` measure in the outcomes job
   - _Requirements: 7.1, 7.2, 8.6_
 

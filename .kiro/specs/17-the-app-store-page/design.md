@@ -50,7 +50,7 @@ with 400 `app_not_installed`.
 | `/apps/:id` | `GET /apps/{id}`, `POST /apps/{id}/install`, `PUT /apps/{id}/config`, `DELETE /apps/{id}/install` |
 | `/programs/:id` (extended) | `PUT` and `DELETE /programs/{id}/apps/{appId}` |
 
-### `internal/mcp`
+### `internal/platform/mcp`
 
 `list_apps` and `explain_app` are generated read tools, like the milestone 9
 tools.

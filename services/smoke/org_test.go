@@ -16,7 +16,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/cloudformation"
 	cip "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 
-	"github.com/quannh0308/ceap/services/internal/client"
+	"github.com/quannh0308/ceap/services/internal/platform/client"
 )
 
 // orgCaller signs one person in and reads the API as them.

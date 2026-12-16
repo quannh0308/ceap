@@ -142,9 +142,9 @@ the milestone keeps the quality bar.
 
 #### Acceptance Criteria
 
-1. THE System SHALL have unit tests for `internal/executor/fix`,
-   `internal/executor/route`, `internal/arbiter`, `internal/result`,
-   `internal/api`, `ceap_jobs.gaps` and `ceap_jobs.data`.
+1. THE System SHALL have unit tests for `internal/act/executor/fix`,
+   `internal/act/executor/route`, `internal/act/arbiter`, `internal/act/result`,
+   `internal/platform/api`, `ceap_jobs.gaps` and `ceap_jobs.data`.
 2. THE System SHALL have a `rapid` property test that executing the same
    Fix action any number of times starts at most one job run per attempt.
 3. THE System SHALL have a `hypothesis` property test that loading the same

@@ -37,7 +37,7 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
 - [x] 4. Checkpoint: make check green
 
 - [x] 5. Load and validate config
-  - [x] 5.1 Write `services/internal/config` with `LoadConfig` and
+  - [x] 5.1 Write `services/internal/platform/config` with `LoadConfig` and
     `ValidateStage`, with table tests for valid, invalid and missing values
   - [x] 5.2 Write `infra/lib/stage-config.ts` with `loadStageConfig` and
     `infra/stages/example.json`, with jest tests for defaults and bad stages
@@ -65,8 +65,8 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
 
 - [ ] 9. Serve the health endpoint
   - [x] 9.1 Add `GET /health` to `api/openapi.yaml` and generate
-    `services/internal/api/gen`
-  - [x] 9.2 Implement `GetHealth` in `services/internal/api` and wire
+    `services/internal/platform/api/gen`
+  - [x] 9.2 Implement `GetHealth` in `services/internal/platform/api` and wire
     `services/cmd/api`, with table tests on the strict server
   - [ ] 9.3 Run `make deploy STAGE=dev` and check `make destroy STAGE=dev`
     removes the stacks (deploy runs on dev and `GET /health` answers 200
@@ -75,7 +75,7 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
 
 - [x] 10. Sign in from the CLI
   - [x] 10.1 Write `SignIn`, `SaveTokens` and `LoadTokens` in
-    `services/internal/client`, with tests using a fake `Authenticator` and
+    `services/internal/platform/client`, with tests using a fake `Authenticator` and
     `Prompter`
   - [x] 10.2 Add `ceap login` and `ceap health` to `services/cmd/ceap`
   - [x] 10.3 Test the new password challenge, wrong password and missing
@@ -101,6 +101,6 @@ ends with a smoke scenario that calls `GET /health` on a real stage.
   control stack, dataset routes and the `jobs/src` coverage gate.
 - Milestone 9 adds `cmd/mcp`, milestone 10 adds `ceap-<stage>-ml`, and
   milestone 13 adds `ceap-<stage>-web` and `make test-web`.
-- New names introduced here: `services/internal/config`,
-  `services/internal/client`, `services/internal/api/gen`,
+- New names introduced here: `services/internal/platform/config`,
+  `services/internal/platform/client`, `services/internal/platform/api/gen`,
   `services/smoke`, `make admin`.

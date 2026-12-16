@@ -11,11 +11,11 @@ Five parts. Each reuses an existing path and adds one thing.
 
 | Part | Reuses | Adds | Code |
 |---|---|---|---|
-| Packs and kinds | role tagger (33), family roles (35) | pack files, the `entity` kind, pack fields on tags, suggest and confirm | `packs/`, `services/internal/packs` |
-| Outcomes | brain plan (36), fraud-check program (11) | pack outcomes with a state, shop outcomes only with the shop pack | `services/internal/packs/outcomes.go`, `services/internal/brain/plan.go` |
+| Packs and kinds | role tagger (33), family roles (35) | pack files, the `entity` kind, pack fields on tags, suggest and confirm | `packs/`, `services/internal/understand/packs` |
+| Outcomes | brain plan (36), fraud-check program (11) | pack outcomes with a state, shop outcomes only with the shop pack | `services/internal/understand/packs/outcomes.go`, `services/internal/understand/brain/plan.go` |
 | Summary | mined facts (33), data home (35) | top facts, "What your data can answer", page hiding | `web/src/pages/data/` |
-| Personal data, detect | `PIIColumns`, masked profiles (3) | detectors, normalisers, schema confirm with kind and reason | `services/internal/personal`, `jobs/src/ceap_jobs/personal` |
-| Personal data, enforce | the S3 Tables lake, IAM | a personal table bucket, an ingest-only role, hashed shadow columns, the guard | `infra/lib/personal-grants.ts`, `services/internal/llm/guard.go` |
+| Personal data, detect | `PIIColumns`, masked profiles (3) | detectors, normalisers, schema confirm with kind and reason | `services/internal/ingest/personal`, `jobs/src/ceap_jobs/personal` |
+| Personal data, enforce | the S3 Tables lake, IAM | a personal table bucket, an ingest-only role, hashed shadow columns, the guard | `infra/lib/personal-grants.ts`, `services/internal/platform/llm/guard.go` |
 
 Contract (task 4): `GET /packs`, `GET/PUT /families/{id}/packs`,
 optional `pack`, `packRole` and `reason` on column roles, optional
@@ -111,7 +111,7 @@ confirmed version does today.
 
 ## Part 2: Outcomes the data supports
 
-`services/internal/brain/plan.go` changes in two ways:
+`services/internal/understand/brain/plan.go` changes in two ways:
 
 1. `PlanOutcomes` adds the three shop outcomes only when the shop pack
    is active. A family with no pack list still gets them.
@@ -308,12 +308,12 @@ fixtures.
 ### New files 39a owns
 
 - `packs/embed.go`, `packs/general/pack.yaml`, `packs/shop/pack.yaml`, `packs/bank/pack.yaml`, `packs/bank/outcomes/{fraud,dormant-account,cross-sell,loan-default}.yaml`
-- `services/internal/packs/` (`pack.go`, `suggest.go`, `outcomes.go`, tests)
-- `services/internal/personal/` (`detect.go`, `normalise.go`, tests)
+- `services/internal/understand/packs/` (`pack.go`, `suggest.go`, `outcomes.go`, tests)
+- `services/internal/ingest/personal/` (`detect.go`, `normalise.go`, tests)
 - `jobs/src/ceap_jobs/personal/` (`detect.py`, `normalise.py`, `hash.py`), `jobs/tests/personal/`
 - `jobs/src/ceap_jobs/data/bank.py`, `jobs/tests/data/test_bank.py`
-- `services/internal/llm/guard.go`, `guard_test.go`
-- `services/internal/api/packs.go`, `packs_test.go`
+- `services/internal/platform/llm/guard.go`, `guard_test.go`
+- `services/internal/platform/api/packs.go`, `packs_test.go`
 - `infra/lib/personal-grants.ts`, `infra/test/personal-grants.test.ts`
 - `services/smoke/personal_test.go` (dev denial test), `services/smoke/packs_test.go`
 - `web/src/pages/data/CanAnswer.tsx`, `CanAnswer.test.tsx`, `canAnswerWords.ts`, `PackCard.tsx`
@@ -321,10 +321,10 @@ fixtures.
 
 ### Existing files 39a edits that milestone 37 does not edit
 
-- `services/internal/business/roles.go`, `rfm.go`, `wording.go`, `mine.go`
-- `services/internal/home/family.go`, `quality.go`
-- `services/internal/dataset/dataset.go`, `propose.go`
-- `services/internal/api/insights.go`
+- `services/internal/understand/business/roles.go`, `rfm.go`, `wording.go`, `mine.go`
+- `services/internal/understand/home/family.go`, `quality.go`
+- `services/internal/ingest/dataset/dataset.go`, `propose.go`
+- `services/internal/platform/api/insights.go`
 - `jobs/glue/profile.py`, `jobs/src/ceap_jobs/profile/`, `jobs/src/ceap_jobs/ingest/job.py`, `jobs/src/ceap_jobs/brain/job.py`
 - `services/cmd/proposer/main.go`, `services/cmd/mcp/agent.go`, `services/cmd/mcp/lambda.go`, `services/cmd/app-rag-enrich/main.go`
 - `infra/lib/lake-grants.ts`, `ingest-jobs.ts`, `data-stack.ts`
@@ -337,16 +337,16 @@ Checked on 2026-12-15 in `/workplace/nqqua/PERSONAL/ceap-m37`: commit
 
 | File | Milestone 37 edit | 39a edit | Rule |
 |---|---|---|---|
-| `services/internal/brain/plan.go` | `Custom`, `WithGoals`, `GoalRule` (in `18ad68c`) | shop outcomes only with the shop pack; pack outcomes with `Via` | 37 first; 39a rebases and keeps `WithGoals` |
-| `api/openapi.yaml`, `services/internal/api/server.go`, generated code (`api/gen`, `client/gen`, `mcp/tools_gen.go`, `web/src/api/schema.ts`) | brief, claims, proposals | packs, `personal`, `answers` | 37 first; 39a adds its paths and runs `make generate`; never hand-merge generated files |
+| `services/internal/understand/brain/plan.go` | `Custom`, `WithGoals`, `GoalRule` (in `18ad68c`) | shop outcomes only with the shop pack; pack outcomes with `Via` | 37 first; 39a rebases and keeps `WithGoals` |
+| `api/openapi.yaml`, `services/internal/platform/api/server.go`, generated code (`api/gen`, `client/gen`, `mcp/tools_gen.go`, `web/src/api/schema.ts`) | brief, claims, proposals | packs, `personal`, `answers` | 37 first; 39a adds its paths and runs `make generate`; never hand-merge generated files |
 | `services/cmd/api/main.go` | brief wiring (open change) | one line: the guarded client | 37 first |
-| `services/internal/home/actions.go` | proposal accept (open change) | the Fraud check suggestion | 37 first |
+| `services/internal/understand/home/actions.go` | proposal accept (open change) | the Fraud check suggestion | 37 first |
 | `web/src/pages/data/Summary.tsx` | "top proposal first" (design, not built) | two cards | 37 first; 39a adds its cards after 37's |
 | `web/src/pages/data/DataHomeLayout.tsx` | Brief and Proposals in the family menu (design) | hide Products and Customers | 37 first; 39a changes only the two entries |
 | `infra/lib/control-stack.ts`, `api-access.ts` | routes and IAM (design) | packs routes | 37 first; 39a adds rows below |
 | docs 02, 04, 06, 12, README | own sections | own sections | 37 first |
 
-39a does not edit `services/internal/brief`. It needs no milestone 37
+39a does not edit `services/internal/understand/brief`. It needs no milestone 37
 interface: fraud learns through the existing app path, and the account
 outcomes that need `brief.Candidate` and `brief.CheckLabel` move to
 milestone 39b. 39a waits only for milestone 37's edits to the shared

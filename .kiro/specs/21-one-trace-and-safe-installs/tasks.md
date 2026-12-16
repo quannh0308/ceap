@@ -4,7 +4,7 @@
 
 - [x] 1. Tracing and structured logs
   - [x] 1.1 X-Ray on every Lambda and the state machines (CDK)
-  - [x] 1.2 `internal/obs` JSON log handler with trace, run and action ids
+  - [x] 1.2 `internal/platform/obs` JSON log handler with trace, run and action ids
   - [x] 1.3 `X-Ceap-Trace` to apps; Python jobs log JSON
   - [x] 1.4 One CloudWatch dashboard per stage; trace link on the run page
   - _Requirements: 1.1-1.5_

@@ -8,7 +8,7 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/quannh0308/ceap/services/internal/obs"
+	"github.com/quannh0308/ceap/services/internal/platform/obs"
 )
 
 func main() {

@@ -1,0 +1,212 @@
+package home
+
+import (
+	"cmp"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/understand/check"
+	"github.com/quannh0308/ceap/services/internal/understand/need"
+)
+
+const (
+	FixSource    = "source"
+	FixCustomers = "customers"
+	FixCEAP      = "ceap"
+	MaxIssues    = 5
+
+	MinRequestShare = 0.001
+
+	SeverityHigh   = "high"
+	SeverityMedium = "medium"
+	SeverityLow    = "low"
+)
+
+var (
+	customerFilled = regexp.MustCompile(`review|comment|score|answer|rating`)
+	freeText       = regexp.MustCompile(`comment|title|message|description|note|text`)
+	severityRank   = map[string]int{SeverityHigh: 0, SeverityMedium: 1, SeverityLow: 2}
+	ceapChecks     = map[string]string{"unique_key": "Repeated keys", "relation": "Rows with no matching row in a linked table", "anomaly": "Unusual records"}
+	rolePrefixes   = map[string]string{RoleOrders: "order_", RoleProducts: "product_", RoleCustomers: "customer_", RoleReviews: "review_"}
+)
+
+// Issue is one quality problem of the family with who can fix it.
+type Issue struct {
+	ID, Label, Dataset, Column string
+	Count                      int64
+	Unit                       string
+	Share                      float64
+	FixBy                      string
+	ActionID                   string
+	Severity                   string
+}
+
+func unitOf(role string) string {
+	switch role {
+	case RoleOrders, RoleProducts, RoleCustomers, RoleReviews:
+		return role
+	case RoleLines:
+		return "order lines"
+	}
+	return "rows"
+}
+
+func (f Family) hasRole(dataset, column string) bool {
+	for _, t := range f.Tags {
+		if t.Dataset == dataset && t.Column == column {
+			return t.Role != "other"
+		}
+	}
+	return false
+}
+
+func FindIssues(f Family, r *Rollup, findings map[string][]check.Finding) []Issue {
+	var out []Issue
+	for _, m := range f.Members {
+		out = append(out, findEmpty(f, m)...)
+		out = append(out, convertFindings(m, findings[m.Dataset])...)
+	}
+	if r != nil && r.Status != "" && r.Rows > 0 {
+		out = append(out, rollupIssues(*r)...)
+	}
+	rankIssues(out)
+	return out
+}
+
+func rankIssues(out []Issue) {
+	slices.SortStableFunc(out, func(a, b Issue) int {
+		return cmp.Or(cmp.Compare(severityRank[a.Severity], severityRank[b.Severity]), cmp.Compare(b.Count, a.Count))
+	})
+}
+
+func (f Family) roleOf(dataset, column string) string {
+	for _, t := range f.Tags {
+		if t.Dataset == dataset && t.Column == column {
+			return t.Role
+		}
+	}
+	return ""
+}
+
+func rateSeverity(f Family, m Member, column string) string {
+	name := plain(column)
+	switch role := f.roleOf(m.Dataset, column); {
+	case role == "text" || freeText.MatchString(name):
+		return SeverityLow
+	case slices.Contains(m.Key, column), contactName.MatchString(name), role == "key", role == "time", strings.HasSuffix(name, "id"):
+		return SeverityHigh
+	}
+	return SeverityMedium
+}
+
+func findEmpty(f Family, m Member) []Issue {
+	var out []Issue
+	for i := range m.Columns {
+		c := &m.Columns[i]
+		if c.NullCount == 0 || m.Rows == 0 || !f.hasRole(m.Dataset, c.Name) {
+			continue
+		}
+		issue := Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + labelColumn(m.Role, c.Name), Dataset: m.Dataset, Column: c.Name,
+			Count: c.NullCount, Unit: unitOf(m.Role), Share: float64(c.NullCount) / float64(m.Rows), FixBy: FixSource, Severity: rateSeverity(f, m, c.Name)}
+		switch {
+		case customerFilled.MatchString(plain(c.Name)):
+			issue.FixBy = FixCustomers
+		case issue.Share >= MinRequestShare:
+			issue.ActionID = RequestAction(m.Dataset)
+		}
+		out = append(out, issue)
+	}
+	return out
+}
+
+func convertFindings(m Member, findings []check.Finding) []Issue {
+	var out []Issue
+	for i := range findings {
+		fd := &findings[i]
+		label, ok := ceapChecks[fd.Kind]
+		if !ok || fd.Failing == 0 {
+			continue
+		}
+		out = append(out, Issue{ID: "check:" + m.Dataset + ":" + fd.CheckID, Label: label, Dataset: m.Dataset, Column: fd.Column,
+			Count: fd.Failing, Unit: unitOf(m.Role), Share: fd.Share, FixBy: FixCEAP, ActionID: ActionStatus, Severity: SeverityMedium})
+	}
+	return out
+}
+
+func rollupIssues(r Rollup) []Issue {
+	var out []Issue
+	if n := r.Filters["no_review"]; n > 0 {
+		out = append(out, Issue{ID: "rollup:no_review", Label: "No review", Dataset: r.Table, Count: n, Unit: RoleProducts,
+			Share: float64(n) / float64(r.Rows), FixBy: FixCustomers, ActionID: ActionReviews, Severity: SeverityMedium})
+	}
+	if n := r.Filters["few_photos"]; n > 0 {
+		out = append(out, Issue{ID: "rollup:few_photos", Label: "1 photo or none", Dataset: r.Table, Count: n, Unit: RoleProducts,
+			Share: float64(n) / float64(r.Rows), FixBy: FixSource, Severity: SeverityMedium})
+	}
+	return out
+}
+
+func Completeness(f Family) float64 {
+	var filled, cells int64
+	for _, m := range f.Members {
+		for i := range m.Columns {
+			c := &m.Columns[i]
+			if f.hasRole(m.Dataset, c.Name) && m.Rows > 0 {
+				filled, cells = filled+m.Rows-c.NullCount, cells+m.Rows
+			}
+		}
+	}
+	if cells == 0 {
+		return 1
+	}
+	return float64(filled) / float64(cells)
+}
+
+func words(col string) string { return strings.ReplaceAll(col, "_", " ") }
+
+func labelColumn(role, col string) string {
+	name := strings.ToLower(col)
+	if p := rolePrefixes[role]; strings.HasPrefix(name, p) && len(name) > len(p) {
+		col = col[len(p):]
+	}
+	return strings.ReplaceAll(words(col), "lenght", "length") //nolint:misspell // the public dataset spells its columns this way
+}
+
+func RequestAction(dataset string) string { return "request-" + dataset }
+
+// SourceRequest is one data request to a table's owner: the empty columns worth asking for, largest first.
+type SourceRequest struct {
+	Dataset, Role, Unit string
+	Rows                int64
+	Columns             []Issue
+}
+
+func GroupRequests(f Family, issues []Issue) []SourceRequest {
+	var out []SourceRequest
+	for i := range issues {
+		is := issues[i]
+		if is.FixBy != FixSource || is.ActionID == "" || is.Column == "" {
+			continue
+		}
+		at := slices.IndexFunc(out, func(r SourceRequest) bool { return r.Dataset == is.Dataset })
+		if at < 0 {
+			m := f.member(is.Dataset)
+			out = append(out, SourceRequest{Dataset: is.Dataset, Role: m.Role, Unit: is.Unit, Rows: m.Rows})
+			at = len(out) - 1
+		}
+		out[at].Columns = append(out[at].Columns, is)
+	}
+	return out
+}
+
+func PlanRequests(f Family) []SourceRequest {
+	var issues []Issue
+	for _, m := range f.Members {
+		issues = append(issues, findEmpty(f, m)...)
+	}
+	slices.SortStableFunc(issues, func(a, b Issue) int { return cmp.Compare(b.Count, a.Count) })
+	return GroupRequests(f, issues)
+}
+
+func formatCount(n int64) string { return need.FormatCount(n) }

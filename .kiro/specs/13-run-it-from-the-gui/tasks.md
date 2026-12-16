@@ -28,7 +28,7 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
 - [x] 3. Add the list routes
   - [x] 3.1 Add `GET /datasets`, `GET /programs` and
     `GET /programs/{id}/runs` to `api/openapi.yaml` and regenerate
-  - [x] 3.2 Add the handlers in `internal/api` with page size 20
+  - [x] 3.2 Add the handlers in `internal/platform/api` with page size 20
   - [x] 3.3 Handler tests with a fake store
   - _Requirements: 2.2, 3.4, 6.4_
 
@@ -87,9 +87,9 @@ tools, and the GUI end to end test. Each task is one commit with its tests.
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 10.2_
 
 - [x] 11. Add the MCP write tools and the tokens page
-  - [x] 11.1 Add `start_run` and `approve_run` to `internal/mcp`, with the
+  - [x] 11.1 Add `start_run` and `approve_run` to `internal/platform/mcp`, with the
     `approval_required` error and `approvedVia` (hand-written in
-    `internal/mcp/write_tools.go`, not generated; the acting granter and
+    `internal/platform/mcp/write_tools.go`, not generated; the acting granter and
     `token:<id>` travel in the context via `api.WithActingPerson`)
   - [x] 11.2 Add the `/tokens` page that shows the secret once
   - [x] 11.3 Tool tests with fake handlers, and page tests

@@ -20,15 +20,15 @@ flowchart LR
   CLIENT[payment system] --> CHECK[POST /programs/id/check]
   CHECK --> SCORER[cmd/scorer]
   ART[(artifacts bucket model.json)] --> SCORER
-  SCORER --> ARB[internal/arbiter holds_per_day]
-  ARB --> HOLD[internal/executor/hold]
+  SCORER --> ARB[internal/act/arbiter holds_per_day]
+  ARB --> HOLD[internal/act/executor/hold]
   HOLD --> DDB[(state table Action held)]
   HOLD --> BUS[ActionExecuted]
-  BUS --> ASK[internal/executor/ask]
+  BUS --> ASK[internal/act/executor/ask]
   ASK --> HOLDER[account holder]
   HOLDER --> RES[POST /results]
   TIMER[Scheduler one-time at max_hold_hours] --> RES
-  RES --> RESULT[internal/result]
+  RES --> RESULT[internal/act/result]
   RESULT --> HOLD
   HOLD --> HOOK[release webhook signed]
   BATCH[ceap_jobs.score daily] --> GAPS[gaps job] --> ARB
@@ -36,7 +36,7 @@ flowchart LR
 
 ## Components and Interfaces
 
-### `services/internal/model` (tree scorer)
+### `services/internal/models/model` (tree scorer)
 
 ```go
 type Ensemble struct {
@@ -105,7 +105,7 @@ and routed to `cmd/scorer`, not to `cmd/api`.
 `holdout`, `program_not_approved`, `hold_budget_exhausted`,
 `scoring_error`.
 
-### `services/internal/executor/hold`
+### `services/internal/act/executor/hold`
 
 ```go
 func ExecuteHold(ctx context.Context, deps Deps, a store.Action) (store.Action, error)
@@ -124,7 +124,7 @@ release webhook URL is the enabled `webhook` channel of the
 `ceap/<stage>/program/<id>/hold`. Hold status moves `allowed -> held`, then
 `held -> released | kept`.
 
-### `services/internal/arbiter`
+### `services/internal/act/arbiter`
 
 ```go
 func orderAsks(asks []Pending) []Pending
@@ -138,7 +138,7 @@ drops, if any, and that ask moves to `deferred` with reason `preempted`
 through the new `BudgetStore.Preempt`, which gives back its budget in the
 same transaction. `holdKey` takes the program `Spec`.
 
-### `services/internal/result`
+### `services/internal/act/result`
 
 `CaptureResult` from milestone 7 accepts `kind: answer` with
 `answer: confirm | deny` for hold actions, through the answer token link.

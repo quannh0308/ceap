@@ -1,0 +1,52 @@
+package home
+
+import (
+	"testing"
+
+	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/packs"
+)
+
+func TestPagesFollowTheColumnRoles(t *testing.T) {
+	if got := FindPages(BuildFamily(olistGroup(), nil)); !got.Products || !got.Customers {
+		t.Fatalf("olist pages %+v", got)
+	}
+	f := BuildFamily(paysimGroup(), []business.RoleTag{{Dataset: "paysim", Column: "type", Role: "category"}})
+	if got := FindPages(f); got.Products || got.Customers {
+		t.Fatalf("paysim pages %+v", got)
+	}
+}
+
+func TestAShopFamilyHasNoAnswersAndNoFraudAction(t *testing.T) {
+	x := olistFacts()
+	if got := Answers(x.Family); len(got) != 0 {
+		t.Fatalf("answers %+v", got)
+	}
+	x.Answers = []packs.Answer{{Name: "fraud", State: packs.StateCanLearn, Dataset: "olist_orders", Flag: "is_fraud"}}
+	x.Installed = []string{FraudApp}
+	if _, ok := fraudAction(x); ok {
+		t.Fatal("an installed Fraud check app is suggested again")
+	}
+}
+
+func TestALinesTableKeyedByItemIsCountedAsOrderLines(t *testing.T) {
+	tb := retailGroup().Tables[0]
+	tb.Key = []string{"stock_code"}
+	if got := classifyByColumns(tb); got != RoleLines {
+		t.Fatalf("role %s", got)
+	}
+}
+
+func TestARunningCampaignWithoutContactsRunsAsATest(t *testing.T) {
+	x := olistFacts()
+	x.Running = map[string]bool{}
+	for _, a := range SuggestActions(x) {
+		if a.ID == ActionReviews {
+			x.Running[a.ProgramID] = true
+		}
+	}
+	got, _ := FindAction(SuggestActions(x), ActionReviews)
+	if HasContact(x.Family) || got.State != StateRunning || got.Blocked != "" || got.Note != TestRun || got.Title != "Review campaign for products with none" {
+		t.Fatalf("action %+v", got)
+	}
+}

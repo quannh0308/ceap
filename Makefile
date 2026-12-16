@@ -67,10 +67,10 @@ mcp-local: stage-check
 	@echo "add this stdio server to your agent: services/build/ceap-mcp --stdio --stage $(STAGE)"
 
 generate:
-	cd services/internal/api/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
-	cd services/internal/client/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../api/openapi.yaml
-	cd services/internal/mcp && $(RUN) go generate .
-	cd services/internal/access && $(RUN) go generate .
+	cd services/internal/platform/api/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../../api/openapi.yaml
+	cd services/internal/platform/client/gen && $(RUN) go tool oapi-codegen -config oapi-codegen.yaml ../../../../../api/openapi.yaml
+	cd services/internal/platform/mcp && $(RUN) go generate .
+	cd services/internal/platform/access && $(RUN) go generate .
 	cd web && $(RUN) npm run --silent generate
 
 fixtures:
@@ -86,7 +86,7 @@ test-go:
 	cd services && $(RUN) go vet -tags smoke ./smoke/...
 	cd services && $(RUN) ./scripts/lint-selftest.sh
 	cd services && $(RUN) ./scripts/coverage.sh
-	cd services && $(RUN) go test -run TestIncidentEvaluationSet -v ./internal/agent/ | grep 'incident hit rate'
+	cd services && $(RUN) go test -run TestIncidentEvaluationSet -v ./internal/platform/agent/ | grep 'incident hit rate'
 
 test-py:
 	cd jobs && $(RUN) uv run --frozen ruff check .

@@ -16,17 +16,17 @@ Route end to end.
 
 ```mermaid
 flowchart LR
-  GAPS[ceap_jobs.gaps data-fix] --> CH[internal/chooser]
-  CH --> ARB[internal/arbiter job reruns]
-  ARB --> FIX[internal/executor/fix]
+  GAPS[ceap_jobs.gaps data-fix] --> CH[internal/act/chooser]
+  CH --> ARB[internal/act/arbiter job reruns]
+  ARB --> FIX[internal/act/executor/fix]
   FIX --> DDB[(state table Action)]
   FIX --> GLUE[Glue ceap-stage-taxi-load]
   GLUE --> TAXI[(ds_taxi_trips)]
   GLUE --> RULE[default bus rule Glue Job State Change]
-  RULE --> RES[internal/result]
+  RULE --> RES[internal/act/result]
   RES --> BUS[ResultCaptured]
   BUS --> CH
-  CH --> ROUTE[internal/executor/route]
+  CH --> ROUTE[internal/act/executor/route]
   ROUTE --> HOOK[signed webhook]
   ROUTE --> MCPT[target MCP server create_issue]
   SEC[(Secrets Manager)] --> ROUTE
@@ -87,7 +87,7 @@ draft and the GUI see the table like an uploaded dataset. The generator returns 
 generator adds a 14-day taxi-shaped fixture with one missing and one short
 day.
 
-### `services/internal/executor/fix`
+### `services/internal/act/executor/fix`
 
 ```go
 type JobRunner interface {
@@ -108,7 +108,7 @@ update on `startedAt`, then calls `FindRunByAction` before it starts a run.
 The attempt number is the latest attempt, or the next one when the latest
 failed. The action moves to `running` with the job run id in `value`.
 
-### `services/internal/executor/route`
+### `services/internal/act/executor/route`
 
 ```go
 type ToolCaller interface {
@@ -126,7 +126,7 @@ Streamable HTTP and a bearer token. The token comes from Secrets Manager.
 evaluates them, so a field that holds `{{rows}}` stays as written. The
 webhook mode reuses the milestone 11 signed webhook (`hold.HTTPWebhook`).
 
-### `services/internal/arbiter`
+### `services/internal/act/arbiter`
 
 ```go
 type BudgetStore interface {
@@ -144,7 +144,7 @@ Fix reserves both rerun keys; result capture releases only the running key.
 A program may set lower caps, never higher ones: the caps are shared by all
 programs. A fix deferred on a full key carries the reason `rerun_budget_full`.
 
-### `services/internal/result`
+### `services/internal/act/result`
 
 ```go
 func CaptureJobState(ctx context.Context, deps JobDeps, ev GlueStateChange) (store.Result, error)
@@ -156,7 +156,7 @@ It moves the attempt from `running` to `succeeded` or `failed` with a
 conditional update, and only the caller that moves it releases the running
 slot and writes the Result, so a repeated event is a no-op.
 
-### `internal/chooser` fall-through
+### `internal/act/chooser` fall-through
 
 `fix.AttemptEstimator` marks a gap's Fix option as not applying
 (`attempts_used`) when its latest attempt ended and `max_attempts` are

@@ -12,11 +12,11 @@ and the loss readout. Each task is one commit with its tests.
   - [x] 1.1 Add `programs/fraud-check/program.yaml`, `gaps.sql` and
     `features.sql` on dataset `paysim`
   - [x] 1.2 Add the `hold` action fields and their `invalid_program`
-    checks to `internal/program`
+    checks to `internal/act/program`
   - [x] 1.3 Table tests for valid and invalid hold settings
   - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-- [x] 2. Add the tree scorer to `internal/model`
+- [x] 2. Add the tree scorer to `internal/models/model`
   - [x] 2.1 Add `LoadEnsemble` for the XGBoost JSON format and `Predict`
   - [x] 2.2 Unit tests on a two-tree model
   - [x] 2.3 Add a Python test that writes a golden score file for the
@@ -27,7 +27,7 @@ and the loss readout. Each task is one commit with its tests.
   - _Requirements: 2.2, 2.4, 8.3_
 
 - [x] 3. Add the Hold executor
-  - [x] 3.1 Add `ExecuteHold` and `ReleaseHold` in `internal/executor/hold`
+  - [x] 3.1 Add `ExecuteHold` and `ReleaseHold` in `internal/act/executor/hold`
     with `ErrNoResult`, and the `hold` dispatch in `cmd/executor`
   - [x] 3.2 Add `signPayload` and the release webhook call with 3 retries
   - [x] 3.3 Unit tests with fake DynamoDB and a fake webhook server
@@ -37,7 +37,7 @@ and the loss readout. Each task is one commit with its tests.
 
 - [x] 4. Checkpoint: make check green
 
-- [x] 5. Add priority rules and the hold budget to `internal/arbiter`
+- [x] 5. Add priority rules and the hold budget to `internal/act/arbiter`
   - [x] 5.1 Add `orderAsks` and `admitAsk` with drop of the lowest-priority
     unsent ask
   - [x] 5.2 Add `holdKey` on `BUDGET#<program>#holds` through
@@ -75,7 +75,7 @@ and the loss readout. Each task is one commit with its tests.
 
 - [x] 10. Add loss and friction to the readout
   - [x] 10.1 Add treated and held-out loss and friction per 1,000 payments
-    to `internal/readout`
+    to `internal/prove/readout`
   - [x] 10.2 Add the counts of released, kept and timed-out holds
   - [x] 10.3 Unit tests; extend the holdout share property test to 5%
   - _Requirements: 7.1, 7.2, 7.3_

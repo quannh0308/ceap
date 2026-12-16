@@ -282,7 +282,7 @@ Lambda, so it never appears in the execution history.
 
 ### Test your app against the contract
 
-`services/internal/appkit/contracttest` checks an app against the app
+`services/internal/platform/appkit/contracttest` checks an app against the app
 contract with six checks: a bad signature is refused before any network
 call, the same idempotency key gives the same reply, the reply fits the
 schema (contract 1, a known status, JSON result) and 64 KB, the app calls

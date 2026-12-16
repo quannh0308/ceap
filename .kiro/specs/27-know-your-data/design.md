@@ -73,7 +73,7 @@ on its own: the API treats a default app with no install item as installed
 (`installedBy: ceap`), so no deploy step seeds it. Uninstalling it writes
 a `disabled` install item; installing it again replaces that item.
 `GET /apps` and `GET /apps/{id}` return `installedByDefault` and
-`disabled`. `internal/check` holds the kind list, the rule check and the
+`disabled`. `internal/understand/check` holds the kind list, the rule check and the
 plain-words explanation of a finding.
 
 ### Proposed checks

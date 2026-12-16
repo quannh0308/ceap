@@ -7,7 +7,7 @@ This doc covers how CEAP reads company data that is not a shop. Milestone 39a ad
 A **role pack** (pack) is a versioned file of column meanings for one domain. Each **pack role** names a column meaning, such as `balance`, and maps it to one role kind, such as `amount`. Packs live in `packs/<name>/pack.yaml` and are embedded in the services with `go:embed` (`packs/embed.go`).
 
 - CEAP ships three packs: `general@1.0.0`, `shop@1.0.0` and `bank@1.0.0`.
-- A family with no confirmed pack list reads `general` and `shop`. Its tags, facts and actions stay as before. `services/internal/home/packs_test.go` checks Olist against a stored copy.
+- A family with no confirmed pack list reads `general` and `shop`. Its tags, facts and actions stay as before. `services/internal/understand/home/packs_test.go` checks Olist against a stored copy.
 - The role kinds are `text`, `amount`, `time`, `category`, `person`, `item`, `score`, `status`, `flag`, `key`, `other` and `entity`. Bank accounts, cards and loans have the kind `entity`, so product readers skip them.
 - A column tag keeps its role kind in `Role` and gains `Pack`, `PackRole` and `Reason` when a domain pack matched it.
 - `packs.Suggest` suggests a pack when at least 30% of the columns match it and its share is at least 0.15 above the next pack. On the repo's datasets it suggests `shop` for Olist and Online Retail and `bank` for PaySim ("11 of 11 columns match the bank pack").
@@ -45,7 +45,7 @@ A **personal column** holds data about a person, such as a name, phone number, c
 
 ### Detection
 
-The ingest job is the only job that reads raw values. It runs the detectors (`jobs/src/ceap_jobs/personal/detect.py`) on up to 10,000 values per column. A value-based kind needs at least 80% of the sampled non-empty values to pass. The Go detectors (`services/internal/personal`) run the same rules on the shared case file `packs/testdata/personal-cases.json`. Each finding names its kind, its reason and its normaliser, for example `phone@1`. The proposer adds the findings to the schema proposal, and the person confirms or removes each one. Columns and checks shows each finding under the source column name, such as "ho_ten: Personal data, name (100% of 2000 sampled values are words like a person's name). CEAP keeps only a hash." A personal `phone` or `email` column counts as a contact route: Details then says the numbers are kept in the personal store and how many people campaigns can reach.
+The ingest job is the only job that reads raw values. It runs the detectors (`jobs/src/ceap_jobs/personal/detect.py`) on up to 10,000 values per column. A value-based kind needs at least 80% of the sampled non-empty values to pass. The Go detectors (`services/internal/ingest/personal`) run the same rules on the shared case file `packs/testdata/personal-cases.json`. Each finding names its kind, its reason and its normaliser, for example `phone@1`. The proposer adds the findings to the schema proposal, and the person confirms or removes each one. Columns and checks shows each finding under the source column name, such as "ho_ten: Personal data, name (100% of 2000 sampled values are words like a person's name). CEAP keeps only a hash." A personal `phone` or `email` column counts as a contact route: Details then says the numbers are kept in the personal store and how many people campaigns can reach.
 
 ### Where raw values live
 
@@ -210,7 +210,7 @@ probe lines were written to the API log; Settings > Organization then
 showed "would have refused 2 calls".
 
 **Not checked live.** Dev holds no PaySim model version and no PaySim memo,
-so their 404 rests on unit tests (`services/internal/access`). The
+so their 404 rests on unit tests (`services/internal/platform/access`). The
 `joinHashed` rule, lineage counts and memo "source in another unit" are
 unit-tested only.
 

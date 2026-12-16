@@ -18,7 +18,7 @@ task ships with its tests.
   - [x] 1.3 Regenerate the server and client; contract lint passes
   - _Requirements: 3.1, 4.1, 5.3, 6.1_
 
-- [x] 2. Generate tools in `internal/mcp/gen`
+- [x] 2. Generate tools in `internal/platform/mcp/gen`
   - [x] 2.1 Implement `LoadTaggedOperations`, `CheckOperations` and
     `RenderTools`, and wire `go generate`
   - [x] 2.2 Table tests for duplicate names, a missing access tag and a write
@@ -27,7 +27,7 @@ task ships with its tests.
     read access"
   - _Requirements: 3.1, 3.2, 3.3, 7.1_
 
-- [x] 3. Call handlers in process from `internal/mcp`
+- [x] 3. Call handlers in process from `internal/platform/mcp`
   - [x] 3.1 Implement `NewServer` and `callTool` with error mapping to
     `isError: true`
   - [x] 3.2 Implement `capResult` at 64 KB, `hashArgs` and the log line
@@ -74,7 +74,7 @@ task ships with its tests.
 - [x] 10. Run MCP over stdio
   - [x] 10.1 Implement `runStdio` and `forwardMessage` with logs on standard
     error only
-  - [x] 10.2 Add `RefreshTokens` to `internal/client` and save with mode 0600
+  - [x] 10.2 Add `RefreshTokens` to `internal/platform/client` and save with mode 0600
   - [x] 10.3 Tests with an `httptest` server, a fake Cognito and a missing
     token file; add `make mcp-local`
   - _Requirements: 2.1, 2.2, 2.3, 2.4_
@@ -88,7 +88,7 @@ task ships with its tests.
 
 ## Notes
 
-- Depends on milestone 1 (token file, authorizer, `internal/client`),
+- Depends on milestone 1 (token file, authorizer, `internal/platform/client`),
   milestones 2 and 3 (dataset, profile, schema, masking), milestone 4
   (`POST /programs/draft`), milestone 5 (preview and `GET /runs/{id}`),
   milestone 7 (Action items with considered options) and milestone 8 (arm,

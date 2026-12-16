@@ -13,7 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 
-	"github.com/quannh0308/ceap/services/internal/org"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
 )
 
 const (

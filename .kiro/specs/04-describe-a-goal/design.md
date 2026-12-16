@@ -3,7 +3,7 @@
 ## Overview
 
 A program is one YAML spec and one gap SQL file. This milestone adds the
-spec model in `internal/program`, versioned storage in DynamoDB, three REST
+spec model in `internal/act/program`, versioned storage in DynamoDB, three REST
 routes, a draft helper that uses a template or the LLM, and two CLI
 commands. Validation is pure Go code with no AWS calls, so the CLI and the
 API share it. The dataset check reads the confirmed schema from milestone 3.
@@ -15,21 +15,21 @@ and adds one key, `dataset`, that names the dataset the program reads.
 
 ```mermaid
 flowchart LR
-  CLI[cmd/ceap program validate/create] --> PRG[internal/program]
+  CLI[cmd/ceap program validate/create] --> PRG[internal/act/program]
   CLI --> API
-  API[cmd/api + internal/api] --> PRG
-  API --> DRAFT[internal/program draft]
+  API[cmd/api + internal/platform/api] --> PRG
+  API --> DRAFT[internal/act/program draft]
   DRAFT --> TPL[programs/*/ templates]
-  DRAFT --> LLM[internal/llm masked prompt]
+  DRAFT --> LLM[internal/platform/llm masked prompt]
   LLM --> BR[Bedrock]
-  PRG --> DS[internal/dataset confirmed schema]
-  API --> ST[internal/store Program items]
+  PRG --> DS[internal/ingest/dataset confirmed schema]
+  API --> ST[internal/platform/store Program items]
   ST --> DDB[(ceap-stage-state)]
 ```
 
 ## Components and Interfaces
 
-### `services/internal/program`
+### `services/internal/act/program`
 
 ```go
 type Spec struct {
@@ -148,9 +148,9 @@ profile, the schema and the 20-row sample from milestone 3, asks for YAML and SQ
 parse failure, then validates. Code, not the LLM, decides whether the draft
 is valid.
 
-### `services/internal/store`
+### `services/internal/platform/store`
 
-The domain package `internal/program` owns the type and the interface, so
+The domain package `internal/act/program` owns the type and the interface, so
 `store` imports `program` and not the other way round. `store.Programs`
 implements `program.Store`.
 

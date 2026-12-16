@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/quannh0308/ceap/services/internal/chooser"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/act/chooser"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 type memBatches struct {

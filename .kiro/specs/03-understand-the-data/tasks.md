@@ -11,7 +11,7 @@ call in the smoke scenario.
 
 - [x] 1. Detect key and time candidates
   - [x] 1.1 Write `DetectKeyCandidates` and `DetectTimeCandidates` in
-    `services/internal/dataset`
+    `services/internal/ingest/dataset`
   - [x] 1.2 Table tests on profiles shaped like the retail, Olist and
     PaySim fixtures, including the no-candidate case
   - _Requirements: 1.2, 1.3, 1.4, 1.5_
@@ -25,7 +25,7 @@ call in the smoke scenario.
 
 - [x] 3. Mask values and build the prompt
   - [x] 3.1 Write `MaskValue`, `MaskColumns` and `BuildSchemaPrompt` in
-    `services/internal/llm`, with table tests for the masking policy and
+    `services/internal/platform/llm`, with table tests for the masking policy and
     the 20 row and 24,000 character limits
   - [x] 3.2 Write the `rapid` property test: no planted PII value appears in
     the prompt
@@ -44,7 +44,7 @@ call in the smoke scenario.
   - [x] 6.1 Write `MergeProposal` and `ReuseSchema`, with table tests for
     rule overrides, the PII union and changed columns
   - [x] 6.2 Add `GetDatasetVersion`, `PutSchema` and the Athena
-    `RowSampler` (in `services/internal/dataset`, beside the profile reader),
+    `RowSampler` (in `services/internal/ingest/dataset`, beside the profile reader),
     with fake-client tests
   - [x] 6.3 Write `ProposeSchema`, with tests that raw rows never reach the
     repository or the logger
@@ -72,7 +72,7 @@ call in the smoke scenario.
 
 - [x] 10. Confirm from the CLI
   - [x] 10.1 Add `ceap dataset confirm <id>` through
-    `services/internal/client`, with a fake `Prompter` test for accept and
+    `services/internal/platform/client`, with a fake `Prompter` test for accept and
     edit
   - _Requirements: 5.4_
 
@@ -97,7 +97,7 @@ call in the smoke scenario.
 - Depends on milestone 2: the dataset version item, `dataset.Repository`,
   `ProfileReader`, the `ceap-<stage>-ingest` state machine and the
   `smoke_retail` style upload in `services/smoke`.
-- Milestone 4 reuses `internal/llm` masking and prompts for
+- Milestone 4 reuses `internal/platform/llm` masking and prompts for
   `POST /programs/draft`, and reads the confirmed entity key and time
   column as a program's `subject` defaults.
 - Milestone 5 hides PII columns in gap previews with the same policy.

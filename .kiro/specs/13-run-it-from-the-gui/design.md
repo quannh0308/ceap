@@ -19,11 +19,11 @@ flowchart LR
   CF --> S3[(GUI bucket)]
   USER --> HUI[Cognito hosted UI PKCE]
   USER --> API[HTTP API]
-  API --> H[internal/api handlers]
-  H --> TOK[internal/api tokens]
+  API --> H[internal/platform/api handlers]
+  H --> TOK[internal/platform/api tokens]
   TOK --> DDB[(state table TOKEN items)]
   AGENT[AI agent] --> MCP[cmd/mcp]
-  MCP --> W[internal/mcp start_run approve_run]
+  MCP --> W[internal/platform/mcp start_run approve_run]
   W --> TOK
   W --> H
 ```
@@ -88,7 +88,7 @@ DELETE /tokens/{id}                  -> 204
 
 `GET /tokens` returns the same items without `secret`.
 
-### `services/internal/api` (tokens)
+### `services/internal/platform/api` (tokens)
 
 ```go
 type TokenStore interface {
@@ -109,7 +109,7 @@ another program or tool never spends a use. The secret is 32
 random bytes from `crypto/rand`, base64url encoded. `ApproverCheck` reads
 the approvers list from the milestone 7 `EXECUTOR#ask` config at each use.
 
-### `services/internal/mcp`
+### `services/internal/platform/mcp`
 
 ```go
 func startRunTool(h api.Handlers, s TokenStore) mcp.Tool

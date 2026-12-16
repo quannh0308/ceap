@@ -158,7 +158,7 @@ Risks that could double a part:
 
 - [x] 40c.2 Ladder decision (1 day)
   - [x] 2.1 Test first: a decision table with one case per trigger and per path; the lowest rung wins; rung 1 never on the response model path or when the rule decides; rung 0 runs in `propose`; `off` runs nothing; caps and one retrain a week turn a run into a proposal
-  - [x] 2.2 `remedy.Decide` in `services/internal/remedy/ladder.go`
+  - [x] 2.2 `remedy.Decide` in `services/internal/models/remedy/ladder.go`
   - _Requirements: 8.2, 8.3, 8.5, 8.6_
 
 - [ ] 40c.3 Gates and the weekly relearn as rung 3 (1.5-2 days)

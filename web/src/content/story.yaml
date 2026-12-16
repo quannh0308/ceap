@@ -77,19 +77,19 @@ safe:
     short: Personal values kept apart
     icon: lock
   - text: A person approves the first real run of every program version.
-    source: services/internal/gap/live.go
+    source: services/internal/act/gap/live.go
     short: A person approves the first run
     icon: person
   - text: Budgets cap every action, for example asks per person per day.
-    source: services/internal/arbiter/budget.go
+    source: services/internal/act/arbiter/budget.go
     short: Budgets cap every action
     icon: meter
   - text: App changes, accepted checks and agent proposals are written to an audit log.
-    source: services/internal/store/audit.go
+    source: services/internal/platform/store/audit.go
     short: Changes go to an audit log
     icon: list
   - text: Every program keeps a control group that CEAP leaves alone on purpose.
-    source: services/internal/chooser/holdout.go
+    source: services/internal/act/chooser/holdout.go
     short: A control group, always
     icon: split
 welcome:

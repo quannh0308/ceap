@@ -10,7 +10,7 @@ the token that `ceap login` saved, so access control lives in one place.
 
 Tools are generated from `api/openapi.yaml`. An operation tagged
 `x-mcp-tool` and `x-mcp-access: read` becomes one tool. The tool handler
-calls the generated strict-server method of `internal/api` in process, so
+calls the generated strict-server method of `internal/platform/api` in process, so
 the MCP face adds no business logic. Only the six read tools exist in this
 milestone; `start_run` and `approve_run` arrive with approval tokens in
 milestone 13.
@@ -23,12 +23,12 @@ flowchart LR
   LOC[agent, local] -->|stdio| STDIO[ceap-mcp --stdio]
   STDIO -->|POST /mcp + saved token| GW
   GW --> MCPL[cmd/mcp Lambda]
-  MCPL --> MCP[internal/mcp generated tools]
-  MCP --> H[internal/api strict handlers]
-  H --> DS[internal/dataset]
-  H --> PG[internal/program]
-  H --> RUN[internal/store runs and actions]
-  H --> RO[internal/readout]
+  MCPL --> MCP[internal/platform/mcp generated tools]
+  MCP --> H[internal/platform/api strict handlers]
+  H --> DS[internal/ingest/dataset]
+  H --> PG[internal/act/program]
+  H --> RUN[internal/platform/store runs and actions]
+  H --> RO[internal/prove/readout]
   OAS[api/openapi.yaml x-mcp-tool] -->|go generate| MCP
 ```
 
@@ -60,7 +60,7 @@ outside system.
     x-mcp-access: read
 ```
 
-### `services/internal/mcp`
+### `services/internal/platform/mcp`
 
 ```go
 type Tool struct {
@@ -82,7 +82,7 @@ maps a 4xx or 5xx response to `isError: true` with `{ "status", "code",
 "message" }`, applies `capResult` with a 64 KB limit and writes the log
 line.
 
-### `services/internal/mcp/gen`
+### `services/internal/platform/mcp/gen`
 
 ```go
 func LoadTaggedOperations(spec []byte) ([]Operation, error)
@@ -92,7 +92,7 @@ func RenderTools(ops []Operation) ([]byte, error)
 
 `CheckOperations` fails on a duplicate tool name, a tag without
 `x-mcp-access: read`, and an `x-mcp-access` value other than `read`. Run
-with `//go:generate go run ./gen` from `internal/mcp`.
+with `//go:generate go run ./gen` from `internal/platform/mcp`.
 
 ### `services/cmd/mcp`
 
@@ -108,7 +108,7 @@ Lambda mode uses the SDK's Streamable HTTP handler in stateless mode with
 JSON responses, behind the aws-lambda-go HTTP adapter. The caller's claims
 come from the authorizer context and go into `ctx` the same way `cmd/api`
 does it. Stdio mode uses `LoadTokens` and `SaveTokens` from
-`internal/client` (milestone 1). This milestone adds
+`internal/platform/client` (milestone 1). This milestone adds
 `func RefreshTokens(ctx context.Context, auth Authenticator, clientID string, t Tokens) (Tokens, error)`
 to the same package.
 
@@ -221,7 +221,7 @@ Tool error result content:
   values through the full tool path with fake stores.
 - **In-process MCP test:** the SDK client connects to `NewServer` over an
   in-memory transport, lists tools, calls each one with fakes behind
-  `internal/api`, and calls `approve_run` to get `unknown tool`.
+  `internal/platform/api`, and calls `approve_run` to get `unknown tool`.
 - **CDK assertions:** the `/mcp` route and authorizer, the throttle, the
   Lambda settings, the absence of SES, SNS and Secrets Manager grants, and
   `cdk-nag` clean.

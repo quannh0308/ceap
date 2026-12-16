@@ -2,7 +2,7 @@
 
 ## Overview
 
-The backend adds one package, `services/internal/home`, two Glue jobs
+The backend adds one package, `services/internal/understand/home`, two Glue jobs
 and seven API operations. The web app replaces the dataset tab set with
 a nested menu and six pages. The contract is in `api/openapi.yaml`
 (schemas `DataHome`, `DatasetProducts`, `DatasetCustomers`,

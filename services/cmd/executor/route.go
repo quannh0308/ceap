@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/quannh0308/ceap/services/internal/executor/route"
-	"github.com/quannh0308/ceap/services/internal/store"
+	"github.com/quannh0308/ceap/services/internal/act/executor/route"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 type secretReader interface {

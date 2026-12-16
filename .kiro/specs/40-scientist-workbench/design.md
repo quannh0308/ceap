@@ -11,10 +11,10 @@ Build order: 40a, then 40d, then 40b, then 40c.
 
 | Part | New | Builds on | Main code |
 |---|---|---|---|
-| 40a | pipeline step table, pins (`sql`, `job`, `derived`), lineage, new menu | brief (37), recipe (38), facts (33), home (35), personal data tags (39a groups 0-3) | `services/internal/pipeline`, `services/internal/pin`, `web/src/pages/work/` |
-| 40d | memos, reports, portfolio (no health columns), audit trail | proposals (37), readout (8), guarded client (39a) | `services/internal/memo`, `services/internal/report`, `services/internal/audit` |
-| 40b | `DatasetReady` event, reference distributions, training-serving skew, monitor gate and job, `PREV#`, shadow inference, model health view | brain job (36), trust (38), response model drift (`score/online.py`, `candidate/drift.go`) | `jobs/src/ceap_jobs/monitor`, `jobs/glue/monitor.py`, `services/internal/health` |
-| 40c | slice error analysis, then the remedy ladder with the weekly relearn as rung 3, rung gates, roll back | monitor (40b), judge (36), brain champion pointer (`brain/job.py`), response registry (10) | `jobs/src/ceap_jobs/remedy`, `services/internal/remedy` |
+| 40a | pipeline step table, pins (`sql`, `job`, `derived`), lineage, new menu | brief (37), recipe (38), facts (33), home (35), personal data tags (39a groups 0-3) | `services/internal/understand/pipeline`, `services/internal/prove/pin`, `web/src/pages/work/` |
+| 40d | memos, reports, portfolio (no health columns), audit trail | proposals (37), readout (8), guarded client (39a) | `services/internal/prove/memo`, `services/internal/prove/report`, `services/internal/prove/audit` |
+| 40b | `DatasetReady` event, reference distributions, training-serving skew, monitor gate and job, `PREV#`, shadow inference, model health view | brain job (36), trust (38), response model drift (`score/online.py`, `candidate/drift.go`) | `jobs/src/ceap_jobs/monitor`, `jobs/glue/monitor.py`, `services/internal/models/health` |
+| 40c | slice error analysis, then the remedy ladder with the weekly relearn as rung 3, rung gates, roll back | monitor (40b), judge (36), brain champion pointer (`brain/job.py`), response registry (10) | `jobs/src/ceap_jobs/remedy`, `services/internal/models/remedy` |
 
 The mockup is `docs/mockups/workbench.html`.
 
@@ -22,7 +22,7 @@ The mockup is `docs/mockups/workbench.html`.
 
 ### Step table
 
-`services/internal/pipeline/steps.go` holds one row per step. The row
+`services/internal/understand/pipeline/steps.go` holds one row per step. The row
 names the capability state, what is planned for the missing half, the
 link and the function that reads the run state. A new milestone changes
 one row. Users see the capability column only in the **What CEAP can
@@ -81,7 +81,7 @@ Where each number of the workbench gets its pin:
 | PSI, KS, null quantiles, label delay, shadow points, slices | monitor and slice jobs | `job` |
 | expected outcomes, per-week values, memo intervals, drift impact | Go arithmetic | `derived` |
 
-Rules for the pin writer (`services/internal/pin/write.go`):
+Rules for the pin writer (`services/internal/prove/pin/write.go`):
 
 - It stores aggregates only. It refuses SQL whose select list names a
   column that 39a tags as personal outside an aggregate function. This
@@ -97,8 +97,8 @@ Rules for the pin writer (`services/internal/pin/write.go`):
 
 `pin.Run(ctx, sql, reads)` extends the existing evidence field: home
 already stores SQL as evidence (`Evidence` in
-`services/internal/home/actions.go`, `SQL` in
-`services/internal/home/customers.go`). `pin.Run` writes the pin and
+`services/internal/understand/home/actions.go`, `SQL` in
+`services/internal/understand/home/customers.go`). `pin.Run` writes the pin and
 sets that field to the pin id, so there is one path, not two. Each API
 value that the workbench shows gets the shape `{value, pin}`. Old
 fields stay, so 39a and 37 code keeps working; new fields end in `Pin`.
@@ -160,10 +160,10 @@ The family menu adds **Pipeline** as its first entry. It is one line in
 ### Model reference
 
 One id for both paths: `brain:<family>:<outcome>` and
-`program:<program>`. `services/internal/health/ref.go` parses it. The
+`program:<program>`. `services/internal/models/health/ref.go` parses it. The
 brain champion pointer is the `CHAMPION` item that `settle_champion`
 writes in `jobs/src/ceap_jobs/brain/job.py`. The response model
-champion is in `services/internal/model/registry.go`.
+champion is in `services/internal/models/model/registry.go`.
 
 ### The `DatasetReady` event
 
@@ -348,7 +348,7 @@ above their null quantile, normalised to sum to 1.
 
 ### Remedy ladder
 
-`services/internal/remedy/ladder.go` is a pure function:
+`services/internal/models/remedy/ladder.go` is a pure function:
 
 ```text
 Decide(path, decider, health, gaps, trust, budget, mode, history) -> Rung, reason
@@ -459,7 +459,7 @@ rate of reviewed orders that were reviewed before delivery, so the
 count is likely too high.
 
 **Text.** The stage model words Problem and the one-line summary
-through the guarded client (39a `services/internal/llm/guard.go`). Its
+through the guarded client (39a `services/internal/platform/llm/guard.go`). Its
 prompt holds the facts with pin ids, and it must write `{pin:<id>}`
 where a number goes and no digits. `memo.Fill` replaces each
 placeholder with the pinned value in its display format. When the text
@@ -538,7 +538,7 @@ champion changes.
 
 ### New files milestone 40 owns
 
-- `services/internal/pipeline/`, `pin/`, `health/`, `remedy/`,
+- `services/internal/understand/pipeline/`, `pin/`, `health/`, `remedy/`,
   `memo/`, `report/`, `audit/` (with tests)
 - `services/cmd/auditcopy/`
 - `jobs/src/ceap_jobs/monitor/`, `jobs/src/ceap_jobs/remedy/`,
@@ -559,9 +559,9 @@ Checked on 2026-12-15: the milestone 37 worktree (branch `m37` at
 
 | File | Milestone 37 (in flight) | 39a groups 4-6 | Milestone 40 edit | Rule |
 |---|---|---|---|---|
-| `api/openapi.yaml`, `services/internal/api/server.go`, generated code (`api/gen`, `client/gen`, `mcp/tools_gen.go`, `web/src/api/schema.ts`) | done on `develop` | packs, `personal`, `answers` (4.1) | pipeline, pins, models, memos, reports, audit | 39a first; 40 adds its paths below and runs `make generate`; never hand-merge generated files |
+| `api/openapi.yaml`, `services/internal/platform/api/server.go`, generated code (`api/gen`, `client/gen`, `mcp/tools_gen.go`, `web/src/api/schema.ts`) | done on `develop` | packs, `personal`, `answers` (4.1) | pipeline, pins, models, memos, reports, audit | 39a first; 40 adds its paths below and runs `make generate`; never hand-merge generated files |
 | `services/cmd/api/main.go` | done | guarded client (5.6) | wire the new handlers | 39a first; 40 adds lines below |
-| `services/internal/llm/guard.go` | none | edits it (5.6) | none; memo and report text call the guarded client | 40 does not edit it |
+| `services/internal/platform/llm/guard.go` | none | edits it (5.6) | none; memo and report text call the guarded client | 40 does not edit it |
 | `infra/lib/control-stack.ts`, `api-access.ts` | done | packs routes and IAM (5.6) | new routes; `AUDIT#` deny | 39a first; 40 adds rows below |
 | `infra/lib/ingest-workflow.ts` | none | none | `DatasetReady` `PutEvents` step after `MarkReady` | 40 only |
 | `infra/lib/brain-schedule.ts` | none | none | none in 40b; 40c changes nothing in the rule, only the job's input | 40 only |
@@ -569,9 +569,9 @@ Checked on 2026-12-15: the milestone 37 worktree (branch `m37` at
 | `web/src/pages/data/Brain.tsx` | none | plan outcomes only (5.4) | a link from each model card to its health page | 39a first; 40 adds the link only |
 | `web/src/pages/data/Summary.tsx` | done | two cards (5.4) | none | 40 does not edit it |
 | `jobs/src/ceap_jobs/brain/job.py` | `goal.py` only (in flight) | skip `via` outcomes (5.1) | `build_reference` call; `PREV#` in `settle_champion` (40b); rung 3 window, replay and gate (40c) | 39a first; 40 edits only after `learn_outcome` and in `settle_champion` |
-| `services/internal/brain/plan.go`, `state.go` | done | pack outcomes (5.1) | `state.go`: health and remedy fields | 39a first; 40 adds fields only |
-| `services/internal/home/actions.go`, `customers.go` | done | Fraud check suggestion (5.3) | `pin.Run` sets the existing `Evidence` and `SQL` fields to a pin id | 39a first; 40 changes only the evidence lines |
-| `services/internal/brief/` | `read.go` (in flight) | none | none (40 reads proposals through `brief` functions) | 40 does not edit it |
+| `services/internal/understand/brain/plan.go`, `state.go` | done | pack outcomes (5.1) | `state.go`: health and remedy fields | 39a first; 40 adds fields only |
+| `services/internal/understand/home/actions.go`, `customers.go` | done | Fraud check suggestion (5.3) | `pin.Run` sets the existing `Evidence` and `SQL` fields to a pin id | 39a first; 40 changes only the evidence lines |
+| `services/internal/understand/brief/` | `read.go` (in flight) | none | none (40 reads proposals through `brief` functions) | 40 does not edit it |
 | `docs/02`, `04`, `06`, `12`, `README.md` | task 5.3 | task 6.5 | own sections | 37 first, then 39a, then 40; each adds its own section |
 | `docs/13-how-ceap-learns.md` | +12 lines on branch `m37` | none | new terms; the PSI pointer moves to `score/online.py`; remove "No drift check on the brain path" | 37 first; 40 rebases on it and adds its own lines |
 | `docs/04-implementation-plan.md` | its row | its row | rows 40a-40d (this spec) | append or edit 40 rows only, never another milestone's row |
@@ -580,8 +580,8 @@ Files that 40 edits and no other open milestone edits:
 `web/src/App.tsx` (turn the `/models` redirect around),
 `web/src/ui/AppShell.tsx`, `web/src/ui/Chart.tsx`,
 `web/src/pages/SettingsPage.tsx` (Models moves out, About gains the
-capability table), `services/internal/model/registry.go` (response
-model `PREV#`), `services/internal/candidate/drift.go` (shared health
+capability table), `services/internal/models/model/registry.go` (response
+model `PREV#`), `services/internal/act/candidate/drift.go` (shared health
 record), `jobs/src/ceap_jobs/score/online.py` (writes the shared health
 record), `jobs/src/ceap_jobs/train/job.py` (reference),
 `infra/lib/ml-stack.ts`.

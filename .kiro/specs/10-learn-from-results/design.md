@@ -32,13 +32,13 @@ flowchart LR
   DDB --> SCORE
   SCORE --> ST[(scores_program)]
   ST --> GAPS[gaps job]
-  GAPS --> CH[internal/chooser]
-  DDB --> RO[internal/readout]
+  GAPS --> CH[internal/act/chooser]
+  DDB --> RO[internal/prove/readout]
 ```
 
 ## Components and Interfaces
 
-### `services/internal/program`
+### `services/internal/act/program`
 
 The spec model gains an optional `Rank` field.
 
@@ -57,7 +57,7 @@ func validateRank(r *Rank, dir fs.FS, owners ModelOwners) []ValidationError
 `ModelOwners` is a small interface over the store that returns the program
 that owns a model name, so the 422 check needs no AWS in tests.
 
-### `services/internal/model`
+### `services/internal/models/model`
 
 ```go
 type Registry interface {
@@ -70,7 +70,7 @@ func DescribeModel(ctx context.Context, r Registry, name string) (View, error)
 func PlanPromotion(champion *Version, candidate Version, decision string) []Version
 ```
 
-### `services/internal/api`
+### `services/internal/platform/api`
 
 `GET /models/{name}` calls `describeModel`. `POST /models/{name}/train`
 starts the workflow through a `WorkflowStarter` interface.
@@ -123,7 +123,7 @@ daily schedule passes the ranked programs as `--programs_json`.
 ```python
 ```
 
-### `services/internal/chooser` and `services/internal/readout`
+### `services/internal/act/chooser` and `services/internal/prove/readout`
 
 The chooser keeps the milestone 7 signatures. When a gap has a `score`,
 `expectedValue` uses it as the chance of success in place of the rule
