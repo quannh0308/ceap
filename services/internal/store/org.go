@@ -477,8 +477,14 @@ func (s *Orgs) PutNewMode(ctx context.Context, m org.Mode) error {
 	return s.putNew(ctx, modeItem{PK: orgConfigPK, SK: enforceSK, Mode: string(m)})
 }
 
+// OrgTrailAPI is the client of the org records and of the audit trail they write to.
+type OrgTrailAPI interface {
+	OrgAPI
+	BatchGetItem(ctx context.Context, in *dynamodb.BatchGetItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.BatchGetItemOutput, error)
+}
+
 // NewOrgManager builds the tree and role manager of one stage over its state table.
-func NewOrgManager(client OrgAPI, table, stage string) *org.Manager {
+func NewOrgManager(client OrgTrailAPI, table, stage string) *org.Manager {
 	orgs := NewOrgs(client, table)
 	return &org.Manager{Store: orgs, Records: orgs, Resolver: org.NewResolver(orgs, time.Now), Trail: NewAudit(client, table, stage).Trail(time.Now), Now: time.Now}
 }

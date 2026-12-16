@@ -1652,6 +1652,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/org/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the units in the caller's reach with their rollups, each number a derived pin, and the units above them as names only */
+        get: operations["getOrgTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objects/{kind}/{id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description dataset, program, model, memo or report */
+                kind: components["parameters"]["ObjectKind"];
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        /** Read the owning unit of one object, with its unit path and, for a dataset, its steward */
+        get: operations["getObjectOwner"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/units": {
         parameters: {
             query?: never;
@@ -2595,7 +2633,10 @@ export interface components {
             id: string;
             unit: string;
             unitName: string;
+            /** @description The unit names from the root to the owning unit */
+            unitPath?: string[];
             steward?: string;
+            stewardEmail?: string;
         };
         ObjectMove: {
             unit: string;
@@ -4298,6 +4339,8 @@ export interface components {
         };
         ModelList: {
             items: components["schemas"]["ModelRow"][];
+            /** @description With groupBy=unit, the rows by owning unit, with at stake per week for each unit */
+            groups?: components["schemas"]["UnitGroup"][];
         };
         ModelRow: {
             /** @example low-score-risk@olist_orders_full */
@@ -4317,6 +4360,8 @@ export interface components {
             trust: components["schemas"]["ModelTrustLine"];
             health: components["schemas"]["ModelHealthLine"];
             link: string;
+            /** @description The owning unit */
+            unit?: string;
         };
         ModelHealth: {
             /** @description What the challenger is */
@@ -4638,6 +4683,8 @@ export interface components {
         };
         MemoList: {
             items: components["schemas"]["MemoSummary"][];
+            /** @description With groupBy=unit, the memos by owning unit, with how many wait for a decision */
+            groups?: components["schemas"]["UnitGroup"][];
         };
         MemoSummary: {
             id: string;
@@ -4649,6 +4696,8 @@ export interface components {
             /** @description The memo's expected outcome line */
             line?: string;
             decided?: components["schemas"]["MemoDecided"];
+            /** @description The owning unit */
+            unit?: string;
         };
         /** @description The newest decision on this memo or its proposal, read from the audit trail */
         MemoDecided: {
@@ -4792,6 +4841,8 @@ export interface components {
             at: string;
             /** @example u_root */
             unit: string;
+            /** @description The unit names from the root to the entry's unit, as the tree is now */
+            unitPath?: string[];
             actor: string;
             actorKind?: string;
             /** @description The person's email, when CEAP can read it */
@@ -4849,6 +4900,44 @@ export interface components {
             roleFrom?: string;
             /** @description How this unit's data requests are also delivered, when the unit sets a channel */
             channel?: string;
+            rollup?: components["schemas"]["UnitRollup"];
+        };
+        /** @description The numbers of a unit's whole subtree; each equals the unit's own part plus the numbers of its child units */
+        UnitRollup: {
+            members: number;
+            datasets: number;
+            rows: number;
+            models: number;
+            /** @description Models whose health needs attention */
+            attention: number;
+            /** @description Memos shared and waiting for a decision */
+            memosWaiting: number;
+            /** @description Glue and AI spend this month */
+            spendUsd: number;
+            pins: components["schemas"]["UnitRollupPins"];
+        };
+        /** @description The derived pin of each rollup number */
+        UnitRollupPins: {
+            members: string;
+            datasets: string;
+            rows: string;
+            models: string;
+            attention: string;
+            memosWaiting: string;
+            spendUsd: string;
+        };
+        /** @description The rows owned by one unit, with the unit path and a subtotal */
+        UnitGroup: {
+            unit: string;
+            unitPath: string[];
+            /** @description The ref or id of each row of the group, in list order */
+            ids: string[];
+            /** @description The subtotal in plain words */
+            text: string;
+            /** @description The derived pin of the subtotal */
+            pin?: string;
+            /** @description Memos of the group waiting for a decision */
+            waiting?: number;
         };
         UnitList: {
             org: components["schemas"]["Org"];
@@ -5012,6 +5101,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description unit groups the rows by owning unit, with a subtotal for each unit */
+        GroupBy: "unit";
         /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
         UnitFilter: string;
         UnitId: string;
@@ -5944,6 +6035,8 @@ export interface operations {
             query?: {
                 /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
                 unit?: components["parameters"]["UnitFilter"];
+                /** @description unit groups the rows by owning unit, with a subtotal for each unit */
+                groupBy?: components["parameters"]["GroupBy"];
             };
             header?: never;
             path?: never;
@@ -5970,6 +6063,8 @@ export interface operations {
             query?: {
                 /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
                 unit?: components["parameters"]["UnitFilter"];
+                /** @description unit groups the rows by owning unit, with a subtotal for each unit */
+                groupBy?: components["parameters"]["GroupBy"];
             };
             header?: never;
             path?: never;
@@ -6209,6 +6304,8 @@ export interface operations {
                 /** @description The id of the oldest entry already read, for the next page */
                 before?: string;
                 limit?: number;
+                /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
+                unit?: components["parameters"]["UnitFilter"];
             };
             header?: never;
             path?: never;
@@ -7970,6 +8067,55 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getOrgTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization and its units with rollups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getObjectOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description dataset, program, model, memo or report */
+                kind: components["parameters"]["ObjectKind"];
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The owner */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectOwner"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
         };

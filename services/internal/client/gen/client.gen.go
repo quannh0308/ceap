@@ -1270,6 +1270,21 @@ func (e ValueTierTier) Valid() bool {
 	}
 }
 
+// Defines values for GroupBy.
+const (
+	GroupByUnit GroupBy = "unit"
+)
+
+// Valid indicates whether the value is a known member of the GroupBy enum.
+func (e GroupBy) Valid() bool {
+	switch e {
+	case GroupByUnit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetDatasetParamsInclude.
 const (
 	Profile GetDatasetParamsInclude = "profile"
@@ -1279,6 +1294,36 @@ const (
 func (e GetDatasetParamsInclude) Valid() bool {
 	switch e {
 	case Profile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListMemosParamsGroupBy.
+const (
+	ListMemosParamsGroupByUnit ListMemosParamsGroupBy = "unit"
+)
+
+// Valid indicates whether the value is a known member of the ListMemosParamsGroupBy enum.
+func (e ListMemosParamsGroupBy) Valid() bool {
+	switch e {
+	case ListMemosParamsGroupByUnit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListModelsParamsGroupBy.
+const (
+	ListModelsParamsGroupByUnit ListModelsParamsGroupBy = "unit"
+)
+
+// Valid indicates whether the value is a known member of the ListModelsParamsGroupBy enum.
+func (e ListModelsParamsGroupBy) Valid() bool {
+	switch e {
+	case ListModelsParamsGroupByUnit:
 		return true
 	default:
 		return false
@@ -1610,6 +1655,9 @@ type AuditEntry struct {
 
 	// Unit Example: u_root
 	Unit string `json:"unit"`
+
+	// UnitPath The unit names from the root to the entry's unit, as the tree is now
+	UnitPath *[]string `json:"unitPath,omitempty"`
 
 	// Verb Example: accept
 	Verb string `json:"verb"`
@@ -3228,7 +3276,9 @@ type MemoInterval struct {
 
 // MemoList defines model for MemoList.
 type MemoList struct {
-	Items []MemoSummary `json:"items"`
+	// Groups With groupBy=unit, the memos by owning unit, with how many wait for a decision
+	Groups *[]UnitGroup  `json:"groups,omitempty"`
+	Items  []MemoSummary `json:"items"`
 }
 
 // MemoNumber defines model for MemoNumber.
@@ -3271,9 +3321,12 @@ type MemoSummary struct {
 	Id       string       `json:"id"`
 
 	// Line The memo's expected outcome line
-	Line    *string `json:"line,omitempty"`
-	State   string  `json:"state"`
-	Title   string  `json:"title"`
+	Line  *string `json:"line,omitempty"`
+	State string  `json:"state"`
+	Title string  `json:"title"`
+
+	// Unit The owning unit
+	Unit    *string `json:"unit,omitempty"`
 	Version int     `json:"version"`
 }
 
@@ -3397,7 +3450,9 @@ type ModelHealthLine struct {
 
 // ModelList defines model for ModelList.
 type ModelList struct {
-	Items []ModelRow `json:"items"`
+	// Groups With groupBy=unit, the rows by owning unit, with at stake per week for each unit
+	Groups *[]UnitGroup `json:"groups,omitempty"`
+	Items  []ModelRow   `json:"items"`
 }
 
 // ModelMetrics defines model for ModelMetrics.
@@ -3459,6 +3514,9 @@ type ModelRow struct {
 	// Ref Example: low-score-risk@olist_orders_full
 	Ref   string         `json:"ref"`
 	Trust ModelTrustLine `json:"trust"`
+
+	// Unit The owning unit
+	Unit *string `json:"unit,omitempty"`
 
 	// Verdict Example: The rule decides: the model is 2.8% better, under the 10% bar.
 	Verdict string `json:"verdict"`
@@ -3597,11 +3655,15 @@ type ObjectMove struct {
 
 // ObjectOwner defines model for ObjectOwner.
 type ObjectOwner struct {
-	Id       string  `json:"id"`
-	Kind     string  `json:"kind"`
-	Steward  *string `json:"steward,omitempty"`
-	Unit     string  `json:"unit"`
-	UnitName string  `json:"unitName"`
+	Id           string  `json:"id"`
+	Kind         string  `json:"kind"`
+	Steward      *string `json:"steward,omitempty"`
+	StewardEmail *string `json:"stewardEmail,omitempty"`
+	Unit         string  `json:"unit"`
+	UnitName     string  `json:"unitName"`
+
+	// UnitPath The unit names from the root to the owning unit
+	UnitPath *[]string `json:"unitPath,omitempty"`
 }
 
 // OnlineCost For a program with rank.serving online, the estimated monthly cost of scoring each new record when it arrives, not included in usd
@@ -4898,6 +4960,26 @@ type Unit struct {
 
 	// RoleFrom The unit where the caller's highest role on this unit is held
 	RoleFrom *string `json:"roleFrom,omitempty"`
+
+	// Rollup The numbers of a unit's whole subtree; each equals the unit's own part plus the numbers of its child units
+	Rollup *UnitRollup `json:"rollup,omitempty"`
+}
+
+// UnitGroup The rows owned by one unit, with the unit path and a subtotal
+type UnitGroup struct {
+	// Ids The ref or id of each row of the group, in list order
+	Ids []string `json:"ids"`
+
+	// Pin The derived pin of the subtotal
+	Pin *string `json:"pin,omitempty"`
+
+	// Text The subtotal in plain words
+	Text     string   `json:"text"`
+	Unit     string   `json:"unit"`
+	UnitPath []string `json:"unitPath"`
+
+	// Waiting Memos of the group waiting for a decision
+	Waiting *int `json:"waiting,omitempty"`
 }
 
 // UnitInput defines model for UnitInput.
@@ -4932,6 +5014,36 @@ type UnitList struct {
 // UnitMove defines model for UnitMove.
 type UnitMove struct {
 	Parent string `json:"parent"`
+}
+
+// UnitRollup The numbers of a unit's whole subtree; each equals the unit's own part plus the numbers of its child units
+type UnitRollup struct {
+	// Attention Models whose health needs attention
+	Attention int `json:"attention"`
+	Datasets  int `json:"datasets"`
+	Members   int `json:"members"`
+
+	// MemosWaiting Memos shared and waiting for a decision
+	MemosWaiting int `json:"memosWaiting"`
+	Models       int `json:"models"`
+
+	// Pins The derived pin of each rollup number
+	Pins UnitRollupPins `json:"pins"`
+	Rows int            `json:"rows"`
+
+	// SpendUsd Glue and AI spend this month
+	SpendUsd float32 `json:"spendUsd"`
+}
+
+// UnitRollupPins The derived pin of each rollup number
+type UnitRollupPins struct {
+	Attention    string `json:"attention"`
+	Datasets     string `json:"datasets"`
+	Members      string `json:"members"`
+	MemosWaiting string `json:"memosWaiting"`
+	Models       string `json:"models"`
+	Rows         string `json:"rows"`
+	SpendUsd     string `json:"spendUsd"`
 }
 
 // UnitUpdate defines model for UnitUpdate.
@@ -4977,6 +5089,9 @@ type DatasetId = string
 
 // DocId defines model for DocId.
 type DocId = string
+
+// GroupBy defines model for GroupBy.
+type GroupBy string
 
 // NeedId defines model for NeedId.
 type NeedId = string
@@ -5036,6 +5151,9 @@ type ListAuditParams struct {
 	// Before The id of the oldest entry already read, for the next page
 	Before *string `form:"before,omitempty" json:"before,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
+	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
 }
 
 // ListDatasetsParams defines parameters for ListDatasets.
@@ -5084,7 +5202,13 @@ type GetLineageParams struct {
 type ListMemosParams struct {
 	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
 	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
+
+	// GroupBy unit groups the rows by owning unit, with a subtotal for each unit
+	GroupBy *ListMemosParamsGroupBy `form:"groupBy,omitempty" json:"groupBy,omitempty"`
 }
+
+// ListMemosParamsGroupBy defines parameters for ListMemos.
+type ListMemosParamsGroupBy string
 
 // GetMemoParams defines parameters for GetMemo.
 type GetMemoParams struct {
@@ -5095,7 +5219,13 @@ type GetMemoParams struct {
 type ListModelsParams struct {
 	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
 	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
+
+	// GroupBy unit groups the rows by owning unit, with a subtotal for each unit
+	GroupBy *ListModelsParamsGroupBy `form:"groupBy,omitempty" json:"groupBy,omitempty"`
 }
+
+// ListModelsParamsGroupBy defines parameters for ListModels.
+type ListModelsParamsGroupBy string
 
 // ListProgramsParams defines parameters for ListPrograms.
 type ListProgramsParams struct {
@@ -5883,6 +6013,11 @@ type ClientInterface interface {
 	// Corresponds with POST /objects/{kind}/{id}/move (the `MoveObject` operationId).
 	MoveObject(ctx context.Context, kind ObjectKind, id ObjectId, body MoveObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetObjectOwner Read the owning unit of one object, with its unit path and, for a dataset, its steward
+	//
+	// Corresponds with GET /objects/{kind}/{id}/owner (the `GetObjectOwner` operationId).
+	GetObjectOwner(ctx context.Context, kind ObjectKind, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetEnforce Read the stage's access check mode
 	//
 	// Corresponds with GET /org/enforce (the `GetEnforce` operationId).
@@ -5920,6 +6055,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /org/inbox/{dataset}/{needId} (the `AnswerInboxRequest` operationId).
 	AnswerInboxRequest(ctx context.Context, dataset string, needId NeedId, body AnswerInboxRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetOrgTree List the units in the caller's reach with their rollups, each number a derived pin, and the units above them as names only
+	//
+	// Corresponds with GET /org/tree (the `GetOrgTree` operationId).
+	GetOrgTree(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListUnits List the units of the organization in the caller's reach, with the units above them as names only
 	//
@@ -7775,6 +7915,21 @@ func (c *Client) MoveObject(ctx context.Context, kind ObjectKind, id ObjectId, b
 	return c.Client.Do(req)
 }
 
+// GetObjectOwner Read the owning unit of one object, with its unit path and, for a dataset, its steward
+//
+// Corresponds with GET /objects/{kind}/{id}/owner (the `GetObjectOwner` operationId).
+func (c *Client) GetObjectOwner(ctx context.Context, kind ObjectKind, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetObjectOwnerRequest(c.Server, kind, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetEnforce Read the stage's access check mode
 //
 // Corresponds with GET /org/enforce (the `GetEnforce` operationId).
@@ -7863,6 +8018,21 @@ func (c *Client) AnswerInboxRequestWithBody(ctx context.Context, dataset string,
 // Corresponds with POST /org/inbox/{dataset}/{needId} (the `AnswerInboxRequest` operationId).
 func (c *Client) AnswerInboxRequest(ctx context.Context, dataset string, needId NeedId, body AnswerInboxRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAnswerInboxRequestRequest(c.Server, dataset, needId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetOrgTree List the units in the caller's reach with their rollups, each number a derived pin, and the units above them as names only
+//
+// Corresponds with GET /org/tree (the `GetOrgTree` operationId).
+func (c *Client) GetOrgTree(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOrgTreeRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -9512,6 +9682,18 @@ func NewListAuditRequest(server string, params *ListAuditParams) (*http.Request,
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Unit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "unit", *params.Unit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -11189,6 +11371,18 @@ func NewListMemosRequest(server string, params *ListMemosParams) (*http.Request,
 
 		}
 
+		if params.GroupBy != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupBy", *params.GroupBy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -11382,6 +11576,18 @@ func NewListModelsRequest(server string, params *ListModelsParams) (*http.Reques
 		if params.Unit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "unit", *params.Unit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupBy != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupBy", *params.GroupBy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -11935,6 +12141,47 @@ func NewMoveObjectRequestWithBody(server string, kind ObjectKind, id ObjectId, c
 	return req, nil
 }
 
+// NewGetObjectOwnerRequest constructs an http.Request for the GetObjectOwner method
+func NewGetObjectOwnerRequest(server string, kind ObjectKind, id ObjectId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/objects/" + pathParam0 + "/" + pathParam1 + "/owner"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetEnforceRequest constructs an http.Request for the GetEnforce method
 func NewGetEnforceRequest(server string) (*http.Request, error) {
 	var err error
@@ -12079,6 +12326,33 @@ func NewAnswerInboxRequestRequestWithBody(server string, dataset string, needId 
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetOrgTreeRequest constructs an http.Request for the GetOrgTree method
+func NewGetOrgTreeRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/org/tree"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -14908,6 +15182,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /objects/{kind}/{id}/move (the `MoveObject` operationId).
 	MoveObjectWithResponse(ctx context.Context, kind ObjectKind, id ObjectId, body MoveObjectJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveObjectResponse, error)
 
+	// GetObjectOwnerWithResponse Read the owning unit of one object, with its unit path and, for a dataset, its steward
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /objects/{kind}/{id}/owner (the `GetObjectOwner` operationId).
+	GetObjectOwnerWithResponse(ctx context.Context, kind ObjectKind, id ObjectId, reqEditors ...RequestEditorFn) (*GetObjectOwnerResponse, error)
+
 	// GetEnforceWithResponse Read the stage's access check mode
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -14949,6 +15230,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /org/inbox/{dataset}/{needId} (the `AnswerInboxRequest` operationId).
 	AnswerInboxRequestWithResponse(ctx context.Context, dataset string, needId NeedId, body AnswerInboxRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerInboxRequestResponse, error)
+
+	// GetOrgTreeWithResponse List the units in the caller's reach with their rollups, each number a derived pin, and the units above them as names only
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /org/tree (the `GetOrgTree` operationId).
+	GetOrgTreeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetOrgTreeResponse, error)
 
 	// ListUnitsWithResponse List the units of the organization in the caller's reach, with the units above them as names only
 	//
@@ -19907,6 +20195,68 @@ func (r MoveObjectResponse) ContentType() string {
 	return ""
 }
 
+type GetObjectOwnerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ObjectOwner
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetObjectOwnerResponse) GetJSON200() *ObjectOwner {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetObjectOwnerResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetObjectOwnerResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetObjectOwnerResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r GetObjectOwnerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetObjectOwnerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetObjectOwnerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetObjectOwnerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetEnforceResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20177,6 +20527,61 @@ func (r AnswerInboxRequestResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AnswerInboxRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetOrgTreeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UnitList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetOrgTreeResponse) GetJSON200() *UnitList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetOrgTreeResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetOrgTreeResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOrgTreeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOrgTreeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOrgTreeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOrgTreeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24496,6 +24901,19 @@ func (c *ClientWithResponses) MoveObjectWithResponse(ctx context.Context, kind O
 	return ParseMoveObjectResponse(rsp)
 }
 
+// GetObjectOwnerWithResponse Read the owning unit of one object, with its unit path and, for a dataset, its steward
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /objects/{kind}/{id}/owner (the `GetObjectOwner` operationId).
+func (c *ClientWithResponses) GetObjectOwnerWithResponse(ctx context.Context, kind ObjectKind, id ObjectId, reqEditors ...RequestEditorFn) (*GetObjectOwnerResponse, error) {
+	rsp, err := c.GetObjectOwner(ctx, kind, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetObjectOwnerResponse(rsp)
+}
+
 // GetEnforceWithResponse Read the stage's access check mode
 //
 // Returns a wrapper object for the known response body format(s).
@@ -24572,6 +24990,19 @@ func (c *ClientWithResponses) AnswerInboxRequestWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseAnswerInboxRequestResponse(rsp)
+}
+
+// GetOrgTreeWithResponse List the units in the caller's reach with their rollups, each number a derived pin, and the units above them as names only
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /org/tree (the `GetOrgTree` operationId).
+func (c *ClientWithResponses) GetOrgTreeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetOrgTreeResponse, error) {
+	rsp, err := c.GetOrgTree(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOrgTreeResponse(rsp)
 }
 
 // ListUnitsWithResponse List the units of the organization in the caller's reach, with the units above them as names only
@@ -28906,6 +29337,53 @@ func ParseMoveObjectResponse(rsp *http.Response) (*MoveObjectResponse, error) {
 	return response, nil
 }
 
+// ParseGetObjectOwnerResponse parses an HTTP response from a GetObjectOwnerWithResponse call
+func ParseGetObjectOwnerResponse(rsp *http.Response) (*GetObjectOwnerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetObjectOwnerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ObjectOwner
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetEnforceResponse parses an HTTP response from a GetEnforceWithResponse call
 func ParseGetEnforceResponse(rsp *http.Response) (*GetEnforceResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -29109,6 +29587,46 @@ func ParseAnswerInboxRequestResponse(rsp *http.Response) (*AnswerInboxRequestRes
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetOrgTreeResponse parses an HTTP response from a GetOrgTreeWithResponse call
+func ParseGetOrgTreeResponse(rsp *http.Response) (*GetOrgTreeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOrgTreeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UnitList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest Conflict

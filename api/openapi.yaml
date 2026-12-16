@@ -834,6 +834,7 @@ paths:
       summary: List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
       parameters:
         - $ref: "#/components/parameters/UnitFilter"
+        - $ref: "#/components/parameters/GroupBy"
       responses:
         "200":
           description: One row per model, the most at stake first
@@ -855,6 +856,7 @@ paths:
       summary: List the decision memos, newest first
       parameters:
         - $ref: "#/components/parameters/UnitFilter"
+        - $ref: "#/components/parameters/GroupBy"
       responses:
         "200":
           description: The memos
@@ -1065,6 +1067,7 @@ paths:
           in: query
           required: false
           schema: { type: integer, minimum: 1, maximum: 100 }
+        - $ref: "#/components/parameters/UnitFilter"
       responses:
         "200":
           description: The entries
@@ -2828,6 +2831,45 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /org/tree:
+    get:
+      operationId: getOrgTree
+      x-ceap-right: read
+      x-ceap-object: list
+      summary: List the units in the caller's reach with their rollups, each number a derived pin, and the units above them as names only
+      responses:
+        "200":
+          description: The organization and its units with rollups
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /objects/{kind}/{id}/owner:
+    parameters:
+      - $ref: "#/components/parameters/ObjectKind"
+      - $ref: "#/components/parameters/ObjectId"
+    get:
+      operationId: getObjectOwner
+      x-ceap-right: read
+      x-ceap-object: any:path.id
+      summary: Read the owning unit of one object, with its unit path and, for a dataset, its steward
+      responses:
+        "200":
+          description: The owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectOwner"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /me/units:
     get:
       operationId: listMyUnits
@@ -3180,6 +3222,12 @@ paths:
           $ref: "#/components/responses/Conflict"
 components:
   parameters:
+    GroupBy:
+      name: groupBy
+      in: query
+      required: false
+      description: unit groups the rows by owning unit, with a subtotal for each unit
+      schema: { type: string, enum: [unit] }
     UnitFilter:
       name: unit
       in: query
@@ -4392,7 +4440,12 @@ components:
         id: { type: string }
         unit: { type: string }
         unitName: { type: string }
+        unitPath:
+          type: array
+          description: The unit names from the root to the owning unit
+          items: { type: string }
         steward: { type: string }
+        stewardEmail: { type: string }
     ObjectMove:
       type: object
       required: [unit]
@@ -6977,6 +7030,10 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/ModelRow" }
+        groups:
+          type: array
+          description: With groupBy=unit, the rows by owning unit, with at stake per week for each unit
+          items: { $ref: "#/components/schemas/UnitGroup" }
     ModelRow:
       type: object
       required: [ref, name, path, outcome, verdict, decider, atStake, trust, health, link]
@@ -7002,6 +7059,7 @@ components:
         trust: { $ref: "#/components/schemas/ModelTrustLine" }
         health: { $ref: "#/components/schemas/ModelHealthLine" }
         link: { type: string }
+        unit: { type: string, description: The owning unit }
     ModelHealth:
       type: object
       required: [ref, name, state, reason, verdict, steps, features, skew, series, points]
@@ -7344,6 +7402,10 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/MemoSummary" }
+        groups:
+          type: array
+          description: With groupBy=unit, the memos by owning unit, with how many wait for a decision
+          items: { $ref: "#/components/schemas/UnitGroup" }
     MemoSummary:
       type: object
       required: [id, title, state, version, frozenAt]
@@ -7357,6 +7419,7 @@ components:
         frozenAt: { type: string, format: date-time }
         line: { type: string, description: The memo's expected outcome line }
         decided: { $ref: "#/components/schemas/MemoDecided" }
+        unit: { type: string, description: The owning unit }
     MemoDecided:
       type: object
       required: [verb, text, at, who, entry, version]
@@ -7537,6 +7600,10 @@ components:
         id: { type: string }
         at: { type: string, format: date-time }
         unit: { type: string, example: u_root }
+        unitPath:
+          type: array
+          description: The unit names from the root to the entry's unit, as the tree is now
+          items: { type: string }
         actor: { type: string }
         actorKind:
           type: string
@@ -7611,6 +7678,50 @@ components:
         channel:
           type: string
           description: How this unit's data requests are also delivered, when the unit sets a channel
+        rollup:
+          $ref: "#/components/schemas/UnitRollup"
+    UnitRollup:
+      type: object
+      description: The numbers of a unit's whole subtree; each equals the unit's own part plus the numbers of its child units
+      required: [members, datasets, rows, models, attention, memosWaiting, spendUsd, pins]
+      properties:
+        members: { type: integer }
+        datasets: { type: integer }
+        rows: { type: integer }
+        models: { type: integer }
+        attention: { type: integer, description: Models whose health needs attention }
+        memosWaiting: { type: integer, description: Memos shared and waiting for a decision }
+        spendUsd: { type: number, description: Glue and AI spend this month }
+        pins:
+          $ref: "#/components/schemas/UnitRollupPins"
+    UnitRollupPins:
+      type: object
+      description: The derived pin of each rollup number
+      required: [members, datasets, rows, models, attention, memosWaiting, spendUsd]
+      properties:
+        members: { type: string }
+        datasets: { type: string }
+        rows: { type: string }
+        models: { type: string }
+        attention: { type: string }
+        memosWaiting: { type: string }
+        spendUsd: { type: string }
+    UnitGroup:
+      type: object
+      description: The rows owned by one unit, with the unit path and a subtotal
+      required: [unit, unitPath, ids, text]
+      properties:
+        unit: { type: string }
+        unitPath:
+          type: array
+          items: { type: string }
+        ids:
+          type: array
+          description: The ref or id of each row of the group, in list order
+          items: { type: string }
+        text: { type: string, description: The subtotal in plain words }
+        pin: { type: string, description: The derived pin of the subtotal }
+        waiting: { type: integer, description: Memos of the group waiting for a decision }
     UnitList:
       type: object
       required: [org, items]

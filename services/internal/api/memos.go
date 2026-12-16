@@ -67,11 +67,17 @@ func (s *Server) ListMemos(ctx context.Context, req gen.ListMemosRequestObject) 
 	decisions := s.readDecisions(ctx)
 	for _, r := range rows {
 		item := gen.MemoSummary{Id: r.ID, Title: r.Title, State: r.State, Version: r.Version, FrozenAt: r.FrozenAt, Line: optional(r.Line)}
+		unit, _ := s.deps.Access.OwnerUnit(ctx, access.Object{Kind: "memo", ID: r.ID})
+		item.Unit = &unit
 		if e, ok := decisions[r.ID]; ok {
 			item.State = memo.StateDecided
 			item.Decided = &gen.MemoDecided{Verb: e.Verb, Text: describeEntry(&e), At: e.At, Who: s.personName(ctx, &e), Entry: e.ID}
 		}
 		out.Items = append(out.Items, item)
+	}
+	if req.Params.GroupBy != nil {
+		groups := s.groupMemos(ctx, out.Items)
+		out.Groups = &groups
 	}
 	return gen.ListMemos200JSONResponse(out), nil
 }

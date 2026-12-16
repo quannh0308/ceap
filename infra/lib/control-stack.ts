@@ -56,6 +56,8 @@ export const ORG_ROUTES: [string, apigw.HttpMethod][] = [
   ['/org/units/{id}/members/{sub}', apigw.HttpMethod.PUT],
   ['/org/units/{id}/members/{sub}', apigw.HttpMethod.DELETE],
   ['/me/units', apigw.HttpMethod.GET],
+  ['/org/tree', apigw.HttpMethod.GET],
+  ['/objects/{kind}/{id}/owner', apigw.HttpMethod.GET],
   ['/org/enforce', apigw.HttpMethod.GET],
   ['/org/enforce', apigw.HttpMethod.PUT],
   ['/objects/{kind}/{id}/move', apigw.HttpMethod.POST],

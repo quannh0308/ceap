@@ -1273,6 +1273,21 @@ func (e ValueTierTier) Valid() bool {
 	}
 }
 
+// Defines values for GroupBy.
+const (
+	GroupByUnit GroupBy = "unit"
+)
+
+// Valid indicates whether the value is a known member of the GroupBy enum.
+func (e GroupBy) Valid() bool {
+	switch e {
+	case GroupByUnit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetDatasetParamsInclude.
 const (
 	Profile GetDatasetParamsInclude = "profile"
@@ -1282,6 +1297,36 @@ const (
 func (e GetDatasetParamsInclude) Valid() bool {
 	switch e {
 	case Profile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListMemosParamsGroupBy.
+const (
+	ListMemosParamsGroupByUnit ListMemosParamsGroupBy = "unit"
+)
+
+// Valid indicates whether the value is a known member of the ListMemosParamsGroupBy enum.
+func (e ListMemosParamsGroupBy) Valid() bool {
+	switch e {
+	case ListMemosParamsGroupByUnit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListModelsParamsGroupBy.
+const (
+	ListModelsParamsGroupByUnit ListModelsParamsGroupBy = "unit"
+)
+
+// Valid indicates whether the value is a known member of the ListModelsParamsGroupBy enum.
+func (e ListModelsParamsGroupBy) Valid() bool {
+	switch e {
+	case ListModelsParamsGroupByUnit:
 		return true
 	default:
 		return false
@@ -1613,6 +1658,9 @@ type AuditEntry struct {
 
 	// Unit Example: u_root
 	Unit string `json:"unit"`
+
+	// UnitPath The unit names from the root to the entry's unit, as the tree is now
+	UnitPath *[]string `json:"unitPath,omitempty"`
 
 	// Verb Example: accept
 	Verb string `json:"verb"`
@@ -3231,7 +3279,9 @@ type MemoInterval struct {
 
 // MemoList defines model for MemoList.
 type MemoList struct {
-	Items []MemoSummary `json:"items"`
+	// Groups With groupBy=unit, the memos by owning unit, with how many wait for a decision
+	Groups *[]UnitGroup  `json:"groups,omitempty"`
+	Items  []MemoSummary `json:"items"`
 }
 
 // MemoNumber defines model for MemoNumber.
@@ -3274,9 +3324,12 @@ type MemoSummary struct {
 	Id       string       `json:"id"`
 
 	// Line The memo's expected outcome line
-	Line    *string `json:"line,omitempty"`
-	State   string  `json:"state"`
-	Title   string  `json:"title"`
+	Line  *string `json:"line,omitempty"`
+	State string  `json:"state"`
+	Title string  `json:"title"`
+
+	// Unit The owning unit
+	Unit    *string `json:"unit,omitempty"`
 	Version int     `json:"version"`
 }
 
@@ -3400,7 +3453,9 @@ type ModelHealthLine struct {
 
 // ModelList defines model for ModelList.
 type ModelList struct {
-	Items []ModelRow `json:"items"`
+	// Groups With groupBy=unit, the rows by owning unit, with at stake per week for each unit
+	Groups *[]UnitGroup `json:"groups,omitempty"`
+	Items  []ModelRow   `json:"items"`
 }
 
 // ModelMetrics defines model for ModelMetrics.
@@ -3462,6 +3517,9 @@ type ModelRow struct {
 	// Ref Example: low-score-risk@olist_orders_full
 	Ref   string         `json:"ref"`
 	Trust ModelTrustLine `json:"trust"`
+
+	// Unit The owning unit
+	Unit *string `json:"unit,omitempty"`
 
 	// Verdict Example: The rule decides: the model is 2.8% better, under the 10% bar.
 	Verdict string `json:"verdict"`
@@ -3600,11 +3658,15 @@ type ObjectMove struct {
 
 // ObjectOwner defines model for ObjectOwner.
 type ObjectOwner struct {
-	Id       string  `json:"id"`
-	Kind     string  `json:"kind"`
-	Steward  *string `json:"steward,omitempty"`
-	Unit     string  `json:"unit"`
-	UnitName string  `json:"unitName"`
+	Id           string  `json:"id"`
+	Kind         string  `json:"kind"`
+	Steward      *string `json:"steward,omitempty"`
+	StewardEmail *string `json:"stewardEmail,omitempty"`
+	Unit         string  `json:"unit"`
+	UnitName     string  `json:"unitName"`
+
+	// UnitPath The unit names from the root to the owning unit
+	UnitPath *[]string `json:"unitPath,omitempty"`
 }
 
 // OnlineCost For a program with rank.serving online, the estimated monthly cost of scoring each new record when it arrives, not included in usd
@@ -4901,6 +4963,26 @@ type Unit struct {
 
 	// RoleFrom The unit where the caller's highest role on this unit is held
 	RoleFrom *string `json:"roleFrom,omitempty"`
+
+	// Rollup The numbers of a unit's whole subtree; each equals the unit's own part plus the numbers of its child units
+	Rollup *UnitRollup `json:"rollup,omitempty"`
+}
+
+// UnitGroup The rows owned by one unit, with the unit path and a subtotal
+type UnitGroup struct {
+	// Ids The ref or id of each row of the group, in list order
+	Ids []string `json:"ids"`
+
+	// Pin The derived pin of the subtotal
+	Pin *string `json:"pin,omitempty"`
+
+	// Text The subtotal in plain words
+	Text     string   `json:"text"`
+	Unit     string   `json:"unit"`
+	UnitPath []string `json:"unitPath"`
+
+	// Waiting Memos of the group waiting for a decision
+	Waiting *int `json:"waiting,omitempty"`
 }
 
 // UnitInput defines model for UnitInput.
@@ -4935,6 +5017,36 @@ type UnitList struct {
 // UnitMove defines model for UnitMove.
 type UnitMove struct {
 	Parent string `json:"parent"`
+}
+
+// UnitRollup The numbers of a unit's whole subtree; each equals the unit's own part plus the numbers of its child units
+type UnitRollup struct {
+	// Attention Models whose health needs attention
+	Attention int `json:"attention"`
+	Datasets  int `json:"datasets"`
+	Members   int `json:"members"`
+
+	// MemosWaiting Memos shared and waiting for a decision
+	MemosWaiting int `json:"memosWaiting"`
+	Models       int `json:"models"`
+
+	// Pins The derived pin of each rollup number
+	Pins UnitRollupPins `json:"pins"`
+	Rows int            `json:"rows"`
+
+	// SpendUsd Glue and AI spend this month
+	SpendUsd float32 `json:"spendUsd"`
+}
+
+// UnitRollupPins The derived pin of each rollup number
+type UnitRollupPins struct {
+	Attention    string `json:"attention"`
+	Datasets     string `json:"datasets"`
+	Members      string `json:"members"`
+	MemosWaiting string `json:"memosWaiting"`
+	Models       string `json:"models"`
+	Rows         string `json:"rows"`
+	SpendUsd     string `json:"spendUsd"`
 }
 
 // UnitUpdate defines model for UnitUpdate.
@@ -4980,6 +5092,9 @@ type DatasetId = string
 
 // DocId defines model for DocId.
 type DocId = string
+
+// GroupBy defines model for GroupBy.
+type GroupBy string
 
 // NeedId defines model for NeedId.
 type NeedId = string
@@ -5039,6 +5154,9 @@ type ListAuditParams struct {
 	// Before The id of the oldest entry already read, for the next page
 	Before *string `form:"before,omitempty" json:"before,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
+	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
 }
 
 // ListDatasetsParams defines parameters for ListDatasets.
@@ -5087,7 +5205,13 @@ type GetLineageParams struct {
 type ListMemosParams struct {
 	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
 	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
+
+	// GroupBy unit groups the rows by owning unit, with a subtotal for each unit
+	GroupBy *ListMemosParamsGroupBy `form:"groupBy,omitempty" json:"groupBy,omitempty"`
 }
+
+// ListMemosParamsGroupBy defines parameters for ListMemos.
+type ListMemosParamsGroupBy string
 
 // GetMemoParams defines parameters for GetMemo.
 type GetMemoParams struct {
@@ -5098,7 +5222,13 @@ type GetMemoParams struct {
 type ListModelsParams struct {
 	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
 	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
+
+	// GroupBy unit groups the rows by owning unit, with a subtotal for each unit
+	GroupBy *ListModelsParamsGroupBy `form:"groupBy,omitempty" json:"groupBy,omitempty"`
 }
+
+// ListModelsParamsGroupBy defines parameters for ListModels.
+type ListModelsParamsGroupBy string
 
 // ListProgramsParams defines parameters for ListPrograms.
 type ListProgramsParams struct {
@@ -5494,6 +5624,9 @@ type ServerInterface interface {
 	// MoveObject Move one dataset, program, model, memo or report to another unit; needs administer on both units
 	// (POST /objects/{kind}/{id}/move)
 	MoveObject(w http.ResponseWriter, r *http.Request, kind ObjectKind, id ObjectId)
+	// GetObjectOwner Read the owning unit of one object, with its unit path and, for a dataset, its steward
+	// (GET /objects/{kind}/{id}/owner)
+	GetObjectOwner(w http.ResponseWriter, r *http.Request, kind ObjectKind, id ObjectId)
 	// GetEnforce Read the stage's access check mode
 	// (GET /org/enforce)
 	GetEnforce(w http.ResponseWriter, r *http.Request)
@@ -5506,6 +5639,9 @@ type ServerInterface interface {
 	// AnswerInboxRequest Answer an open data request; an approver of the dataset's unit or its steward may
 	// (POST /org/inbox/{dataset}/{needId})
 	AnswerInboxRequest(w http.ResponseWriter, r *http.Request, dataset string, needId NeedId)
+	// GetOrgTree List the units in the caller's reach with their rollups, each number a derived pin, and the units above them as names only
+	// (GET /org/tree)
+	GetOrgTree(w http.ResponseWriter, r *http.Request)
 	// ListUnits List the units of the organization in the caller's reach, with the units above them as names only
 	// (GET /org/units)
 	ListUnits(w http.ResponseWriter, r *http.Request)
@@ -6007,6 +6143,19 @@ func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "unit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unit", r.URL.Query(), &params.Unit, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unit", Err: err})
 		}
 		return
 	}
@@ -7157,6 +7306,19 @@ func (siw *ServerInterfaceWrapper) ListMemos(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "groupBy" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupBy", r.URL.Query(), &params.GroupBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupBy"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupBy", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMemos(w, r, params)
 	}))
@@ -7268,6 +7430,19 @@ func (siw *ServerInterfaceWrapper) ListModels(w http.ResponseWriter, r *http.Req
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "groupBy" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupBy", r.URL.Query(), &params.GroupBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupBy"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupBy", Err: err})
 		}
 		return
 	}
@@ -7684,6 +7859,41 @@ func (siw *ServerInterfaceWrapper) MoveObject(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetObjectOwner operation middleware
+func (siw *ServerInterfaceWrapper) GetObjectOwner(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind ObjectKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id ObjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetObjectOwner(w, r, kind, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEnforce operation middleware
 func (siw *ServerInterfaceWrapper) GetEnforce(w http.ResponseWriter, r *http.Request) {
 
@@ -7752,6 +7962,20 @@ func (siw *ServerInterfaceWrapper) AnswerInboxRequest(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AnswerInboxRequest(w, r, dataset, needId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOrgTree operation middleware
+func (siw *ServerInterfaceWrapper) GetOrgTree(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrgTree(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9361,6 +9585,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/org/units/{id}/members", wrapper.ListUnitMembers)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/org/units/{id}/members/{sub}", wrapper.DeleteUnitMember)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/org/units/{id}/members/{sub}", wrapper.PutUnitMember)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/org/tree", wrapper.GetOrgTree)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects/{kind}/{id}/owner", wrapper.GetObjectOwner)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/units", wrapper.ListMyUnits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{kind}/{id}/move", wrapper.MoveObject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects/{kind}/{id}/grants", wrapper.ListObjectGrants)
@@ -14228,6 +14454,71 @@ func (response MoveObject409JSONResponse) VisitMoveObjectResponse(w http.Respons
 	return err
 }
 
+type GetObjectOwnerRequestObject struct {
+	Kind ObjectKind `json:"kind"`
+	Id   ObjectId   `json:"id"`
+}
+
+type GetObjectOwnerResponseObject interface {
+	VisitGetObjectOwnerResponse(w http.ResponseWriter) error
+}
+
+type GetObjectOwner200JSONResponse ObjectOwner
+
+func (response GetObjectOwner200JSONResponse) VisitGetObjectOwnerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetObjectOwner401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetObjectOwner401JSONResponse) VisitGetObjectOwnerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetObjectOwner404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetObjectOwner404JSONResponse) VisitGetObjectOwnerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetObjectOwner409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetObjectOwner409JSONResponse) VisitGetObjectOwnerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetEnforceRequestObject struct {
 }
 
@@ -14529,6 +14820,55 @@ func (response AnswerInboxRequest404JSONResponse) VisitAnswerInboxRequestRespons
 type AnswerInboxRequest409JSONResponse struct{ ConflictJSONResponse }
 
 func (response AnswerInboxRequest409JSONResponse) VisitAnswerInboxRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrgTreeRequestObject struct {
+}
+
+type GetOrgTreeResponseObject interface {
+	VisitGetOrgTreeResponse(w http.ResponseWriter) error
+}
+
+type GetOrgTree200JSONResponse UnitList
+
+func (response GetOrgTree200JSONResponse) VisitGetOrgTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrgTree401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetOrgTree401JSONResponse) VisitGetOrgTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrgTree409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetOrgTree409JSONResponse) VisitGetOrgTreeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
@@ -18167,6 +18507,9 @@ type StrictServerInterface interface {
 	// MoveObject Move one dataset, program, model, memo or report to another unit; needs administer on both units
 	// (POST /objects/{kind}/{id}/move)
 	MoveObject(ctx context.Context, request MoveObjectRequestObject) (MoveObjectResponseObject, error)
+	// GetObjectOwner Read the owning unit of one object, with its unit path and, for a dataset, its steward
+	// (GET /objects/{kind}/{id}/owner)
+	GetObjectOwner(ctx context.Context, request GetObjectOwnerRequestObject) (GetObjectOwnerResponseObject, error)
 	// GetEnforce Read the stage's access check mode
 	// (GET /org/enforce)
 	GetEnforce(ctx context.Context, request GetEnforceRequestObject) (GetEnforceResponseObject, error)
@@ -18179,6 +18522,9 @@ type StrictServerInterface interface {
 	// AnswerInboxRequest Answer an open data request; an approver of the dataset's unit or its steward may
 	// (POST /org/inbox/{dataset}/{needId})
 	AnswerInboxRequest(ctx context.Context, request AnswerInboxRequestRequestObject) (AnswerInboxRequestResponseObject, error)
+	// GetOrgTree List the units in the caller's reach with their rollups, each number a derived pin, and the units above them as names only
+	// (GET /org/tree)
+	GetOrgTree(ctx context.Context, request GetOrgTreeRequestObject) (GetOrgTreeResponseObject, error)
 	// ListUnits List the units of the organization in the caller's reach, with the units above them as names only
 	// (GET /org/units)
 	ListUnits(ctx context.Context, request ListUnitsRequestObject) (ListUnitsResponseObject, error)
@@ -20332,6 +20678,33 @@ func (sh *strictHandler) MoveObject(w http.ResponseWriter, r *http.Request, kind
 	}
 }
 
+// GetObjectOwner operation middleware
+func (sh *strictHandler) GetObjectOwner(w http.ResponseWriter, r *http.Request, kind ObjectKind, id ObjectId) {
+	var request GetObjectOwnerRequestObject
+
+	request.Kind = kind
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetObjectOwner(ctx, request.(GetObjectOwnerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetObjectOwner")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetObjectOwnerResponseObject); ok {
+		if err := validResponse.VisitGetObjectOwnerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetEnforce operation middleware
 func (sh *strictHandler) GetEnforce(w http.ResponseWriter, r *http.Request) {
 	var request GetEnforceRequestObject
@@ -20438,6 +20811,30 @@ func (sh *strictHandler) AnswerInboxRequest(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AnswerInboxRequestResponseObject); ok {
 		if err := validResponse.VisitAnswerInboxRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOrgTree operation middleware
+func (sh *strictHandler) GetOrgTree(w http.ResponseWriter, r *http.Request) {
+	var request GetOrgTreeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOrgTree(ctx, request.(GetOrgTreeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOrgTree")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOrgTreeResponseObject); ok {
+		if err := validResponse.VisitGetOrgTreeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

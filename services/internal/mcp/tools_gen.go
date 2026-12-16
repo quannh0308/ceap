@@ -322,7 +322,7 @@ var Tools = []Tool{
 		Name:        "list_audit",
 		Operation:   "ListAudit",
 		Description: "List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted",
-		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"query":{"additionalProperties":false,"properties":{"before":{"maxLength":120,"type":"string"},"limit":{"maximum":100,"minimum":1,"type":"integer"}},"type":"object"}},"required":[],"type":"object"}`),
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"query":{"additionalProperties":false,"properties":{"before":{"maxLength":120,"type":"string"},"limit":{"maximum":100,"minimum":1,"type":"integer"},"unit":{"pattern":"^u_[a-z0-9_]{1,37}$","type":"string"}},"type":"object"}},"required":[],"type":"object"}`),
 		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
 			var in struct {
 				Query gen.ListAuditParams `json:"query"`
@@ -437,7 +437,7 @@ var Tools = []Tool{
 		Name:        "list_models",
 		Operation:   "ListModels",
 		Description: "List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health",
-		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"query":{"additionalProperties":false,"properties":{"unit":{"pattern":"^u_[a-z0-9_]{1,37}$","type":"string"}},"type":"object"}},"required":[],"type":"object"}`),
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"query":{"additionalProperties":false,"properties":{"groupBy":{"enum":["unit"],"type":"string"},"unit":{"pattern":"^u_[a-z0-9_]{1,37}$","type":"string"}},"type":"object"}},"required":[],"type":"object"}`),
 		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
 			var in struct {
 				Query gen.ListModelsParams `json:"query"`

@@ -55,3 +55,31 @@ test('the Glue job role may write brain model owner items, and only under its pr
   const put = buildRunStatements(config).map((s) => s.toStatementJson()).find((s) => [s.Action].flat().includes('dynamodb:PutItem') && JSON.stringify(s.Condition).includes('MODEL#'));
   expect(put?.Condition['ForAllValues:StringLike']['dynamodb:LeadingKeys']).toContain('MODEL#*@*');
 });
+
+test('the API role may add audit index items and may not update or delete them', () => {
+  const api = statementsOf('ceap-test-api-eu-west-1');
+  const deny = api.find((s) => s.Effect === 'Deny' && JSON.stringify(s.Condition ?? {}).includes('AUDITIDX#*'));
+  expect(deny?.Action).toEqual(['dynamodb:UpdateItem', 'dynamodb:DeleteItem']);
+  expect(JSON.stringify(deny?.Condition)).toContain('AUDIT#*');
+  const put = api.find((s) => s.Effect !== 'Deny' && [s.Action].flat().includes('dynamodb:PutItem'));
+  expect(put?.Condition).toBeUndefined();
+  expect(api.some((s) => [s.Action].flat().includes('dynamodb:BatchGetItem'))).toBe(true);
+});
+
+test('the Glue job role writes an audit entry and its index item, and nothing else under those prefixes', () => {
+  const config = { stage: 'test', region: 'eu-west-1', account: '111111111111' } as unknown as Parameters<typeof buildRunStatements>[0];
+  const put = buildRunStatements(config).map((s) => s.toStatementJson()).find((s) => JSON.stringify(s.Condition ?? {}).includes('AUDIT#test'));
+  expect(put?.Action).toBe('dynamodb:PutItem');
+  expect(put?.Condition).toEqual({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#test', 'AUDITIDX#*'] } });
+});
+
+test('the MCP role reads audit entries through the unit index', () => {
+  const mcp = statementsOf('ceap-test-mcp-eu-west-1');
+  const batch = mcp.find((s) => [s.Action].flat().includes('dynamodb:BatchGetItem'));
+  expect(JSON.stringify(batch?.Resource)).not.toContain('index');
+});
+
+test('the tree with rollups and the owner of one object are read routes', () => {
+  const routes = Object.values(control.findResources('AWS::ApiGatewayV2::Route')).map((r) => r.Properties.RouteKey as string);
+  expect(routes).toEqual(expect.arrayContaining(['GET /org/tree', 'GET /objects/{kind}/{id}/owner']));
+});

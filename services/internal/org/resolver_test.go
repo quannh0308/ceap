@@ -118,6 +118,10 @@ func (s *trail) PutEntry(_ context.Context, _, _ string, body []byte, unit strin
 	return nil
 }
 
+func (s *trail) ListUnitEntries(context.Context, []string, string, int) (bodies [][]byte, last string, err error) {
+	return nil, "", nil
+}
+
 func (s *trail) ListEntries(context.Context, string, string, int) (bodies [][]byte, last string, err error) {
 	return nil, "", nil
 }

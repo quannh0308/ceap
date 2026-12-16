@@ -117,6 +117,7 @@ export function buildOrgStatements(props: ApiAccessProps): iam.PolicyStatement[]
   return [
     new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi2`] }),
     new iam.PolicyStatement({ actions: ['dynamodb:ConditionCheckItem'], resources: [props.table.tableArn] }),
+    new iam.PolicyStatement({ actions: ['dynamodb:BatchGetItem'], resources: [props.table.tableArn] }),
     new iam.PolicyStatement({
       actions: ['dynamodb:DeleteItem'],
       resources: [props.table.tableArn],
@@ -162,6 +163,7 @@ export function buildMcpStatements(props: McpAccessProps): iam.PolicyStatement[]
     new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], resources: [props.table.tableArn] }),
     new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi1`] }),
     new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi2`] }),
+    new iam.PolicyStatement({ actions: ['dynamodb:BatchGetItem'], resources: [props.table.tableArn] }),
     new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [props.runMachineArn] }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
     buildKeyStatement(props),

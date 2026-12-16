@@ -29,6 +29,10 @@ func (f *fakeStore) PutEntry(_ context.Context, pk, sk string, body []byte, unit
 	return nil
 }
 
+func (f *fakeStore) ListUnitEntries(context.Context, []string, string, int) (bodies [][]byte, last string, err error) {
+	return nil, "", nil
+}
+
 func (f *fakeStore) ListEntries(_ context.Context, pk, before string, limit int) (bodies [][]byte, last string, err error) {
 	keys := make([]string, 0, len(f.items))
 	for k := range f.items {

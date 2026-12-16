@@ -49,6 +49,7 @@ func copyLegacy(ctx context.Context, db scanner, table string, t audit.Trail) (c
 
 func main() {
 	stage := flag.String("stage", "", "the stage whose state table to copy, for example dev")
+	index := flag.Bool("index", false, "write the unit index item of each entry that has none, and change no entry")
 	flag.Parse()
 	if *stage == "" {
 		log.Fatal("auditcopy: --stage is required")
@@ -59,6 +60,14 @@ func main() {
 		log.Fatalf("auditcopy: %v", err)
 	}
 	db, table := dynamodb.NewFromConfig(cfg), "ceap-"+*stage+"-state"
+	if *index {
+		written, skipped, err := store.NewAudit(db, table, *stage).BackfillIndex(ctx)
+		if err != nil {
+			log.Fatalf("auditcopy: %v", err)
+		}
+		fmt.Fprintf(os.Stdout, "wrote %d index items, %d entries already had one\n", written, skipped)
+		return
+	}
 	copied, skipped, err := copyLegacy(ctx, db, table, store.NewAudit(db, table, *stage).Trail(time.Now))
 	if err != nil {
 		log.Fatalf("auditcopy: %v", err)

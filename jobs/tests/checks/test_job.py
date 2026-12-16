@@ -46,6 +46,10 @@ class FakeDb:
     def delete_item(self, **kwargs: Any) -> None:
         self.items.pop((kwargs["Key"]["pk"]["S"], kwargs["Key"]["sk"]["S"]), None)
 
+    def transact_write_items(self, **kwargs: Any) -> None:
+        for t in kwargs["TransactItems"]:
+            self.put_item(**t["Put"])
+
 
 def schema_item(key: list[str], time: str, pii: list[str]) -> dict[str, Any]:
     return {

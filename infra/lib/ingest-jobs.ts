@@ -277,7 +277,7 @@ export function buildRunStatements(config: StageConfig): iam.PolicyStatement[] {
     new iam.PolicyStatement({
       actions: ['dynamodb:PutItem'],
       resources: [arn('dynamodb', `table/${stateTableName(config)}`)],
-      conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [`AUDIT#${config.stage}`] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`AUDIT#${config.stage}`, 'AUDITIDX#*'] } },
     }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [arn('events', `event-bus/${busName(config)}`)] }),
   ];

@@ -7,7 +7,7 @@ import (
 )
 
 func TestDocsPutOnce(t *testing.T) {
-	table := &auditTable{indexTable: *newIndexTable()}
+	table := newAuditTable()
 	d := NewDocs(table, "t")
 	if err := d.PutOnce(context.Background(), "MEMO#a", "V#000001", []byte(`{}`), enableTime); err != nil {
 		t.Fatal(err)

@@ -74,6 +74,8 @@ Trainer = Callable[[list[list[float]], list[int], dict[str, Any]], tuple[Predict
 class StateTable(Protocol):
     def put_item(self, **kwargs: Any) -> Any: ...
 
+    def transact_write_items(self, **kwargs: Any) -> Any: ...
+
     def get_item(self, **kwargs: Any) -> Any: ...
 
     def delete_item(self, **kwargs: Any) -> Any: ...
@@ -435,7 +437,9 @@ def learn_one(
         return model
     model["recipe"] |= {"data": ctx["data"], "code": ctx["code"]}
     fit = add_bands(model, outcome["name"], found)
-    model = record_version(ctx["db"], ctx["state_table"], name, model, previous, ctx["stamp"])
+    model = record_version(
+        ctx["db"], ctx["state_table"], name, model, previous, ctx["stamp"], ctx["unit"]
+    )
     own_model(ctx["db"], ctx["state_table"], name, ctx["unit"], ctx["stamp"])
     chances = choose_chances(model, predict, ctx["scoring"], outcome["name"])
     save_reference(ctx, name, model, predict, fit, chances)
@@ -560,7 +564,7 @@ def relearn(
     passed = gate["bar"] and gate["passed"]
     if learned["state"] == CHAMPION and not (passed and mode == retrain.AUTO):
         model["state"] = retrain.PROPOSED if passed else retrain.GATE_FAILED
-    model = record_version(db, table, name, model, previous, ctx["stamp"])
+    model = record_version(db, table, name, model, previous, ctx["stamp"], ctx["unit"])
     gate["version"] = model["version"]
     kept["lastVersion"] = model["version"]
     if model["state"] == CHAMPION:
@@ -624,6 +628,7 @@ def record_version(
     model: dict[str, Any],
     previous: dict[str, Any],
     stamp: str,
+    unit: str = ROOT_UNIT,
 ) -> dict[str, Any]:
     pk = {"S": f"MODEL#{name}"}
     version = int(previous.get("lastVersion") or previous.get("version") or 0) + 1
@@ -644,7 +649,8 @@ def record_version(
         "trust": {"S": json.dumps(model["trust"], sort_keys=True)},
     }
     db.put_item(TableName=table, Item=item)
-    champion = settle_champion(db, table, pk, version if model["state"] == CHAMPION else None)
+    winner = version if model["state"] == CHAMPION else None
+    champion = settle_champion(db, table, pk, winner, unit=unit)
     model["champion"], model["ruleVersion"] = champion, RULE_VERSION
     return model | {"version": version, "trainedAt": stamp}
 
@@ -664,7 +670,7 @@ def own_model(db: StateTable, table: str, name: str, unit: str, stamp: str) -> N
 
 
 def settle_champion(
-    db: StateTable, table: str, pk: dict[str, str], winner: int | None
+    db: StateTable, table: str, pk: dict[str, str], winner: int | None, unit: str = ROOT_UNIT
 ) -> int | None:
     pointer_key = {"pk": pk, "sk": {"S": "CHAMPION"}}
     got = db.get_item(TableName=table, Key=pointer_key).get("Item")
@@ -673,7 +679,8 @@ def settle_champion(
         pointer = pointer_key | {"version": {"N": str(winner)}}
         db.put_item(TableName=table, Item=pointer | {"ruleVersion": {"N": str(RULE_VERSION)}})
         if winner != old:
-            record_champion(db, table, pk, "promote", f"made version {winner} the champion")
+            what = f"made version {winner} the champion"
+            record_champion(db, table, pk, "promote", what, unit)
         if old is not None and winner != old:
             write_prev(db, table, pk, old, f"version {winner} became the champion")
         return winner
@@ -686,15 +693,19 @@ def settle_champion(
     item = db.get_item(TableName=table, Key=version_key).get("Item")
     if item:
         db.put_item(TableName=table, Item=item | {"status": {"S": RETIRED}})
-    record_champion(db, table, pk, "retire", f"retired version {old}: the rule baseline changed")
+    what = f"retired version {old}: the rule baseline changed"
+    record_champion(db, table, pk, "retire", what, unit)
     write_prev(db, table, pk, old, "the rule baseline changed")
     return None
 
 
-def record_champion(db: StateTable, table: str, pk: dict[str, str], verb: str, what: str) -> None:
+def record_champion(
+    db: StateTable, table: str, pk: dict[str, str], verb: str, what: str, unit: str
+) -> None:
     name = pk["S"].removeprefix("MODEL#")
     obj = {"kind": "model", "id": name, "label": name}
-    audit.record(db, table, datetime.now(UTC), verb, f"CEAP (learn run) {what} of {name}", obj)
+    text = f"CEAP (learn run) {what} of {name}"
+    audit.record(db, table, datetime.now(UTC), verb, text, obj, unit)
 
 
 def read_data_version(plan: Plan) -> int:

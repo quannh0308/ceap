@@ -228,7 +228,7 @@ test('the checks job writes only finding items and the API may start only the ch
     expect.objectContaining({
       Action: 'dynamodb:PutItem',
       Resource: 'arn:aws:dynamodb:eu-west-1:123456789012:table/ceap-test-state',
-      Condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['AUDIT#test'] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#test', 'AUDITIDX#*'] } },
     }),
   ]);
   const api = JSON.stringify(control.findResources('AWS::IAM::Policy'));

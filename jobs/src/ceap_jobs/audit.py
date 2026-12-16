@@ -7,7 +7,7 @@ ROOT_UNIT = "u_root"
 
 
 class Table(Protocol):
-    def put_item(self, **kwargs: Any) -> Any: ...
+    def transact_write_items(self, **kwargs: Any) -> Any: ...
 
 
 def sort_key(at: datetime, entry_id: str) -> str:
@@ -24,14 +24,20 @@ def stage_of(table: str) -> str:
 
 
 def record(
-    db: Table, table: str, at: datetime, verb: str, text: str, obj: dict[str, str]
+    db: Table,
+    table: str,
+    at: datetime,
+    verb: str,
+    text: str,
+    obj: dict[str, str],
+    unit: str = ROOT_UNIT,
 ) -> dict[str, Any]:
     entry_id = new_id(at)
     stamp = at.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
     entry = {
         "id": entry_id,
         "at": stamp,
-        "unit": ROOT_UNIT,
+        "unit": unit,
         "actor": "ceap",
         "actorKind": "ceap",
         "verb": verb,
@@ -39,12 +45,26 @@ def record(
         "object": obj,
         "pins": [],
     }
+    ref, sk = f"AUDIT#{stage_of(table)}", sort_key(at, entry_id)
     item = {
-        "pk": {"S": f"AUDIT#{stage_of(table)}"},
-        "sk": {"S": sort_key(at, entry_id)},
+        "pk": {"S": ref},
+        "sk": {"S": sk},
         "body": {"S": json.dumps(entry, sort_keys=True)},
-        "unit": {"S": ROOT_UNIT},
+        "unit": {"S": unit},
         "at": {"S": stamp},
     }
-    db.put_item(TableName=table, Item=item, ConditionExpression="attribute_not_exists(pk)")
+    index = {
+        "pk": {"S": f"AUDITIDX#{unit}"},
+        "sk": {"S": sk},
+        "ref": {"S": ref},
+        "path": {"S": f"/{unit}"},
+        "at": {"S": stamp},
+    }
+    new = "attribute_not_exists(pk)"
+    db.transact_write_items(
+        TransactItems=[
+            {"Put": {"TableName": table, "Item": item, "ConditionExpression": new}},
+            {"Put": {"TableName": table, "Item": index, "ConditionExpression": new}},
+        ]
+    )
     return entry

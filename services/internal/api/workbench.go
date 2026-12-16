@@ -32,6 +32,9 @@ func (s *Server) record(ctx context.Context, e audit.Entry) error {
 	if e.Actor == "" {
 		e.Actor, e.ActorKind = s.deps.Actor(ctx), audit.ActorAgent
 	}
+	if e.Unit == "" {
+		e.Unit = s.objectUnit(ctx, e.Object.Kind, e.Object.ID, e.Object.Program)
+	}
 	_, err := s.trail().Record(ctx, e)
 	return err
 }
@@ -55,7 +58,15 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	for i := range rows {
 		row := convertModelRow(&rows[i])
 		row.Health = s.healthLine(ctx, rows[i].Ref, row.Health)
+		row.Unit = optional(s.modelUnit(ctx, rows[i].Family, rows[i].Program, rows[i].Ref))
 		out.Items = append(out.Items, row)
+	}
+	if req.Params.GroupBy != nil {
+		groups, err := s.groupModels(ctx, out.Items)
+		if err != nil {
+			return nil, err
+		}
+		out.Groups = &groups
 	}
 	return gen.ListModels200JSONResponse(out), nil
 }
@@ -184,7 +195,7 @@ func (s *Server) ListAudit(ctx context.Context, req gen.ListAuditRequestObject) 
 	if req.Params.Limit != nil {
 		limit = *req.Params.Limit
 	}
-	entries, next, err := s.trail().List(ctx, derefText(req.Params.Before), limit)
+	entries, next, err := s.readAudit(ctx, req.Params.Unit, derefText(req.Params.Before), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -195,9 +206,28 @@ func (s *Server) ListAudit(ctx context.Context, req gen.ListAuditRequestObject) 
 		after := audit.DescribeAfter(*e, s.outcomeOfEntry(ctx, e, cache), s.deps.Now())
 		item := convertEntry(e, after)
 		item.ActorName = optional(s.personName(ctx, e))
+		path := s.unitPath(ctx, e.Unit)
+		item.UnitPath = &path
 		out.Items = append(out.Items, item)
 	}
 	return gen.ListAudit200JSONResponse(out), nil
+}
+
+// readAudit reads the whole trail for a person who reaches the whole organization, else the index items of the
+// units in reach or of the subtree asked for.
+func (s *Server) readAudit(ctx context.Context, unit *string, before string, limit int) ([]audit.Entry, string, error) {
+	reach, err := readReach(ctx, unit)
+	if err != nil {
+		return nil, "", err
+	}
+	units, all, err := reach.Units(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	if all {
+		return s.trail().List(ctx, before, limit)
+	}
+	return s.trail().ListUnits(ctx, units, before, limit)
 }
 
 func convertEntry(e *audit.Entry, after audit.After) gen.AuditEntry {

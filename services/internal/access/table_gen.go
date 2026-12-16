@@ -45,6 +45,8 @@ var Rows = map[string]Row{
 	"GetModelGaps":            {Operation: "getModelGaps", Right: "read", Object: "model:path.name"},
 	"GetModelHealth":          {Operation: "getModelHealth", Right: "read", Object: "model:path.name"},
 	"GetModelRemedy":          {Operation: "getModelRemedy", Right: "read", Object: "model:path.name"},
+	"GetObjectOwner":          {Operation: "getObjectOwner", Right: "read", Object: "any:path.id"},
+	"GetOrgTree":              {Operation: "getOrgTree", Right: "read", Object: "list"},
 	"GetPin":                  {Operation: "getPin", Right: "read", Object: "pin:path.id"},
 	"GetPipeline":             {Operation: "getPipeline", Right: "read", Object: "family:path.id"},
 	"GetProgram":              {Operation: "getProgram", Right: "read", Object: "program:path.id"},

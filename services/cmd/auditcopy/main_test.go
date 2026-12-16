@@ -34,6 +34,10 @@ func (m memStore) PutEntry(_ context.Context, pk, sk string, body []byte, _ stri
 	return nil
 }
 
+func (m memStore) ListUnitEntries(context.Context, []string, string, int) (bodies [][]byte, last string, err error) {
+	return nil, "", nil
+}
+
 func (m memStore) ListEntries(context.Context, string, string, int) (bodies [][]byte, last string, err error) {
 	return nil, "", nil
 }

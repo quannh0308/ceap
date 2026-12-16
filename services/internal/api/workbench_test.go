@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -39,6 +40,23 @@ func (m *memTrail) PutEntry(_ context.Context, pk, sk string, body []byte, _ str
 	}
 	m.items[pk+"|"+sk] = body
 	return nil
+}
+
+func (m *memTrail) ListUnitEntries(_ context.Context, units []string, _ string, limit int) (bodies [][]byte, last string, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	keys := []string{}
+	for k, b := range m.items {
+		var e audit.Entry
+		if json.Unmarshal(b, &e) == nil && slices.Contains(units, e.Unit) {
+			keys = append(keys, k)
+		}
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(keys)))
+	for _, k := range keys[:min(limit, len(keys))] {
+		bodies = append(bodies, m.items[k])
+	}
+	return bodies, "", nil
 }
 
 func (m *memTrail) ListEntries(_ context.Context, pk, _ string, limit int) (bodies [][]byte, last string, err error) {

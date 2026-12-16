@@ -422,6 +422,26 @@ func (g *Guard) GetModelRemedy(ctx context.Context, req gen.GetModelRemedyReques
 	return resp, err
 }
 
+func (g *Guard) GetObjectOwner(ctx context.Context, req gen.GetObjectOwnerRequestObject) (gen.GetObjectOwnerResponseObject, error) {
+	c, err := g.check(ctx, "GetObjectOwner",
+		Ref{Kind: string(req.Kind), Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetObjectOwner(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetOrgTree(ctx context.Context, req gen.GetOrgTreeRequestObject) (gen.GetOrgTreeResponseObject, error) {
+	c, err := g.check(ctx, "GetOrgTree",
+		Ref{Kind: "list", Right: "read"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetOrgTree(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetPin(ctx context.Context, req gen.GetPinRequestObject) (gen.GetPinResponseObject, error) {
 	c, err := g.check(ctx, "GetPin",
 		Ref{Kind: "pin", Right: "read", ID: string(req.Id), Field: "id"})

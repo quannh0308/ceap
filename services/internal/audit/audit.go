@@ -16,6 +16,7 @@ import (
 
 const (
 	Prefix      = "AUDIT#"
+	IndexPrefix = "AUDITIDX#"
 	SortPrefix  = "T#"
 	RootUnit    = "u_root"
 	TimeLayout  = "2006-01-02T15:04:05.000000000Z"
@@ -56,9 +57,11 @@ type Entry struct {
 }
 
 // Store keeps entries; PutEntry fails with ErrExists when the key is already stored, and the store has no update or delete.
+// PutEntry also writes the entry's index item under its unit, in the same transaction.
 type Store interface {
 	PutEntry(ctx context.Context, pk, sk string, body []byte, unit string, at time.Time) error
 	ListEntries(ctx context.Context, pk, before string, limit int) (bodies [][]byte, last string, err error)
+	ListUnitEntries(ctx context.Context, units []string, before string, limit int) (bodies [][]byte, last string, err error)
 }
 
 // Trail writes and reads the entries of one account.
@@ -70,6 +73,9 @@ type Trail struct {
 }
 
 func Key(account string) string { return Prefix + account }
+
+// IndexKey is the partition of a unit's index items; it names the unit id, so a unit move keeps old items right.
+func IndexKey(unit string) string { return IndexPrefix + unit }
 
 func SortKey(at time.Time, id string) string {
 	return SortPrefix + at.UTC().Format(TimeLayout) + "#" + id
@@ -119,16 +125,41 @@ func (t Trail) Record(ctx context.Context, e Entry) (Entry, error) {
 
 // List reads a page of entries, newest first, and the cursor for the page after it.
 func (t Trail) List(ctx context.Context, before string, limit int) ([]Entry, string, error) {
-	if limit <= 0 || limit > MaxPage {
-		limit = DefaultPage
-	}
-	if before != "" && !strings.HasPrefix(before, SortPrefix) {
-		return nil, "", fmt.Errorf("audit cursor %q: %w", before, ErrBadCursor)
+	limit, err := checkPage(before, limit)
+	if err != nil {
+		return nil, "", err
 	}
 	bodies, last, err := t.Store.ListEntries(ctx, Key(t.Account), before, limit)
 	if err != nil {
 		return nil, "", err
 	}
+	return decodeEntries(bodies, last)
+}
+
+// ListUnits reads a page of the entries of some units, newest first, through their index items.
+func (t Trail) ListUnits(ctx context.Context, units []string, before string, limit int) ([]Entry, string, error) {
+	limit, err := checkPage(before, limit)
+	if err != nil {
+		return nil, "", err
+	}
+	bodies, last, err := t.Store.ListUnitEntries(ctx, units, before, limit)
+	if err != nil {
+		return nil, "", err
+	}
+	return decodeEntries(bodies, last)
+}
+
+func checkPage(before string, limit int) (int, error) {
+	if before != "" && !strings.HasPrefix(before, SortPrefix) {
+		return 0, fmt.Errorf("audit cursor %q: %w", before, ErrBadCursor)
+	}
+	if limit <= 0 || limit > MaxPage {
+		return DefaultPage, nil
+	}
+	return limit, nil
+}
+
+func decodeEntries(bodies [][]byte, last string) ([]Entry, string, error) {
 	out := make([]Entry, 0, len(bodies))
 	for _, b := range bodies {
 		var e Entry

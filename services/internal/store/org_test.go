@@ -87,6 +87,10 @@ func (f *table) TransactWriteItems(_ context.Context, in *dynamodb.TransactWrite
 	return &dynamodb.TransactWriteItemsOutput{}, f.err
 }
 
+func (f *table) BatchGetItem(context.Context, *dynamodb.BatchGetItemInput, ...func(*dynamodb.Options)) (*dynamodb.BatchGetItemOutput, error) {
+	return &dynamodb.BatchGetItemOutput{}, nil
+}
+
 func (f *table) Query(_ context.Context, in *dynamodb.QueryInput, _ ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
 	attr, _, _ := strings.Cut(*in.KeyConditionExpression, " ")
 	want, prefix := textOf(in.ExpressionAttributeValues, ":pk"), textOf(in.ExpressionAttributeValues, ":u")

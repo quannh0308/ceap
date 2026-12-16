@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/org"
@@ -249,4 +250,59 @@ func (r Reach) HidesPersonal(ctx context.Context, obj Object) (bool, error) {
 		r.log.InfoContext(ctx, "personal_hidden_shadow", "person", r.who, "object", obj.Kind+":"+obj.ID)
 	}
 	return r.mode == org.ModeOn, nil
+}
+
+// Units names the units whose entries a read of the audit trail covers: the subtree of the unit asked for, or every
+// unit in reach. all is true when the read covers the whole organization, so the caller can read the trail itself.
+func (r Reach) Units(ctx context.Context) (units []string, all bool, err error) {
+	if r.System() {
+		return nil, true, nil
+	}
+	t, err := r.d.Resolver.Tree(ctx)
+	if errors.Is(err, org.ErrNotSetUp) {
+		return nil, true, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if r.within != "" {
+		for _, u := range t.Subtree(r.within) {
+			units = append(units, u.ID)
+		}
+		slices.Sort(units)
+		return units, false, nil
+	}
+	if r.mode == org.ModeOff {
+		return nil, true, nil
+	}
+	ms, err := r.memberships(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	reach := org.Reach(t, ms)
+	if reach[org.RootUnit] {
+		return nil, true, nil
+	}
+	for id := range reach {
+		units = append(units, id)
+	}
+	slices.Sort(units)
+	return units, false, nil
+}
+
+// OwnerUnit is the unit that owns an object now; an object with no owner item, or a stage with no units, is the root's.
+func (d *Decider) OwnerUnit(ctx context.Context, obj Object) (string, error) {
+	o, found, err := d.Owner(ctx, obj)
+	if err != nil || !found {
+		return org.RootUnit, err
+	}
+	return o.Unit, nil
+}
+
+// Owner reads an object's owner item through the 60-second cache; a stage with no units has none.
+func (d *Decider) Owner(ctx context.Context, obj Object) (org.Owner, bool, error) {
+	if d == nil || d.Records == nil {
+		return org.Owner{}, false, nil
+	}
+	return d.readOwner(ctx, obj)
 }

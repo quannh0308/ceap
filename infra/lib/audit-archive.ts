@@ -11,6 +11,7 @@ import { StageConfig } from './stage-config';
 
 export const AUDIT_RETENTION_DAYS = 400;
 export const AUDIT_PREFIX = 'AUDIT#';
+export const AUDIT_INDEX_PREFIX = 'AUDITIDX#';
 
 export interface AuditArchiveProps {
   config: StageConfig;
@@ -28,7 +29,7 @@ export function buildAuditDenyStatement(table: dynamodb.ITableV2): iam.PolicySta
     effect: iam.Effect.DENY,
     actions: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
     resources: [table.tableArn],
-    conditions: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [`${AUDIT_PREFIX}*`] } },
+    conditions: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [`${AUDIT_PREFIX}*`, `${AUDIT_INDEX_PREFIX}*`] } },
   });
 }
 

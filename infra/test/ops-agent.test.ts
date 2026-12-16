@@ -35,8 +35,10 @@ test('failed runs and attention events reach the agent queue', () => {
 test('the agent writes only its own items and cannot start runs', () => {
   const statements = findAgentStatements();
   const writes = statements.filter((s) => [s.Action].flat().some((a) => a === 'dynamodb:PutItem' || a === 'dynamodb:UpdateItem'));
-  expect(writes).toHaveLength(1);
+  expect(writes).toHaveLength(2);
   expect(writes[0].Condition?.['ForAllValues:StringEquals']['dynamodb:LeadingKeys']).toEqual(['PROPOSAL#test', 'AGENTBUDGET#test', 'AUDIT#test']);
+  expect(writes[1].Action).toBe('dynamodb:PutItem');
+  expect(writes[1].Condition?.['ForAllValues:StringLike']['dynamodb:LeadingKeys']).toEqual(['AUDITIDX#*']);
   const actions = statements.flatMap((s) => [s.Action].flat());
   for (const banned of ['states:StartExecution', 'events:PutEvents', 'dynamodb:DeleteItem', 'secretsmanager:GetSecretValue', 'lambda:InvokeFunction']) {
     expect(actions).not.toContain(banned);

@@ -161,3 +161,50 @@ func TestEveryCatalogReadTakesAReach(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestUnitsNamesTheSubtreeAnAuditReadCovers(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		mode   org.Mode
+		person string
+		within string
+		want   string
+		all    bool
+	}{
+		{org.ModeOn, "linh", "", "", true},
+		{org.ModeOn, "khoa", "", "u_care,u_orders,u_retail", false},
+		{org.ModeOn, "tuan", "", "u_orders", false},
+		{org.ModeOn, "linh", "u_payments", "u_fraud,u_payments", false},
+		{org.ModeOff, "tuan", "", "", true},
+		{org.ModeOff, "tuan", "u_fraud", "u_fraud", false},
+	}
+	for _, c := range cases {
+		r, _ := reachOf(c.mode, c.person)
+		r, err := r.Within(ctx, c.within)
+		if err != nil {
+			t.Fatal(err)
+		}
+		units, all, err := r.Units(ctx)
+		if err != nil || all != c.all || strings.Join(units, ",") != c.want {
+			t.Errorf("%s %s %q: %v %v %v", c.mode, c.person, c.within, units, all, err)
+		}
+	}
+	if _, all, _ := access.SystemReach.Units(ctx); !all {
+		t.Error("the system reach reads the whole trail")
+	}
+}
+
+func TestOwnerUnitFallsBackToTheRootUnit(t *testing.T) {
+	_, d := exampleDecider(nil)
+	ctx := context.Background()
+	if u, err := d.OwnerUnit(ctx, access.Object{Kind: "dataset", ID: "paysim"}); err != nil || u != "u_fraud" {
+		t.Errorf("paysim: %q %v", u, err)
+	}
+	if u, err := d.OwnerUnit(ctx, access.Object{Kind: "dataset", ID: "nothing"}); err != nil || u != org.RootUnit {
+		t.Errorf("no owner item: %q %v", u, err)
+	}
+	var none *access.Decider
+	if u, err := none.OwnerUnit(ctx, access.Object{Kind: "memo", ID: "x"}); err != nil || u != org.RootUnit {
+		t.Errorf("no decider: %q %v", u, err)
+	}
+}
