@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/models/health"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/models/remedy"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/prove/portfolio"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 )
 
 type loopView struct {
@@ -152,7 +152,7 @@ func (s *Server) programAttention(ctx context.Context, name string) string {
 	if s.deps.Models.Registry == nil {
 		return ""
 	}
-	view, err := model.DescribeModel(ctx, s.deps.Models.Registry, name)
+	view, err := registry.DescribeModel(ctx, s.deps.Models.Registry, name)
 	if err != nil || len(view.Versions) == 0 {
 		return ""
 	}

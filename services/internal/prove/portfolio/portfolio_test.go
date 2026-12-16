@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/brain"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/prove/pin"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
@@ -100,7 +100,7 @@ func TestChampionWithoutActionAndNoExpected(t *testing.T) {
 }
 
 func TestProgramRow(t *testing.T) {
-	view := model.View{Name: "response-propensity", Versions: []model.Version{
+	view := registry.View{Name: "response-propensity", Versions: []registry.Version{
 		{Version: 4, Trust: `{"checks":[{"name":"negatives","passed":false,"detail":"6 in the train split"}]}`},
 		{Version: 5, Trust: `{"checks":[{"name":"negatives","passed":false,"detail":"6 in the train split"}]}`},
 	}}
@@ -108,11 +108,11 @@ func TestProgramRow(t *testing.T) {
 	if r.Verdict != "Not trusted yet: it learned from simulated answers, and version 5 failed its label checks (the health badge says which)." || r.Health.State != Attention || r.Trust.Trusted {
 		t.Fatalf("%+v", r)
 	}
-	r = Program("p", model.View{Name: "m", Champion: &model.Version{Version: 1}, Versions: []model.Version{{Version: 1}}})
+	r = Program("p", registry.View{Name: "m", Champion: &registry.Version{Version: 1}, Versions: []registry.Version{{Version: 1}}})
 	if !strings.HasPrefix(r.Verdict, "In use for p") {
 		t.Fatal(r.Verdict)
 	}
-	if r = Program("p", model.View{Name: "m"}); r.Verdict != "No version is in use yet." {
+	if r = Program("p", registry.View{Name: "m"}); r.Verdict != "No version is in use yet." {
 		t.Fatal(r.Verdict)
 	}
 	if FailedChecks(json.RawMessage(`nope`)) != nil {

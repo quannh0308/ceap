@@ -3,7 +3,7 @@ package api
 import (
 	"testing"
 
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 

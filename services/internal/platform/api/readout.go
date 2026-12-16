@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/act/candidate"
 	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/models/brain"
+	"github.com/quannh0308/ceap/services/internal/models/candidate"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 )
 
 const (

@@ -4350,6 +4350,8 @@ type Recipe struct {
 		HorizonDays *int                `json:"horizonDays,omitempty"`
 		Thresholds  *map[string]float32 `json:"thresholds,omitempty"`
 	} `json:"label,omitempty"`
+
+	// Path brain or program. sagemaker is kept only so that versions trained before milestone 42 still read; no new version writes it.
 	Path *string `json:"path,omitempty"`
 	Rule *struct {
 		Name    *string `json:"name,omitempty"`

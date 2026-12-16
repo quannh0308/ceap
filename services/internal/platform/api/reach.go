@@ -3,9 +3,9 @@ package api
 import (
 	"context"
 
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/agent"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 )
 

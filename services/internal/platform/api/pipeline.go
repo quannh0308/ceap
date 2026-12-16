@@ -9,14 +9,14 @@ import (
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/models/health"
+	"github.com/quannh0308/ceap/services/internal/models/pipeline"
 	"github.com/quannh0308/ceap/services/internal/models/remedy"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/prove/pin"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
-	"github.com/quannh0308/ceap/services/internal/understand/pipeline"
 )
 
 const maxHits = 20

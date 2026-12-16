@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )

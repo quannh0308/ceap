@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/brain"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
@@ -215,7 +215,7 @@ func fillModel(m *gen.LearnedModel, got *brain.Model) {
 	}
 	m.Drivers = &drivers
 	m.Decider = optionalText(brain.DeciderOf(got))
-	m.Recipe, m.Trust = decodeAs[gen.Recipe](model.RenameOldKeys(got.Recipe)), decodeAs[gen.ModelTrust](model.RenameOldKeys(got.Trust))
+	m.Recipe, m.Trust = decodeAs[gen.Recipe](registry.RenameOldKeys(got.Recipe)), decodeAs[gen.ModelTrust](registry.RenameOldKeys(got.Trust))
 	if got.RuleExamples > 0 {
 		m.RuleExamples = &got.RuleExamples
 	}

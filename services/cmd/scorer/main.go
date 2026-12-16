@@ -26,7 +26,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/act/gap"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/api"
 	"github.com/quannh0308/ceap/services/internal/platform/bus"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
@@ -59,7 +59,7 @@ func (LogMetrics) CountLoadFailure(ctx context.Context, name string) {
 
 func buildOnline(db *dynamodb.Client, cfg config.Config, checker *Checker) *OnlineScorer {
 	return &OnlineScorer{
-		Programs: checker.Programs, Registry: model.NewRegistry(db, cfg.TableName), Champions: checker.Champions,
+		Programs: checker.Programs, Registry: registry.NewRegistry(db, cfg.TableName), Champions: checker.Champions,
 		Store: store.NewOnline(db, cfg.TableName), Now: time.Now,
 	}
 }
@@ -72,7 +72,7 @@ func buildChecker(awsCfg aws.Config, cfg config.Config) *Checker {
 	return &Checker{
 		Programs: programs, Approvals: store.NewRuns(db, cfg.TableName),
 		Champions: &ChampionCache{
-			Registry: model.NewRegistry(db, cfg.TableName), Loader: &S3Artifacts{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
+			Registry: registry.NewRegistry(db, cfg.TableName), Loader: &S3Artifacts{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
 			Metrics: LogMetrics{}, Now: time.Now,
 		},
 		Budgets: arbiter.NewDynamoBudgets(db, cfg.TableName), Actions: actions,

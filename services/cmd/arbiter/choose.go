@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/act/candidate"
 	"github.com/quannh0308/ceap/services/internal/act/chooser"
 	"github.com/quannh0308/ceap/services/internal/act/executor/enrich"
 	"github.com/quannh0308/ceap/services/internal/act/executor/fix"
 	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/models/candidate"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 

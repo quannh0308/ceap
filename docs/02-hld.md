@@ -498,7 +498,7 @@ Routes: `GET /packs`, `GET` and `PUT /families/{id}/packs`. MCP read tool:
 `list_packs`.
 
 **Workbench (milestone 40a).** A family's Pipeline page draws loop 1 and
-loop 2 as one card per step (`services/internal/understand/pipeline`). The step table
+loop 2 as one card per step (`services/internal/models/pipeline`). The step table
 in `steps.go` names each step's capability state; the API reads each run
 state and its counts from the family's facts, brain state, brief and
 actions. Every count carries a **pin** (`services/internal/prove/pin`), stored

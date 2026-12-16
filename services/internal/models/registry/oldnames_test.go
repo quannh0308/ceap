@@ -1,4 +1,4 @@
-package model
+package registry
 
 import (
 	"encoding/json"
@@ -47,12 +47,12 @@ func TestRenameOldKeysWritesTheNewNamesAndKeepsTheRest(t *testing.T) {
 }
 
 var oldNameReaders = map[string]int{
-	"services/internal/models/model/oldnames.go":       6,
-	"services/internal/models/model/registry.go":       2,
-	"services/internal/understand/brain/state.go":      1,
-	"services/internal/understand/brain/brain_test.go": 3,
-	"services/internal/act/program/spec.go":            1,
-	"services/internal/act/program/spec_test.go":       1,
+	"services/internal/models/registry/oldnames.go": 6,
+	"services/internal/models/registry/registry.go": 2,
+	"services/internal/models/brain/state.go":       1,
+	"services/internal/models/brain/brain_test.go":  3,
+	"services/internal/act/program/spec.go":         1,
+	"services/internal/act/program/spec_test.go":    1,
 }
 
 var scannedExts = map[string]bool{".go": true, ".py": true, ".ts": true, ".tsx": true, ".yaml": true, ".yml": true, ".sql": true, ".json": true}

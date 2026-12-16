@@ -7,13 +7,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 )
 
 const ReloadEvery = 60 * time.Second
 
 type ChampionReader interface {
-	GetChampion(ctx context.Context, name string) (model.Version, bool, error)
+	GetChampion(ctx context.Context, name string) (registry.Version, bool, error)
 }
 
 type ArtifactLoader interface {
@@ -35,7 +35,7 @@ type ChampionCache struct {
 }
 
 type cachedChampion struct {
-	ensemble  *model.Ensemble
+	ensemble  *registry.Ensemble
 	version   int
 	checkedAt time.Time
 }
@@ -44,7 +44,7 @@ func TreesKey(name string, version int) string {
 	return fmt.Sprintf("models/%s/%d/trees.json", name, version)
 }
 
-func (c *ChampionCache) Read(ctx context.Context, name string) (*model.Ensemble, int, error) {
+func (c *ChampionCache) Read(ctx context.Context, name string) (*registry.Ensemble, int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.entries == nil {
@@ -82,7 +82,7 @@ func (e *cachedChampion) reload(ctx context.Context, c *ChampionCache, name stri
 		return fmt.Errorf("read champion of %s: %w", name, err)
 	}
 	if !found {
-		return fmt.Errorf("model %s has no champion: %w", name, model.ErrModelNotFound)
+		return fmt.Errorf("model %s has no champion: %w", name, registry.ErrModelNotFound)
 	}
 	if e.ensemble != nil && v.Version == e.version {
 		return nil
@@ -92,7 +92,7 @@ func (e *cachedChampion) reload(ctx context.Context, c *ChampionCache, name stri
 		return fmt.Errorf("open trees of %s version %d: %w", name, v.Version, err)
 	}
 	defer r.Close()
-	loaded, err := model.LoadEnsemble(r)
+	loaded, err := registry.LoadEnsemble(r)
 	if err != nil {
 		return fmt.Errorf("load trees of %s version %d: %w", name, v.Version, err)
 	}

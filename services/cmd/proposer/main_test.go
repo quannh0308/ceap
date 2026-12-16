@@ -9,6 +9,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
+	"github.com/quannh0308/ceap/services/internal/understand/story"
 )
 
 type fakeRepo struct{ status dataset.Status }
@@ -46,8 +47,8 @@ func (fakeLabeler) LabelSchema(context.Context, llm.Prompt) (llm.SchemaLabels, e
 	return llm.SchemaLabels{EntityKey: []string{"stock_code"}}, nil
 }
 
-func newDeps(status dataset.Status) dataset.ProposeDeps {
-	return dataset.ProposeDeps{
+func newDeps(status dataset.Status) story.ProposeDeps {
+	return story.ProposeDeps{
 		Repo: fakeRepo{status: status}, Profiles: fakeProfiles{}, Sampler: fakeSampler{}, Labeler: fakeLabeler{},
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}

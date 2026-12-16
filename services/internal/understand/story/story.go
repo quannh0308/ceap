@@ -1,4 +1,4 @@
-package dataset
+package story
 
 import (
 	"fmt"
@@ -8,12 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
 )
 
 var placeWords = map[string]string{"country": "countries", "city": "cities", "region": "regions", "state": "states", "store": "stores"}
 
-func DescribeDataset(d Dataset, cols []ColumnProfile) []string {
+func DescribeDataset(d dataset.Dataset, cols []dataset.ColumnProfile) []string {
 	if about := slices.DeleteFunc(slices.Clone(d.Schema.About), guesses); len(about) > 0 {
 		return about
 	}
@@ -40,7 +41,7 @@ func DescribeDataset(d Dataset, cols []ColumnProfile) []string {
 	return []string{first, second + "."}
 }
 
-func DescribeUses(d Dataset, uses []check.Use) []string {
+func DescribeUses(d dataset.Dataset, uses []check.Use) []string {
 	if len(uses) > 0 {
 		return check.MatchUses(d.Schema.GoodFor, uses)
 	}
@@ -50,7 +51,7 @@ func DescribeUses(d Dataset, uses []check.Use) []string {
 	return []string{"No ready template fits this data yet, so set your own goal."}
 }
 
-func ListColumnNames(cols []ColumnProfile, s Schema) []string {
+func ListColumnNames(cols []dataset.ColumnProfile, s dataset.Schema) []string {
 	if len(cols) == 0 {
 		return slices.Sorted(maps.Keys(s.Meanings))
 	}
@@ -61,7 +62,7 @@ func ListColumnNames(cols []ColumnProfile, s Schema) []string {
 	return out
 }
 
-func findColumn(cols []ColumnProfile, name string) *ColumnProfile {
+func findColumn(cols []dataset.ColumnProfile, name string) *dataset.ColumnProfile {
 	for i := range cols {
 		if cols[i].Name == name && name != "" {
 			return &cols[i]
@@ -70,7 +71,7 @@ func findColumn(cols []ColumnProfile, name string) *ColumnProfile {
 	return nil
 }
 
-func describeSpan(c *ColumnProfile) string {
+func describeSpan(c *dataset.ColumnProfile) string {
 	if c == nil || c.Min == nil || c.Max == nil {
 		return ""
 	}
@@ -96,7 +97,7 @@ func parseMonth(v string) (string, bool) {
 	return t.Format("Jan 2006"), true
 }
 
-func describePlaces(cols []ColumnProfile) string {
+func describePlaces(cols []dataset.ColumnProfile) string {
 	for i := range cols {
 		if word, ok := placeWords[strings.ToLower(cols[i].Name)]; ok && cols[i].DistinctCount > 1 {
 			return fmt.Sprintf(" in %d %s", cols[i].DistinctCount, word)

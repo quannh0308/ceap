@@ -1,4 +1,5 @@
-package dataset
+// Package story proposes what a dataset means from its profile and sample, and words its facts and story.
+package story
 
 import (
 	"context"
@@ -10,13 +11,15 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/ingest/personal"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
 	"github.com/quannh0308/ceap/services/internal/understand/need"
 )
 
 type RowSampler interface {
-	SampleRows(ctx context.Context, d Dataset, n int) (Sample, error)
+	SampleRows(ctx context.Context, d dataset.Dataset, n int) (dataset.Sample, error)
 }
 
 type Labeler interface {
@@ -24,17 +27,17 @@ type Labeler interface {
 }
 
 type ProposeDeps struct {
-	Repo     Repository
-	Profiles ProfileReader
+	Repo     dataset.Repository
+	Profiles dataset.ProfileReader
 	Sampler  RowSampler
 	Labeler  Labeler
 	Logger   *slog.Logger
 	Findings check.FindingReader
 	Checks   check.Store
-	Counter  RuleCounter
+	Counter  dataset.RuleCounter
 	Apps     []string
 	Needs    NeedSaver
-	Personal PersonalReader
+	Personal dataset.PersonalReader
 }
 
 type NeedSaver interface {
@@ -42,66 +45,66 @@ type NeedSaver interface {
 	PutNeed(ctx context.Context, datasetID string, n need.Need) error
 }
 
-func ProposeSchema(ctx context.Context, d ProposeDeps, id string, version int) (Schema, error) {
+func ProposeSchema(ctx context.Context, d ProposeDeps, id string, version int) (dataset.Schema, error) {
 	v, err := d.Repo.GetDatasetVersion(ctx, id, version)
 	if err != nil {
-		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
+		return dataset.Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
 	}
-	if v.Status != StatusReady {
-		return Schema{}, &StatusError{ID: id, Version: version, Status: v.Status, Err: ErrNotReady}
+	if v.Status != dataset.StatusReady {
+		return dataset.Schema{}, &dataset.StatusError{ID: id, Version: version, Status: v.Status, Err: dataset.ErrNotReady}
 	}
 	cols, err := d.Profiles.ReadProfile(ctx, id, version)
 	if err != nil {
-		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
+		return dataset.Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
 	}
 	schema, changed, err := reusePreviousSchema(ctx, d, id, version, cols)
 	if err != nil {
-		return Schema{}, err
+		return dataset.Schema{}, err
 	}
 	if schema.Status == "" {
 		if schema, err = proposeFreshSchema(ctx, d, v, cols); err != nil {
-			return Schema{}, err
+			return dataset.Schema{}, err
 		}
 	}
 	if len(changed) > 0 {
 		schema.Reasons = append(schema.Reasons, "changed since the confirmed schema: "+strings.Join(changed, ", "))
 	}
 	if err := d.Repo.PutSchema(ctx, id, version, schema); err != nil {
-		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
+		return dataset.Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
 	}
 	d.Logger.InfoContext(ctx, "schema proposed", "dataset", id, "version", version,
 		"schemaStatus", schema.Status, "source", schema.Source, "piiColumns", len(schema.PIIColumns))
 	return schema, nil
 }
 
-func reusePreviousSchema(ctx context.Context, d ProposeDeps, id string, version int, cols []ColumnProfile) (Schema, []string, error) {
+func reusePreviousSchema(ctx context.Context, d ProposeDeps, id string, version int, cols []dataset.ColumnProfile) (dataset.Schema, []string, error) {
 	if version <= 1 {
-		return Schema{}, nil, nil
+		return dataset.Schema{}, nil, nil
 	}
 	prev, err := d.Repo.GetDatasetVersion(ctx, id, version-1)
-	if errors.Is(err, ErrNotFound) {
-		return Schema{}, nil, nil
+	if errors.Is(err, dataset.ErrNotFound) {
+		return dataset.Schema{}, nil, nil
 	}
 	if err != nil {
-		return Schema{}, nil, fmt.Errorf("propose schema %s: read version %d: %w", id, version-1, err)
+		return dataset.Schema{}, nil, fmt.Errorf("propose schema %s: read version %d: %w", id, version-1, err)
 	}
-	if prev.Schema.Status != SchemaConfirmed {
-		return Schema{}, nil, nil
+	if prev.Schema.Status != dataset.SchemaConfirmed {
+		return dataset.Schema{}, nil, nil
 	}
 	prevCols, err := d.Profiles.ReadProfile(ctx, id, version-1)
 	if err != nil {
-		return Schema{}, nil, fmt.Errorf("propose schema %s: read profile %d: %w", id, version-1, err)
+		return dataset.Schema{}, nil, fmt.Errorf("propose schema %s: read profile %d: %w", id, version-1, err)
 	}
-	schema, changed := ReuseSchema(prev.Schema, prevCols, cols)
+	schema, changed := dataset.ReuseSchema(prev.Schema, prevCols, cols)
 	return schema, changed, nil
 }
 
-func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []ColumnProfile) (Schema, error) {
+func proposeFreshSchema(ctx context.Context, d ProposeDeps, v dataset.Dataset, cols []dataset.ColumnProfile) (dataset.Schema, error) {
 	sample, err := d.Sampler.SampleRows(ctx, v, llm.MaxSampleRows)
 	if err != nil {
-		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", v.ID, v.Version, err)
+		return dataset.Schema{}, fmt.Errorf("propose schema %s version %d: %w", v.ID, v.Version, err)
 	}
-	rules := BuildRuleProposal(cols, sample)
+	rules := dataset.BuildRuleProposal(cols, sample)
 	pii := make([]string, len(rules.PII))
 	for i, h := range rules.PII {
 		pii[i] = h.Column
@@ -111,12 +114,12 @@ func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []Co
 	uses := chooseUses(v, cols, pii, rules.SuggestedKey, findings)
 	facts, err := json.Marshal(BuildFacts(v, cols, pii, findings, d.Apps, uses))
 	if err != nil {
-		return Schema{}, fmt.Errorf("propose schema %s version %d: %w", v.ID, v.Version, err)
+		return dataset.Schema{}, fmt.Errorf("propose schema %s version %d: %w", v.ID, v.Version, err)
 	}
 	in.Facts = json.RawMessage(facts)
 	labels, reason := askLabeler(ctx, d, in)
-	schema := MergeProposal(rules, labels, reason == "")
-	applyPersonal(&schema, d.readPersonal(ctx, v))
+	schema := dataset.MergeProposal(rules, labels, reason == "")
+	dataset.ApplyPersonal(&schema, d.readPersonal(ctx, v))
 	if reason != "" {
 		schema.Reasons = append(schema.Reasons, reason)
 		return schema, nil
@@ -128,7 +131,7 @@ func proposeFreshSchema(ctx context.Context, d ProposeDeps, v Dataset, cols []Co
 	return schema, nil
 }
 
-func chooseUses(v Dataset, cols []ColumnProfile, pii, key []string, findings []check.Finding) []check.Use {
+func chooseUses(v dataset.Dataset, cols []dataset.ColumnProfile, pii, key []string, findings []check.Finding) []check.Use {
 	failing := check.SelectFailing(findings)
 	if len(v.Schema.EntityKey) > 0 {
 		key = v.Schema.EntityKey
@@ -156,7 +159,7 @@ func askLabeler(ctx context.Context, d ProposeDeps, in llm.PromptInput) (labels 
 	}
 }
 
-func BuildPromptInput(cols []ColumnProfile, s Sample, pii []string) llm.PromptInput {
+func BuildPromptInput(cols []dataset.ColumnProfile, s dataset.Sample, pii []string) llm.PromptInput {
 	in := llm.PromptInput{Columns: make([]llm.Column, len(cols))}
 	order := make([]int, len(cols))
 	for i := range cols {
@@ -176,7 +179,7 @@ func BuildPromptInput(cols []ColumnProfile, s Sample, pii []string) llm.PromptIn
 	return in
 }
 
-func convertColumn(c ColumnProfile, pii bool) llm.Column {
+func convertColumn(c dataset.ColumnProfile, pii bool) llm.Column {
 	out := llm.Column{
 		Name: c.Name, Type: c.Type, RowCount: c.RowCount, NullCount: c.NullCount, DistinctCount: c.DistinctCount,
 		Min: c.Min, Max: c.Max, PII: pii,
@@ -192,20 +195,20 @@ func convertColumn(c ColumnProfile, pii bool) llm.Column {
 	return out
 }
 
-func RefreshStory(ctx context.Context, d ProposeDeps, id string, version int) (Schema, error) {
+func RefreshStory(ctx context.Context, d ProposeDeps, id string, version int) (dataset.Schema, error) {
 	v, err := d.Repo.GetDatasetVersion(ctx, id, version)
 	if err != nil {
-		return Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
+		return dataset.Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
 	}
 	cols, err := d.Profiles.ReadProfile(ctx, id, version)
 	if err != nil {
-		return Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
+		return dataset.Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
 	}
 	fresh, err := proposeFreshSchema(ctx, d, v, cols)
 	if err != nil {
-		return Schema{}, err
+		return dataset.Schema{}, err
 	}
-	if fresh.Source != SourceLLM {
+	if fresh.Source != dataset.SourceLLM {
 		return v.Schema, fmt.Errorf("refresh story %s version %d: %w", id, version, llm.ErrLabelFailed)
 	}
 	schema := v.Schema
@@ -217,12 +220,12 @@ func RefreshStory(ctx context.Context, d ProposeDeps, id string, version int) (S
 		schema.RowNoun = fresh.RowNoun
 	}
 	if err := d.Repo.PutSchema(ctx, id, version, schema); err != nil {
-		return Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
+		return dataset.Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
 	}
 	return schema, nil
 }
 
-func (d ProposeDeps) saveProposedNeeds(ctx context.Context, id string, cols []ColumnProfile, proposed []llm.ProposedNeed) {
+func (d ProposeDeps) saveProposedNeeds(ctx context.Context, id string, cols []dataset.ColumnProfile, proposed []llm.ProposedNeed) {
 	if d.Needs == nil || len(proposed) == 0 {
 		return
 	}
@@ -245,4 +248,16 @@ func (d ProposeDeps) saveProposedNeeds(ctx context.Context, id string, cols []Co
 			d.Logger.WarnContext(ctx, "put proposed need", "dataset", id, "error", err)
 		}
 	}
+}
+
+func (d ProposeDeps) readPersonal(ctx context.Context, v dataset.Dataset) []personal.Finding {
+	if d.Personal == nil {
+		return nil
+	}
+	found, err := d.Personal.ReadPersonal(ctx, v.ID, v.Version)
+	if err != nil {
+		d.Logger.WarnContext(ctx, "read personal columns", "dataset", v.ID, "error", err)
+		return nil
+	}
+	return found
 }

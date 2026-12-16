@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/act/candidate"
+	"github.com/quannh0308/ceap/services/internal/models/candidate"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
 )

@@ -7,7 +7,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
 )
 
@@ -149,9 +149,9 @@ func TestTargetSaysRuleOrderWithoutAChampion(t *testing.T) {
 	}
 }
 
-type fakeChampions map[string]model.Version
+type fakeChampions map[string]registry.Version
 
-func (f fakeChampions) GetChampion(_ context.Context, name string) (model.Version, bool, error) {
+func (f fakeChampions) GetChampion(_ context.Context, name string) (registry.Version, bool, error) {
 	v, ok := f[name]
 	return v, ok, nil
 }

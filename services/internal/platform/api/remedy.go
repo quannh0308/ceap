@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/models/health"
 	"github.com/quannh0308/ceap/services/internal/models/remedy"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/prove/audit"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 )
 
 const gapsNote = "Error shares add up to 1 only within one feature's slices, its \"other\" or \"missing\" slice included."

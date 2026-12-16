@@ -1,4 +1,4 @@
-package dataset
+package story
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
 )
@@ -21,13 +22,13 @@ func (m *memoryChecks) PutCheck(_ context.Context, _ string, c check.Check) erro
 
 func TestBuildFactsKeepsCountsAndHidesPersonalValues(t *testing.T) {
 	low, high := "2009-12-01 07:45:00", "2011-12-09 12:50:00"
-	cols := []ColumnProfile{
+	cols := []dataset.ColumnProfile{
 		{Name: "invoice_date", Type: "timestamp", Min: &low, Max: &high, DistinctCount: 47635},
-		{Name: "country", Type: "string", DistinctCount: 43, TopValues: []TopValue{{Value: "United Kingdom"}, {Value: "EIRE"}}},
-		{Name: "customer_id", Type: "string", DistinctCount: 30, TopValues: []TopValue{{Value: "12346"}}},
+		{Name: "country", Type: "string", DistinctCount: 43, TopValues: []dataset.TopValue{{Value: "United Kingdom"}, {Value: "EIRE"}}},
+		{Name: "customer_id", Type: "string", DistinctCount: 30, TopValues: []dataset.TopValue{{Value: "12346"}}},
 	}
 	findings := []check.Finding{{Kind: "not_empty", Column: "description", Failing: 4382}, {Kind: "fresh", Column: "x"}}
-	f := BuildFacts(Dataset{RowCount: 1067371}, cols, []string{"customer_id"}, findings, []string{"catalog-fill: fill"}, []check.Use{{Template: "catalog-fill", Text: "Fill the 4,382 missing descriptions (catalog-fill)."}})
+	f := BuildFacts(dataset.Dataset{RowCount: 1067371}, cols, []string{"customer_id"}, findings, []string{"catalog-fill: fill"}, []check.Use{{Template: "catalog-fill", Text: "Fill the 4,382 missing descriptions (catalog-fill)."}})
 	if f.Rows != "1,067,371" || f.From != "Dec 2009" || f.To != "Dec 2011" || len(f.Findings) != 1 || f.Findings[0].Rows != "4,382" {
 		t.Fatalf("facts %+v", f)
 	}
@@ -38,12 +39,12 @@ func TestBuildFactsKeepsCountsAndHidesPersonalValues(t *testing.T) {
 
 func TestGroundStoryDropsAStoryWithANumberThatIsNotInTheFacts(t *testing.T) {
 	facts := `{"rows":"1,067,371","from":"Dec 2009","distinct":[{"column":"country","count":"43"}]}`
-	ok := Schema{About: []string{"1,067,371 product lines in 43 countries since Dec 2009."}, GoodFor: []string{"Filling 12 gaps", "Asking customers"}}
+	ok := dataset.Schema{About: []string{"1,067,371 product lines in 43 countries since Dec 2009."}, GoodFor: []string{"Filling 12 gaps", "Asking customers"}}
 	GroundStory(&ok, facts)
 	if len(ok.About) != 1 || len(ok.GoodFor) != 1 || ok.GoodFor[0] != "Asking customers" {
 		t.Fatalf("grounded %+v", ok)
 	}
-	bad := Schema{About: []string{"About 1.1 million lines in 42 countries."}, Summary: "x"}
+	bad := dataset.Schema{About: []string{"About 1.1 million lines in 42 countries."}, Summary: "x"}
 	GroundStory(&bad, facts)
 	if bad.About != nil || bad.Summary != "" || !strings.Contains(bad.Reasons[0], "not in the facts") {
 		t.Fatalf("bad %+v", bad)
@@ -64,7 +65,7 @@ func TestGroundStoryDropsAStoryThatQuotesAValueThatIsNotInTheFacts(t *testing.T)
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := Schema{About: []string{tt.text}, Summary: "99,441 customers.", GoodFor: []string{"Asking people in 'AA'", "Asking customers"}}
+			s := dataset.Schema{About: []string{tt.text}, Summary: "99,441 customers.", GoodFor: []string{"Asking people in 'AA'", "Asking customers"}}
 			GroundStory(&s, facts)
 			if got := s.About != nil && s.Summary != ""; got != tt.kept {
 				t.Fatalf("kept = %v, want %v: %+v", got, tt.kept, s)
@@ -107,7 +108,7 @@ type fakeCounter struct {
 	rules   []string
 }
 
-func (f *fakeCounter) CountMatches(_ context.Context, _ Dataset, rules []string) (rows int64, matches []int64, err error) {
+func (f *fakeCounter) CountMatches(_ context.Context, _ dataset.Dataset, rules []string) (rows int64, matches []int64, err error) {
 	f.rules = rules
 	return f.rows, f.matches, f.err
 }
@@ -135,7 +136,7 @@ func TestProposeSchemaKeepsOnlyChecksThatSplitTheRows(t *testing.T) {
 func TestProposeSchemaDropsChecksWhenTheyCannotBeMeasured(t *testing.T) {
 	rig := newProposeRig(5)
 	store := &memoryChecks{}
-	rig.deps.Checks, rig.deps.Counter = store, &fakeCounter{err: ErrQueryFailed}
+	rig.deps.Checks, rig.deps.Counter = store, &fakeCounter{err: dataset.ErrQueryFailed}
 	rig.labeler.labels.Checks = []llm.ProposedCheck{{Kind: "rule", Column: "stock_code", Rule: "stock_code <> ''", Explain: "x"}}
 	if _, err := ProposeSchema(context.Background(), rig.deps, "online_retail", 2); err != nil {
 		t.Fatal(err)
@@ -149,7 +150,7 @@ func TestBuildFactsGivesFindingExamplesWithoutPersonalData(t *testing.T) {
 	findings := []check.Finding{{Kind: "pattern", Column: "invoice", Failing: 19494,
 		Examples: []map[string]string{{"invoice": "C489449", "stock_code": "22087"}, {"invoice": "C489449"}, {"invoice": "C489459"}}},
 		{Kind: "not_empty", Column: "customer_id", Failing: 3, Examples: []map[string]string{{"customer_id": "(personal data)"}}}}
-	f := BuildFacts(Dataset{RowCount: 10}, nil, []string{"customer_id"}, findings, nil, nil)
+	f := BuildFacts(dataset.Dataset{RowCount: 10}, nil, []string{"customer_id"}, findings, nil, nil)
 	got := strings.Join(f.Findings[0].Examples, ",")
 	if got != "C489449,C489459" || f.Findings[1].Examples != nil {
 		t.Fatalf("examples %q", got)
@@ -158,7 +159,7 @@ func TestBuildFactsGivesFindingExamplesWithoutPersonalData(t *testing.T) {
 
 func TestReadBoundsSkipsTextColumns(t *testing.T) {
 	lo, hi, word := "-80995", "80995", "A"
-	b := ReadBounds([]ColumnProfile{{Name: "quantity", Min: &lo, Max: &hi}, {Name: "country", Min: &word, Max: &word}, {Name: "x"}})
+	b := ReadBounds([]dataset.ColumnProfile{{Name: "quantity", Min: &lo, Max: &hi}, {Name: "country", Min: &word, Max: &word}, {Name: "x"}})
 	if len(b) != 1 || b["quantity"].Min != -80995 {
 		t.Fatalf("bounds %+v", b)
 	}
@@ -186,8 +187,8 @@ func (f fixedFindings) ListFindings(context.Context, string, int) ([]check.Findi
 
 func TestRefreshStoryKeepsOnlyTheUsesThatFitTheData(t *testing.T) {
 	rig := newProposeRig(20)
-	rig.repo.versions[2] = Dataset{ID: "online_retail", Version: 2, Status: StatusReady,
-		Schema: Schema{Status: SchemaConfirmed, EntityKey: []string{"stock_code"}, RowNoun: "product line"}}
+	rig.repo.versions[2] = dataset.Dataset{ID: "online_retail", Version: 2, Status: dataset.StatusReady,
+		Schema: dataset.Schema{Status: dataset.SchemaConfirmed, EntityKey: []string{"stock_code"}, RowNoun: "product line"}}
 	rig.deps.Findings = fixedFindings{{Kind: "not_empty", Column: "description", Failing: 3000, Share: 1}}
 	rig.labeler.labels.Story = llm.Story{About: []string{"Each row is one product line."},
 		GoodFor: []string{"fraud-check: Hold risky payments.", "Fill in the 3,000 blank descriptions (catalog-fill)."}}

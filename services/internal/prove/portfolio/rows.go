@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/models/health"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/prove/memo"
 	"github.com/quannh0308/ceap/services/internal/prove/pin"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
@@ -138,7 +138,7 @@ func watchFormula(ctx context.Context, p Pinner, family string, reads []pin.Read
 }
 
 // Program makes the row of a model that ranks a program's records.
-func Program(programID string, view model.View) Row {
+func Program(programID string, view registry.View) Row {
 	r := Row{Ref: view.Name, Name: view.Name, Path: PathProgram, Program: programID, Outcome: "ranks the records of " + programID,
 		Drives: []Drive{{ID: programID, Title: "program " + programID, State: "ranks"}}, Health: Health{State: NotMonitored, Reason: health.NotYet},
 		Link: "/programs/" + programID, Decider: "none"}
@@ -164,8 +164,8 @@ func Program(programID string, view model.View) Row {
 	return r
 }
 
-func newestVersion(view model.View) *model.Version {
-	var out *model.Version
+func newestVersion(view registry.View) *registry.Version {
+	var out *registry.Version
 	for i := range view.Versions {
 		if out == nil || view.Versions[i].Version > out.Version {
 			out = &view.Versions[i]

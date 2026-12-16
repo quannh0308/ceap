@@ -11,6 +11,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
+	"github.com/quannh0308/ceap/services/internal/understand/story"
 )
 
 const fence = "```"
@@ -72,7 +73,7 @@ func askDrafter(ctx context.Context, ds DatasetReader, d Drafter, c ConfirmedDat
 	for _, hit := range dataset.DetectPIIColumns(c.Columns, sample) {
 		pii = append(pii, hit.Column)
 	}
-	p, err := BuildDraftPrompt(dataset.BuildPromptInput(c.Columns, sample, pii), c.Dataset, goal)
+	p, err := BuildDraftPrompt(story.BuildPromptInput(c.Columns, sample, pii), c.Dataset, goal)
 	if err != nil {
 		return draftParts{}, fmt.Errorf("draft program for %s: %w", c.Dataset.ID, err)
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/platform/obs"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
+	"github.com/quannh0308/ceap/services/internal/understand/story"
 )
 
 type event struct {
@@ -31,11 +32,11 @@ type result struct {
 	Source       string `json:"source"`
 }
 
-func newHandler(deps dataset.ProposeDeps) func(context.Context, event) (result, error) {
+func newHandler(deps story.ProposeDeps) func(context.Context, event) (result, error) {
 	return func(ctx context.Context, e event) (result, error) {
-		propose := dataset.ProposeSchema
+		propose := story.ProposeSchema
 		if e.Story {
-			propose = dataset.RefreshStory
+			propose = story.RefreshStory
 		}
 		s, err := propose(ctx, deps, e.DatasetID, e.Version)
 		if err != nil {
@@ -76,7 +77,7 @@ func main() {
 	}
 	logger := obs.NewLogger(os.Stdout)
 	profiles := dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext)
-	deps := dataset.ProposeDeps{
+	deps := story.ProposeDeps{
 		Repo:     store.NewDatasets(db, cfg.TableName),
 		Findings: store.NewFindings(db, cfg.TableName),
 		Checks:   store.NewChecks(db, cfg.TableName),

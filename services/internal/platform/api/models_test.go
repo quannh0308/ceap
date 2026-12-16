@@ -8,31 +8,31 @@ import (
 	"testing"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
 )
 
-type fakeRegistry map[string][]model.Version
+type fakeRegistry map[string][]registry.Version
 
-func (f fakeRegistry) GetChampion(_ context.Context, name string) (model.Version, bool, error) {
+func (f fakeRegistry) GetChampion(_ context.Context, name string) (registry.Version, bool, error) {
 	for i := range f[name] {
-		if f[name][i].Status == model.StatusChampion {
+		if f[name][i].Status == registry.StatusChampion {
 			return f[name][i], true, nil
 		}
 	}
-	return model.Version{}, false, nil
+	return registry.Version{}, false, nil
 }
 
-func (f fakeRegistry) ListVersions(_ context.Context, name string, _ int) ([]model.Version, error) {
+func (f fakeRegistry) ListVersions(_ context.Context, name string, _ int) ([]registry.Version, error) {
 	return f[name], nil
 }
 
 type fakeTrainer struct{ busy bool }
 
-func (f fakeTrainer) StartTraining(_ context.Context, name string, target model.Target) (string, error) {
+func (f fakeTrainer) StartTraining(_ context.Context, name string, target registry.Target) (string, error) {
 	if f.busy {
-		return "", model.ErrTrainingInProgress
+		return "", registry.ErrTrainingInProgress
 	}
 	return "exec-" + name + "-" + target.Program + "-" + target.Dataset, nil
 }
@@ -40,8 +40,8 @@ func (f fakeTrainer) StartTraining(_ context.Context, name string, target model.
 func serveModel(t *testing.T, method, path string, busy bool) (status int, body map[string]any) {
 	t.Helper()
 	reg := fakeRegistry{"response-propensity": {
-		{Version: 2, Program: "review-request", Status: model.StatusRejected, Metrics: model.Metrics{K: 20, GainAtBudget: 0.004}},
-		{Version: 1, Program: "review-request", Status: model.StatusChampion, Metrics: model.Metrics{K: 20, GainAtBudget: 0.15}},
+		{Version: 2, Program: "review-request", Status: registry.StatusRejected, Metrics: registry.Metrics{K: 20, GainAtBudget: 0.004}},
+		{Version: 1, Program: "review-request", Status: registry.StatusChampion, Metrics: registry.Metrics{K: 20, GainAtBudget: 0.15}},
 	}}
 	catalog := &fakeCatalog{programs: []program.Version{
 		{ID: "fraud-check", SpecYAML: "program: fraud-check\ndataset: paysim\nrank:\n  model: fraud-score\n"},
@@ -90,7 +90,7 @@ func TestGetModelReturnsTheChampionAndVersions(t *testing.T) {
 }
 
 func TestReadChampionForTheReadout(t *testing.T) {
-	reg := fakeRegistry{"response-propensity": {{Version: 4, Status: model.StatusChampion, Metrics: model.Metrics{GainAtBudget: 0.15}}}}
+	reg := fakeRegistry{"response-propensity": {{Version: 4, Status: registry.StatusChampion, Metrics: registry.Metrics{GainAtBudget: 0.15}}}}
 	s := NewServer(config.Config{}, Deps{Models: ModelDeps{Registry: reg}})
 	ranked := program.Spec{Rank: &program.Rank{Model: "response-propensity"}}
 	got, err := s.readChampion(context.Background(), ranked)
@@ -138,7 +138,7 @@ func TestConvertReadoutCarriesValueAndDelivery(t *testing.T) {
 }
 
 func TestConvertModelVersionCarriesRecipeAndTrust(t *testing.T) {
-	v := model.Version{Version: 3, Status: model.StatusFailed, Reason: "failed checks: negatives",
+	v := registry.Version{Version: 3, Status: registry.StatusFailed, Reason: "failed checks: negatives",
 		Recipe: `{"path":"sagemaker","seed":7,"split":{"test":{"rows":40}}}`,
 		Trust:  `{"baseRate":0.987,"checks":[{"name":"negatives","passed":false,"detail":"3 in the test set"}],"intervals":{"auc":{"low":0.6,"high":0.7}}}`}
 	got := convertModelVersion(&v)
@@ -148,7 +148,7 @@ func TestConvertModelVersionCarriesRecipeAndTrust(t *testing.T) {
 	if *got.Trust.BaseRate != 0.987 || (*got.Trust.Checks)[0].Passed || got.Trust.Intervals.Auc.Low != 0.6 {
 		t.Fatalf("trust %+v", got.Trust)
 	}
-	old := convertModelVersion(&model.Version{Version: 1, Status: model.StatusChampion, Recipe: "not json"})
+	old := convertModelVersion(&registry.Version{Version: 1, Status: registry.StatusChampion, Recipe: "not json"})
 	if old.Recipe != nil || old.Trust != nil || old.Reason != nil {
 		t.Fatalf("an old version shows no recipe: %+v", old)
 	}

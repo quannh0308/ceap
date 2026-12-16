@@ -8,7 +8,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
@@ -81,12 +81,12 @@ func readRecord(r gen.ScoreRequest) map[string]float64 {
 func (o *OnlineScorer) scoreWithChampion(ctx context.Context, name string, lookup, record map[string]float64) (score float64, version int, cold bool, err error) {
 	_, found, readErr := o.Registry.GetChampion(ctx, name)
 	if readErr != nil || !found {
-		return 0, 0, false, fmt.Errorf("read champion of %s: %w", name, errors.Join(readErr, model.ErrModelNotFound))
+		return 0, 0, false, fmt.Errorf("read champion of %s: %w", name, errors.Join(readErr, registry.ErrModelNotFound))
 	}
 	e, v, err := o.Champions.Read(ctx, name)
 	if err != nil {
 		return 0, 0, false, err
 	}
-	row, isCold := model.MergeFeatures(e.Features, lookup, record)
+	row, isCold := registry.MergeFeatures(e.Features, lookup, record)
 	return e.Predict(row), v, isCold, nil
 }

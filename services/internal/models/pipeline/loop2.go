@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/models/health"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 )
 
 const relearnWindow = 8 * 24 * time.Hour

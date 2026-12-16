@@ -8,7 +8,7 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 )
 
 // Model is the champion response model of a program in the group.
@@ -19,7 +19,7 @@ type Model struct {
 }
 
 type Champions interface {
-	GetChampion(ctx context.Context, name string) (model.Version, bool, error)
+	GetChampion(ctx context.Context, name string) (registry.Version, bool, error)
 }
 
 func (m Model) scoresTable() string {

@@ -11,8 +11,8 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/prove/pin"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 )
 
 type memPins struct {

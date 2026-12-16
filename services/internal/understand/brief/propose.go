@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )

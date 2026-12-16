@@ -12,7 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 
-	"github.com/quannh0308/ceap/services/internal/act/candidate"
+	"github.com/quannh0308/ceap/services/internal/models/candidate"
 	"github.com/quannh0308/ceap/services/internal/platform/client"
 	"github.com/quannh0308/ceap/services/internal/platform/client/gen"
 )

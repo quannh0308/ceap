@@ -30,6 +30,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/brief"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
+	"github.com/quannh0308/ceap/services/internal/understand/story"
 )
 
 type ProgramSchedules interface {
@@ -40,7 +41,7 @@ type Deps struct {
 	Datasets  dataset.Repository
 	Presigner dataset.Presigner
 	Profiles  dataset.ProfileReader
-	Sampler   dataset.RowSampler
+	Sampler   story.RowSampler
 	Programs  program.Store
 	Templates fs.FS
 	Drafter   program.Drafter

@@ -6,17 +6,17 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 )
 
 type ModelDeps struct {
-	Registry model.Registry
-	Trainer  model.WorkflowStarter
+	Registry registry.Registry
+	Trainer  registry.WorkflowStarter
 }
 
 func (s *Server) GetModel(ctx context.Context, req gen.GetModelRequestObject) (gen.GetModelResponseObject, error) {
-	view, err := model.DescribeModel(ctx, s.deps.Models.Registry, req.Name)
+	view, err := registry.DescribeModel(ctx, s.deps.Models.Registry, req.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -32,14 +32,14 @@ func (s *Server) GetModel(ctx context.Context, req gen.GetModelRequestObject) (g
 }
 
 func (s *Server) PostModelTraining(ctx context.Context, req gen.PostModelTrainingRequestObject) (gen.PostModelTrainingResponseObject, error) {
-	id, err := model.StartTraining(ctx, s.deps.Catalog, s.deps.Models.Trainer, req.Name)
+	id, err := registry.StartTraining(ctx, s.deps.Catalog, s.deps.Models.Trainer, req.Name)
 	if err != nil {
 		return nil, err
 	}
 	return gen.PostModelTraining202JSONResponse{ExecutionId: id}, nil
 }
 
-func convertModelVersion(v *model.Version) gen.ModelVersion {
+func convertModelVersion(v *registry.Version) gen.ModelVersion {
 	m := v.Metrics
 	return gen.ModelVersion{
 		Version: v.Version, Status: gen.ModelVersionStatus(v.Status), TrainedAt: v.TrainedAt,
@@ -48,8 +48,8 @@ func convertModelVersion(v *model.Version) gen.ModelVersion {
 			PrecisionAtK: m.PrecisionAtK, Auc: m.AUC, ReplayAuc: m.ReplayAUC,
 		},
 		Reason: optionalText(v.Reason),
-		Recipe: decodeAs[gen.Recipe](model.RenameOldKeys([]byte(v.Recipe))),
-		Trust:  decodeAs[gen.ModelTrust](model.RenameOldKeys([]byte(v.Trust))),
+		Recipe: decodeAs[gen.Recipe](registry.RenameOldKeys([]byte(v.Recipe))),
+		Trust:  decodeAs[gen.ModelTrust](registry.RenameOldKeys([]byte(v.Trust))),
 	}
 }
 
@@ -63,10 +63,10 @@ func decodeAs[T any](raw []byte) *T {
 
 func mapModelError(err error, body gen.Error) (int, gen.Error, bool) {
 	switch {
-	case errors.Is(err, model.ErrModelNotFound):
+	case errors.Is(err, registry.ErrModelNotFound):
 		body.Code = "model_not_found"
 		return http.StatusNotFound, body, true
-	case errors.Is(err, model.ErrTrainingInProgress):
+	case errors.Is(err, registry.ErrTrainingInProgress):
 		body.Code = "training_in_progress"
 		return http.StatusConflict, body, true
 	}

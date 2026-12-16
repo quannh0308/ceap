@@ -2,7 +2,7 @@ package mcp
 
 import (
 	"context"
-	"github.com/quannh0308/ceap/services/internal/act/candidate"
+	"github.com/quannh0308/ceap/services/internal/models/candidate"
 	"io/fs"
 	"strings"
 	"time"

@@ -14,7 +14,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/chooser"
 	"github.com/quannh0308/ceap/services/internal/act/executor/hold"
 	"github.com/quannh0308/ceap/services/internal/act/program"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
@@ -39,8 +39,8 @@ type fakeRegistry struct {
 	found   bool
 }
 
-func (f *fakeRegistry) GetChampion(context.Context, string) (model.Version, bool, error) {
-	return model.Version{Version: f.version}, f.found, nil
+func (f *fakeRegistry) GetChampion(context.Context, string) (registry.Version, bool, error) {
+	return registry.Version{Version: f.version}, f.found, nil
 }
 
 type fileLoader struct {

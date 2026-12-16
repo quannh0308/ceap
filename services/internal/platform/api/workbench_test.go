@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
 	"github.com/quannh0308/ceap/services/internal/prove/audit"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 

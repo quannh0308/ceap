@@ -18,6 +18,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/understand/packs"
+	"github.com/quannh0308/ceap/services/internal/understand/story"
 )
 
 const (
@@ -140,15 +141,15 @@ func factText(f *Fact) string {
 
 func IsWordingGrounded(text string, f *Fact) bool {
 	facts := factText(f)
-	return text != "" && dataset.IsGrounded(text, dataset.CollectNumbers(facts)) && dataset.IsQuoteGrounded(text, dataset.CollectValues(facts)) && keepsANumber(text, f.Question)
+	return text != "" && story.IsGrounded(text, story.CollectNumbers(facts)) && story.IsQuoteGrounded(text, story.CollectValues(facts)) && keepsANumber(text, f.Question)
 }
 
 func keepsANumber(text, question string) bool {
-	asked := dataset.CollectNumbers(dropIdentifiers(question))
+	asked := story.CollectNumbers(dropIdentifiers(question))
 	if len(asked) == 0 {
 		return true
 	}
-	for n := range dataset.CollectNumbers(dropIdentifiers(text)) {
+	for n := range story.CollectNumbers(dropIdentifiers(text)) {
 		if asked[n] {
 			return true
 		}

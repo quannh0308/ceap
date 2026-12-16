@@ -54,19 +54,7 @@ func (r *AthenaProfileReader) ReadPersonal(ctx context.Context, id string, versi
 	return found, nil
 }
 
-func (d ProposeDeps) readPersonal(ctx context.Context, v Dataset) []personal.Finding {
-	if d.Personal == nil {
-		return nil
-	}
-	found, err := d.Personal.ReadPersonal(ctx, v.ID, v.Version)
-	if err != nil {
-		d.Logger.WarnContext(ctx, "read personal columns", "dataset", v.ID, "error", err)
-		return nil
-	}
-	return found
-}
-
-func applyPersonal(s *Schema, found []personal.Finding) {
+func ApplyPersonal(s *Schema, found []personal.Finding) {
 	s.Personal = slices.Clone(found)
 	for _, f := range found {
 		s.PIIColumns = appendUnique(s.PIIColumns, f.Column)

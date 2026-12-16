@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/quannh0308/ceap/services/internal/act/gap"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
 	"github.com/quannh0308/ceap/services/internal/platform/org/orgtest"
 )
@@ -18,9 +18,9 @@ func (g *gotRun) StartRun(_ context.Context, in gap.RunInput) error {
 	return nil
 }
 
-type gotTraining struct{ target model.Target }
+type gotTraining struct{ target registry.Target }
 
-func (g *gotTraining) StartTraining(_ context.Context, _ string, t model.Target) (string, error) {
+func (g *gotTraining) StartTraining(_ context.Context, _ string, t registry.Target) (string, error) {
 	g.target = t
 	return "arn:exec", nil
 }
@@ -41,13 +41,13 @@ func TestRunsAndTrainingsCarryTheProgramsUnit(t *testing.T) {
 		t.Fatalf("run input %+v, err %v", runs.in, err)
 	}
 	trainings := &gotTraining{}
-	if _, err := (unitTrainer{WorkflowStarter: trainings, owners: m}).StartTraining(context.Background(), "m", model.Target{Program: "review-request"}); err != nil || trainings.target.Unit != org.RootUnit {
+	if _, err := (unitTrainer{WorkflowStarter: trainings, owners: m}).StartTraining(context.Background(), "m", registry.Target{Program: "review-request"}); err != nil || trainings.target.Unit != org.RootUnit {
 		t.Fatalf("training %+v, err %v", trainings.target, err)
 	}
 	if err := (unitRuns{Starter: runs, owners: failingOwners{}}).StartRun(context.Background(), gap.RunInput{ProgramID: "x"}); !errors.Is(err, errNoOwners) {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := (unitTrainer{WorkflowStarter: trainings, owners: failingOwners{}}).StartTraining(context.Background(), "m", model.Target{Program: "x"}); !errors.Is(err, errNoOwners) {
+	if _, err := (unitTrainer{WorkflowStarter: trainings, owners: failingOwners{}}).StartTraining(context.Background(), "m", registry.Target{Program: "x"}); !errors.Is(err, errNoOwners) {
 		t.Fatalf("err = %v", err)
 	}
 }

@@ -1,4 +1,4 @@
-package dataset
+package story
 
 import (
 	"bytes"
@@ -11,18 +11,19 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 )
 
 var rawValues = []string{"16254", "ZINC LACE BOX", "x.y@example.org"}
 
 type fakeSampler struct {
-	sample Sample
+	sample dataset.Sample
 	err    error
 	calls  int
 }
 
-func (f *fakeSampler) SampleRows(context.Context, Dataset, int) (Sample, error) {
+func (f *fakeSampler) SampleRows(context.Context, dataset.Dataset, int) (dataset.Sample, error) {
 	f.calls++
 	return f.sample, f.err
 }
@@ -38,14 +39,14 @@ func (f *fakeLabeler) LabelSchema(_ context.Context, p llm.Prompt) (llm.SchemaLa
 	return f.labels, f.err
 }
 
-type versionProfiles map[int][]ColumnProfile
+type versionProfiles map[int][]dataset.ColumnProfile
 
-func (v versionProfiles) ReadProfile(_ context.Context, _ string, version int) ([]ColumnProfile, error) {
+func (v versionProfiles) ReadProfile(_ context.Context, _ string, version int) ([]dataset.ColumnProfile, error) {
 	return v[version], nil
 }
 
-func retailSample(rows int) Sample {
-	s := Sample{Columns: []string{"customer_id", "description", "stock_code", "country", "notes"}}
+func retailSample(rows int) dataset.Sample {
+	s := dataset.Sample{Columns: []string{"customer_id", "description", "stock_code", "country", "notes"}}
 	for range rows {
 		s.Rows = append(s.Rows, []string{"16254.0", "ZINC LACE BOX", "85123A", "France", "x.y@example.org"})
 	}
@@ -63,7 +64,7 @@ type proposeRig struct {
 func newProposeRig(rows int) *proposeRig {
 	profile := append(retailProfile(), col("notes", "string", 3000, 0, 900))
 	r := &proposeRig{
-		repo:    &fakeRepo{versions: map[int]Dataset{2: {ID: "online_retail", Version: 2, Status: StatusReady, RowCount: 3000}}},
+		repo:    &fakeRepo{versions: map[int]dataset.Dataset{2: {ID: "online_retail", Version: 2, Status: dataset.StatusReady, RowCount: 3000}}},
 		sampler: &fakeSampler{sample: retailSample(rows)},
 		labeler: &fakeLabeler{labels: llm.SchemaLabels{
 			EntityKey: []string{"stock_code"}, TimeColumn: "invoice_date", Meanings: map[string]string{"stock_code": "product code"},
@@ -102,7 +103,7 @@ func TestProposeSchemaAsksTheLLMWithMaskedRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Source != SourceLLM || got.Status != SchemaProposed || got.EntityKey[0] != "stock_code" || got.TimeColumn != "invoice_date" {
+	if got.Source != dataset.SourceLLM || got.Status != dataset.SchemaProposed || got.EntityKey[0] != "stock_code" || got.TimeColumn != "invoice_date" {
 		t.Fatalf("schema = %+v", got)
 	}
 	if !slices.Equal(got.PIIColumns, []string{"customer_id", "notes"}) || len(rig.repo.schemas) != 1 {
@@ -134,7 +135,7 @@ func TestProposeSchemaFallsBackToRules(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Source != SourceRules || !strings.Contains(strings.Join(got.Reasons, ";"), tt.reason) || got.EntityKey[0] != "stock_code" {
+			if got.Source != dataset.SourceRules || !strings.Contains(strings.Join(got.Reasons, ";"), tt.reason) || got.EntityKey[0] != "stock_code" {
 				t.Fatalf("schema = %+v", got)
 			}
 			rig.assertNoRawValues(t)
@@ -144,15 +145,15 @@ func TestProposeSchemaFallsBackToRules(t *testing.T) {
 
 func TestRefreshStoryKeepsTheConfirmedRoles(t *testing.T) {
 	rig := newProposeRig(20)
-	confirmed := Schema{Status: SchemaConfirmed, Source: SourceUser, EntityKey: []string{"invoice"}, ConfirmedBy: "sub-1"}
-	rig.repo.versions[2] = Dataset{ID: "online_retail", Version: 2, Status: StatusReady, Schema: confirmed}
+	confirmed := dataset.Schema{Status: dataset.SchemaConfirmed, Source: dataset.SourceUser, EntityKey: []string{"invoice"}, ConfirmedBy: "sub-1"}
+	rig.repo.versions[2] = dataset.Dataset{ID: "online_retail", Version: 2, Status: dataset.StatusReady, Schema: confirmed}
 	rig.labeler.labels.Summary = "Sales lines."
 	rig.labeler.labels.Story = llm.Story{About: []string{"Each row is one product line."}, GoodFor: []string{"Filling descriptions"}, RowNoun: "product line"}
 	got, err := RefreshStory(context.Background(), rig.deps, "online_retail", 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != SchemaConfirmed || got.EntityKey[0] != "invoice" || got.ConfirmedBy != "sub-1" || got.Summary != "Sales lines." || got.RowNoun != "product line" || got.About[0] != "Each row is one product line." {
+	if got.Status != dataset.SchemaConfirmed || got.EntityKey[0] != "invoice" || got.ConfirmedBy != "sub-1" || got.Summary != "Sales lines." || got.RowNoun != "product line" || got.About[0] != "Each row is one product line." {
 		t.Fatalf("schema = %+v", got)
 	}
 	rig.labeler.err = errors.New("down")
@@ -166,8 +167,8 @@ func TestRefreshStoryKeepsTheConfirmedRoles(t *testing.T) {
 
 func TestRefreshStoryKeepsTheStoredRowNoun(t *testing.T) {
 	rig := newProposeRig(20)
-	stored := Schema{Status: SchemaConfirmed, Source: SourceUser, EntityKey: []string{"invoice"}, RowNoun: "product line on an invoice"}
-	rig.repo.versions[2] = Dataset{ID: "online_retail", Version: 2, Status: StatusReady, Schema: stored}
+	stored := dataset.Schema{Status: dataset.SchemaConfirmed, Source: dataset.SourceUser, EntityKey: []string{"invoice"}, RowNoun: "product line on an invoice"}
+	rig.repo.versions[2] = dataset.Dataset{ID: "online_retail", Version: 2, Status: dataset.StatusReady, Schema: stored}
 	rig.labeler.labels.Story = llm.Story{About: []string{"Each row is one stock item."}, RowNoun: "stock item"}
 	got, err := RefreshStory(context.Background(), rig.deps, "online_retail", 2)
 	if err != nil {

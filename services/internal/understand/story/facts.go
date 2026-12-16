@@ -1,4 +1,4 @@
-package dataset
+package story
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
 )
@@ -55,7 +56,7 @@ type FactFinding struct {
 	Examples []string `json:"examples,omitempty"`
 }
 
-func BuildFacts(v Dataset, cols []ColumnProfile, pii []string, findings []check.Finding, apps []string, uses []check.Use) Facts {
+func BuildFacts(v dataset.Dataset, cols []dataset.ColumnProfile, pii []string, findings []check.Finding, apps []string, uses []check.Use) Facts {
 	f := Facts{Rows: formatThousands(v.RowCount), Columns: len(cols), Key: slices.Clone(v.Schema.EntityKey),
 		PersonalData: slices.Clone(pii), Apps: slices.Clone(apps), ActionKinds: actionKinds, Uses: []string{}}
 	for _, u := range uses {
@@ -96,7 +97,7 @@ func readExamples(f *check.Finding, pii []string) []string {
 	return out
 }
 
-func findTimeColumn(v Dataset, cols []ColumnProfile) *ColumnProfile {
+func findTimeColumn(v dataset.Dataset, cols []dataset.ColumnProfile) *dataset.ColumnProfile {
 	if c := findColumn(cols, v.Schema.TimeColumn); c != nil {
 		return c
 	}
@@ -108,7 +109,7 @@ func findTimeColumn(v Dataset, cols []ColumnProfile) *ColumnProfile {
 	return nil
 }
 
-func readTopValues(in []TopValue, n int) []string {
+func readTopValues(in []dataset.TopValue, n int) []string {
 	var out []string
 	for _, t := range in[:min(n, len(in))] {
 		out = append(out, t.Value)
@@ -156,7 +157,7 @@ func normalizeValue(v string) string {
 	return strings.TrimSpace(strings.ToLower(strings.ReplaceAll(v, "_", " ")))
 }
 
-func GroundStory(s *Schema, factsText string) {
+func GroundStory(s *dataset.Schema, factsText string) {
 	numbers, values := CollectNumbers(factsText), CollectValues(factsText)
 	fits := func(p string) bool { return IsGrounded(p, numbers) && IsQuoteGrounded(p, values) }
 	if slices.ContainsFunc(s.About, func(p string) bool { return !fits(p) }) || !fits(s.Summary) {
@@ -166,7 +167,7 @@ func GroundStory(s *Schema, factsText string) {
 	s.GoodFor = slices.DeleteFunc(slices.Clone(s.GoodFor), func(p string) bool { return !fits(p) })
 }
 
-func (d ProposeDeps) readFindings(ctx context.Context, v Dataset) []check.Finding {
+func (d ProposeDeps) readFindings(ctx context.Context, v dataset.Dataset) []check.Finding {
 	if d.Findings == nil {
 		return nil
 	}
@@ -178,7 +179,7 @@ func (d ProposeDeps) readFindings(ctx context.Context, v Dataset) []check.Findin
 	return found
 }
 
-func (d ProposeDeps) saveProposedChecks(ctx context.Context, v Dataset, cols []ColumnProfile, findings []check.Finding, proposed []llm.ProposedCheck) {
+func (d ProposeDeps) saveProposedChecks(ctx context.Context, v dataset.Dataset, cols []dataset.ColumnProfile, findings []check.Finding, proposed []llm.ProposedCheck) {
 	if d.Checks == nil || len(proposed) == 0 {
 		return
 	}
@@ -208,7 +209,7 @@ func (d ProposeDeps) saveProposedChecks(ctx context.Context, v Dataset, cols []C
 	}
 }
 
-func (d ProposeDeps) measureChecks(ctx context.Context, v Dataset, cols []ColumnProfile, findings []check.Finding, kept []check.Check) (useful []check.Check, dropped []string) {
+func (d ProposeDeps) measureChecks(ctx context.Context, v dataset.Dataset, cols []dataset.ColumnProfile, findings []check.Finding, kept []check.Check) (useful []check.Check, dropped []string) {
 	if d.Counter == nil || len(kept) == 0 {
 		return kept, nil
 	}
@@ -224,7 +225,7 @@ func (d ProposeDeps) measureChecks(ctx context.Context, v Dataset, cols []Column
 	return check.FilterUseful(kept, check.Measure{Matches: matches, Rows: rows, Bounds: ReadBounds(cols), Findings: findings})
 }
 
-func ReadBounds(cols []ColumnProfile) map[string]check.Bounds {
+func ReadBounds(cols []dataset.ColumnProfile) map[string]check.Bounds {
 	out := map[string]check.Bounds{}
 	for i := range cols {
 		c := &cols[i]

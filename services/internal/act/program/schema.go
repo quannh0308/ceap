@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/understand/story"
 )
 
 var ErrSchemaNotConfirmed = errors.New("the dataset has no version with a confirmed schema")
@@ -14,7 +15,7 @@ var ErrSchemaNotConfirmed = errors.New("the dataset has no version with a confir
 type DatasetReader struct {
 	Repo     dataset.Repository
 	Profiles dataset.ProfileReader
-	Sampler  dataset.RowSampler
+	Sampler  story.RowSampler
 }
 
 type ConfirmedDataset struct {

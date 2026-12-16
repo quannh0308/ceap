@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/quannh0308/ceap/services/internal/act/candidate"
+	"github.com/quannh0308/ceap/services/internal/models/candidate"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 )
 

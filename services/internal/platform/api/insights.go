@@ -9,6 +9,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
+	"github.com/quannh0308/ceap/services/internal/understand/story"
 )
 
 var ErrChecksNotConfigured = errors.New("this stage has no checks job")
@@ -24,13 +25,13 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 	}
 	failing := check.SelectFailing(all)
 	c := s.buildFitContext(ctx, d, failing)
-	story, err := s.buildStory(ctx, d, failing, c)
+	told, err := s.buildStory(ctx, d, failing, c)
 	if err != nil {
 		return nil, err
 	}
-	story.Needs = append(story.Needs, s.describeTopNeed(ctx, d.ID)...)
+	told.Needs = append(told.Needs, s.describeTopNeed(ctx, d.ID)...)
 	out := gen.DatasetInsights{
-		Id: d.ID, Version: d.Version, Summary: summarizeDataset(d), Roles: convertRoles(d.Schema), Story: story,
+		Id: d.ID, Version: d.Version, Summary: summarizeDataset(d), Roles: convertRoles(d.Schema), Story: told,
 		ChecksRun: check.CountChecks(all), Findings: convertFindings(failing, c),
 	}
 	hide, err := hidesPersonal(ctx, d.ID)
@@ -157,9 +158,9 @@ func (s *Server) buildStory(ctx context.Context, d dataset.Dataset, failing []ch
 		}
 		cols = read
 	}
-	uses := check.ChooseUses(failing, c, dataset.ListColumnNames(cols, d.Schema))
+	uses := check.ChooseUses(failing, c, story.ListColumnNames(cols, d.Schema))
 	return gen.DataStory{
-		About: dataset.DescribeDataset(d, cols), GoodFor: dataset.DescribeUses(d, uses),
+		About: story.DescribeDataset(d, cols), GoodFor: story.DescribeUses(d, uses),
 		Needs: append([]string{}, check.BuildNeeds(failing, c)...), Source: source,
 	}, nil
 }

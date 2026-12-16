@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/quannh0308/ceap/services/internal/act/candidate"
+	"github.com/quannh0308/ceap/services/internal/models/candidate"
 	"io"
 	"log"
 	"log/slog"
@@ -43,7 +43,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/gap"
 	"github.com/quannh0308/ceap/services/internal/act/result"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api"
 	"github.com/quannh0308/ceap/services/internal/platform/app"
@@ -134,9 +134,9 @@ func buildAppDeployer(awsCfg aws.Config) app.Deployer {
 }
 
 func buildConnectorDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, datasets *store.Datasets, presigner dataset.Presigner) api.ConnectorDeps {
-	registry := store.NewConnectors(db, cfg.TableName)
+	connectors := store.NewConnectors(db, cfg.TableName)
 	run := app.ConnectorDeps{
-		Connectors: registry, Datasets: datasets, Versions: datasets, Presigner: presigner,
+		Connectors: connectors, Datasets: datasets, Versions: datasets, Presigner: presigner,
 		Invoker: app.Caller{Lambda: lambdasvc.NewFromConfig(awsCfg)}, Keys: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
 		Stage: cfg.Stage, NewRunID: gap.NewRunID,
 	}
@@ -149,7 +149,7 @@ func buildConnectorDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Clien
 		return api.ConnectorDeps{Run: run, Runs: runs, Queue: queue}
 	}
 	schedules := app.Scheduler{API: scheduler.NewFromConfig(awsCfg), TargetARN: cfg.ConnectorTarget, RoleARN: cfg.ConnectorRole}
-	return api.ConnectorDeps{Registry: registry, Schedules: schedules, Run: run, Runs: runs, Queue: queue}
+	return api.ConnectorDeps{Registry: connectors, Schedules: schedules, Run: run, Runs: runs, Queue: queue}
 }
 
 func main() {
@@ -184,7 +184,7 @@ func main() {
 		Results: buildResultDeps(ctx, awsCfg, cfg, db),
 		Counts:  store.NewActions(db, cfg.TableName), Candidates: candidate.NewRegistry(db, cfg.TableName),
 		ActionDetails: actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
-		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: unitTrainer{WorkflowStarter: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine), owners: orgs}},
+		Models:        api.ModelDeps{Registry: registry.NewRegistry(db, cfg.TableName), Trainer: unitTrainer{WorkflowStarter: registry.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine), owners: orgs}},
 		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient), ReceiptFiles: result.S3Files{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
 		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(jobs, cfg, orgs), Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Miner: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction}, Briefs: brief.Reader{Converse: guardBedrock(awsCfg, "brief"), Model: brief.Model}, BriefLater: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction},
 		Worder: buildWorder(awsCfg, cfg), Roles: buildRoleTagger(awsCfg, cfg, store.NewGroups(db, cfg.TableName)), Groups: store.NewGroups(db, cfg.TableName), PackChoices: store.NewPacks(db, cfg.TableName),

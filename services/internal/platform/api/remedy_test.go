@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/models/health"
 	"github.com/quannh0308/ceap/services/internal/models/remedy"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 )
 
 type memRemedy struct {

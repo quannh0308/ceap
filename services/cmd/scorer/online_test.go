@@ -8,7 +8,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
@@ -49,7 +49,7 @@ func TestScoreRecordMatchesTheBatchVector(t *testing.T) {
 		t.Fatal(err)
 	}
 	e, _, _ := s.Champions.Read(context.Background(), "response-propensity")
-	row, _ := model.MergeFeatures(e.Features, st.row, nil)
+	row, _ := registry.MergeFeatures(e.Features, st.row, nil)
 	if got.Score != e.Predict(row) || !got.Shadow || got.ColdSubject || got.ModelVersion != 2 || len(st.put) != 1 {
 		t.Fatalf("got %+v, stored %+v", got, st.put)
 	}

@@ -23,7 +23,11 @@ services/                   Go module github.com/quannh0308/ceap/services
   internal/act/executor/<kind>      ask, autofill, enrich, fix, hold, route
   internal/act/result               result capture
   internal/prove/readout            readouts from Athena
-  internal/models/model             model registry
+  internal/models/registry          model registry
+  internal/models/brain             outcome models learned from a family's own history
+  internal/models/candidate         scorecards, offline gate, live decision, drift
+  internal/models/pipeline          step cards of loop 1 and loop 2
+  internal/understand/story         dataset meaning, facts and story
   internal/platform/llm             Bedrock client, masking, prompts
   internal/understand/need          data needs, ranking, data requests (milestone 30)
   internal/understand/home          data home: family roles, rollup and status plans, actions (milestone 35)

@@ -8,14 +8,14 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/brain"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/prove/audit"
 	"github.com/quannh0308/ceap/services/internal/prove/memo"
 	"github.com/quannh0308/ceap/services/internal/prove/pin"
 	"github.com/quannh0308/ceap/services/internal/prove/portfolio"
-	"github.com/quannh0308/ceap/services/internal/understand/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
@@ -126,7 +126,7 @@ func (s *Server) listProgramRows(ctx context.Context, reach access.Reach) ([]por
 			continue
 		}
 		seen[b.Spec.Rank.Model] = true
-		view, err := model.DescribeModel(ctx, s.deps.Models.Registry, b.Spec.Rank.Model)
+		view, err := registry.DescribeModel(ctx, s.deps.Models.Registry, b.Spec.Rank.Model)
 		if err != nil {
 			continue
 		}

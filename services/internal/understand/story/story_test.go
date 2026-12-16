@@ -1,4 +1,4 @@
-package dataset
+package story
 
 import (
 	"strings"
@@ -6,19 +6,20 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
 )
 
-func storyProfile() []ColumnProfile {
+func storyProfile() []dataset.ColumnProfile {
 	from, to := "2009-12-01 07:45:00", "2011-12-09 12:50:00"
-	return []ColumnProfile{
+	return []dataset.ColumnProfile{
 		{Name: "invoice_date", Type: "timestamp", Min: &from, Max: &to},
 		{Name: "country", Type: "string", DistinctCount: 42},
 	}
 }
 
 func TestDescribeDatasetBuildsAFallbackFromTheProfile(t *testing.T) {
-	d := Dataset{RowCount: 1067371, ColumnCount: 8, Schema: Schema{EntityKey: []string{"stock_code"}, TimeColumn: "invoice_date", PIIColumns: []string{"customer_id"}}}
+	d := dataset.Dataset{RowCount: 1067371, ColumnCount: 8, Schema: dataset.Schema{EntityKey: []string{"stock_code"}, TimeColumn: "invoice_date", PIIColumns: []string{"customer_id"}}}
 	want := []string{
 		"1,067,371 rows from Dec 2009 to Dec 2011 in 42 countries, each about one stock code.",
 		"It has 8 columns, dated by invoice date, and customer id is personal data that CEAP never shows.",
@@ -46,21 +47,21 @@ func TestDescribeDatasetBuildsAFallbackFromTheProfile(t *testing.T) {
 
 func TestDescribeSpan(t *testing.T) {
 	same, bad := "2010-01-02", "soon"
-	if got := describeSpan(&ColumnProfile{Min: &same, Max: &same}); got != "in Jan 2010" {
+	if got := describeSpan(&dataset.ColumnProfile{Min: &same, Max: &same}); got != "in Jan 2010" {
 		t.Fatalf("got %q", got)
 	}
-	if describeSpan(&ColumnProfile{Min: &bad, Max: &same}) != "" || describeSpan(nil) != "" || describeSpan(&ColumnProfile{Min: &same}) != "" {
+	if describeSpan(&dataset.ColumnProfile{Min: &bad, Max: &same}) != "" || describeSpan(nil) != "" || describeSpan(&dataset.ColumnProfile{Min: &same}) != "" {
 		t.Fatal("expected no span")
 	}
 	short := "2010-01-0x"
-	if describeSpan(&ColumnProfile{Min: &short, Max: &same}) != "" {
+	if describeSpan(&dataset.ColumnProfile{Min: &short, Max: &same}) != "" {
 		t.Fatal("expected no span for a bad date")
 	}
 }
 
 func TestDescribeUses(t *testing.T) {
 	uses := []check.Use{{Template: "catalog-fill", Text: "Fill the 3 missing descriptions (catalog-fill)."}}
-	d := Dataset{Schema: Schema{TimeColumn: "day", GoodFor: []string{"fraud-check: hold payments"}}}
+	d := dataset.Dataset{Schema: dataset.Schema{TimeColumn: "day", GoodFor: []string{"fraud-check: hold payments"}}}
 	if diff := cmp.Diff([]string{uses[0].Text}, DescribeUses(d, uses)); diff != "" {
 		t.Fatal(diff)
 	}
@@ -71,17 +72,17 @@ func TestDescribeUses(t *testing.T) {
 	if got := DescribeUses(d, nil); len(got) != 1 || !strings.Contains(got[0], "day to day") {
 		t.Fatalf("got %v", got)
 	}
-	if got := DescribeUses(Dataset{}, nil); len(got) != 1 || strings.Contains(got[0], "day to day") {
+	if got := DescribeUses(dataset.Dataset{}, nil); len(got) != 1 || strings.Contains(got[0], "day to day") {
 		t.Fatalf("got %v", got)
 	}
 }
 
 func TestListColumnNamesFallsBackToTheMeanings(t *testing.T) {
-	s := Schema{Meanings: map[string]string{"b": "", "a": ""}}
+	s := dataset.Schema{Meanings: map[string]string{"b": "", "a": ""}}
 	if diff := cmp.Diff([]string{"a", "b"}, ListColumnNames(nil, s)); diff != "" {
 		t.Fatal(diff)
 	}
-	if diff := cmp.Diff([]string{"x"}, ListColumnNames([]ColumnProfile{{Name: "x"}}, s)); diff != "" {
+	if diff := cmp.Diff([]string{"x"}, ListColumnNames([]dataset.ColumnProfile{{Name: "x"}}, s)); diff != "" {
 		t.Fatal(diff)
 	}
 }

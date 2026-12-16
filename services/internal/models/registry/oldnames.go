@@ -1,4 +1,4 @@
-package model
+package registry
 
 import "encoding/json"
 

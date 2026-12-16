@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/quannh0308/ceap/services/internal/act/candidate"
 	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/models/candidate"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 )
 

@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/quannh0308/ceap/services/internal/act/gap"
-	"github.com/quannh0308/ceap/services/internal/models/model"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
 )
 
@@ -25,11 +25,11 @@ func (u unitRuns) StartRun(ctx context.Context, in gap.RunInput) error {
 
 // unitTrainer starts a training with the unit that owns the model's program in its input.
 type unitTrainer struct {
-	model.WorkflowStarter
+	registry.WorkflowStarter
 	owners org.OwnerReader
 }
 
-func (u unitTrainer) StartTraining(ctx context.Context, name string, target model.Target) (string, error) {
+func (u unitTrainer) StartTraining(ctx context.Context, name string, target registry.Target) (string, error) {
 	unit, err := org.UnitOf(ctx, u.owners, "program", target.Program)
 	if err != nil {
 		return "", err

@@ -3,7 +3,6 @@ package dataset
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 
@@ -14,15 +13,6 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/ingest/personal"
 )
-
-type fakePersonal struct {
-	found []personal.Finding
-	err   error
-}
-
-func (f fakePersonal) ReadPersonal(context.Context, string, int) ([]personal.Finding, error) {
-	return f.found, f.err
-}
 
 var phoneFinding = personal.Finding{Column: "phone__h", Kind: "phone", Reason: "99% of 2000 sampled values are phone numbers", Normaliser: "phone@1"}
 
@@ -56,27 +46,6 @@ func TestReadPersonalRejectsAShortRow(t *testing.T) {
 	_, err := NewAthenaProfileReader(fake, "wg", "cat", noSleep).ReadPersonal(context.Background(), "bank", 1)
 	if !errors.Is(err, ErrQueryFailed) {
 		t.Fatalf("err = %v", err)
-	}
-}
-
-func TestProposeSchemaAddsPersonalColumns(t *testing.T) {
-	rig := newProposeRig(20)
-	rig.deps.Personal = fakePersonal{found: []personal.Finding{phoneFinding}}
-	got, err := ProposeSchema(context.Background(), rig.deps, "online_retail", 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(got.PIIColumns, "phone__h") || !cmp.Equal(got.Personal, []personal.Finding{phoneFinding}) {
-		t.Fatalf("schema = %+v", got)
-	}
-}
-
-func TestProposeSchemaWithoutPersonalFindingsLogsAndGoesOn(t *testing.T) {
-	rig := newProposeRig(20)
-	rig.deps.Personal = fakePersonal{err: ErrQueryFailed}
-	got, err := ProposeSchema(context.Background(), rig.deps, "online_retail", 2)
-	if err != nil || got.Personal != nil || !strings.Contains(rig.logs.String(), "read personal columns") {
-		t.Fatalf("schema = %+v err = %v logs = %s", got, err, rig.logs)
 	}
 }
 
