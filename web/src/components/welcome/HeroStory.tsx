@@ -96,6 +96,18 @@ function Lane({ hero, loop, player }: { hero: Hero; loop: 0 | 1; player: Player 
   );
 }
 
+function Feed({ hero, step }: { hero: Hero; step: number }) {
+  const from = hero.steps.findIndex((s) => s.loop === 0 && s.branch === 'yes');
+  return (
+    <div className="wl-feed" data-on={step >= from ? 'yes' : 'no'}>
+      <span className="wl-feed-label">
+        <span className="wl-feed-long">{hero.feed.long}</span>
+        <span className="wl-feed-short" aria-hidden="true">{hero.feed.short}</span>
+      </span>
+    </div>
+  );
+}
+
 function Meter({ bar, max, limit }: { bar: FigBar; max: number; limit?: number }) {
   return (
     <div className="wl-bar">
@@ -128,6 +140,13 @@ function Finding({ fig }: { fig: StepFigure }) {
       <p className="wl-find-small">{fig.small}</p>
       {fig.bars && <div className="wl-bars">{fig.bars.map((b) => <Meter key={b.label} bar={b} max={max} limit={fig.limit} />)}</div>}
       {fig.range && <Range range={fig.range} max={max} />}
+      {fig.runs && (
+        <dl className="wl-runs">
+          {fig.runs.map((r) => (
+            <div key={r.what}><dt>{r.what}</dt><dd>{r.when}</dd></div>
+          ))}
+        </dl>
+      )}
       {fig.note && <p className="wl-find-note"><WelcomeIcon name="split" size={16} />{fig.note}</p>}
     </div>
   );
@@ -162,6 +181,7 @@ export function HeroStory({ hero }: { hero: Hero }) {
     <figure ref={ref} className="wl-hero-figure" aria-labelledby="wl-hero-caption">
       <div className="wl-map" data-loop={current.loop}>
         <Lane hero={hero} loop={0} player={shown} />
+        <Feed hero={hero} step={step} />
         <Lane hero={hero} loop={1} player={shown} />
       </div>
       <div key={player.run} className="wl-stage" data-step={step} data-anim={animates && player.started ? 'on' : 'off'} data-waiting={animates && !player.started ? 'yes' : 'no'}>

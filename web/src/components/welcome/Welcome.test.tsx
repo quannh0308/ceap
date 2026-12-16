@@ -58,9 +58,10 @@ test('choosing a step shows it and tells screen readers', async () => {
   await userEvent.click(screen.getByRole('button', { name: /Fix the data/ }));
   expect(screen.getByText('2,965 orders')).toBeInTheDocument();
   expect(screen.getByText('Proposed: a data request for 2,980 orders')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: /Propose actions/ }));
-  expect(screen.getByText('24')).toBeInTheDocument();
-  expect(screen.getByText('38')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /Run a pipeline/ }));
+  expect(screen.getByText('Keeps running')).toBeInTheDocument();
+  expect(screen.getByText('next action for 99,441 orders')).toBeInTheDocument();
+  expect(screen.getByText(hero.feed.long)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Watch' }));
   expect(screen.getByText('limit 0.1')).toBeInTheDocument();
 });

@@ -42,13 +42,15 @@ test('every welcome number appears in the source it links to', () => {
 test('the hero walks both loops, and its figures show only numbers from its source', () => {
   const { hero } = story.welcome;
   expect(hero.steps.map((s) => `${s.loop}:${s.label}`)).toEqual([
-    '0:Explore', '0:Insights', '0:Fix the data', '0:Propose actions', '1:Watch', '1:Find the gap', '1:Adapt', '1:Rebuild',
+    '0:Explore', '0:Insights', '0:Fix the data', '0:Run a pipeline', '1:Watch', '1:Find the gap', '1:Adapt', '1:Rebuild',
   ]);
   const body = readFileSync(resolve(root, hero.source), 'utf8');
-  const figText = hero.steps.flatMap((s) => [s.fig.big, s.fig.small, s.fig.note ?? '', ...(s.fig.bars ?? []).map((b) => b.text), ...(s.fig.range ?? []).map(String), s.fig.limit === undefined ? '' : String(s.fig.limit)]);
+  const figText = hero.steps.flatMap((s) => [s.fig.big, s.fig.small, s.fig.note ?? '', ...(s.fig.runs ?? []).flatMap((r) => [r.what, r.when]), ...(s.fig.bars ?? []).map((b) => b.text), ...(s.fig.range ?? []).map(String), s.fig.limit === undefined ? '' : String(s.fig.limit)]);
   expect(numbersIn(figText.join(' ')).filter((n) => !body.includes(n))).toEqual([]);
   const unmatched = hero.steps.flatMap((s) => (s.fig.bars ?? []).filter((b) => Number.parseFloat(b.text) !== b.value).map((b) => b.label));
   expect(unmatched).toEqual([]);
+  expect(hero.feed.short.split(/\s+/).length).toBeLessThanOrEqual(3);
+  expect(hero.steps.every((s) => s.label.split(/\s+/).length <= 3)).toBe(true);
   expect(story.welcome.tiles.map((t) => t.id)).toEqual(['asks', 'enrich', 'scale']);
 });
 

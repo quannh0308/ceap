@@ -50,11 +50,13 @@ also names its steward or says "No steward named yet".
 ## Welcome (signed out)
 
 Before you sign in, the deployed site shows what CEAP does: a data
-platform that understands your company's data, fixes its issues and
+platform that understands your company's data, finds its issues and
 proposes business actions, each proved against a control group. A short animation plays once over
 two loops on the Olist tables; loop 2 uses replayed versions with a
 planted shift. Loop 1, new data: explore, insights,
-then a fork: fix the data, or propose a pipeline and actions. Loop 2, a
+then a fork: fix the data, or run a pipeline that keeps going (a weekly
+review campaign, status columns, a health check on each new version, a
+Monday relearn). A return arrow shows that this pipeline feeds loop 2. Loop 2, a
 model in use: watch each new version, find the gap, then adapt or
 rebuild. Each step shows one measured number from
 [Real data](12-real-data.md). Each step is a button that jumps to it, a

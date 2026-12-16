@@ -93,7 +93,7 @@ safe:
     short: A control group, always
     icon: split
 welcome:
-  headline: A data platform that understands your company's data, fixes its issues and proposes business actions.
+  headline: A data platform that understands your company's data, finds its issues and proposes business actions.
   sub: Give CEAP your data and a goal. It finds what is wrong and proposes the fix, builds pipelines and actions on data that is good enough, and proves each action against a control group. In your own AWS account.
   demoNote: The demo runs on your laptop and needs no AWS account.
   hero:
@@ -104,6 +104,7 @@ welcome:
         ask: Good enough?
       - title: Model in use
         ask: Does adapting close the gap?
+    feed: { long: 'keeps running, so CEAP watches it', short: feeds Loop 2 }
     steps:
       - label: Explore
         loop: 0
@@ -132,16 +133,19 @@ welcome:
           big: 2,965 orders
           small: with no delivered date
           note: 'Proposed: a data request for 2,980 orders'
-      - label: Propose actions
+      - label: Run a pipeline
         loop: 0
         branch: 'yes'
-        line: Good enough? CEAP proposes a pipeline and actions. A watch on 52 open orders, about 31 bad reviews expected, range 24 to 38.
+        line: Good enough? CEAP runs a pipeline that keeps going. The accepted review campaign runs Mondays at 09:00, because the brief said weekly at most, and each new data version gets a health check.
         fig:
-          big: About 31
-          small: bad reviews expected in 52 open orders
-          range: [24, 31, 38]
-          max: 52
-          note: 'Proposed: watch late orders'
+          big: Keeps running
+          small: on Olist, once a person accepts
+          runs:
+            - { what: Review campaign, when: 'Mondays 09:00, 10% control group' }
+            - { what: Status columns, when: 'next action for 99,441 orders' }
+            - { what: Health check, when: each new data version }
+            - { what: Relearn, when: every Monday }
+          note: No contact column yet, so the campaign runs as a test.
       - label: Watch
         loop: 1
         line: CEAP checks each new data version against the model in use. A planted +5 day delivery shift in SP gives PSI 0.390, over the 0.1 limit.

@@ -30,7 +30,13 @@ export interface StepFigure {
   bars?: FigBar[];
   limit?: number;
   range?: [number, number, number];
+  runs?: FigRun[];
   note?: string;
+}
+
+export interface FigRun {
+  what: string;
+  when: string;
 }
 
 export interface HeroStep {
@@ -50,6 +56,7 @@ export interface Hero {
   source: string;
   dataset: string;
   loops: [Loop, Loop];
+  feed: { long: string; short: string };
   steps: HeroStep[];
 }
 

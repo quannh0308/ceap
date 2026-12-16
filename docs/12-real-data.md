@@ -612,3 +612,23 @@ window:
 - No rung 0 to 2 ran: those gates need labels after the champion's test
   set, and every live Olist model's test set ends on 2018-08-31, the last
   label in the data.
+
+## What keeps running on Olist
+
+Once a person accepts a proposal, CEAP keeps its pipeline running. On
+dev on 2026-12-15 and 2026-12-16, these parts ran on their own:
+
+- **The review campaign runs weekly.** The Olist brief said "Ask weekly
+  at most". Accepting "More reviews on products with none" started
+  `campaign-reviews`, and its program spec reads `schedule: weekly(MON)
+  09:00` and `holdout: 0.10` (a 10% control group). Without the brief it
+  would run daily (milestone 37, read from the API at 17:05-17:20Z on
+  2026-12-15). Olist has no contact column, so the campaign runs as a
+  test and reaches no one.
+- **Status columns** give each of the 99,441 orders its next action
+  (running, see [The data home on the real tables](#the-data-home-on-the-real-tables)).
+- **Each new data version gets a health check**, 15 minutes after its
+  last load, at most 2 monitor runs per family a day (see
+  [Model health on replayed versions](#model-health-on-replayed-versions-milestone-40b)).
+- **The brain relearns every Monday** (see
+  [Slice error analysis and the remedy ladder](#slice-error-analysis-and-the-remedy-ladder-milestone-40c)).
