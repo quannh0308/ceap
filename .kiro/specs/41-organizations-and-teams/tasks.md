@@ -79,9 +79,9 @@ Risks that could double a part:
   - [x] 2.2 `RouteEvents` keeps the raw server as `system`; `off`, `log` and `on`; the 11 `checkAppApprover` calls become rows
   - _Requirements: 4.6, 3.9, 6.3_
 
-- [ ] 41b1.3 Body ids and the run approval rule (1-1.5 days)
-  - [ ] 3.1 Test first: a body id outside reach gives 409 `id_taken`; append needs `build` on the owner; a new id needs `build` on the picked unit; `postDatasets`, `postPrograms`, `confirmDatasetLink`, `postTokens`, `postProgramDraft`
-  - [ ] 3.2 Test first: `approve_run` allows an approver of the unit and a listed person with `build`, and refuses a listed viewer; `VerifyApproval` refuses a token whose granter lost the right
+- [x] 41b1.3 Body ids and the run approval rule (1-1.5 days)
+  - [x] 3.1 Test first: a body id outside reach gives 409 `id_taken`; append needs `build` on the owner; a new id needs `build` on the picked unit; `postDatasets`, `postPrograms`, `confirmDatasetLink`, `postTokens`, `postProgramDraft`
+  - [x] 3.2 Test first: `approve_run` allows an approver of the unit and a listed person with `build`, and refuses a listed viewer; `VerifyApproval` refuses a token whose granter lost the right
   - _Requirements: 2.6, 4.2-4.5, 4.8_
 
 ## Part 41b2: Reach inside lists, mining and responses (4-5 days)

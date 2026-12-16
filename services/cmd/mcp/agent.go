@@ -72,7 +72,7 @@ func runAgentLambda(ctx context.Context, log *slog.Logger) error {
 // AgentPerson is the principal the ops agent acts as: a viewer of the root unit, so it reads every object and changes none.
 const AgentPerson = "agent"
 
-func agentGuard(cfg config.Config, deps api.Deps, orgs api.OrgRecords) access.Guarded {
+func agentGuard(cfg config.Config, deps api.Deps, orgs api.OrgRecords) *access.Guard {
 	deps.Person = func(context.Context) string { return AgentPerson }
 	if deps.Org == nil {
 		return api.Guard(cfg, deps, nil, nil)

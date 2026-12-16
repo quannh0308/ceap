@@ -59,7 +59,8 @@ func runLambda(ctx context.Context, log *slog.Logger) error {
 
 // buildServer is the MCP server as the Lambda builds it: every tool calls the guarded API server.
 func buildServer(cfg config.Config, deps api.Deps, orgs api.OrgRecords, log *slog.Logger) *sdk.Server {
-	return mcp.NewServer(api.StageGuard(cfg, deps, orgs), buildTools(deps), cfg.Version, log)
+	g := api.StageGuard(cfg, deps, orgs)
+	return mcp.NewServer(g, buildTools(deps, g.RunApprovers()), cfg.Version, log)
 }
 
 func newHTTPHandler(srv *sdk.Server) http.Handler {
@@ -67,9 +68,9 @@ func newHTTPHandler(srv *sdk.Server) http.Handler {
 		&sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 }
 
-func buildTools(deps api.Deps) []mcp.Tool {
+func buildTools(deps api.Deps, approvers api.ApproverCheck) []mcp.Tool {
 	tools := append([]mcp.Tool{}, mcp.Tools...)
-	return append(tools, mcp.WriteTools(mcp.WriteDeps{Tokens: deps.Tokens, Approvers: deps.Approvers})...)
+	return append(tools, mcp.WriteTools(mcp.WriteDeps{Tokens: deps.Tokens, Approvers: approvers})...)
 }
 
 func buildRunDeps(awsCfg aws.Config, cfg config.Config, catalog app.Catalog) api.Deps {

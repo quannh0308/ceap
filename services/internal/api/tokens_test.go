@@ -12,7 +12,10 @@ import (
 
 	"pgregory.net/rapid"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/config"
+	"github.com/quannh0308/ceap/services/internal/org"
+	"github.com/quannh0308/ceap/services/internal/org/orgtest"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -289,5 +292,30 @@ func TestExecutorApprovers(t *testing.T) {
 	}
 	if _, err := (ExecutorApprovers{Configs: fakeAskConfigs{err: errors.New("down")}}).IsApprover(ctx, "p", "ana"); err == nil {
 		t.Fatal("want the read error")
+	}
+}
+
+func TestVerifyApprovalRefusesATokenWhoseGranterLostTheRight(t *testing.T) {
+	m := orgtest.Example()
+	m.Enforce = org.ModeOn
+	m.Owners["program|review-request"] = org.Owner{Kind: "program", ID: "review-request", Unit: "u_care"}
+	m.Give("ana", "u_care", org.Approver)
+	resolver := org.NewResolver(m, nil)
+	approvers := Guard(config.Config{}, Deps{Approvers: fixedApprovers{}}, access.NewDecider(resolver, m, nil), m).RunApprovers()
+	tokens := newMemTokens()
+	req := newTokenRequest()
+	_, secret, err := IssueToken(context.Background(), tokens, approvers, req, "ana", tokenNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := VerifyApproval(context.Background(), tokens, approvers, secret, "review-request", ToolApproveRun, tokenNow); err != nil {
+		t.Fatalf("first use: %v", err)
+	}
+	if err := m.DeleteMember(context.Background(), "ana", "u_care"); err != nil {
+		t.Fatal(err)
+	}
+	resolver.Forget("ana")
+	if _, err := VerifyApproval(context.Background(), tokens, approvers, secret, "review-request", ToolStartRun, tokenNow); !errors.Is(err, ErrApprovalRequired) {
+		t.Fatalf("after the granter lost approve: %v", err)
 	}
 }

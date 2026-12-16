@@ -158,7 +158,8 @@ func TestBuildRunDepsHasRunDepsButNoSendChannels(t *testing.T) {
 }
 
 func TestBuildToolsAddsTheWriteTools(t *testing.T) {
-	tools := buildTools(buildRunDeps(awsConfigForTest(), config.Config{TableName: "t"}, app.Catalog{}))
+	deps := buildRunDeps(awsConfigForTest(), config.Config{TableName: "t"}, app.Catalog{})
+	tools := buildTools(deps, deps.Approvers)
 	names := map[string]bool{}
 	for _, tool := range tools {
 		names[tool.Name] = true

@@ -139,9 +139,13 @@ func NewServer(cfg config.Config, deps Deps) *Server {
 }
 
 // Guard builds the server and puts the guard in front of it; every caller that acts for a person takes the result.
-func Guard(cfg config.Config, deps Deps, d *access.Decider, owners access.Owners) access.Guarded {
+func Guard(cfg config.Config, deps Deps, d *access.Decider, owners access.Owners) *access.Guard {
 	srv := NewServer(cfg, deps)
-	return access.Wrap(srv, access.Config{Decider: d, Owners: owners, Parents: srv, Listed: deps.Approvers, Person: srv.deps.Person})
+	g := access.Wrap(srv, access.Config{Decider: d, Owners: owners, Parents: srv, Listed: deps.Approvers, Person: srv.deps.Person})
+	if deps.Approvers != nil {
+		srv.deps.Approvers = g.RunApprovers()
+	}
+	return g
 }
 
 // OrgRecords reads owner items and grants, and writes the owner item of a new object.
@@ -151,7 +155,7 @@ type OrgRecords interface {
 }
 
 // StageGuard builds the guard of one stage over its state table; the decider shares the org manager's resolver.
-func StageGuard(cfg config.Config, deps Deps, orgs OrgRecords) access.Guarded {
+func StageGuard(cfg config.Config, deps Deps, orgs OrgRecords) *access.Guard {
 	if deps.Org == nil || orgs == nil {
 		return Guard(cfg, deps, nil, nil)
 	}

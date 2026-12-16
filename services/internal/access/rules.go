@@ -176,3 +176,33 @@ func statusOf(refusal error) int {
 	}
 	return http.StatusNotFound
 }
+
+// RunApprovers answers the run approval rule where a token is issued or used: the run approver list in mode off,
+// the list with a logged difference in mode log, and the rule in mode on.
+func (g *Guard) RunApprovers() Listed { return runApprovers{g: g} }
+
+type runApprovers struct{ g *Guard }
+
+func (r runApprovers) IsApprover(ctx context.Context, programID, person string) (bool, error) {
+	mode, err := r.g.mode(ctx)
+	if err != nil {
+		return false, err
+	}
+	listed := false
+	if r.g.cfg.Listed != nil {
+		if listed, err = r.g.cfg.Listed.IsApprover(ctx, programID, person); err != nil {
+			return false, err
+		}
+	}
+	if mode == org.ModeOff {
+		return listed, nil
+	}
+	allowed, err := r.g.AllowsRunApproval(ctx, person, programID)
+	if mode == org.ModeOn || err != nil {
+		return allowed, err
+	}
+	if allowed != listed {
+		r.g.cfg.Log.InfoContext(ctx, "access_run_approval_shadow", "program", programID, "person", person, "listed", listed, "rule", allowed)
+	}
+	return listed, nil
+}

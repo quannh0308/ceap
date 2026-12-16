@@ -60,7 +60,7 @@ func bodyRef(doc *document, op *Operation, r *Ref, field string, body map[string
 	switch {
 	case r.Kind == "program" && field == "specYaml":
 		r.Form, op.Owns = "FormSpec", "created"
-	case r.Right == "build" && slices.Contains(ownedKinds, r.Kind):
+	case field == "id" && r.Right == "build" && slices.Contains(ownedKinds, r.Kind):
 		r.Form, op.Owns = "FormCreate", "created"
 	}
 	return nil

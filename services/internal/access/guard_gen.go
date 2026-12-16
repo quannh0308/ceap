@@ -778,14 +778,11 @@ func (g *Guard) PostProgramCheck(ctx context.Context, req gen.PostProgramCheckRe
 
 func (g *Guard) PostProgramDraft(ctx context.Context, req gen.PostProgramDraftRequestObject) (gen.PostProgramDraftResponseObject, error) {
 	c, err := g.check(ctx, "PostProgramDraft",
-		Ref{Kind: "dataset", Right: "build", ID: text(req.Body, func(b *gen.PostProgramDraftJSONRequestBody) string { return string(b.DatasetId) }), Field: "datasetId", Form: FormCreate})
+		Ref{Kind: "dataset", Right: "build", ID: text(req.Body, func(b *gen.PostProgramDraftJSONRequestBody) string { return string(b.DatasetId) }), Field: "datasetId"})
 	if err != nil {
 		return nil, err
 	}
 	resp, err := g.inner.PostProgramDraft(c.ctx, req)
-	if err == nil {
-		g.own(c, "")
-	}
 	return resp, err
 }
 
