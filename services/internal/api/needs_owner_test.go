@@ -95,29 +95,6 @@ func readRequestRow(t *testing.T, body []byte) need.RequestRow {
 	return row
 }
 
-func TestSetDataOwner(t *testing.T) {
-	deps, _, _, _ := buildSenderDeps(t)
-	code, body := serve(t, deps, http.MethodPut, "/datasets/online_retail/owner", `{"channel":"webhook","url":"https://hooks.example.com/d","secret":"s3"}`)
-	if code != http.StatusOK || body["signed"] != true || body["url"] != "https://hooks.example.com/d" {
-		t.Fatalf("%d %v", code, body)
-	}
-	if _, ok := body["secret"]; ok {
-		t.Fatal("the secret is returned")
-	}
-	if got := deps.Sender.Secrets.(fakeOwnerSecrets)["ceap/dev/dataset/online_retail/owner"]; string(got) != "s3" {
-		t.Fatalf("secret %q", got)
-	}
-	for _, bad := range []string{`{"channel":"webhook","url":"http://x"}`, `{"channel":"fax"}`} {
-		if code, _ := serve(t, deps, http.MethodPut, "/datasets/online_retail/owner", bad); code != http.StatusBadRequest {
-			t.Errorf("%s: %d", bad, code)
-		}
-	}
-	deps.IsAppApprover = func(context.Context) bool { return false }
-	if code, _ := serve(t, deps, http.MethodPut, "/datasets/online_retail/owner", `{"channel":"copy"}`); code != http.StatusForbidden {
-		t.Errorf("not an approver: %d", code)
-	}
-}
-
 func TestAskTheOwnerByHandOffThenOwnerAccepts(t *testing.T) {
 	deps, store, _, files := buildSenderDeps(t)
 	deps.Sender.Owners = &fakeOwners{owner: need.Owner{Channel: need.ChannelHandOff}}

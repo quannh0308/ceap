@@ -23,6 +23,7 @@ import { HomePage } from './pages/HomePage';
 import { NewProgramPage } from './pages/NewProgramPage';
 import { ProgramPage } from './pages/ProgramPage';
 import { ProgramsPage } from './pages/ProgramsPage';
+import { RequestsPage } from './pages/RequestsPage';
 import { RunPage } from './pages/RunPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SnackbarProvider } from './ui/Snackbar';
@@ -79,6 +80,7 @@ export function AppRoutes() {
         {renderDataHome()}
         <Route path="/programs" element={<ProgramsPage />} />
         <Route path="/programs/new" element={<NewProgramPage />} />
+        <Route path="/programs/requests" element={<RequestsPage />} />
         <Route path="/programs/:id" element={<ProgramPage />} />
         <Route path="/programs/:id/preview" element={<Redirect to={(id) => `/programs/${id}?tab=runs`} />} />
         <Route path="/programs/:id/actions" element={<Redirect to={(id) => `/programs/${id}?tab=setup`} />} />

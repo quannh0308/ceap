@@ -51,13 +51,12 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
   const decide = sfn.Choice.jsonata(scope, 'Decide')
     .when(sfn.Condition.jsonata("{% $decision.status = 'champion' %}"), promote(scope, props).next(emitPromoted(scope, props)).next(new sfn.Succeed(scope, 'Promoted')))
     .otherwise(reject(scope, props).next(new sfn.Succeed(scope, 'Rejected')));
+  const { own, features } = ownThenFeatures(scope, props);
   champion
     .next(readOwnerUnit(scope, 'ReadOwnerUnit', stateTableName(props.config), tableArn(props), "'PROGRAM#' & $spec.program"))
     .next(nextVersion(scope, props))
-    .next(runGlue(scope, 'Features', props.featuresJobName, {
-      '--program': '{% $spec.program %}', '--dataset': '{% $spec.dataset %}', '--features_sql': '{% $spec.featuresSql %}', '--label': '{% $spec.label %}',
-      '--run_day': '{% $day %}', '--unit': UNIT_ARG,
-    }))
+    .next(own)
+    .next(features)
     .next(readManifest(scope, props))
     .next(checkLabels(scope, props, train));
   train
@@ -81,6 +80,27 @@ function readChampion(scope: Construct, props: TrainStateProps): tasks.CallAwsSe
     parameters: { TableName: stateTableName(props.config), Key: `{% {'pk': ${MODEL_PK}, 'sk': {'S': 'CHAMPION'}} %}`, ConsistentRead: true },
     iamResources: [tableArn(props)],
     assign: { previous: "{% $exists($states.result.Item) ? $number($states.result.Item.version.N) : 0 %}" },
+  });
+}
+
+function ownThenFeatures(scope: Construct, props: TrainStateProps): { own: tasks.CallAwsService; features: tasks.GlueStartJobRun } {
+  const features = runGlue(scope, 'Features', props.featuresJobName, {
+    '--program': '{% $spec.program %}', '--dataset': '{% $spec.dataset %}', '--features_sql': '{% $spec.featuresSql %}', '--label': '{% $spec.label %}',
+    '--run_day': '{% $day %}', '--unit': UNIT_ARG,
+  });
+  const own = ownModel(scope, props);
+  own.addCatch(features, { errors: ['DynamoDb.ConditionalCheckFailedException'] });
+  return { own, features };
+}
+
+function ownModel(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  const item = `{'pk': ${MODEL_PK}, 'sk': {'S': 'OWNER'}, 'org': {'S': 'default'}, 'unit': {'S': $unit}, `
+    + "'at': {'S': $states.context.State.EnteredTime}, 'gsi2pk': {'S': 'UNITOBJ#' & $unit}, 'gsi2sk': {'S': 'MODEL#' & $model}}";
+  return tasks.CallAwsService.jsonata(scope, 'OwnModel', {
+    service: 'dynamodb',
+    action: 'putItem',
+    parameters: { TableName: stateTableName(props.config), Item: `{% ${item} %}`, ConditionExpression: 'attribute_not_exists(pk)' },
+    iamResources: [tableArn(props)],
   });
 }
 

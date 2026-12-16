@@ -1,0 +1,414 @@
+package org
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"time"
+)
+
+const (
+	KindAI          = "ai"
+	KindGlue        = "glue"
+	USDPerDPUHour   = 0.44
+	MonthLayout     = "2006-01"
+	ReasonQuiet     = "quiet_hours"
+	ReasonPerson30d = "asks_per_person_30d"
+)
+
+var ErrOverLimit = errors.New("limit reached")
+
+// Limits caps a unit's subtree: the AI and Glue budgets in US dollars per month and the contact rules. A nil field
+// means the parent's value holds.
+type Limits struct {
+	AIUSDMonth       *float64
+	GlueUSDMonth     *float64
+	AsksPerPerson30d *int
+	Quiet            *Quiet
+}
+
+// Quiet is a window of UTC hours, from From up to To, that wraps past midnight when From is after To.
+type Quiet struct {
+	From int
+	To   int
+}
+
+func (q Quiet) hours() [24]bool {
+	var out [24]bool
+	for h := q.From; h != q.To; h = (h + 1) % 24 {
+		out[h] = true
+	}
+	return out
+}
+
+// Holds says whether an hour is inside the window.
+func (q Quiet) Holds(hour int) bool { return q.hours()[hour%24] }
+
+// Budget is one unit's spend item for one month.
+type Budget struct {
+	Spent    float64
+	Reserved float64
+}
+
+// Reservation holds the largest cost of one Glue start on every unit in its path until the job ends.
+type Reservation struct {
+	ID     string
+	Kind   string
+	Month  string
+	Units  []string
+	Limits map[string]float64
+	Amount float64
+	Until  time.Time
+}
+
+// LimitError says which unit's limit stopped the work; an admin of that unit can raise it.
+type LimitError struct {
+	Kind     string
+	Unit     string
+	UnitName string
+	Limit    float64
+	Used     float64
+}
+
+func (e *LimitError) Error() string {
+	return fmt.Sprintf("the %s budget of %s is reached: %.2f of %.2f USD this month; an admin of %s can raise it",
+		budgetName(e.Kind), e.UnitName, e.Used, e.Limit, e.UnitName)
+}
+
+func (e *LimitError) Unwrap() error { return ErrOverLimit }
+
+func budgetName(kind string) string {
+	if kind == KindAI {
+		return "AI"
+	}
+	return "Glue"
+}
+
+// BudgetStore keeps the unit spend items and the Glue reservations.
+type BudgetStore interface {
+	ReadBudgets(ctx context.Context, units []string, kind, month string) (map[string]Budget, error)
+	Reserve(ctx context.Context, r Reservation) (overUnit string, err error)
+	Settle(ctx context.Context, id string, cost float64) error
+	Release(ctx context.Context, id string) error
+	ListReservations(ctx context.Context) ([]Reservation, error)
+	AddSpend(ctx context.Context, units []string, kind, month string, usd float64) error
+}
+
+func (l Limits) budget(kind string) *float64 {
+	if kind == KindAI {
+		return l.AIUSDMonth
+	}
+	return l.GlueUSDMonth
+}
+
+// EffectiveBudget is the nearest limit on the path, from the unit up; found is false when no unit sets one.
+func EffectiveBudget(t Tree, unit, kind string) (value float64, from Unit, found bool) {
+	path := append(t.Ancestors(unit), Unit{})
+	if u, ok := t.Unit(unit); ok {
+		path[len(path)-1] = u
+	}
+	for i := len(path) - 1; i >= 0; i-- {
+		if v := path[i].Limits().budget(kind); v != nil {
+			return *v, path[i], true
+		}
+	}
+	return 0, Unit{}, false
+}
+
+// Contact is the strictest contact rule on a path: the lowest asks per person and every quiet hour of any unit.
+type Contact struct {
+	AsksPerPerson30d int
+	AsksFrom         string
+	Quiet            [24]bool
+	QuietFrom        []string
+}
+
+// EffectiveContact folds the contact rules of a unit and every unit above it.
+func EffectiveContact(t Tree, unit string) Contact {
+	var c Contact
+	path := t.Ancestors(unit)
+	if u, ok := t.Unit(unit); ok {
+		path = append(path, u)
+	}
+	for _, u := range path {
+		if n := u.Limits().AsksPerPerson30d; n != nil && (c.AsksFrom == "" || *n < c.AsksPerPerson30d) {
+			c.AsksPerPerson30d, c.AsksFrom = *n, u.ID
+		}
+		if q := u.Limits().Quiet; q != nil {
+			for h, on := range q.hours() {
+				c.Quiet[h] = c.Quiet[h] || on
+			}
+			c.QuietFrom = append(c.QuietFrom, u.ID)
+		}
+	}
+	return c
+}
+
+// QuietAt says whether an hour is quiet under this rule.
+func (c Contact) QuietAt(t time.Time) bool { return c.Quiet[t.UTC().Hour()] }
+
+func checkBudget(t Tree, u Unit, kind string, v *float64) error {
+	if v == nil {
+		return nil
+	}
+	field := kind + "UsdMonth"
+	if *v < 0 || math.IsNaN(*v) {
+		return &FieldError{Field: field, Reason: "must be zero or more"}
+	}
+	if pv, from, ok := EffectiveBudget(t, u.Parent, kind); ok && u.Parent != "" && *v > pv {
+		return &FieldError{Field: field, Reason: fmt.Sprintf("must not be above the limit of %s, %.2f USD", from.Name, pv)}
+	}
+	for _, c := range t.Subtree(u.ID)[1:] {
+		if cv := c.Limits().budget(kind); cv != nil && *cv > *v {
+			return &FieldError{Field: field, Reason: fmt.Sprintf("must not be below the limit of %s, %.2f USD", c.Name, *cv)}
+		}
+	}
+	return nil
+}
+
+func checkContact(t Tree, u Unit, l Limits) error {
+	parent := EffectiveContact(t, u.Parent)
+	if err := checkAsks(u, parent, l.AsksPerPerson30d); err != nil {
+		return err
+	}
+	return checkQuiet(u, parent, l.Quiet)
+}
+
+func checkAsks(u Unit, parent Contact, n *int) error {
+	switch {
+	case n == nil:
+		return nil
+	case *n < 0:
+		return &FieldError{Field: "asksPerPerson30d", Reason: "must be zero or more"}
+	case u.Parent != "" && parent.AsksFrom != "" && *n > parent.AsksPerPerson30d:
+		return &FieldError{Field: "asksPerPerson30d", Reason: fmt.Sprintf("must not be above %d, the rule above this unit", parent.AsksPerPerson30d)}
+	}
+	return nil
+}
+
+func checkQuiet(u Unit, parent Contact, q *Quiet) error {
+	if q == nil {
+		return nil
+	}
+	if q.From < 0 || q.From > 23 || q.To < 0 || q.To > 23 || q.From == q.To {
+		return &FieldError{Field: "quietHours", Reason: "must be two different UTC hours from 0 to 23"}
+	}
+	mine := q.hours()
+	for h, on := range parent.Quiet {
+		if on && !mine[h] && u.Parent != "" {
+			return &FieldError{Field: "quietHours", Reason: "must keep every quiet hour of the units above"}
+		}
+	}
+	return nil
+}
+
+// SetLimits saves a unit's limits; a child limit is never above its parent's, and contact rules only get stricter.
+func (m *Manager) SetLimits(ctx context.Context, sub, unitID string, l Limits) (Unit, error) {
+	t, u, err := m.unitOf(ctx, unitID)
+	if err != nil {
+		return Unit{}, err
+	}
+	if _, err := m.authorize(ctx, sub, u, Administer); err != nil {
+		return Unit{}, err
+	}
+	for _, k := range []string{KindAI, KindGlue} {
+		if err := checkBudget(t, u, k, l.budget(k)); err != nil {
+			return Unit{}, err
+		}
+	}
+	if err := checkContact(t, u, l); err != nil {
+		return Unit{}, err
+	}
+	next := u
+	next.SetLimits(l)
+	next.Rev = u.Rev + 1
+	if err := m.Store.SaveUnits(ctx, []Unit{next}); err != nil {
+		return Unit{}, err
+	}
+	m.Resolver.Forget()
+	return next, m.record(ctx, sub, u.ID, "unit.limits", "Set the limits of "+u.Name, next)
+}
+
+// LimitView is one budget of a unit as the Limits tab shows it.
+type LimitView struct {
+	Kind        string
+	Own         *float64
+	Effective   float64
+	From        string
+	FromName    string
+	HasLimit    bool
+	Spent       float64
+	Reserved    float64
+	ParentLimit *float64
+}
+
+// ReadLimits reads a unit's budgets with this month's spend and reservations, and its contact rule.
+func (m *Manager) ReadLimits(ctx context.Context, sub, unitID string) (Unit, []LimitView, Contact, error) {
+	t, u, err := m.unitOf(ctx, unitID)
+	if err != nil {
+		return Unit{}, nil, Contact{}, err
+	}
+	if _, err := m.authorize(ctx, sub, u, Read); err != nil {
+		return Unit{}, nil, Contact{}, err
+	}
+	r, err := m.records()
+	if err != nil {
+		return Unit{}, nil, Contact{}, err
+	}
+	month := m.Now().UTC().Format(MonthLayout)
+	out := make([]LimitView, 0, 2)
+	for _, k := range []string{KindAI, KindGlue} {
+		b, err := r.ReadBudgets(ctx, []string{u.ID}, k, month)
+		if err != nil {
+			return Unit{}, nil, Contact{}, err
+		}
+		v := LimitView{Kind: k, Own: u.Limits().budget(k), Spent: b[u.ID].Spent, Reserved: b[u.ID].Reserved}
+		v.Effective, _, v.HasLimit = EffectiveBudget(t, u.ID, k)
+		if _, from, ok := EffectiveBudget(t, u.ID, k); ok {
+			v.From, v.FromName = from.ID, from.Name
+		}
+		if pv, _, ok := EffectiveBudget(t, u.Parent, k); ok && u.Parent != "" {
+			v.ParentLimit = &pv
+		}
+		out = append(out, v)
+	}
+	return u, out, EffectiveContact(t, u.ID), nil
+}
+
+// Limiter is the one check every automatic start uses.
+type Limiter struct {
+	Resolver *Resolver
+	Budgets  BudgetStore
+	Now      func() time.Time
+	NewID    func() string
+}
+
+func pathOf(t Tree, unit string) []Unit {
+	u, ok := t.Unit(unit)
+	if !ok {
+		u, _ = t.Unit(RootUnit)
+	}
+	return append(t.Ancestors(u.ID), u)
+}
+
+// CheckStart lets work start only when no unit on its path is over its limit. A Glue start reserves its largest cost
+// on every unit in one conditional write and returns the reservation id; a model call is checked, not reserved.
+func (l *Limiter) CheckStart(ctx context.Context, unit, kind string, cost float64, until time.Time) (string, error) {
+	if l == nil || l.Budgets == nil {
+		return "", nil
+	}
+	t, err := l.Resolver.Tree(ctx)
+	if errors.Is(err, ErrNotSetUp) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	path := pathOf(t, unit)
+	month := l.Now().UTC().Format(MonthLayout)
+	if kind == KindAI {
+		return "", l.checkAI(ctx, path, month, cost)
+	}
+	r := Reservation{ID: l.NewID(), Kind: kind, Month: month, Amount: cost, Until: until, Limits: map[string]float64{}}
+	for _, u := range path {
+		r.Units = append(r.Units, u.ID)
+		if v := u.Limits().budget(kind); v != nil {
+			if cost > *v {
+				return "", &LimitError{Kind: kind, Unit: u.ID, UnitName: u.Name, Limit: *v}
+			}
+			r.Limits[u.ID] = *v
+		}
+	}
+	over, err := l.Budgets.Reserve(ctx, r)
+	if err != nil || over == "" {
+		return r.ID, err
+	}
+	return "", l.overError(ctx, t, kind, month, over)
+}
+
+func (l *Limiter) overError(ctx context.Context, t Tree, kind, month, unit string) error {
+	u, _ := t.Unit(unit)
+	b, err := l.Budgets.ReadBudgets(ctx, []string{unit}, kind, month)
+	if err != nil {
+		return err
+	}
+	e := &LimitError{Kind: kind, Unit: u.ID, UnitName: u.Name, Used: b[unit].Spent + b[unit].Reserved}
+	if v := u.Limits().budget(kind); v != nil {
+		e.Limit = *v
+	}
+	return e
+}
+
+func (l *Limiter) checkAI(ctx context.Context, path []Unit, month string, cost float64) error {
+	ids := make([]string, 0, len(path))
+	for _, u := range path {
+		ids = append(ids, u.ID)
+	}
+	b, err := l.Budgets.ReadBudgets(ctx, ids, KindAI, month)
+	if err != nil {
+		return err
+	}
+	for _, u := range path {
+		if v := u.Limits().AIUSDMonth; v != nil && b[u.ID].Spent+cost > *v {
+			return &LimitError{Kind: KindAI, Unit: u.ID, UnitName: u.Name, Limit: *v, Used: b[u.ID].Spent}
+		}
+	}
+	return nil
+}
+
+// AddSpend adds a real cost to the unit and every unit above it.
+func (l *Limiter) AddSpend(ctx context.Context, unit, kind string, usd float64) error {
+	if l == nil || l.Budgets == nil || usd <= 0 {
+		return nil
+	}
+	t, err := l.Resolver.Tree(ctx)
+	if errors.Is(err, ErrNotSetUp) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	ids := []string{}
+	for _, u := range pathOf(t, unit) {
+		ids = append(ids, u.ID)
+	}
+	return l.Budgets.AddSpend(ctx, ids, kind, l.Now().UTC().Format(MonthLayout), usd)
+}
+
+// Settle moves a finished job's real cost to spent and removes its reservation.
+func (l *Limiter) Settle(ctx context.Context, id string, cost float64) error {
+	if l == nil || l.Budgets == nil || id == "" {
+		return nil
+	}
+	return l.Budgets.Settle(ctx, id, cost)
+}
+
+// Release removes a reservation whose job never started.
+func (l *Limiter) Release(ctx context.Context, id string) error {
+	if l == nil || l.Budgets == nil || id == "" {
+		return nil
+	}
+	return l.Budgets.Release(ctx, id)
+}
+
+// ReleaseLost releases every reservation whose job is past its timeout without an end; the daily sweep calls it.
+func (l *Limiter) ReleaseLost(ctx context.Context) (int, error) {
+	if l == nil || l.Budgets == nil {
+		return 0, nil
+	}
+	rs, err := l.Budgets.ListReservations(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, r := range rs {
+		if l.Now().After(r.Until) {
+			if err := l.Budgets.Release(ctx, r.ID); err != nil {
+				return n, err
+			}
+			n++
+		}
+	}
+	return n, nil
+}

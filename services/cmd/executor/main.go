@@ -104,7 +104,7 @@ func buildFixDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client) fix
 	return fix.Deps{
 		Actions: store.NewActions(db, cfg.TableName), Attempts: store.NewFixes(db, cfg.TableName),
 		Jobs:   glueJobs{client: glue.NewFromConfig(awsCfg)},
-		Events: bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName), Stage: cfg.Stage, Now: time.Now,
+		Events: bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName), Owners: store.NewOrgs(db, cfg.TableName), Stage: cfg.Stage, Now: time.Now,
 	}
 }
 

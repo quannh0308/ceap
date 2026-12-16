@@ -23,6 +23,28 @@ type ScheduledRunner interface {
 	ArchiveAudit(ctx context.Context, raw json.RawMessage) (bool, error)
 	MonitorGate(ctx context.Context, e MonitorGateEvent) error
 	RemedyCheck(ctx context.Context, e RemedyCheckEvent) error
+	OrgDaily(ctx context.Context) error
+	StartScores(ctx context.Context, e ScoreEvent) error
+	GlueEnded(ctx context.Context, e GlueEndedEvent) error
+}
+
+// ScoreEvent is what the daily score schedule sends: the score job and the ranked programs, one run each.
+type ScoreEvent struct {
+	Job      string            `json:"job"`
+	Programs []json.RawMessage `json:"programs"`
+}
+
+// GlueEndedEvent is a Glue job state change; a finished run moves its real cost to spent.
+type GlueEndedEvent struct {
+	JobName  string `json:"jobName"`
+	JobRunID string `json:"jobRunId"`
+	State    string `json:"state"`
+}
+
+type orgEvents struct {
+	OrgDaily   string          `json:"orgDaily"`
+	ScoreDaily *ScoreEvent     `json:"scoreDaily"`
+	GlueEnded  *GlueEndedEvent `json:"glueEnded"`
 }
 
 // LearnBrainsEvent is what the weekly schedule sends to relearn every family.
@@ -78,11 +100,18 @@ func routeScheduled(ctx context.Context, raw json.RawMessage, runs ScheduledRunn
 		readBriefEvent
 		monitorGateEvent
 		remedyCheckEvent
+		orgEvents
 	}
 	if json.Unmarshal(raw, &e) != nil {
 		return false, nil
 	}
 	switch {
+	case e.OrgDaily != "":
+		return true, runs.OrgDaily(ctx)
+	case e.ScoreDaily != nil:
+		return true, runs.StartScores(ctx, *e.ScoreDaily)
+	case e.GlueEnded != nil:
+		return true, runs.GlueEnded(ctx, *e.GlueEnded)
 	case e.ScheduledRun.ScheduledRun != "":
 		return true, runs.StartScheduledRun(ctx, e.ScheduledRun.ScheduledRun)
 	case e.ReceiptsFile != "":

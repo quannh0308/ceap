@@ -15,6 +15,7 @@ const (
 	StuckAfter     = 5 * time.Minute
 	ActionIDArg    = "--ceap_action_id"
 	RunIDArg       = "--ceap_run_id"
+	UnitArg        = "--unit"
 	subjectMarker  = "{{subject}}"
 	startingStatus = store.FixStarting
 )
@@ -32,17 +33,20 @@ type AttemptStore interface {
 }
 
 type Action struct {
-	Program, Subject, ActionID, RunID, Job string
-	Attempt                                int
-	Arguments                              map[string]string
+	Program, Subject, ActionID, RunID, Job, Unit string
+	Attempt                                      int
+	Arguments                                    map[string]string
 }
 
-func RenderArguments(tmpl map[string]string, at store.FixAttempt) map[string]string {
-	args := make(map[string]string, len(tmpl)+2)
+func RenderArguments(tmpl map[string]string, at store.FixAttempt, unit string) map[string]string {
+	args := make(map[string]string, len(tmpl)+3)
 	for k, v := range tmpl {
 		args[k] = strings.ReplaceAll(v, subjectMarker, at.Subject)
 	}
 	args[ActionIDArg], args[RunIDArg] = at.ActionID, at.RunID
+	if unit != "" {
+		args[UnitArg] = unit
+	}
 	return args
 }
 
@@ -56,7 +60,7 @@ func RunFix(ctx context.Context, db AttemptStore, jobs JobRunner, a Action, now 
 		return "", fmt.Errorf("fix %s attempt %d: %w", a.Subject, a.Attempt, err)
 	}
 	if created {
-		return startRun(ctx, db, jobs, want, a.Arguments, store.FormatStartedAt(now))
+		return startRun(ctx, db, jobs, want, a, store.FormatStartedAt(now))
 	}
 	if got.JobRunID != "" {
 		return got.JobRunID, nil
@@ -82,13 +86,13 @@ func recoverStuck(ctx context.Context, db AttemptStore, jobs JobRunner, got stor
 		return "", fmt.Errorf("find run of fix %s: %w", got.ActionID, err)
 	}
 	if !found {
-		return startRun(ctx, db, jobs, taken, a.Arguments, store.FormatStartedAt(now))
+		return startRun(ctx, db, jobs, taken, a, store.FormatStartedAt(now))
 	}
 	return runID, markRunning(ctx, db, taken, runID, store.FormatStartedAt(now))
 }
 
-func startRun(ctx context.Context, db AttemptStore, jobs JobRunner, at store.FixAttempt, tmpl map[string]string, startedAt string) (string, error) {
-	runID, err := jobs.StartJobRun(ctx, at.Job, RenderArguments(tmpl, at))
+func startRun(ctx context.Context, db AttemptStore, jobs JobRunner, at store.FixAttempt, a Action, startedAt string) (string, error) {
+	runID, err := jobs.StartJobRun(ctx, at.Job, RenderArguments(a.Arguments, at, a.Unit))
 	if err != nil {
 		return "", fmt.Errorf("start %s for %s: %w", at.Job, at.Subject, err)
 	}

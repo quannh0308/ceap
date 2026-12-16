@@ -20,6 +20,16 @@ func (g *Guard) AcceptQuestionDrill(ctx context.Context, req gen.AcceptQuestionD
 	return resp, err
 }
 
+func (g *Guard) AnswerInboxRequest(ctx context.Context, req gen.AnswerInboxRequestRequestObject) (gen.AnswerInboxRequestResponseObject, error) {
+	c, err := g.check(ctx, "AnswerInboxRequest",
+		Ref{Kind: "dataset", Right: "read", ID: string(req.Dataset), Field: "dataset"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.AnswerInboxRequest(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) ConfirmDatasetLink(ctx context.Context, req gen.ConfirmDatasetLinkRequestObject) (gen.ConfirmDatasetLinkResponseObject, error) {
 	c, err := g.check(ctx, "ConfirmDatasetLink",
 		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"},
@@ -85,6 +95,16 @@ func (g *Guard) DecideProposal(ctx context.Context, req gen.DecideProposalReques
 		return nil, err
 	}
 	resp, err := g.inner.DecideProposal(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) DeleteObjectGrant(ctx context.Context, req gen.DeleteObjectGrantRequestObject) (gen.DeleteObjectGrantResponseObject, error) {
+	c, err := g.check(ctx, "DeleteObjectGrant",
+		Ref{Kind: string(req.Kind), Right: "administer", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.DeleteObjectGrant(c.ctx, req)
 	return resp, err
 }
 
@@ -322,6 +342,16 @@ func (g *Guard) GetHealth(ctx context.Context, req gen.GetHealthRequestObject) (
 	return resp, err
 }
 
+func (g *Guard) GetInbox(ctx context.Context, req gen.GetInboxRequestObject) (gen.GetInboxResponseObject, error) {
+	c, err := g.check(ctx, "GetInbox",
+		Ref{Kind: "signed_in", Right: "read"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetInbox(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetLineage(ctx context.Context, req gen.GetLineageRequestObject) (gen.GetLineageResponseObject, error) {
 	c, err := g.check(ctx, "GetLineage",
 		Ref{Kind: "list", Right: "read"})
@@ -479,6 +509,16 @@ func (g *Guard) GetUnit(ctx context.Context, req gen.GetUnitRequestObject) (gen.
 		return nil, err
 	}
 	resp, err := g.inner.GetUnit(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetUnitLimits(ctx context.Context, req gen.GetUnitLimitsRequestObject) (gen.GetUnitLimitsResponseObject, error) {
+	c, err := g.check(ctx, "GetUnitLimits",
+		Ref{Kind: "unit", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetUnitLimits(c.ctx, req)
 	return resp, err
 }
 
@@ -642,6 +682,26 @@ func (g *Guard) ListMyUnits(ctx context.Context, req gen.ListMyUnitsRequestObjec
 	return resp, err
 }
 
+func (g *Guard) ListObjectGrants(ctx context.Context, req gen.ListObjectGrantsRequestObject) (gen.ListObjectGrantsResponseObject, error) {
+	c, err := g.check(ctx, "ListObjectGrants",
+		Ref{Kind: string(req.Kind), Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.ListObjectGrants(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) ListOwnedObjects(ctx context.Context, req gen.ListOwnedObjectsRequestObject) (gen.ListOwnedObjectsResponseObject, error) {
+	c, err := g.check(ctx, "ListOwnedObjects",
+		Ref{Kind: "unit", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.ListOwnedObjects(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) ListPacks(ctx context.Context, req gen.ListPacksRequestObject) (gen.ListPacksResponseObject, error) {
 	c, err := g.check(ctx, "ListPacks",
 		Ref{Kind: "signed_in", Right: "read"})
@@ -702,6 +762,16 @@ func (g *Guard) ListProposals(ctx context.Context, req gen.ListProposalsRequestO
 	return resp, err
 }
 
+func (g *Guard) ListReceivedGrants(ctx context.Context, req gen.ListReceivedGrantsRequestObject) (gen.ListReceivedGrantsResponseObject, error) {
+	c, err := g.check(ctx, "ListReceivedGrants",
+		Ref{Kind: "unit", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.ListReceivedGrants(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) ListReports(ctx context.Context, req gen.ListReportsRequestObject) (gen.ListReportsResponseObject, error) {
 	c, err := g.check(ctx, "ListReports",
 		Ref{Kind: "list", Right: "read"})
@@ -749,6 +819,16 @@ func (g *Guard) MarkFindingExpected(ctx context.Context, req gen.MarkFindingExpe
 		return nil, err
 	}
 	resp, err := g.inner.MarkFindingExpected(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) MoveObject(ctx context.Context, req gen.MoveObjectRequestObject) (gen.MoveObjectResponseObject, error) {
+	c, err := g.check(ctx, "MoveObject",
+		Ref{Kind: string(req.Kind), Right: "administer", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.MoveObject(c.ctx, req)
 	return resp, err
 }
 
@@ -933,6 +1013,16 @@ func (g *Guard) PutModelRemedy(ctx context.Context, req gen.PutModelRemedyReques
 	return resp, err
 }
 
+func (g *Guard) PutObjectGrant(ctx context.Context, req gen.PutObjectGrantRequestObject) (gen.PutObjectGrantResponseObject, error) {
+	c, err := g.check(ctx, "PutObjectGrant",
+		Ref{Kind: string(req.Kind), Right: "administer", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.PutObjectGrant(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) PutProgramActions(ctx context.Context, req gen.PutProgramActionsRequestObject) (gen.PutProgramActionsResponseObject, error) {
 	c, err := g.check(ctx, "PutProgramActions",
 		Ref{Kind: "program", Right: "build", ID: string(req.Id), Field: "id"})
@@ -940,6 +1030,26 @@ func (g *Guard) PutProgramActions(ctx context.Context, req gen.PutProgramActions
 		return nil, err
 	}
 	resp, err := g.inner.PutProgramActions(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) PutUnitChannel(ctx context.Context, req gen.PutUnitChannelRequestObject) (gen.PutUnitChannelResponseObject, error) {
+	c, err := g.check(ctx, "PutUnitChannel",
+		Ref{Kind: "unit", Right: "administer", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.PutUnitChannel(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) PutUnitLimits(ctx context.Context, req gen.PutUnitLimitsRequestObject) (gen.PutUnitLimitsResponseObject, error) {
+	c, err := g.check(ctx, "PutUnitLimits",
+		Ref{Kind: "unit", Right: "administer", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.PutUnitLimits(c.ctx, req)
 	return resp, err
 }
 

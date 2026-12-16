@@ -1,5 +1,6 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { components } from '../api/schema';
+import { buildShareHandlers, createShareState, type ShareState } from './orgShare';
 
 const DEMO_REFUSALS = { days: 7, total: 12, operations: [{ operation: 'GetDataBrain', count: 7 }, { operation: 'ListDatasets', count: 5 }] };
 
@@ -20,6 +21,7 @@ export interface OrgState {
   roles: { sub: string; unit: string; role: Role }[];
   people: { sub: string; email: string }[];
   mode: 'off' | 'log' | 'on';
+  share?: ShareState;
 }
 
 const RANK: Role[] = ['viewer', 'analyst', 'scientist', 'approver', 'admin'];
@@ -120,5 +122,10 @@ export function buildOrgHandlers(base: string, state: OrgState = createOrgState(
     http.get(`${base}/me/units`, () => HttpResponse.json({ person: { sub: state.me, email: `${state.me}@example.com` }, roles: [], units: listDemoUnits(state), org })),
     http.get(`${base}/org/enforce`, () => HttpResponse.json({ mode: state.mode, ...(state.mode === 'off' ? {} : { refusals: DEMO_REFUSALS }) })),
     ...buildMemberHandlers(base, state),
+    ...buildShareHandlers(base, (state.share ??= createShareState()), {
+      name: (id) => state.units.find((u) => u.id === id)?.name ?? id,
+      path: (id) => pathOf(state, id),
+      admin: (id) => RANK.indexOf(gripOn(state, state.me, id)?.role ?? 'viewer') >= RANK.indexOf('approver'),
+    }),
   ];
 }

@@ -453,6 +453,19 @@ def test_failed_checks_are_recorded_and_the_rule_decides(
     assert {d["dataset"] for d in recipe["data"]} >= {"b_orders", "b_reviews"}
     assert all(d["snapshot"].isdigit() for d in recipe["data"])
     assert json.loads(item["trust"]["S"])["checks"]
+    owner = db.items[("MODEL#low-score-risk@b_orders", "OWNER")]
+    assert owner["unit"]["S"] == "u_root" and owner["gsi2pk"]["S"] == "UNITOBJ#u_root"
+
+
+def test_own_model_writes_the_owner_once_on_the_family_unit() -> None:
+    from ceap_jobs.brain.job import own_model
+
+    db = FakeDb()
+    own_model(db, "t", "repurchase@olist_orders_full", "u_care", "2026-12-16T00:00:00Z")
+    own_model(db, "t", "repurchase@olist_orders_full", "u_fraud", "2026-12-17T00:00:00Z")
+    owner = db.items[("MODEL#repurchase@olist_orders_full", "OWNER")]
+    assert owner["unit"]["S"] == "u_care" and owner["at"]["S"] == "2026-12-16T00:00:00Z"
+    assert owner["gsi2sk"]["S"] == "MODEL#repurchase@olist_orders_full"
 
 
 def test_learn_one_skips_an_outcome_another_path_learns() -> None:

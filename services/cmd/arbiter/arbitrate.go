@@ -49,6 +49,7 @@ type arbitrateDeps struct {
 	share     float64
 	events    publisher
 	personKey func(address string) string
+	rules     unitRules
 	now       func() time.Time
 }
 
@@ -110,6 +111,10 @@ func buildBatch(ctx context.Context, deps arbitrateDeps, run store.Run, spec pro
 	if err != nil {
 		return askBatch{}, err
 	}
+	contact, err := deps.rules.contact(ctx, run.ProgramID)
+	if err != nil {
+		return askBatch{}, err
+	}
 	addresses := map[string]map[string]string{}
 	var batch askBatch
 	for i := range props {
@@ -132,7 +137,8 @@ func buildBatch(ctx context.Context, deps arbitrateDeps, run store.Run, spec pro
 		}
 		a.PersonKey = deps.personKey(address)
 		shares := arbiter.ShareKeys(deps.limits, run.ProgramID, a.Channel, deps.now(), deps.share)
-		batch.pending = append(batch.pending, arbiter.Pending{Action: a, Spec: spec, Priority: spec.Arbitration.Priority, Shares: shares})
+		pending := arbiter.Pending{Action: a, Spec: spec, Priority: spec.Arbitration.Priority, Shares: shares}
+		batch.pending = append(batch.pending, contactShares(contact, pending, deps.now()))
 	}
 	return batch, nil
 }

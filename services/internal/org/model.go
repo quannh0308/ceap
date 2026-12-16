@@ -81,14 +81,55 @@ type Org struct {
 
 // Unit is one node of the tree. Only unit records store the path; every other record stores the unit id.
 type Unit struct {
-	ID      string
-	Org     string
-	Parent  string
-	Path    []string
-	Name    string
-	Kind    string
-	Rev     int
+	ID       string
+	Org      string
+	Parent   string
+	Path     []string
+	Name     string
+	Kind     string
+	Rev      int
+	Settings *Settings
+}
+
+// Settings holds what a unit sets for its subtree: the data request channel and the limits.
+type Settings struct {
 	Channel *Channel
+	Limits  Limits
+}
+
+// Channel is the unit's data request channel, or nil when the unit sets none.
+func (u Unit) Channel() *Channel {
+	if u.Settings == nil {
+		return nil
+	}
+	return u.Settings.Channel
+}
+
+// Limits are the limits the unit sets itself.
+func (u Unit) Limits() Limits {
+	if u.Settings == nil {
+		return Limits{}
+	}
+	return u.Settings.Limits
+}
+
+func (u *Unit) settings() Settings {
+	if u.Settings == nil {
+		return Settings{}
+	}
+	return *u.Settings
+}
+
+func (u *Unit) SetChannel(ch *Channel) {
+	s := u.settings()
+	s.Channel = ch
+	u.Settings = &s
+}
+
+func (u *Unit) SetLimits(l Limits) {
+	s := u.settings()
+	s.Limits = l
+	u.Settings = &s
 }
 
 func (u Unit) Depth() int { return len(u.Path) }
@@ -126,8 +167,10 @@ type Grant struct {
 	ID         string
 	Unit       string
 	Level      string
-	JoinHashed bool
 	Expires    time.Time
+	Owner      string
+	JoinHashed bool
+	Warned     bool
 }
 
 type decidedKey struct{}

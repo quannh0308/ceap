@@ -47,6 +47,9 @@ func convertUnit(v org.UnitView) gen.Unit {
 	if !v.InReach {
 		return out
 	}
+	if ch := v.Channel(); ch != nil {
+		out.Channel = &ch.Kind
+	}
 	out.MemberCount = &v.Members
 	if v.Grip != nil {
 		role, from := gen.Role(v.Grip.Role), v.Grip.From.ID

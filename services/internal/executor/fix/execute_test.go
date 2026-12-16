@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -115,5 +116,25 @@ func TestExecuteFixesCountsFailures(t *testing.T) {
 	_, err := ExecuteFixes(context.Background(), fixDeps(&memActions{listErr: boom}, nil, nil, nil), store.Run{RunID: "r1"}, fixSpec())
 	if !errors.Is(err, boom) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+type unitOwners map[string]string
+
+func (u unitOwners) GetOwner(_ context.Context, kind, id string) (org.Owner, bool, error) {
+	unit, ok := u[kind+"|"+id]
+	return org.Owner{Kind: kind, ID: id, Unit: unit}, ok, nil
+}
+
+func TestAFixJobCarriesTheProgramUnit(t *testing.T) {
+	actions := &memActions{actions: []store.Action{{RunID: "r1", ActionID: "a1", ProgramID: "data-fix", Subject: "2026-01-10", Kind: Kind, Status: store.StatusAllowed}}}
+	attempts, glue, events := &latestAttempts{memAttempts: newMemAttempts()}, newFakeGlue(), &memEvents{}
+	deps := fixDeps(actions, attempts, glue, events)
+	deps.Owners = unitOwners{"program|data-fix": "u_care"}
+	if _, err := ExecuteFixes(context.Background(), deps, store.Run{RunID: "r1"}, fixSpec()); err != nil {
+		t.Fatal(err)
+	}
+	if got := glue.args[0][UnitArg]; got != "u_care" {
+		t.Fatalf("--unit = %q, args %v", got, glue.args)
 	}
 }

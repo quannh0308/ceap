@@ -73,18 +73,18 @@ func (g glueJobs) startPlan(ctx context.Context, job, datasetID string, plan any
 	return nil
 }
 
-func buildHomeDeps(awsCfg aws.Config, cfg config.Config, blobs home.BlobStore, owners org.OwnerReader) api.HomeDeps {
+func buildHomeDeps(client glueStarter, cfg config.Config, blobs home.BlobStore, owners org.OwnerReader) api.HomeDeps {
 	deps := api.HomeDeps{Blobs: blobs, RollupJob: cfg.RollupJob, StatusJob: cfg.StatusJob, BrainJob: cfg.BrainJob}
 	if cfg.RollupJob != "" || cfg.StatusJob != "" {
-		deps.Jobs = glueJobs{client: glue.NewFromConfig(awsCfg), owners: owners}
+		deps.Jobs = glueJobs{client: client, owners: owners}
 	}
 	if cfg.BrainJob != "" {
-		deps.Brain = glueJobs{client: glue.NewFromConfig(awsCfg), owners: owners}
+		deps.Brain = glueJobs{client: client, owners: owners}
 	}
 	return deps
 }
 
-func buildChecksRunner(awsCfg aws.Config, cfg config.Config, owners org.OwnerReader) check.Runner {
+func buildChecksRunner(client glueStarter, cfg config.Config, owners org.OwnerReader) check.Runner {
 	if cfg.ChecksJob == "" {
 		return nil
 	}
@@ -92,5 +92,5 @@ func buildChecksRunner(awsCfg aws.Config, cfg config.Config, owners org.OwnerRea
 	if cfg.AnomalyJob != "" {
 		jobs = append(jobs, cfg.AnomalyJob)
 	}
-	return glueChecks{client: glue.NewFromConfig(awsCfg), jobs: jobs, owners: owners}
+	return glueChecks{client: client, jobs: jobs, owners: owners}
 }

@@ -44,10 +44,13 @@ func ttlOf(day string) (string, error) {
 }
 
 func (d *DynamoBudgets) buildIncrement(k BudgetKey, day, ttl string) types.TransactWriteItem {
+	if k.TTL != 0 {
+		ttl = strconv.FormatInt(k.TTL, 10)
+	}
 	return types.TransactWriteItem{Update: &types.Update{
 		TableName: aws.String(d.table),
 		Key: map[string]types.AttributeValue{
-			"pk": &types.AttributeValueMemberS{Value: k.PK}, "sk": &types.AttributeValueMemberS{Value: "DAY#" + day},
+			"pk": &types.AttributeValueMemberS{Value: k.PK}, "sk": &types.AttributeValueMemberS{Value: k.sortKey(day)},
 		},
 		UpdateExpression:         aws.String("ADD #used :one SET #cap = :cap, #ttl = :ttl"),
 		ConditionExpression:      aws.String("attribute_not_exists(#used) OR #used < :cap"),
@@ -138,7 +141,7 @@ func (d *DynamoBudgets) buildDecrement(k BudgetKey, day string) types.TransactWr
 	return types.TransactWriteItem{Update: &types.Update{
 		TableName: aws.String(d.table),
 		Key: map[string]types.AttributeValue{
-			"pk": &types.AttributeValueMemberS{Value: k.PK}, "sk": &types.AttributeValueMemberS{Value: "DAY#" + day},
+			"pk": &types.AttributeValueMemberS{Value: k.PK}, "sk": &types.AttributeValueMemberS{Value: k.sortKey(day)},
 		},
 		UpdateExpression:          aws.String("ADD #used :minus"),
 		ConditionExpression:       aws.String("#used > :zero"),

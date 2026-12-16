@@ -11,6 +11,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/appkit/ragenrich"
 	"github.com/quannh0308/ceap/services/internal/chooser"
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/program"
 )
 
@@ -49,6 +50,14 @@ func buildEstimate(res *ragenrich.FillResult, note string) chooser.Estimate {
 }
 
 func (e *Estimator) callOne(ctx context.Context, c call) (*ragenrich.FillResult, string, error) {
+	var limit *org.LimitError
+	if err := e.checkUnit(ctx, c.run.ProgramID); errors.As(err, &limit) {
+		e.count(func(s *chooser.EnrichSummary) { s.OverBudget++ })
+		slog.WarnContext(ctx, "grounded enrich call stopped by a limit", "actionId", c.actionID, "unit", limit.Unit, "error", err.Error())
+		return nil, NoteOverBudget, nil
+	} else if err != nil {
+		return nil, "", err
+	}
 	if !e.reserve() {
 		e.count(func(s *chooser.EnrichSummary) { s.OverBudget++ })
 		return nil, NoteOverBudget, nil
@@ -86,6 +95,13 @@ func (e *Estimator) count(update func(s *chooser.EnrichSummary)) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	update(e.summary)
+}
+
+func (e *Estimator) checkUnit(ctx context.Context, programID string) error {
+	if e.deps.Limit == nil {
+		return nil
+	}
+	return e.deps.Limit(ctx, programID, e.summary.CostPerCallUSD)
 }
 
 func (e *Estimator) reserve() bool {

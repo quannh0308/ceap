@@ -972,7 +972,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Name how the dataset's owner receives data requests, by copy, a signed webhook or a hand-off file (approvers group only) */
+        /** Set the dataset's owning unit and steward; needs administer on the old and the new unit. Data request channels are set on the unit */
         put: operations["setDataOwner"];
         post?: never;
         delete?: never;
@@ -1661,6 +1661,185 @@ export interface paths {
         };
         /** List the caller's roles and the units in the caller's reach */
         get: operations["listMyUnits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objects/{kind}/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description dataset, program, model, memo or report */
+                kind: components["parameters"]["ObjectKind"];
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move one dataset, program, model, memo or report to another unit; needs administer on both units */
+        post: operations["moveObject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objects/{kind}/{id}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description dataset, program, model, memo or report */
+                kind: components["parameters"]["ObjectKind"];
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        /** List the grants of one object */
+        get: operations["listObjectGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/objects/{kind}/{id}/grants/{unit}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description dataset, program, model, memo or report */
+                kind: components["parameters"]["ObjectKind"];
+                id: components["parameters"]["ObjectId"];
+                unit: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Let another unit and its subtree read or use one object for up to 90 days; a grant never gives build, approve or administer */
+        put: operations["putObjectGrant"];
+        post?: never;
+        /** Remove a grant */
+        delete: operations["deleteObjectGrant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/org/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the open data requests the caller may answer, and the grant notices of units the caller administers */
+        get: operations["getInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/org/inbox/{dataset}/{needId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset: string;
+                needId: components["parameters"]["NeedId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer an open data request; an approver of the dataset's unit or its steward may */
+        post: operations["answerInboxRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/org/units/{id}/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        /** Read a unit's budgets with this month's spend and reservations, and the contact rules that hold on it */
+        get: operations["getUnitLimits"];
+        /** Set a unit's limits; a child limit is never above its parent's, and contact rules only get stricter */
+        put: operations["putUnitLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/org/units/{id}/channel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set how a unit's data requests are also delivered, by copy, a signed webhook or a hand-off file; it holds on the subtree */
+        put: operations["putUnitChannel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/org/units/{id}/objects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        /** List the objects a unit and its subtree own, each with its steward and the grants it gave */
+        get: operations["listOwnedObjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/org/units/{id}/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        /** List the grants a unit and the units above it received */
+        get: operations["listReceivedGrants"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2395,20 +2574,146 @@ export interface components {
             sentAt: string;
             updatedBy?: string;
         };
+        /** @description The owning unit and steward of a dataset, or for a unit channel how requests are delivered */
         DataOwnerInput: {
-            /** @enum {string} */
-            channel: "copy" | "webhook" | "hand_off";
+            /** @description Move the dataset to this unit; needs administer on both units */
+            unit?: string;
+            /** @description The sub of the steward; empty removes the steward */
+            steward?: string;
+            /**
+             * @description Only for a unit channel
+             * @enum {string}
+             */
+            channel?: "copy" | "webhook" | "hand_off";
             /** @description The https webhook url */
             url?: string;
             /** @description The webhook signing secret; stored in the secrets store */
             secret?: string;
         };
-        DataOwner: {
+        ObjectOwner: {
+            kind: string;
+            id: string;
+            unit: string;
+            unitName: string;
+            steward?: string;
+        };
+        ObjectMove: {
+            unit: string;
+        };
+        GrantInput: {
+            /**
+             * @description read by default
+             * @enum {string}
+             */
+            level?: "read" | "use";
+            joinHashed?: boolean;
+            /**
+             * Format: date-time
+             * @description At most 90 days from now; 90 days by default
+             */
+            expires?: string;
+        };
+        Grant: {
+            kind: string;
+            id: string;
+            /** @description The unit that received the grant */
+            unit: string;
+            unitName: string;
+            ownerUnit?: string;
+            ownerUnitName?: string;
             /** @enum {string} */
-            channel: "copy" | "webhook" | "hand_off";
-            url?: string;
-            /** @description True when a signing secret is stored */
-            signed: boolean;
+            level: "read" | "use";
+            joinHashed: boolean;
+            /** Format: date-time */
+            expires: string;
+            /** @description True when the grant expires within 7 days */
+            expiresSoon: boolean;
+        };
+        GrantList: {
+            items: components["schemas"]["Grant"][];
+        };
+        OwnedObject: {
+            kind: string;
+            id: string;
+            unit: string;
+            unitName: string;
+            steward?: string;
+            stewardEmail?: string;
+            /** @description The data owner channel this dataset kept from before units */
+            channelBeforeUnits?: string;
+            grants: components["schemas"]["Grant"][];
+        };
+        OwnedList: {
+            items: components["schemas"]["OwnedObject"][];
+        };
+        InboxRequest: {
+            dataset: string;
+            needId: string;
+            what: string;
+            status: string;
+            by: string;
+            /** Format: date-time */
+            at: string;
+            unit: string;
+            unitName: string;
+            /** @description True when the caller sees it as the dataset's steward */
+            steward: boolean;
+            channel?: string;
+            answeredBy?: string;
+        };
+        InboxNotice: {
+            unit: string;
+            kind: string;
+            text: string;
+            /** Format: date-time */
+            at: string;
+        };
+        Inbox: {
+            requests: components["schemas"]["InboxRequest"][];
+            notices: components["schemas"]["InboxNotice"][];
+        };
+        InboxAnswer: {
+            /** @enum {string} */
+            status: "accepted" | "declined";
+        };
+        QuietHours: {
+            /** @description UTC hour the quiet window starts */
+            from: number;
+            /** @description UTC hour the quiet window ends */
+            to: number;
+        };
+        LimitsInput: {
+            aiUsdMonth?: number;
+            glueUsdMonth?: number;
+            asksPerPerson30d?: number;
+            quietHours?: components["schemas"]["QuietHours"];
+        };
+        BudgetLimit: {
+            /** @enum {string} */
+            kind: "ai" | "glue";
+            /** @description The limit this unit sets */
+            own?: number;
+            /** @description The limit that holds */
+            limit?: number;
+            from?: string;
+            fromName?: string;
+            parentLimit?: number;
+            /** @description US dollars spent this month by the unit and its subtree */
+            spent: number;
+            /** @description US dollars held for Glue jobs that have not ended */
+            reserved: number;
+        };
+        UnitLimits: {
+            unit: string;
+            unitName: string;
+            budgets: components["schemas"]["BudgetLimit"][];
+            own: components["schemas"]["LimitsInput"];
+            /** @description The strictest rule on the path */
+            asksPerPerson30d?: number;
+            asksFrom?: string;
+            /** @description Every quiet UTC hour on the path */
+            quietHours: number[];
+            quietFrom: string[];
         };
         NeedReview: {
             /** @enum {string} */
@@ -4540,6 +4845,8 @@ export interface components {
             role?: components["schemas"]["Role"];
             /** @description The unit where the caller's highest role on this unit is held */
             roleFrom?: string;
+            /** @description How this unit's data requests are also delivered, when the unit sets a channel */
+            channel?: string;
         };
         UnitList: {
             org: components["schemas"]["Org"];
@@ -4603,28 +4910,6 @@ export interface components {
         ShadowCount: {
             operation: string;
             count: number;
-        };
-        /** @description The one unit that owns an object (41d adds the routes that read and move it) */
-        Owner: {
-            /** @enum {string} */
-            kind: "dataset" | "program" | "model" | "memo" | "report";
-            id: string;
-            unit: string;
-            steward?: string;
-            /** Format: date-time */
-            at?: string;
-        };
-        /** @description Lets one other unit and its subtree read or use one object (41d adds the routes) */
-        Grant: {
-            /** @enum {string} */
-            kind: "dataset" | "program" | "model" | "memo" | "report";
-            id: string;
-            unit: string;
-            /** @enum {string} */
-            level: "read" | "use";
-            joinHashed?: boolean;
-            /** Format: date-time */
-            expires?: string;
         };
         Error: {
             code: string;
@@ -4728,6 +5013,9 @@ export interface components {
         /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
         UnitFilter: string;
         UnitId: string;
+        /** @description dataset, program, model, memo or report */
+        ObjectKind: string;
+        ObjectId: string;
         NeedId: string;
         DocId: string;
         PinId: string;
@@ -6449,13 +6737,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The owner channel */
+            /** @description The owner */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DataOwner"];
+                    "application/json": components["schemas"]["ObjectOwner"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -7703,6 +7991,322 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    moveObject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description dataset, program, model, memo or report */
+                kind: components["parameters"]["ObjectKind"];
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObjectMove"];
+            };
+        };
+        responses: {
+            /** @description The owner after the move */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectOwner"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listObjectGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description dataset, program, model, memo or report */
+                kind: components["parameters"]["ObjectKind"];
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grants */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putObjectGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description dataset, program, model, memo or report */
+                kind: components["parameters"]["ObjectKind"];
+                id: components["parameters"]["ObjectId"];
+                unit: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantInput"];
+            };
+        };
+        responses: {
+            /** @description The grant */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Grant"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteObjectGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description dataset, program, model, memo or report */
+                kind: components["parameters"]["ObjectKind"];
+                id: components["parameters"]["ObjectId"];
+                unit: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grant is removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The inbox */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inbox"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    answerInboxRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset: string;
+                needId: components["parameters"]["NeedId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxAnswer"];
+            };
+        };
+        responses: {
+            /** @description The request after the answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getUnitLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putUnitLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LimitsInput"];
+            };
+        };
+        responses: {
+            /** @description The limits after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitLimits"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putUnitChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataOwnerInput"];
+            };
+        };
+        responses: {
+            /** @description The unit after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unit"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listOwnedObjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The objects */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnedList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listReceivedGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UnitId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grants */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getEnforce: {

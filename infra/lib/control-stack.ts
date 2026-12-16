@@ -21,6 +21,7 @@ import { NAMESPACE } from './data-stack';
 import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
 import { addBrainSchedule } from './brain-schedule';
+import { addGlueEndTarget, addOrgDailySchedule } from './org-schedule';
 import { brainJobName, busName, checksJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { MonitorGate } from './monitor-job';
@@ -57,6 +58,17 @@ export const ORG_ROUTES: [string, apigw.HttpMethod][] = [
   ['/me/units', apigw.HttpMethod.GET],
   ['/org/enforce', apigw.HttpMethod.GET],
   ['/org/enforce', apigw.HttpMethod.PUT],
+  ['/objects/{kind}/{id}/move', apigw.HttpMethod.POST],
+  ['/objects/{kind}/{id}/grants', apigw.HttpMethod.GET],
+  ['/objects/{kind}/{id}/grants/{unit}', apigw.HttpMethod.PUT],
+  ['/objects/{kind}/{id}/grants/{unit}', apigw.HttpMethod.DELETE],
+  ['/org/inbox', apigw.HttpMethod.GET],
+  ['/org/inbox/{dataset}/{needId}', apigw.HttpMethod.POST],
+  ['/org/units/{id}/limits', apigw.HttpMethod.GET],
+  ['/org/units/{id}/limits', apigw.HttpMethod.PUT],
+  ['/org/units/{id}/channel', apigw.HttpMethod.PUT],
+  ['/org/units/{id}/objects', apigw.HttpMethod.GET],
+  ['/org/units/{id}/received', apigw.HttpMethod.GET],
 ];
 
 export const ROUTES: [string, apigw.HttpMethod][] = [
@@ -244,14 +256,14 @@ export class ControlStack extends Stack {
     this.agent = this.createAgent(props, removalPolicy);
     this.scorer = this.createScorer(props);
     this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
-    new FixResources(this, 'Fix', { config, executor: this.executor });
+    addGlueEndTarget(new FixResources(this, 'Fix', { config, executor: this.executor }).rule, handler);
     if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config, this.run.stateMachine.stateMachineArn);
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, bus: this.bus, proposer: this.proposer, apiFunctionArn: apiFunctionArn(props.config), removalPolicy });
     new MonitorGate(this, 'MonitorGate', { config, key: props.key, bus: this.bus, handler, removalPolicy });
     this.createDashboard(config, handler);
     this.slo = new SloAlarms(this, 'Slo', { config, key: props.key, api: this.api, queues: [this.work.queue], deadLetters: [this.work.deadLetters] });
-    [buildAlarmReadStatement(config), buildShadowReadStatement()].forEach((st) => handler.addToRolePolicy(st));
+    [buildAlarmReadStatement(), buildShadowReadStatement()].forEach((st) => handler.addToRolePolicy(st));
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
     new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
     new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });
@@ -345,6 +357,7 @@ export class ControlStack extends Stack {
     handler.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [apiFunctionArn(props.config)] }));
     addReceiptsRule(this, props.config, props.artifacts, handler);
     addBrainSchedule(this, props.config, handler);
+    addOrgDailySchedule(this, props.config, handler);
   }
 
   private buildApiEnvironment(props: ControlStackProps): Record<string, string> {

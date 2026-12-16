@@ -45,3 +45,16 @@ test('the run machine takes the unit the API puts in its input', () => {
   const states = Object.values(machines['ceap-test-run'].States);
   expect(states.some((s) => s.Assign?.unit === "{% $exists($states.input.unit) ? $states.input.unit : 'u_root' %}")).toBe(true);
 });
+
+test('the train machine writes the model owner once, on the program unit, and goes on when it exists', () => {
+  const states = machines['ceap-test-train'].States as Record<string, State & { Next?: string; Catch?: { ErrorEquals: string[]; Next: string }[] }>;
+  const own = states.OwnModel;
+  const args = own.Arguments as unknown as { ConditionExpression: string; Item: string };
+  expect(own.Resource).toContain('dynamodb:putItem');
+  expect(args.ConditionExpression).toBe('attribute_not_exists(pk)');
+  expect(args.Item).toContain("'sk': {'S': 'OWNER'}");
+  expect(args.Item).toContain("'unit': {'S': $unit}");
+  expect(own.Next).toBe('Features');
+  expect(own.Catch).toEqual([{ ErrorEquals: ['DynamoDb.ConditionalCheckFailedException'], Next: 'Features' }]);
+  expect(states.NextVersion.Next).toBe('OwnModel');
+});

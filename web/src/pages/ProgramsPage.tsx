@@ -41,7 +41,7 @@ export function ProgramsPage() {
   const { loading, ids } = useProgramIds();
   return (
     <div className="page">
-      <PageHeader title="Programs" subtitle="Each program finds one kind of missing value and fixes it." actions={<LinkButton to="/programs/new" icon="add">New program</LinkButton>} />
+      <PageHeader title="Programs" subtitle="Each program finds one kind of missing value and fixes it." actions={<><LinkButton to="/programs/requests" variant="outlined">Requests</LinkButton><LinkButton to="/programs/new" icon="add">New program</LinkButton></>} />
       {loading && <Skeleton />}
       {!loading && ids.length === 0 && <EmptyState title="No program yet" text="Set up a program to find and fix missing values." action={<LinkButton to="/programs/new">New program</LinkButton>} />}
       <ul className="card-grid">{ids.map((id) => <ProgramItem key={id} id={id} />)}</ul>

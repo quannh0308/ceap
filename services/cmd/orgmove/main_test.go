@@ -106,7 +106,7 @@ func TestMoveWritesThenASecondRunWritesZero(t *testing.T) {
 	if err := run(ctx, out, devTable(), devPool(), sm, m, o); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "owner: wrote 6, already there 0") || m.Enforce != org.ModeLog || m.Units[org.RootUnit].Channel == nil || m.Units[org.RootUnit].Channel.SecretName != "ceap/dev/unit/u_root/owner-webhook" || len(sm.created) != 1 {
+	if !strings.Contains(out.String(), "owner: wrote 6, already there 0") || m.Enforce != org.ModeLog || m.Units[org.RootUnit].Channel() == nil || m.Units[org.RootUnit].Channel().SecretName != "ceap/dev/unit/u_root/owner-webhook" || len(sm.created) != 1 {
 		t.Fatalf("first run:\n%s %+v", out, m.Units[org.RootUnit])
 	}
 	out.Reset()

@@ -12,6 +12,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/appkit/ragenrich"
 	"github.com/quannh0308/ceap/services/internal/chooser"
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -257,5 +258,21 @@ func TestEstimatorErrorsStopTheRun(t *testing.T) {
 	}
 	if NewEstimator(f.deps, buildSpec(2)).Summarize(nil) != nil {
 		t.Fatal("a summary without a call")
+	}
+}
+
+func TestAUnitAILimitStopsTheCallsAndAReadErrorFails(t *testing.T) {
+	f := liveFixture()
+	f.deps.Limit = func(context.Context, string, float64) error {
+		return &org.LimitError{Kind: org.KindAI, Unit: "u_retail", UnitName: "Retail", Limit: 1}
+	}
+	e := NewEstimator(f.deps, buildSpec(2))
+	got, err := e.EstimateGaps(context.Background(), buildRun(store.ModeLive), enrichAction(), gapsOf("85123A"))
+	if err != nil || got["g-85123A"].Note != NoteOverBudget || e.Summarize(nil).OverBudget == 0 || f.spend.total != 0 {
+		t.Fatalf("estimate %+v err %v spend %v", got, err, f.spend.total)
+	}
+	f.deps.Limit = func(context.Context, string, float64) error { return errors.New("table down") }
+	if _, err := NewEstimator(f.deps, buildSpec(2)).EstimateGaps(context.Background(), buildRun(store.ModeLive), enrichAction(), gapsOf("85123A")); err == nil {
+		t.Fatal("a read error must fail the estimate")
 	}
 }

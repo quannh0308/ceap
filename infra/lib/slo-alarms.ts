@@ -86,9 +86,6 @@ export class SloAlarms extends Construct {
   }
 }
 
-export function buildAlarmReadStatement(config: StageConfig): iam.PolicyStatement {
-  return new iam.PolicyStatement({
-    actions: ['cloudwatch:DescribeAlarms'],
-    resources: [`arn:aws:cloudwatch:${config.region}:${config.account}:alarm:${alarmPrefix(config)}*`],
-  });
+export function buildAlarmReadStatement(): iam.PolicyStatement {
+  return new iam.PolicyStatement({ actions: ['cloudwatch:DescribeAlarms'], resources: ['*'] });
 }

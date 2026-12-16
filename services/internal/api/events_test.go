@@ -13,9 +13,40 @@ import (
 
 type fakeScheduledRuns struct {
 	started, files, mined, refreshed, briefs []string
-	learned                                  int
+	learned, swept                           int
 	gates                                    []MonitorGateEvent
 	checks                                   []RemedyCheckEvent
+	scores                                   []ScoreEvent
+	ended                                    []GlueEndedEvent
+}
+
+func (f *fakeScheduledRuns) OrgDaily(context.Context) error {
+	f.swept++
+	return nil
+}
+
+func (f *fakeScheduledRuns) StartScores(_ context.Context, e ScoreEvent) error {
+	f.scores = append(f.scores, e)
+	return nil
+}
+
+func (f *fakeScheduledRuns) GlueEnded(_ context.Context, e GlueEndedEvent) error {
+	f.ended = append(f.ended, e)
+	return nil
+}
+
+func TestRouteEventsSendsTheOrgEvents(t *testing.T) {
+	runs := &fakeScheduledRuns{}
+	route := RouteEvents(nil, runs)
+	for _, raw := range []string{`{"orgDaily":"daily"}`, `{"scoreDaily":{"job":"ceap-dev-score","programs":[{"program":"p"}]}}`,
+		`{"glueEnded":{"jobName":"ceap-dev-brain","jobRunId":"jr_1","state":"SUCCEEDED"}}`} {
+		if _, err := route(context.Background(), json.RawMessage(raw)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if runs.swept != 1 || len(runs.scores) != 1 || len(runs.scores[0].Programs) != 1 || len(runs.ended) != 1 || runs.ended[0].JobRunID != "jr_1" {
+		t.Fatalf("runs = %+v", runs)
+	}
 }
 
 func (f *fakeScheduledRuns) MonitorGate(_ context.Context, e MonitorGateEvent) error {

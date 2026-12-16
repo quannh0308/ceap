@@ -28,6 +28,7 @@ type Store interface {
 // Manager changes the tree and the roles; every change checks the caller's role and writes one audit entry.
 type Manager struct {
 	Store    Store
+	Records  Records
 	Resolver *Resolver
 	Trail    audit.Trail
 	Now      func() time.Time

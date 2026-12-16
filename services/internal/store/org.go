@@ -79,6 +79,12 @@ type unitItem struct {
 	Channel       string `dynamodbav:"channel,omitempty"`
 	ChannelURL    string `dynamodbav:"channelUrl,omitempty"`
 	ChannelSecret string `dynamodbav:"channelSecret,omitempty"`
+
+	AIUSDMonth       *float64 `dynamodbav:"aiUsdMonth,omitempty"`
+	GlueUSDMonth     *float64 `dynamodbav:"glueUsdMonth,omitempty"`
+	AsksPerPerson30d *int     `dynamodbav:"asksPerPerson30d,omitempty"`
+	QuietFrom        *int     `dynamodbav:"quietFrom,omitempty"`
+	QuietTo          *int     `dynamodbav:"quietTo,omitempty"`
 }
 
 type memberItem struct {
@@ -112,6 +118,8 @@ type ownerItem struct {
 	At      string `dynamodbav:"at"`
 	GSI2PK  string `dynamodbav:"gsi2pk"`
 	GSI2SK  string `dynamodbav:"gsi2sk"`
+	GSI1PK  string `dynamodbav:"gsi1pk,omitempty"`
+	GSI1SK  string `dynamodbav:"gsi1sk,omitempty"`
 }
 
 type grantItem struct {
@@ -120,6 +128,10 @@ type grantItem struct {
 	Level      string `dynamodbav:"level"`
 	JoinHashed bool   `dynamodbav:"joinHashed"`
 	Expires    string `dynamodbav:"expires"`
+	Owner      string `dynamodbav:"owner,omitempty"`
+	Warned     bool   `dynamodbav:"warned,omitempty"`
+	GSI1PK     string `dynamodbav:"gsi1pk,omitempty"`
+	GSI1SK     string `dynamodbav:"gsi1sk,omitempty"`
 }
 
 func stringValue(v string) *types.AttributeValueMemberS {
@@ -212,18 +224,39 @@ func (s *Orgs) PutOrg(ctx context.Context, o org.Org) error {
 }
 
 func toUnitItem(u org.Unit) unitItem {
-	ch := org.Channel{}
-	if u.Channel != nil {
-		ch = *u.Channel
+	ch, l := org.Channel{}, u.Limits()
+	if c := u.Channel(); c != nil {
+		ch = *c
 	}
-	return unitItem{PK: UnitKey(u.ID), SK: metaSK, Org: u.Org, Parent: u.Parent, Path: "/" + strings.Join(u.Path, "/"), Depth: u.Depth(),
+	it := unitItem{PK: UnitKey(u.ID), SK: metaSK, Org: u.Org, Parent: u.Parent, Path: "/" + strings.Join(u.Path, "/"), Depth: u.Depth(),
 		Name: u.Name, Kind: u.Kind, Rev: u.Rev, GSI1PK: "ORGUNITS#" + u.Org, GSI1SK: u.ID,
-		Channel: ch.Kind, ChannelURL: ch.URL, ChannelSecret: ch.SecretName}
+		Channel: ch.Kind, ChannelURL: ch.URL, ChannelSecret: ch.SecretName,
+		AIUSDMonth: l.AIUSDMonth, GlueUSDMonth: l.GlueUSDMonth, AsksPerPerson30d: l.AsksPerPerson30d}
+	if q := l.Quiet; q != nil {
+		it.QuietFrom, it.QuietTo = &q.From, &q.To
+	}
+	return it
 }
 
 func fromUnitItem(it unitItem) org.Unit {
 	return org.Unit{ID: strings.TrimPrefix(it.PK, "UNIT#"), Org: it.Org, Parent: it.Parent, Path: strings.Split(strings.TrimPrefix(it.Path, "/"), "/"),
-		Name: it.Name, Kind: it.Kind, Rev: it.Rev, Channel: readChannel(it)}
+		Name: it.Name, Kind: it.Kind, Rev: it.Rev, Settings: readSettings(it)}
+}
+
+func readSettings(it unitItem) *org.Settings {
+	ch, l := readChannel(it), readLimits(it)
+	if ch == nil && l == (org.Limits{}) {
+		return nil
+	}
+	return &org.Settings{Channel: ch, Limits: l}
+}
+
+func readLimits(it unitItem) org.Limits {
+	l := org.Limits{AIUSDMonth: it.AIUSDMonth, GlueUSDMonth: it.GlueUSDMonth, AsksPerPerson30d: it.AsksPerPerson30d}
+	if it.QuietFrom != nil && it.QuietTo != nil {
+		l.Quiet = &org.Quiet{From: *it.QuietFrom, To: *it.QuietTo}
+	}
+	return l
 }
 
 func readChannel(it unitItem) *org.Channel {
@@ -398,9 +431,17 @@ func (s *Orgs) GetOwner(ctx context.Context, kind, id string) (org.Owner, bool, 
 
 // PutOwner writes an object's owner item once; an object that already has one gives org.ErrExists.
 func (s *Orgs) PutOwner(ctx context.Context, o org.Owner) error {
+	return s.putNew(ctx, toOwnerItem(o))
+}
+
+func toOwnerItem(o org.Owner) ownerItem {
 	pk := OwnerPK(o.Kind, o.ID)
-	return s.putNew(ctx, ownerItem{PK: pk, SK: ownerSK, Org: org.DefaultOrg, Unit: o.Unit, Steward: o.Steward, At: formatTime(o.At),
-		GSI2PK: UnitObjectsKey(o.Unit), GSI2SK: pk})
+	it := ownerItem{PK: pk, SK: ownerSK, Org: org.DefaultOrg, Unit: o.Unit, Steward: o.Steward, At: formatTime(o.At),
+		GSI2PK: UnitObjectsKey(o.Unit), GSI2SK: pk}
+	if o.Steward != "" {
+		it.GSI1PK, it.GSI1SK = StewardKey(o.Steward), pk
+	}
+	return it
 }
 
 func (s *Orgs) ListGrants(ctx context.Context, kind, id string) ([]org.Grant, error) {
@@ -409,15 +450,7 @@ func (s *Orgs) ListGrants(ctx context.Context, kind, id string) ([]org.Grant, er
 	if err != nil {
 		return nil, fmt.Errorf("list grants of %s %s: %w", kind, id, err)
 	}
-	var rows []grantItem
-	if err := attributevalue.UnmarshalListOfMaps(items, &rows); err != nil {
-		return nil, fmt.Errorf("decode grants: %w", err)
-	}
-	out := make([]org.Grant, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, org.Grant{Kind: kind, ID: id, Unit: strings.TrimPrefix(r.SK, "UNIT#"), Level: r.Level, JoinHashed: r.JoinHashed, Expires: parseTime(r.Expires)})
-	}
-	return out, nil
+	return decodeGrants(items)
 }
 
 type modeItem struct {
@@ -447,5 +480,5 @@ func (s *Orgs) PutNewMode(ctx context.Context, m org.Mode) error {
 // NewOrgManager builds the tree and role manager of one stage over its state table.
 func NewOrgManager(client OrgAPI, table, stage string) *org.Manager {
 	orgs := NewOrgs(client, table)
-	return &org.Manager{Store: orgs, Resolver: org.NewResolver(orgs, time.Now), Trail: NewAudit(client, table, stage).Trail(time.Now), Now: time.Now}
+	return &org.Manager{Store: orgs, Records: orgs, Resolver: org.NewResolver(orgs, time.Now), Trail: NewAudit(client, table, stage).Trail(time.Now), Now: time.Now}
 }

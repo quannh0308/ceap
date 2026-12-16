@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -33,6 +34,7 @@ type Deps struct {
 	Attempts Attempts
 	Jobs     JobRunner
 	Events   Publisher
+	Owners   org.OwnerReader
 	Stage    string
 	Now      func() time.Time
 }
@@ -92,6 +94,11 @@ func executeFix(ctx context.Context, deps Deps, a store.Action, spec program.Act
 	act := Action{
 		Program: a.ProgramID, Subject: a.Subject, ActionID: a.ActionID, RunID: a.RunID,
 		Job: program.ResolveJob(spec.Job, deps.Stage), Attempt: NextAttempt(latest, found), Arguments: spec.Arguments,
+	}
+	if deps.Owners != nil {
+		if act.Unit, err = org.UnitOf(ctx, deps.Owners, "program", a.ProgramID); err != nil {
+			return err
+		}
 	}
 	jobRunID, err := RunFix(ctx, deps.Attempts, deps.Jobs, act, deps.Now().UTC())
 	if err != nil {

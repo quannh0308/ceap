@@ -41,6 +41,7 @@ type Deps struct {
 	Datasets DatasetReader
 	Apps     AppDeps
 	Spend    SpendStore
+	Limit    func(ctx context.Context, programID string, cost float64) error
 	Costs    func(appID, name string) float64
 	Catalog  string
 	Now      func() time.Time

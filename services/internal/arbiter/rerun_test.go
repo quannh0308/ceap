@@ -27,9 +27,9 @@ func TestRerunKeys(t *testing.T) {
 		budget map[string]float64
 		want   []BudgetKey
 	}{
-		{nil, []BudgetKey{{RerunsRunningPK, 2}, {RerunsPerDayPK, 10}}},
-		{map[string]float64{"job_reruns_concurrent": 1, "job_reruns_per_day": 4}, []BudgetKey{{RerunsRunningPK, 1}, {RerunsPerDayPK, 4}}},
-		{map[string]float64{"job_reruns_concurrent": 9, "job_reruns_per_day": 90}, []BudgetKey{{RerunsRunningPK, 2}, {RerunsPerDayPK, 10}}},
+		{nil, []BudgetKey{{PK: RerunsRunningPK, Cap: 2}, {PK: RerunsPerDayPK, Cap: 10}}},
+		{map[string]float64{"job_reruns_concurrent": 1, "job_reruns_per_day": 4}, []BudgetKey{{PK: RerunsRunningPK, Cap: 1}, {PK: RerunsPerDayPK, Cap: 4}}},
+		{map[string]float64{"job_reruns_concurrent": 9, "job_reruns_per_day": 90}, []BudgetKey{{PK: RerunsRunningPK, Cap: 2}, {PK: RerunsPerDayPK, Cap: 10}}},
 	}
 	for _, tc := range cases {
 		if diff := cmp.Diff(tc.want, RerunKeys(buildSpec(tc.budget))); diff != "" {

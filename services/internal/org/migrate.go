@@ -86,7 +86,7 @@ func PlanRootMove(c Census, name string, now time.Time) (Plan, error) {
 		p.Members = append(p.Members, Member{Sub: u.Sub, Unit: RootUnit, Role: role, Email: u.Email, By: "orgmove", At: now.UTC()})
 	}
 	p.RootChannel, p.Overrides = chooseRootChannel(c.Objects, c.Channels)
-	root.Channel = &p.RootChannel
+	root.SetChannel(&p.RootChannel)
 	p.Root = root
 	return p, nil
 }

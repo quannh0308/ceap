@@ -1560,7 +1560,7 @@ paths:
       operationId: setDataOwner
       x-ceap-right: administer
       x-ceap-object: dataset:path.id
-      summary: Name how the dataset's owner receives data requests, by copy, a signed webhook or a hand-off file (approvers group only)
+      summary: Set the dataset's owning unit and steward; needs administer on the old and the new unit. Data request channels are set on the unit
       requestBody:
         required: true
         content:
@@ -1569,11 +1569,11 @@ paths:
               $ref: "#/components/schemas/DataOwnerInput"
       responses:
         "200":
-          description: The owner channel
+          description: The owner
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DataOwner"
+                $ref: "#/components/schemas/ObjectOwner"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -2843,6 +2843,294 @@ paths:
                 $ref: "#/components/schemas/MyUnits"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /objects/{kind}/{id}/move:
+    parameters:
+      - $ref: "#/components/parameters/ObjectKind"
+      - $ref: "#/components/parameters/ObjectId"
+    post:
+      operationId: moveObject
+      x-ceap-right: administer
+      x-ceap-object: any:path.id
+      summary: Move one dataset, program, model, memo or report to another unit; needs administer on both units
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ObjectMove"
+      responses:
+        "200":
+          description: The owner after the move
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectOwner"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /objects/{kind}/{id}/grants:
+    parameters:
+      - $ref: "#/components/parameters/ObjectKind"
+      - $ref: "#/components/parameters/ObjectId"
+    get:
+      operationId: listObjectGrants
+      x-ceap-right: read
+      x-ceap-object: any:path.id
+      summary: List the grants of one object
+      responses:
+        "200":
+          description: The grants
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /objects/{kind}/{id}/grants/{unit}:
+    parameters:
+      - $ref: "#/components/parameters/ObjectKind"
+      - $ref: "#/components/parameters/ObjectId"
+      - name: unit
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 40 }
+    put:
+      operationId: putObjectGrant
+      x-ceap-right: administer
+      x-ceap-object: any:path.id
+      summary: Let another unit and its subtree read or use one object for up to 90 days; a grant never gives build, approve or administer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantInput"
+      responses:
+        "200":
+          description: The grant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      operationId: deleteObjectGrant
+      x-ceap-right: administer
+      x-ceap-object: any:path.id
+      summary: Remove a grant
+      responses:
+        "204":
+          description: The grant is removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /org/inbox:
+    get:
+      operationId: getInbox
+      x-ceap-right: read
+      x-ceap-object: signed_in
+      summary: List the open data requests the caller may answer, and the grant notices of units the caller administers
+      responses:
+        "200":
+          description: The inbox
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Inbox"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /org/inbox/{dataset}/{needId}:
+    parameters:
+      - name: dataset
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 64 }
+      - $ref: "#/components/parameters/NeedId"
+    post:
+      operationId: answerInboxRequest
+      x-ceap-right: read
+      x-ceap-object: dataset:path.dataset
+      summary: Answer an open data request; an approver of the dataset's unit or its steward may
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InboxAnswer"
+      responses:
+        "200":
+          description: The request after the answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /org/units/{id}/limits:
+    parameters:
+      - $ref: "#/components/parameters/UnitId"
+    get:
+      operationId: getUnitLimits
+      x-ceap-right: read
+      x-ceap-object: unit:path.id
+      summary: Read a unit's budgets with this month's spend and reservations, and the contact rules that hold on it
+      responses:
+        "200":
+          description: The limits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitLimits"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    put:
+      operationId: putUnitLimits
+      x-ceap-right: administer
+      x-ceap-object: unit:path.id
+      summary: Set a unit's limits; a child limit is never above its parent's, and contact rules only get stricter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LimitsInput"
+      responses:
+        "200":
+          description: The limits after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitLimits"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /org/units/{id}/channel:
+    parameters:
+      - $ref: "#/components/parameters/UnitId"
+    put:
+      operationId: putUnitChannel
+      x-ceap-right: administer
+      x-ceap-object: unit:path.id
+      summary: Set how a unit's data requests are also delivered, by copy, a signed webhook or a hand-off file; it holds on the subtree
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataOwnerInput"
+      responses:
+        "200":
+          description: The unit after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /org/units/{id}/objects:
+    parameters:
+      - $ref: "#/components/parameters/UnitId"
+    get:
+      operationId: listOwnedObjects
+      x-ceap-right: read
+      x-ceap-object: unit:path.id
+      summary: List the objects a unit and its subtree own, each with its steward and the grants it gave
+      responses:
+        "200":
+          description: The objects
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnedList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /org/units/{id}/received:
+    parameters:
+      - $ref: "#/components/parameters/UnitId"
+    get:
+      operationId: listReceivedGrants
+      x-ceap-right: read
+      x-ceap-object: unit:path.id
+      summary: List the grants a unit and the units above it received
+      responses:
+        "200":
+          description: The grants
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /org/enforce:
     get:
       operationId: getEnforce
@@ -2903,6 +3191,17 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: "^u_[a-z0-9_]{1,37}$" }
+    ObjectKind:
+      name: kind
+      in: path
+      required: true
+      description: dataset, program, model, memo or report
+      schema: { type: string, minLength: 1, maxLength: 16 }
+    ObjectId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 200 }
     NeedId:
       name: needId
       in: path
@@ -4078,18 +4377,165 @@ components:
         updatedBy: { type: string }
     DataOwnerInput:
       type: object
-      required: [channel]
+      description: The owning unit and steward of a dataset, or for a unit channel how requests are delivered
       properties:
-        channel: { type: string, enum: [copy, webhook, hand_off] }
+        unit: { type: string, minLength: 1, maxLength: 40, description: Move the dataset to this unit; needs administer on both units }
+        steward: { type: string, maxLength: 128, description: The sub of the steward; empty removes the steward }
+        channel: { type: string, enum: [copy, webhook, hand_off], description: Only for a unit channel }
         url: { type: string, description: The https webhook url, for the webhook channel }
         secret: { type: string, description: The webhook signing secret; stored in the secrets store, never returned }
-    DataOwner:
+    ObjectOwner:
       type: object
-      required: [channel, signed]
+      required: [kind, id, unit, unitName]
       properties:
-        channel: { type: string, enum: [copy, webhook, hand_off] }
-        url: { type: string }
-        signed: { type: boolean, description: True when a signing secret is stored }
+        kind: { type: string }
+        id: { type: string }
+        unit: { type: string }
+        unitName: { type: string }
+        steward: { type: string }
+    ObjectMove:
+      type: object
+      required: [unit]
+      properties:
+        unit: { type: string, minLength: 1, maxLength: 40 }
+    GrantInput:
+      type: object
+      properties:
+        level: { type: string, enum: [read, use], description: read by default }
+        joinHashed: { type: boolean }
+        expires: { type: string, format: date-time, description: At most 90 days from now; 90 days by default }
+    Grant:
+      type: object
+      required: [kind, id, unit, unitName, level, joinHashed, expires, expiresSoon]
+      properties:
+        kind: { type: string }
+        id: { type: string }
+        unit: { type: string, description: The unit that received the grant }
+        unitName: { type: string }
+        ownerUnit: { type: string }
+        ownerUnitName: { type: string }
+        level: { type: string, enum: [read, use] }
+        joinHashed: { type: boolean }
+        expires: { type: string, format: date-time }
+        expiresSoon: { type: boolean, description: True when the grant expires within 7 days }
+    GrantList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Grant"
+    OwnedObject:
+      type: object
+      required: [kind, id, unit, unitName, grants]
+      properties:
+        kind: { type: string }
+        id: { type: string }
+        unit: { type: string }
+        unitName: { type: string }
+        steward: { type: string }
+        stewardEmail: { type: string }
+        channelBeforeUnits: { type: string, description: The data owner channel this dataset kept from before units }
+        grants:
+          type: array
+          items:
+            $ref: "#/components/schemas/Grant"
+    OwnedList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnedObject"
+    InboxRequest:
+      type: object
+      required: [dataset, needId, what, status, by, at, unit, unitName, steward]
+      properties:
+        dataset: { type: string }
+        needId: { type: string }
+        what: { type: string }
+        status: { type: string }
+        by: { type: string }
+        at: { type: string, format: date-time }
+        unit: { type: string }
+        unitName: { type: string }
+        steward: { type: boolean, description: True when the caller sees it as the dataset's steward }
+        channel: { type: string }
+        answeredBy: { type: string }
+    InboxNotice:
+      type: object
+      required: [unit, kind, text, at]
+      properties:
+        unit: { type: string }
+        kind: { type: string }
+        text: { type: string }
+        at: { type: string, format: date-time }
+    Inbox:
+      type: object
+      required: [requests, notices]
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: "#/components/schemas/InboxRequest"
+        notices:
+          type: array
+          items:
+            $ref: "#/components/schemas/InboxNotice"
+    InboxAnswer:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [accepted, declined] }
+    QuietHours:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: integer, minimum: 0, maximum: 23, description: UTC hour the quiet window starts }
+        to: { type: integer, minimum: 0, maximum: 23, description: UTC hour the quiet window ends }
+    LimitsInput:
+      type: object
+      properties:
+        aiUsdMonth: { type: number, minimum: 0 }
+        glueUsdMonth: { type: number, minimum: 0 }
+        asksPerPerson30d: { type: integer, minimum: 0 }
+        quietHours:
+          $ref: "#/components/schemas/QuietHours"
+    BudgetLimit:
+      type: object
+      required: [kind, spent, reserved]
+      properties:
+        kind: { type: string, enum: [ai, glue] }
+        own: { type: number, description: The limit this unit sets }
+        limit: { type: number, description: The limit that holds, from this unit or the nearest unit above }
+        from: { type: string }
+        fromName: { type: string }
+        parentLimit: { type: number }
+        spent: { type: number, description: US dollars spent this month by the unit and its subtree }
+        reserved: { type: number, description: US dollars held for Glue jobs that have not ended }
+    UnitLimits:
+      type: object
+      required: [unit, unitName, budgets, own, quietHours, quietFrom]
+      properties:
+        unit: { type: string }
+        unitName: { type: string }
+        budgets:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetLimit"
+        own:
+          $ref: "#/components/schemas/LimitsInput"
+        asksPerPerson30d: { type: integer, description: The strictest rule on the path }
+        asksFrom: { type: string }
+        quietHours:
+          type: array
+          description: Every quiet UTC hour on the path
+          items: { type: integer }
+        quietFrom:
+          type: array
+          items: { type: string }
     NeedReview:
       type: object
       required: [action]
@@ -7161,6 +7607,9 @@ components:
         roleFrom:
           type: string
           description: The unit where the caller's highest role on this unit is held
+        channel:
+          type: string
+          description: How this unit's data requests are also delivered, when the unit sets a channel
     UnitList:
       type: object
       required: [org, items]
@@ -7273,27 +7722,6 @@ components:
       properties:
         operation: { type: string }
         count: { type: integer }
-    Owner:
-      type: object
-      description: The one unit that owns an object (41d adds the routes that read and move it)
-      required: [kind, id, unit]
-      properties:
-        kind: { type: string, enum: [dataset, program, model, memo, report] }
-        id: { type: string }
-        unit: { type: string }
-        steward: { type: string }
-        at: { type: string, format: date-time }
-    Grant:
-      type: object
-      description: Lets one other unit and its subtree read or use one object (41d adds the routes)
-      required: [kind, id, unit, level]
-      properties:
-        kind: { type: string, enum: [dataset, program, model, memo, report] }
-        id: { type: string }
-        unit: { type: string }
-        level: { type: string, enum: [read, use] }
-        joinHashed: { type: boolean }
-        expires: { type: string, format: date-time }
     Error:
       type: object
       required: [code, message, details]

@@ -11,6 +11,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"pgregory.net/rapid"
 
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -249,4 +250,28 @@ func TestReserveIsAllOrNone(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestAsksOfTwoUnitsCountOncePerPersonAndQuietHoursDefer(t *testing.T) {
+	s := newMemBudgets()
+	now := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	daily := map[string]float64{"asks_per_person_per_day": 5}
+	care, orders := buildPending("care", "h1", "care-ask", 50, 0.5, daily), buildPending("orders", "h1", "orders-ask", 40, 0.4, daily)
+	care.Shares, orders.Shares = []BudgetKey{Person30Key("h1", 1, now)}, []BudgetKey{Person30Key("h1", 1, now)}
+	quiet := buildPending("night", "h2", "care-ask", 50, 0.5, daily)
+	quiet.Quiet = true
+	got, err := ArbitrateBatch(context.Background(), s, "2026-12-16", []Pending{care, orders, quiet})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Status != store.StatusAllowed || got[1].Status != store.StatusDeferred || s.actions["orders"].Reason != org.ReasonPerson30d {
+		t.Fatalf("decisions %+v, orders %+v", got, s.actions["orders"])
+	}
+	if got[2].Status != store.StatusDeferred || s.actions["night"].Reason != org.ReasonQuiet {
+		t.Fatalf("quiet: %+v %+v", got[2], s.actions["night"])
+	}
+	k := Person30Key("h1", 1, now)
+	if k.SK != Person30Key("h1", 1, now.AddDate(0, 0, 1)).SK && now.Unix()/(30*86400) == now.AddDate(0, 0, 1).Unix()/(30*86400) {
+		t.Fatal("two days in one window must share the counter")
+	}
 }

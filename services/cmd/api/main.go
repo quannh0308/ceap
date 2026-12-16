@@ -23,6 +23,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	"github.com/aws/aws-sdk-go-v2/service/firehose"
+	"github.com/aws/aws-sdk-go-v2/service/glue"
 	lambdasvc "github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
@@ -53,6 +54,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/model"
 	"github.com/quannh0308/ceap/services/internal/obs"
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/readout"
 	"github.com/quannh0308/ceap/services/internal/result"
 	"github.com/quannh0308/ceap/services/internal/store"
@@ -164,9 +166,9 @@ func main() {
 	db, athenaClient := dynamodb.NewFromConfig(awsCfg), athena.NewFromConfig(awsCfg)
 	datasets, catalog, orgs := store.NewDatasets(db, cfg.TableName), loadCatalog(), store.NewOrgs(db, cfg.TableName)
 	presigner := dataset.NewS3Presigner(s3.NewPresignClient(s3.NewFromConfig(awsCfg)), cfg.LandingBucket)
+	orgManager, limits, jobs := buildLimits(awsCfg, cfg, db, orgs)
 	deps := api.Deps{
-		Datasets:  datasets,
-		Presigner: presigner, Connectors: buildConnectorDeps(awsCfg, cfg, db, datasets, presigner),
+		Datasets: datasets, Presigner: presigner, Connectors: buildConnectorDeps(awsCfg, cfg, db, datasets, presigner),
 		Profiles: dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Programs: store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(),
@@ -184,13 +186,19 @@ func main() {
 		ActionDetails: actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
 		Models:        api.ModelDeps{Registry: model.NewRegistry(db, cfg.TableName), Trainer: unitTrainer{WorkflowStarter: model.NewStepFunctionsTrainer(sfn.NewFromConfig(awsCfg), cfg.TrainMachine), owners: orgs}},
 		Readouts:      buildReadoutDeps(awsCfg, cfg, db, athenaClient), ReceiptFiles: result.S3Files{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket},
-		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(awsCfg, cfg, orgs), Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Miner: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction}, Briefs: brief.Reader{Converse: guardBedrock(awsCfg, "brief"), Model: brief.Model}, BriefLater: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction},
+		Findings: store.NewFindings(db, cfg.TableName), Checks: buildChecksRunner(jobs, cfg, orgs), Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Miner: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction}, Briefs: brief.Reader{Converse: guardBedrock(awsCfg, "brief"), Model: brief.Model}, BriefLater: api.LambdaMiner{Client: lambdasvc.NewFromConfig(awsCfg), Function: cfg.APIFunction},
 		Worder: buildWorder(awsCfg, cfg), Roles: buildRoleTagger(awsCfg, cfg, store.NewGroups(db, cfg.TableName)), Groups: store.NewGroups(db, cfg.TableName), PackChoices: store.NewPacks(db, cfg.TableName),
 		CheckStore: store.NewChecks(db, cfg.TableName), Needs: store.NewNeeds(db, cfg.TableName), Sender: buildNeedSender(awsCfg, cfg, db), Agent: store.NewAgentStore(db, cfg.TableName, cfg.Stage, store.DefaultAgentBudgetUSD),
-		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Shadow: obs.ShadowRefusals{Client: cloudwatch.NewFromConfig(awsCfg), Stage: cfg.Stage}, Schedules: buildProgramSchedules(awsCfg, cfg), Home: buildHomeDeps(awsCfg, cfg, store.NewBlobs(db, cfg.TableName), orgs),
+		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Shadow: obs.ShadowRefusals{Client: cloudwatch.NewFromConfig(awsCfg), Stage: cfg.Stage}, Schedules: buildProgramSchedules(awsCfg, cfg), Home: buildHomeDeps(jobs, cfg, store.NewBlobs(db, cfg.TableName), orgs),
 		Pins: store.NewPins(db, cfg.TableName), PinObjects: pinObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.ArtifactsBucket}, Docs: store.NewDocs(db, cfg.TableName), Health: api.HealthDeps{Store: store.NewHealth(db, cfg.TableName), Remedy: store.NewRemedy(db, cfg.TableName), MonitorJob: cfg.MonitorJob},
-		Trail: store.NewAudit(db, cfg.TableName, cfg.Stage), MemoWords: guardBedrock(awsCfg, "memo"), AuditArchive: buildArchive(awsCfg, cfg), Org: store.NewOrgManager(db, cfg.TableName, cfg.Stage), Names: &ask.UserPool{Client: cognitoidentityprovider.NewFromConfig(awsCfg), PoolID: cfg.UserPoolID}}
+		Trail: store.NewAudit(db, cfg.TableName, cfg.Stage), MemoWords: guardBedrock(awsCfg, "memo"), AuditArchive: buildArchive(awsCfg, cfg), Org: orgManager, Limits: limits, Glue: jobs, Names: &ask.UserPool{Client: cognitoidentityprovider.NewFromConfig(awsCfg), PoolID: cfg.UserPoolID}}
 	startLambda(awsCfg, cfg, deps, orgs)
+}
+
+func buildLimits(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, orgs *store.Orgs) (*org.Manager, *org.Limiter, *limitedGlue) {
+	m := store.NewOrgManager(db, cfg.TableName, cfg.Stage)
+	limits := &org.Limiter{Resolver: m.Resolver, Budgets: orgs, Now: time.Now, NewID: gap.NewRunID}
+	return m, limits, newLimitedGlue(glue.NewFromConfig(awsCfg), limits)
 }
 
 func buildReadoutDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, athenaClient *athena.Client) api.ReadoutDeps {

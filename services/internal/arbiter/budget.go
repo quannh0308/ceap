@@ -7,8 +7,10 @@ import (
 	"log/slog"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -45,9 +47,32 @@ var (
 	errUnknownStore = errors.New("budget store failed")
 )
 
+// BudgetKey is one counter an ask must fit under; a key with no SK counts per day.
 type BudgetKey struct {
 	PK  string
 	Cap int
+	SK  string
+	TTL int64
+}
+
+func (k BudgetKey) sortKey(day string) string {
+	if k.SK != "" {
+		return k.SK
+	}
+	return "DAY#" + day
+}
+
+const (
+	person30Prefix = "BUDGET#shared#person30:"
+	windowDays     = 30
+)
+
+// Person30Key counts the asks of every unit to one person over a 30-day window, keyed by the person's hash.
+// shortcut: fixed 30-day windows from the epoch, not a rolling window; switch to per-day counters summed over 30 days if a window edge matters.
+func Person30Key(person string, limit int, now time.Time) BudgetKey {
+	window := now.UTC().Unix() / (windowDays * 86400)
+	end := (window + 1) * windowDays * 86400
+	return BudgetKey{PK: person30Prefix + person, Cap: limit, SK: fmt.Sprintf("WINDOW#%d", window), TTL: end + 86400}
 }
 
 type Reservation struct {
@@ -75,12 +100,16 @@ type Pending struct {
 	Spec     program.Spec
 	Priority int
 	Shares   []BudgetKey
+	Quiet    bool
 }
 
 type Decision struct {
 	ActionID, Status, Full string
 	Exists                 bool
 }
+
+// IsPersonChannel says whether a channel reaches a person, so person budgets and contact rules hold.
+func IsPersonChannel(channel string) bool { return personChannels[channel] }
 
 func UTCDay(t time.Time) string { return t.UTC().Format(DayLayout) }
 
@@ -175,6 +204,10 @@ func admitAsk(ctx context.Context, s BudgetStore, day string, a Pending, sent []
 	if a.Action.PersonKey == "" && a.Action.Kind != KindHold && a.Action.Kind != KindFix && a.Action.Kind != KindRoute && a.Action.Kind != KindHandOff {
 		return Decision{}, nil, fmt.Errorf("arbitrate action %s: %w", a.Action.ActionID, errNoPersonKey)
 	}
+	if a.Quiet && personChannels[a.Action.Channel] {
+		d, err := deferAction(ctx, s, a.Action, org.ReasonQuiet)
+		return d, nil, err
+	}
 	r := Reservation{Day: day, Keys: budgetKeys(&a), Action: a.Action}
 	r.Action.Status = store.StatusAllowed
 	out, err := reserveWithRetry(ctx, s, r)
@@ -247,6 +280,9 @@ func deferAction(ctx context.Context, s BudgetStore, a store.Action, full string
 	}
 	if IsChannelShare(full) {
 		deferred.Reason = ReasonChannelShare
+	}
+	if strings.HasPrefix(full, person30Prefix) {
+		deferred.Reason = org.ReasonPerson30d
 	}
 	out, err := s.Defer(ctx, deferred)
 	if err != nil {

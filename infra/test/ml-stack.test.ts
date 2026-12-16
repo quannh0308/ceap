@@ -65,7 +65,9 @@ test('training runs weekly per ranked program and scoring runs daily', () => {
   template.hasResourceProperties('AWS::Scheduler::Schedule', { Name: 'ceap-test-score-daily', ScheduleExpression: SCORE_CRON });
   expect(TRAIN_CRON).toBe('cron(0 3 ? * MON *)');
   const score = Object.values(template.findResources('AWS::Scheduler::Schedule')).find((r) => r.Properties.Name === 'ceap-test-score-daily');
-  expect(JSON.stringify(score?.Properties.Target.Input)).toMatch(/--programs_json.*response-propensity/);
+  expect(JSON.stringify(score?.Properties.Target.Input)).toMatch(/scoreDaily.*response-propensity/);
+  expect(JSON.stringify(score?.Properties.Target.Arn)).toContain('function:ceap-test-api');
+  expect(JSON.stringify(template.findResources('AWS::IAM::Policy'))).not.toContain('job/ceap-test-score');
 });
 
 test('the ranked programs come from the program folders', () => {

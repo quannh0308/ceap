@@ -233,6 +233,10 @@ export function brainJobName(config: StageConfig): string {
   return `ceap-${config.stage}-brain`;
 }
 
+export function scoreJobName(config: StageConfig): string {
+  return `ceap-${config.stage}-score`;
+}
+
 export function statusJobName(config: StageConfig): string {
   return `ceap-${config.stage}-status`;
 }

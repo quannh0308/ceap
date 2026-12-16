@@ -3,6 +3,7 @@ import * as scheduler from 'aws-cdk-lib/aws-scheduler';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import { Construct } from 'constructs';
 import type { RankedProgram } from './ml-stack';
+import { apiFunctionArn } from './program-schedules';
 import { StageConfig } from './stage-config';
 
 export const TRAIN_CRON = 'cron(0 3 ? * MON *)';
@@ -24,17 +25,14 @@ export class MlSchedules extends Construct {
       assumedBy: new iam.ServicePrincipal('scheduler.amazonaws.com'),
     });
     props.stateMachine.grantStartExecution(role);
-    role.addToPolicy(new iam.PolicyStatement({
-      actions: ['glue:StartJobRun'],
-      resources: [`arn:aws:glue:${config.region}:${config.account}:job/${props.scoreJobName}`],
-    }));
+    role.addToPolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [apiFunctionArn(config)] }));
     for (const p of props.programs) {
       this.addSchedule(`${p.program}Train`, `ceap-${config.stage}-train-${p.program}`, TRAIN_CRON, {
         arn: props.stateMachine.stateMachineArn, roleArn: role.roleArn, input: JSON.stringify({ model: p.model, program: p.program }),
       });
     }
     this.addSchedule('Score', `ceap-${config.stage}-score-daily`, SCORE_CRON, {
-      arn: 'arn:aws:scheduler:::aws-sdk:glue:startJobRun', roleArn: role.roleArn, input: JSON.stringify({ JobName: props.scoreJobName, Arguments: { '--programs_json': JSON.stringify(props.programs) } }),
+      arn: apiFunctionArn(config), roleArn: role.roleArn, input: JSON.stringify({ scoreDaily: { job: props.scoreJobName, programs: props.programs } }),
     });
   }
 

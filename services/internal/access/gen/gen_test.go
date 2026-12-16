@@ -130,3 +130,29 @@ func TestTheRealSpecDeclaresEveryOperation(t *testing.T) {
 		t.Errorf("public operations: %v", public)
 	}
 }
+
+func TestAnyKindReadsTheKindFromThePath(t *testing.T) {
+	spec := strings.Replace(sampleSpec, "  /answer:", `  /objects/{kind}/{id}/move:
+    parameters:
+      - {name: kind, in: path, required: true, schema: {type: string}}
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      operationId: moveThing
+      x-ceap-right: administer
+      x-ceap-object: any:path.id
+  /answer:`, 1)
+	ops, err := load(t, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, guard, err := Render(ops)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `Ref{Kind: string(req.Kind), Right: "administer", ID: string(req.Id), Field: "id"}`; !strings.Contains(string(guard), want) {
+		t.Fatalf("guard misses %s", want)
+	}
+	if _, err := load(t, strings.Replace(spec, "x-ceap-object: any:path.id", "x-ceap-object: any:body.id", 1)); err == nil {
+		t.Fatal("any needs the id from the path")
+	}
+}

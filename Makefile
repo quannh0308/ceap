@@ -27,7 +27,7 @@ WEB_URL = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name 
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: org-move demo-record load-run data fixtures setup check test-files test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
+.PHONY: org-move org-models demo-record load-run data fixtures setup check test-files test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
 
 setup:
 	mise install
@@ -167,6 +167,9 @@ load-run: stage-check
 org-move: stage-check
 	cd services && AWS_REGION=$(REGION) $(RUN) go run ./cmd/orgmove --stage $(STAGE) --pool $(POOL_ID) \
 		$(if $(DRY),--dry-run,) $(if $(TABLE),--table $(TABLE),) $(if $(NAME),--name "$(NAME)",)
+
+org-models: stage-check
+	cd services && AWS_REGION=$(REGION) $(RUN) go run ./cmd/orgmove --stage $(STAGE) --models $(if $(DRY),--dry-run,) $(if $(TABLE),--table $(TABLE),)
 
 admin: stage-check
 	@if [ -z "$(EMAIL)" ]; then echo "EMAIL is required: make admin STAGE=dev EMAIL=you@example.com" >&2; exit 2; fi

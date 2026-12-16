@@ -100,6 +100,8 @@ type Deps struct {
 	MemoWords       llm.Converser
 	AuditArchive    ArchiveObjects
 	Org             *org.Manager
+	Limits          *org.Limiter
+	Glue            GlueLimits
 	Access          *access.Decider
 	Shadow          ShadowCounter
 	Names           NameReader

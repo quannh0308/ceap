@@ -34,7 +34,7 @@ func (g *Guard) {{.GoName}}(ctx context.Context, req gen.{{.GoName}}RequestObjec
 	return g.inner.{{.GoName}}(ctx, req)
 {{- else}}
 	c, err := g.check(ctx, {{printf "%q" .GoName}}{{range .Refs}},
-		Ref{Kind: {{printf "%q" .Kind}}, Right: {{printf "%q" .Right}}{{if .Expr}}, ID: {{.Expr}}{{end}}{{if .Field}}, Field: {{printf "%q" .Field}}{{end}}{{if .Form}}, Form: {{.Form}}{{end}}{{if .Unit}}, Unit: {{.Unit}}{{end}}}{{end}})
+		Ref{Kind: {{if .KindExpr}}{{.KindExpr}}{{else}}{{printf "%q" .Kind}}{{end}}, Right: {{printf "%q" .Right}}{{if .Expr}}, ID: {{.Expr}}{{end}}{{if .Field}}, Field: {{printf "%q" .Field}}{{end}}{{if .Form}}, Form: {{.Form}}{{end}}{{if .Unit}}, Unit: {{.Unit}}{{end}}}{{end}})
 	if err != nil {
 		return nil, err
 	}

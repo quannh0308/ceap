@@ -10,6 +10,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/need"
+	"github.com/quannh0308/ceap/services/internal/org"
 )
 
 var ErrNeedsStoreMissing = errors.New("this stage keeps no data needs")
@@ -65,11 +66,22 @@ func (s *Server) RequestDataNeed(ctx context.Context, req gen.RequestDataNeedReq
 	if err := s.deps.Needs.PutRequest(ctx, d.ID, r); err != nil {
 		return nil, err
 	}
+	if err := s.addToInbox(ctx, req.Body, d.ID, r); err != nil {
+		return nil, err
+	}
 	if err := s.writeNeedAudit(ctx, person, "need.request."+r.Status, d.ID+"/"+n.ID); err != nil {
 		return nil, err
 	}
 	n.Request = &r
 	return gen.RequestDataNeed200JSONResponse(convertNeed(n, d.ID)), nil
+}
+
+// addToInbox puts a newly sent request in the dataset's Requests inbox, where its approvers and steward answer it.
+func (s *Server) addToInbox(ctx context.Context, body *gen.NeedRequestInput, datasetID string, r need.Request) error {
+	if s.deps.Org == nil || s.deps.Org.Records == nil || body != nil && body.Status != nil {
+		return nil
+	}
+	return s.deps.Org.AddRequest(ctx, org.InboxItem{Dataset: datasetID, NeedID: r.NeedID, What: r.What, By: r.UpdatedBy, Channel: r.Channel})
 }
 
 func (s *Server) sendRequest(ctx context.Context, datasetID string, n need.Need, body *gen.NeedRequestInput, person string) (need.Request, error) {

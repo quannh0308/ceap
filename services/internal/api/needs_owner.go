@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
-	"github.com/quannh0308/ceap/services/internal/dataset"
 	"github.com/quannh0308/ceap/services/internal/need"
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/result"
 )
 
@@ -42,54 +42,11 @@ type NeedSender struct {
 	Files   RequestFiles
 }
 
-func (s *Server) SetDataOwner(ctx context.Context, req gen.SetDataOwnerRequestObject) (gen.SetDataOwnerResponseObject, error) {
-	person, err := s.checkAppApprover(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if req.Body == nil {
-		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
-	}
-	if s.deps.Sender.Owners == nil {
-		return nil, ErrNeedsStoreMissing
-	}
-	d, err := dataset.ReadDataset(ctx, s.deps.Datasets, req.Id)
-	if err != nil {
-		return nil, err
-	}
-	o := need.Owner{Channel: string(req.Body.Channel), URL: readText(req.Body.Url)}
-	if err := need.CheckOwner(o); err != nil {
-		return nil, err
-	}
-	if err := s.storeOwnerSecret(ctx, d.ID, &o, readText(req.Body.Secret)); err != nil {
-		return nil, err
-	}
-	if err := s.deps.Sender.Owners.PutOwner(ctx, d.ID, o); err != nil {
-		return nil, err
-	}
-	if err := s.writeNeedAudit(ctx, person, "dataset.owner."+o.Channel, d.ID); err != nil {
-		return nil, err
-	}
-	out := gen.DataOwner{Channel: gen.DataOwnerChannel(o.Channel), Signed: o.SecretName != ""}
-	if o.URL != "" {
-		out.Url = &o.URL
-	}
-	return gen.SetDataOwner200JSONResponse(out), nil
-}
-
-func (s *Server) storeOwnerSecret(ctx context.Context, datasetID string, o *need.Owner, secret string) error {
-	if o.Channel != need.ChannelWebhook || secret == "" {
-		return nil
-	}
-	o.SecretName = need.OwnerSecretName(s.cfg.Stage, datasetID)
-	return s.deps.Sender.Secrets.PutSecret(ctx, o.SecretName, []byte(secret))
-}
-
 func (s *Server) deliverRequest(ctx context.Context, datasetID string, n need.Need, now time.Time) (string, error) {
 	if s.deps.Sender.Owners == nil {
 		return need.ChannelCopy, nil
 	}
-	o, err := s.deps.Sender.Owners.GetOwner(ctx, datasetID)
+	o, err := s.resolveChannel(ctx, datasetID)
 	if err != nil || o.Channel == need.ChannelCopy {
 		return need.ChannelCopy, err
 	}
@@ -104,6 +61,52 @@ func (s *Server) deliverRequest(ctx context.Context, datasetID string, n need.Ne
 		return o.Channel, err
 	}
 	return o.Channel, s.postOwnerWebhook(ctx, o, body)
+}
+
+// resolveChannel picks a dataset's channel kept from before units when it differs from the root unit's, else the
+// channel of the dataset's unit or the nearest unit above it, else copy.
+func (s *Server) resolveChannel(ctx context.Context, datasetID string) (need.Owner, error) {
+	if s.deps.Org == nil || s.deps.Org.Records == nil {
+		return s.deps.Sender.Owners.GetOwner(ctx, datasetID)
+	}
+	root, err := s.rootChannel(ctx, s.deps.Org)
+	if err != nil {
+		return need.Owner{}, err
+	}
+	if kind, err := s.datasetOverride(ctx, datasetID, root); err != nil || kind != "" {
+		o, gerr := s.deps.Sender.Owners.GetOwner(ctx, datasetID)
+		return o, errors.Join(err, gerr)
+	}
+	ch, _, err := s.deps.Org.NearestChannel(ctx, datasetID)
+	if err != nil || ch == nil {
+		return need.Owner{Channel: need.ChannelCopy}, err
+	}
+	return need.Owner{Channel: ch.Kind, URL: ch.URL, SecretName: ch.SecretName}, nil
+}
+
+func (s *Server) rootChannel(ctx context.Context, m *org.Manager) (need.Owner, error) {
+	t, err := m.Resolver.Tree(ctx)
+	if err != nil {
+		return need.Owner{}, err
+	}
+	root, _ := t.Unit(org.RootUnit)
+	ch := root.Channel()
+	if ch == nil {
+		return need.Owner{Channel: need.ChannelCopy}, nil
+	}
+	return need.Owner{Channel: ch.Kind, URL: ch.URL}, nil
+}
+
+// datasetOverride is the channel a dataset kept from before units, when it differs from the root unit's.
+func (s *Server) datasetOverride(ctx context.Context, datasetID string, root need.Owner) (string, error) {
+	if s.deps.Sender.Owners == nil {
+		return "", nil
+	}
+	o, err := s.deps.Sender.Owners.GetOwner(ctx, datasetID)
+	if err != nil || o.Channel == "" || o.Channel == need.ChannelCopy || o.Channel == root.Channel && o.URL == root.URL {
+		return "", err
+	}
+	return o.Channel, nil
 }
 
 func (s *Server) postOwnerWebhook(ctx context.Context, o need.Owner, body []byte) error {

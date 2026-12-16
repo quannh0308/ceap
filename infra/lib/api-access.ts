@@ -4,7 +4,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { anomalyJobName } from './anomaly-job';
-import { REPLAY_PREFIX, UPLOADS_PREFIX, brainJobName, checksJobName, monitorJobName, rollupJobName, statusJobName } from './ingest-jobs';
+import { REPLAY_PREFIX, UPLOADS_PREFIX, brainJobName, checksJobName, monitorJobName, rollupJobName, scoreJobName, statusJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
 export interface ApiAccessProps {
@@ -93,10 +93,10 @@ export function buildConnectStatements(props: RunAccessProps): iam.PolicyStateme
     new iam.PolicyStatement({ actions: ['sns:GetTopicAttributes'], resources: [arn('sns', '*')] }),
     new iam.PolicyStatement({ actions: ['secretsmanager:GetSecretValue'], resources: [props.answerKeyArn] }),
     new iam.PolicyStatement({ actions: ['firehose:PutRecordBatch'], resources: [props.resultsStreamArn] }),
-    new iam.PolicyStatement({ actions: ['glue:GetJob'], resources: [arn('glue', `job/ceap-${props.config.stage}-*`)] }),
+    new iam.PolicyStatement({ actions: ['glue:GetJob', 'glue:GetJobRun'], resources: [arn('glue', `job/ceap-${props.config.stage}-*`)] }),
     new iam.PolicyStatement({
       actions: ['glue:StartJobRun'],
-      resources: [checksJobName, anomalyJobName, rollupJobName, statusJobName, brainJobName, monitorJobName].map((name) => arn('glue', `job/${name(props.config)}`)),
+      resources: [checksJobName, anomalyJobName, rollupJobName, statusJobName, brainJobName, monitorJobName, scoreJobName].map((name) => arn('glue', `job/${name(props.config)}`)),
     }),
     ...buildSmokeStatements(props),
   ];
@@ -111,7 +111,7 @@ export function buildSmokeStatements(props: RunAccessProps): iam.PolicyStatement
   return [new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [props.artifacts.arnForObjects(`${SMOKE_WEBHOOKS_PREFIX}*`)] })];
 }
 
-export const ORG_DELETE_KEYS = ['UNIT#*', 'MEMBER#*'];
+export const ORG_DELETE_KEYS = ['UNIT#*', 'MEMBER#*', 'GRANT#*'];
 
 export function buildOrgStatements(props: ApiAccessProps): iam.PolicyStatement[] {
   return [

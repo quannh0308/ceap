@@ -24,7 +24,7 @@ import (
 
 type options struct {
 	stage, table, pool, name string
-	dryRun                   bool
+	dryRun, models           bool
 }
 
 type secrets interface {
@@ -91,7 +91,7 @@ func run(ctx context.Context, w io.Writer, db tableReader, idp poolReader, sm se
 		return err
 	}
 	if p.RootChannel.SecretName != "" {
-		p.Root.Channel = &org.Channel{Kind: p.RootChannel.Kind, URL: p.RootChannel.URL, SecretName: rootSecretName(o.stage)}
+		p.Root.SetChannel(&org.Channel{Kind: p.RootChannel.Kind, URL: p.RootChannel.URL, SecretName: rootSecretName(o.stage)})
 	}
 	printPlan(w, &p)
 	if o.dryRun {
@@ -120,10 +120,11 @@ func readOptions(args []string) (options, error) {
 	fs.StringVar(&o.table, "table", "", "the state table; default ceap-<stage>-state")
 	fs.StringVar(&o.name, "name", "", "the organization's name; default Your organization")
 	fs.BoolVar(&o.dryRun, "dry-run", false, "print what the move would write and write nothing")
+	fs.BoolVar(&o.models, "models", false, "only write the missing owner items of models with a version")
 	if err := fs.Parse(args); err != nil {
 		return o, err
 	}
-	if o.stage == "" || o.pool == "" {
+	if o.stage == "" || o.pool == "" && !o.models {
 		return o, errors.New("--stage and --pool are required")
 	}
 	if o.table == "" {
@@ -143,7 +144,11 @@ func main() {
 		log.Fatalf("orgmove: %v", err)
 	}
 	db := dynamodb.NewFromConfig(cfg)
-	err = run(ctx, os.Stdout, db, cognitoidentityprovider.NewFromConfig(cfg), secretsmanager.NewFromConfig(cfg), store.NewOrgs(db, o.table), o)
+	if o.models {
+		err = backfillModels(ctx, os.Stdout, db, store.NewOrgs(db, o.table), o.table, o.dryRun)
+	} else {
+		err = run(ctx, os.Stdout, db, cognitoidentityprovider.NewFromConfig(cfg), secretsmanager.NewFromConfig(cfg), store.NewOrgs(db, o.table), o)
+	}
 	if err != nil {
 		log.Fatalf("orgmove: %v", err)
 	}

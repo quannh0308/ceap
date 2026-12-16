@@ -72,7 +72,7 @@ func TestMoveWritesOnceThenNothingAndLeavesTheStageInLog(t *testing.T) {
 	if got.Written["owner"] != 6 || got.Kept["owner"] != 1 || got.Written["member"] != 2 || got.Written["org"] != 1 || got.Written["mode"] != 1 || m.Enforce != org.ModeLog {
 		t.Fatalf("first run: %+v", got)
 	}
-	if m.Owners["memo|m1"].Unit != "u_other" || m.Units[org.RootUnit].Channel == nil || m.Units[org.RootUnit].Channel.Kind != "webhook" {
+	if m.Owners["memo|m1"].Unit != "u_other" || m.Units[org.RootUnit].Channel() == nil || m.Units[org.RootUnit].Channel().Kind != "webhook" {
 		t.Fatal("the move changed an existing record")
 	}
 	again, err := org.ApplyRootMove(ctx, m, p)

@@ -136,6 +136,24 @@ func (e AppSummaryRuntime) Valid() bool {
 	}
 }
 
+// Defines values for BudgetLimitKind.
+const (
+	Ai   BudgetLimitKind = "ai"
+	Glue BudgetLimitKind = "glue"
+)
+
+// Valid indicates whether the value is a known member of the BudgetLimitKind enum.
+func (e BudgetLimitKind) Valid() bool {
+	switch e {
+	case Ai:
+		return true
+	case Glue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CandidateKind.
 const (
 	CandidateKindFillMethod CandidateKind = "fill_method"
@@ -388,27 +406,6 @@ func (e DataNeedStatus) Valid() bool {
 	case DataNeedStatusProposed:
 		return true
 	case DataNeedStatusRejected:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for DataOwnerChannel.
-const (
-	DataOwnerChannelCopy    DataOwnerChannel = "copy"
-	DataOwnerChannelHandOff DataOwnerChannel = "hand_off"
-	DataOwnerChannelWebhook DataOwnerChannel = "webhook"
-)
-
-// Valid indicates whether the value is a known member of the DataOwnerChannel enum.
-func (e DataOwnerChannel) Valid() bool {
-	switch e {
-	case DataOwnerChannelCopy:
-		return true
-	case DataOwnerChannelHandOff:
-		return true
-	case DataOwnerChannelWebhook:
 		return true
 	default:
 		return false
@@ -691,6 +688,42 @@ func (e FindingSource) Valid() bool {
 	}
 }
 
+// Defines values for GrantLevel.
+const (
+	GrantLevelRead GrantLevel = "read"
+	GrantLevelUse  GrantLevel = "use"
+)
+
+// Valid indicates whether the value is a known member of the GrantLevel enum.
+func (e GrantLevel) Valid() bool {
+	switch e {
+	case GrantLevelRead:
+		return true
+	case GrantLevelUse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GrantInputLevel.
+const (
+	GrantInputLevelRead GrantInputLevel = "read"
+	GrantInputLevelUse  GrantInputLevel = "use"
+)
+
+// Valid indicates whether the value is a known member of the GrantInputLevel enum.
+func (e GrantInputLevel) Valid() bool {
+	switch e {
+	case GrantInputLevelRead:
+		return true
+	case GrantInputLevelUse:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GroupLinkSource.
 const (
 	GroupLinkSourceConfirmed GroupLinkSource = "confirmed"
@@ -721,6 +754,24 @@ const (
 func (e HealthStatus) Valid() bool {
 	switch e {
 	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxAnswerStatus.
+const (
+	InboxAnswerStatusAccepted InboxAnswerStatus = "accepted"
+	InboxAnswerStatusDeclined InboxAnswerStatus = "declined"
+)
+
+// Valid indicates whether the value is a known member of the InboxAnswerStatus enum.
+func (e InboxAnswerStatus) Valid() bool {
+	switch e {
+	case InboxAnswerStatusAccepted:
+		return true
+	case InboxAnswerStatusDeclined:
 		return true
 	default:
 		return false
@@ -1614,6 +1665,29 @@ type BudgetDecision struct {
 	Keys     []string `json:"keys"`
 }
 
+// BudgetLimit defines model for BudgetLimit.
+type BudgetLimit struct {
+	From     *string         `json:"from,omitempty"`
+	FromName *string         `json:"fromName,omitempty"`
+	Kind     BudgetLimitKind `json:"kind"`
+
+	// Limit The limit that holds
+	Limit *float32 `json:"limit,omitempty"`
+
+	// Own The limit this unit sets
+	Own         *float32 `json:"own,omitempty"`
+	ParentLimit *float32 `json:"parentLimit,omitempty"`
+
+	// Reserved US dollars held for Glue jobs that have not ended
+	Reserved float32 `json:"reserved"`
+
+	// Spent US dollars spent this month by the unit and its subtree
+	Spent float32 `json:"spent"`
+}
+
+// BudgetLimitKind defines model for BudgetLimit.Kind.
+type BudgetLimitKind string
+
 // BudgetSpend defines model for BudgetSpend.
 type BudgetSpend struct {
 	Deferred int    `json:"deferred"`
@@ -2012,30 +2086,25 @@ type DataNeeds struct {
 	Version int        `json:"version"`
 }
 
-// DataOwner defines model for DataOwner.
-type DataOwner struct {
-	Channel DataOwnerChannel `json:"channel"`
-
-	// Signed True when a signing secret is stored
-	Signed bool    `json:"signed"`
-	Url    *string `json:"url,omitempty"`
-}
-
-// DataOwnerChannel defines model for DataOwner.Channel.
-type DataOwnerChannel string
-
-// DataOwnerInput defines model for DataOwnerInput.
+// DataOwnerInput The owning unit and steward of a dataset, or for a unit channel how requests are delivered
 type DataOwnerInput struct {
-	Channel DataOwnerInputChannel `json:"channel"`
+	// Channel Only for a unit channel
+	Channel *DataOwnerInputChannel `json:"channel,omitempty"`
 
 	// Secret The webhook signing secret; stored in the secrets store
 	Secret *string `json:"secret,omitempty"`
+
+	// Steward The sub of the steward; empty removes the steward
+	Steward *string `json:"steward,omitempty"`
+
+	// Unit Move the dataset to this unit; needs administer on both units
+	Unit *string `json:"unit,omitempty"`
 
 	// Url The https webhook url
 	Url *string `json:"url,omitempty"`
 }
 
-// DataOwnerInputChannel defines model for DataOwnerInput.Channel.
+// DataOwnerInputChannel Only for a unit channel
 type DataOwnerInputChannel string
 
 // DataProposals defines model for DataProposals.
@@ -2685,6 +2754,45 @@ type GoalProposal struct {
 	Title      string    `json:"title"`
 }
 
+// Grant defines model for Grant.
+type Grant struct {
+	Expires time.Time `json:"expires"`
+
+	// ExpiresSoon True when the grant expires within 7 days
+	ExpiresSoon   bool       `json:"expiresSoon"`
+	Id            string     `json:"id"`
+	JoinHashed    bool       `json:"joinHashed"`
+	Kind          string     `json:"kind"`
+	Level         GrantLevel `json:"level"`
+	OwnerUnit     *string    `json:"ownerUnit,omitempty"`
+	OwnerUnitName *string    `json:"ownerUnitName,omitempty"`
+
+	// Unit The unit that received the grant
+	Unit     string `json:"unit"`
+	UnitName string `json:"unitName"`
+}
+
+// GrantLevel defines model for Grant.Level.
+type GrantLevel string
+
+// GrantInput defines model for GrantInput.
+type GrantInput struct {
+	// Expires At most 90 days from now; 90 days by default
+	Expires    *time.Time `json:"expires,omitempty"`
+	JoinHashed *bool      `json:"joinHashed,omitempty"`
+
+	// Level read by default
+	Level *GrantInputLevel `json:"level,omitempty"`
+}
+
+// GrantInputLevel read by default
+type GrantInputLevel string
+
+// GrantList defines model for GrantList.
+type GrantList struct {
+	Items []Grant `json:"items"`
+}
+
 // GroupLink defines model for GroupLink.
 type GroupLink struct {
 	Column  string `json:"column"`
@@ -2803,6 +2911,45 @@ type HoldConfigRequest struct {
 	Url string `json:"url"`
 }
 
+// Inbox defines model for Inbox.
+type Inbox struct {
+	Notices  []InboxNotice  `json:"notices"`
+	Requests []InboxRequest `json:"requests"`
+}
+
+// InboxAnswer defines model for InboxAnswer.
+type InboxAnswer struct {
+	Status InboxAnswerStatus `json:"status"`
+}
+
+// InboxAnswerStatus defines model for InboxAnswer.Status.
+type InboxAnswerStatus string
+
+// InboxNotice defines model for InboxNotice.
+type InboxNotice struct {
+	At   time.Time `json:"at"`
+	Kind string    `json:"kind"`
+	Text string    `json:"text"`
+	Unit string    `json:"unit"`
+}
+
+// InboxRequest defines model for InboxRequest.
+type InboxRequest struct {
+	AnsweredBy *string   `json:"answeredBy,omitempty"`
+	At         time.Time `json:"at"`
+	By         string    `json:"by"`
+	Channel    *string   `json:"channel,omitempty"`
+	Dataset    string    `json:"dataset"`
+	NeedId     string    `json:"needId"`
+	Status     string    `json:"status"`
+
+	// Steward True when the caller sees it as the dataset's steward
+	Steward  bool   `json:"steward"`
+	Unit     string `json:"unit"`
+	UnitName string `json:"unitName"`
+	What     string `json:"what"`
+}
+
 // Interval defines model for Interval.
 type Interval struct {
 	High float64 `json:"high"`
@@ -2885,6 +3032,14 @@ type LearnedModel struct {
 type Lift struct {
 	Abs  float64   `json:"abs"`
 	Ci95 []float64 `json:"ci95"`
+}
+
+// LimitsInput defines model for LimitsInput.
+type LimitsInput struct {
+	AiUsdMonth       *float32    `json:"aiUsdMonth,omitempty"`
+	AsksPerPerson30d *int        `json:"asksPerPerson30d,omitempty"`
+	GlueUsdMonth     *float32    `json:"glueUsdMonth,omitempty"`
+	QuietHours       *QuietHours `json:"quietHours,omitempty"`
 }
 
 // Lineage defines model for Lineage.
@@ -3438,6 +3593,20 @@ type NeedSuggestion struct {
 	Type     string `json:"type"`
 }
 
+// ObjectMove defines model for ObjectMove.
+type ObjectMove struct {
+	Unit string `json:"unit"`
+}
+
+// ObjectOwner defines model for ObjectOwner.
+type ObjectOwner struct {
+	Id       string  `json:"id"`
+	Kind     string  `json:"kind"`
+	Steward  *string `json:"steward,omitempty"`
+	Unit     string  `json:"unit"`
+	UnitName string  `json:"unitName"`
+}
+
 // OnlineCost For a program with rank.serving online, the estimated monthly cost of scoring each new record when it arrives, not included in usd
 type OnlineCost struct {
 	// ScoresPerMonth Assumes as many new records each month as the dataset holds now
@@ -3473,6 +3642,24 @@ type OutcomeTemplate struct {
 
 	// Name Example: fraud
 	Name string `json:"name"`
+}
+
+// OwnedList defines model for OwnedList.
+type OwnedList struct {
+	Items []OwnedObject `json:"items"`
+}
+
+// OwnedObject defines model for OwnedObject.
+type OwnedObject struct {
+	// ChannelBeforeUnits The data owner channel this dataset kept from before units
+	ChannelBeforeUnits *string `json:"channelBeforeUnits,omitempty"`
+	Grants             []Grant `json:"grants"`
+	Id                 string  `json:"id"`
+	Kind               string  `json:"kind"`
+	Steward            *string `json:"steward,omitempty"`
+	StewardEmail       *string `json:"stewardEmail,omitempty"`
+	Unit               string  `json:"unit"`
+	UnitName           string  `json:"unitName"`
 }
 
 // PackConfirmation defines model for PackConfirmation.
@@ -3903,6 +4090,15 @@ type QualitySummary struct {
 
 	// TotalPin The pin of the total
 	TotalPin *string `json:"totalPin,omitempty"`
+}
+
+// QuietHours defines model for QuietHours.
+type QuietHours struct {
+	// From UTC hour the quiet window starts
+	From int `json:"from"`
+
+	// To UTC hour the quiet window ends
+	To int `json:"to"`
 }
 
 // Readout defines model for Readout.
@@ -4686,6 +4882,8 @@ type TrainingStarted struct {
 
 // Unit One node of the tree. A unit outside the caller's reach, above it, has inReach false and no numbers.
 type Unit struct {
+	// Channel How this unit's data requests are also delivered, when the unit sets a channel
+	Channel     *string `json:"channel,omitempty"`
 	Depth       int     `json:"depth"`
 	Id          string  `json:"id"`
 	InReach     bool    `json:"inReach"`
@@ -4707,6 +4905,22 @@ type UnitInput struct {
 	Kind   string `json:"kind"`
 	Name   string `json:"name"`
 	Parent string `json:"parent"`
+}
+
+// UnitLimits defines model for UnitLimits.
+type UnitLimits struct {
+	AsksFrom *string `json:"asksFrom,omitempty"`
+
+	// AsksPerPerson30d The strictest rule on the path
+	AsksPerPerson30d *int          `json:"asksPerPerson30d,omitempty"`
+	Budgets          []BudgetLimit `json:"budgets"`
+	Own              LimitsInput   `json:"own"`
+	QuietFrom        []string      `json:"quietFrom"`
+
+	// QuietHours Every quiet UTC hour on the path
+	QuietHours []int  `json:"quietHours"`
+	Unit       string `json:"unit"`
+	UnitName   string `json:"unitName"`
 }
 
 // UnitList defines model for UnitList.
@@ -4766,6 +4980,12 @@ type DocId = string
 
 // NeedId defines model for NeedId.
 type NeedId = string
+
+// ObjectId defines model for ObjectId.
+type ObjectId = string
+
+// ObjectKind defines model for ObjectKind.
+type ObjectKind = string
 
 // PinId defines model for PinId.
 type PinId = string
@@ -4987,14 +5207,29 @@ type UpdateMemoJSONRequestBody = MemoUpdate
 // PutModelRemedyJSONRequestBody defines body for PutModelRemedy for application/json ContentType.
 type PutModelRemedyJSONRequestBody = RemedyModeChange
 
+// PutObjectGrantJSONRequestBody defines body for PutObjectGrant for application/json ContentType.
+type PutObjectGrantJSONRequestBody = GrantInput
+
+// MoveObjectJSONRequestBody defines body for MoveObject for application/json ContentType.
+type MoveObjectJSONRequestBody = ObjectMove
+
 // PutEnforceJSONRequestBody defines body for PutEnforce for application/json ContentType.
 type PutEnforceJSONRequestBody = Enforce
+
+// AnswerInboxRequestJSONRequestBody defines body for AnswerInboxRequest for application/json ContentType.
+type AnswerInboxRequestJSONRequestBody = InboxAnswer
 
 // CreateUnitJSONRequestBody defines body for CreateUnit for application/json ContentType.
 type CreateUnitJSONRequestBody = UnitInput
 
 // UpdateUnitJSONRequestBody defines body for UpdateUnit for application/json ContentType.
 type UpdateUnitJSONRequestBody = UnitUpdate
+
+// PutUnitChannelJSONRequestBody defines body for PutUnitChannel for application/json ContentType.
+type PutUnitChannelJSONRequestBody = DataOwnerInput
+
+// PutUnitLimitsJSONRequestBody defines body for PutUnitLimits for application/json ContentType.
+type PutUnitLimitsJSONRequestBody = LimitsInput
 
 // PutUnitMemberJSONRequestBody defines body for PutUnitMember for application/json ContentType.
 type PutUnitMemberJSONRequestBody = MemberInput
@@ -5154,7 +5389,7 @@ type ServerInterface interface {
 	// RequestDataNeed Ask the data owner for a need, or set the status of the request (approvers group only)
 	// (POST /datasets/{id}/needs/{needId}/request)
 	RequestDataNeed(w http.ResponseWriter, r *http.Request, id DatasetId, needId NeedId)
-	// SetDataOwner Name how the dataset's owner receives data requests, by copy, a signed webhook or a hand-off file (approvers group only)
+	// SetDataOwner Set the dataset's owning unit and steward; needs administer on the old and the new unit. Data request channels are set on the unit
 	// (PUT /datasets/{id}/owner)
 	SetDataOwner(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// ListDatasetProducts Read one page of the per-product summary that CEAP builds across the dataset family
@@ -5244,12 +5479,30 @@ type ServerInterface interface {
 	// PostModelTraining Start the training workflow for a model now
 	// (POST /models/{name}/train)
 	PostModelTraining(w http.ResponseWriter, r *http.Request, name string)
+	// ListObjectGrants List the grants of one object
+	// (GET /objects/{kind}/{id}/grants)
+	ListObjectGrants(w http.ResponseWriter, r *http.Request, kind ObjectKind, id ObjectId)
+	// DeleteObjectGrant Remove a grant
+	// (DELETE /objects/{kind}/{id}/grants/{unit})
+	DeleteObjectGrant(w http.ResponseWriter, r *http.Request, kind ObjectKind, id ObjectId, unit string)
+	// PutObjectGrant Let another unit and its subtree read or use one object for up to 90 days; a grant never gives build, approve or administer
+	// (PUT /objects/{kind}/{id}/grants/{unit})
+	PutObjectGrant(w http.ResponseWriter, r *http.Request, kind ObjectKind, id ObjectId, unit string)
+	// MoveObject Move one dataset, program, model, memo or report to another unit; needs administer on both units
+	// (POST /objects/{kind}/{id}/move)
+	MoveObject(w http.ResponseWriter, r *http.Request, kind ObjectKind, id ObjectId)
 	// GetEnforce Read the stage's access check mode
 	// (GET /org/enforce)
 	GetEnforce(w http.ResponseWriter, r *http.Request)
 	// PutEnforce Set the stage's access check mode; only an admin of the organization may
 	// (PUT /org/enforce)
 	PutEnforce(w http.ResponseWriter, r *http.Request)
+	// GetInbox List the open data requests the caller may answer, and the grant notices of units the caller administers
+	// (GET /org/inbox)
+	GetInbox(w http.ResponseWriter, r *http.Request)
+	// AnswerInboxRequest Answer an open data request; an approver of the dataset's unit or its steward may
+	// (POST /org/inbox/{dataset}/{needId})
+	AnswerInboxRequest(w http.ResponseWriter, r *http.Request, dataset string, needId NeedId)
 	// ListUnits List the units of the organization in the caller's reach, with the units above them as names only
 	// (GET /org/units)
 	ListUnits(w http.ResponseWriter, r *http.Request)
@@ -5265,6 +5518,15 @@ type ServerInterface interface {
 	// UpdateUnit Rename a unit or change its kind
 	// (PUT /org/units/{id})
 	UpdateUnit(w http.ResponseWriter, r *http.Request, id UnitId)
+	// PutUnitChannel Set how a unit's data requests are also delivered, by copy, a signed webhook or a hand-off file; it holds on the subtree
+	// (PUT /org/units/{id}/channel)
+	PutUnitChannel(w http.ResponseWriter, r *http.Request, id UnitId)
+	// GetUnitLimits Read a unit's budgets with this month's spend and reservations, and the contact rules that hold on it
+	// (GET /org/units/{id}/limits)
+	GetUnitLimits(w http.ResponseWriter, r *http.Request, id UnitId)
+	// PutUnitLimits Set a unit's limits; a child limit is never above its parent's, and contact rules only get stricter
+	// (PUT /org/units/{id}/limits)
+	PutUnitLimits(w http.ResponseWriter, r *http.Request, id UnitId)
 	// ListUnitMembers List the roles on a unit and the roles held above it, and the people an admin can add
 	// (GET /org/units/{id}/members)
 	ListUnitMembers(w http.ResponseWriter, r *http.Request, id UnitId)
@@ -5277,6 +5539,12 @@ type ServerInterface interface {
 	// MoveUnit Move a unit and its subtree below another parent, in one transaction
 	// (POST /org/units/{id}/move)
 	MoveUnit(w http.ResponseWriter, r *http.Request, id UnitId)
+	// ListOwnedObjects List the objects a unit and its subtree own, each with its steward and the grants it gave
+	// (GET /org/units/{id}/objects)
+	ListOwnedObjects(w http.ResponseWriter, r *http.Request, id UnitId)
+	// ListReceivedGrants List the grants a unit and the units above it received
+	// (GET /org/units/{id}/received)
+	ListReceivedGrants(w http.ResponseWriter, r *http.Request, id UnitId)
 	// ListPacks List the role packs CEAP ships, with their pack roles and outcome templates
 	// (GET /packs)
 	ListPacks(w http.ResponseWriter, r *http.Request)
@@ -7255,6 +7523,164 @@ func (siw *ServerInterfaceWrapper) PostModelTraining(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListObjectGrants operation middleware
+func (siw *ServerInterfaceWrapper) ListObjectGrants(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind ObjectKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id ObjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListObjectGrants(w, r, kind, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteObjectGrant operation middleware
+func (siw *ServerInterfaceWrapper) DeleteObjectGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind ObjectKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id ObjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "unit" -------------
+	var unit string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "unit", r.PathValue("unit"), &unit, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unit", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteObjectGrant(w, r, kind, id, unit)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutObjectGrant operation middleware
+func (siw *ServerInterfaceWrapper) PutObjectGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind ObjectKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id ObjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "unit" -------------
+	var unit string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "unit", r.PathValue("unit"), &unit, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unit", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutObjectGrant(w, r, kind, id, unit)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveObject operation middleware
+func (siw *ServerInterfaceWrapper) MoveObject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind ObjectKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id ObjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveObject(w, r, kind, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEnforce operation middleware
 func (siw *ServerInterfaceWrapper) GetEnforce(w http.ResponseWriter, r *http.Request) {
 
@@ -7274,6 +7700,55 @@ func (siw *ServerInterfaceWrapper) PutEnforce(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutEnforce(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInbox operation middleware
+func (siw *ServerInterfaceWrapper) GetInbox(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInbox(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AnswerInboxRequest operation middleware
+func (siw *ServerInterfaceWrapper) AnswerInboxRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "dataset" -------------
+	var dataset string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dataset", r.PathValue("dataset"), &dataset, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dataset", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "needId" -------------
+	var needId NeedId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "needId", r.PathValue("needId"), &needId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "needId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnswerInboxRequest(w, r, dataset, needId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7380,6 +7855,84 @@ func (siw *ServerInterfaceWrapper) UpdateUnit(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateUnit(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutUnitChannel operation middleware
+func (siw *ServerInterfaceWrapper) PutUnitChannel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UnitId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutUnitChannel(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUnitLimits operation middleware
+func (siw *ServerInterfaceWrapper) GetUnitLimits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UnitId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUnitLimits(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutUnitLimits operation middleware
+func (siw *ServerInterfaceWrapper) PutUnitLimits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UnitId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutUnitLimits(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7502,6 +8055,58 @@ func (siw *ServerInterfaceWrapper) MoveUnit(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MoveUnit(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOwnedObjects operation middleware
+func (siw *ServerInterfaceWrapper) ListOwnedObjects(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UnitId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOwnedObjects(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListReceivedGrants operation middleware
+func (siw *ServerInterfaceWrapper) ListReceivedGrants(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UnitId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReceivedGrants(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8754,6 +9359,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/org/units/{id}/members/{sub}", wrapper.DeleteUnitMember)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/org/units/{id}/members/{sub}", wrapper.PutUnitMember)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/units", wrapper.ListMyUnits)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{kind}/{id}/move", wrapper.MoveObject)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects/{kind}/{id}/grants", wrapper.ListObjectGrants)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/objects/{kind}/{id}/grants/{unit}", wrapper.DeleteObjectGrant)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/objects/{kind}/{id}/grants/{unit}", wrapper.PutObjectGrant)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/org/inbox", wrapper.GetInbox)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/org/inbox/{dataset}/{needId}", wrapper.AnswerInboxRequest)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/org/units/{id}/limits", wrapper.GetUnitLimits)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/org/units/{id}/limits", wrapper.PutUnitLimits)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/org/units/{id}/channel", wrapper.PutUnitChannel)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/org/units/{id}/objects", wrapper.ListOwnedObjects)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/org/units/{id}/received", wrapper.ListReceivedGrants)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/org/enforce", wrapper.GetEnforce)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/org/enforce", wrapper.PutEnforce)
 
@@ -11206,7 +11822,7 @@ type SetDataOwnerResponseObject interface {
 	VisitSetDataOwnerResponse(w http.ResponseWriter) error
 }
 
-type SetDataOwner200JSONResponse DataOwner
+type SetDataOwner200JSONResponse ObjectOwner
 
 func (response SetDataOwner200JSONResponse) VisitSetDataOwnerResponse(w http.ResponseWriter) error {
 
@@ -13281,6 +13897,334 @@ func (response PostModelTraining409JSONResponse) VisitPostModelTrainingResponse(
 	return err
 }
 
+type ListObjectGrantsRequestObject struct {
+	Kind ObjectKind `json:"kind"`
+	Id   ObjectId   `json:"id"`
+}
+
+type ListObjectGrantsResponseObject interface {
+	VisitListObjectGrantsResponse(w http.ResponseWriter) error
+}
+
+type ListObjectGrants200JSONResponse GrantList
+
+func (response ListObjectGrants200JSONResponse) VisitListObjectGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListObjectGrants401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListObjectGrants401JSONResponse) VisitListObjectGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListObjectGrants404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListObjectGrants404JSONResponse) VisitListObjectGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListObjectGrants409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ListObjectGrants409JSONResponse) VisitListObjectGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteObjectGrantRequestObject struct {
+	Kind ObjectKind `json:"kind"`
+	Id   ObjectId   `json:"id"`
+	Unit string     `json:"unit"`
+}
+
+type DeleteObjectGrantResponseObject interface {
+	VisitDeleteObjectGrantResponse(w http.ResponseWriter) error
+}
+
+type DeleteObjectGrant204Response struct {
+}
+
+func (response DeleteObjectGrant204Response) VisitDeleteObjectGrantResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteObjectGrant401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteObjectGrant401JSONResponse) VisitDeleteObjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteObjectGrant403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeleteObjectGrant403JSONResponse) VisitDeleteObjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteObjectGrant404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteObjectGrant404JSONResponse) VisitDeleteObjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteObjectGrant409JSONResponse struct{ ConflictJSONResponse }
+
+func (response DeleteObjectGrant409JSONResponse) VisitDeleteObjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutObjectGrantRequestObject struct {
+	Kind ObjectKind `json:"kind"`
+	Id   ObjectId   `json:"id"`
+	Unit string     `json:"unit"`
+	Body *PutObjectGrantJSONRequestBody
+}
+
+type PutObjectGrantResponseObject interface {
+	VisitPutObjectGrantResponse(w http.ResponseWriter) error
+}
+
+type PutObjectGrant200JSONResponse Grant
+
+func (response PutObjectGrant200JSONResponse) VisitPutObjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutObjectGrant400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PutObjectGrant400JSONResponse) VisitPutObjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutObjectGrant401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PutObjectGrant401JSONResponse) VisitPutObjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutObjectGrant403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response PutObjectGrant403JSONResponse) VisitPutObjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutObjectGrant404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PutObjectGrant404JSONResponse) VisitPutObjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutObjectGrant409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PutObjectGrant409JSONResponse) VisitPutObjectGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveObjectRequestObject struct {
+	Kind ObjectKind `json:"kind"`
+	Id   ObjectId   `json:"id"`
+	Body *MoveObjectJSONRequestBody
+}
+
+type MoveObjectResponseObject interface {
+	VisitMoveObjectResponse(w http.ResponseWriter) error
+}
+
+type MoveObject200JSONResponse ObjectOwner
+
+func (response MoveObject200JSONResponse) VisitMoveObjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveObject400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response MoveObject400JSONResponse) VisitMoveObjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveObject401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response MoveObject401JSONResponse) VisitMoveObjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveObject403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response MoveObject403JSONResponse) VisitMoveObjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveObject404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response MoveObject404JSONResponse) VisitMoveObjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveObject409JSONResponse struct{ ConflictJSONResponse }
+
+func (response MoveObject409JSONResponse) VisitMoveObjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetEnforceRequestObject struct {
 }
 
@@ -13425,6 +14369,163 @@ func (response PutEnforce404JSONResponse) VisitPutEnforceResponse(w http.Respons
 type PutEnforce409JSONResponse struct{ ConflictJSONResponse }
 
 func (response PutEnforce409JSONResponse) VisitPutEnforceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInboxRequestObject struct {
+}
+
+type GetInboxResponseObject interface {
+	VisitGetInboxResponse(w http.ResponseWriter) error
+}
+
+type GetInbox200JSONResponse Inbox
+
+func (response GetInbox200JSONResponse) VisitGetInboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInbox401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetInbox401JSONResponse) VisitGetInboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInbox403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetInbox403JSONResponse) VisitGetInboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInbox409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetInbox409JSONResponse) VisitGetInboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerInboxRequestRequestObject struct {
+	Dataset string `json:"dataset"`
+	NeedId  NeedId `json:"needId"`
+	Body    *AnswerInboxRequestJSONRequestBody
+}
+
+type AnswerInboxRequestResponseObject interface {
+	VisitAnswerInboxRequestResponse(w http.ResponseWriter) error
+}
+
+type AnswerInboxRequest200JSONResponse InboxRequest
+
+func (response AnswerInboxRequest200JSONResponse) VisitAnswerInboxRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerInboxRequest400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AnswerInboxRequest400JSONResponse) VisitAnswerInboxRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerInboxRequest401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AnswerInboxRequest401JSONResponse) VisitAnswerInboxRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerInboxRequest403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AnswerInboxRequest403JSONResponse) VisitAnswerInboxRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerInboxRequest404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AnswerInboxRequest404JSONResponse) VisitAnswerInboxRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerInboxRequest409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AnswerInboxRequest409JSONResponse) VisitAnswerInboxRequestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
@@ -13806,6 +14907,270 @@ func (response UpdateUnit409JSONResponse) VisitUpdateUnitResponse(w http.Respons
 	return err
 }
 
+type PutUnitChannelRequestObject struct {
+	Id   UnitId `json:"id"`
+	Body *PutUnitChannelJSONRequestBody
+}
+
+type PutUnitChannelResponseObject interface {
+	VisitPutUnitChannelResponse(w http.ResponseWriter) error
+}
+
+type PutUnitChannel200JSONResponse Unit
+
+func (response PutUnitChannel200JSONResponse) VisitPutUnitChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutUnitChannel400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PutUnitChannel400JSONResponse) VisitPutUnitChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutUnitChannel401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PutUnitChannel401JSONResponse) VisitPutUnitChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutUnitChannel403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response PutUnitChannel403JSONResponse) VisitPutUnitChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutUnitChannel404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PutUnitChannel404JSONResponse) VisitPutUnitChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutUnitChannel409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PutUnitChannel409JSONResponse) VisitPutUnitChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnitLimitsRequestObject struct {
+	Id UnitId `json:"id"`
+}
+
+type GetUnitLimitsResponseObject interface {
+	VisitGetUnitLimitsResponse(w http.ResponseWriter) error
+}
+
+type GetUnitLimits200JSONResponse UnitLimits
+
+func (response GetUnitLimits200JSONResponse) VisitGetUnitLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnitLimits401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetUnitLimits401JSONResponse) VisitGetUnitLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnitLimits403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetUnitLimits403JSONResponse) VisitGetUnitLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnitLimits404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetUnitLimits404JSONResponse) VisitGetUnitLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnitLimits409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetUnitLimits409JSONResponse) VisitGetUnitLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutUnitLimitsRequestObject struct {
+	Id   UnitId `json:"id"`
+	Body *PutUnitLimitsJSONRequestBody
+}
+
+type PutUnitLimitsResponseObject interface {
+	VisitPutUnitLimitsResponse(w http.ResponseWriter) error
+}
+
+type PutUnitLimits200JSONResponse UnitLimits
+
+func (response PutUnitLimits200JSONResponse) VisitPutUnitLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutUnitLimits400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PutUnitLimits400JSONResponse) VisitPutUnitLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutUnitLimits401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PutUnitLimits401JSONResponse) VisitPutUnitLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutUnitLimits403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response PutUnitLimits403JSONResponse) VisitPutUnitLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutUnitLimits404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PutUnitLimits404JSONResponse) VisitPutUnitLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutUnitLimits409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PutUnitLimits409JSONResponse) VisitPutUnitLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListUnitMembersRequestObject struct {
 	Id UnitId `json:"id"`
 }
@@ -14119,6 +15484,162 @@ func (response MoveUnit404JSONResponse) VisitMoveUnitResponse(w http.ResponseWri
 type MoveUnit409JSONResponse struct{ ConflictJSONResponse }
 
 func (response MoveUnit409JSONResponse) VisitMoveUnitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOwnedObjectsRequestObject struct {
+	Id UnitId `json:"id"`
+}
+
+type ListOwnedObjectsResponseObject interface {
+	VisitListOwnedObjectsResponse(w http.ResponseWriter) error
+}
+
+type ListOwnedObjects200JSONResponse OwnedList
+
+func (response ListOwnedObjects200JSONResponse) VisitListOwnedObjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOwnedObjects401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListOwnedObjects401JSONResponse) VisitListOwnedObjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOwnedObjects403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListOwnedObjects403JSONResponse) VisitListOwnedObjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOwnedObjects404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListOwnedObjects404JSONResponse) VisitListOwnedObjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOwnedObjects409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ListOwnedObjects409JSONResponse) VisitListOwnedObjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReceivedGrantsRequestObject struct {
+	Id UnitId `json:"id"`
+}
+
+type ListReceivedGrantsResponseObject interface {
+	VisitListReceivedGrantsResponse(w http.ResponseWriter) error
+}
+
+type ListReceivedGrants200JSONResponse GrantList
+
+func (response ListReceivedGrants200JSONResponse) VisitListReceivedGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReceivedGrants401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListReceivedGrants401JSONResponse) VisitListReceivedGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReceivedGrants403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListReceivedGrants403JSONResponse) VisitListReceivedGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReceivedGrants404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListReceivedGrants404JSONResponse) VisitListReceivedGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReceivedGrants409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ListReceivedGrants409JSONResponse) VisitListReceivedGrantsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
@@ -16541,7 +18062,7 @@ type StrictServerInterface interface {
 	// RequestDataNeed Ask the data owner for a need, or set the status of the request (approvers group only)
 	// (POST /datasets/{id}/needs/{needId}/request)
 	RequestDataNeed(ctx context.Context, request RequestDataNeedRequestObject) (RequestDataNeedResponseObject, error)
-	// SetDataOwner Name how the dataset's owner receives data requests, by copy, a signed webhook or a hand-off file (approvers group only)
+	// SetDataOwner Set the dataset's owning unit and steward; needs administer on the old and the new unit. Data request channels are set on the unit
 	// (PUT /datasets/{id}/owner)
 	SetDataOwner(ctx context.Context, request SetDataOwnerRequestObject) (SetDataOwnerResponseObject, error)
 	// ListDatasetProducts Read one page of the per-product summary that CEAP builds across the dataset family
@@ -16631,12 +18152,30 @@ type StrictServerInterface interface {
 	// PostModelTraining Start the training workflow for a model now
 	// (POST /models/{name}/train)
 	PostModelTraining(ctx context.Context, request PostModelTrainingRequestObject) (PostModelTrainingResponseObject, error)
+	// ListObjectGrants List the grants of one object
+	// (GET /objects/{kind}/{id}/grants)
+	ListObjectGrants(ctx context.Context, request ListObjectGrantsRequestObject) (ListObjectGrantsResponseObject, error)
+	// DeleteObjectGrant Remove a grant
+	// (DELETE /objects/{kind}/{id}/grants/{unit})
+	DeleteObjectGrant(ctx context.Context, request DeleteObjectGrantRequestObject) (DeleteObjectGrantResponseObject, error)
+	// PutObjectGrant Let another unit and its subtree read or use one object for up to 90 days; a grant never gives build, approve or administer
+	// (PUT /objects/{kind}/{id}/grants/{unit})
+	PutObjectGrant(ctx context.Context, request PutObjectGrantRequestObject) (PutObjectGrantResponseObject, error)
+	// MoveObject Move one dataset, program, model, memo or report to another unit; needs administer on both units
+	// (POST /objects/{kind}/{id}/move)
+	MoveObject(ctx context.Context, request MoveObjectRequestObject) (MoveObjectResponseObject, error)
 	// GetEnforce Read the stage's access check mode
 	// (GET /org/enforce)
 	GetEnforce(ctx context.Context, request GetEnforceRequestObject) (GetEnforceResponseObject, error)
 	// PutEnforce Set the stage's access check mode; only an admin of the organization may
 	// (PUT /org/enforce)
 	PutEnforce(ctx context.Context, request PutEnforceRequestObject) (PutEnforceResponseObject, error)
+	// GetInbox List the open data requests the caller may answer, and the grant notices of units the caller administers
+	// (GET /org/inbox)
+	GetInbox(ctx context.Context, request GetInboxRequestObject) (GetInboxResponseObject, error)
+	// AnswerInboxRequest Answer an open data request; an approver of the dataset's unit or its steward may
+	// (POST /org/inbox/{dataset}/{needId})
+	AnswerInboxRequest(ctx context.Context, request AnswerInboxRequestRequestObject) (AnswerInboxRequestResponseObject, error)
 	// ListUnits List the units of the organization in the caller's reach, with the units above them as names only
 	// (GET /org/units)
 	ListUnits(ctx context.Context, request ListUnitsRequestObject) (ListUnitsResponseObject, error)
@@ -16652,6 +18191,15 @@ type StrictServerInterface interface {
 	// UpdateUnit Rename a unit or change its kind
 	// (PUT /org/units/{id})
 	UpdateUnit(ctx context.Context, request UpdateUnitRequestObject) (UpdateUnitResponseObject, error)
+	// PutUnitChannel Set how a unit's data requests are also delivered, by copy, a signed webhook or a hand-off file; it holds on the subtree
+	// (PUT /org/units/{id}/channel)
+	PutUnitChannel(ctx context.Context, request PutUnitChannelRequestObject) (PutUnitChannelResponseObject, error)
+	// GetUnitLimits Read a unit's budgets with this month's spend and reservations, and the contact rules that hold on it
+	// (GET /org/units/{id}/limits)
+	GetUnitLimits(ctx context.Context, request GetUnitLimitsRequestObject) (GetUnitLimitsResponseObject, error)
+	// PutUnitLimits Set a unit's limits; a child limit is never above its parent's, and contact rules only get stricter
+	// (PUT /org/units/{id}/limits)
+	PutUnitLimits(ctx context.Context, request PutUnitLimitsRequestObject) (PutUnitLimitsResponseObject, error)
 	// ListUnitMembers List the roles on a unit and the roles held above it, and the people an admin can add
 	// (GET /org/units/{id}/members)
 	ListUnitMembers(ctx context.Context, request ListUnitMembersRequestObject) (ListUnitMembersResponseObject, error)
@@ -16664,6 +18212,12 @@ type StrictServerInterface interface {
 	// MoveUnit Move a unit and its subtree below another parent, in one transaction
 	// (POST /org/units/{id}/move)
 	MoveUnit(ctx context.Context, request MoveUnitRequestObject) (MoveUnitResponseObject, error)
+	// ListOwnedObjects List the objects a unit and its subtree own, each with its steward and the grants it gave
+	// (GET /org/units/{id}/objects)
+	ListOwnedObjects(ctx context.Context, request ListOwnedObjectsRequestObject) (ListOwnedObjectsResponseObject, error)
+	// ListReceivedGrants List the grants a unit and the units above it received
+	// (GET /org/units/{id}/received)
+	ListReceivedGrants(ctx context.Context, request ListReceivedGrantsRequestObject) (ListReceivedGrantsResponseObject, error)
 	// ListPacks List the role packs CEAP ships, with their pack roles and outcome templates
 	// (GET /packs)
 	ListPacks(ctx context.Context, request ListPacksRequestObject) (ListPacksResponseObject, error)
@@ -18651,6 +20205,130 @@ func (sh *strictHandler) PostModelTraining(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// ListObjectGrants operation middleware
+func (sh *strictHandler) ListObjectGrants(w http.ResponseWriter, r *http.Request, kind ObjectKind, id ObjectId) {
+	var request ListObjectGrantsRequestObject
+
+	request.Kind = kind
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListObjectGrants(ctx, request.(ListObjectGrantsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListObjectGrants")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListObjectGrantsResponseObject); ok {
+		if err := validResponse.VisitListObjectGrantsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteObjectGrant operation middleware
+func (sh *strictHandler) DeleteObjectGrant(w http.ResponseWriter, r *http.Request, kind ObjectKind, id ObjectId, unit string) {
+	var request DeleteObjectGrantRequestObject
+
+	request.Kind = kind
+	request.Id = id
+	request.Unit = unit
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteObjectGrant(ctx, request.(DeleteObjectGrantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteObjectGrant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteObjectGrantResponseObject); ok {
+		if err := validResponse.VisitDeleteObjectGrantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutObjectGrant operation middleware
+func (sh *strictHandler) PutObjectGrant(w http.ResponseWriter, r *http.Request, kind ObjectKind, id ObjectId, unit string) {
+	var request PutObjectGrantRequestObject
+
+	request.Kind = kind
+	request.Id = id
+	request.Unit = unit
+
+	var body PutObjectGrantJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutObjectGrant(ctx, request.(PutObjectGrantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutObjectGrant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutObjectGrantResponseObject); ok {
+		if err := validResponse.VisitPutObjectGrantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MoveObject operation middleware
+func (sh *strictHandler) MoveObject(w http.ResponseWriter, r *http.Request, kind ObjectKind, id ObjectId) {
+	var request MoveObjectRequestObject
+
+	request.Kind = kind
+	request.Id = id
+
+	var body MoveObjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MoveObject(ctx, request.(MoveObjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MoveObject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MoveObjectResponseObject); ok {
+		if err := validResponse.VisitMoveObjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetEnforce operation middleware
 func (sh *strictHandler) GetEnforce(w http.ResponseWriter, r *http.Request) {
 	var request GetEnforceRequestObject
@@ -18699,6 +20377,64 @@ func (sh *strictHandler) PutEnforce(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutEnforceResponseObject); ok {
 		if err := validResponse.VisitPutEnforceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInbox operation middleware
+func (sh *strictHandler) GetInbox(w http.ResponseWriter, r *http.Request) {
+	var request GetInboxRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInbox(ctx, request.(GetInboxRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInbox")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInboxResponseObject); ok {
+		if err := validResponse.VisitGetInboxResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AnswerInboxRequest operation middleware
+func (sh *strictHandler) AnswerInboxRequest(w http.ResponseWriter, r *http.Request, dataset string, needId NeedId) {
+	var request AnswerInboxRequestRequestObject
+
+	request.Dataset = dataset
+	request.NeedId = needId
+
+	var body AnswerInboxRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AnswerInboxRequest(ctx, request.(AnswerInboxRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AnswerInboxRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AnswerInboxRequestResponseObject); ok {
+		if err := validResponse.VisitAnswerInboxRequestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -18846,6 +20582,98 @@ func (sh *strictHandler) UpdateUnit(w http.ResponseWriter, r *http.Request, id U
 	}
 }
 
+// PutUnitChannel operation middleware
+func (sh *strictHandler) PutUnitChannel(w http.ResponseWriter, r *http.Request, id UnitId) {
+	var request PutUnitChannelRequestObject
+
+	request.Id = id
+
+	var body PutUnitChannelJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutUnitChannel(ctx, request.(PutUnitChannelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutUnitChannel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutUnitChannelResponseObject); ok {
+		if err := validResponse.VisitPutUnitChannelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUnitLimits operation middleware
+func (sh *strictHandler) GetUnitLimits(w http.ResponseWriter, r *http.Request, id UnitId) {
+	var request GetUnitLimitsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUnitLimits(ctx, request.(GetUnitLimitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUnitLimits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUnitLimitsResponseObject); ok {
+		if err := validResponse.VisitGetUnitLimitsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutUnitLimits operation middleware
+func (sh *strictHandler) PutUnitLimits(w http.ResponseWriter, r *http.Request, id UnitId) {
+	var request PutUnitLimitsRequestObject
+
+	request.Id = id
+
+	var body PutUnitLimitsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutUnitLimits(ctx, request.(PutUnitLimitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutUnitLimits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutUnitLimitsResponseObject); ok {
+		if err := validResponse.VisitPutUnitLimitsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListUnitMembers operation middleware
 func (sh *strictHandler) ListUnitMembers(w http.ResponseWriter, r *http.Request, id UnitId) {
 	var request ListUnitMembersRequestObject
@@ -18959,6 +20787,58 @@ func (sh *strictHandler) MoveUnit(w http.ResponseWriter, r *http.Request, id Uni
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MoveUnitResponseObject); ok {
 		if err := validResponse.VisitMoveUnitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOwnedObjects operation middleware
+func (sh *strictHandler) ListOwnedObjects(w http.ResponseWriter, r *http.Request, id UnitId) {
+	var request ListOwnedObjectsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListOwnedObjects(ctx, request.(ListOwnedObjectsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOwnedObjects")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOwnedObjectsResponseObject); ok {
+		if err := validResponse.VisitListOwnedObjectsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListReceivedGrants operation middleware
+func (sh *strictHandler) ListReceivedGrants(w http.ResponseWriter, r *http.Request, id UnitId) {
+	var request ListReceivedGrantsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListReceivedGrants(ctx, request.(ListReceivedGrantsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListReceivedGrants")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListReceivedGrantsResponseObject); ok {
+		if err := validResponse.VisitListReceivedGrantsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

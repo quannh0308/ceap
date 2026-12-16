@@ -30,6 +30,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/executor/autofill"
 	"github.com/quannh0308/ceap/services/internal/executor/enrich"
 	"github.com/quannh0308/ceap/services/internal/obs"
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/program"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
@@ -75,8 +76,14 @@ func buildArbitrateDeps(ctx context.Context, awsCfg aws.Config, cfg config.Confi
 		optOuts:  store.NewOptOuts(db, cfg.TableName), budgets: arbiter.NewDynamoBudgets(db, cfg.TableName),
 		actions: store.NewActions(db, cfg.TableName), events: base.events,
 		personKey: func(address string) string { return ask.PersonKey(key, address) },
+		rules:     buildUnitRules(db, cfg.TableName),
 		now:       time.Now,
 	}
+}
+
+func buildUnitRules(db *dynamodb.Client, table string) unitRules {
+	orgs := store.NewOrgs(db, table)
+	return unitRules{owners: orgs, limiter: &org.Limiter{Resolver: org.NewResolver(orgs, time.Now), Budgets: orgs, Now: time.Now}}
 }
 
 func loadAppCatalog() app.Catalog {
@@ -89,8 +96,10 @@ func loadAppCatalog() app.Catalog {
 
 func buildEnrich(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, rows enrich.Querier, profiles dataset.ProfileReader) func(program.Spec) enrichEstimator {
 	catalog := loadAppCatalog()
+	rules := buildUnitRules(db, cfg.TableName)
 	deps := enrich.Deps{
-		Rows: rows, Profiles: profiles, Datasets: store.NewDatasets(db, cfg.TableName), Spend: store.NewSpend(db, cfg.TableName),
+		Rows: rows, Profiles: profiles, Datasets: store.NewDatasets(db, cfg.TableName), Spend: unitSpend{SpendStore: store.NewSpend(db, cfg.TableName), rules: rules},
+		Limit: rules.checkAI,
 		Apps: enrich.AppDeps{
 			Installs: store.NewApps(db, cfg.TableName, cfg.Stage), Secrets: &ask.SecretStore{Client: secretsmanager.NewFromConfig(awsCfg)},
 			Invoker: app.Caller{Lambda: awslambda.NewFromConfig(awsCfg)}, Stage: cfg.Stage, Sleep: dataset.SleepContext,

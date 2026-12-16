@@ -21,6 +21,9 @@ func buildRef(doc *document, op *Operation, form, right string, params []string,
 		return nil, fmt.Errorf("object %q must be one of %s or <kind>:<source> with kind one of %s", form, strings.Join(whole, ", "), strings.Join(objectKinds, ", "))
 	}
 	r := Ref{Kind: kind, Right: right}
+	if err := readAnyKind(&r, form, source, params); err != nil {
+		return nil, err
+	}
 	switch {
 	case source == "new":
 		if !slices.Contains(ownedKinds, kind) || body == nil {
@@ -28,12 +31,7 @@ func buildRef(doc *document, op *Operation, form, right string, params []string,
 		}
 		r.Form, op.Owns = "FormNew", "response"
 	case strings.HasPrefix(source, "path."):
-		p := strings.TrimPrefix(source, "path.")
-		if !slices.Contains(params, p) {
-			return nil, fmt.Errorf("object %q names path parameter %s, which the operation does not have", form, p)
-		}
-		r.Expr, r.Field = "string(req."+exportName(p)+")", p
-		return []Ref{r}, nil
+		return pathRef(r, form, strings.TrimPrefix(source, "path."), params)
 	case strings.HasPrefix(source, "body."):
 		if err := bodyRef(doc, op, &r, strings.TrimPrefix(source, "body."), body); err != nil {
 			return nil, err
@@ -45,6 +43,25 @@ func buildRef(doc *document, op *Operation, form, right string, params []string,
 		r.Unit = bodyExpr(op, "deref(b.Unit)")
 	}
 	return []Ref{r}, nil
+}
+
+func pathRef(r Ref, form, p string, params []string) ([]Ref, error) {
+	if !slices.Contains(params, p) {
+		return nil, fmt.Errorf("object %q names path parameter %s, which the operation does not have", form, p)
+	}
+	r.Expr, r.Field = "string(req."+exportName(p)+")", p
+	return []Ref{r}, nil
+}
+
+func readAnyKind(r *Ref, form, source string, params []string) error {
+	if r.Kind != "any" {
+		return nil
+	}
+	if !slices.Contains(params, "kind") || !strings.HasPrefix(source, "path.") {
+		return fmt.Errorf("object %q needs a path parameter kind and an id from the path", form)
+	}
+	r.KindExpr = "string(req.Kind)"
+	return nil
 }
 
 func bodyRef(doc *document, op *Operation, r *Ref, field string, body map[string]any) error {

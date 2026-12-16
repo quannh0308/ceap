@@ -43,10 +43,10 @@ func TestGlueChecksStartsTheJobForOneVersion(t *testing.T) {
 }
 
 func TestBuildChecksRunnerNeedsAJob(t *testing.T) {
-	if r := buildChecksRunner(aws.Config{}, config.Config{}, nil); r != nil {
+	if r := buildChecksRunner(&fakeGlueStarter{}, config.Config{}, nil); r != nil {
 		t.Fatalf("runner %v", r)
 	}
-	if r := buildChecksRunner(aws.Config{}, config.Config{ChecksJob: "j"}, nil); r == nil {
+	if r := buildChecksRunner(&fakeGlueStarter{}, config.Config{ChecksJob: "j"}, nil); r == nil {
 		t.Fatal("want a runner")
 	}
 }
@@ -60,7 +60,7 @@ func TestGlueChecksStartsTheAnomalyJobToo(t *testing.T) {
 	if len(fake.jobs) != 2 || fake.jobs[1] != "ceap-dev-anomaly" {
 		t.Fatalf("jobs %v", fake.jobs)
 	}
-	built, ok := buildChecksRunner(aws.Config{}, config.Config{ChecksJob: "c", AnomalyJob: "a"}, nil).(glueChecks)
+	built, ok := buildChecksRunner(&fakeGlueStarter{}, config.Config{ChecksJob: "c", AnomalyJob: "a"}, nil).(glueChecks)
 	if !ok || len(built.jobs) != 2 {
 		t.Fatalf("runner %+v", built)
 	}
@@ -79,10 +79,10 @@ func TestGlueJobsPassesThePlan(t *testing.T) {
 	if err := (glueJobs{client: fake, owners: retailOwners()}).StartJob(context.Background(), "j", plan); err == nil {
 		t.Fatal("want error")
 	}
-	if buildHomeDeps(aws.Config{}, config.Config{}, nil, nil).Jobs != nil {
+	if buildHomeDeps(&fakeGlueStarter{}, config.Config{}, nil, nil).Jobs != nil {
 		t.Fatal("no job names, no runner")
 	}
-	if d := buildHomeDeps(aws.Config{}, config.Config{RollupJob: "r", StatusJob: "s"}, nil, nil); d.Jobs == nil || d.RollupJob != "r" || d.StatusJob != "s" {
+	if d := buildHomeDeps(&fakeGlueStarter{}, config.Config{RollupJob: "r", StatusJob: "s"}, nil, nil); d.Jobs == nil || d.RollupJob != "r" || d.StatusJob != "s" {
 		t.Fatalf("deps %+v", d)
 	}
 }
@@ -100,7 +100,7 @@ func TestGlueJobsStartsTheBrain(t *testing.T) {
 	if err := (glueJobs{client: fake, owners: retailOwners()}).StartBrain(context.Background(), "j", plan); err == nil {
 		t.Fatal("want error")
 	}
-	if d := buildHomeDeps(aws.Config{}, config.Config{BrainJob: "b"}, nil, nil); d.Brain == nil || d.BrainJob != "b" {
+	if d := buildHomeDeps(&fakeGlueStarter{}, config.Config{BrainJob: "b"}, nil, nil); d.Brain == nil || d.BrainJob != "b" {
 		t.Fatalf("deps %+v", d)
 	}
 }

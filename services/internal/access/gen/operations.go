@@ -14,19 +14,20 @@ var (
 	methods     = []string{"get", "post", "put", "patch", "delete"}
 	rights      = []string{"read", "analyse", "build", "approve", "administer", "approve_run", "use", "none"}
 	whole       = []string{"self", "signed_in", "list", "org", "public"}
-	objectKinds = []string{"dataset", "program", "model", "memo", "report", "family", "run", "pin", "connector-run", "unit"}
+	objectKinds = []string{"dataset", "program", "model", "memo", "report", "family", "run", "pin", "connector-run", "unit", "any"}
 	ownedKinds  = []string{"dataset", "program", "model", "memo", "report"}
 	openOps     = []string{"getAnswerPage", "postResults"}
 )
 
 // Ref is one object of an operation, as the generated code builds it.
 type Ref struct {
-	Kind  string
-	Right string
-	Expr  string
-	Field string
-	Form  string
-	Unit  string
+	Kind     string
+	KindExpr string
+	Right    string
+	Expr     string
+	Field    string
+	Form     string
+	Unit     string
 }
 
 // Operation is one declared operation of the spec.

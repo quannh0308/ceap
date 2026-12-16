@@ -66,6 +66,7 @@ MIN_EXAMPLES = 200
 MIN_POSITIVES = 20
 RULE_VERSION = 2
 RETIRED = "retired"
+ROOT_UNIT = "u_root"
 Predict = Callable[[list[list[float]]], Sequence[float]]
 Trainer = Callable[[list[list[float]], list[int], dict[str, Any]], tuple[Predict, dict[str, float]]]
 
@@ -435,6 +436,7 @@ def learn_one(
     model["recipe"] |= {"data": ctx["data"], "code": ctx["code"]}
     fit = add_bands(model, outcome["name"], found)
     model = record_version(ctx["db"], ctx["state_table"], name, model, previous, ctx["stamp"])
+    own_model(ctx["db"], ctx["state_table"], name, ctx["unit"], ctx["stamp"])
     chances = choose_chances(model, predict, ctx["scoring"], outcome["name"])
     save_reference(ctx, name, model, predict, fit, chances)
     return publish_scores(spark, ctx, outcome["name"], model, chances)
@@ -647,6 +649,20 @@ def record_version(
     return model | {"version": version, "trainedAt": stamp}
 
 
+def own_model(db: StateTable, table: str, name: str, unit: str, stamp: str) -> None:
+    key = {"pk": {"S": f"MODEL#{name}"}, "sk": {"S": "OWNER"}}
+    if db.get_item(TableName=table, Key=key).get("Item"):
+        return
+    item = key | {
+        "org": {"S": "default"},
+        "unit": {"S": unit},
+        "at": {"S": stamp},
+        "gsi2pk": {"S": f"UNITOBJ#{unit}"},
+        "gsi2sk": {"S": f"MODEL#{name}"},
+    }
+    db.put_item(TableName=table, Item=item, ConditionExpression="attribute_not_exists(pk)")
+
+
 def settle_champion(
     db: StateTable, table: str, pk: dict[str, str], winner: int | None
 ) -> int | None:
@@ -734,6 +750,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--code_version", default="")
     parser.add_argument("--artifacts_bucket")
     parser.add_argument("--JOB_RUN_ID", default="")
+    parser.add_argument("--unit", default=ROOT_UNIT)
     args, _ = parser.parse_known_args(argv)
     return args
 
@@ -756,7 +773,13 @@ def run(
     base, reviews = build_base(spark, args.catalog, plan)
     base = base.cache()
     ctx = {"dataset": plan["dataset"], "catalog": args.catalog, "base": base, "reviews": reviews}
-    ctx |= {"train": train, "draws": draws, "db": db, "state_table": args.state_table}
+    ctx |= {
+        "train": train,
+        "draws": draws,
+        "db": db,
+        "state_table": args.state_table,
+        "unit": args.unit,
+    }
     scoring = [r.asDict() for r in build_scoring(base, reviews).collect()]
     ctx |= {"stamp": stamp, "scoring": scoring, "load": load}
     ctx["products"] = read_order_products(spark, args.catalog, plan)

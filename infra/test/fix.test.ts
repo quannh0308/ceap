@@ -53,7 +53,10 @@ test('a rule on the default bus sends Glue state changes of stage jobs to the ex
       'detail-type': ['Glue Job State Change'],
       detail: { jobName: [{ prefix: 'ceap-test-' }] },
     },
-    Targets: [Match.objectLike({ InputTransformer: Match.objectLike({ InputPathsMap: Match.objectLike({ 'detail-jobRunId': '$.detail.jobRunId' }) }) })],
+    Targets: [
+      Match.objectLike({ InputTransformer: Match.objectLike({ InputPathsMap: Match.objectLike({ 'detail-jobRunId': '$.detail.jobRunId' }) }) }),
+      Match.objectLike({ InputTransformer: Match.objectLike({ InputTemplate: Match.stringLikeRegexp('glueEnded') }) }),
+    ],
   });
 });
 
