@@ -80,7 +80,7 @@ function Suggested({ home }: { home: DataHome }) {
           <li key={a.id} className="suggested">
             <span className="who">{WHO[a.by] ?? a.by}</span>
             <strong>{a.title}</strong>
-            <span className="muted">{a.why}{a.expectedValue !== undefined && <>{' '}<span className="expected">{describeExpected(a)}.</span></>}</span>
+            <span className="muted" title={a.why}>{a.why}{a.expectedValue !== undefined && <>{' '}<span className="expected">{describeExpected(a)}.</span></>}</span>
             <ActionStart datasetId={home.id} action={a} primary={i === 0} />
           </li>
         ))}

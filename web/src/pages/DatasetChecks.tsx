@@ -132,9 +132,9 @@ export function DatasetChecks({ id }: { id: string }) {
   return (
     <>
       <ProposedCard checks={proposed} datasetId={id} />
-      <Card title="Accepted checks" id="checks-accepted">
-        {accepted.length === 0 ? <p className="muted">No accepted checks yet. Accept a proposed check, or mark a finding as normal.</p> : <CheckList label="Accepted checks" checks={accepted} datasetId={id} />}
-      </Card>
+      {accepted.length === 0
+        ? <p className="muted" id="checks-accepted">No accepted checks yet. Accept a proposed check, or mark a finding as normal.</p>
+        : <Card title="Accepted checks" id="checks-accepted"><CheckList label="Accepted checks" checks={accepted} datasetId={id} /></Card>}
       <div id="checks-built-in">
         <Fold title={`Built-in checks (${builtIn.length})`}>
           <p className="muted">These run on every version and cannot be changed here.</p>

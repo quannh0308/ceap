@@ -3789,6 +3789,8 @@ table.stack th {
 .column-rows {
   display: grid;
   gap: 0;
+  list-style: none;
+  padding-left: 0;
 }
 
 .column-row-head,
@@ -3812,6 +3814,19 @@ table.stack th {
 .column-row > summary {
   cursor: pointer;
   list-style: none;
+  margin-bottom: 0;
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.column-row > summary .chip-row {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.column-row > summary .chip {
+  min-height: 22px;
+  padding-block: 0;
 }
 
 .column-row > summary::-webkit-details-marker {
@@ -3827,6 +3842,7 @@ table.stack th {
 
 .column-row-name {
   font-weight: 600;
+  color: var(--md-sys-color-primary);
 }
 
 .column-row[open] > summary {
@@ -3873,7 +3889,6 @@ table.stack th {
     display: list-item !important;
   }
 
-  .summary-cards .suggested > .muted,
   .summary .plain-list li {
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -3890,4 +3905,11 @@ table.stack th {
 
 .story-more[open] > summary {
   margin-bottom: var(--space-2);
+}
+
+.summary-cards .suggested > .muted {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }

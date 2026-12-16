@@ -21,7 +21,9 @@ const TAGGED_BY: Record<string, string> = { rules: 'rules', embedding: 'similar 
 type TaggedRole = { column: string; role: string; confidence: number; source: string };
 
 export function isAllUnique(c: ColumnProfile): boolean {
-  return c.nonNullCount > 1 && c.distinctCount >= c.nonNullCount && !c.histogram && !(c.rowsPerDay && c.rowsPerDay.length > 0);
+  if (c.nonNullCount < 2 || c.histogram || (c.rowsPerDay && c.rowsPerDay.length > 0)) return false;
+  const top = c.topValues ?? [];
+  return top.length > 0 ? top.every((v) => v.count === 1) : c.distinctCount >= c.nonNullCount;
 }
 
 export function emptyShare(c?: ColumnProfile): number {
@@ -30,11 +32,12 @@ export function emptyShare(c?: ColumnProfile): number {
 
 function roleNames(schema: Dataset['schema'], column: string, tagged: TaggedRole[]): string[] {
   const own = [schema.entityKey.includes(column) && label('key'), schema.timeColumn === column && label('time'), schema.piiColumns.includes(column) && label('pii')].filter(Boolean) as string[];
-  return [...own, ...tagged.filter((r) => !own.includes(r.role)).map((r) => r.role)];
+  const seen = new Set(own.map((r) => r.toLowerCase()));
+  return [...own, ...tagged.map((r) => r.role).filter((r) => !seen.has(r.toLowerCase()))];
 }
 
 export function describeColumnFacts(c: ColumnProfile): string[] {
-  const values = isAllUnique(c) ? `All values unique: ${count(c.distinctCount)} different values, so no value chart.` : `${describeDistinct(c)}.`;
+  const values = isAllUnique(c) ? `All values unique: no value repeats, so no value chart (${describeDistinct(c)}).` : `${describeDistinct(c)}.`;
   return [values, `${count(c.nullCount)} of ${count(c.rowCount)} rows empty.`];
 }
 
