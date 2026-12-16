@@ -112,6 +112,7 @@ func (s *Server) GetModelHealth(ctx context.Context, req gen.GetModelHealthReque
 		return nil, err
 	}
 	out.Steps, out.Attention, out.Next, out.ChallengerRole = loop.steps, optional(loop.attention), optional(loop.next), optional(loop.role)
+	out.Champion, out.Previous, out.Measured = positive(loop.champion), positive(loop.previous), optional(loop.measured)
 	out.GateText = optional(gateText(r))
 	if r == nil {
 		out.State, out.Reason, out.Verdict = health.NotMonitored, health.NotYet, health.NotYet
@@ -425,4 +426,11 @@ func (s *Server) newestHealth(ctx context.Context, family string, st brain.State
 		out[ref] = health.Newest(records)
 	}
 	return out
+}
+
+func positive(n int) *int {
+	if n <= 0 {
+		return nil
+	}
+	return &n
 }

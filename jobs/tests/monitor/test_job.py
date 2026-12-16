@@ -101,6 +101,7 @@ def test_the_monitor_flags_a_planted_shift_and_scores_the_challenger(
     gaps = json.loads(db.items[("GAPS#low-score-risk@b_orders", "T#000004")]["body"]["S"])
     assert gaps["source"] in ("new labels", "test set")
     assert gaps["examples"] > 0 and gaps["slices"] > 0
+    assert gaps["decider"] == body["decider"] and gaps["testEnd"]
     assert body["gaps"]["source"] == gaps["source"]
     assert body["ladder"]["state"] in ("measured", "not_measured")
     checked = [json.loads(e["Detail"]) for e in events.sent if e["DetailType"] == "ModelChecked"]
@@ -184,3 +185,12 @@ def test_the_reference_is_the_champion_s_when_one_decides() -> None:
     db.items[(pk, "CHAMPION")]["version"] = {"N": "5"}
     replayed = monitor.pick_reference(db, "t", "m@d", 109, replay=True)
     assert replayed["version"] == 3  # type: ignore[index]
+
+
+def test_an_empty_slice_set_says_why() -> None:
+    ref = {"version": 11}
+    assert "goal examples" in monitor.empty_reason("goal-more-good-reviews", [], ref)
+    assert monitor.empty_reason("review-writer", [], ref) == (
+        "The monitor found no labels for this outcome."
+    )
+    assert "test set of version 11" in monitor.empty_reason("review-writer", [{"label": 1}], ref)

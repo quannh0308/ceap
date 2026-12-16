@@ -11,6 +11,10 @@ type Gaps struct {
 	At           string   `json:"at"`
 	ModelVersion int      `json:"modelVersion"`
 	Source       string   `json:"source"`
+	Decider      string   `json:"decider,omitempty"`
+	TestFrom     string   `json:"testFrom,omitempty"`
+	TestEnd      string   `json:"testEnd,omitempty"`
+	Reason       string   `json:"reason,omitempty"`
 	Examples     int      `json:"examples"`
 	Positives    int      `json:"positives"`
 	Slices       int      `json:"slices"`

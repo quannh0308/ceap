@@ -1489,7 +1489,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV */
+        /** Move the champion pointer back to the version kept for roll back, and keep the version it left for roll back */
         post: operations["rollbackModel"];
         delete?: never;
         options?: never;
@@ -4366,6 +4366,12 @@ export interface components {
         ModelHealth: {
             /** @description What the challenger is */
             challengerRole?: string;
+            /** @description The champion version */
+            champion?: number;
+            /** @description The version kept for roll back */
+            previous?: number;
+            /** @description Which version this check measured when it is not the champion */
+            measured?: string;
             /** @description Why the model needs attention outside the monitor */
             attention?: string;
             /** @description The next step from the remedy ladder */
@@ -4412,7 +4418,16 @@ export interface components {
             note: string;
             dataVersion?: number;
             replay?: string;
+            /** @description The version whose chances the slices score */
             modelVersion?: number;
+            /** @description The champion version now */
+            champion?: number;
+            /** @description What gave the chances the slices score */
+            decider?: string;
+            /** @description Which chances and which examples the slices score */
+            scored?: string;
+            /** @description Why the analysis did not run */
+            reason?: string;
             /** @description new labels or test set */
             source?: string;
             examples: number;
@@ -4451,6 +4466,8 @@ export interface components {
             errorShare: number;
             /** Format: double */
             rowShare: number;
+            /** @description Other slices that hold the same examples, merged into this row */
+            also?: string[];
             pin: string;
         };
         DriftImpact: {
@@ -4485,7 +4502,7 @@ export interface components {
             next: string;
             dataVersion?: number;
             champion?: number;
-            /** @description The version kept in PREV for Roll back */
+            /** @description The version kept for roll back */
             previous?: number;
             canRollBack: boolean;
             /** @description What Roll back would do */

@@ -91,7 +91,7 @@ func buildStake(ctx context.Context, p Pinner, family string, reads []pin.Read, 
 	case a.ExpectedValue == nil:
 		return AtStake{Unit: "outcomes", Text: "Not counted: the action has no expected outcomes."}, nil
 	}
-	ev, err := p.Job(ctx, "expected "+a.OutcomeUnit+" of "+a.Title, "home", family, "expected outcomes of the action "+a.Title, reads,
+	ev, err := p.Job(ctx, a.OutcomeUnit+" expected from "+a.Title, "home", family, "expected outcomes of the action "+a.Title, reads,
 		map[string]string{"family": family, "action": a.ID, "model": a.Model}, *a.ExpectedValue)
 	if err != nil {
 		return AtStake{}, err
@@ -105,9 +105,36 @@ func buildStake(ctx context.Context, p Pinner, family string, reads []pin.Read, 
 		}
 		return AtStake{Value: &week, Unit: a.OutcomeUnit, Pin: wp.ID, Text: perWeekText(week, a.OutcomeUnit)}, nil
 	}
-	text := fmt.Sprintf("about %s %s in the %s %s open now, one %d-day window (about %s a week)", memo.FormatValue(*a.ExpectedValue, memo.UnitCount), a.OutcomeUnit, home.FormatCount(a.Count), a.Unit, days,
-		strings.TrimSuffix(fmt.Sprintf("%.1f", week), ".0"))
-	return AtStake{Value: &week, Unit: a.OutcomeUnit, Pin: ev.ID, Text: text}, nil
+	formula, err := watchFormula(ctx, p, family, reads, a, ev.ID)
+	if err != nil {
+		return AtStake{}, err
+	}
+	text := fmt.Sprintf("about %s %s in the %s %s open now, one %d-day window (about %s a week): %s", memo.FormatValue(*a.ExpectedValue, memo.UnitCount), a.OutcomeUnit, home.FormatCount(a.Count), a.Unit, days,
+		strings.TrimSuffix(fmt.Sprintf("%.1f", week), ".0"), formula.text)
+	return AtStake{Value: &week, Unit: a.OutcomeUnit, Pin: formula.pin, Text: text}, nil
+}
+
+type stakeFormula struct{ text, pin string }
+
+// watchFormula pins the expected outcomes of the watch as the orders it reaches times their average chance, both from the newest learn run.
+func watchFormula(ctx context.Context, p Pinner, family string, reads []pin.Read, a *home.Action, evID string) (stakeFormula, error) {
+	if a.Chance == nil {
+		return stakeFormula{text: "the expected outcomes of the newest learn run", pin: evID}, nil
+	}
+	treated := home.Treated(a.Count, a.Holdout)
+	reach := home.FormatCount(treated) + " " + a.Unit
+	if treated != a.Count {
+		reach += " outside the comparison group"
+	}
+	params := map[string]string{"family": family, "action": a.ID, "model": a.Model}
+	chance, err := p.Job(ctx, "average chance of the outcome on the "+a.Unit+" of "+a.Title, "home", family,
+		"mean chance of the "+a.Unit+" above the top cut, from the newest learn run", reads, params, *a.Chance)
+	if err != nil {
+		return stakeFormula{}, err
+	}
+	text := fmt.Sprintf("%s × %.1f%% average chance of the outcome", reach, 100**a.Chance)
+	d, err := p.Derived(ctx, a.OutcomeUnit+" in the "+a.Unit+" open now of "+a.Title, text, []string{evID, chance.ID}, *a.ExpectedValue)
+	return stakeFormula{text: text, pin: d.ID}, err
 }
 
 // Program makes the row of a model that ranks a program's records.

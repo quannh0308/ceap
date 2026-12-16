@@ -2525,7 +2525,7 @@ paths:
       operationId: rollbackModel
       x-ceap-right: approve
       x-ceap-object: model:path.name
-      summary: Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV
+      summary: Move the champion pointer back to the version kept for roll back, and keep the version it left for roll back
       responses:
         "200":
           description: The remedy ladder after the roll back
@@ -7064,7 +7064,10 @@ components:
       type: object
       required: [ref, name, state, reason, verdict, steps, features, skew, series, points]
       properties:
-        challengerRole: { type: string, description: What the challenger is, for example the previous champion }
+        challengerRole: { type: string, description: What the challenger is, for example the version kept for roll back }
+        champion: { type: integer, description: The champion version, from the champion pointer every page reads }
+        previous: { type: integer, description: The version kept for roll back }
+        measured: { type: string, description: Which version this check measured when it is not the champion, and why }
         attention: { type: string, description: Why the model needs attention outside the monitor, with the fix }
         next: { type: string, description: The next step from the remedy ladder }
         gateText: { type: string, description: The bar a version must pass and how it differs from AUC }
@@ -7120,7 +7123,11 @@ components:
         note: { type: string, description: How to read the error shares }
         dataVersion: { type: integer }
         replay: { type: string }
-        modelVersion: { type: integer }
+        modelVersion: { type: integer, description: The version whose chances the slices score }
+        champion: { type: integer, description: The champion version now }
+        decider: { type: string, description: What gave the chances the slices score, model or rule }
+        scored: { type: string, description: Which chances and which examples the slices score, in plain words }
+        reason: { type: string, description: Why the analysis did not run, when state is not_run }
         source: { type: string, description: new labels or test set }
         examples: { type: integer }
         positives: { type: integer }
@@ -7151,6 +7158,10 @@ components:
         high: { type: number, format: double }
         errorShare: { type: number, format: double }
         rowShare: { type: number, format: double }
+        also:
+          type: array
+          description: Other slices that hold the same examples, merged into this row
+          items: { type: string }
         pin: { type: string }
     DriftImpact:
       type: object
@@ -7188,7 +7199,7 @@ components:
         next: { type: string, description: The next step for this model, in plain words }
         dataVersion: { type: integer }
         champion: { type: integer }
-        previous: { type: integer, description: The version kept in PREV for Roll back }
+        previous: { type: integer, description: The version kept for roll back }
         canRollBack: { type: boolean }
         rollBack: { type: string, description: What Roll back would do, or why it is not offered }
         judged: { type: string, description: The automatic roll back check after the last change }

@@ -159,7 +159,7 @@ func Rows(f Facts, e Evidence) []Row {
 		held, why := Triggered(rung, e)
 		r := Row{Rung: rung, Name: Names[rung], Applies: Applies(rung, f.Path, f.Decider), Trigger: held, TriggerText: why, CapUSD: CapUSD[rung], UsedUSD: f.Spent[rung]}
 		r.Gate, r.Detail = gateOf(f, rung)
-		r.Who = whoRuns(rung, f.Mode)
+		r.Who = whoRuns(rung, f)
 		if rung == Retrain {
 			r.CostUSD = RetrainUSD
 		}
@@ -192,7 +192,8 @@ func notHere(rung int, path string) string {
 	return "Not while the rule decides: the rule's band rates are what it serves."
 }
 
-func whoRuns(rung int, mode string) string {
+func whoRuns(rung int, f Facts) string {
+	mode := f.Mode
 	switch {
 	case mode == Off:
 		return "nobody: the mode is off"
@@ -200,6 +201,8 @@ func whoRuns(rung int, mode string) string {
 		return "CEAP, in propose and auto"
 	case rung >= FixFeatures:
 		return "a person"
+	case rung == Retrain && f.Path == PathBrain && f.Champion == 0:
+		return "the weekly relearn; with no champion yet, a version that passes the champion bar becomes the champion"
 	case rung == Retrain && mode == Auto:
 		return "the weekly relearn, within its cap; a passed gate makes it the champion"
 	case rung == Retrain:

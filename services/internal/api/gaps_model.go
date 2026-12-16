@@ -3,9 +3,12 @@ package api
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
+	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/health"
 	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/pin"
@@ -26,19 +29,82 @@ func (s *Server) GetModelGaps(ctx context.Context, req gen.GetModelGapsRequestOb
 		out.Verdict = "Slice error analysis has not run yet: it runs when the monitor flags drift or concept drift."
 		return gen.GetModelGaps200JSONResponse(out), nil
 	}
+	if err := s.fillGapsDecider(ctx, req.Name, g); err != nil {
+		return nil, err
+	}
 	out.DataVersion, out.Replay, out.ModelVersion = &g.DataVersion, optional(g.Replay), &g.ModelVersion
-	out.Source, out.Draws = optional(g.Source), &g.Draws
+	out.Source, out.Draws, out.Decider = optional(g.Source), &g.Draws, optional(g.Decider)
 	out.Examples, out.Positives, out.Checked, out.TooSmall = g.Examples, g.Positives, g.Slices-g.TooSmall, g.TooSmall
+	if s.deps.Health.Remedy != nil {
+		champion, _, err := s.deps.Health.Remedy.ReadPointer(ctx, req.Name)
+		if err != nil {
+			return nil, err
+		}
+		out.Champion = positive(champion)
+	}
+	out.Scored = optional(scoredText(g, derefInt(out.Champion)))
 	w := s.pinWriter(home.Family{ID: family})
 	if err := s.fillGaps(ctx, w, &out, g); err != nil {
 		return nil, err
 	}
 	out.State, out.Verdict = gapsVerdict(g)
+	if out.State == "not_run" {
+		out.Reason = optional(emptyReason(g))
+	}
 	return gen.GetModelGaps200JSONResponse(out), nil
+}
+
+// fillGapsDecider takes what gave the chances from the health record of the same run when the slice record does not keep it.
+func (s *Server) fillGapsDecider(ctx context.Context, ref string, g *remedy.Gaps) error {
+	if g.Decider != "" {
+		return nil
+	}
+	records, err := s.readHealth(ctx, ref)
+	for i := range records {
+		if records[i].DataVersion == g.DataVersion {
+			g.Decider = records[i].Decider
+		}
+	}
+	return err
+}
+
+// scoredText says whose chances the slices score and on which examples, and why they differ from the calibration on What CEAP learned.
+func scoredText(g *remedy.Gaps, champion int) string {
+	who := fmt.Sprintf("model version %d", g.ModelVersion)
+	if g.Decider == brain.DeciderRule {
+		who = fmt.Sprintf("the rule (its band rates, saved with version %d)", g.ModelVersion)
+	}
+	set := fmt.Sprintf("the %s of version %d", g.Source, g.ModelVersion)
+	if g.TestFrom != "" && g.TestEnd != "" && g.Source == "test set" {
+		set += fmt.Sprintf(" (labels from %s to %s)", g.TestFrom[:min(10, len(g.TestFrom))], g.TestEnd[:min(10, len(g.TestEnd))])
+	}
+	out := fmt.Sprintf("The slices score the chances of %s on %s, with the features of data version %d.", who, set, g.DataVersion)
+	if strings.HasPrefix(g.Replay, "planted") {
+		out += " The labels are real and the features carry the planted shift, so a slice the shift moved shows a large calibration gap. What CEAP learned shows each version's calibration on its own test set, without the shift."
+	}
+	if champion > 0 && champion != g.ModelVersion {
+		out += fmt.Sprintf(" The champion now is version %d.", champion)
+	}
+	return out
+}
+
+// emptyReason says why the slice error analysis had no examples to score.
+func emptyReason(g *remedy.Gaps) string {
+	outcome, _ := splitRef(g.Ref)
+	switch {
+	case g.Reason != "":
+		return g.Reason
+	case strings.HasPrefix(outcome, "goal-"):
+		return "A goal model's label joins several outcomes, and the monitor does not build goal examples yet."
+	}
+	return fmt.Sprintf("No labelled example falls in the test set of version %d, and no new labels arrived.", g.ModelVersion)
 }
 
 func gapsVerdict(g *remedy.Gaps) (state, verdict string) {
 	on := fmt.Sprintf("on %s %s examples of data version %d", formatCount(g.Examples), g.Source, g.DataVersion)
+	if g.Examples == 0 {
+		return "not_run", fmt.Sprintf("Not run: no labelled examples on data version %d.", g.DataVersion)
+	}
 	if len(g.Confirmed) == 0 {
 		return "none", "No slice holds more error than its base rate explains, " + on + "."
 	}
@@ -66,26 +132,46 @@ func (s *Server) gapsPin(ctx context.Context, w *pin.Writer, g *remedy.Gaps, lab
 	if g.Replay != "" {
 		params["replay"] = g.Replay
 	}
-	output := fmt.Sprintf("slice error analysis on %d %s, halves A and B (seed 7)", g.Examples, g.Source)
+	output := fmt.Sprintf("%s, from the slice error analysis of %s %s examples, halves A and B (seed 7)", label, formatCount(g.Examples), g.Source)
 	p, err := w.Job(ctx, label, monitorJobLabel, cmpText(g.RunID == "", "monitor run", g.RunID), output, nil, params, value)
 	return p.ID, err
 }
 
+// sameExamples says whether two slices hold the same examples, so they show as one row.
+func sameExamples(a, b *remedy.Slice) bool {
+	return a.Examples == b.Examples && a.Positives == b.Positives && a.ExcessB == b.ExcessB && a.Low == b.Low && a.High == b.High
+}
+
 func (s *Server) fillGaps(ctx context.Context, w *pin.Writer, out *gen.ModelGaps, g *remedy.Gaps) error {
-	for _, c := range g.Confirmed {
-		id, err := s.gapsPin(ctx, w, g, fmt.Sprintf("excess log loss of %s = %s on half B", c.Feature, c.Value), "score", c.ExcessB)
+	shown := []*remedy.Slice{}
+	for i := range g.Confirmed {
+		c := &g.Confirmed[i]
+		if j := slices.IndexFunc(shown, func(o *remedy.Slice) bool { return sameExamples(o, c) }); j >= 0 {
+			also := append(derefStrings(out.Slices[j].Also), lowerFirst(health.LabelOf(c.Feature))+" = "+c.Value)
+			out.Slices[j].Also = &also
+			continue
+		}
+		id, err := s.gapsPin(ctx, w, g, fmt.Sprintf("excess log loss of %s = %s on half B", lowerFirst(health.LabelOf(c.Feature)), c.Value), "score", c.ExcessB)
 		if err != nil {
 			return err
 		}
+		shown = append(shown, c)
 		out.Slices = append(out.Slices, gen.GapSlice{Feature: c.Feature, Label: health.LabelOf(c.Feature), Value: c.Value, Examples: c.Examples, Positives: c.Positives, Auc: c.AUC,
 			CalibrationGap: c.CalibrationGap, Excess: c.ExcessB, Low: c.Low, High: c.High, ErrorShare: c.ErrorShare, RowShare: c.RowShare, Pin: id})
 	}
 	for _, f := range g.Features {
-		id, err := s.gapsPin(ctx, w, g, "drift impact of "+f.Feature, "share", f.Impact)
+		id, err := s.gapsPin(ctx, w, g, fmt.Sprintf("drift impact of %s: weight in the model %.3f × PSI %.4f, as a share of all features above noise", lowerFirst(health.LabelOf(f.Feature)), f.Importance, f.PSI), "share", f.Impact)
 		if err != nil {
 			return err
 		}
 		out.Features = append(out.Features, gen.DriftImpact{Feature: f.Feature, Label: health.LabelOf(f.Feature), Psi: f.PSI, NullPsi: f.NullPSI, Importance: f.Importance, Impact: f.Impact, Pin: id})
 	}
 	return nil
+}
+
+func derefStrings(p *[]string) []string {
+	if p == nil {
+		return nil
+	}
+	return *p
 }

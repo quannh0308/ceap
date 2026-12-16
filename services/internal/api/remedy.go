@@ -86,6 +86,18 @@ func (s *Server) readRemedyRecords(ctx context.Context, f *remedy.Facts) error {
 	return err
 }
 
+// championVersion is the version a model row names: the champion pointer when one is kept, else the brain state's version.
+func (s *Server) championVersion(ctx context.Context, ref string, m *brain.Model) (int, error) {
+	if s.deps.Health.Remedy == nil {
+		return m.Version, nil
+	}
+	champion, _, err := s.deps.Health.Remedy.ReadPointer(ctx, ref)
+	if err != nil || champion == 0 {
+		return m.Version, err
+	}
+	return champion, nil
+}
+
 func (s *Server) GetModelRemedy(ctx context.Context, req gen.GetModelRemedyRequestObject) (gen.GetModelRemedyResponseObject, error) {
 	out, err := s.remedyView(ctx, req.Name)
 	return gen.GetModelRemedy200JSONResponse(out), err
@@ -108,9 +120,7 @@ func (s *Server) remedyView(ctx context.Context, ref string) (gen.ModelRemedy, e
 	if f.Health != nil {
 		out.DataVersion = intPtr(f.Health.DataVersion)
 	}
-	if f.Champion > 0 {
-		out.Champion = intPtr(f.Champion)
-	}
+	out.Champion = positive(championOf(f, m))
 	if f.Previous > 0 {
 		out.Previous = intPtr(f.Previous)
 	}
@@ -150,7 +160,7 @@ func rollBackOffer(f remedy.Facts) (offered bool, text *string) {
 	case f.Override != nil && f.Override.ForModel == f.Champion && f.Override.Rung >= 0 && overrideActive(f.Override):
 		return true, optional(fmt.Sprintf("Roll back undoes rung %d, %s, and keeps version %d as the champion.", f.Override.Rung, strings.ToLower(remedy.Names[f.Override.Rung]), f.Champion))
 	case f.Path == remedy.PathBrain && f.Champion > 0 && f.Previous > 0:
-		return true, optional(fmt.Sprintf("Roll back makes version %d the champion again and keeps version %d in PREV.", f.Previous, f.Champion))
+		return true, optional(fmt.Sprintf("Roll back makes version %d the champion again; version %d becomes the version kept for roll back.", f.Previous, f.Champion))
 	case f.Path == remedy.PathProgram:
 		return false, optional("The response model rolls back from its training history; this view does not move its pointer.")
 	}
@@ -359,7 +369,7 @@ func (s *Server) rollBack(ctx context.Context, f remedy.Facts, who string) error
 	if err := s.deps.Health.Remedy.MovePointer(ctx, f.Ref, f.Previous, f.Champion, reason); err != nil {
 		return err
 	}
-	text := fmt.Sprintf("%s rolled back: version %d is the champion again, and version %d is kept in PREV. The score tables follow at the next learn run.", capital(who), f.Previous, f.Champion)
+	text := fmt.Sprintf("%s rolled back: version %d is the champion again, and version %d is the version kept for roll back. The score tables follow at the next learn run.", capital(who), f.Previous, f.Champion)
 	return s.noteChange(ctx, f, remedy.Event{Rung: remedy.Retrain, Action: "rolled_back", Text: text, Version: f.Previous}, strconv.Itoa(f.Champion), strconv.Itoa(f.Previous))
 }
 

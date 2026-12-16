@@ -52,6 +52,9 @@ func TestRowsShowWhatAppliesAndWhoRunsIt(t *testing.T) {
 	if rows[Retrain].CostUSD != RetrainUSD || rows[FixFeatures].Gate != GatePerson {
 		t.Fatalf("%+v", rows[Retrain])
 	}
+	if !strings.Contains(rows[Retrain].Who, "with no champion yet, a version that passes the champion bar becomes the champion") {
+		t.Fatalf("%+v", rows[Retrain])
+	}
 	f = Facts{Path: PathProgram, Decider: ModelDecide, Mode: Auto}
 	if rows = Rows(f, Evidence{}); !strings.HasPrefix(rows[RuleDecides].Detail, "Not on the response model path") {
 		t.Fatalf("%+v", rows[RuleDecides])
@@ -63,9 +66,16 @@ func TestNextNamesTheProposalOrTheFix(t *testing.T) {
 	if got := Next(f, Decision{Rung: None}, nil); !strings.HasPrefix(got, "Accept the retrain proposal: version 25") {
 		t.Fatal(got)
 	}
-	g := &Gaps{Features: []Impact{{Feature: "days_to_delivery", Impact: 0.8}}}
+	g := &Gaps{Features: []Impact{{Feature: "days_late", PSI: 0.172, Impact: 0.52}, {Feature: "days_to_delivery", PSI: 0.39, Impact: 0.4}},
+		Confirmed: []Slice{{Feature: "region", Value: "SP"}}}
 	got := Next(Facts{Gaps: g}, Decision{Rung: FixFeatures, Action: ActPropose}, nil)
-	if !strings.Contains(got, "days from purchase to delivery: it holds 80%") {
+	want := "Review a feature fix for days late against the promised date: PSI 0.172, 52% of the drift impact. It is built from the delivery date and the promised date. " +
+		"Days from purchase to delivery moved more (PSI 0.390); it is built from the purchase date and the delivery date. The error comes most from buyer region = SP."
+	if !strings.HasPrefix(got, want) {
+		t.Fatal(got)
+	}
+	f = Facts{Gaps: g, Events: []Event{{Rung: FixFeatures, Action: "accepted"}}}
+	if got := Next(f, Decision{Rung: FixFeatures, Action: ActPropose}, nil); !strings.HasPrefix(got, "A person accepted the feature fix for days late") || !strings.Contains(got, "The data owner changes how it is built") {
 		t.Fatal(got)
 	}
 	if got := Next(Facts{Attention: "Fix the label checks first."}, Decision{Rung: None}, nil); got != "Fix the label checks first." {

@@ -2721,7 +2721,9 @@ type GapRow struct {
 
 // GapSlice defines model for GapSlice.
 type GapSlice struct {
-	Auc *float64 `json:"auc,omitempty"`
+	// Also Other slices that hold the same examples, merged into this row
+	Also *[]string `json:"also,omitempty"`
+	Auc  *float64  `json:"auc,omitempty"`
 
 	// CalibrationGap Mean chance minus the observed rate
 	CalibrationGap float64 `json:"calibrationGap"`
@@ -3365,21 +3367,35 @@ type ModelDrive struct {
 
 // ModelGaps defines model for ModelGaps.
 type ModelGaps struct {
+	// Champion The champion version now
+	Champion *int `json:"champion,omitempty"`
+
 	// Checked Slices ranked on half A
-	Checked      int           `json:"checked"`
-	DataVersion  *int          `json:"dataVersion,omitempty"`
-	Draws        *int          `json:"draws,omitempty"`
-	Examples     int           `json:"examples"`
-	Features     []DriftImpact `json:"features"`
-	ModelVersion *int          `json:"modelVersion,omitempty"`
-	Name         string        `json:"name"`
+	Checked     int  `json:"checked"`
+	DataVersion *int `json:"dataVersion,omitempty"`
+
+	// Decider What gave the chances the slices score
+	Decider  *string       `json:"decider,omitempty"`
+	Draws    *int          `json:"draws,omitempty"`
+	Examples int           `json:"examples"`
+	Features []DriftImpact `json:"features"`
+
+	// ModelVersion The version whose chances the slices score
+	ModelVersion *int   `json:"modelVersion,omitempty"`
+	Name         string `json:"name"`
 
 	// Note How to read the error shares
-	Note      string     `json:"note"`
-	Positives int        `json:"positives"`
-	Ref       string     `json:"ref"`
-	Replay    *string    `json:"replay,omitempty"`
-	Slices    []GapSlice `json:"slices"`
+	Note      string `json:"note"`
+	Positives int    `json:"positives"`
+
+	// Reason Why the analysis did not run
+	Reason *string `json:"reason,omitempty"`
+	Ref    string  `json:"ref"`
+	Replay *string `json:"replay,omitempty"`
+
+	// Scored Which chances and which examples the slices score
+	Scored *string    `json:"scored,omitempty"`
+	Slices []GapSlice `json:"slices"`
 
 	// Source new labels or test set
 	Source *string `json:"source,omitempty"`
@@ -3397,30 +3413,39 @@ type ModelHealth struct {
 	Challenger *int    `json:"challenger,omitempty"`
 
 	// ChallengerRole What the challenger is
-	ChallengerRole *string         `json:"challengerRole,omitempty"`
-	CheckedAt      *string         `json:"checkedAt,omitempty"`
-	Concept        *ConceptDrift   `json:"concept,omitempty"`
-	DataVersion    *int            `json:"dataVersion,omitempty"`
-	Decider        *string         `json:"decider,omitempty"`
-	Family         *string         `json:"family,omitempty"`
-	Features       []HealthFeature `json:"features"`
+	ChallengerRole *string `json:"challengerRole,omitempty"`
+
+	// Champion The champion version
+	Champion    *int            `json:"champion,omitempty"`
+	CheckedAt   *string         `json:"checkedAt,omitempty"`
+	Concept     *ConceptDrift   `json:"concept,omitempty"`
+	DataVersion *int            `json:"dataVersion,omitempty"`
+	Decider     *string         `json:"decider,omitempty"`
+	Family      *string         `json:"family,omitempty"`
+	Features    []HealthFeature `json:"features"`
 
 	// GateText The bar a version must pass and how it differs from AUC
-	GateText     *string     `json:"gateText,omitempty"`
-	Labels       *LabelDelay `json:"labels,omitempty"`
-	ModelVersion *int        `json:"modelVersion,omitempty"`
-	Name         string      `json:"name"`
+	GateText *string     `json:"gateText,omitempty"`
+	Labels   *LabelDelay `json:"labels,omitempty"`
+
+	// Measured Which version this check measured when it is not the champion
+	Measured     *string `json:"measured,omitempty"`
+	ModelVersion *int    `json:"modelVersion,omitempty"`
+	Name         string  `json:"name"`
 
 	// Next The next step from the remedy ladder
-	Next                 *string        `json:"next,omitempty"`
-	Points               []ShadowPoint  `json:"points"`
-	Prediction           *HealthFeature `json:"prediction,omitempty"`
-	Reason               string         `json:"reason"`
-	Records              *PinnedCount   `json:"records,omitempty"`
-	Ref                  string         `json:"ref"`
-	ReferenceBuiltAt     *string        `json:"referenceBuiltAt,omitempty"`
-	ReferenceDataVersion *int           `json:"referenceDataVersion,omitempty"`
-	ReferenceReplay      *string        `json:"referenceReplay,omitempty"`
+	Next       *string        `json:"next,omitempty"`
+	Points     []ShadowPoint  `json:"points"`
+	Prediction *HealthFeature `json:"prediction,omitempty"`
+
+	// Previous The version kept for roll back
+	Previous             *int         `json:"previous,omitempty"`
+	Reason               string       `json:"reason"`
+	Records              *PinnedCount `json:"records,omitempty"`
+	Ref                  string       `json:"ref"`
+	ReferenceBuiltAt     *string      `json:"referenceBuiltAt,omitempty"`
+	ReferenceDataVersion *int         `json:"referenceDataVersion,omitempty"`
+	ReferenceReplay      *string      `json:"referenceReplay,omitempty"`
 
 	// Replay The replay label when the data version is replayed or planted
 	Replay      *string       `json:"replay,omitempty"`
@@ -3486,7 +3511,7 @@ type ModelRemedy struct {
 	Next string `json:"next"`
 	Path string `json:"path"`
 
-	// Previous The version kept in PREV for Roll back
+	// Previous The version kept for roll back
 	Previous *int   `json:"previous,omitempty"`
 	Ref      string `json:"ref"`
 
@@ -5606,7 +5631,7 @@ type ServerInterface interface {
 	// RunModelRemedy Accept the proposal of one rung, when its gate passed; rungs 4 and 5 are accepted as a person's decision and change no model
 	// (POST /models/{name}/remedy/{rung}/run)
 	RunModelRemedy(w http.ResponseWriter, r *http.Request, name string, rung int)
-	// RollbackModel Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV
+	// RollbackModel Move the champion pointer back to the version kept for roll back, and keep the version it left for roll back
 	// (POST /models/{name}/rollback)
 	RollbackModel(w http.ResponseWriter, r *http.Request, name string)
 	// PostModelTraining Start the training workflow for a model now
@@ -18489,7 +18514,7 @@ type StrictServerInterface interface {
 	// RunModelRemedy Accept the proposal of one rung, when its gate passed; rungs 4 and 5 are accepted as a person's decision and change no model
 	// (POST /models/{name}/remedy/{rung}/run)
 	RunModelRemedy(ctx context.Context, request RunModelRemedyRequestObject) (RunModelRemedyResponseObject, error)
-	// RollbackModel Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV
+	// RollbackModel Move the champion pointer back to the version kept for roll back, and keep the version it left for roll back
 	// (POST /models/{name}/rollback)
 	RollbackModel(ctx context.Context, request RollbackModelRequestObject) (RollbackModelResponseObject, error)
 	// PostModelTraining Start the training workflow for a model now

@@ -14,8 +14,9 @@ import (
 )
 
 type loopView struct {
-	steps                 []gen.StepCard
-	attention, next, role string
+	steps                           []gen.StepCard
+	attention, next, role, measured string
+	champion, previous              int
 }
 
 // loopTwo draws the five loop 2 cards with the slice error analysis and the remedy ladder, and the next step.
@@ -24,16 +25,39 @@ func (s *Server) loopTwo(ctx context.Context, ref string, r *health.Record, m *b
 	if err != nil {
 		return loopView{}, err
 	}
-	v := loopView{attention: s.attentionFor(ctx, f, m), role: challengerRole(f, r)}
+	v := loopView{attention: s.attentionFor(ctx, f, m), role: challengerRole(f, r), champion: championOf(f, m), previous: f.Previous}
+	v.measured = measuredNote(r, v.champion)
 	f.Attention = v.attention
 	d := remedy.Decide(remedy.InputOf(f, false))
 	rows := remedy.Rows(f, remedy.EvidenceOf(f))
 	v.next = remedy.Next(f, d, rows)
-	cards := health.Cards(r, m != nil && m.State == "champion", v.role)
+	cards := health.Cards(r, v.champion, v.role)
 	cards[2] = gapsCard(ref, f.Gaps, r)
 	cards[3] = remedyCard(ref, d, v.next, r)
 	v.steps = convertHealthCards(cards)
 	return v, nil
+}
+
+// championOf is the one champion every page names: the champion pointer, else the brain state's champion.
+func championOf(f remedy.Facts, m *brain.Model) int {
+	switch {
+	case f.Champion > 0:
+		return f.Champion
+	case m != nil && m.State == "champion":
+		return m.Version
+	}
+	return 0
+}
+
+// measuredNote says why the check measured another version than the champion: a replayed data version is checked with a version learned on replayed data.
+func measuredNote(r *health.Record, champion int) string {
+	switch {
+	case r == nil || champion == 0 || r.ModelVersion == 0 || r.ModelVersion == champion:
+		return ""
+	case r.Replay != "":
+		return fmt.Sprintf("This check measured version %d, not the champion, version %d. Data version %d is replayed, so the monitor measures the newest version that learned on replayed data before it; version %d learned on the full data, which already holds these months.", r.ModelVersion, champion, r.DataVersion, champion)
+	}
+	return fmt.Sprintf("This check measured version %d; version %d became the champion after it. The next monitor run measures version %d.", r.ModelVersion, champion, champion)
 }
 
 func challengerRole(f remedy.Facts, r *health.Record) string {
@@ -41,7 +65,7 @@ func challengerRole(f remedy.Facts, r *health.Record) string {
 	case r == nil || r.Shadow.Challenger == nil:
 		return ""
 	case f.Previous > 0 && *r.Shadow.Challenger == f.Previous:
-		return "the previous champion"
+		return "the version kept for roll back"
 	case f.Proposal != nil && f.Proposal.Version == *r.Shadow.Challenger:
 		return "the retrain proposal"
 	}
@@ -57,7 +81,10 @@ func gapsCard(ref string, g *remedy.Gaps, r *health.Record) health.Card {
 		c.Text = "No slice error analysis has run yet: it runs when the monitor flags drift."
 	default:
 		state, verdict := gapsVerdict(g)
-		c.Text, c.State = verdict, map[string]string{"found": "attention", "none": "done"}[state]
+		c.Text, c.State = verdict, map[string]string{"found": "attention", "none": "done", "not_run": "not_run"}[state]
+		if state == "not_run" {
+			c.Text += " " + emptyReason(g)
+		}
 	}
 	return c
 }

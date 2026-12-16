@@ -37,7 +37,7 @@ var passed = json.RawMessage(`{"checks":[{"name":"positives","passed":true,"deta
 
 func sampleActions() []home.Action {
 	return []home.Action{
-		{ID: home.ActionWatchLate, Title: "Watch open orders", State: "suggested", Count: 52, Unit: "orders", Model: "rule: " + brain.RuleOf("low-score-risk"), ExpectedValue: f64(31.1064), OutcomeUnit: "bad reviews spotted early"},
+		{ID: home.ActionWatchLate, Title: "Watch open orders", State: "suggested", Count: 52, Unit: "orders", Model: "rule: " + brain.RuleOf("low-score-risk"), ExpectedValue: f64(31.1064), Chance: f64(0.5982), OutcomeUnit: "bad reviews spotted early"},
 		{ID: "campaign-reviews", Title: "Review campaign", State: "running", Note: home.TestRun, Model: "review-writer@12", ExpectedValue: f64(51.4), OutcomeUnit: "people who write a review"},
 	}
 }
@@ -54,7 +54,7 @@ func TestLearnedRows(t *testing.T) {
 		stake   string
 		health  string
 	}{
-		{low, "The rule decides; Watch open orders would use it and has not started. The model finds 2.8% more than the rule (a relative gain), and the bar is 10%.", "about 31 bad reviews spotted early in the 52 orders open now, one 60-day window (about 3.6 a week)", NotMonitored},
+		{low, "The rule decides; Watch open orders would use it and has not started. The model finds 2.8% more than the rule (a relative gain), and the bar is 10%.", "about 31 bad reviews spotted early in the 52 orders open now, one 60-day window (about 3.6 a week): 52 orders × 59.8% average chance of the outcome", NotMonitored},
 		{writer, "Not in use: its action is blocked (no contact column", "0: the action is blocked", NotMonitored},
 		{repeat, "The rule decides, and no action uses it yet.", noActionReason, NotMonitored},
 		{failed, "Not trusted yet: version 3 failed its label checks (the health badge says which).", noActionReason, Attention},
@@ -71,7 +71,7 @@ func TestLearnedRows(t *testing.T) {
 		}
 		rows = append(rows, r)
 	}
-	if len(p.derived) != 0 || rows[0].AtStake.Pin == "" {
+	if len(p.derived) != 1 || p.derived[0] != "52 orders × 59.8% average chance of the outcome" || rows[0].AtStake.Pin == "" {
 		t.Fatalf("at stake pin %v %+v", p.derived, rows[0].AtStake)
 	}
 	Sort(rows)

@@ -99,6 +99,9 @@ func (s *Server) listLearnedRows(ctx context.Context, reach access.Reach) ([]por
 				return nil, err
 			}
 			r.Outcome = s.outcomeOf(ctx, x.Family, st.Models[i].Name).Label
+			if r.Version, err = s.championVersion(ctx, r.Ref, &st.Models[i]); err != nil {
+				return nil, err
+			}
 			out = append(out, r)
 		}
 	}

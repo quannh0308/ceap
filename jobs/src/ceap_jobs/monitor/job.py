@@ -198,22 +198,39 @@ def read_weights(db: Any, table: str, ref: str, version: int) -> dict[str, float
     return {str(d["feature"]).removesuffix("_code"): float(d["weight"]) for d in drivers}
 
 
+def empty_reason(outcome: str, examples: Sequence[dict[str, Any]], ref: dict[str, Any]) -> str:
+    if is_goal(outcome):
+        return (
+            "A goal model's label joins several outcomes, "
+            "and the monitor does not build goal examples yet."
+        )
+    if not examples:
+        return "The monitor found no labels for this outcome."
+    return (
+        f"No labelled example falls in the test set of version {int(ref['version'])}, "
+        "and no new labels arrived."
+    )
+
+
 def run_gaps(
     ctx: dict[str, Any],
     base: dict[str, Any],
     ref: dict[str, Any],
-    predict: Predict,
+    scorer: tuple[str, Predict],
     examples: Sequence[dict[str, Any]],
     found: dict[str, Any],
 ) -> dict[str, Any]:
+    decider, predict = scorer
     source, rows = pick_examples(examples, ref)
     raw = ctx.get("raw", {})
     rows = [r | raw.get(str(r["entity_key"]), {}) for r in rows]
-    body = base | {"source": source, "modelVersion": int(ref["version"])}
+    body = base | {"source": source, "modelVersion": int(ref["version"]), "decider": decider}
+    body |= {"testFrom": ref.get("testFrom"), "testEnd": ref.get("testEnd")}
     if rows:
         body |= slices.analyse(rows, predict(rows), KINDS, ctx.get("slice_draws", slices.DRAWS))
     else:
         body |= {"examples": 0, "positives": 0, "slices": 0, "tooSmall": 0, "confirmed": []}
+        body["reason"] = empty_reason(base["ref"].split("@")[0], examples, ref)
     weights = read_weights(ctx["db"], ctx["table"], ref["ref"], int(ref["version"]))
     body["features"] = slices.rank_drift_impact(found.get("features", []), weights)
     ctx["db"].put_item(
@@ -356,7 +373,7 @@ def monitor_model(ctx: dict[str, Any], model: dict[str, Any]) -> dict[str, Any] 
         found, flags, previous.get("flags", []), bool(ref.get("failedChecks")), delay["late"]
     )
     if flags:
-        gaps = run_gaps(ctx, base, ref, predict, examples, found)
+        gaps = run_gaps(ctx, base, ref, (decider, predict), examples, found)
         base = base | {"gaps": {"confirmed": len(gaps["confirmed"]), "source": gaps["source"]}}
     body = base | {"state": state, "reason": reason, "flags": flags, "decider": decider}
     body |= {"modelVersion": int(ref["version"]), "referenceDataVersion": int(ref["dataVersion"])}

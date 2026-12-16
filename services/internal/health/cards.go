@@ -16,8 +16,8 @@ const (
 	notRun    = "not_run"
 )
 
-// Cards draws the five loop 2 steps of one model from its newest record; role says what the challenger is.
-func Cards(r *Record, champion bool, role string) []Card {
+// Cards draws the five loop 2 steps of one model from its newest record; champion is the version the champion pointer names, 0 for none; role says what the challenger is.
+func Cards(r *Record, champion int, role string) []Card {
 	return []Card{monitorCard(r), shadowCard(r, role), {Number: 3, Name: "Gap analysis", Does: "where the error comes from, by slice and feature", State: notRun, Text: "No slice error analysis has run yet."},
 		{Number: 4, Name: "Remedy ladder", Does: "the cheapest repair whose trigger holds", State: notRun, Text: "No rung is picked yet."},
 		gateCard(r, champion)}
@@ -62,13 +62,13 @@ func shadowCard(r *Record, role string) Card {
 	return c
 }
 
-func gateCard(r *Record, champion bool) Card {
+func gateCard(r *Record, champion int) Card {
 	c := Card{Number: 5, Name: "Gate", Does: "a model must pass the bar before an action uses it", Link: "#shadow"}
 	switch {
-	case champion && r != nil && r.ModelVersion > 0:
-		c.State, c.Text = done, fmt.Sprintf("Version %d passed the bar and is the champion.", r.ModelVersion)
-	case champion:
-		c.State, c.Text = done, "The champion passed the bar."
+	case champion > 0 && r != nil && r.ModelVersion > 0 && r.ModelVersion != champion:
+		c.State, c.Text = done, fmt.Sprintf("Version %d passed the bar and is the champion. This check measured version %d.", champion, r.ModelVersion)
+	case champion > 0:
+		c.State, c.Text = done, fmt.Sprintf("Version %d passed the bar and is the champion.", champion)
 	case r != nil && r.Decider == "rule":
 		c.State, c.Text = done, "No version passed the bar, so the rule decides."
 	default:

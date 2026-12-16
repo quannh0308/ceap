@@ -2,10 +2,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/health"
 	"github.com/quannh0308/ceap/services/internal/remedy"
@@ -198,14 +200,74 @@ func TestHealthPageNamesThePreviousChampionAndTheNextStep(t *testing.T) {
 	mem.records[lowRef] = []health.Record{{Ref: lowRef, DataVersion: 104, State: "watch", Reason: "flagged once", Flags: []string{"drift:days_to_delivery"}, Shadow: health.Shadow{Challenger: &prev, Scored: 12556}}}
 	rem.champion[lowRef], rem.prev[lowRef] = 23, 20
 	code, body := serve(t, h.deps, http.MethodGet, "/models/"+lowRef+"/health", "")
-	if code != http.StatusOK || body["challengerRole"] != "the previous champion" || body["next"] == "" || body["gateText"] == "" {
+	if code != http.StatusOK || body["challengerRole"] != "the version kept for roll back" || body["next"] == "" || body["gateText"] == "" {
 		t.Fatalf("code %d body %v", code, body)
 	}
 	steps := body["steps"].([]any)
-	if !strings.Contains(steps[1].(map[string]any)["text"].(string), "Version 20, the previous champion, scored 12,556 records") {
+	if !strings.Contains(steps[1].(map[string]any)["text"].(string), "Version 20, the version kept for roll back, scored 12,556 records") {
 		t.Fatalf("%v", steps[1])
 	}
 	if steps[3].(map[string]any)["link"] != "/models/"+lowRef+"/remedy" {
 		t.Fatalf("%v", steps[3])
+	}
+}
+
+func TestEveryPageNamesTheChampionFromThePointer(t *testing.T) {
+	h, mem, rem := remedyFixture(t)
+	ref := brain.Repurchase + "@shop_orders"
+	mem.records[ref] = []health.Record{{Ref: ref, DataVersion: 108, Replay: "planted: +5 days", State: "watch", Decider: "model", ModelVersion: 1}}
+	rem.champion[ref], rem.prev[ref] = 3, 2
+	index, _ := json.Marshal([]string{"shop_orders"})
+	h.blobs.items[brain.IndexPK+"/"+brain.IndexSK] = index
+	_, hb := serve(t, h.deps, http.MethodGet, "/models/"+ref+"/health", "")
+	_, rb := serve(t, h.deps, http.MethodGet, "/models/"+ref+"/remedy", "")
+	_, mb := serve(t, h.deps, http.MethodGet, "/models", "")
+	var row map[string]any
+	for _, it := range mb["items"].([]any) {
+		if r := it.(map[string]any); r["ref"] == ref {
+			row = r
+		}
+	}
+	if row == nil || hb["champion"] != 3.0 || rb["champion"] != 3.0 || row["version"] != 3.0 || hb["previous"] != 2.0 || rb["previous"] != 2.0 {
+		t.Fatalf("health %v/%v remedy %v/%v models %v", hb["champion"], hb["previous"], rb["champion"], rb["previous"], row)
+	}
+	gate := hb["steps"].([]any)[4].(map[string]any)["text"].(string)
+	if !strings.HasPrefix(gate, "Version 3 passed the bar") || !strings.Contains(hb["measured"].(string), "measured version 1, not the champion, version 3") {
+		t.Fatalf("gate %q measured %v", gate, hb["measured"])
+	}
+	if !strings.Contains(rb["rollBack"].(string), "version 2 the champion again; version 3 becomes the version kept for roll back") {
+		t.Fatalf("roll back %v", rb["rollBack"])
+	}
+}
+
+func TestModelGapsWithNoExamplesIsNotRunAndSaysWhy(t *testing.T) {
+	h, mem, rem := remedyFixture(t)
+	goal := "goal-more-good-reviews@shop_orders"
+	rem.gaps[goal] = &remedy.Gaps{Ref: goal, DataVersion: 108, ModelVersion: 11, Source: "test set", Draws: 2000, Confirmed: []remedy.Slice{}}
+	mem.records[goal] = []health.Record{{Ref: goal, DataVersion: 108, State: "watch", Flags: []string{"drift:days_late"}}}
+	_, body := serve(t, h.deps, http.MethodGet, "/models/"+goal+"/gaps", "")
+	if body["state"] != "not_run" || body["verdict"] != "Not run: no labelled examples on data version 108." || !strings.Contains(body["reason"].(string), "does not build goal examples yet") {
+		t.Fatalf("body %v", body)
+	}
+	_, hb := serve(t, h.deps, http.MethodGet, "/models/"+goal+"/health", "")
+	if c := hb["steps"].([]any)[2].(map[string]any); c["state"] != "not_run" || !strings.HasPrefix(c["text"].(string), "Not run") {
+		t.Fatalf("card %v", c)
+	}
+}
+
+func TestModelGapsMergesSlicesWithTheSameExamplesAndPinsEachOnItsOwn(t *testing.T) {
+	h, mem, rem := remedyFixture(t)
+	rem.gaps[lowRef] = &remedy.Gaps{Ref: lowRef, DataVersion: 108, ModelVersion: 21, Replay: "planted: +5 days", Source: "test set", Examples: 19852, Positives: 2000, Slices: 100, Draws: 2000, RunID: "jr_9",
+		Confirmed: []remedy.Slice{{Feature: "region", Value: "SP", Examples: 8938, ExcessB: 0.474, Low: 0.448, High: 0.504},
+			{Feature: "days_late", Value: "missing", Examples: 9194, ExcessB: 0.449, Low: 0.42, High: 0.48},
+			{Feature: "days_to_delivery", Value: "missing", Examples: 9194, ExcessB: 0.449, Low: 0.42, High: 0.48}}}
+	mem.records[lowRef] = []health.Record{{Ref: lowRef, DataVersion: 108, Decider: "rule", ModelVersion: 21}}
+	_, body := serve(t, h.deps, http.MethodGet, "/models/"+lowRef+"/gaps", "")
+	rows := body["slices"].([]any)
+	if len(rows) != 2 || rows[1].(map[string]any)["also"].([]any)[0] != "days from purchase to delivery = missing" || rows[0].(map[string]any)["pin"] == rows[1].(map[string]any)["pin"] {
+		t.Fatalf("rows %v", rows)
+	}
+	if !strings.HasPrefix(body["scored"].(string), "The slices score the chances of the rule (its band rates, saved with version 21) on the test set of version 21") || body["decider"] != "rule" {
+		t.Fatalf("scored %v", body["scored"])
 	}
 }

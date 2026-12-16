@@ -16,7 +16,7 @@ func TestNoRecordIsNotMonitoredYet(t *testing.T) {
 	if l := LineOf(nil); l.State != NotMonitored || l.Reason != NotYet {
 		t.Fatalf("line %+v", l)
 	}
-	cards := Cards(nil, false, "")
+	cards := Cards(nil, 0, "")
 	if len(cards) != 5 || cards[0].State != "not_run" || cards[0].Text != NotYet {
 		t.Fatalf("cards %+v", cards)
 	}
@@ -30,7 +30,7 @@ func TestVerdictLeadsWithTheStateAndNamesThePlantedVersion(t *testing.T) {
 	if CountDrifted(&r) != 1 || strings.Join(SkewedFeatures(&r), ",") != "days_late" {
 		t.Fatalf("drifted %d skew %v", CountDrifted(&r), SkewedFeatures(&r))
 	}
-	if c := Cards(&r, true, ""); c[0].State != "attention" || c[4].State != "done" {
+	if c := Cards(&r, 3, ""); c[0].State != "attention" || c[4].State != "done" {
 		t.Fatalf("cards %+v", c)
 	}
 }
@@ -45,12 +45,12 @@ func TestTooFewRecordsSaysHowMany(t *testing.T) {
 
 func TestShadowCardNamesTheChallenger(t *testing.T) {
 	r := record(Healthy, 3000)
-	if c := Cards(&r, false, "")[1]; c.State != "not_run" || !strings.HasPrefix(c.Text, "No challenger") {
+	if c := Cards(&r, 0, "")[1]; c.State != "not_run" || !strings.HasPrefix(c.Text, "No challenger") {
 		t.Fatalf("card %+v", c)
 	}
 	v := 2
 	r.Shadow = Shadow{Challenger: &v, Scored: 3000}
-	if c := Cards(&r, false, "the previous champion")[1]; c.State != "done" || !strings.Contains(c.Text, "Version 2, the previous champion, scored 3,000 records") {
+	if c := Cards(&r, 0, "the version kept for roll back")[1]; c.State != "done" || !strings.Contains(c.Text, "Version 2, the version kept for roll back, scored 3,000 records") {
 		t.Fatalf("card %+v", c)
 	}
 }
@@ -59,5 +59,18 @@ func TestWordsNamesTheFlags(t *testing.T) {
 	got := Words("the same flag on 2 data versions in a row: concept, drift:days_late, drift:chance")
 	if got != "the same flag on 2 data versions in a row: concept drift, days late against the promised date, the model's chances" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestGateCardNamesTheChampionPointerNotTheMeasuredVersion(t *testing.T) {
+	r := record(Watch, 3000)
+	r.ModelVersion = 21
+	c := Cards(&r, 23, "")[4]
+	if c.Text != "Version 23 passed the bar and is the champion. This check measured version 21." {
+		t.Fatalf("card %q", c.Text)
+	}
+	r.ModelVersion = 23
+	if c := Cards(&r, 23, "")[4]; c.Text != "Version 23 passed the bar and is the champion." {
+		t.Fatalf("card %q", c.Text)
 	}
 }

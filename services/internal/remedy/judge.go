@@ -23,13 +23,13 @@ func Next(f Facts, d Decision, rows []Row) string {
 	case d.Action == ActRun && d.Rung == RuleDecides:
 		return "CEAP lets the rule decide: it beats the champion on new labels."
 	case d.Rung == Retrain && f.Path == PathBrain && f.Champion == 0:
-		return fmt.Sprintf("CEAP learns it again at the next weekly relearn, Monday 03:00 UTC, because %s. With no champion yet, a version that passes the champion bar becomes the champion.", Triggers(d))
+		return fmt.Sprintf("CEAP learns it again at the next weekly relearn, Monday 03:00 UTC, because %s. %s", Triggers(d), NoChampionNote)
 	case d.Rung == Retrain && (d.Action == ActRun || len(rows) > d.Rung && rows[d.Rung].Gate == GateNotRun):
 		return fmt.Sprintf("CEAP retrains it with replay at the next weekly relearn, Monday 03:00 UTC, because %s.%s", Triggers(d), waitNote(f.Mode))
 	case d.Action == ActRun:
 		return fmt.Sprintf("CEAP runs rung %d, %s, on its own within its cap.", d.Rung, lower(name))
 	case d.Rung == FixFeatures && Accepted(f.Events, FixFeatures):
-		return "A person accepted the feature fix: change how the feature is built, then learn again. CEAP changes no model until then."
+		return acceptedFixText(f.Gaps)
 	case d.Rung == FixFeatures:
 		return fixText(f.Gaps)
 	case d.Rung == NewModel:
@@ -76,12 +76,51 @@ func restText(r *health.Record) string {
 	return fmt.Sprintf("No repair yet: no rung's trigger holds on data version %d. CEAP checks again on the next data version.", r.DataVersion)
 }
 
+// NoChampionNote says what the weekly relearn does for a model with no champion, in every mode but off.
+const NoChampionNote = "With no champion yet, nothing waits for your Accept: a version that passes the champion bar becomes the champion, in propose and in auto mode."
+
+// builtFrom names the columns a derived feature is built from, so a feature fix names what to check.
+var builtFrom = map[string]string{
+	"days_late":        "the delivery date and the promised date",
+	"days_to_delivery": "the purchase date and the delivery date",
+}
+
 func fixText(g *Gaps) string {
 	if g == nil || len(g.Features) == 0 {
 		return "Review a feature fix: the retrain failed its gate."
 	}
+	return "Review a feature fix for " + fixSubject(g) + " A person accepts it; CEAP changes no model."
+}
+
+func acceptedFixText(g *Gaps) string {
+	if g == nil || len(g.Features) == 0 {
+		return "A person accepted the feature fix. The data owner changes how the feature is built; CEAP learns again at the next weekly relearn, and What ran shows it. CEAP changes no model until then."
+	}
+	return "A person accepted the feature fix for " + fixSubject(g) + " The data owner changes how it is built; CEAP learns again at the next weekly relearn, and What ran shows it. CEAP changes no model until then."
+}
+
+// fixSubject names the top feature by drift impact, its PSI, what it is built from, the other drifted features and the slice with the most error.
+func fixSubject(g *Gaps) string {
 	top := g.Features[0]
-	return fmt.Sprintf("Review a feature fix for %s: it holds %.0f%% of the drift impact. A person accepts it; CEAP changes no model.", lower(health.LabelOf(top.Feature)), 100*top.Impact)
+	out := fmt.Sprintf("%s: PSI %.3f, %.0f%% of the drift impact.", lower(health.LabelOf(top.Feature)), top.PSI, 100*top.Impact)
+	if from := builtFrom[top.Feature]; from != "" {
+		out += " It is built from " + from + "."
+	}
+	for _, f := range g.Features[1:] {
+		if f.PSI > top.PSI {
+			out += fmt.Sprintf(" %s moved more (PSI %.3f)", health.LabelOf(f.Feature), f.PSI)
+			if from := builtFrom[f.Feature]; from != "" {
+				out += "; it is built from " + from
+			}
+			out += "."
+			break
+		}
+	}
+	if len(g.Confirmed) > 0 {
+		c := g.Confirmed[0]
+		out += fmt.Sprintf(" The error comes most from %s = %s.", lower(health.LabelOf(c.Feature)), c.Value)
+	}
+	return out
 }
 
 // AutoRollback says whether the previous champion beat the change on enough labelled shadow records.
