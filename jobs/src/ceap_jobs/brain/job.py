@@ -2,7 +2,7 @@ import argparse
 import json
 import math
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from pyspark.sql import DataFrame, SparkSession
@@ -16,6 +16,7 @@ from ceap_jobs.brain.examples import (
     FEATURES,
     LABEL_DEFINITIONS,
     NAMESPACE,
+    OPEN_DAYS,
     RULE_NAMES,
     SPLIT_RULE,
     TOP_SHARE,
@@ -39,6 +40,9 @@ from ceap_jobs.brain.judge import (
     measure_calibration,
     rank_drivers,
 )
+from ceap_jobs.monitor import drift
+from ceap_jobs.monitor.kinds import KINDS
+from ceap_jobs.monitor.store import ModelStore, model_key, ref_item, write_prev
 from ceap_jobs.session import Catalog, build_session
 from ceap_jobs.trust.calibrate import (
     apply_calibration,
@@ -85,20 +89,49 @@ HYPERPARAMETERS: dict[str, Any] = {
 }
 
 
+class Booster:
+    def __init__(self, booster: Any) -> None:
+        self.booster = booster
+
+    def __call__(self, rows: list[list[float]]) -> Sequence[float]:
+        import xgboost  # type: ignore[import-not-found]
+
+        matrix = xgboost.DMatrix(rows, feature_names=list(FEATURES))
+        return [float(v) for v in self.booster.predict(matrix)]
+
+    def save(self) -> bytes:
+        return bytes(self.booster.save_raw("json"))
+
+
+def load_booster(raw: bytes) -> Booster:
+    import xgboost
+
+    booster = xgboost.Booster()
+    booster.load_model(bytearray(raw))
+    return Booster(booster)
+
+
+class Calibrated:
+    def __init__(self, predict: Predict, calibrator: dict[str, Any]) -> None:
+        self.predict, self.calibrator = predict, calibrator
+
+    def __call__(self, rows: list[list[float]]) -> Sequence[float]:
+        return apply_calibration(self.calibrator, list(self.predict(rows)))
+
+    def save(self) -> bytes | None:
+        save = getattr(self.predict, "save", None)
+        return save() if save else None
+
+
 def train_xgboost(
     x: list[list[float]], y: list[int], params: dict[str, Any]
 ) -> tuple[Predict, dict[str, float]]:
-    import xgboost  # type: ignore[import-not-found]
+    import xgboost
 
-    names = list(FEATURES)
     settings = {k: v for k, v in params.items() if k != "num_round"}
-    matrix = xgboost.DMatrix(x, label=y, feature_names=names)
+    matrix = xgboost.DMatrix(x, label=y, feature_names=list(FEATURES))
     booster = xgboost.train(settings, matrix, int(params["num_round"]))
-
-    def predict(rows: list[list[float]]) -> Sequence[float]:
-        return [float(v) for v in booster.predict(xgboost.DMatrix(rows, feature_names=names))]
-
-    return predict, dict(booster.get_score(importance_type="total_gain"))
+    return Booster(booster), dict(booster.get_score(importance_type="total_gain"))
 
 
 def to_matrix(rows: Sequence[dict[str, Any]]) -> list[list[float]]:
@@ -217,11 +250,8 @@ def learn_outcome(
     drivers = rank_drivers(gains, FEATURES, FEATURE_NAMES, to_matrix(rows), labels_of(rows))
     numbers = {"auc": j.auc, "ruleAuc": j.rule_auc, "gapLow": j.gap_low, "liftAtTop": j.lift_at_top}
     numbers = {k: round(v, 4) for k, v in (numbers | {"calibration": j.calibration}).items()}
-
-    def calibrated(matrix: list[list[float]]) -> Sequence[float]:
-        return apply_calibration(calibrator, list(predict(matrix)))
-
-    return out | numbers | {"state": j.state, "reason": j.reason, "drivers": drivers}, calibrated
+    found = {"state": j.state, "reason": j.reason, "drivers": drivers}
+    return out | numbers | found, Calibrated(predict, calibrator)
 
 
 def retrain_from_recipe(
@@ -264,6 +294,53 @@ def write_scores(
     rows = spark.createDataFrame(data, schema + ", delivered boolean, reviewed boolean").cache()
     replace_table(rows.select("entity_key", "chance", "model_version"), table, "entity_key")
     return rows
+
+
+def recent_scoring(
+    scoring: Sequence[dict[str, Any]], chances: Sequence[float]
+) -> tuple[list[dict[str, Any]], list[float]]:
+    if not scoring:
+        return [], []
+    now = max(r["ordered"] for r in scoring)
+    start = now - timedelta(days=OPEN_DAYS)
+    pairs = [(r, p) for r, p in zip(scoring, chances, strict=True) if r["ordered"] >= start]
+    return [r for r, _ in pairs], [p for _, p in pairs]
+
+
+def save_reference(
+    ctx: dict[str, Any],
+    name: str,
+    model: dict[str, Any],
+    predict: Predict | None,
+    fit: Sequence[dict[str, Any]],
+    chances: Sequence[float],
+) -> None:
+    recent, recent_chances = recent_scoring(ctx["scoring"], chances)
+    raw = ctx["raw"]
+    train = [r | raw.get(str(r["entity_key"]), {}) for r in fit]
+    ref, sample = drift.build_reference(recent, train, recent_chances, KINDS)
+    version, store = int(model["version"]), ctx.get("store")
+    body: dict[str, Any] = {
+        "ref": name,
+        "version": version,
+        "dataVersion": ctx["data_version"],
+        "replay": ctx.get("replay"),
+        "builtAt": ctx["stamp"],
+        "decider": model.get("decider"),
+        "testFrom": model["recipe"].get("split", {}).get("test", {}).get("from"),
+        "testEnd": model["recipe"].get("split", {}).get("test", {}).get("to"),
+        "bands": model.get("bands", []),
+        "failedChecks": model["state"] == FAILED,
+        "distribution": ref,
+    }
+    if store is not None:
+        body["sampleKey"] = store.put_rows(
+            model_key(name, version, "reference-sample.json.gz"), sample
+        )
+        saved = getattr(predict, "save", lambda: None)()
+        if saved:
+            body["modelKey"] = store.put(model_key(name, version, "booster.json"), saved)
+    ctx["db"].put_item(TableName=ctx["state_table"], Item=ref_item(name, version, body))
 
 
 def summarize_people(scoring: list[dict[str, Any]], chances: Sequence[float]) -> dict[str, Any]:
@@ -357,6 +434,7 @@ def learn_one(
     name = f"{outcome['name']}@{dataset}"
     model = record_version(ctx["db"], ctx["state_table"], name, model, previous, ctx["stamp"])
     chances = choose_chances(model, predict, ctx["scoring"], outcome["name"])
+    save_reference(ctx, name, model, predict, fit, chances)
     scores = f"{catalog}.{NAMESPACE}.{score_table(dataset, outcome['name'])}"
     rows = write_scores(spark, ctx["scoring"], chances, model["version"], scores)
     model["scores"] = summarize_scores(rows) | summarize_people(ctx["scoring"], chances)
@@ -420,6 +498,8 @@ def settle_champion(
         db.put_item(TableName=table, Item=pointer | {"ruleVersion": {"N": str(RULE_VERSION)}})
         if winner != old:
             record_champion(db, table, pk, "promote", f"made version {winner} the champion")
+        if old is not None and winner != old:
+            write_prev(db, table, pk, old, f"version {winner} became the champion")
         return winner
     if old is None:
         return None
@@ -431,6 +511,7 @@ def settle_champion(
     if item:
         db.put_item(TableName=table, Item=item | {"status": {"S": RETIRED}})
     record_champion(db, table, pk, "retire", f"retired version {old}: the rule baseline changed")
+    write_prev(db, table, pk, old, "the rule baseline changed")
     return None
 
 
@@ -440,13 +521,24 @@ def record_champion(db: StateTable, table: str, pk: dict[str, str], verb: str, w
     audit.record(db, table, datetime.now(UTC), verb, f"CEAP (learn run) {what} of {name}", obj)
 
 
-def build_state(plan: Plan, models: list[dict[str, Any]], stamp: str) -> dict[str, Any]:
+def read_data_version(plan: Plan) -> int:
+    replay = plan.get("replay")
+    return int(replay["version"]) if replay else int(plan["orders"]["version"])
+
+
+def build_state(
+    plan: Plan, models: list[dict[str, Any]], stamp: str, data_version: int
+) -> dict[str, Any]:
     versions = {
         t["dataset"]: int(t["version"])
         for t in (plan.get(p) for p in ("orders", "reviews", "people", "lines", "products"))
         if t
     }
-    body = {"status": "ready", "versions": versions, "learnedAt": stamp, "models": models}
+    body: dict[str, Any] = {"status": "ready", "versions": versions, "learnedAt": stamp}
+    body["models"] = models
+    body["dataVersion"] = data_version
+    if plan.get("replay"):
+        body["replay"] = plan["replay"]
     return {
         "pk": {"S": f"BRAIN#{plan['dataset']}"},
         "sk": {"S": "LATEST"},
@@ -478,6 +570,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--catalog_id")
     parser.add_argument("--warehouse")
     parser.add_argument("--code_version", default="")
+    parser.add_argument("--artifacts_bucket")
     args, _ = parser.parse_known_args(argv)
     return args
 
@@ -488,6 +581,7 @@ def run(
     spark: SparkSession | None = None,
     train: Trainer = train_xgboost,
     draws: int = 1000,
+    s3: Any = None,
 ) -> dict[str, Any]:
     args = parse_args(argv)
     plan: Plan = args.plan
@@ -505,6 +599,11 @@ def run(
     ctx["data_end"] = base.agg(sf.max("ordered")).collect()[0][0]
     ctx["data"] = list_data(spark, args.catalog, plan)
     ctx["code"] = list_code_versions(args.code_version)
+    ctx["raw"] = {str(r["entity_key"]): {k: r[k] for k in ("category", "region")} for r in scoring}
+    ctx["data_version"] = read_data_version(plan)
+    ctx["replay"] = (plan.get("replay") or {}).get("label")
+    if s3 is not None and args.artifacts_bucket:
+        ctx["store"] = ModelStore(s3, args.artifacts_bucket)
     for o in plan["outcomes"]:
         if is_goal(o["name"]):
             LABEL_DEFINITIONS[o["name"]] = define_goal(o)
@@ -513,7 +612,7 @@ def run(
         m["name"]: m for m in read_previous(db, args.state_table, plan["dataset"]).get("models", [])
     }
     models = [learn_one(spark, ctx, o, previous.get(o["name"], {})) for o in plan["outcomes"]]
-    item = build_state(plan, models, stamp)
+    item = build_state(plan, models, stamp, ctx["data_version"])
     db.put_item(TableName=args.state_table, Item=item)
     result: dict[str, Any] = json.loads(item["body"]["S"])
     return result

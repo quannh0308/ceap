@@ -142,3 +142,44 @@ def build_drift_event(bus: str, program: str, day: date, drifted: Sequence[str])
         "EventBusName": bus,
         "Detail": json.dumps(detail),
     }
+
+
+def write_health(
+    db: ItemWriter, table: str, model: str, day: date, psi: Mapping[str, float]
+) -> dict[str, Any]:
+    rows = [
+        {"feature": f, "kind": "continuous", "psi": round(v, 4), "state": judge_psi(v)}
+        for f, v in sorted(psi.items(), key=lambda kv: -kv[1])
+    ]
+    drifted = [str(r["feature"]) for r in rows if r["state"] == "drifted"]
+    state = (
+        "attention"
+        if drifted
+        else ("watch" if any(r["state"] == "watch" for r in rows) else "healthy")
+    )
+    reason = f"PSI over {PSI_LIMIT}: {', '.join(drifted)}" if drifted else "no input PSI over 0.1"
+    body = {
+        "ref": model,
+        "path": "program",
+        "day": day.isoformat(),
+        "state": state,
+        "reason": reason,
+        "drift": {"records": None, "tooFew": False, "features": rows, "prediction": None},
+        "check": "weekly PSI of the inputs against the training features",
+    }
+    db.put_item(
+        TableName=table,
+        Item={
+            "pk": {"S": f"HEALTH#{model}"},
+            "sk": {"S": f"T#{day:%Y%m%d}"},
+            "body": {"S": json.dumps(body, sort_keys=True)},
+            "state": {"S": state},
+        },
+    )
+    return body
+
+
+def judge_psi(v: float) -> str:
+    if v > PSI_LIMIT:
+        return "drifted"
+    return "watch" if v > 0.1 else "stable"

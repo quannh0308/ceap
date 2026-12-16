@@ -86,3 +86,14 @@ def test_write_drift_flags_features_above_the_limit() -> None:
     event = online.build_drift_event("bus", "p", date(2026, 12, 14), drifted)
     assert event["DetailType"] == "ModelDrifted"
     assert "avg_a" in event["Detail"]
+
+
+def test_the_weekly_psi_writes_the_shared_health_record() -> None:
+    db = FakeDb()
+    body = online.write_health(
+        db, "t", "response-propensity", date(2026, 12, 14), {"a": 0.3, "b": 0.01}
+    )
+    assert body["state"] == "attention" and body["drift"]["features"][0]["feature"] == "a"
+    item = db.puts[0]["Item"]
+    assert item["pk"]["S"] == "HEALTH#response-propensity" and item["sk"]["S"] == "T#20261214"
+    assert online.write_health(db, "t", "m", date(2026, 12, 14), {"a": 0.15})["state"] == "watch"

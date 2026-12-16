@@ -460,3 +460,61 @@ def test_learn_one_skips_an_outcome_another_path_learns() -> None:
         "positives": 0,
         "reason": reason,
     }
+
+
+class FakeS3:
+    def __init__(self) -> None:
+        self.objects: dict[str, bytes] = {}
+
+    def put_object(self, **kwargs: Any) -> None:
+        self.objects[kwargs["Key"]] = kwargs["Body"]
+
+    def get_object(self, **kwargs: Any) -> dict[str, Any]:
+        import io
+
+        return {"Body": io.BytesIO(self.objects[kwargs["Key"]])}
+
+
+def test_the_reference_comes_from_the_scoring_records(
+    spark: SparkSession, shop: dict[str, Any]
+) -> None:
+    db, s3 = FakeDb(), FakeS3()
+    argv = ["--plan", json.dumps(shop), "--state_table", "t", "--catalog", "local"]
+    run([*argv, "--artifacts_bucket", "b"], db, spark, train_sklearn, draws=20, s3=s3)
+    item = db.items[("MODEL#low-score-risk@b_orders", "REF#000001")]
+    body = json.loads(item["body"]["S"])
+    ref = body["distribution"]
+    examples = spark.table(f"local.ceap.{example_table('b_orders', 'low-score-risk')}")
+    train = examples.where("split = 'train'").count()
+    assert ref["trainRecords"] == train
+    assert ref["records"] <= 1500 and ref["records"] != train
+    assert set(ref["features"]) >= {"category", "region", "days_to_delivery"}
+    assert set(ref["skew"]) == set(ref["features"])
+    assert body["dataVersion"] == shop["orders"]["version"]
+    assert body["sampleKey"] in s3.objects and "modelKey" not in body
+
+
+def test_settle_champion_writes_prev_on_each_pointer_move() -> None:
+    from ceap_jobs.brain.job import settle_champion
+
+    pk = {"S": "MODEL#low-score-risk@b_orders"}
+    db = FakeDb()
+    settle_champion(db, "ceap-t-state", pk, 1)
+    assert (pk["S"], "PREV#") not in db.items
+    settle_champion(db, "ceap-t-state", pk, 2)
+    assert db.items[(pk["S"], "PREV#")]["version"]["N"] == "1"
+    settle_champion(db, "ceap-t-state", pk, 2)
+    assert db.items[(pk["S"], "PREV#")]["version"]["N"] == "1"
+    settle_champion(db, "ceap-t-state", pk, 3)
+    assert db.items[(pk["S"], "PREV#")]["version"]["N"] == "2"
+
+
+def test_a_replay_cut_hides_what_came_later(spark: SparkSession, shop: dict[str, Any]) -> None:
+    cut = (START + timedelta(days=200)).isoformat()
+    plan = check_plan(shop | {"replay": {"version": 3, "cut": cut, "label": "replayed"}})
+    base, reviews = build_base(spark, "local", plan)
+    assert base.agg({"ordered": "max"}).collect()[0][0] <= datetime.fromisoformat(cut)
+    late = base.where(f"delivered > timestamp'{cut}'").count()
+    assert late == 0
+    assert reviews is not None
+    assert reviews.where(f"created > timestamp'{cut}'").count() == 0

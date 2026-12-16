@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 from typing import Any
 
 from pyspark.sql import Column, DataFrame, SparkSession, Window
@@ -91,6 +92,7 @@ def check_plan(plan: Plan) -> Plan:
         for k, v in t.items():
             if k not in SKIP and v and not COLUMN.match(str(v)):
                 raise ValueError(f"column {v!r} in the {part} plan is not a column name")
+    check_replay(plan.get("replay"))
     for o in plan.get("outcomes", []):
         if is_goal(o["name"]):
             check_goal(o)
@@ -99,12 +101,29 @@ def check_plan(plan: Plan) -> Plan:
     return plan
 
 
+def check_replay(replay: Plan | None) -> None:
+    if not replay:
+        return
+    int(replay["version"])
+    datetime.fromisoformat(str(replay["cut"]))
+    plant = replay.get("plant")
+    if plant:
+        int(plant["days"])
+        if not COLUMN.match(str(plant["region"])):
+            raise ValueError("the planted region is not a plain value")
+
+
 def example_table(dataset: str, outcome: str) -> str:
     return f"brain_{dataset}_{outcome.replace('-', '_')}"
 
 
 def c(name: str) -> Column:
     return sf.col(f"`{name}`")
+
+
+def read_cut(plan: Plan) -> Any:
+    replay = plan.get("replay") or {}
+    return replay.get("cut")
 
 
 def pinned(spark: SparkSession, catalog: str, t: Plan) -> DataFrame:
@@ -125,7 +144,7 @@ def read_orders(spark: SparkSession, catalog: str, plan: Plan) -> DataFrame:
         optional(o, "delivered", "timestamp").alias("delivered"),
         optional(o, "estimated", "timestamp").alias("estimated"),
     )
-    orders = orders.where(sf.col("ordered").isNotNull()).dropDuplicates(["order"])
+    orders = cut_orders(orders.where(sf.col("ordered").isNotNull()).dropDuplicates(["order"]), plan)
     p = plan.get("people")
     if not p:
         return orders.withColumn("person", sf.col("buyer")).withColumn(
@@ -138,6 +157,24 @@ def read_orders(spark: SparkSession, catalog: str, plan: Plan) -> DataFrame:
     )
     joined = orders.join(people.dropDuplicates(["buyer"]), "buyer", "left")
     return joined.withColumn("person", sf.coalesce("unique", "buyer")).drop("unique")
+
+
+def cut_orders(orders: DataFrame, plan: Plan) -> DataFrame:
+    cut = read_cut(plan)
+    if not cut:
+        return orders
+    at = sf.lit(cut).cast("timestamp")
+    late = sf.when(sf.col("delivered") <= at, sf.col("delivered"))
+    return orders.where(sf.col("ordered") <= at).withColumn("delivered", late)
+
+
+def plant_shift(base: DataFrame, plan: Plan) -> DataFrame:
+    plant = (plan.get("replay") or {}).get("plant")
+    if not plant:
+        return base
+    days = sf.expr(f"INTERVAL {int(plant['days'])} DAYS")
+    moved = sf.when(sf.col("region") == sf.lit(str(plant["region"])), sf.col("delivered") + days)
+    return base.withColumn("delivered", sf.coalesce(moved, sf.col("delivered")))
 
 
 def read_lines(spark: SparkSession, catalog: str, plan: Plan) -> DataFrame | None:
@@ -185,6 +222,8 @@ def read_reviews(spark: SparkSession, catalog: str, plan: Plan) -> DataFrame | N
     )
     first = Window.partitionBy("order").orderBy("created")
     rows = rows.where(sf.col("created").isNotNull())
+    if read_cut(plan):
+        rows = rows.where(sf.col("created") <= sf.lit(read_cut(plan)).cast("timestamp"))
     return rows.withColumn("n", sf.row_number().over(first)).where("n = 1").drop("n")
 
 
@@ -217,7 +256,7 @@ def add_history(orders: DataFrame, reviews: DataFrame | None) -> DataFrame:
 
 def build_base(spark: SparkSession, catalog: str, plan: Plan) -> tuple[DataFrame, DataFrame | None]:
     reviews = read_reviews(spark, catalog, plan)
-    base = add_history(read_orders(spark, catalog, plan), reviews)
+    base = add_history(plant_shift(read_orders(spark, catalog, plan), plan), reviews)
     lines = read_lines(spark, catalog, plan)
     if lines is not None:
         base = base.join(lines, "order", "left")
@@ -312,6 +351,9 @@ def build_scoring(base: DataFrame, reviews: DataFrame | None) -> DataFrame:
         sf.col("delivered").isNotNull().alias("delivered"),
         "reviewed",
         sf.col("person").cast("string").alias("person"),
+        "ordered",
+        sf.col("category").cast("string").alias("category"),
+        sf.col("region").cast("string").alias("region"),
         *(rule_column(o).cast("double").alias(rule_name(o)) for o in (*OUTCOMES, "goal-")),
         *(sf.col(f).cast("double").alias(f) for f in FEATURES),
     )

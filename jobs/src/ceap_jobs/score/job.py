@@ -176,6 +176,9 @@ def watch_drift(
     recent = {c: [float(r.get(c) or 0.0) for r in scored.rows] for c in scored.columns}
     psi = online.find_drift(train_cols, recent)
     drifted = online.write_drift(db, args.state_table, p.program, args.run_day, psi)
+    online.write_health(
+        db, args.state_table, getattr(args, "model", None) or p.program, args.run_day, psi
+    )
     print(json.dumps({"program": p.program, "psi": psi}))
     if drifted and args.bus_name:
         event = online.build_drift_event(args.bus_name, p.program, args.run_day, drifted)
@@ -195,6 +198,7 @@ def score_program(
         report_skipped(spec["program"], spec["model"])
         return 0
     p = FeatureProgram(spec["program"], spec["dataset"], spec["featuresSql"], catalog=args.catalog)
+    args.model = spec["model"]
     scored = score_gaps(spark, p, champion, args.run_day, XGBoostScorer(s3, champion.artifact_uri))
     if spec.get("serving") == "online":
         publish_online(db, args.state_table, p.program, scored, args.run_day)
