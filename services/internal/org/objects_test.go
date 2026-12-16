@@ -296,3 +296,21 @@ func TestASecondSendOfAnOpenRequestAddsNoItem(t *testing.T) {
 		t.Fatalf("inbox %+v", r.Inbox)
 	}
 }
+
+func TestTwoGrantsOfOneObjectGiveTheOwnerTwoNotices(t *testing.T) {
+	m, r := newRecords(t)
+	r.Grants = []org.Grant{
+		{Kind: "dataset", ID: "paysim", Unit: "u_orders", Level: "read", Expires: now.AddDate(0, 0, 2)},
+		{Kind: "dataset", ID: "paysim", Unit: "u_care", Level: "read", Expires: now.AddDate(0, 0, 3)},
+	}
+	if _, err := m.SweepGrants(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]bool{}
+	for _, n := range r.Notices {
+		keys[n.Unit+n.Key] = true
+	}
+	if len(keys) != 4 {
+		t.Fatalf("notices %+v", r.Notices)
+	}
+}

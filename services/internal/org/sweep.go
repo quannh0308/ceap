@@ -60,7 +60,7 @@ func (m *Manager) sweepOne(ctx context.Context, r Records, t Tree, g Grant, now 
 	}
 	text := fmt.Sprintf("The %s grant of %s on the %s %s expires on %s; renew it in Settings > Organization > Sharing", g.Level, to.Name, g.Kind, g.ID, g.Expires.Format(time.DateOnly))
 	for _, unit := range []string{g.Owner, g.Unit} {
-		n := Notice{Unit: unit, Key: fmt.Sprintf("T#%s#%s#%s", now.Format(time.RFC3339Nano), g.Kind, g.ID), Kind: NoticeGrant, Text: text, At: now}
+		n := Notice{Unit: unit, Key: fmt.Sprintf("T#%s#%s#%s#%s", now.Format(time.RFC3339Nano), g.Kind, g.ID, g.Unit), Kind: NoticeGrant, Text: text, At: now}
 		if err := r.PutNotice(ctx, n); err != nil {
 			return err
 		}

@@ -50,7 +50,7 @@ func TestDataRequestReachesTheUnitChannelAndTheInbox(t *testing.T) {
 	}
 	who = "care_approver"
 	code, body = serve(t, deps, http.MethodPost, "/org/inbox/online_retail/template:contact", `{"status":"accepted"}`)
-	if code != http.StatusOK || body["status"] != "accepted" || body["answeredBy"] != "care_approver" {
+	if code != http.StatusOK || body["status"] != "accepted" || body["answeredBy"] != "care_approver" || body["unitName"] != "Customer care" {
 		t.Fatalf("answer: %d %v", code, body)
 	}
 	if store.requests[0].Status != need.RequestAccepted || r.Inbox["online_retail"][0].Status != "accepted" {

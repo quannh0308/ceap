@@ -217,7 +217,8 @@ func (s *Server) AnswerInboxRequest(ctx context.Context, req gen.AnswerInboxRequ
 		return nil, err
 	}
 	o, _, _ := m.Records.GetOwner(ctx, "dataset", req.Dataset)
-	return gen.AnswerInboxRequest200JSONResponse(convertRequest(org.RequestView{InboxItem: it, Unit: o.Unit, UnitName: o.Unit})), nil
+	owner := s.convertOwner(ctx, o)
+	return gen.AnswerInboxRequest200JSONResponse(convertRequest(org.RequestView{InboxItem: it, Unit: owner.Unit, UnitName: owner.UnitName})), nil
 }
 
 func optionalFloat(v *float64) *float32 {
