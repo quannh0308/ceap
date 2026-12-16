@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -31,6 +32,26 @@ type Metrics struct {
 	PrecisionAtK  float64  `json:"precisionAtK" dynamodbav:"precisionAtK"`
 	AUC           float64  `json:"auc" dynamodbav:"auc"`
 	ReplayAUC     *float64 `json:"replayAuc,omitempty" dynamodbav:"replayAuc,omitempty"`
+}
+
+type metricsFields Metrics
+
+// UnmarshalDynamoDBAttributeValue reads a map (program models) or a JSON string (brain models, since M36).
+func (m *Metrics) UnmarshalDynamoDBAttributeValue(av types.AttributeValue) error {
+	if s, ok := av.(*types.AttributeValueMemberS); ok {
+		var f metricsFields
+		if err := json.Unmarshal([]byte(s.Value), &f); err != nil {
+			return fmt.Errorf("decode model metrics: %w", err)
+		}
+		*m = Metrics(f)
+		return nil
+	}
+	var f metricsFields
+	if err := attributevalue.Unmarshal(av, &f); err != nil {
+		return err
+	}
+	*m = Metrics(f)
+	return nil
 }
 
 type Version struct {

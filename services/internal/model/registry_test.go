@@ -155,3 +155,15 @@ func TestAtMostOneChampionAfterAnyPromotions(t *testing.T) {
 		}
 	})
 }
+
+func TestMetricsReadBothStoredShapes(t *testing.T) {
+	asString := map[string]types.AttributeValue{"metrics": &types.AttributeValueMemberS{Value: `{"auc": 0.721, "examples": 98673}`}}
+	asMap := map[string]types.AttributeValue{"metrics": &types.AttributeValueMemberM{Value: map[string]types.AttributeValue{"auc": &types.AttributeValueMemberN{Value: "0.7"}, "k": &types.AttributeValueMemberN{Value: "3"}}}}
+	var a, b Version
+	if err := attributevalue.UnmarshalMap(asString, &a); err != nil || a.Metrics.AUC != 0.721 {
+		t.Fatalf("string metrics: %v %+v", err, a.Metrics)
+	}
+	if err := attributevalue.UnmarshalMap(asMap, &b); err != nil || b.Metrics.AUC != 0.7 || b.Metrics.K != 3 {
+		t.Fatalf("map metrics: %v %+v", err, b.Metrics)
+	}
+}
