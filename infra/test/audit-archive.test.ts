@@ -35,6 +35,6 @@ test('the API role may not update or delete an audit item', () => {
 
 test('the audit routes are read and append only', () => {
   const routes = Object.values(template.findResources('AWS::ApiGatewayV2::Route')).map((r) => r.Properties.RouteKey as string);
-  expect(routes).toEqual(expect.arrayContaining(['GET /audit', 'GET /models', 'POST /memos', 'PUT /memos/{id}', 'PUT /reports/{id}']));
+  expect(routes).toEqual(expect.arrayContaining(['GET /audit', 'GET /models', 'POST /memos', 'PUT /memos/{id}', 'PUT /reports/{id}', 'DELETE /reports/{id}']));
   expect(routes.filter((r) => r.includes('/audit'))).toEqual(['GET /audit']);
 });

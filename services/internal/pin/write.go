@@ -69,6 +69,12 @@ func (w *Writer) Derived(ctx context.Context, label, formula string, inputs []st
 	return w.put(ctx, &p)
 }
 
+// DerivedNote is Derived with params kept beside the value, such as what the number means; the params do not change the pin id.
+func (w *Writer) DerivedNote(ctx context.Context, label, formula string, inputs []string, value float64, params map[string]string) (Pin, error) {
+	p := Pin{Kind: KindDerived, Label: label, Formula: formula, Inputs: slices.Clone(inputs), Value: valueOf(value), Params: params}
+	return w.put(ctx, &p)
+}
+
 func (w *Writer) put(ctx context.Context, p *Pin) (Pin, error) {
 	p.ID, p.RanAt = Hash(p), w.Now().UTC()
 	body, spilled, err := Encode(p)

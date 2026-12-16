@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/home"
@@ -92,7 +93,11 @@ func (s *Server) pinReadout(ctx context.Context, programID string, out *gen.Read
 	}
 	pins := map[string]string{}
 	for name, v := range values {
-		p, err := w.Job(ctx, name+" of "+programID, "readout", run, readoutWords[name], nil, map[string]string{"program": programID, "unit": "count"}, v)
+		label, output := name+" of "+programID, readoutWords[name]
+		if out.Replayed && strings.HasPrefix(name, "lift") {
+			label, output = label+", on simulated answers", output+", on simulated answers (replayed, not real)"
+		}
+		p, err := w.Job(ctx, label, "readout", run, output, nil, map[string]string{"program": programID, "unit": "count"}, v)
 		if err != nil {
 			return err
 		}

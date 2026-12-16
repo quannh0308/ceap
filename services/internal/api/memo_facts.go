@@ -37,10 +37,12 @@ func (s *Server) memoFacts(ctx context.Context, src memo.Source) (memo.Facts, *p
 	mp := memoPins{s: s, ctx: ctx, w: w, f: sub.x.Family, m: sub.model, reads: brainReadsOf(sub.model, sub.x.Family)}
 	f := memo.Facts{Source: src, Title: "Model " + sub.model.Name, Outcome: cmpText(sub.outcome.Label == "", sub.model.Name, sub.outcome.Label),
 		Noun: cmpText(sub.outcome.Noun == "", "outcomes", sub.outcome.Noun), Decider: brain.DeciderOf(sub.model), Model: sub.model.Name}
+	f.Period, f.AsOf = describePeriod(sub.x.Family, sub.action)
 	if p := sub.proposal; p != nil {
 		f.Title, f.Risks, f.Limits = p.Goal.Title, p.Risks, limitTexts(p.Limits)
 	}
 	mp.fill(&f)
+	mp.bands = f.Bands
 	if sub.action != nil {
 		if f.Action, err = mp.action(sub.action); err != nil {
 			return memo.Facts{}, nil, err
@@ -159,6 +161,7 @@ type memoPins struct {
 	f     home.Family
 	m     *brain.Model
 	reads []pin.Read
+	bands []memo.Band
 	err   error
 }
 
@@ -184,6 +187,12 @@ func (mp *memoPins) fill(f *memo.Facts) {
 	for _, b := range m.Bands {
 		f.Bands = append(f.Bands, memo.Band{Label: b.Label, Examples: b.Examples, Rate: mp.job("rate of the band "+b.Label, "rate of the band "+b.Label+" on its training examples", b.Rate, memo.UnitShare)})
 	}
+	if i := topBand(f.Bands); i >= 0 {
+		b := &f.Bands[i]
+		count := mp.job("examples in the band "+b.Label, "training examples in the band "+b.Label, float64(b.Examples), memo.UnitCount)
+		pos := mp.job("examples with the outcome in the band "+b.Label, "training examples with the outcome in the band "+b.Label, math.Round(b.Rate.Value*float64(b.Examples)), memo.UnitCount)
+		b.Count, b.Positives = &count, &pos
+	}
 	if len(m.Bands) > 0 {
 		f.BandsPin = mp.job("rule bands of "+m.Name, "rates of every rule band", float64(len(m.Bands)), memo.UnitCount).Pin
 	}
@@ -206,13 +215,15 @@ func (mp *memoPins) action(a *home.Action) (*memo.Action, error) {
 		}
 		treated = memo.NewNumber(p, memo.UnitCount)
 	}
-	out := &memo.Action{ID: a.ID, Title: a.Title, Unit: a.Unit, Treated: treated, Holdout: a.Holdout > 0, Blocked: portfolio.Blocked(a)}
+	out := &memo.Action{ID: a.ID, Title: a.Title, Unit: a.Unit, Kind: a.Kind, Treated: treated, Holdout: a.Holdout > 0, Blocked: portfolio.Blocked(a)}
 	if a.Chance != nil {
 		out.Chance = mp.job("chance of each record of "+a.Title, "chance of the action's records", *a.Chance, memo.UnitShare)
 	}
-	for _, b := range mp.m.Bands {
-		if a.Chance != nil && math.Abs(b.Rate-*a.Chance) < bandMatch && a.Decider == brain.DeciderRule {
-			out.Band = &memo.Band{Label: b.Label, Examples: b.Examples, Rate: out.Chance}
+	for _, b := range mp.bands {
+		if a.Chance != nil && math.Abs(b.Rate.Value-*a.Chance) < bandMatch && a.Decider == brain.DeciderRule {
+			band := b
+			band.Rate = out.Chance
+			out.Band = &band
 		}
 	}
 	return out, mp.err
@@ -228,8 +239,31 @@ func (s *Server) memoReadout(ctx context.Context, mp memoPins, a *home.Action) *
 		return nil
 	}
 	lift, ci := r.Lift, r.Lift.Ci95
-	return &memo.Readout{From: r.Window.From, To: r.Window.To,
+	return &memo.Readout{From: r.Window.From, To: r.Window.To, Simulated: r.Replayed,
 		Uplift: mp.job("uplift of "+a.Title, "readout uplift against the control group", lift.Abs, memo.UnitShare),
 		Low:    mp.job("low end of the uplift of "+a.Title, "readout 95% interval, low end", ci[0], memo.UnitShare),
 		High:   mp.job("high end of the uplift of "+a.Title, "readout 95% interval, high end", ci[1], memo.UnitShare)}
+}
+
+func topBand(bands []memo.Band) int {
+	top := -1
+	for i := range bands {
+		if top < 0 || bands[i].Rate.Value > bands[top].Rate.Value {
+			top = i
+		}
+	}
+	return top
+}
+
+// describePeriod says which records the expected count covers: the data period, and for the watch the open orders as of the last order date.
+func describePeriod(f home.Family, a *home.Action) (period, asOf string) {
+	from, to, ok := home.SpanDates(f)
+	if !ok {
+		return "", ""
+	}
+	period = fmt.Sprintf("Data from %s to %s.", from, to)
+	if a != nil && a.ID == home.ActionWatchLate {
+		return period + fmt.Sprintf(" Open orders: placed in the %d days before %s, the last order date in the data, and not delivered by then.", home.OpenDays, to), "open as of " + to
+	}
+	return period, ""
 }

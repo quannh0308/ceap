@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/health"
 	"github.com/quannh0308/ceap/services/internal/home"
+	"github.com/quannh0308/ceap/services/internal/memo"
 	"github.com/quannh0308/ceap/services/internal/model"
 	"github.com/quannh0308/ceap/services/internal/pin"
 )
@@ -64,15 +66,15 @@ func describeLearned(m *brain.Model, a *home.Action, failed []string) string {
 	}
 	switch {
 	case len(failed) > 0:
-		return fmt.Sprintf("Not trusted yet: version %d failed the label checks (%s).", m.Version, failed[0])
+		return fmt.Sprintf("Not trusted yet: version %d failed its label checks (the health badge says which).", m.Version)
 	case deciderOf(m) == brain.DeciderRule && a == nil:
 		return "The rule decides, and no action uses it yet."
 	case deciderOf(m) == brain.DeciderRule && gain < 0:
 		return "The rule decides: the model finds fewer outcomes than the rule."
 	case deciderOf(m) == brain.DeciderRule:
-		return fmt.Sprintf("The rule decides: the model is %s better, under the 10%% bar.", percentText(gain))
+		return fmt.Sprintf("The rule decides: the model finds %s more than the rule (a relative gain), and the bar is 10%%.", percentText(gain))
 	case a != nil && Blocked(a) != "":
-		return fmt.Sprintf("In use: %s better than the rule, but its action is blocked: %s.", percentText(gain), Blocked(a))
+		return fmt.Sprintf("Not in use: its action is blocked (%s). The model is %s better than the rule.", Blocked(a), percentText(gain))
 	case a == nil:
 		return fmt.Sprintf("Champion: %s better than the rule, and no action uses it yet.", percentText(gain))
 	}
@@ -96,11 +98,16 @@ func buildStake(ctx context.Context, p Pinner, family string, reads []pin.Read, 
 	}
 	days := WindowDays(a)
 	week := *a.ExpectedValue / float64(days) * DaysInWeek
-	wp, err := p.Derived(ctx, a.OutcomeUnit+" per week of "+a.Title, fmt.Sprintf("expected outcomes / %d days × 7", days), []string{ev.ID}, week)
-	if err != nil {
-		return AtStake{}, err
+	if days == DefaultWindow {
+		wp, err := p.Derived(ctx, a.OutcomeUnit+" per week of "+a.Title, fmt.Sprintf("expected outcomes of one weekly run / %d days × 7", days), []string{ev.ID}, week)
+		if err != nil {
+			return AtStake{}, err
+		}
+		return AtStake{Value: &week, Unit: a.OutcomeUnit, Pin: wp.ID, Text: perWeekText(week, a.OutcomeUnit)}, nil
 	}
-	return AtStake{Value: &week, Unit: a.OutcomeUnit, Pin: wp.ID, Text: perWeekText(week, a.OutcomeUnit)}, nil
+	text := fmt.Sprintf("about %s %s in the %s %s open now, one %d-day window (about %s a week)", memo.FormatValue(*a.ExpectedValue, memo.UnitCount), a.OutcomeUnit, home.FormatCount(a.Count), a.Unit, days,
+		strings.TrimSuffix(fmt.Sprintf("%.1f", week), ".0"))
+	return AtStake{Value: &week, Unit: a.OutcomeUnit, Pin: ev.ID, Text: text}, nil
 }
 
 // Program makes the row of a model that ranks a program's records.
@@ -114,16 +121,16 @@ func Program(programID string, view model.View) Row {
 		r.Version = newest.Version
 		failed = FailedChecks([]byte(newest.Trust))
 	}
-	flags := append([]string{"simulated labels: the answers it learned from are replayed, not real"}, failed...)
+	flags := append([]string{"simulated answers: the answers it learned from are replayed, not real"}, failed...)
 	r.Trust = Trust{Trusted: false, Flags: flags}
-	r.AtStake = AtStake{Unit: "outcomes", Text: "Not counted: simulated labels"}
+	r.AtStake = AtStake{Unit: "outcomes", Text: "Not counted: simulated answers"}
 	switch {
 	case len(failed) > 0:
 		r.Health = Health{State: Attention, Reason: "Version " + strconv.Itoa(newest.Version) + " failed its label checks: " + failed[0] + "."}
-		r.Verdict = fmt.Sprintf("Not trusted yet: simulated labels, and version %d failed the label checks.", newest.Version)
+		r.Verdict = fmt.Sprintf("Not trusted yet: it learned from simulated answers, and version %d failed its label checks (the health badge says which).", newest.Version)
 	case view.Champion != nil:
 		r.Decider = brain.DeciderModel
-		r.Verdict = fmt.Sprintf("In use for %s, but not trusted yet: it learned from simulated labels.", programID)
+		r.Verdict = fmt.Sprintf("In use for %s, but not trusted yet: it learned from simulated answers.", programID)
 	default:
 		r.Verdict = "No version is in use yet."
 	}

@@ -1537,8 +1537,11 @@ type AtStake struct {
 
 // AuditEntry defines model for AuditEntry.
 type AuditEntry struct {
-	Actor         string         `json:"actor"`
-	ActorKind     *string        `json:"actorKind,omitempty"`
+	Actor     string  `json:"actor"`
+	ActorKind *string `json:"actorKind,omitempty"`
+
+	// ActorName The person's email, when CEAP can read it
+	ActorName     *string        `json:"actorName,omitempty"`
 	After         *string        `json:"after,omitempty"`
 	At            time.Time      `json:"at"`
 	Before        *string        `json:"before,omitempty"`
@@ -2933,19 +2936,28 @@ type MemberList struct {
 // Memo defines model for Memo.
 type Memo struct {
 	// Changed The numbers that differ from the version before, after a Refresh
-	Changed  []MemoChange  `json:"changed"`
+	Changed []MemoChange `json:"changed"`
+
+	// Decided The newest decision on this memo or its proposal, read from the audit trail
+	Decided  *MemoDecided  `json:"decided,omitempty"`
 	Decision *string       `json:"decision,omitempty"`
 	FrozenAt time.Time     `json:"frozenAt"`
 	Id       string        `json:"id"`
 	Interval *MemoInterval `json:"interval,omitempty"`
 	Numbers  []MemoNumber  `json:"numbers"`
-	Parts    []MemoPart    `json:"parts"`
-	Source   MemoSource    `json:"source"`
-	State    string        `json:"state"`
-	Summary  *string       `json:"summary,omitempty"`
-	Title    string        `json:"title"`
-	Version  int           `json:"version"`
-	Versions int           `json:"versions"`
+
+	// OutcomePin The pin of the expected outcome as one block: value, range, number treated and the caveat
+	OutcomePin *string    `json:"outcomePin,omitempty"`
+	Parts      []MemoPart `json:"parts"`
+
+	// Period The data period and what open means
+	Period   *string    `json:"period,omitempty"`
+	Source   MemoSource `json:"source"`
+	State    string     `json:"state"`
+	Summary  *string    `json:"summary,omitempty"`
+	Title    string     `json:"title"`
+	Version  int        `json:"version"`
+	Versions int        `json:"versions"`
 
 	// Words model when the stage model worded the text with pin placeholders, ceap when CEAP used its own text
 	Words string `json:"words"`
@@ -2968,6 +2980,24 @@ type MemoChart struct {
 	Note  string `json:"note"`
 	Pin   string `json:"pin"`
 	Title string `json:"title"`
+}
+
+// MemoDecided The newest decision on this memo or its proposal, read from the audit trail
+type MemoDecided struct {
+	At time.Time `json:"at"`
+
+	// Entry The audit entry id
+	Entry string `json:"entry"`
+	Text  string `json:"text"`
+
+	// Verb Example: accept
+	Verb string `json:"verb"`
+
+	// Version The memo version that was newest when the decision was made
+	Version int `json:"version"`
+
+	// Who The person's email
+	Who string `json:"who"`
 }
 
 // MemoInput defines model for MemoInput.
@@ -3027,8 +3057,10 @@ type MemoSource struct {
 
 // MemoSummary defines model for MemoSummary.
 type MemoSummary struct {
-	FrozenAt time.Time `json:"frozenAt"`
-	Id       string    `json:"id"`
+	// Decided The newest decision on this memo or its proposal, read from the audit trail
+	Decided  *MemoDecided `json:"decided,omitempty"`
+	FrozenAt time.Time    `json:"frozenAt"`
+	Id       string       `json:"id"`
 
 	// Line The memo's expected outcome line
 	Line    *string `json:"line,omitempty"`
@@ -3933,8 +3965,11 @@ type ReportBlock struct {
 	// Layout How a later slide export lays out this block on a 16:9 slide
 	Layout *string `json:"layout,omitempty"`
 	Memo   *string `json:"memo,omitempty"`
-	Pin    *string `json:"pin,omitempty"`
-	Text   *string `json:"text,omitempty"`
+
+	// Note What the pinned number means: its range, what it counts and its caveat, kept with the pin
+	Note *string `json:"note,omitempty"`
+	Pin  *string `json:"pin,omitempty"`
+	Text *string `json:"text,omitempty"`
 
 	// Typed true when a person typed the number: it shows as typed, not pinned
 	Typed *bool    `json:"typed,omitempty"`
@@ -5611,6 +5646,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /reports (the `CreateReport` operationId).
 	CreateReport(ctx context.Context, body CreateReportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteReport Take a report off the list; its stored versions stay, and the delete is an audit entry
+	//
+	// Corresponds with DELETE /reports/{id} (the `DeleteReport` operationId).
+	DeleteReport(ctx context.Context, id DocId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetReport Read one report at its newest version
 	//
@@ -7725,6 +7765,21 @@ func (c *Client) CreateReportWithBody(ctx context.Context, contentType string, b
 // Corresponds with POST /reports (the `CreateReport` operationId).
 func (c *Client) CreateReport(ctx context.Context, body CreateReportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateReportRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteReport Take a report off the list; its stored versions stay, and the delete is an audit entry
+//
+// Corresponds with DELETE /reports/{id} (the `DeleteReport` operationId).
+func (c *Client) DeleteReport(ctx context.Context, id DocId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteReportRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -11903,6 +11958,40 @@ func NewCreateReportRequestWithBody(server string, contentType string, body io.R
 	return req, nil
 }
 
+// NewDeleteReportRequest constructs an http.Request for the DeleteReport method
+func NewDeleteReportRequest(server string, id DocId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/reports/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetReportRequest constructs an http.Request for the GetReport method
 func NewGetReportRequest(server string, id DocId) (*http.Request, error) {
 	var err error
@@ -13291,6 +13380,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /reports (the `CreateReport` operationId).
 	CreateReportWithResponse(ctx context.Context, body CreateReportJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateReportResponse, error)
+
+	// DeleteReportWithResponse Take a report off the list; its stored versions stay, and the delete is an audit entry
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /reports/{id} (the `DeleteReport` operationId).
+	DeleteReportWithResponse(ctx context.Context, id DocId, reqEditors ...RequestEditorFn) (*DeleteReportResponse, error)
 
 	// GetReportWithResponse Read one report at its newest version
 	//
@@ -19448,6 +19544,61 @@ func (r CreateReportResponse) ContentType() string {
 	return ""
 }
 
+type DeleteReportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteReportResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteReportResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteReportResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteReportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteReportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteReportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteReportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetReportResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21703,6 +21854,19 @@ func (c *ClientWithResponses) CreateReportWithResponse(ctx context.Context, body
 		return nil, err
 	}
 	return ParseCreateReportResponse(rsp)
+}
+
+// DeleteReportWithResponse Take a report off the list; its stored versions stay, and the delete is an audit entry
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /reports/{id} (the `DeleteReport` operationId).
+func (c *ClientWithResponses) DeleteReportWithResponse(ctx context.Context, id DocId, reqEditors ...RequestEditorFn) (*DeleteReportResponse, error) {
+	rsp, err := c.DeleteReport(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteReportResponse(rsp)
 }
 
 // GetReportWithResponse Read one report at its newest version
@@ -26531,6 +26695,49 @@ func ParseCreateReportResponse(rsp *http.Response) (*CreateReportResponse, error
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteReportResponse parses an HTTP response from a DeleteReportWithResponse call
+func ParseDeleteReportResponse(rsp *http.Response) (*DeleteReportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteReportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

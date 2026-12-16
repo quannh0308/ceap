@@ -629,7 +629,8 @@ export interface paths {
         /** Save the report's blocks as a new version, or record an export */
         put: operations["updateReport"];
         post?: never;
-        delete?: never;
+        /** Take a report off the list; its stored versions stay, and the delete is an audit entry */
+        delete: operations["deleteReport"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4109,6 +4110,21 @@ export interface components {
             frozenAt: string;
             /** @description The memo's expected outcome line */
             line?: string;
+            decided?: components["schemas"]["MemoDecided"];
+        };
+        /** @description The newest decision on this memo or its proposal, read from the audit trail */
+        MemoDecided: {
+            /** @example accept */
+            verb: string;
+            text: string;
+            /** Format: date-time */
+            at: string;
+            /** @description The person's email */
+            who: string;
+            /** @description The audit entry id */
+            entry: string;
+            /** @description The memo version that was newest when the decision was made */
+            version: number;
         };
         Memo: {
             id: string;
@@ -4128,6 +4144,11 @@ export interface components {
             /** @description The numbers that differ from the version before, after a Refresh */
             changed: components["schemas"]["MemoChange"][];
             decision?: string;
+            decided?: components["schemas"]["MemoDecided"];
+            /** @description The data period and what open means */
+            period?: string;
+            /** @description The pin of the expected outcome as one block: value, range, number treated and the caveat */
+            outcomePin?: string;
         };
         MemoPart: {
             key: string;
@@ -4218,6 +4239,8 @@ export interface components {
             layout?: string;
             /** @description The pin id */
             footer?: string;
+            /** @description What the pinned number means: its range, what it counts and its caveat, kept with the pin */
+            note?: string;
         };
         AuditList: {
             items: components["schemas"]["AuditEntry"][];
@@ -4231,6 +4254,8 @@ export interface components {
             unit: string;
             actor: string;
             actorKind?: string;
+            /** @description The person's email, when CEAP can read it */
+            actorName?: string;
             /** @example accept */
             verb: string;
             /** @description What happened */
@@ -5588,6 +5613,29 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Report"];
                 };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DocId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report is off the list */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];

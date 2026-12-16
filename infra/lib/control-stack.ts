@@ -109,6 +109,7 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/reports', apigw.HttpMethod.POST],
   ['/reports/{id}', apigw.HttpMethod.GET],
   ['/reports/{id}', apigw.HttpMethod.PUT],
+  ['/reports/{id}', apigw.HttpMethod.DELETE],
   ['/audit', apigw.HttpMethod.GET],
   ['/datasets/{id}/home', apigw.HttpMethod.GET],
   ['/datasets/{id}/products', apigw.HttpMethod.GET],

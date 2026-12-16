@@ -22,7 +22,7 @@ const (
 	Attention      = "attention"
 	GainBar        = 0.10
 	DefaultWindow  = 7
-	WatchWindow    = 60
+	WatchWindow    = home.OpenDays
 	DaysInWeek     = 7
 	noActionReason = "None: no action uses it"
 )

@@ -21,6 +21,12 @@ func (f fakePins) Derived(_ context.Context, label, formula string, inputs []str
 	return p, f.err
 }
 
+func (f fakePins) DerivedNote(ctx context.Context, label, formula string, inputs []string, value float64, params map[string]string) (pin.Pin, error) {
+	p, err := f.Derived(ctx, label, formula, inputs, value)
+	p.Params = params
+	return p, err
+}
+
 type fakeConv struct {
 	reply string
 	err   error
@@ -82,7 +88,7 @@ func TestBuildMakesSixPartsInOrder(t *testing.T) {
 		t.Fatalf("evidence %+v", m.Parts[1])
 	}
 	filled := Fill(m.Parts[3].Text, m.Numbers)
-	for _, want := range []string{"About 31 bad reviews spotted early expected, range about 24 to 38.", "likely too high", "not the effect of the action", "95% predictive interval"} {
+	for _, want := range []string{"This count is likely too high", "If the rate holds: about 31 bad reviews spotted early in the 52 orders, range about 24 to 38.", "Cautious case, with the rate of the band", "not the effect of the action", "95% predictive interval"} {
 		if !strings.Contains(filled, want) {
 			t.Errorf("outcome %q lacks %q", filled, want)
 		}
@@ -208,5 +214,41 @@ func TestPinErrorStopsTheMemo(t *testing.T) {
 	b := Builder{Pins: fakePins{err: errors.New("boom")}, Now: func() time.Time { return now }}
 	if _, err := b.Build(context.Background(), lateOrders()); err == nil {
 		t.Fatal("want error")
+	}
+}
+
+func TestCautiousCaseUsesTheNextHighestBandAndOneOutcomePin(t *testing.T) {
+	f := lateOrders()
+	slow := Band{Label: "delivered in 21 to 70 days", Rate: num('3', "rate of delivered in 21 to 70 days", 0.1583, UnitShare), Examples: 4200}
+	f.Bands = append(f.Bands, slow)
+	f.AsOf = "open as of 2018-10-17"
+	m := build(t, f, nil)
+	c := m.Interval.Cautious
+	if c == nil || c.Band != slow.Label || int(c.Mid+0.5) != 8 || c.Low >= c.Mid || c.High <= c.Mid {
+		t.Fatalf("cautious %+v", c)
+	}
+	filled := Fill(m.Parts[3].Text, m.Numbers)
+	if !strings.HasPrefix(filled, "This count is likely too high") || !strings.Contains(filled, "52 orders open as of 2018-10-17") || !strings.Contains(filled, "about 8.2, range") {
+		t.Fatalf("outcome %q", filled)
+	}
+	if m.Outcome == "" || !strings.Contains(Fill(m.Summary, m.Numbers), "about 8.2 in the cautious case") {
+		t.Fatalf("outcome pin %q summary %q", m.Outcome, m.Summary)
+	}
+}
+
+func TestSimulatedReadoutSaysSo(t *testing.T) {
+	f := lateOrders()
+	f.Readout = &Readout{Uplift: num('7', "uplift", 0.855, UnitShare), Low: num('8', "low", 0.79, UnitShare), High: num('9', "high", 0.92, UnitShare), From: "a", To: "b", Simulated: true}
+	m := build(t, f, nil)
+	if !strings.HasPrefix(m.Parts[3].Text, "Simulated answers") || !strings.HasPrefix(m.Interval.Text, "Simulated answers") {
+		t.Fatalf("outcome %q", m.Parts[3].Text)
+	}
+}
+
+func TestFormatValueRoundsLikeTheReport(t *testing.T) {
+	for v, want := range map[float64]string{31.105: "31", 3.64: "3.6", 4: "4", 1234.4: "1,234"} {
+		if got := FormatValue(v, UnitCount); got != want {
+			t.Errorf("%v: %q, want %q", v, got, want)
+		}
 	}
 }

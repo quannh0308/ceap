@@ -93,6 +93,30 @@ func (s *Server) UpdateReport(ctx context.Context, req gen.UpdateReportRequestOb
 	return gen.UpdateReport200JSONResponse(convertReport(r)), nil
 }
 
+func (s *Server) DeleteReport(ctx context.Context, req gen.DeleteReportRequestObject) (gen.DeleteReportResponseObject, error) {
+	r, err := s.readLatestReport(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.readReportIndex(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body, err := json.Marshal(slices.DeleteFunc(rows, func(x reportIndexRow) bool { return x.ID == r.ID }))
+	if err != nil {
+		return nil, fmt.Errorf("encode the report index: %w", err)
+	}
+	if err := s.deps.Docs.PutBlob(ctx, reportsIndex, indexSK, body, s.deps.Now().UTC()); err != nil {
+		return nil, err
+	}
+	err = s.record(ctx, audit.Entry{Verb: "delete", Text: "Deleted the report: " + r.Title, Pins: report.PinsOf(r.Blocks),
+		Object: audit.Object{Kind: "report", ID: r.ID, Label: r.Title}})
+	if err != nil {
+		return nil, err
+	}
+	return gen.DeleteReport204Response{}, nil
+}
+
 func (s *Server) saveReport(ctx context.Context, old report.Report, in gen.ReportInput) (report.Report, error) {
 	if s.deps.Docs == nil {
 		return report.Report{}, ErrDocsOff
@@ -138,6 +162,9 @@ func (s *Server) normalizeBlocks(ctx context.Context, in []gen.ReportBlock) ([]r
 		if err != nil {
 			return nil, err
 		}
+		if p.Kind == pin.KindDerived {
+			p.Reads = s.inputReads(ctx, w, p.Inputs, inputDepth)
+		}
 		pins[id] = p
 	}
 	out, err := report.Normalize(blocks, pins)
@@ -145,6 +172,31 @@ func (s *Server) normalizeBlocks(ctx context.Context, in []gen.ReportBlock) ([]r
 		return nil, &dataset.FieldError{Field: "blocks", Reason: err.Error()}
 	}
 	return out, err
+}
+
+const inputDepth = 3
+
+// inputReads collects the data versions a derived pin's inputs read, following derived inputs a few levels down.
+func (s *Server) inputReads(ctx context.Context, w *pin.Writer, inputs []string, depth int) []pin.Read {
+	seen, out := map[string]bool{}, []pin.Read{}
+	for _, id := range inputs {
+		p, err := w.Read(ctx, id)
+		if err != nil {
+			continue
+		}
+		reads := p.Reads
+		if p.Kind == pin.KindDerived && depth > 1 {
+			reads = s.inputReads(ctx, w, p.Inputs, depth-1)
+		}
+		for _, r := range reads {
+			key := fmt.Sprintf("%s@%d", r.Dataset, r.Version)
+			if !seen[key] {
+				seen[key] = true
+				out = append(out, pin.Read{Dataset: r.Dataset, Version: r.Version})
+			}
+		}
+	}
+	return out
 }
 
 func (s *Server) readReportIndex(ctx context.Context) ([]reportIndexRow, error) {

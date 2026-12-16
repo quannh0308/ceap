@@ -21,6 +21,7 @@ type Uplift struct {
 	Abs, Low, High float64
 	From, To       string
 	Pin            string
+	Simulated      bool `json:",omitempty"`
 }
 
 // Outcome is what CEAP knows, at read time, about what followed a decision.
@@ -76,5 +77,9 @@ func pinsOf(o Outcome) []string {
 }
 
 func describeUplift(u *Uplift) string {
-	return fmt.Sprintf("%+.1f points (95%% interval %+.1f to %+.1f points)", 100*u.Abs, 100*u.Low, 100*u.High)
+	s := fmt.Sprintf("%+.1f points (95%% interval %+.1f to %+.1f points)", 100*u.Abs, 100*u.Low, 100*u.High)
+	if u.Simulated {
+		s += " on simulated answers (replayed, not real)"
+	}
+	return s
 }

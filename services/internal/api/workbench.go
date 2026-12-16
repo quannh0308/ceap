@@ -151,6 +151,7 @@ func convertMemo(m memo.Memo, versions int) gen.Memo {
 	if iv := m.Interval; iv != nil {
 		out.Interval = &gen.MemoInterval{Kind: iv.Kind, Mid: iv.Mid, Low: iv.Low, High: iv.High, Pin: iv.Pin, LikelyTooHigh: optional(iv.LikelyTooHigh), Text: iv.Text}
 	}
+	out.Period, out.OutcomePin, out.Decided = optional(m.Period), optional(m.Outcome), convertDecided(m.Decided)
 	return out
 }
 
@@ -187,7 +188,9 @@ func (s *Server) ListAudit(ctx context.Context, req gen.ListAuditRequestObject) 
 	for i := range entries {
 		e := &entries[i]
 		after := audit.DescribeAfter(*e, s.outcomeOfEntry(ctx, e, cache), s.deps.Now())
-		out.Items = append(out.Items, convertEntry(e, after))
+		item := convertEntry(e, after)
+		item.ActorName = optional(s.personName(ctx, e))
+		out.Items = append(out.Items, item)
 	}
 	return gen.ListAudit200JSONResponse(out), nil
 }
@@ -195,7 +198,7 @@ func (s *Server) ListAudit(ctx context.Context, req gen.ListAuditRequestObject) 
 func convertEntry(e *audit.Entry, after audit.After) gen.AuditEntry {
 	pins := append([]string{}, e.Pins...)
 	afterPins := append([]string{}, after.Pins...)
-	return gen.AuditEntry{Id: e.ID, At: e.At, Unit: e.Unit, Actor: e.Actor, ActorKind: optional(e.ActorKind), Verb: e.Verb, Text: optional(e.Text),
+	return gen.AuditEntry{Id: e.ID, At: e.At, Unit: e.Unit, Actor: e.Actor, ActorKind: optional(e.ActorKind), Verb: e.Verb, Text: optional(describeEntry(e)),
 		Object: gen.AuditObject{Kind: e.Object.Kind, Id: e.Object.ID, Label: e.Object.Label, To: optional(e.Object.To)},
 		Pins:   pins, Before: optional(e.Before), After: optional(e.After), Note: optional(e.Note), Legacy: e.Legacy,
 		HappenedAfter: &gen.HappenedAfter{Kind: after.Kind, Text: after.Text, Pins: &afterPins}}
@@ -217,7 +220,7 @@ func (s *Server) outcomeOfEntry(ctx context.Context, e *audit.Entry, cache map[s
 
 // readProgramOutcome reads a program's readout once an hour; the audit page reads it for many entries.
 func (s *Server) readProgramOutcome(ctx context.Context, programID string) audit.Outcome {
-	key := "AUDITAFTER#" + programID
+	key := "AUDITAFTER2#" + programID
 	if s.deps.Home.Blobs != nil {
 		if body, ok, err := s.deps.Home.Blobs.GetBlob(ctx, key, indexSK); err == nil && ok {
 			var c cachedOutcome
@@ -254,7 +257,7 @@ func (s *Server) measureProgramOutcome(ctx context.Context, programID string) au
 		slices.Sort(pins)
 	}
 	if r.Status == "ok" && r.Lift != nil && len(r.Lift.Ci95) == 2 && r.Arms.Holdout.Outcomes > 0 {
-		return audit.Outcome{Holdout: &audit.Uplift{Abs: r.Lift.Abs, Low: r.Lift.Ci95[0], High: r.Lift.Ci95[1], From: r.Window.From, To: r.Window.To}, Pins: pins}
+		return audit.Outcome{Holdout: &audit.Uplift{Abs: r.Lift.Abs, Low: r.Lift.Ci95[0], High: r.Lift.Ci95[1], From: r.Window.From, To: r.Window.To, Simulated: r.Replayed}, Pins: pins}
 	}
 	if r.Arms.Treated.Outcomes > 0 {
 		return audit.Outcome{Outcomes: fmt.Sprintf("%d of %d treated records had the outcome, %s to %s", r.Arms.Treated.Successes, r.Arms.Treated.Outcomes, r.Window.From, r.Window.To), Pins: pins}

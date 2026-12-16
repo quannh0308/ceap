@@ -1003,6 +1003,18 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteReport
+      summary: Take a report off the list; its stored versions stay, and the delete is an audit entry
+      responses:
+        "204":
+          description: The report is off the list
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /audit:
     get:
       operationId: listAudit
@@ -6578,6 +6590,18 @@ components:
         version: { type: integer }
         frozenAt: { type: string, format: date-time }
         line: { type: string, description: The memo's expected outcome line }
+        decided: { $ref: "#/components/schemas/MemoDecided" }
+    MemoDecided:
+      type: object
+      required: [verb, text, at, who, entry, version]
+      description: The newest decision on this memo or its proposal, read from the audit trail
+      properties:
+        verb: { type: string, example: accept }
+        text: { type: string }
+        at: { type: string, format: date-time }
+        who: { type: string, description: The person's email, or CEAP }
+        entry: { type: string, description: The audit entry id }
+        version: { type: integer, description: The memo version that was newest when the decision was made }
     Memo:
       type: object
       required: [id, version, versions, title, source, state, frozenAt, words, parts, numbers, changed]
@@ -6608,6 +6632,9 @@ components:
           description: The numbers that differ from the version before, after a Refresh
           items: { $ref: "#/components/schemas/MemoChange" }
         decision: { type: string }
+        decided: { $ref: "#/components/schemas/MemoDecided" }
+        period: { type: string, description: The data period and what open means, as of the last date in the data }
+        outcomePin: { type: string, description: "The pin of the expected outcome as one block: value, range, number treated and the caveat" }
     MemoPart:
       type: object
       required: [key, title, text]
@@ -6727,6 +6754,7 @@ components:
           pattern: "^(full|half|title)$"
           description: How a later slide export lays out this block on a 16:9 slide
         footer: { type: string, description: The pin id, data version and run time, printed under the block }
+        note: { type: string, description: "What the pinned number means: its range, what it counts and its caveat, kept with the pin" }
     AuditList:
       type: object
       required: [items]
@@ -6746,6 +6774,7 @@ components:
         actorKind:
           type: string
           pattern: "^(person|ceap|agent)$"
+        actorName: { type: string, description: "The person's email, when CEAP can read it" }
         verb: { type: string, example: accept }
         text: { type: string, description: What happened, in plain words }
         object: { $ref: "#/components/schemas/AuditObject" }

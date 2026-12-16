@@ -98,6 +98,16 @@ func timeSpan(f Family) (from, to string, ok bool) {
 	return a.Format("Jan 2006"), b.Format("Jan 2006"), true
 }
 
+// SpanDates is the first and last date of the main table's time column, as YYYY-MM-DD.
+func SpanDates(f Family) (from, to string, ok bool) {
+	main := f.Table(f.ID)
+	c, found := main.Column(main.Time)
+	if !found || c.Min == nil || c.Max == nil {
+		return "", "", false
+	}
+	return firstDate(*c.Min), firstDate(*c.Max), true
+}
+
 func firstDate(s string) string {
 	if len(s) >= 10 {
 		return s[:10]

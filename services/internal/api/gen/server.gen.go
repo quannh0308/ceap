@@ -1540,8 +1540,11 @@ type AtStake struct {
 
 // AuditEntry defines model for AuditEntry.
 type AuditEntry struct {
-	Actor         string         `json:"actor"`
-	ActorKind     *string        `json:"actorKind,omitempty"`
+	Actor     string  `json:"actor"`
+	ActorKind *string `json:"actorKind,omitempty"`
+
+	// ActorName The person's email, when CEAP can read it
+	ActorName     *string        `json:"actorName,omitempty"`
 	After         *string        `json:"after,omitempty"`
 	At            time.Time      `json:"at"`
 	Before        *string        `json:"before,omitempty"`
@@ -2936,19 +2939,28 @@ type MemberList struct {
 // Memo defines model for Memo.
 type Memo struct {
 	// Changed The numbers that differ from the version before, after a Refresh
-	Changed  []MemoChange  `json:"changed"`
+	Changed []MemoChange `json:"changed"`
+
+	// Decided The newest decision on this memo or its proposal, read from the audit trail
+	Decided  *MemoDecided  `json:"decided,omitempty"`
 	Decision *string       `json:"decision,omitempty"`
 	FrozenAt time.Time     `json:"frozenAt"`
 	Id       string        `json:"id"`
 	Interval *MemoInterval `json:"interval,omitempty"`
 	Numbers  []MemoNumber  `json:"numbers"`
-	Parts    []MemoPart    `json:"parts"`
-	Source   MemoSource    `json:"source"`
-	State    string        `json:"state"`
-	Summary  *string       `json:"summary,omitempty"`
-	Title    string        `json:"title"`
-	Version  int           `json:"version"`
-	Versions int           `json:"versions"`
+
+	// OutcomePin The pin of the expected outcome as one block: value, range, number treated and the caveat
+	OutcomePin *string    `json:"outcomePin,omitempty"`
+	Parts      []MemoPart `json:"parts"`
+
+	// Period The data period and what open means
+	Period   *string    `json:"period,omitempty"`
+	Source   MemoSource `json:"source"`
+	State    string     `json:"state"`
+	Summary  *string    `json:"summary,omitempty"`
+	Title    string     `json:"title"`
+	Version  int        `json:"version"`
+	Versions int        `json:"versions"`
 
 	// Words model when the stage model worded the text with pin placeholders, ceap when CEAP used its own text
 	Words string `json:"words"`
@@ -2971,6 +2983,24 @@ type MemoChart struct {
 	Note  string `json:"note"`
 	Pin   string `json:"pin"`
 	Title string `json:"title"`
+}
+
+// MemoDecided The newest decision on this memo or its proposal, read from the audit trail
+type MemoDecided struct {
+	At time.Time `json:"at"`
+
+	// Entry The audit entry id
+	Entry string `json:"entry"`
+	Text  string `json:"text"`
+
+	// Verb Example: accept
+	Verb string `json:"verb"`
+
+	// Version The memo version that was newest when the decision was made
+	Version int `json:"version"`
+
+	// Who The person's email
+	Who string `json:"who"`
 }
 
 // MemoInput defines model for MemoInput.
@@ -3030,8 +3060,10 @@ type MemoSource struct {
 
 // MemoSummary defines model for MemoSummary.
 type MemoSummary struct {
-	FrozenAt time.Time `json:"frozenAt"`
-	Id       string    `json:"id"`
+	// Decided The newest decision on this memo or its proposal, read from the audit trail
+	Decided  *MemoDecided `json:"decided,omitempty"`
+	FrozenAt time.Time    `json:"frozenAt"`
+	Id       string       `json:"id"`
 
 	// Line The memo's expected outcome line
 	Line    *string `json:"line,omitempty"`
@@ -3936,8 +3968,11 @@ type ReportBlock struct {
 	// Layout How a later slide export lays out this block on a 16:9 slide
 	Layout *string `json:"layout,omitempty"`
 	Memo   *string `json:"memo,omitempty"`
-	Pin    *string `json:"pin,omitempty"`
-	Text   *string `json:"text,omitempty"`
+
+	// Note What the pinned number means: its range, what it counts and its caveat, kept with the pin
+	Note *string `json:"note,omitempty"`
+	Pin  *string `json:"pin,omitempty"`
+	Text *string `json:"text,omitempty"`
 
 	// Typed true when a person typed the number: it shows as typed, not pinned
 	Typed *bool    `json:"typed,omitempty"`
@@ -5072,6 +5107,9 @@ type ServerInterface interface {
 	// CreateReport Make a report from an ordered list of blocks
 	// (POST /reports)
 	CreateReport(w http.ResponseWriter, r *http.Request)
+	// DeleteReport Take a report off the list; its stored versions stay, and the delete is an audit entry
+	// (DELETE /reports/{id})
+	DeleteReport(w http.ResponseWriter, r *http.Request, id DocId)
 	// GetReport Read one report at its newest version
 	// (GET /reports/{id})
 	GetReport(w http.ResponseWriter, r *http.Request, id DocId)
@@ -7683,6 +7721,32 @@ func (siw *ServerInterfaceWrapper) CreateReport(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteReport operation middleware
+func (siw *ServerInterfaceWrapper) DeleteReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DocId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteReport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetReport operation middleware
 func (siw *ServerInterfaceWrapper) GetReport(w http.ResponseWriter, r *http.Request) {
 
@@ -8127,6 +8191,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/memos/{id}", wrapper.UpdateMemo)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports", wrapper.ListReports)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/reports", wrapper.CreateReport)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/reports/{id}", wrapper.DeleteReport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports/{id}", wrapper.GetReport)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/reports/{id}", wrapper.UpdateReport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit", wrapper.ListAudit)
@@ -14660,6 +14725,64 @@ func (response CreateReport401JSONResponse) VisitCreateReportResponse(w http.Res
 	return err
 }
 
+type DeleteReportRequestObject struct {
+	Id DocId `json:"id"`
+}
+
+type DeleteReportResponseObject interface {
+	VisitDeleteReportResponse(w http.ResponseWriter) error
+}
+
+type DeleteReport204Response struct {
+}
+
+func (response DeleteReport204Response) VisitDeleteReportResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteReport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DeleteReport400JSONResponse) VisitDeleteReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteReport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeleteReport401JSONResponse) VisitDeleteReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteReport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteReport404JSONResponse) VisitDeleteReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetReportRequestObject struct {
 	Id DocId `json:"id"`
 }
@@ -15574,6 +15697,9 @@ type StrictServerInterface interface {
 	// CreateReport Make a report from an ordered list of blocks
 	// (POST /reports)
 	CreateReport(ctx context.Context, request CreateReportRequestObject) (CreateReportResponseObject, error)
+	// DeleteReport Take a report off the list; its stored versions stay, and the delete is an audit entry
+	// (DELETE /reports/{id})
+	DeleteReport(ctx context.Context, request DeleteReportRequestObject) (DeleteReportResponseObject, error)
 	// GetReport Read one report at its newest version
 	// (GET /reports/{id})
 	GetReport(ctx context.Context, request GetReportRequestObject) (GetReportResponseObject, error)
@@ -18335,6 +18461,32 @@ func (sh *strictHandler) CreateReport(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateReportResponseObject); ok {
 		if err := validResponse.VisitCreateReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteReport operation middleware
+func (sh *strictHandler) DeleteReport(w http.ResponseWriter, r *http.Request, id DocId) {
+	var request DeleteReportRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteReport(ctx, request.(DeleteReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteReportResponseObject); ok {
+		if err := validResponse.VisitDeleteReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

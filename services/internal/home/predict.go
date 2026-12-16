@@ -3,6 +3,8 @@ package home
 import (
 	"fmt"
 	"math"
+
+	"github.com/quannh0308/ceap/services/internal/business"
 )
 
 const (
@@ -11,6 +13,7 @@ const (
 	OutcomeWriter   = "review-writer"
 	TopDrivers      = 3
 	KindCheck       = "check"
+	OpenDays        = 60
 )
 
 // Prediction is what one champion model says about the family's records, from the brain job's score summary.
@@ -52,7 +55,7 @@ func watchAction(x Facts) (Action, bool) {
 		return Action{}, false
 	}
 	a := Action{ID: ActionWatchLate, Kind: KindCheck, By: BySource, Title: "Watch open orders at risk of a bad review",
-		Count: p.Watch, Unit: "orders", Dataset: x.Family.Shop.Orders, Evidence: "SELECT count(*) FROM " + q(p.ScoreTable) + fmt.Sprintf(" WHERE chance > %.4f", p.TopCut)}
+		Count: p.Watch, Unit: "orders", Dataset: x.Family.Shop.Orders, Evidence: watchSQL(x.Family, p)}
 	if p.Open == 0 {
 		a.Blocked = "No order is open in the latest data: 0 orders without a delivery date in the last 60 days, so there is nothing to watch."
 		a.Why = "The low-score model is ready, but every recent order is delivered."
@@ -61,6 +64,22 @@ func watchAction(x Facts) (Action, bool) {
 	a.Why = describeWatch(p)
 	valueAction(&a, p, p.Watch, p.WatchChance, "bad reviews spotted early")
 	return a, true
+}
+
+// watchSQL counts the scored orders above the cut that are open: placed in the last OpenDays days of the data and not delivered, as the brain job counts them.
+func watchSQL(f Family, p Prediction) string {
+	s := f.Shop
+	cut := fmt.Sprintf("s.chance > %.4f", p.TopCut)
+	if s.OrderKey == "" || s.OrderedAt == "" {
+		return "SELECT count(*) FROM " + q(p.ScoreTable) + " s WHERE " + cut
+	}
+	orders, ordered := business.Pin(f.Table(s.Orders)), ts("o."+q(s.OrderedAt))
+	open := "TRUE"
+	if s.DeliveredAt != "" {
+		open = ts("o."+q(s.DeliveredAt)) + " IS NULL"
+	}
+	return fmt.Sprintf("SELECT count(DISTINCT s.entity_key) FROM %s s JOIN %s o ON CAST(o.%s AS varchar) = s.entity_key WHERE %s AND %s "+
+		"AND %s >= (SELECT max(%s) FROM %s) - INTERVAL '%d' DAY", q(p.ScoreTable), orders, q(s.OrderKey), cut, open, ordered, ts(q(s.OrderedAt)), orders, OpenDays)
 }
 
 func describeWatch(p Prediction) string {

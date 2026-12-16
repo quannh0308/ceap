@@ -56,8 +56,14 @@ func (s *Server) ListMemos(ctx context.Context, _ gen.ListMemosRequestObject) (g
 		return nil, err
 	}
 	out := gen.MemoList{Items: make([]gen.MemoSummary, 0, len(rows))}
+	decisions := s.readDecisions(ctx)
 	for _, r := range rows {
-		out.Items = append(out.Items, gen.MemoSummary{Id: r.ID, Title: r.Title, State: r.State, Version: r.Version, FrozenAt: r.FrozenAt, Line: optional(r.Line)})
+		item := gen.MemoSummary{Id: r.ID, Title: r.Title, State: r.State, Version: r.Version, FrozenAt: r.FrozenAt, Line: optional(r.Line)}
+		if e, ok := decisions[r.ID]; ok {
+			item.State = memo.StateDecided
+			item.Decided = &gen.MemoDecided{Verb: e.Verb, Text: describeEntry(&e), At: e.At, Who: s.personName(ctx, &e), Entry: e.ID}
+		}
+		out.Items = append(out.Items, item)
 	}
 	return gen.ListMemos200JSONResponse(out), nil
 }
@@ -85,6 +91,9 @@ func (s *Server) GetMemo(ctx context.Context, req gen.GetMemoRequestObject) (gen
 		return nil, err
 	}
 	m.State, m.Decision = row.State, row.Decision
+	if e, ok := s.readDecisions(ctx)[req.Id]; ok {
+		m.State, m.Decided = memo.StateDecided, s.decidedOf(ctx, m, row.Version, e)
+	}
 	return gen.GetMemo200JSONResponse(convertMemo(m, row.Version)), nil
 }
 

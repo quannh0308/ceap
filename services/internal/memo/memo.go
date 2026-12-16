@@ -62,6 +62,25 @@ type Part struct {
 	Charts []Chart  `json:"charts,omitempty"`
 }
 
+// Case is a second, cautious count beside the main one: the same records at the rate of another band.
+type Case struct {
+	Band string  `json:"band"`
+	Rate Number  `json:"rate"`
+	Mid  float64 `json:"mid"`
+	Low  float64 `json:"low"`
+	High float64 `json:"high"`
+}
+
+// Decided is the newest decision on a memo or its proposal, read from the audit trail.
+type Decided struct {
+	Verb    string    `json:"verb"`
+	Text    string    `json:"text"`
+	At      time.Time `json:"at"`
+	Who     string    `json:"who"`
+	Entry   string    `json:"entry"`
+	Version int       `json:"version"`
+}
+
 type Interval struct {
 	Kind          string  `json:"kind"`
 	Mid           float64 `json:"mid"`
@@ -69,6 +88,7 @@ type Interval struct {
 	High          float64 `json:"high"`
 	Pin           string  `json:"pin"`
 	LikelyTooHigh string  `json:"likelyTooHigh,omitempty"`
+	Cautious      *Case   `json:"cautious,omitempty"`
 	Text          string  `json:"text"`
 }
 
@@ -93,27 +113,32 @@ type Memo struct {
 	Interval *Interval `json:"interval,omitempty"`
 	Changed  []Change  `json:"changed"`
 	Decision string    `json:"decision,omitempty"`
+	Decided  *Decided  `json:"decided,omitempty"`
+	Period   string    `json:"period,omitempty"`
+	Outcome  string    `json:"outcomePin,omitempty"`
 }
 
 // Band is one rule band with its rate on the training examples.
 type Band struct {
-	Label    string
-	Rate     Number
-	Examples int64
+	Label            string
+	Rate             Number
+	Examples         int64
+	Count, Positives *Number
 }
 
 // Action is the action a memo proposes, with the records it treats and the chance of each.
 type Action struct {
-	ID, Title, Unit, Blocked string
-	Treated, Chance          Number
-	Band                     *Band
-	Holdout                  bool
+	ID, Title, Unit, Blocked, Kind string
+	Treated, Chance                Number
+	Band                           *Band
+	Holdout                        bool
 }
 
 // Readout is a measured uplift against a control group.
 type Readout struct {
 	Uplift, Low, High Number
 	From, To          string
+	Simulated         bool
 }
 
 // Facts are what the memo is built from; the caller has pinned every number in them.
@@ -135,17 +160,23 @@ type Facts struct {
 	Trust    []string
 	Readout  *Readout
 	Asker    string
+	Period   string
+	AsOf     string
 }
 
-// Pinner writes the derived pins of the memo's own arithmetic.
+// Pinner writes the derived pins of the memo's own arithmetic; DerivedNote keeps what the number means with it.
 type Pinner interface {
 	Derived(ctx context.Context, label, formula string, inputs []string, value float64) (pin.Pin, error)
+	DerivedNote(ctx context.Context, label, formula string, inputs []string, value float64, params map[string]string) (pin.Pin, error)
 }
 
-// FormatValue writes a value the way the memo shows it.
+// FormatValue writes a value the way the memo and the report show it: a count of 10 or more as a whole number, a smaller one with one decimal.
 func FormatValue(v float64, unit string) string {
 	if unit == UnitShare {
 		return strconv.FormatFloat(100*v, 'f', 1, 64) + "%"
+	}
+	if math.Abs(v) < 10 && v != math.Round(v) {
+		return strings.TrimSuffix(strconv.FormatFloat(v, 'f', 1, 64), ".0")
 	}
 	return formatCount(math.Round(v))
 }

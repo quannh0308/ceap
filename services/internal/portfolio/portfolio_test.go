@@ -37,7 +37,7 @@ var passed = json.RawMessage(`{"checks":[{"name":"positives","passed":true,"deta
 
 func sampleActions() []home.Action {
 	return []home.Action{
-		{ID: home.ActionWatchLate, Title: "Watch open orders", State: "suggested", Model: "rule: " + brain.RuleOf("low-score-risk"), ExpectedValue: f64(31.1064), OutcomeUnit: "bad reviews spotted early"},
+		{ID: home.ActionWatchLate, Title: "Watch open orders", State: "suggested", Count: 52, Unit: "orders", Model: "rule: " + brain.RuleOf("low-score-risk"), ExpectedValue: f64(31.1064), OutcomeUnit: "bad reviews spotted early"},
 		{ID: "campaign-reviews", Title: "Review campaign", State: "running", Note: home.TestRun, Model: "review-writer@12", ExpectedValue: f64(51.4), OutcomeUnit: "people who write a review"},
 	}
 }
@@ -54,10 +54,10 @@ func TestLearnedRows(t *testing.T) {
 		stake   string
 		health  string
 	}{
-		{low, "The rule decides: the model is 2.8% better, under the 10% bar.", "about 3.6 bad reviews spotted early a week", NotMonitored},
-		{writer, "In use: 20.1% better than the rule, but its action is blocked: no contact column", "0: the action is blocked", NotMonitored},
+		{low, "The rule decides: the model finds 2.8% more than the rule (a relative gain), and the bar is 10%.", "about 31 bad reviews spotted early in the 52 orders open now, one 60-day window (about 3.6 a week)", NotMonitored},
+		{writer, "Not in use: its action is blocked (no contact column", "0: the action is blocked", NotMonitored},
 		{repeat, "The rule decides, and no action uses it yet.", noActionReason, NotMonitored},
-		{failed, "Not trusted yet: version 3 failed the label checks (negatives: 6 in the train split).", noActionReason, Attention},
+		{failed, "Not trusted yet: version 3 failed its label checks (the health badge says which).", noActionReason, Attention},
 	}
 	p := &fakePins{}
 	rows := []Row{}
@@ -71,7 +71,7 @@ func TestLearnedRows(t *testing.T) {
 		}
 		rows = append(rows, r)
 	}
-	if p.derived[0] != "expected outcomes / 60 days × 7" || rows[0].AtStake.Pin == "" {
+	if len(p.derived) != 0 || rows[0].AtStake.Pin == "" {
 		t.Fatalf("at stake pin %v %+v", p.derived, rows[0].AtStake)
 	}
 	Sort(rows)
@@ -105,7 +105,7 @@ func TestProgramRow(t *testing.T) {
 		{Version: 5, Trust: `{"checks":[{"name":"negatives","passed":false,"detail":"6 in the train split"}]}`},
 	}}
 	r := Program("olist-review-request", view)
-	if r.Verdict != "Not trusted yet: simulated labels, and version 5 failed the label checks." || r.Health.State != Attention || r.Trust.Trusted {
+	if r.Verdict != "Not trusted yet: it learned from simulated answers, and version 5 failed its label checks (the health badge says which)." || r.Health.State != Attention || r.Trust.Trusted {
 		t.Fatalf("%+v", r)
 	}
 	r = Program("p", model.View{Name: "m", Champion: &model.Version{Version: 1}, Versions: []model.Version{{Version: 1}}})

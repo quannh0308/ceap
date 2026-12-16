@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"maps"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/awslabs/aws-lambda-go-api-proxy/core"
@@ -99,6 +100,7 @@ type Deps struct {
 	MemoWords       llm.Converser
 	AuditArchive    ArchiveObjects
 	Org             *org.Manager
+	Names           NameReader
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
@@ -115,8 +117,14 @@ type ActionCounter interface {
 }
 
 type Server struct {
-	cfg  config.Config
-	deps Deps
+	cfg   config.Config
+	deps  Deps
+	names sync.Map
+}
+
+// NameReader finds the email of a signed-in person by their user id.
+type NameReader interface {
+	LookupEmail(ctx context.Context, sub string) (string, error)
 }
 
 func NewServer(cfg config.Config, deps Deps) *Server {

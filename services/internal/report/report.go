@@ -44,6 +44,7 @@ type Block struct {
 	Chart  *memo.Chart `json:"chart,omitempty"`
 	Layout string      `json:"layout"`
 	Footer string      `json:"footer,omitempty"`
+	Note   string      `json:"note,omitempty"`
 }
 
 // Report is one stored version of a report.
@@ -111,6 +112,7 @@ func checkNumber(b *Block, pins map[string]pin.Pin) error {
 	v, p := pin.Number(ptr(pins[b.Pin])), pins[b.Pin]
 	b.Value, b.Typed, b.Label = &v, false, cmpOr(b.Label, p.Label)
 	b.Unit = cmpOr(b.Unit, cmpOr(p.Params["unit"], "count"))
+	b.Note = p.Params["note"]
 	return nil
 }
 

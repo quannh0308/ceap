@@ -153,6 +153,20 @@ type UserPool struct {
 	PoolID string
 }
 
+// LookupEmail reads a person's email by their user id, which is their user name in a pool that signs in by email.
+func (p *UserPool) LookupEmail(ctx context.Context, sub string) (string, error) {
+	out, err := p.Client.AdminGetUser(ctx, &cip.AdminGetUserInput{UserPoolId: aws.String(p.PoolID), Username: aws.String(sub)})
+	if err != nil {
+		return "", fmt.Errorf("look up user %q: %w", sub, err)
+	}
+	for _, a := range out.UserAttributes {
+		if aws.ToString(a.Name) == "email" {
+			return aws.ToString(a.Value), nil
+		}
+	}
+	return "", nil
+}
+
 func (p *UserPool) LookupUser(ctx context.Context, username string) (string, error) {
 	out, err := p.Client.AdminGetUser(ctx, &cip.AdminGetUserInput{UserPoolId: aws.String(p.PoolID), Username: aws.String(username)})
 	var missing *ciptypes.UserNotFoundException
