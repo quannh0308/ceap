@@ -164,3 +164,18 @@ def test_the_cost_counts_the_glue_start_up() -> None:
     cost = monitor.record_cost(db, "t", "shop", 60.0, datetime(2026, 12, 16, tzinfo=UTC))
     assert cost == round(150 / 3600 * 2 * 0.44, 4)
     assert db.items[("MONITORCOST#shop", "M#2026-12")]["runs"]["N"] == "1"
+
+
+def test_the_reference_is_the_champion_s_when_one_decides() -> None:
+    db = FakeDb()
+    pk = "MODEL#m@d"
+    for v, data in ((3, 101), (5, 1), (6, 1)):
+        body = {"version": v, "dataVersion": data, "decider": "proposal" if v == 6 else "model"}
+        db.items[(pk, f"REF#{v:06d}")] = {
+            "pk": {"S": pk},
+            "sk": {"S": f"REF#{v:06d}"},
+            "body": {"S": json.dumps(body)},
+        }
+    assert monitor.pick_reference(db, "t", "m@d", 109)["version"] == 5  # type: ignore[index]
+    db.items[(pk, "CHAMPION")] = {"pk": {"S": pk}, "sk": {"S": "CHAMPION"}, "version": {"N": "3"}}
+    assert monitor.pick_reference(db, "t", "m@d", 109)["version"] == 3  # type: ignore[index]

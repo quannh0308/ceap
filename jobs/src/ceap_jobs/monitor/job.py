@@ -46,13 +46,16 @@ def query_all(db: Any, table: str, pk: str) -> list[dict[str, Any]]:
 
 
 def pick_reference(db: Any, table: str, ref: str, data_version: int) -> dict[str, Any] | None:
-    refs = [
-        json.loads(i["body"]["S"])
-        for i in query_all(db, table, f"MODEL#{ref}")
-        if i["sk"]["S"].startswith(REF)
-    ]
+    items = query_all(db, table, f"MODEL#{ref}")
+    refs = [json.loads(i["body"]["S"]) for i in items if i["sk"]["S"].startswith(REF)]
     refs = [r for r in refs if r.get("decider") != "proposal"]
     older = [r for r in refs if int(r["dataVersion"]) < data_version]
+    pointer = next((i for i in items if i["sk"]["S"] == "CHAMPION"), None)
+    champion = int(pointer["version"]["N"]) if pointer else None
+    mine = [r for r in older if int(r["version"]) == champion]
+    if mine:
+        found: dict[str, Any] = mine[0]
+        return found
     return max(older, key=lambda r: int(r["version"])) if older else None
 
 
