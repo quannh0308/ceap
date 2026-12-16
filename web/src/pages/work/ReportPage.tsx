@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { OwnerLine } from '../../components/OwnerLine';
 import { count } from '../../lib/format';
 import { Button, IconButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
@@ -100,6 +101,7 @@ export function ReportPage() {
       <p className="crumbs noprint"><Link to="/reports">Reports</Link></p>
       <h1 className="visually-hidden">{title || 'Report'}</h1>
       <input className="report-title" aria-label="Report title" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <OwnerLine kind="report" id={id} />
       <div className="memo-actions noprint">
         <Button onClick={() => store(false)} disabled={save.isPending}>Save</Button>
         <Button variant="outlined" onClick={() => store(true)}>Export PDF</Button>

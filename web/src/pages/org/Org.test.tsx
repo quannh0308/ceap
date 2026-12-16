@@ -75,7 +75,8 @@ test('Members gives a viewer no change controls', async () => {
 
 test('a stage with no organization says how to make one', async () => {
   useOrgAs('linh');
-  server.use(http.get(`${API}/org/units`, () => HttpResponse.json({ code: 'org_not_set_up', message: 'no org', details: [] }, { status: 409 })));
+  const notSetUp = () => HttpResponse.json({ code: 'org_not_set_up', message: 'no org', details: [] }, { status: 409 });
+  server.use(http.get(`${API}/org/units`, notSetUp), http.get(`${API}/org/tree`, notSetUp), http.get(`${API}/me/units`, notSetUp));
   renderApp('/settings/organization');
   expect(await screen.findByText('No organization yet')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('tab', { name: 'Members' }));

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
 import type { components } from '../../api/schema';
+import { unitQuery } from '../../lib/unit';
 
 export type ModelRow = components['schemas']['ModelRow'];
 export type Memo = components['schemas']['Memo'];
@@ -12,15 +13,18 @@ export type MemoChart = components['schemas']['MemoChart'];
 export type Report = components['schemas']['Report'];
 export type ReportBlock = components['schemas']['ReportBlock'];
 export type AuditEntry = components['schemas']['AuditEntry'];
+export type UnitGroup = components['schemas']['UnitGroup'];
 
-export function useModels() {
+export function useModels(unit?: string, grouped = false) {
   const api = useApi();
-  return useQuery({ queryKey: ['models'], queryFn: async () => readData(await api.GET('/models')), staleTime: 60_000 });
+  const query = { ...unitQuery(unit), ...(grouped ? { groupBy: 'unit' as const } : {}) };
+  return useQuery({ queryKey: ['models', unit ?? '', grouped], queryFn: async () => readData(await api.GET('/models', { params: { query } })), staleTime: 60_000 });
 }
 
-export function useMemos() {
+export function useMemos(unit?: string, grouped = false) {
   const api = useApi();
-  return useQuery({ queryKey: ['memos'], queryFn: async () => readData(await api.GET('/memos')) });
+  const query = { ...unitQuery(unit), ...(grouped ? { groupBy: 'unit' as const } : {}) };
+  return useQuery({ queryKey: ['memos', unit ?? '', grouped], queryFn: async () => readData(await api.GET('/memos', { params: { query } })) });
 }
 
 export function useMemo(id: string, version?: number) {
@@ -53,9 +57,9 @@ export function useUpdateMemo(id: string) {
   });
 }
 
-export function useReports() {
+export function useReports(unit?: string) {
   const api = useApi();
-  return useQuery({ queryKey: ['reports'], queryFn: async () => readData(await api.GET('/reports')) });
+  return useQuery({ queryKey: ['reports', unit ?? ''], queryFn: async () => readData(await api.GET('/reports', { params: { query: unitQuery(unit) } })) });
 }
 
 export function useReport(id: string) {
@@ -97,9 +101,9 @@ export function useDeleteReport() {
   });
 }
 
-export function useAudit() {
+export function useAudit(unit?: string) {
   const api = useApi();
-  return useQuery({ queryKey: ['audit'], queryFn: async () => readData(await api.GET('/audit', { params: { query: { limit: 100 } } })) });
+  return useQuery({ queryKey: ['audit', unit ?? ''], queryFn: async () => readData(await api.GET('/audit', { params: { query: { limit: 100, ...unitQuery(unit) } } })) });
 }
 
 export const MEMO_STATE_WORDS: Record<string, string> = { draft: 'Draft', shared: 'Waiting for a decision', decided: 'Decided' };

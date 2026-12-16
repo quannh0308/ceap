@@ -7,6 +7,8 @@ import { count } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { Banner, Card, EmptyState, ErrorState, Skeleton } from '../../ui/Surfaces';
+import { useOrgTree } from './orgQueries';
+import { RollupValue } from './UnitRows';
 
 type Unit = components['schemas']['Unit'];
 
@@ -23,6 +25,19 @@ export function useUnits() {
   return useQuery({ queryKey: ['org', 'units'], queryFn: async () => readData(await api.GET('/org/units')), retry: false });
 }
 
+function Rollup({ unit }: { unit: Unit }) {
+  const r = unit.rollup;
+  if (!r) return null;
+  return (
+    <span className="org-rollup">
+      <RollupValue rollup={r} figure="datasets" of={unit.name} /> {r.datasets === 1 ? 'dataset' : 'datasets'},{' '}
+      <RollupValue rollup={r} figure="rows" of={unit.name} /> rows,{' '}
+      <RollupValue rollup={r} figure="models" of={unit.name} /> {r.models === 1 ? 'model' : 'models'},{' '}
+      <RollupValue rollup={r} figure="spendUsd" of={unit.name} /> spent this month
+    </span>
+  );
+}
+
 function UnitRow({ unit }: { unit: Unit }) {
   return (
     <li className="org-unit" style={{ '--org-depth': unit.depth - 1 } as CSSProperties}>
@@ -30,6 +45,7 @@ function UnitRow({ unit }: { unit: Unit }) {
       {unit.inReach
         ? <span className="muted"> {count(unit.memberCount ?? 0)} {unit.memberCount === 1 ? 'member' : 'members'}{unit.role ? `, you: ${unit.role}` : ''}</span>
         : <span className="muted"> Above your reach: name only</span>}
+      <Rollup unit={unit} />
     </li>
   );
 }
@@ -80,14 +96,14 @@ function RefusalCount({ refusals, on }: { refusals: components['schemas']['Shado
 }
 
 export function TreeTab() {
-  const units = useUnits();
+  const units = useOrgTree();
   if (units.isPending) return <Skeleton lines={4} />;
   if (units.isError) return <EmptyState title="No organization yet" text="Run the move to a root unit on this stage first (make org-move). Until then CEAP works as before." />;
   const admin = units.data.items.filter((u) => u.inReach && u.role === 'admin');
   return (
     <>
       <Card title={units.data.org.name}>
-        <p className="muted">One tree of units. A role on a unit holds on its whole subtree. The kind is a free label; CEAP decides nothing by it.</p>
+        <p className="muted">One tree of units. A role on a unit holds on its whole subtree. The kind is a free label; CEAP decides nothing by it. Each number adds up the unit and every unit below it.</p>
         <ul className="org-tree" aria-label="Units">{units.data.items.map((u) => <UnitRow key={u.id} unit={u} />)}</ul>
       </Card>
       {admin.length > 0 && <Card title="Add a unit"><AddUnitForm parents={admin} /></Card>}

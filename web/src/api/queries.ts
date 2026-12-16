@@ -2,6 +2,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { parse } from 'yaml';
 import type { GoalSpec } from '../lib/goal';
 import { preferRealIds } from '../lib/testData';
+import { unitQuery } from '../lib/unit';
 import { useSession } from '../auth/session';
 import { useApi } from './context';
 import { readData } from './result';
@@ -35,9 +36,9 @@ export function useSignedIn(): boolean {
   return useSession().idToken !== null;
 }
 
-export function useDatasets() {
+export function useDatasets(unit?: string) {
   const api = useApi();
-  return useQuery({ queryKey: ['datasets'], queryFn: async () => readData(await api.GET('/datasets')), enabled: useSignedIn() });
+  return useQuery({ queryKey: ['datasets', unit ?? ''], queryFn: async () => readData(await api.GET('/datasets', { params: { query: unitQuery(unit) } })), enabled: useSignedIn() });
 }
 
 export function useDataset(id: string, pollMs?: number) {
@@ -49,13 +50,13 @@ export function useDataset(id: string, pollMs?: number) {
   });
 }
 
-export function useProgramList() {
+export function useProgramList(unit?: string) {
   const api = useApi();
-  return useQuery({ queryKey: ['programs'], queryFn: async () => readData(await api.GET('/programs')), enabled: useSignedIn() });
+  return useQuery({ queryKey: ['programs', unit ?? ''], queryFn: async () => readData(await api.GET('/programs', { params: { query: unitQuery(unit) } })), enabled: useSignedIn() });
 }
 
-export function useProgramIds(): { loading: boolean; ids: string[] } {
-  const list = useProgramList();
+export function useProgramIds(unit?: string): { loading: boolean; ids: string[] } {
+  const list = useProgramList(unit);
   return { loading: list.isPending, ids: preferRealIds((list.data?.items ?? []).map((p) => p.id)) };
 }
 

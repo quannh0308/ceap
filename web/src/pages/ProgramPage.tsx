@@ -5,6 +5,7 @@ import { readableName } from '../lib/words';
 import { Chip } from '../ui/Chip';
 import { Icon } from '../ui/Icon';
 import { ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
+import { OwnerLine } from '../components/OwnerLine';
 import { TabPanel, Tabs, useTab, type TabItem } from '../ui/Tabs';
 import { CandidatesCard } from './CandidatesCard';
 import { CombinedDatasets } from './CombinedDatasets';
@@ -51,6 +52,7 @@ function ProgramView({ id, program, runs }: ViewProps) {
       <PageHeader title={title} subtitle={`${readableName(id)}, uses ${readableName(program.datasetId)}${combined}${ranked}`}>
         <div className="chip-row"><Chip tone={status === 'live' ? 'primary' : 'neutral'}>{STATUS_LABELS[status]}</Chip></div>
       </PageHeader>
+      <OwnerLine kind="program" id={id} />
       <Tabs label="Program" tabs={tabs} current={tab} onSelect={setTab} />
       <TabPanel id={tab}><TabContent tab={tab} id={id} program={program} runs={runs} title={title} /></TabPanel>
     </div>

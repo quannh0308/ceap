@@ -12,6 +12,8 @@ import { useDataHome } from '../data/homeQueries';
 import { PinnedValue } from './SourcePanel';
 import { needsPerson, STATE_WORDS, type Pipeline } from './queries';
 import { useMemos } from './docQueries';
+import { useUnit } from '../../lib/unit';
+import { UnitRows } from '../org/UnitRows';
 
 export type View = 'scientist' | 'leader';
 const VIEW_KEY = 'ceap.viewAs';
@@ -35,9 +37,9 @@ export function ViewAs({ view, onChange }: { view: View; onChange: (v: View) => 
   );
 }
 
-export function useFamilyMains(): string[] {
-  const datasets = useDatasets().data?.items ?? [];
-  const programs = useProgramList().data?.items ?? [];
+export function useFamilyMains(unit?: string): string[] {
+  const datasets = useDatasets(unit).data?.items ?? [];
+  const programs = useProgramList(unit).data?.items ?? [];
   const ready = datasets.filter((d) => d.status === 'READY');
   return groupFamilies(ready, programs).flatMap((g) => (g.main ? [g.main] : g.members.map((m) => m.id)));
 }
@@ -50,26 +52,26 @@ export function stepItems(p: Pipeline): AttentionItem[] {
   }));
 }
 
-export function useStepItems(): AttentionItem[] {
+export function useStepItems(unit?: string): AttentionItem[] {
   const api = useApi();
-  const mains = useFamilyMains();
+  const mains = useFamilyMains(unit);
   const pipelines = useQueries({
     queries: mains.map((id) => ({ queryKey: ['pipeline', id], queryFn: async () => readData(await api.GET('/families/{id}/pipeline', { params: { path: { id } } })) })),
   });
   return pipelines.flatMap((q) => (q.data ? stepItems(q.data) : []));
 }
 
-export function useOpenDataProposals(): number {
+export function useOpenDataProposals(unit?: string): number {
   const api = useApi();
-  const mains = useFamilyMains();
+  const mains = useFamilyMains(unit);
   const lists = useQueries({
     queries: mains.map((id) => ({ queryKey: ['open-proposals', id], staleTime: 300_000, queryFn: async () => readData(await api.GET('/datasets/{id}/proposals', { params: { path: { id } } })) })),
   });
   return lists.reduce((n, q) => n + (q.data?.proposals.filter((p) => p.state === 'open').length ?? 0), 0);
 }
 
-function MemosWaiting() {
-  const memos = (useMemos().data?.items ?? []).filter((m) => m.state !== 'decided');
+function MemosWaiting({ unit }: { unit?: string }) {
+  const memos = (useMemos(unit).data?.items ?? []).filter((m) => m.state !== 'decided');
   if (memos.length === 0) return null;
   return (
     <Card title={`Memos waiting for you (${memos.length})`} variant="elevated">
@@ -116,11 +118,13 @@ function FamilyBrief({ id }: { id: string }) {
 }
 
 export function LeaderHome() {
-  const mains = useFamilyMains();
-  if (mains.length === 0) return <p className="muted">No data yet. Add a dataset under Data.</p>;
+  const unit = useUnit();
+  const mains = useFamilyMains(unit);
+  if (mains.length === 0) return <><UnitRows unit={unit} /><p className="muted">No data yet. Add a dataset under Data.</p></>;
   return (
     <section aria-label="What your data says" className="leader-grid">
-      <MemosWaiting />
+      <UnitRows unit={unit} />
+      <MemosWaiting unit={unit} />
       {mains.map((id) => <FamilyBrief key={id} id={id} />)}
       <p className="muted">Click a number to see the SQL or job behind it. <Link to="/models">See every model</Link>.</p>
     </section>

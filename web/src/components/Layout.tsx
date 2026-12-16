@@ -9,6 +9,8 @@ import { Welcome } from '../pages/Welcome';
 import { BankTour } from './BankTour';
 import { useProposals } from '../pages/Proposal';
 import { GoTo } from '../pages/work/GoTo';
+import { UnitPicker } from './UnitPicker';
+import { useUnit } from '../lib/unit';
 import { SourceProvider } from '../pages/work/SourcePanel';
 import { useModels, useMemos } from '../pages/work/docQueries';
 import { useOpenDataProposals } from '../pages/work/HomeViews';
@@ -34,11 +36,12 @@ export function keepPositive(counts: Record<string, number>): Record<string, num
 }
 
 export function useBadges(): Record<string, number> {
-  const programs = itemsOf(useProgramList().data);
-  const proposals = itemsOf(useProposals().data);
-  const dataProposals = useOpenDataProposals();
-  const memos = itemsOf(useMemos().data);
-  const models = itemsOf(useModels().data);
+  const unit = useUnit();
+  const programs = itemsOf(useProgramList(unit).data);
+  const proposals = itemsOf(useProposals(unit).data);
+  const dataProposals = useOpenDataProposals(unit);
+  const memos = itemsOf(useMemos(unit).data);
+  const models = itemsOf(useModels(unit).data);
   return keepPositive({
     '/programs': programs.filter((p) => p.lastRunStatus === 'awaiting_approval').length + proposals.filter((p) => p.status === 'open').length + dataProposals,
     '/reports': memos.filter((m) => m.state !== 'decided').length,
@@ -50,7 +53,7 @@ function Shell() {
   const config = useAppConfig();
   return (
     <SourceProvider>
-      <AppShell demo={config.demo} account={<Account />} search={<GoTo />} badges={useBadges()}>
+      <AppShell demo={config.demo} account={<Account />} unit={<UnitPicker />} search={<GoTo />} badges={useBadges()}>
         {config.demo && <BankTour />}
         <Outlet />
       </AppShell>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { programStatus, readSpec, realRunWindow, sortRuns, today, useProgram, useProgramIds, useProgramRuns, useReadout, useRuns, type RunSummary } from '../api/queries';
 import { count } from '../lib/format';
+import { useUnit } from '../lib/unit';
 import { resultSentence } from '../lib/sentences';
 import { useProgramTitle } from './programTitle';
 import { readableName } from '../lib/words';
@@ -87,8 +88,9 @@ function FirstTime() {
 }
 
 function ScientistHome() {
-  const { loading, ids } = useProgramIds();
-  const steps = useStepItems();
+  const unit = useUnit();
+  const { loading, ids } = useProgramIds(unit);
+  const steps = useStepItems(unit);
   const now = new Date();
   if (loading) return <Skeleton />;
   return (

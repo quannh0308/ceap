@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { count, dateTime } from '../../lib/format';
 import { Chip, type Tone } from '../../ui/Chip';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { OwnerLine } from '../../components/OwnerLine';
 import { HEALTH_WORDS } from './docQueries';
 import { DRIFT_WORDS, PSI_DRIFTED, PSI_WATCH, scaleOf, share, useModelHealth, type HealthFeature, type ModelHealth, type ShadowPoint } from './healthQueries';
 import { PinnedValue, SourceButton, useOpenSource } from './SourcePanel';
@@ -245,6 +246,7 @@ export function ModelHealthPage() {
       <PageHeader title={`Model health: ${h.name}`} subtitle={`Learned on ${h.family ?? 'a program'}`}>
         <p className="verdict health-verdict"><Chip tone={HEALTH_TONES[h.state]}>{HEALTH_WORDS[h.state]}</Chip> {h.verdict}</p>
       </PageHeader>
+      <OwnerLine kind="model" id={h.ref} />
       <Notes h={h} />
       <section aria-label="Model health steps" className="loop">
         <ol className="step-grid step-grid-five">{h.steps.map((c) => <StepView key={c.number} card={c} />)}</ol>

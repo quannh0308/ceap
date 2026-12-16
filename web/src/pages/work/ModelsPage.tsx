@@ -6,7 +6,8 @@ import { Chip } from '../../ui/Chip';
 import { Banner, Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { ModelCard } from '../ModelCard';
 import { useOpenSource } from './SourcePanel';
-import { HEALTH_WORDS, useCreateMemo, useModels, type ModelRow } from './docQueries';
+import { HEALTH_WORDS, useCreateMemo, useModels, type ModelRow, type UnitGroup } from './docQueries';
+import { useUnit } from '../../lib/unit';
 
 function Stake({ row }: { row: ModelRow }) {
   const open = useOpenSource();
@@ -60,7 +61,7 @@ function Row({ row }: { row: ModelRow }) {
 }
 
 function ProgramModels() {
-  const { loading, ids } = useProgramIds();
+  const { loading, ids } = useProgramIds(useUnit());
   const programs = usePrograms(ids);
   if (loading || programs.some((p) => p.isPending)) return <Skeleton />;
   const models = programs.flatMap((p) => {
@@ -77,8 +78,35 @@ function ReplayNote({ data }: { data?: { items: ModelRow[] } }) {
   return <Banner tone="info" icon="info">Some health checks ran on replayed or planted data versions: the labels are real, only the arrival of versions is replayed, and the planted shift is labelled planted.</Banner>;
 }
 
+function GroupHead({ group }: { group: UnitGroup }) {
+  const open = useOpenSource();
+  const where = group.unitPath.join(' › ');
+  return (
+    <tr className="group-head">
+      <th colSpan={6} scope="colgroup">
+        {where} · {group.pin
+          ? <button type="button" className="pin-value" onClick={() => open(group.pin!)} aria-label={`At stake per week of ${where}, ${group.text}: show the source`}>{group.text}</button>
+          : <span className="muted">{group.text}</span>}
+      </th>
+    </tr>
+  );
+}
+
+function GroupedRows({ items, groups }: { items: ModelRow[]; groups?: UnitGroup[] }) {
+  if (!groups) return <>{items.map((r) => <Row key={r.ref} row={r} />)}</>;
+  const byRef = new Map(items.map((r) => [r.ref, r]));
+  return (
+    <>
+      {groups.map((g) => [
+        <GroupHead key={`head-${g.unit}`} group={g} />,
+        ...g.ids.flatMap((ref) => { const r = byRef.get(ref); return r ? [<Row key={r.ref} row={r} />] : []; }),
+      ])}
+    </>
+  );
+}
+
 export function ModelsPage() {
-  const models = useModels();
+  const models = useModels(useUnit(), true);
   const [showPrograms, setShowPrograms] = useState(false);
   return (
     <div className="page">
@@ -91,7 +119,7 @@ export function ModelsPage() {
         <Card label="Models">
           <table className="stack">
             <thead><tr><th>Verdict</th><th>Model</th><th>What decides</th><th>At stake</th><th>Health</th><th><span className="visually-hidden">Memo</span></th></tr></thead>
-            <tbody>{models.data.items.map((r) => <Row key={r.ref} row={r} />)}</tbody>
+            <tbody><GroupedRows items={models.data.items} groups={models.data.groups} /></tbody>
           </table>
           <p className="muted">Rows with the most at stake come first. Health comes from the monitor, which checks each new data version against the data the model learned on; open it for the drift per feature.</p>
         </Card>

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { programStatus, readSpec, sortRuns, useProgram, useProgramIds, useProgramRuns, type RunSummary } from '../api/queries';
+import { useUnit } from '../lib/unit';
 import { useProgramTitle } from './programTitle';
 import { label, readableName } from '../lib/words';
 import { LinkButton } from '../ui/Button';
@@ -38,7 +39,7 @@ function RunProgramCard({ id, title, detail, items }: { id: string; title: strin
 }
 
 export function ProgramsPage() {
-  const { loading, ids } = useProgramIds();
+  const { loading, ids } = useProgramIds(useUnit());
   return (
     <div className="page">
       <PageHeader title="Programs" subtitle="Each program finds one kind of missing value and fixes it." actions={<><LinkButton to="/programs/requests" variant="outlined">Requests</LinkButton><LinkButton to="/programs/new" icon="add">New program</LinkButton></>} />

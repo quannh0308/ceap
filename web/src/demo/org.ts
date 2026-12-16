@@ -72,6 +72,30 @@ function viewUnit(state: OrgState, u: DemoUnit): Unit | undefined {
   return above ? { ...base, inReach: false } : undefined;
 }
 
+const DEMO_OWN: Record<string, { datasets: number; rows: number; models: number; attention: number; memosWaiting: number }> = {
+  u_orders: { datasets: 3, rows: 245042, models: 3, attention: 0, memosWaiting: 1 },
+  u_care: { datasets: 2, rows: 198665, models: 1, attention: 1, memosWaiting: 0 },
+  u_fraud: { datasets: 1, rows: 5000, models: 1, attention: 0, memosWaiting: 0 },
+};
+
+function rollupOf(state: OrgState, id: string): NonNullable<Unit['rollup']> {
+  const own = DEMO_OWN[id] ?? { datasets: 0, rows: 0, models: 0, attention: 0, memosWaiting: 0 };
+  const sum = { ...own, members: state.roles.filter((r) => r.unit === id).length, spendUsd: 0 };
+  for (const child of state.units.filter((u) => u.parent === id)) {
+    const c = rollupOf(state, child.id);
+    sum.datasets += c.datasets; sum.rows += c.rows; sum.models += c.models; sum.attention += c.attention; sum.memosWaiting += c.memosWaiting; sum.members += c.members;
+  }
+  const spent = state.share?.spent[id];
+  sum.spendUsd = spent ? Math.round((spent.ai + spent.glue) * 100) / 100 : 0;
+  return { ...sum, pins: { members: '', datasets: '', rows: '', models: '', attention: '', memosWaiting: '', spendUsd: '' } };
+}
+
+function ownerOf(state: OrgState, kind: string, id: string) {
+  const o = state.share?.objects.find((x) => x.kind === kind && x.id === id) ?? { kind, id, unit: 'u_root' };
+  const names = pathOf(state, o.unit).map((u) => state.units.find((x) => x.id === u)?.name ?? u);
+  return { kind, id, unit: o.unit, unitName: names.at(-1)!, unitPath: names, ...('steward' in o && o.steward ? { steward: o.steward, stewardEmail: `${o.steward}@example.com` } : {}) };
+}
+
 export function listDemoUnits(state: OrgState): Unit[] {
   return state.units.map((u) => viewUnit(state, u)).filter((u): u is Unit => u !== undefined);
 }
@@ -119,6 +143,8 @@ export function buildOrgHandlers(base: string, state: OrgState = createOrgState(
       state.units.push({ id, parent: body.parent, name: body.name, kind: body.kind });
       return HttpResponse.json(viewUnit(state, state.units.at(-1)!), { status: 201 });
     }),
+    http.get(`${base}/org/tree`, () => HttpResponse.json({ org, items: listDemoUnits(state).map((u) => (u.inReach ? { ...u, rollup: rollupOf(state, u.id) } : u)) })),
+    http.get(`${base}/objects/:kind/:id/owner`, ({ params }) => HttpResponse.json(ownerOf(state, String(params.kind), String(params.id)))),
     http.get(`${base}/me/units`, () => HttpResponse.json({ person: { sub: state.me, email: `${state.me}@example.com` }, roles: [], units: listDemoUnits(state), org })),
     http.get(`${base}/org/enforce`, () => HttpResponse.json({ mode: state.mode, ...(state.mode === 'off' ? {} : { refusals: DEMO_REFUSALS }) })),
     ...buildMemberHandlers(base, state),

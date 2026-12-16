@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDatasets, useProgramList, type DatasetSummary } from '../api/queries';
 import { count } from '../lib/format';
+import { useUnit } from '../lib/unit';
 import { filterTestData } from '../lib/testData';
 import { readableName } from '../lib/words';
 import { LinkButton } from '../ui/Button';
@@ -54,7 +55,7 @@ function DataBody({ items, loaded }: { items: DatasetSummary[]; loaded: boolean 
 }
 
 export function DataPage() {
-  const list = useDatasets();
+  const list = useDatasets(useUnit());
   const [showTest, setShowTest] = useState(false);
   const all = list.data?.items ?? [];
   const items = filterTestData(all, showTest);

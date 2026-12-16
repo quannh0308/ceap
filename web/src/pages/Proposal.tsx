@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
+import { unitQuery } from '../lib/unit';
 import { useApi } from '../api/context';
 import { useSignedIn } from '../api/queries';
 import { readData } from '../api/result';
@@ -9,9 +10,9 @@ import { useSnackbar } from '../ui/Snackbar';
 
 export type Proposal = components['schemas']['Proposal'];
 
-export function useProposals() {
+export function useProposals(unit?: string) {
   const api = useApi();
-  return useQuery({ queryKey: ['proposals'], queryFn: async () => readData(await api.GET('/proposals')), enabled: useSignedIn(), refetchInterval: 60_000 });
+  return useQuery({ queryKey: ['proposals', unit ?? ''], queryFn: async () => readData(await api.GET('/proposals', { params: { query: unitQuery(unit) } })), enabled: useSignedIn(), refetchInterval: 60_000 });
 }
 
 export function findProposal(proposals: Proposal[], key: string): Proposal | undefined {

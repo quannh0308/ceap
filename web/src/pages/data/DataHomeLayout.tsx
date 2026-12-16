@@ -1,4 +1,5 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { OwnerLine } from '../../components/OwnerLine';
 import { useDataset, useDatasets, useProgramList } from '../../api/queries';
 import { count } from '../../lib/format';
 import { readableName } from '../../lib/words';
@@ -153,6 +154,7 @@ function DataHomeFrame({ id, family }: { id: string; family?: string }) {
       <div className="data-home-main">
         <Link to="/data" className="back-link data-back"><Icon name="back" size={18} /> Data</Link>
         <SectionPicker id={id} sections={sections} />
+        <OwnerLine kind="dataset" id={id} />
         <Outlet />
       </div>
     </div>

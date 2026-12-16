@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { dateTime } from '../../lib/format';
+import { useUnit } from '../../lib/unit';
 import { Chip } from '../../ui/Chip';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { InputPin } from './SourcePanel';
@@ -39,6 +40,7 @@ function Row({ e }: { e: AuditEntry }) {
     <tr id={e.id}>
       <td data-l="When">{dateTime(e.at)}</td>
       <td data-l="Who">{describeWho(e)}</td>
+      <td data-l="Unit">{(e.unitPath ?? [e.unit]).join(' › ')}</td>
       <td data-l="What"><What e={e} /></td>
       <td data-l="Numbers shown"><Shown e={e} /></td>
       <td data-l="What happened after">{e.happenedAfter?.text}</td>
@@ -47,21 +49,21 @@ function Row({ e }: { e: AuditEntry }) {
 }
 
 export function AuditPage() {
-  const audit = useAudit();
+  const audit = useAudit(useUnit());
   const { hash } = useLocation();
   useEffect(() => {
     if (audit.data && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' });
   }, [audit.data, hash]);
   return (
     <div className="page">
-      <PageHeader title="Audit trail" subtitle="Who decided what, with the numbers shown at that time, and what happened after. Nobody can edit or delete an entry; each one also has a locked copy." />
+      <PageHeader title="Audit trail" subtitle="Who decided what, with the numbers shown at that time, and what happened after. Each entry names the unit that owned its object at that time. The unit picker keeps the unit and every unit below it. Nobody can edit or delete an entry; each one also has a locked copy." />
       {audit.isPending && <Skeleton label="Reading the audit trail" />}
       {audit.isError && <ErrorState error={audit.error} onRetry={() => void audit.refetch()} />}
       {audit.data && audit.data.items.length === 0 && <EmptyState title="No decision yet" text="Accept a proposal, start an action or share a memo; each decision lands here." />}
       {audit.data && audit.data.items.length > 0 && (
         <Card label="Audit entries">
           <table className="stack">
-            <thead><tr><th>When</th><th>Who</th><th>What</th><th>Numbers shown</th><th>What happened after</th></tr></thead>
+            <thead><tr><th>When</th><th>Who</th><th>Unit</th><th>What</th><th>Numbers shown</th><th>What happened after</th></tr></thead>
             <tbody>{audit.data.items.map((e) => <Row key={e.id} e={e} />)}</tbody>
           </table>
         </Card>

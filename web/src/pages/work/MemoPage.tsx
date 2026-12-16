@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { OwnerLine } from '../../components/OwnerLine';
 import { dateTime, percent } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
@@ -131,6 +132,7 @@ export function MemoPage() {
     <div className="page memo-page">
       <p className="crumbs noprint"><Link to="/reports">Reports</Link> / Memos</p>
       <div className="memo-head noprint"><h1>Decision memo</h1><MemoActions memo={m} /></div>
+      <OwnerLine kind="memo" id={id} />
       <Versions memo={m} onPick={(v) => setVersion(v === m.versions ? undefined : v)} />
       <Changed memo={m} />
       <article className="memo-sheet">
