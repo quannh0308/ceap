@@ -2408,6 +2408,136 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /models/{name}/gaps:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string, maxLength: 200, pattern: "^[A-Za-z0-9_@.-]{1,200}$" }
+    get:
+      operationId: getModelGaps
+      x-ceap-right: read
+      x-ceap-object: model:path.name
+      x-mcp-tool: get_model_gaps
+      x-mcp-access: read
+      summary: Read where the error of one model comes from, by slice and by feature, on its newest checked data version
+      responses:
+        "200":
+          description: The confirmed slices and the features by drift impact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelGaps"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /models/{name}/remedy:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string, maxLength: 200, pattern: "^[A-Za-z0-9_@.-]{1,200}$" }
+    get:
+      operationId: getModelRemedy
+      x-ceap-right: read
+      x-ceap-object: model:path.name
+      summary: Read the remedy ladder of one model, the rung CEAP picks now, each gate result, costs against caps and the mode
+      responses:
+        "200":
+          description: The remedy ladder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelRemedy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: putModelRemedy
+      x-ceap-right: approve
+      x-ceap-object: model:path.name
+      summary: Set the remedy mode of one model to off, propose or auto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RemedyModeChange"
+      responses:
+        "200":
+          description: The remedy ladder with the new mode
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelRemedy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /models/{name}/remedy/{rung}/run:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string, maxLength: 200, pattern: "^[A-Za-z0-9_@.-]{1,200}$" }
+      - name: rung
+        in: path
+        required: true
+        schema: { type: integer, minimum: 0, maximum: 5 }
+    post:
+      operationId: runModelRemedy
+      x-ceap-right: approve
+      x-ceap-object: model:path.name
+      summary: Accept the proposal of one rung, when its gate passed; rungs 4 and 5 are accepted as a person's decision and change no model
+      responses:
+        "200":
+          description: The remedy ladder after the rung ran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelRemedy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /models/{name}/rollback:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string, maxLength: 200, pattern: "^[A-Za-z0-9_@.-]{1,200}$" }
+    post:
+      operationId: rollbackModel
+      x-ceap-right: approve
+      x-ceap-object: model:path.name
+      summary: Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV
+      responses:
+        "200":
+          description: The remedy ladder after the roll back
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelRemedy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /models/{name}/drift:
     parameters:
       - name: name
@@ -6468,6 +6598,126 @@ components:
         series:
           type: array
           items: { $ref: "#/components/schemas/HealthPoint" }
+    ModelGaps:
+      type: object
+      required: [ref, name, state, verdict, note, slices, features, examples, positives, checked, tooSmall]
+      properties:
+        ref: { type: string }
+        name: { type: string }
+        state:
+          type: string
+          pattern: "^(found|none|not_run)$"
+        verdict: { type: string }
+        note: { type: string, description: How to read the error shares }
+        dataVersion: { type: integer }
+        replay: { type: string }
+        modelVersion: { type: integer }
+        source: { type: string, description: new labels or test set }
+        examples: { type: integer }
+        positives: { type: integer }
+        checked: { type: integer, description: Slices ranked on half A }
+        tooSmall: { type: integer, description: Slices under 200 examples or 20 positives }
+        draws: { type: integer }
+        slices:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/GapSlice" }
+        features:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/DriftImpact" }
+    GapSlice:
+      type: object
+      required: [feature, label, value, examples, positives, calibrationGap, excess, low, high, errorShare, rowShare, pin]
+      properties:
+        feature: { type: string }
+        label: { type: string }
+        value: { type: string }
+        examples: { type: integer }
+        positives: { type: integer }
+        auc: { type: number, format: double }
+        calibrationGap: { type: number, format: double, description: Mean chance minus the observed rate }
+        excess: { type: number, format: double, description: Excess log loss on half B }
+        low: { type: number, format: double }
+        high: { type: number, format: double }
+        errorShare: { type: number, format: double }
+        rowShare: { type: number, format: double }
+        pin: { type: string }
+    DriftImpact:
+      type: object
+      required: [feature, label, psi, nullPsi, importance, impact, pin]
+      properties:
+        feature: { type: string }
+        label: { type: string }
+        psi: { type: number, format: double }
+        nullPsi: { type: number, format: double }
+        importance: { type: number, format: double }
+        impact: { type: number, format: double, description: Share of the drift impact of all features above noise }
+        pin: { type: string }
+    RemedyModeChange:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          pattern: "^(off|propose|auto)$"
+    ModelRemedy:
+      type: object
+      required: [ref, name, path, mode, verdict, next, rungs, history, canRollBack]
+      properties:
+        ref: { type: string }
+        name: { type: string }
+        path:
+          type: string
+          pattern: "^(brain|program)$"
+        decider: { type: string }
+        mode:
+          type: string
+          pattern: "^(off|propose|auto)$"
+        rung: { type: integer, description: The rung CEAP picks now; absent when no trigger holds }
+        verdict: { type: string }
+        next: { type: string, description: The next step for this model, in plain words }
+        dataVersion: { type: integer }
+        champion: { type: integer }
+        previous: { type: integer, description: The version kept in PREV for Roll back }
+        canRollBack: { type: boolean }
+        rollBack: { type: string, description: What Roll back would do, or why it is not offered }
+        judged: { type: string, description: The automatic roll back check after the last change }
+        rungs:
+          type: array
+          items: { $ref: "#/components/schemas/RemedyRung" }
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/RemedyEvent" }
+    RemedyRung:
+      type: object
+      required: [rung, name, applies, trigger, triggerText, gate, gateText, who, capUsd, usedUsd]
+      properties:
+        rung: { type: integer }
+        name: { type: string }
+        applies: { type: boolean, description: False when the rung does not apply on this path }
+        trigger: { type: boolean }
+        triggerText: { type: string }
+        gate:
+          type: string
+          pattern: "^(passed|failed|not_run|person)$"
+        gateText: { type: string }
+        who: { type: string, description: Who runs it in the current mode }
+        costUsd: { type: number, format: double, description: Estimated cost of one run }
+        capUsd: { type: number, format: double }
+        usedUsd: { type: number, format: double, description: Spent on this rung this month }
+        proposal: { type: boolean, description: A passed gate waits for a person }
+    RemedyEvent:
+      type: object
+      required: [at, rung, action, text]
+      properties:
+        at: { type: string }
+        rung: { type: integer }
+        action:
+          type: string
+          pattern: "^(proposed|applied|accepted|rolled_back|capped|failed)$"
+        text: { type: string }
+        version: { type: integer }
     ModelDrift:
       type: object
       required: [ref, features]

@@ -46,6 +46,13 @@ type Outcome struct {
 	Missing string       `json:"missing,omitempty"`
 	Custom  *Custom      `json:"custom,omitempty"`
 	Pack    *PackOutcome `json:"pack,omitempty"`
+	Remedy  *RemedyPlan  `json:"remedy,omitempty"`
+}
+
+// RemedyPlan tells the learn run how the ladder treats an outcome with a champion: its mode, and whether a retrain may run this week.
+type RemedyPlan struct {
+	Mode    string `json:"mode"`
+	Retrain bool   `json:"retrain"`
 }
 
 // PackOutcome is a pack template another path learns or that cannot be tested fairly; the brain job skips it.

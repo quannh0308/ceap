@@ -42,6 +42,47 @@ type Record struct {
 	Labels               Labels          `json:"labels"`
 	Shadow               Shadow          `json:"shadow"`
 	Skew                 map[string]Skew `json:"skew"`
+	Ladder               Ladder          `json:"ladder"`
+}
+
+// Ladder is what the monitor measured for rungs 0 to 2 on the new labels.
+type Ladder struct {
+	State       string     `json:"state"`
+	NewLabels   int        `json:"newLabels"`
+	Rule        *RuleGate  `json:"rule"`
+	Recalibrate *CalibGate `json:"recalibrate"`
+	Retune      *TuneGate  `json:"retune"`
+}
+
+type RuleGate struct {
+	Gain      float64 `json:"gain"`
+	Low       float64 `json:"low"`
+	High      float64 `json:"high"`
+	Triggered bool    `json:"triggered"`
+}
+
+type CalibGate struct {
+	Error     float64        `json:"error"`
+	Triggered bool           `json:"triggered"`
+	Gate      string         `json:"gate"`
+	Why       string         `json:"why"`
+	Current   float64        `json:"current"`
+	New       float64        `json:"new"`
+	Low       float64        `json:"low"`
+	High      float64        `json:"high"`
+	Map       map[string]any `json:"map"`
+}
+
+type TuneGate struct {
+	TestRate float64 `json:"testRate"`
+	NewRate  float64 `json:"newRate"`
+	Move     float64 `json:"move"`
+	Gate     string  `json:"gate"`
+	Why      string  `json:"why"`
+	OldCut   float64 `json:"oldCut"`
+	NewCut   float64 `json:"newCut"`
+	Low      float64 `json:"low"`
+	High     float64 `json:"high"`
 }
 
 type Drift struct {
@@ -98,13 +139,15 @@ type Side struct {
 }
 
 type Point struct {
-	DataVersion       int  `json:"dataVersion"`
-	ChampionVersion   *int `json:"championVersion"`
-	ChallengerVersion *int `json:"challengerVersion"`
-	Records           int  `json:"records"`
-	Positives         int  `json:"positives"`
-	Champion          Side `json:"champion"`
-	Challenger        Side `json:"challenger"`
+	DataVersion       int     `json:"dataVersion"`
+	ChampionVersion   *int    `json:"championVersion"`
+	ChallengerVersion *int    `json:"challengerVersion"`
+	Records           int     `json:"records"`
+	Positives         int     `json:"positives"`
+	Champion          Side    `json:"champion"`
+	Challenger        Side    `json:"challenger"`
+	Gap               *Bound  `json:"gap"`
+	ChallengerGain    float64 `json:"challengerGainAtTop"`
 }
 
 type Shadow struct {

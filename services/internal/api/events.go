@@ -22,6 +22,7 @@ type ScheduledRunner interface {
 	ReadBrief(ctx context.Context, datasetID string) error
 	ArchiveAudit(ctx context.Context, raw json.RawMessage) (bool, error)
 	MonitorGate(ctx context.Context, e MonitorGateEvent) error
+	RemedyCheck(ctx context.Context, e RemedyCheckEvent) error
 }
 
 // LearnBrainsEvent is what the weekly schedule sends to relearn every family.
@@ -37,6 +38,10 @@ type RefreshHomeEvent struct {
 
 type monitorGateEvent struct {
 	MonitorGate *MonitorGateEvent `json:"monitorGate"`
+}
+
+type remedyCheckEvent struct {
+	RemedyCheck *RemedyCheckEvent `json:"remedyCheck"`
 }
 
 type mineQuestionsEvent struct {
@@ -72,6 +77,7 @@ func routeScheduled(ctx context.Context, raw json.RawMessage, runs ScheduledRunn
 		LearnBrainsEvent
 		readBriefEvent
 		monitorGateEvent
+		remedyCheckEvent
 	}
 	if json.Unmarshal(raw, &e) != nil {
 		return false, nil
@@ -88,6 +94,8 @@ func routeScheduled(ctx context.Context, raw json.RawMessage, runs ScheduledRunn
 		return true, runs.RefreshHome(ctx, e.RefreshHome, e.RefreshProgram)
 	case e.MonitorGate != nil:
 		return true, runs.MonitorGate(ctx, *e.MonitorGate)
+	case e.RemedyCheck != nil:
+		return true, runs.RemedyCheck(ctx, *e.RemedyCheck)
 	case e.LearnBrains != "":
 		return true, runs.LearnBrains(ctx)
 	case e.ReadBrief != "":

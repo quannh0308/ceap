@@ -105,6 +105,13 @@ def test_the_weekly_relearn_proposes_moves_or_trains_nothing(
     brain.run(argv(shop, "auto"), db, spark, train_saved, draws=50, s3=s3, load=load)
     assert db.items[(PK, "CHAMPION")]["version"]["N"] == "3"
     assert db.items[(PK, "PREV#")]["version"]["N"] == "1"
-    brain.run(argv(shop, "off"), db, spark, train_saved, draws=50, s3=s3, load=load)
+    state = {"forModel": 3, "version": 1, "rung": 0, "decider": "rule"}
+    db.items[(f"REMEDYSTATE#{PK[6:]}", "STATE")] = {"body": {"S": json.dumps(state)}}
+    off = brain.run(argv(shop, "off"), db, spark, train_saved, draws=50, s3=s3, load=load)
     assert (PK, "VERSION#000004") not in db.items
+    low = {m["name"]: m for m in off["models"]}["low-score-risk"]
+    assert low["decider"] == "rule" and low["override"]["rung"] == 0
+    rates = {round(b["rate"], 4) for b in low["bands"]}
+    scores = spark.table("local.ceap.score_b_orders_low_score_risk").collect()
+    assert {round(r["chance"], 4) for r in scores} <= rates
     assert [e["action"] for e in events(db)] == ["proposed", "capped", "applied"]

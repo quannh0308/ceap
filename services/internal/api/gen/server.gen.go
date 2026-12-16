@@ -2374,6 +2374,19 @@ type Drift struct {
 	Week string `json:"week"`
 }
 
+// DriftImpact defines model for DriftImpact.
+type DriftImpact struct {
+	Feature string `json:"feature"`
+
+	// Impact Share of the drift impact of all features above noise
+	Impact     float64 `json:"impact"`
+	Importance float64 `json:"importance"`
+	Label      string  `json:"label"`
+	NullPsi    float64 `json:"nullPsi"`
+	Pin        string  `json:"pin"`
+	Psi        float64 `json:"psi"`
+}
+
 // DrillDown A drill-down the language model proposed; the code builds and pins its SQL, and it runs only after a person accepts it
 type DrillDown struct {
 	AcceptedAt *time.Time `json:"acceptedAt,omitempty"`
@@ -2587,6 +2600,27 @@ type GapRow struct {
 	Kind     *string `json:"kind,omitempty"`
 	Status   *string `json:"status,omitempty"`
 	Subject  string  `json:"subject"`
+}
+
+// GapSlice defines model for GapSlice.
+type GapSlice struct {
+	Auc *float64 `json:"auc,omitempty"`
+
+	// CalibrationGap Mean chance minus the observed rate
+	CalibrationGap float64 `json:"calibrationGap"`
+	ErrorShare     float64 `json:"errorShare"`
+	Examples       int     `json:"examples"`
+
+	// Excess Excess log loss on half B
+	Excess    float64 `json:"excess"`
+	Feature   string  `json:"feature"`
+	High      float64 `json:"high"`
+	Label     string  `json:"label"`
+	Low       float64 `json:"low"`
+	Pin       string  `json:"pin"`
+	Positives int     `json:"positives"`
+	RowShare  float64 `json:"rowShare"`
+	Value     string  `json:"value"`
 }
 
 // GoalDecision defines model for GoalDecision.
@@ -3117,6 +3151,33 @@ type ModelDrive struct {
 	Title   string  `json:"title"`
 }
 
+// ModelGaps defines model for ModelGaps.
+type ModelGaps struct {
+	// Checked Slices ranked on half A
+	Checked      int           `json:"checked"`
+	DataVersion  *int          `json:"dataVersion,omitempty"`
+	Draws        *int          `json:"draws,omitempty"`
+	Examples     int           `json:"examples"`
+	Features     []DriftImpact `json:"features"`
+	ModelVersion *int          `json:"modelVersion,omitempty"`
+	Name         string        `json:"name"`
+
+	// Note How to read the error shares
+	Note      string     `json:"note"`
+	Positives int        `json:"positives"`
+	Ref       string     `json:"ref"`
+	Replay    *string    `json:"replay,omitempty"`
+	Slices    []GapSlice `json:"slices"`
+
+	// Source new labels or test set
+	Source *string `json:"source,omitempty"`
+	State  string  `json:"state"`
+
+	// TooSmall Slices under 200 examples or 20 positives
+	TooSmall int    `json:"tooSmall"`
+	Verdict  string `json:"verdict"`
+}
+
 // ModelHealth defines model for ModelHealth.
 type ModelHealth struct {
 	Challenger           *int            `json:"challenger,omitempty"`
@@ -3178,6 +3239,36 @@ type ModelMetrics struct {
 	PrecisionAtK  float64  `json:"precisionAtK"`
 	ReplayAuc     *float64 `json:"replayAuc,omitempty"`
 	ValueAtBudget float64  `json:"valueAtBudget"`
+}
+
+// ModelRemedy defines model for ModelRemedy.
+type ModelRemedy struct {
+	CanRollBack bool          `json:"canRollBack"`
+	Champion    *int          `json:"champion,omitempty"`
+	DataVersion *int          `json:"dataVersion,omitempty"`
+	Decider     *string       `json:"decider,omitempty"`
+	History     []RemedyEvent `json:"history"`
+
+	// Judged The automatic roll back check after the last change
+	Judged *string `json:"judged,omitempty"`
+	Mode   string  `json:"mode"`
+	Name   string  `json:"name"`
+
+	// Next The next step for this model
+	Next string `json:"next"`
+	Path string `json:"path"`
+
+	// Previous The version kept in PREV for Roll back
+	Previous *int   `json:"previous,omitempty"`
+	Ref      string `json:"ref"`
+
+	// RollBack What Roll back would do
+	RollBack *string `json:"rollBack,omitempty"`
+
+	// Rung The rung CEAP picks now; absent when no trigger holds
+	Rung    *int         `json:"rung,omitempty"`
+	Rungs   []RemedyRung `json:"rungs"`
+	Verdict string       `json:"verdict"`
 }
 
 // ModelRow defines model for ModelRow.
@@ -3959,6 +4050,45 @@ type Recipe struct {
 		Test   *RowSpan `json:"test,omitempty"`
 		Train  *RowSpan `json:"train,omitempty"`
 	} `json:"split,omitempty"`
+}
+
+// RemedyEvent defines model for RemedyEvent.
+type RemedyEvent struct {
+	Action  string `json:"action"`
+	At      string `json:"at"`
+	Rung    int    `json:"rung"`
+	Text    string `json:"text"`
+	Version *int   `json:"version,omitempty"`
+}
+
+// RemedyModeChange defines model for RemedyModeChange.
+type RemedyModeChange struct {
+	Mode string `json:"mode"`
+}
+
+// RemedyRung defines model for RemedyRung.
+type RemedyRung struct {
+	// Applies False when the rung does not apply on this path
+	Applies bool    `json:"applies"`
+	CapUsd  float64 `json:"capUsd"`
+
+	// CostUsd Estimated cost of one run
+	CostUsd  *float64 `json:"costUsd,omitempty"`
+	Gate     string   `json:"gate"`
+	GateText string   `json:"gateText"`
+	Name     string   `json:"name"`
+
+	// Proposal A passed gate waits for a person
+	Proposal    *bool  `json:"proposal,omitempty"`
+	Rung        int    `json:"rung"`
+	Trigger     bool   `json:"trigger"`
+	TriggerText string `json:"triggerText"`
+
+	// UsedUsd Spent on this rung this month
+	UsedUsd float64 `json:"usedUsd"`
+
+	// Who Who runs it in the current mode
+	Who string `json:"who"`
 }
 
 // Report defines model for Report.
@@ -4827,6 +4957,9 @@ type CreateMemoJSONRequestBody = MemoInput
 // UpdateMemoJSONRequestBody defines body for UpdateMemo for application/json ContentType.
 type UpdateMemoJSONRequestBody = MemoUpdate
 
+// PutModelRemedyJSONRequestBody defines body for PutModelRemedy for application/json ContentType.
+type PutModelRemedyJSONRequestBody = RemedyModeChange
+
 // PutEnforceJSONRequestBody defines body for PutEnforce for application/json ContentType.
 type PutEnforceJSONRequestBody = Enforce
 
@@ -5063,9 +5196,24 @@ type ServerInterface interface {
 	// GetModelDrift Read the data drift of each feature of one model on its newest monitored data version
 	// (GET /models/{name}/drift)
 	GetModelDrift(w http.ResponseWriter, r *http.Request, name string)
+	// GetModelGaps Read where the error of one model comes from, by slice and by feature, on its newest checked data version
+	// (GET /models/{name}/gaps)
+	GetModelGaps(w http.ResponseWriter, r *http.Request, name string)
 	// GetModelHealth Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions
 	// (GET /models/{name}/health)
 	GetModelHealth(w http.ResponseWriter, r *http.Request, name string)
+	// GetModelRemedy Read the remedy ladder of one model, the rung CEAP picks now, each gate result, costs against caps and the mode
+	// (GET /models/{name}/remedy)
+	GetModelRemedy(w http.ResponseWriter, r *http.Request, name string)
+	// PutModelRemedy Set the remedy mode of one model to off, propose or auto
+	// (PUT /models/{name}/remedy)
+	PutModelRemedy(w http.ResponseWriter, r *http.Request, name string)
+	// RunModelRemedy Accept the proposal of one rung, when its gate passed; rungs 4 and 5 are accepted as a person's decision and change no model
+	// (POST /models/{name}/remedy/{rung}/run)
+	RunModelRemedy(w http.ResponseWriter, r *http.Request, name string, rung int)
+	// RollbackModel Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV
+	// (POST /models/{name}/rollback)
+	RollbackModel(w http.ResponseWriter, r *http.Request, name string)
 	// PostModelTraining Start the training workflow for a model now
 	// (POST /models/{name}/train)
 	PostModelTraining(w http.ResponseWriter, r *http.Request, name string)
@@ -6889,6 +7037,32 @@ func (siw *ServerInterfaceWrapper) GetModelDrift(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetModelGaps operation middleware
+func (siw *ServerInterfaceWrapper) GetModelGaps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetModelGaps(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetModelHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetModelHealth(w http.ResponseWriter, r *http.Request) {
 
@@ -6906,6 +7080,119 @@ func (siw *ServerInterfaceWrapper) GetModelHealth(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetModelHealth(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetModelRemedy operation middleware
+func (siw *ServerInterfaceWrapper) GetModelRemedy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetModelRemedy(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutModelRemedy operation middleware
+func (siw *ServerInterfaceWrapper) PutModelRemedy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutModelRemedy(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunModelRemedy operation middleware
+func (siw *ServerInterfaceWrapper) RunModelRemedy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rung" -------------
+	var rung int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rung", r.PathValue("rung"), &rung, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rung", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunModelRemedy(w, r, name, rung)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RollbackModel operation middleware
+func (siw *ServerInterfaceWrapper) RollbackModel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RollbackModel(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8422,6 +8709,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/answer", wrapper.GetAnswerPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/results", wrapper.PostResults)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models/{name}/health", wrapper.GetModelHealth)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models/{name}/gaps", wrapper.GetModelGaps)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models/{name}/remedy", wrapper.GetModelRemedy)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/models/{name}/remedy", wrapper.PutModelRemedy)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/models/{name}/remedy/{rung}/run", wrapper.RunModelRemedy)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/models/{name}/rollback", wrapper.RollbackModel)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models/{name}/drift", wrapper.GetModelDrift)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models/{name}", wrapper.GetModel)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/models/{name}/train", wrapper.PostModelTraining)
@@ -12484,6 +12776,70 @@ func (response GetModelDrift404JSONResponse) VisitGetModelDriftResponse(w http.R
 	return err
 }
 
+type GetModelGapsRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetModelGapsResponseObject interface {
+	VisitGetModelGapsResponse(w http.ResponseWriter) error
+}
+
+type GetModelGaps200JSONResponse ModelGaps
+
+func (response GetModelGaps200JSONResponse) VisitGetModelGapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelGaps400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetModelGaps400JSONResponse) VisitGetModelGapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelGaps401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetModelGaps401JSONResponse) VisitGetModelGapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelGaps404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetModelGaps404JSONResponse) VisitGetModelGapsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetModelHealthRequestObject struct {
 	Name string `json:"name"`
 }
@@ -12544,6 +12900,292 @@ func (response GetModelHealth404JSONResponse) VisitGetModelHealthResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelRemedyRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetModelRemedyResponseObject interface {
+	VisitGetModelRemedyResponse(w http.ResponseWriter) error
+}
+
+type GetModelRemedy200JSONResponse ModelRemedy
+
+func (response GetModelRemedy200JSONResponse) VisitGetModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelRemedy400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetModelRemedy400JSONResponse) VisitGetModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelRemedy401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetModelRemedy401JSONResponse) VisitGetModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelRemedy404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetModelRemedy404JSONResponse) VisitGetModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutModelRemedyRequestObject struct {
+	Name string `json:"name"`
+	Body *PutModelRemedyJSONRequestBody
+}
+
+type PutModelRemedyResponseObject interface {
+	VisitPutModelRemedyResponse(w http.ResponseWriter) error
+}
+
+type PutModelRemedy200JSONResponse ModelRemedy
+
+func (response PutModelRemedy200JSONResponse) VisitPutModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutModelRemedy400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PutModelRemedy400JSONResponse) VisitPutModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutModelRemedy401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PutModelRemedy401JSONResponse) VisitPutModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutModelRemedy404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PutModelRemedy404JSONResponse) VisitPutModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunModelRemedyRequestObject struct {
+	Name string `json:"name"`
+	Rung int    `json:"rung"`
+}
+
+type RunModelRemedyResponseObject interface {
+	VisitRunModelRemedyResponse(w http.ResponseWriter) error
+}
+
+type RunModelRemedy200JSONResponse ModelRemedy
+
+func (response RunModelRemedy200JSONResponse) VisitRunModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunModelRemedy400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RunModelRemedy400JSONResponse) VisitRunModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunModelRemedy401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RunModelRemedy401JSONResponse) VisitRunModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunModelRemedy404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RunModelRemedy404JSONResponse) VisitRunModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunModelRemedy409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RunModelRemedy409JSONResponse) VisitRunModelRemedyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RollbackModelRequestObject struct {
+	Name string `json:"name"`
+}
+
+type RollbackModelResponseObject interface {
+	VisitRollbackModelResponse(w http.ResponseWriter) error
+}
+
+type RollbackModel200JSONResponse ModelRemedy
+
+func (response RollbackModel200JSONResponse) VisitRollbackModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RollbackModel400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RollbackModel400JSONResponse) VisitRollbackModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RollbackModel401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RollbackModel401JSONResponse) VisitRollbackModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RollbackModel404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RollbackModel404JSONResponse) VisitRollbackModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RollbackModel409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RollbackModel409JSONResponse) VisitRollbackModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -15941,9 +16583,24 @@ type StrictServerInterface interface {
 	// GetModelDrift Read the data drift of each feature of one model on its newest monitored data version
 	// (GET /models/{name}/drift)
 	GetModelDrift(ctx context.Context, request GetModelDriftRequestObject) (GetModelDriftResponseObject, error)
+	// GetModelGaps Read where the error of one model comes from, by slice and by feature, on its newest checked data version
+	// (GET /models/{name}/gaps)
+	GetModelGaps(ctx context.Context, request GetModelGapsRequestObject) (GetModelGapsResponseObject, error)
 	// GetModelHealth Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions
 	// (GET /models/{name}/health)
 	GetModelHealth(ctx context.Context, request GetModelHealthRequestObject) (GetModelHealthResponseObject, error)
+	// GetModelRemedy Read the remedy ladder of one model, the rung CEAP picks now, each gate result, costs against caps and the mode
+	// (GET /models/{name}/remedy)
+	GetModelRemedy(ctx context.Context, request GetModelRemedyRequestObject) (GetModelRemedyResponseObject, error)
+	// PutModelRemedy Set the remedy mode of one model to off, propose or auto
+	// (PUT /models/{name}/remedy)
+	PutModelRemedy(ctx context.Context, request PutModelRemedyRequestObject) (PutModelRemedyResponseObject, error)
+	// RunModelRemedy Accept the proposal of one rung, when its gate passed; rungs 4 and 5 are accepted as a person's decision and change no model
+	// (POST /models/{name}/remedy/{rung}/run)
+	RunModelRemedy(ctx context.Context, request RunModelRemedyRequestObject) (RunModelRemedyResponseObject, error)
+	// RollbackModel Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV
+	// (POST /models/{name}/rollback)
+	RollbackModel(ctx context.Context, request RollbackModelRequestObject) (RollbackModelResponseObject, error)
 	// PostModelTraining Start the training workflow for a model now
 	// (POST /models/{name}/train)
 	PostModelTraining(ctx context.Context, request PostModelTrainingRequestObject) (PostModelTrainingResponseObject, error)
@@ -17777,6 +18434,32 @@ func (sh *strictHandler) GetModelDrift(w http.ResponseWriter, r *http.Request, n
 	}
 }
 
+// GetModelGaps operation middleware
+func (sh *strictHandler) GetModelGaps(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetModelGapsRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetModelGaps(ctx, request.(GetModelGapsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetModelGaps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetModelGapsResponseObject); ok {
+		if err := validResponse.VisitGetModelGapsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetModelHealth operation middleware
 func (sh *strictHandler) GetModelHealth(w http.ResponseWriter, r *http.Request, name string) {
 	var request GetModelHealthRequestObject
@@ -17796,6 +18479,118 @@ func (sh *strictHandler) GetModelHealth(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetModelHealthResponseObject); ok {
 		if err := validResponse.VisitGetModelHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetModelRemedy operation middleware
+func (sh *strictHandler) GetModelRemedy(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetModelRemedyRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetModelRemedy(ctx, request.(GetModelRemedyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetModelRemedy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetModelRemedyResponseObject); ok {
+		if err := validResponse.VisitGetModelRemedyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutModelRemedy operation middleware
+func (sh *strictHandler) PutModelRemedy(w http.ResponseWriter, r *http.Request, name string) {
+	var request PutModelRemedyRequestObject
+
+	request.Name = name
+
+	var body PutModelRemedyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutModelRemedy(ctx, request.(PutModelRemedyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutModelRemedy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutModelRemedyResponseObject); ok {
+		if err := validResponse.VisitPutModelRemedyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RunModelRemedy operation middleware
+func (sh *strictHandler) RunModelRemedy(w http.ResponseWriter, r *http.Request, name string, rung int) {
+	var request RunModelRemedyRequestObject
+
+	request.Name = name
+	request.Rung = rung
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RunModelRemedy(ctx, request.(RunModelRemedyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunModelRemedy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RunModelRemedyResponseObject); ok {
+		if err := validResponse.VisitRunModelRemedyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RollbackModel operation middleware
+func (sh *strictHandler) RollbackModel(w http.ResponseWriter, r *http.Request, name string) {
+	var request RollbackModelRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RollbackModel(ctx, request.(RollbackModelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RollbackModel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RollbackModelResponseObject); ok {
+		if err := validResponse.VisitRollbackModelResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

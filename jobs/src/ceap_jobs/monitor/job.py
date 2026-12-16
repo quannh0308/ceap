@@ -364,7 +364,16 @@ def monitor_model(ctx: dict[str, Any], model: dict[str, Any]) -> dict[str, Any] 
     }
     ctx["db"].put_item(TableName=ctx["table"], Item=health.health_item(name, ctx["version"], body))
     raise_change(ctx, name, state, reason)
+    send_checked(ctx, name)
     return body
+
+
+def send_checked(ctx: dict[str, Any], name: str) -> None:
+    if ctx.get("events") is None or not ctx.get("bus"):
+        return
+    detail = {"ref": name, "dataVersion": ctx["version"]}
+    event = {"Source": "ceap", "DetailType": "ModelChecked", "EventBusName": ctx["bus"]}
+    ctx["events"].put_events(Entries=[event | {"Detail": json.dumps(detail)}])
 
 
 def raise_change(ctx: dict[str, Any], name: str, state: str, reason: str) -> None:

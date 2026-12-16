@@ -2371,6 +2371,19 @@ type Drift struct {
 	Week string `json:"week"`
 }
 
+// DriftImpact defines model for DriftImpact.
+type DriftImpact struct {
+	Feature string `json:"feature"`
+
+	// Impact Share of the drift impact of all features above noise
+	Impact     float64 `json:"impact"`
+	Importance float64 `json:"importance"`
+	Label      string  `json:"label"`
+	NullPsi    float64 `json:"nullPsi"`
+	Pin        string  `json:"pin"`
+	Psi        float64 `json:"psi"`
+}
+
 // DrillDown A drill-down the language model proposed; the code builds and pins its SQL, and it runs only after a person accepts it
 type DrillDown struct {
 	AcceptedAt *time.Time `json:"acceptedAt,omitempty"`
@@ -2584,6 +2597,27 @@ type GapRow struct {
 	Kind     *string `json:"kind,omitempty"`
 	Status   *string `json:"status,omitempty"`
 	Subject  string  `json:"subject"`
+}
+
+// GapSlice defines model for GapSlice.
+type GapSlice struct {
+	Auc *float64 `json:"auc,omitempty"`
+
+	// CalibrationGap Mean chance minus the observed rate
+	CalibrationGap float64 `json:"calibrationGap"`
+	ErrorShare     float64 `json:"errorShare"`
+	Examples       int     `json:"examples"`
+
+	// Excess Excess log loss on half B
+	Excess    float64 `json:"excess"`
+	Feature   string  `json:"feature"`
+	High      float64 `json:"high"`
+	Label     string  `json:"label"`
+	Low       float64 `json:"low"`
+	Pin       string  `json:"pin"`
+	Positives int     `json:"positives"`
+	RowShare  float64 `json:"rowShare"`
+	Value     string  `json:"value"`
 }
 
 // GoalDecision defines model for GoalDecision.
@@ -3114,6 +3148,33 @@ type ModelDrive struct {
 	Title   string  `json:"title"`
 }
 
+// ModelGaps defines model for ModelGaps.
+type ModelGaps struct {
+	// Checked Slices ranked on half A
+	Checked      int           `json:"checked"`
+	DataVersion  *int          `json:"dataVersion,omitempty"`
+	Draws        *int          `json:"draws,omitempty"`
+	Examples     int           `json:"examples"`
+	Features     []DriftImpact `json:"features"`
+	ModelVersion *int          `json:"modelVersion,omitempty"`
+	Name         string        `json:"name"`
+
+	// Note How to read the error shares
+	Note      string     `json:"note"`
+	Positives int        `json:"positives"`
+	Ref       string     `json:"ref"`
+	Replay    *string    `json:"replay,omitempty"`
+	Slices    []GapSlice `json:"slices"`
+
+	// Source new labels or test set
+	Source *string `json:"source,omitempty"`
+	State  string  `json:"state"`
+
+	// TooSmall Slices under 200 examples or 20 positives
+	TooSmall int    `json:"tooSmall"`
+	Verdict  string `json:"verdict"`
+}
+
 // ModelHealth defines model for ModelHealth.
 type ModelHealth struct {
 	Challenger           *int            `json:"challenger,omitempty"`
@@ -3175,6 +3236,36 @@ type ModelMetrics struct {
 	PrecisionAtK  float64  `json:"precisionAtK"`
 	ReplayAuc     *float64 `json:"replayAuc,omitempty"`
 	ValueAtBudget float64  `json:"valueAtBudget"`
+}
+
+// ModelRemedy defines model for ModelRemedy.
+type ModelRemedy struct {
+	CanRollBack bool          `json:"canRollBack"`
+	Champion    *int          `json:"champion,omitempty"`
+	DataVersion *int          `json:"dataVersion,omitempty"`
+	Decider     *string       `json:"decider,omitempty"`
+	History     []RemedyEvent `json:"history"`
+
+	// Judged The automatic roll back check after the last change
+	Judged *string `json:"judged,omitempty"`
+	Mode   string  `json:"mode"`
+	Name   string  `json:"name"`
+
+	// Next The next step for this model
+	Next string `json:"next"`
+	Path string `json:"path"`
+
+	// Previous The version kept in PREV for Roll back
+	Previous *int   `json:"previous,omitempty"`
+	Ref      string `json:"ref"`
+
+	// RollBack What Roll back would do
+	RollBack *string `json:"rollBack,omitempty"`
+
+	// Rung The rung CEAP picks now; absent when no trigger holds
+	Rung    *int         `json:"rung,omitempty"`
+	Rungs   []RemedyRung `json:"rungs"`
+	Verdict string       `json:"verdict"`
 }
 
 // ModelRow defines model for ModelRow.
@@ -3956,6 +4047,45 @@ type Recipe struct {
 		Test   *RowSpan `json:"test,omitempty"`
 		Train  *RowSpan `json:"train,omitempty"`
 	} `json:"split,omitempty"`
+}
+
+// RemedyEvent defines model for RemedyEvent.
+type RemedyEvent struct {
+	Action  string `json:"action"`
+	At      string `json:"at"`
+	Rung    int    `json:"rung"`
+	Text    string `json:"text"`
+	Version *int   `json:"version,omitempty"`
+}
+
+// RemedyModeChange defines model for RemedyModeChange.
+type RemedyModeChange struct {
+	Mode string `json:"mode"`
+}
+
+// RemedyRung defines model for RemedyRung.
+type RemedyRung struct {
+	// Applies False when the rung does not apply on this path
+	Applies bool    `json:"applies"`
+	CapUsd  float64 `json:"capUsd"`
+
+	// CostUsd Estimated cost of one run
+	CostUsd  *float64 `json:"costUsd,omitempty"`
+	Gate     string   `json:"gate"`
+	GateText string   `json:"gateText"`
+	Name     string   `json:"name"`
+
+	// Proposal A passed gate waits for a person
+	Proposal    *bool  `json:"proposal,omitempty"`
+	Rung        int    `json:"rung"`
+	Trigger     bool   `json:"trigger"`
+	TriggerText string `json:"triggerText"`
+
+	// UsedUsd Spent on this rung this month
+	UsedUsd float64 `json:"usedUsd"`
+
+	// Who Who runs it in the current mode
+	Who string `json:"who"`
 }
 
 // Report defines model for Report.
@@ -4824,6 +4954,9 @@ type CreateMemoJSONRequestBody = MemoInput
 // UpdateMemoJSONRequestBody defines body for UpdateMemo for application/json ContentType.
 type UpdateMemoJSONRequestBody = MemoUpdate
 
+// PutModelRemedyJSONRequestBody defines body for PutModelRemedy for application/json ContentType.
+type PutModelRemedyJSONRequestBody = RemedyModeChange
+
 // PutEnforceJSONRequestBody defines body for PutEnforce for application/json ContentType.
 type PutEnforceJSONRequestBody = Enforce
 
@@ -5403,10 +5536,44 @@ type ClientInterface interface {
 	// Corresponds with GET /models/{name}/drift (the `GetModelDrift` operationId).
 	GetModelDrift(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetModelGaps Read where the error of one model comes from, by slice and by feature, on its newest checked data version
+	//
+	// Corresponds with GET /models/{name}/gaps (the `GetModelGaps` operationId).
+	GetModelGaps(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetModelHealth Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions
 	//
 	// Corresponds with GET /models/{name}/health (the `GetModelHealth` operationId).
 	GetModelHealth(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetModelRemedy Read the remedy ladder of one model, the rung CEAP picks now, each gate result, costs against caps and the mode
+	//
+	// Corresponds with GET /models/{name}/remedy (the `GetModelRemedy` operationId).
+	GetModelRemedy(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutModelRemedyWithBody Set the remedy mode of one model to off, propose or auto
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /models/{name}/remedy (the `PutModelRemedy` operationId).
+	PutModelRemedyWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutModelRemedy Set the remedy mode of one model to off, propose or auto
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /models/{name}/remedy (the `PutModelRemedy` operationId).
+	PutModelRemedy(ctx context.Context, name string, body PutModelRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RunModelRemedy Accept the proposal of one rung, when its gate passed; rungs 4 and 5 are accepted as a person's decision and change no model
+	//
+	// Corresponds with POST /models/{name}/remedy/{rung}/run (the `RunModelRemedy` operationId).
+	RunModelRemedy(ctx context.Context, name string, rung int, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RollbackModel Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV
+	//
+	// Corresponds with POST /models/{name}/rollback (the `RollbackModel` operationId).
+	RollbackModel(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostModelTraining Start the training workflow for a model now
 	//
@@ -7021,11 +7188,105 @@ func (c *Client) GetModelDrift(ctx context.Context, name string, reqEditors ...R
 	return c.Client.Do(req)
 }
 
+// GetModelGaps Read where the error of one model comes from, by slice and by feature, on its newest checked data version
+//
+// Corresponds with GET /models/{name}/gaps (the `GetModelGaps` operationId).
+func (c *Client) GetModelGaps(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetModelGapsRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetModelHealth Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions
 //
 // Corresponds with GET /models/{name}/health (the `GetModelHealth` operationId).
 func (c *Client) GetModelHealth(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetModelHealthRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetModelRemedy Read the remedy ladder of one model, the rung CEAP picks now, each gate result, costs against caps and the mode
+//
+// Corresponds with GET /models/{name}/remedy (the `GetModelRemedy` operationId).
+func (c *Client) GetModelRemedy(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetModelRemedyRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutModelRemedyWithBody Set the remedy mode of one model to off, propose or auto
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /models/{name}/remedy (the `PutModelRemedy` operationId).
+func (c *Client) PutModelRemedyWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutModelRemedyRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutModelRemedy Set the remedy mode of one model to off, propose or auto
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /models/{name}/remedy (the `PutModelRemedy` operationId).
+func (c *Client) PutModelRemedy(ctx context.Context, name string, body PutModelRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutModelRemedyRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RunModelRemedy Accept the proposal of one rung, when its gate passed; rungs 4 and 5 are accepted as a person's decision and change no model
+//
+// Corresponds with POST /models/{name}/remedy/{rung}/run (the `RunModelRemedy` operationId).
+func (c *Client) RunModelRemedy(ctx context.Context, name string, rung int, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRunModelRemedyRequest(c.Server, name, rung)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RollbackModel Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV
+//
+// Corresponds with POST /models/{name}/rollback (the `RollbackModel` operationId).
+func (c *Client) RollbackModel(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRollbackModelRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -10587,6 +10848,40 @@ func NewGetModelDriftRequest(server string, name string) (*http.Request, error) 
 	return req, nil
 }
 
+// NewGetModelGapsRequest constructs an http.Request for the GetModelGaps method
+func NewGetModelGapsRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models/" + pathParam0 + "/gaps"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetModelHealthRequest constructs an http.Request for the GetModelHealth method
 func NewGetModelHealthRequest(server string, name string) (*http.Request, error) {
 	var err error
@@ -10614,6 +10909,162 @@ func NewGetModelHealthRequest(server string, name string) (*http.Request, error)
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetModelRemedyRequest constructs an http.Request for the GetModelRemedy method
+func NewGetModelRemedyRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models/" + pathParam0 + "/remedy"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutModelRemedyRequest calls the generic PutModelRemedy builder with application/json body
+func NewPutModelRemedyRequest(server string, name string, body PutModelRemedyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutModelRemedyRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewPutModelRemedyRequestWithBody constructs an http.Request for the PutModelRemedy method, with any body, and a specified content type
+func NewPutModelRemedyRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models/" + pathParam0 + "/remedy"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRunModelRemedyRequest constructs an http.Request for the RunModelRemedy method
+func NewRunModelRemedyRequest(server string, name string, rung int) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rung", rung, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models/" + pathParam0 + "/remedy/" + pathParam1 + "/run"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRollbackModelRequest constructs an http.Request for the RollbackModel method
+func NewRollbackModelRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models/" + pathParam0 + "/rollback"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -13253,12 +13704,54 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /models/{name}/drift (the `GetModelDrift` operationId).
 	GetModelDriftWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelDriftResponse, error)
 
+	// GetModelGapsWithResponse Read where the error of one model comes from, by slice and by feature, on its newest checked data version
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /models/{name}/gaps (the `GetModelGaps` operationId).
+	GetModelGapsWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelGapsResponse, error)
+
 	// GetModelHealthWithResponse Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /models/{name}/health (the `GetModelHealth` operationId).
 	GetModelHealthWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelHealthResponse, error)
+
+	// GetModelRemedyWithResponse Read the remedy ladder of one model, the rung CEAP picks now, each gate result, costs against caps and the mode
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /models/{name}/remedy (the `GetModelRemedy` operationId).
+	GetModelRemedyWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelRemedyResponse, error)
+
+	// PutModelRemedyWithBodyWithResponse Set the remedy mode of one model to off, propose or auto
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /models/{name}/remedy (the `PutModelRemedy` operationId).
+	PutModelRemedyWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutModelRemedyResponse, error)
+
+	// PutModelRemedyWithResponse Set the remedy mode of one model to off, propose or auto
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /models/{name}/remedy (the `PutModelRemedy` operationId).
+	PutModelRemedyWithResponse(ctx context.Context, name string, body PutModelRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutModelRemedyResponse, error)
+
+	// RunModelRemedyWithResponse Accept the proposal of one rung, when its gate passed; rungs 4 and 5 are accepted as a person's decision and change no model
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /models/{name}/remedy/{rung}/run (the `RunModelRemedy` operationId).
+	RunModelRemedyWithResponse(ctx context.Context, name string, rung int, reqEditors ...RequestEditorFn) (*RunModelRemedyResponse, error)
+
+	// RollbackModelWithResponse Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /models/{name}/rollback (the `RollbackModel` operationId).
+	RollbackModelWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RollbackModelResponse, error)
 
 	// PostModelTrainingWithResponse Start the training workflow for a model now
 	//
@@ -17472,6 +17965,68 @@ func (r GetModelDriftResponse) ContentType() string {
 	return ""
 }
 
+type GetModelGapsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelGaps
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetModelGapsResponse) GetJSON200() *ModelGaps {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetModelGapsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetModelGapsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetModelGapsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetModelGapsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetModelGapsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetModelGapsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetModelGapsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetModelHealthResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -17528,6 +18083,268 @@ func (r GetModelHealthResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetModelHealthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetModelRemedyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelRemedy
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetModelRemedyResponse) GetJSON200() *ModelRemedy {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetModelRemedyResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetModelRemedyResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetModelRemedyResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetModelRemedyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetModelRemedyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetModelRemedyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetModelRemedyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutModelRemedyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelRemedy
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutModelRemedyResponse) GetJSON200() *ModelRemedy {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutModelRemedyResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutModelRemedyResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutModelRemedyResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PutModelRemedyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutModelRemedyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutModelRemedyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutModelRemedyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RunModelRemedyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelRemedy
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RunModelRemedyResponse) GetJSON200() *ModelRemedy {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RunModelRemedyResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RunModelRemedyResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RunModelRemedyResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RunModelRemedyResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RunModelRemedyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RunModelRemedyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RunModelRemedyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RunModelRemedyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RollbackModelResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelRemedy
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RollbackModelResponse) GetJSON200() *ModelRemedy {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RollbackModelResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RollbackModelResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RollbackModelResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RollbackModelResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RollbackModelResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RollbackModelResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RollbackModelResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RollbackModelResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -21506,6 +22323,19 @@ func (c *ClientWithResponses) GetModelDriftWithResponse(ctx context.Context, nam
 	return ParseGetModelDriftResponse(rsp)
 }
 
+// GetModelGapsWithResponse Read where the error of one model comes from, by slice and by feature, on its newest checked data version
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /models/{name}/gaps (the `GetModelGaps` operationId).
+func (c *ClientWithResponses) GetModelGapsWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelGapsResponse, error) {
+	rsp, err := c.GetModelGaps(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetModelGapsResponse(rsp)
+}
+
 // GetModelHealthWithResponse Read loop 2 of one model, the newest health record, its drift, skew, labels and champion vs challenger over data versions
 //
 // Returns a wrapper object for the known response body format(s).
@@ -21517,6 +22347,71 @@ func (c *ClientWithResponses) GetModelHealthWithResponse(ctx context.Context, na
 		return nil, err
 	}
 	return ParseGetModelHealthResponse(rsp)
+}
+
+// GetModelRemedyWithResponse Read the remedy ladder of one model, the rung CEAP picks now, each gate result, costs against caps and the mode
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /models/{name}/remedy (the `GetModelRemedy` operationId).
+func (c *ClientWithResponses) GetModelRemedyWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelRemedyResponse, error) {
+	rsp, err := c.GetModelRemedy(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetModelRemedyResponse(rsp)
+}
+
+// PutModelRemedyWithBodyWithResponse Set the remedy mode of one model to off, propose or auto
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /models/{name}/remedy (the `PutModelRemedy` operationId).
+func (c *ClientWithResponses) PutModelRemedyWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutModelRemedyResponse, error) {
+	rsp, err := c.PutModelRemedyWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutModelRemedyResponse(rsp)
+}
+
+// PutModelRemedyWithResponse Set the remedy mode of one model to off, propose or auto
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /models/{name}/remedy (the `PutModelRemedy` operationId).
+func (c *ClientWithResponses) PutModelRemedyWithResponse(ctx context.Context, name string, body PutModelRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutModelRemedyResponse, error) {
+	rsp, err := c.PutModelRemedy(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutModelRemedyResponse(rsp)
+}
+
+// RunModelRemedyWithResponse Accept the proposal of one rung, when its gate passed; rungs 4 and 5 are accepted as a person's decision and change no model
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /models/{name}/remedy/{rung}/run (the `RunModelRemedy` operationId).
+func (c *ClientWithResponses) RunModelRemedyWithResponse(ctx context.Context, name string, rung int, reqEditors ...RequestEditorFn) (*RunModelRemedyResponse, error) {
+	rsp, err := c.RunModelRemedy(ctx, name, rung, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRunModelRemedyResponse(rsp)
+}
+
+// RollbackModelWithResponse Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /models/{name}/rollback (the `RollbackModel` operationId).
+func (c *ClientWithResponses) RollbackModelWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RollbackModelResponse, error) {
+	rsp, err := c.RollbackModel(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRollbackModelResponse(rsp)
 }
 
 // PostModelTrainingWithResponse Start the training workflow for a model now
@@ -25250,6 +26145,53 @@ func ParseGetModelDriftResponse(rsp *http.Response) (*GetModelDriftResponse, err
 	return response, nil
 }
 
+// ParseGetModelGapsResponse parses an HTTP response from a GetModelGapsWithResponse call
+func ParseGetModelGapsResponse(rsp *http.Response) (*GetModelGapsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetModelGapsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelGaps
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetModelHealthResponse parses an HTTP response from a GetModelHealthWithResponse call
 func ParseGetModelHealthResponse(rsp *http.Response) (*GetModelHealthResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -25291,6 +26233,208 @@ func ParseGetModelHealthResponse(rsp *http.Response) (*GetModelHealthResponse, e
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetModelRemedyResponse parses an HTTP response from a GetModelRemedyWithResponse call
+func ParseGetModelRemedyResponse(rsp *http.Response) (*GetModelRemedyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetModelRemedyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelRemedy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutModelRemedyResponse parses an HTTP response from a PutModelRemedyWithResponse call
+func ParsePutModelRemedyResponse(rsp *http.Response) (*PutModelRemedyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutModelRemedyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelRemedy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRunModelRemedyResponse parses an HTTP response from a RunModelRemedyWithResponse call
+func ParseRunModelRemedyResponse(rsp *http.Response) (*RunModelRemedyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RunModelRemedyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelRemedy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRollbackModelResponse parses an HTTP response from a RollbackModelWithResponse call
+func ParseRollbackModelResponse(rsp *http.Response) (*RollbackModelResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RollbackModelResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelRemedy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

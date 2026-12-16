@@ -60,3 +60,13 @@ test('no role and no lake grant names a shadow table', () => {
     expect(text).not.toMatch(/shadow_/);
   }
 });
+
+test('each health record sends ModelChecked, and the API function runs the remedy check', () => {
+  const rules = control.findResources('AWS::Events::Rule', { Properties: { Name: 'ceap-test-model-checked' } });
+  const rule = Object.values(rules)[0];
+  expect(rule.Properties.EventPattern).toEqual({ source: ['ceap'], 'detail-type': ['ModelChecked'] });
+  const target = rule.Properties.Targets[0];
+  expect(target.InputTransformer.InputTemplate).toContain('"remedyCheck"');
+  expect(JSON.stringify(target.InputTransformer.InputPathsMap)).toContain('$.detail.dataVersion');
+  control.hasResourceProperties('AWS::Lambda::Permission', { Principal: 'events.amazonaws.com', SourceArn: { 'Fn::GetAtt': [Match.stringLikeRegexp('CheckedRule'), 'Arn'] } });
+});

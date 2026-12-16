@@ -366,9 +366,9 @@ def choose_chances(
     return by_band([float(r[rule_name(outcome)] or 0.0) for r in scoring])
 
 
-def summarize_scores(rows: DataFrame) -> dict[str, Any]:
+def summarize_scores(rows: DataFrame, fixed: float | None = None) -> dict[str, Any]:
     cut = rows.approxQuantile("chance", [1 - TOP_SHARE], 0.001)
-    top = cut[0] if cut else 1.0
+    top = fixed if fixed is not None else (cut[0] if cut else 1.0)
     open_rows = rows.where("open")
     watch = open_rows.where(sf.col("chance") > top)
     unreviewed = rows.where("delivered AND NOT reviewed")
@@ -455,11 +455,12 @@ def publish_scores(
     model: dict[str, Any],
     chances: Sequence[float],
     version: int | None = None,
+    cut: float | None = None,
 ) -> dict[str, Any]:
     dataset, catalog = ctx["dataset"], ctx["catalog"]
     scores = f"{catalog}.{NAMESPACE}.{score_table(dataset, outcome)}"
     rows = write_scores(spark, ctx["scoring"], chances, version or model["version"], scores)
-    model["scores"] = summarize_scores(rows) | summarize_people(ctx["scoring"], chances)
+    model["scores"] = summarize_scores(rows, cut) | summarize_people(ctx["scoring"], chances)
     model["scores"]["table"] = score_table(dataset, outcome)
     if outcome == "low-score-risk":
         risk = f"risk_{dataset}_product"
@@ -500,7 +501,24 @@ def keep_champion(
     version, predict = champion
     kept |= {"decider": "model", "champion": version}
     chances = list(predict(to_matrix(ctx["scoring"]))) if ctx["scoring"] else []
-    return publish_scores(spark, ctx, outcome, kept, chances, version)
+    found = read_override(ctx["db"], ctx["state_table"], f"{outcome}@{ctx['dataset']}", version)
+    if found.get("decider") == "rule":
+        kept["decider"] = "rule"
+        by_band = predict_by_band(kept.get("bands", []))
+        chances = by_band([float(r[rule_name(outcome)] or 0.0) for r in ctx["scoring"]])
+    elif found.get("calibrator"):
+        chances = apply_calibration(found["calibrator"], chances)
+    if found:
+        kept["override"] = {k: found.get(k) for k in ("version", "rung", "decider", "topCut")}
+    cut = found.get("topCut")
+    return publish_scores(spark, ctx, outcome, kept, chances, version, cut)
+
+
+def read_override(db: StateTable, table: str, name: str, version: int) -> dict[str, Any]:
+    key = {"pk": {"S": f"REMEDYSTATE#{name}"}, "sk": {"S": "STATE"}}
+    item = db.get_item(TableName=table, Key=key).get("Item")
+    found: dict[str, Any] = json.loads(item["body"]["S"]) if item else {}
+    return found if found.get("forModel") == version else {}
 
 
 def relearn(
@@ -536,7 +554,7 @@ def relearn(
         labels_of(test), predict(to_matrix(test)), champion(to_matrix(test)), ctx["draws"]
     )
     gate |= {"bar": learned["state"] == CHAMPION, "barReason": learned.get("reason", "")}
-    gate["current"] = current
+    gate |= {"current": current, "dataVersion": ctx["data_version"]}
     passed = gate["bar"] and gate["passed"]
     if learned["state"] == CHAMPION and not (passed and mode == retrain.AUTO):
         model["state"] = retrain.PROPOSED if passed else retrain.GATE_FAILED

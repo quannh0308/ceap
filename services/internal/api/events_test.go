@@ -15,10 +15,16 @@ type fakeScheduledRuns struct {
 	started, files, mined, refreshed, briefs []string
 	learned                                  int
 	gates                                    []MonitorGateEvent
+	checks                                   []RemedyCheckEvent
 }
 
 func (f *fakeScheduledRuns) MonitorGate(_ context.Context, e MonitorGateEvent) error {
 	f.gates = append(f.gates, e)
+	return nil
+}
+
+func (f *fakeScheduledRuns) RemedyCheck(_ context.Context, e RemedyCheckEvent) error {
+	f.checks = append(f.checks, e)
 	return nil
 }
 
@@ -31,6 +37,17 @@ func TestRouteEventsSendsTheMonitorGate(t *testing.T) {
 	}
 	if len(runs.gates) != 1 || runs.gates[0].Dataset != "olist_orders_full" || runs.gates[0].Phase != "start" {
 		t.Fatalf("gates = %+v", runs.gates)
+	}
+}
+
+func TestRouteEventsSendsTheRemedyCheck(t *testing.T) {
+	runs := &fakeScheduledRuns{}
+	raw := `{"remedyCheck":{"ref":"low-score-risk@olist_orders_full","dataVersion":108}}`
+	if _, err := RouteEvents(nil, runs)(context.Background(), json.RawMessage(raw)); err != nil {
+		t.Fatal(err)
+	}
+	if len(runs.checks) != 1 || runs.checks[0].DataVersion != 108 {
+		t.Fatalf("checks = %+v", runs.checks)
 	}
 }
 

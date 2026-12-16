@@ -13,6 +13,7 @@ import { StageConfig } from './stage-config';
 export const QUIET_SECONDS = 900;
 export const MONITOR_RUNS_PER_DAY = 2;
 export const MONITOR_MONTHLY_CAP_USD = 5;
+export const MODEL_CHECKED = 'ModelChecked';
 
 export interface MonitorGateProps {
   config: StageConfig;
@@ -30,6 +31,7 @@ export function monitorGateName(config: StageConfig): string {
 export class MonitorGate extends Construct {
   readonly stateMachine: sfn.StateMachine;
   readonly rule: events.Rule;
+  readonly checkedRule: events.Rule;
 
   constructor(scope: Construct, id: string, props: MonitorGateProps) {
     super(scope, id);
@@ -69,6 +71,20 @@ export class MonitorGate extends Construct {
       eventBus: props.bus,
       eventPattern: { source: ['ceap'], detailType: [DATASET_READY] },
       targets: [new targets.SfnStateMachine(this.stateMachine, { retryAttempts: 2 })],
+    });
+    // After each health record the API function runs the automatic rungs and the roll back check.
+    this.checkedRule = new events.Rule(this, 'CheckedRule', {
+      ruleName: `ceap-${config.stage}-model-checked`,
+      eventBus: props.bus,
+      eventPattern: { source: ['ceap'], detailType: [MODEL_CHECKED] },
+      targets: [
+        new targets.LambdaFunction(props.handler, {
+          retryAttempts: 2,
+          event: events.RuleTargetInput.fromObject({
+            remedyCheck: { ref: events.EventField.fromPath('$.detail.ref'), dataVersion: events.EventField.fromPath('$.detail.dataVersion') },
+          }),
+        }),
+      ],
     });
   }
 }

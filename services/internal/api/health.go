@@ -15,6 +15,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/health"
 	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/pin"
+	"github.com/quannh0308/ceap/services/internal/remedy"
 )
 
 const (
@@ -35,6 +36,7 @@ type HealthStore interface {
 
 type HealthDeps struct {
 	Store      HealthStore
+	Remedy     remedy.Store
 	MonitorJob string
 }
 

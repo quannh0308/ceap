@@ -1419,6 +1419,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/models/{name}/gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** Read where the error of one model comes from, by slice and by feature, on its newest checked data version */
+        get: operations["getModelGaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/models/{name}/remedy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** Read the remedy ladder of one model, the rung CEAP picks now, each gate result, costs against caps and the mode */
+        get: operations["getModelRemedy"];
+        /** Set the remedy mode of one model to off, propose or auto */
+        put: operations["putModelRemedy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/models/{name}/remedy/{rung}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                rung: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept the proposal of one rung, when its gate passed; rungs 4 and 5 are accepted as a person's decision and change no model */
+        post: operations["runModelRemedy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/models/{name}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move the champion pointer back to the version kept in PREV, and keep the version it left in PREV */
+        post: operations["rollbackModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/models/{name}/drift": {
         parameters: {
             query?: never;
@@ -3965,6 +4043,131 @@ export interface components {
             shadowTable?: string;
             points: components["schemas"]["ShadowPoint"][];
             series: components["schemas"]["HealthPoint"][];
+        };
+        ModelGaps: {
+            ref: string;
+            name: string;
+            state: string;
+            verdict: string;
+            /** @description How to read the error shares */
+            note: string;
+            dataVersion?: number;
+            replay?: string;
+            modelVersion?: number;
+            /** @description new labels or test set */
+            source?: string;
+            examples: number;
+            positives: number;
+            /** @description Slices ranked on half A */
+            checked: number;
+            /** @description Slices under 200 examples or 20 positives */
+            tooSmall: number;
+            draws?: number;
+            slices: components["schemas"]["GapSlice"][];
+            features: components["schemas"]["DriftImpact"][];
+        };
+        GapSlice: {
+            feature: string;
+            label: string;
+            value: string;
+            examples: number;
+            positives: number;
+            /** Format: double */
+            auc?: number;
+            /**
+             * Format: double
+             * @description Mean chance minus the observed rate
+             */
+            calibrationGap: number;
+            /**
+             * Format: double
+             * @description Excess log loss on half B
+             */
+            excess: number;
+            /** Format: double */
+            low: number;
+            /** Format: double */
+            high: number;
+            /** Format: double */
+            errorShare: number;
+            /** Format: double */
+            rowShare: number;
+            pin: string;
+        };
+        DriftImpact: {
+            feature: string;
+            label: string;
+            /** Format: double */
+            psi: number;
+            /** Format: double */
+            nullPsi: number;
+            /** Format: double */
+            importance: number;
+            /**
+             * Format: double
+             * @description Share of the drift impact of all features above noise
+             */
+            impact: number;
+            pin: string;
+        };
+        RemedyModeChange: {
+            mode: string;
+        };
+        ModelRemedy: {
+            ref: string;
+            name: string;
+            path: string;
+            decider?: string;
+            mode: string;
+            /** @description The rung CEAP picks now; absent when no trigger holds */
+            rung?: number;
+            verdict: string;
+            /** @description The next step for this model */
+            next: string;
+            dataVersion?: number;
+            champion?: number;
+            /** @description The version kept in PREV for Roll back */
+            previous?: number;
+            canRollBack: boolean;
+            /** @description What Roll back would do */
+            rollBack?: string;
+            /** @description The automatic roll back check after the last change */
+            judged?: string;
+            rungs: components["schemas"]["RemedyRung"][];
+            history: components["schemas"]["RemedyEvent"][];
+        };
+        RemedyRung: {
+            rung: number;
+            name: string;
+            /** @description False when the rung does not apply on this path */
+            applies: boolean;
+            trigger: boolean;
+            triggerText: string;
+            gate: string;
+            gateText: string;
+            /** @description Who runs it in the current mode */
+            who: string;
+            /**
+             * Format: double
+             * @description Estimated cost of one run
+             */
+            costUsd?: number;
+            /** Format: double */
+            capUsd: number;
+            /**
+             * Format: double
+             * @description Spent on this rung this month
+             */
+            usedUsd: number;
+            /** @description A passed gate waits for a person */
+            proposal?: boolean;
+        };
+        RemedyEvent: {
+            at: string;
+            rung: number;
+            action: string;
+            text: string;
+            version?: number;
         };
         ModelDrift: {
             ref: string;
@@ -7007,6 +7210,138 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getModelGaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The confirmed slices and the features by drift impact */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelGaps"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getModelRemedy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The remedy ladder */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelRemedy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putModelRemedy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemedyModeChange"];
+            };
+        };
+        responses: {
+            /** @description The remedy ladder with the new mode */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelRemedy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runModelRemedy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                rung: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The remedy ladder after the rung ran */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelRemedy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rollbackModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The remedy ladder after the roll back */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelRemedy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getModelDrift: {

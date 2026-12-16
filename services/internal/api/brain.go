@@ -87,6 +87,9 @@ func (s *Server) LearnBrains(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		if err := s.addRemedy(ctx, &p); err != nil {
+			return err
+		}
 		if _, err := brain.StartLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Brain, s.deps.Home.BrainJob, p, familyRows(f), s.deps.Now().UTC()); err != nil {
 			return fmt.Errorf("weekly learn of %s: %w", id, err)
 		}
@@ -100,6 +103,9 @@ func (s *Server) refreshBrain(ctx context.Context, f home.Family) error {
 	}
 	p, err := s.planFor(ctx, f)
 	if err != nil {
+		return err
+	}
+	if err := s.addRemedy(ctx, &p); err != nil {
 		return err
 	}
 	_, err = brain.RefreshLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Brain, s.deps.Home.BrainJob, p, familyRows(f), s.deps.Now().UTC())

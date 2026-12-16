@@ -362,6 +362,16 @@ func (g *Guard) GetModelDrift(ctx context.Context, req gen.GetModelDriftRequestO
 	return resp, err
 }
 
+func (g *Guard) GetModelGaps(ctx context.Context, req gen.GetModelGapsRequestObject) (gen.GetModelGapsResponseObject, error) {
+	c, err := g.check(ctx, "GetModelGaps",
+		Ref{Kind: "model", Right: "read", ID: string(req.Name), Field: "name"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetModelGaps(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetModelHealth(ctx context.Context, req gen.GetModelHealthRequestObject) (gen.GetModelHealthResponseObject, error) {
 	c, err := g.check(ctx, "GetModelHealth",
 		Ref{Kind: "model", Right: "read", ID: string(req.Name), Field: "name"})
@@ -369,6 +379,16 @@ func (g *Guard) GetModelHealth(ctx context.Context, req gen.GetModelHealthReques
 		return nil, err
 	}
 	resp, err := g.inner.GetModelHealth(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetModelRemedy(ctx context.Context, req gen.GetModelRemedyRequestObject) (gen.GetModelRemedyResponseObject, error) {
+	c, err := g.check(ctx, "GetModelRemedy",
+		Ref{Kind: "model", Right: "read", ID: string(req.Name), Field: "name"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetModelRemedy(c.ctx, req)
 	return resp, err
 }
 
@@ -903,6 +923,16 @@ func (g *Guard) PutEnforce(ctx context.Context, req gen.PutEnforceRequestObject)
 	return resp, err
 }
 
+func (g *Guard) PutModelRemedy(ctx context.Context, req gen.PutModelRemedyRequestObject) (gen.PutModelRemedyResponseObject, error) {
+	c, err := g.check(ctx, "PutModelRemedy",
+		Ref{Kind: "model", Right: "approve", ID: string(req.Name), Field: "name"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.PutModelRemedy(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) PutProgramActions(ctx context.Context, req gen.PutProgramActionsRequestObject) (gen.PutProgramActionsResponseObject, error) {
 	c, err := g.check(ctx, "PutProgramActions",
 		Ref{Kind: "program", Right: "build", ID: string(req.Id), Field: "id"})
@@ -963,6 +993,16 @@ func (g *Guard) ReviewDatasetCheck(ctx context.Context, req gen.ReviewDatasetChe
 	return resp, err
 }
 
+func (g *Guard) RollbackModel(ctx context.Context, req gen.RollbackModelRequestObject) (gen.RollbackModelResponseObject, error) {
+	c, err := g.check(ctx, "RollbackModel",
+		Ref{Kind: "model", Right: "approve", ID: string(req.Name), Field: "name"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.RollbackModel(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) RunConnector(ctx context.Context, req gen.RunConnectorRequestObject) (gen.RunConnectorResponseObject, error) {
 	c, err := g.check(ctx, "RunConnector",
 		Ref{Kind: "dataset", Right: "build", ID: string(req.DatasetId), Field: "datasetId"})
@@ -980,6 +1020,16 @@ func (g *Guard) RunDatasetChecks(ctx context.Context, req gen.RunDatasetChecksRe
 		return nil, err
 	}
 	resp, err := g.inner.RunDatasetChecks(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) RunModelRemedy(ctx context.Context, req gen.RunModelRemedyRequestObject) (gen.RunModelRemedyResponseObject, error) {
+	c, err := g.check(ctx, "RunModelRemedy",
+		Ref{Kind: "model", Right: "approve", ID: string(req.Name), Field: "name"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.RunModelRemedy(c.ctx, req)
 	return resp, err
 }
 

@@ -102,6 +102,9 @@ def test_the_monitor_flags_a_planted_shift_and_scores_the_challenger(
     assert gaps["source"] in ("new labels", "test set")
     assert gaps["examples"] > 0 and gaps["slices"] > 0
     assert body["gaps"]["source"] == gaps["source"]
+    assert body["ladder"]["state"] in ("measured", "not_measured")
+    checked = [json.loads(e["Detail"]) for e in events.sent if e["DetailType"] == "ModelChecked"]
+    assert {"ref": "low-score-risk@b_orders", "dataVersion": 4} in checked
     assert (
         db.items[
             ("MONITORCOST#b_orders", next(k[1] for k in db.items if k[0] == "MONITORCOST#b_orders"))
