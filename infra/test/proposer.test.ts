@@ -63,8 +63,9 @@ test('the proposer may invoke one Bedrock model and write only proposed checks a
   expect((put as { Condition?: unknown } | undefined)?.Condition).toEqual({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['CHECK#*', 'NEED#*'] } });
 });
 
-test('ProposeSchema runs after MarkReady and catches into RecordSchemaFailure', () => {
-  expect(states.MarkReady.Next).toBe('ProposeSchema');
+test('ProposeSchema runs after MarkReady and the DatasetReady event, and catches into RecordSchemaFailure', () => {
+  expect(states.MarkReady.Next).toBe('SendDatasetReady');
+  expect(states.SendDatasetReady.Next).toBe('ProposeSchema');
   expect(states.ProposeSchema.Next).toBe('RunChecks');
   expect(states.ProposeSchema.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'RecordSchemaFailure' })]);
   expect(states.ProposeSchema.Arguments?.Payload).toEqual({ datasetId: '{% $id %}', version: '{% $version %}' });

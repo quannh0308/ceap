@@ -27,7 +27,7 @@ test('the state table streams new images to the API function for audit items onl
 });
 
 test('the API role may not update or delete an audit item', () => {
-  const roles = template.findResources('AWS::IAM::Policy');
+  const roles = { ...template.findResources('AWS::IAM::Policy'), ...template.findResources('AWS::IAM::ManagedPolicy') };
   const deny = Object.values(roles).flatMap((r) => r.Properties.PolicyDocument.Statement as { Effect: string; Action: string[]; Condition?: unknown }[])
     .find((st) => st.Effect === 'Deny' && JSON.stringify(st.Condition ?? {}).includes('AUDIT#'));
   expect(deny?.Action).toEqual(['dynamodb:UpdateItem', 'dynamodb:DeleteItem']);
