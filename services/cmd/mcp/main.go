@@ -26,7 +26,7 @@ func runMain(ctx context.Context, args []string, in io.Reader, out, errOut io.Wr
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
-	log := obs.NewLogger(errOut)
+	log := obs.Install(errOut)
 	if !*stdio {
 		start := runLambda
 		if os.Getenv("CEAP_ROLE") == "agent" {
