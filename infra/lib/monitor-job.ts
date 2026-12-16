@@ -66,25 +66,33 @@ export class MonitorGate extends Construct {
       id: 'AwsSolutions-IAM5',
       reason: 'CDK grants the API function invoke on its versions, KMS key actions on the stage key only, and X-Ray and log delivery need *.',
     });
-    this.rule = new events.Rule(this, 'ReadyRule', {
-      ruleName: `ceap-${config.stage}-dataset-ready`,
-      eventBus: props.bus,
-      eventPattern: { source: ['ceap'], detailType: [DATASET_READY] },
-      targets: [new targets.SfnStateMachine(this.stateMachine, { retryAttempts: 2 })],
-    });
-    // After each health record the API function runs the automatic rungs and the roll back check.
-    this.checkedRule = new events.Rule(this, 'CheckedRule', {
-      ruleName: `ceap-${config.stage}-model-checked`,
-      eventBus: props.bus,
-      eventPattern: { source: ['ceap'], detailType: [MODEL_CHECKED] },
-      targets: [
-        new targets.LambdaFunction(props.handler, {
-          retryAttempts: 2,
-          event: events.RuleTargetInput.fromObject({
-            remedyCheck: { ref: events.EventField.fromPath('$.detail.ref'), dataVersion: events.EventField.fromPath('$.detail.dataVersion') },
-          }),
-        }),
-      ],
-    });
+    this.rule = buildReadyRule(this, props, this.stateMachine);
+    this.checkedRule = buildCheckedRule(this, props);
   }
+}
+
+// After each health record the API function runs the automatic rungs and the roll back check.
+function buildCheckedRule(scope: Construct, props: MonitorGateProps): events.Rule {
+  return new events.Rule(scope, 'CheckedRule', {
+    ruleName: `ceap-${props.config.stage}-model-checked`,
+    eventBus: props.bus,
+    eventPattern: { source: ['ceap'], detailType: [MODEL_CHECKED] },
+    targets: [
+      new targets.LambdaFunction(props.handler, {
+        retryAttempts: 2,
+        event: events.RuleTargetInput.fromObject({
+          remedyCheck: { ref: events.EventField.fromPath('$.detail.ref'), dataVersion: events.EventField.fromPath('$.detail.dataVersion') },
+        }),
+      }),
+    ],
+  });
+}
+
+function buildReadyRule(scope: Construct, props: MonitorGateProps, machine: sfn.StateMachine): events.Rule {
+  return new events.Rule(scope, 'ReadyRule', {
+    ruleName: `ceap-${props.config.stage}-dataset-ready`,
+    eventBus: props.bus,
+    eventPattern: { source: ['ceap'], detailType: [DATASET_READY] },
+    targets: [new targets.SfnStateMachine(machine, { retryAttempts: 2 })],
+  });
 }
