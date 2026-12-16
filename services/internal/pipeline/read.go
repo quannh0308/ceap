@@ -114,7 +114,10 @@ func (r *reader) job(label, job, runID, output string, reads []pin.Read, value f
 	}
 	params := map[string]string{"family": r.in.Facts.Family.ID, "unit": unit}
 	if run, ok := r.in.Runs[job]; ok {
-		runID, params["runStarted"] = run.ID, run.Started
+		runID = run.ID
+		if run.Started != "" {
+			params["runStarted"] = run.Started
+		}
 	}
 	p, err := r.p.Job(r.ctx, label, job, runID, output, reads, params, value)
 	r.err = err

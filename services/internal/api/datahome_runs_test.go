@@ -8,9 +8,9 @@ import (
 )
 
 func TestTheLearnRunKeepsItsGlueRunID(t *testing.T) {
-	got := runsOf(home.Facts{}, brain.State{LearnedAt: "2026-12-16T03:00:00Z", RunID: "jr_1"})["brain"].ID
-	if got != "jr_1" {
-		t.Fatalf("run id %q", got)
+	got := runsOf(home.Facts{}, brain.State{LearnedAt: "2026-12-16T03:00:00Z", RunID: "jr_1"})["brain"]
+	if got.ID != "jr_1" || got.Started != "" {
+		t.Fatalf("run %+v", got)
 	}
 	old := runsOf(home.Facts{}, brain.State{LearnedAt: "2026-12-16T03:00:00Z"})["brain"].ID
 	if old != "learn run of 2026-12-16T03:00:00Z" {
