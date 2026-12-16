@@ -27,8 +27,8 @@ The milestone has two parts, each shipped alone:
 
 | Order | Part | Name | Effort (days, estimate) | Depends on |
 |---|---|---|---|---|
-| 1 | 39c1 | Logs at scale | 5.5-7 | 39a, 43a, 43b, 43c |
-| 2 | 39c2 | Accuracy, telco pack and the billion-line proof | 3.5-5.5 | 39c1, 39b |
+| 1 | 39c1 | Logs at scale | 7.5-9.5 | 39a, 43a, 43b, 43c |
+| 2 | 39c2 | Accuracy, telco pack and the billion-line proof | 4-6.5 | 39c1, 39b |
 
 The proof runs on Loghub HDFS v1 from Zenodo (CC BY 4.0) at full size,
 the same data repeated to about 1 billion lines with shifted
@@ -72,8 +72,26 @@ hashed parameters, the telco pack) and changes these:
    guard.
 8. **Billion-line proof.** Added, built on AWS from HDFS v1 with no
    local download.
-9. **Size.** The work grew from 6.5-9 to 9-12.5 days, so it is split
-   into 39c1 and 39c2.
+9. **Size.** The work grew from 6.5-9 to 11.5-16 days, so it is split
+   into 39c1 and 39c2. The first scale draft said 9-12.5; the review of
+   2026-12-16 added items 10-14.
+10. **One dataset, many runs.** A log dataset has the milestone 43 kind
+    `append`: one version, and each run adds rows keyed by `_run`. The
+    old draft made each run the next version, but a version is a full
+    snapshot, so after the last run the dataset would hold only the
+    last batch.
+11. **One raw reader.** The log job runs under the ingest role, so the
+    ingest role stays the only reader of raw values. Ingest skips
+    personal detection on the typed parameter columns, which the log
+    job already hashed.
+12. **Ledger write.** File items go in with `BatchWriteItem`, then the
+    watermark moves alone with a condition; one transaction cannot hold
+    more than 100 files.
+13. **First listing.** A first run may read an S3 Inventory report, and
+    the `logs` target has its own object cap.
+14. **Second pass input and archives.** The first pass stores masked
+    `other` lines for the second pass under a 2-day prefix. Archives are
+    unpacked into gz parts before Spark, with a size cap.
 
 ## Glossary
 
@@ -88,6 +106,8 @@ Use the words of milestones 39a, 39b and 43 and the term table in
 - **Event type:** the plain name of a template.
 - **Event row:** one parsed log line: time, source, event type,
   template id and typed parameters.
+- **Run:** one pass of the log connector. Its event rows carry `_run`
+  in version 1 of the log dataset.
 - **Miner state:** the saved clusters of the template miner for one
   dataset, so the next run starts from them.
 - **Stratum:** the lines of one source on one day.
@@ -113,12 +133,15 @@ Use the words of milestones 39a, 39b and 43 and the term table in
 #### Requirement 2: The platform log job
 
 1. On `handoff`, the core SHALL start a milestone 43 import of the new
-   files (Requirement 3), then the platform job `ceap-<stage>-logs` on
-   the landing copy. The job is owned by the platform, not by the app.
+   files with target `logs` (Requirement 3), then the platform job
+   `ceap-<stage>-logs` on the landing copy. The job is owned by the
+   platform, not by the app, and SHALL run under the 43 ingest role.
 2. The job SHALL read JSON lines, syslog (RFC 3164 and RFC 5424) and
    plain application logs, also inside `.gz`, `.zip` and `.tar.gz`
-   files. It SHALL detect the format per file and record which one it
-   used.
+   files. Archives and `.gz` files over 256 MB SHALL be unpacked into
+   `.gz` parts of about 128 MB uncompressed before the Spark read, and
+   archives over the stage cap (default 2 GiB) SHALL be refused. It
+   SHALL detect the format per file and record which one it used.
 3. The job SHALL mask numbers, IP addresses, hex ids, UUIDs, paths and
    emails with typed tokens before mining, on the executors.
 4. The job SHALL use one procedure for every size. It loads the miner
@@ -127,26 +150,36 @@ Use the words of milestones 39a, 39b and 43 and the term table in
    driver (Requirement 4), then matches the unmatched lines again on the
    executors.
 5. The job SHALL write event rows as Parquet into one staging prefix
-   for its run, and the core SHALL start the milestone 43 ingest from
-   there. The column set SHALL stay the same across runs; new JSON keys
-   go into one `extra` column.
+   for its run, and the core SHALL start the milestone 43 append ingest
+   of the run from there. The column set SHALL stay the same across
+   runs; new JSON keys go into one `extra` column.
 6. Workers and timeout SHALL come from the milestone 43 estimate on the
-   run's input bytes, and the run SHALL pass the unit's budget gate
-   before it starts.
+   run's input lines (uncompressed bytes over the mean line length), and
+   each step SHALL pass the 43 gate before it starts.
 7. Loghub HDFS v1 (11,175,629 lines, as Loghub states) SHALL reach
    READY, with run time and cost recorded in `docs/12-real-data.md`.
+8. A log dataset SHALL have the milestone 43 kind `append`. Each run
+   SHALL add its rows to version 1 with `_run`, and a rerun of a run
+   SHALL replace only that run's rows. After each run, the profile, the
+   sample table and the checks SHALL cover all runs, as the design's
+   "One dataset, many runs" table states.
 
 #### Requirement 3: New files only
 
 1. Each run SHALL read only files whose `LastModified` is after the
-   watermark minus 1 hour and whose key and ETag are not in the ledger.
-2. The job SHALL move the watermark and add the run's keys to the ledger
-   only after the event rows are READY. A failed run SHALL leave both
-   unchanged.
+   watermark minus the overlap (stage setting, default 1 hour) and
+   whose key and ETag are not in the ledger. A file that arrives late
+   inside the overlap SHALL be read.
+2. The job SHALL add the run's keys to the ledger, and then move the
+   watermark with a condition on its old value, only after the event
+   rows are READY. A failed run SHALL leave both unchanged. The ledger
+   write SHALL work for any number of files.
 3. Ledger entries older than the overlap window plus 1 day SHALL expire.
 4. A file whose ETag changed after it was read SHALL be read again, and
    the run SHALL record it as rewritten.
 5. A run with no new files SHALL end without starting Glue.
+6. A first run on a prefix with more objects than the `logs` cap SHALL
+   read an S3 Inventory report, or be refused with the count.
 
 #### Requirement 4: Learn once, then update
 
@@ -161,9 +194,12 @@ Use the words of milestones 39a, 39b and 43 and the term table in
    run SHALL read files of earlier runs to mine.
 4. The sample SHALL be seeded by dataset and run, and sorted by file and
    line number before mining, so the mining order is fixed.
-5. When `other` is over 5% of a run's lines, the job SHALL run one second
-   mining pass on at most 500,000 of the `other` lines, stratified the
-   same way, as its own step. That step SHALL pass the milestone 43 cost
+5. The first pass SHALL store the masked `other` lines with file and
+   line number under a run prefix that only the ingest role reads and
+   that a lifecycle rule removes after 2 days. When `other` is over 5%
+   of a run's lines, the job SHALL run one second mining pass on at most
+   500,000 of those stored lines, stratified the same way, as its own
+   step. That step SHALL pass the milestone 43 cost
    estimate and budget gate. When the gate refuses it, the run SHALL
    still finish with `other`, and Home SHALL show an attention item with
    the share and the estimate.
@@ -180,7 +216,9 @@ Use the words of milestones 39a, 39b and 43 and the term table in
 
 1. Each parameter SHALL carry the type of its mask token. A parameter
    whose type is personal (`<IP>`, `<EMAIL>`) SHALL be written as its
-   39a hash, after the 39a normaliser.
+   39a hash, after the 39a normaliser. The milestone 43 ingest SHALL
+   skip personal detection on the parameter columns, so no value is
+   hashed twice.
 2. Only template text SHALL go to a language model, for naming, and only
    through the 39a guard. No raw line, parameter value or sample line
    SHALL go to a model. A blocked template SHALL keep its rule name (the
@@ -228,7 +266,9 @@ Use the words of milestones 39a, 39b and 43 and the term table in
    copies, about 1 billion lines in total.
 2. Each batch SHALL arrive as new files for one run. Run 1 SHALL learn
    the templates; runs 2-9 SHALL mine at most the capped sample and SHALL
-   keep every template id of run 1.
+   keep every template id of run 1. After run 9, version 1 SHALL hold
+   all 9 runs, about 1 billion rows, and a rerun of one run SHALL leave
+   the row count unchanged.
 3. The proof SHALL record per run: lines, bytes, matched share, `other`
    share, mining time on the driver, matching time on the executors,
    workers, the estimate and the actual cost.
