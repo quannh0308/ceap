@@ -199,3 +199,16 @@ def test_run_writes_the_booster_and_the_trees_the_go_scorer_reads() -> None:
     assert files["models/m/3/booster.json"] == "booster"
     trees = json.loads(files["models/m/3/trees.json"])
     assert trees == {"format": "json", "names": ["avg_amount", "n_events"]}
+
+
+def test_run_reads_inputs_from_given_keys_and_writes_under_the_prefix() -> None:
+    files = {
+        "src/t": SCORED["p/train.csv"],
+        "src/v": SCORED["p/score/validation.csv"],
+        "src/c": SCORED["p/score/calibration.csv"],
+        "src/m": json.dumps({"columns": ["avg_amount"]}),
+    }
+    argv = [*ARGS, "--train_key", "src/t", "--validation_key", "src/v"]
+    argv += ["--calibration_key", "src/c", "--manifest_key", "src/m", "--draws", "20"]
+    assert run(argv, FakeS3(files), fake_learn(FakeBooster())).status == "champion"
+    assert "p/metrics.json" in files and "models/m/3/trees.json" in files

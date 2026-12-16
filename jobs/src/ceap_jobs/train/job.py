@@ -211,6 +211,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--min_lift", type=float, default=0.02)
     parser.add_argument("--champion_scores")
     parser.add_argument("--replay_auc", type=float)
+    for part in ("train", "validation", "calibration", "manifest"):
+        parser.add_argument(f"--{part}_key")
     parser.add_argument("--model_key", required=True)
     parser.add_argument("--trees_key", required=True)
     parser.add_argument("--hyperparameters", type=json.loads, default={})
@@ -238,15 +240,25 @@ def write_recipe(manifest: Mapping[str, Any], args: argparse.Namespace, rule: st
     return json.dumps(compact(recipe), sort_keys=True)
 
 
+def find_inputs(args: argparse.Namespace) -> dict[str, str]:
+    p = args.prefix
+    return {
+        "train": args.train_key or f"{p}/train.csv",
+        "validation": args.validation_key or f"{p}/score/validation.csv",
+        "calibration": args.calibration_key or f"{p}/score/calibration.csv",
+        "manifest": args.manifest_key or f"{p}/manifest.json",
+    }
+
+
 def run(argv: list[str], s3: ObjectStore, learn: Learner = train_xgboost) -> Decision:
     args = parse_args(argv)
-    bucket, prefix = args.artifacts_bucket, args.prefix
-    manifest = json.loads(read_text(s3, bucket, f"{prefix}/manifest.json"))
+    bucket, prefix, keys = args.artifacts_bucket, args.prefix, find_inputs(args)
+    manifest = json.loads(read_text(s3, bucket, keys["manifest"]))
     names = list_model_features(manifest.get("columns", []))
-    x, y = read_matrix(read_text(s3, bucket, f"{prefix}/train.csv"))
+    x, y = read_matrix(read_text(s3, bucket, keys["train"]))
     booster, _ = learn(x, y, read_params(args.hyperparameters), names)
     scored = {
-        part: read_matrix(read_text(s3, bucket, f"{prefix}/score/{part}.csv"))
+        part: read_matrix(read_text(s3, bucket, keys[part]))
         for part in ("validation", "calibration")
     }
     candidate, labels = list(booster(scored["validation"][0])), scored["validation"][1]

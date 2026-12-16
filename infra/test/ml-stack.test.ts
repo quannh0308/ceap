@@ -4,6 +4,7 @@ import * as path from 'path';
 import { Template } from 'aws-cdk-lib/assertions';
 import { listRankedPrograms, readBlock } from '../lib/ml-programs';
 import { SCORE_CRON, TRAIN_CRON } from '../lib/ml-schedules';
+import { HYPERPARAMETERS } from '../lib/train-states';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
 
 function synthMl(): Template {
@@ -121,4 +122,9 @@ test('a failed label check writes the version and stops before training', () => 
   expect(definition).toContain("$manifest.checks.state = 'passed'");
   expect(definition).toContain("'recipe': {'S': $decision.recipe}, 'trust': {'S': $decision.trust}");
   expect(definition).toContain('scale_pos_weight');
+});
+
+test('program models train with the exact tree method and a base score of 0.5, the settings that match the old SageMaker XGBoost 1.7', () => {
+  expect(HYPERPARAMETERS).toMatchObject({ tree_method: 'exact', base_score: '0.5', seed: '7', num_round: '200', max_depth: '4', eta: '0.1' });
+  expect(readDefinition()).toMatch(/tree_method[\\"]+:[\\"]+exact[\\"]+,[\\"]+base_score[\\"]+:[\\"]+0\.5/);
 });
