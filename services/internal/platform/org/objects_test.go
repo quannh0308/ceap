@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -284,6 +285,63 @@ func TestTheEndMovesRealCostToSpentAndTheSweepReleasesALostReservation(t *testin
 	var limit *org.LimitError
 	if _, err := l.CheckStart(ctx, "u_care", org.KindAI, 0.2, time.Time{}); !errors.As(err, &limit) || limit.Kind != org.KindAI {
 		t.Fatalf("AI check: %v", err)
+	}
+}
+
+func TestATeamWithNoLimitOnItsPathFallsBackToTheStageLimit(t *testing.T) {
+	ctx := context.Background()
+	_, r, l := newLimiter(t)
+	l.StageGlueUSD = 1.0
+	if _, err := l.CheckStart(ctx, "u_fraud", org.KindGlue, 0.8, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	var limit *org.LimitError
+	_, err := l.CheckStart(ctx, "u_fraud", org.KindGlue, 0.3, now.Add(time.Hour))
+	if !errors.As(err, &limit) || limit.Unit != org.RootUnit || limit.Limit != 1.0 || limit.Used != 0.8 || limit.Estimate != 0.3 {
+		t.Fatalf("the stage limit on the root: %v %+v", err, limit)
+	}
+	if _, err := l.CheckStart(ctx, "u_care", org.KindGlue, 0.15, now.Add(time.Hour)); err != nil {
+		t.Fatalf("Retail sets its own limit, so the stage limit does not hold on Care: %v", err)
+	}
+	b, _ := r.ReadBudgets(ctx, []string{org.RootUnit}, org.KindGlue, "2026-12")
+	if math.Abs(b[org.RootUnit].Reserved-0.95) > 1e-9 {
+		t.Fatalf("root %+v", b)
+	}
+}
+
+func TestAStageWithNoUnitsHoldsGlueToTheStageLimit(t *testing.T) {
+	ctx := context.Background()
+	m := orgtest.NewMem()
+	r := orgtest.NewRecords(m)
+	l := &org.Limiter{Resolver: org.NewResolver(m, nil), Budgets: r, Now: func() time.Time { return now }, NewID: func() string { return "r1" }}
+	if id, err := l.CheckStart(ctx, "", org.KindGlue, 5, now.Add(time.Hour)); err != nil || id != "" {
+		t.Fatalf("no stage limit set keeps the old pass: %q %v", id, err)
+	}
+	l.StageGlueUSD = 2
+	var limit *org.LimitError
+	if _, err := l.CheckStart(ctx, "", org.KindGlue, 5, now.Add(time.Hour)); !errors.As(err, &limit) || limit.UnitName != org.StageUnitName {
+		t.Fatalf("refused on the stage: %v", err)
+	}
+	if !strings.Contains(limit.Error(), "Data jobs budget of this stage") || !strings.Contains(limit.Error(), "may cost 5.00 USD") {
+		t.Fatalf("message %q", limit.Error())
+	}
+	if id, err := l.CheckStart(ctx, "", org.KindGlue, 1.5, now.Add(time.Hour)); err != nil || id != "r1" {
+		t.Fatalf("under the stage limit: %q %v", id, err)
+	}
+	if _, err := l.CheckStart(ctx, "", org.KindAI, 99, time.Time{}); err != nil {
+		t.Fatalf("AI is not held by the stage data jobs limit: %v", err)
+	}
+}
+
+func TestGlueRunUSDCountsWorkersDPUAndTimeout(t *testing.T) {
+	if got := org.GlueRunUSD("G.1X", 2, 30*time.Minute); got != 0.44 {
+		t.Fatalf("2 G.1X for 30 minutes: %v", got)
+	}
+	if got := org.GlueRunUSD("G.2X", 10, 2*time.Hour); got != 17.6 {
+		t.Fatalf("10 G.2X for 2 hours: %v", got)
+	}
+	if got := org.GlueRunUSD("", 1, time.Hour); got != 0.44 {
+		t.Fatalf("unknown type counts 1 DPU: %v", got)
 	}
 }
 

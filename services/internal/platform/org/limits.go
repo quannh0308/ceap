@@ -15,7 +15,19 @@ const (
 	MonthLayout     = "2006-01"
 	ReasonQuiet     = "quiet_hours"
 	ReasonPerson30d = "asks_per_person_30d"
+	StageUnitName   = "this stage"
 )
+
+var dpuPerWorker = map[string]float64{"G.025X": 0.25, "G.1X": 1, "G.2X": 2, "G.4X": 4, "G.8X": 8, "Standard": 1}
+
+// GlueRunUSD is the largest cost of one Glue run: its workers' DPUs times its timeout in hours times the Glue price.
+func GlueRunUSD(workerType string, workers int, timeout time.Duration) float64 {
+	dpu, ok := dpuPerWorker[workerType]
+	if !ok {
+		dpu = 1
+	}
+	return float64(workers) * dpu * timeout.Hours() * USDPerDPUHour
+}
 
 var ErrOverLimit = errors.New("limit reached")
 
@@ -69,9 +81,14 @@ type LimitError struct {
 	UnitName string
 	Limit    float64
 	Used     float64
+	Estimate float64
 }
 
 func (e *LimitError) Error() string {
+	if e.Kind != KindAI && e.Estimate > 0 {
+		return fmt.Sprintf("the %s budget of %s has %.2f of %.2f USD used this month and this job may cost %.2f USD; an admin of %s can raise it",
+			budgetName(e.Kind), e.UnitName, e.Used, e.Limit, e.Estimate, e.UnitName)
+	}
 	return fmt.Sprintf("the %s budget of %s is reached: %.2f of %.2f USD this month; an admin of %s can raise it",
 		budgetName(e.Kind), e.UnitName, e.Used, e.Limit, e.UnitName)
 }
@@ -82,7 +99,7 @@ func budgetName(kind string) string {
 	if kind == KindAI {
 		return "AI"
 	}
-	return "Glue"
+	return "Data jobs"
 }
 
 // BudgetStore keeps the unit spend items and the Glue reservations.
@@ -276,12 +293,14 @@ func (m *Manager) ReadLimits(ctx context.Context, sub, unitID string) (Unit, []L
 	return u, out, EffectiveContact(t, u.ID), nil
 }
 
-// Limiter is the one check every automatic start uses.
+// Limiter is the one check every automatic start uses. StageGlueUSD is the stage's data jobs limit: it holds on the
+// root unit when no unit on the path sets a Glue limit, and on the whole stage before it has units.
 type Limiter struct {
-	Resolver *Resolver
-	Budgets  BudgetStore
-	Now      func() time.Time
-	NewID    func() string
+	Resolver     *Resolver
+	Budgets      BudgetStore
+	Now          func() time.Time
+	NewID        func() string
+	StageGlueUSD float64
 }
 
 func pathOf(t Tree, unit string) []Unit {
@@ -293,49 +312,66 @@ func pathOf(t Tree, unit string) []Unit {
 }
 
 // CheckStart lets work start only when no unit on its path is over its limit. A Glue start reserves its largest cost
-// on every unit in one conditional write and returns the reservation id; a model call is checked, not reserved.
+// on every unit in one conditional write and returns the reservation id; a model call is checked, not reserved. With
+// no unit tree a Glue start is held to the stage limit on the root unit's record.
 func (l *Limiter) CheckStart(ctx context.Context, unit, kind string, cost float64, until time.Time) (string, error) {
 	if l == nil || l.Budgets == nil {
 		return "", nil
 	}
 	t, err := l.Resolver.Tree(ctx)
-	if errors.Is(err, ErrNotSetUp) {
+	noTree := errors.Is(err, ErrNotSetUp)
+	switch {
+	case noTree && (kind == KindAI || l.StageGlueUSD <= 0):
 		return "", nil
-	}
-	if err != nil {
+	case err != nil && !noTree:
 		return "", err
 	}
-	path := pathOf(t, unit)
+	path := []Unit{{ID: RootUnit, Name: StageUnitName}}
+	if !noTree {
+		path = pathOf(t, unit)
+	}
 	month := l.Now().UTC().Format(MonthLayout)
 	if kind == KindAI {
 		return "", l.checkAI(ctx, path, month, cost)
 	}
-	r := Reservation{ID: l.NewID(), Kind: kind, Month: month, Amount: cost, Until: until, Limits: map[string]float64{}}
+	r := Reservation{ID: l.NewID(), Kind: kind, Month: month, Amount: cost, Until: until, Limits: l.glueLimits(path)}
 	for _, u := range path {
 		r.Units = append(r.Units, u.ID)
-		if v := u.Limits().budget(kind); v != nil {
-			if cost > *v {
-				return "", &LimitError{Kind: kind, Unit: u.ID, UnitName: u.Name, Limit: *v}
-			}
-			r.Limits[u.ID] = *v
+		if v, ok := r.Limits[u.ID]; ok && cost > v {
+			return "", &LimitError{Kind: kind, Unit: u.ID, UnitName: u.Name, Limit: v, Estimate: cost}
 		}
 	}
 	over, err := l.Budgets.Reserve(ctx, r)
 	if err != nil || over == "" {
 		return r.ID, err
 	}
-	return "", l.overError(ctx, t, kind, month, over)
+	return "", l.overError(ctx, path, r, over)
 }
 
-func (l *Limiter) overError(ctx context.Context, t Tree, kind, month, unit string) error {
-	u, _ := t.Unit(unit)
-	b, err := l.Budgets.ReadBudgets(ctx, []string{unit}, kind, month)
+// glueLimits is each unit's own Glue limit on the path; the stage limit holds on the root when no unit sets one.
+func (l *Limiter) glueLimits(path []Unit) map[string]float64 {
+	out := map[string]float64{}
+	for _, u := range path {
+		if v := u.Limits().GlueUSDMonth; v != nil {
+			out[u.ID] = *v
+		}
+	}
+	if len(out) == 0 && l.StageGlueUSD > 0 {
+		out[path[0].ID] = l.StageGlueUSD
+	}
+	return out
+}
+
+func (l *Limiter) overError(ctx context.Context, path []Unit, r Reservation, unit string) error {
+	b, err := l.Budgets.ReadBudgets(ctx, []string{unit}, r.Kind, r.Month)
 	if err != nil {
 		return err
 	}
-	e := &LimitError{Kind: kind, Unit: u.ID, UnitName: u.Name, Used: b[unit].Spent + b[unit].Reserved}
-	if v := u.Limits().budget(kind); v != nil {
-		e.Limit = *v
+	e := &LimitError{Kind: r.Kind, Unit: unit, Used: b[unit].Spent + b[unit].Reserved, Limit: r.Limits[unit], Estimate: r.Amount}
+	for _, u := range path {
+		if u.ID == unit {
+			e.UnitName = u.Name
+		}
 	}
 	return e
 }

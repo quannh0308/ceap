@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
-	"sync"
+	"strconv"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
+	gluetypes "github.com/aws/aws-sdk-go-v2/service/glue/types"
 
 	"github.com/quannh0308/ceap/services/internal/platform/org"
 )
@@ -19,6 +20,9 @@ import (
 const (
 	reservationArg = "--reservation"
 	unitArg        = "--unit"
+	costPKArg      = "--cost_pk"
+	costSKArg      = "--cost_sk"
+	costStepArg    = "--cost_step"
 )
 
 type glueClient interface {
@@ -27,69 +31,88 @@ type glueClient interface {
 	GetJobRun(ctx context.Context, in *glue.GetJobRunInput, opts ...func(*glue.Options)) (*glue.GetJobRunOutput, error)
 }
 
-type jobCost struct {
-	usd     float64
-	timeout time.Duration
+// stepCosts writes a settled run's actual cost on the item its gate named in the run's arguments.
+type stepCosts interface {
+	RecordActual(ctx context.Context, pk, sk, step string, usd, dpuSeconds float64) error
 }
 
-// limitedGlue starts a Glue job only when every unit on its path is under its Glue budget, and holds the job's
-// largest cost until the job ends.
+// limitedGlue starts a Glue job only when every unit on its path is under its Glue budget, and holds the run's
+// largest cost until the run ends.
 type limitedGlue struct {
 	client glueClient
 	limits *org.Limiter
+	costs  stepCosts
 	now    func() time.Time
-
-	mu    sync.Mutex
-	costs map[string]jobCost
 }
 
-func newLimitedGlue(client glueClient, limits *org.Limiter) *limitedGlue {
-	return &limitedGlue{client: client, limits: limits, now: time.Now, costs: map[string]jobCost{}}
+// readDataJobsUSD is the stage's data jobs limit from CEAP_DATA_JOBS_USD; 0 when it is not set.
+func readDataJobsUSD(getenv func(string) string) float64 {
+	v, err := strconv.ParseFloat(getenv("CEAP_DATA_JOBS_USD"), 64)
+	if err != nil || v <= 0 {
+		return 0
+	}
+	return v
 }
 
-// costOf is the job's DPU count times its timeout in hours times the Glue price.
-func (l *limitedGlue) costOf(ctx context.Context, job string) (jobCost, error) {
-	l.mu.Lock()
-	c, ok := l.costs[job]
-	l.mu.Unlock()
-	if ok {
-		return c, nil
+func newLimitedGlue(client glueClient, limits *org.Limiter, costs stepCosts) *limitedGlue {
+	return &limitedGlue{client: client, limits: limits, costs: costs, now: time.Now}
+}
+
+// sizeRun fills the run's workers and timeout from the job when the caller left them out, so the reservation and the
+// run use the same numbers. It returns the run's largest cost and its timeout.
+func (l *limitedGlue) sizeRun(ctx context.Context, in *glue.StartJobRunInput) (*glue.StartJobRunInput, float64, time.Duration, error) {
+	next := *in
+	if next.Timeout == nil || (next.NumberOfWorkers == nil && next.MaxCapacity == nil) {
+		got, err := l.client.GetJob(ctx, &glue.GetJobInput{JobName: in.JobName})
+		if err != nil {
+			return nil, 0, 0, fmt.Errorf("read job %s: %w", aws.ToString(in.JobName), err)
+		}
+		fillRun(&next, got.Job)
 	}
-	got, err := l.client.GetJob(ctx, &glue.GetJobInput{JobName: aws.String(job)})
-	if err != nil {
-		return jobCost{}, fmt.Errorf("read job %s: %w", job, err)
+	timeout := time.Duration(aws.ToInt32(next.Timeout)) * time.Minute
+	if next.NumberOfWorkers != nil {
+		return &next, org.GlueRunUSD(string(next.WorkerType), int(*next.NumberOfWorkers), timeout), timeout, nil
 	}
-	dpu, minutes := aws.ToFloat64(got.Job.MaxCapacity), float64(aws.ToInt32(got.Job.Timeout))
-	c = jobCost{usd: dpu * minutes / 60 * org.USDPerDPUHour, timeout: time.Duration(minutes) * time.Minute}
-	l.mu.Lock()
-	l.costs[job] = c
-	l.mu.Unlock()
-	return c, nil
+	return &next, aws.ToFloat64(next.MaxCapacity) * timeout.Hours() * org.USDPerDPUHour, timeout, nil
+}
+
+func fillRun(next *glue.StartJobRunInput, job *gluetypes.Job) {
+	if next.Timeout == nil {
+		next.Timeout = job.Timeout
+	}
+	if next.NumberOfWorkers != nil || next.MaxCapacity != nil {
+		return
+	}
+	if job.NumberOfWorkers != nil && job.WorkerType != "" {
+		next.WorkerType, next.NumberOfWorkers = job.WorkerType, job.NumberOfWorkers
+		return
+	}
+	next.MaxCapacity = job.MaxCapacity
 }
 
 func (l *limitedGlue) StartJobRun(ctx context.Context, in *glue.StartJobRunInput, opts ...func(*glue.Options)) (*glue.StartJobRunOutput, error) {
 	job := aws.ToString(in.JobName)
-	c, err := l.costOf(ctx, job)
+	next, usd, timeout, err := l.sizeRun(ctx, in)
 	if err != nil {
 		return nil, err
 	}
-	id, err := l.limits.CheckStart(ctx, in.Arguments[unitArg], org.KindGlue, c.usd, l.now().Add(c.timeout))
+	id, err := l.limits.CheckStart(ctx, in.Arguments[unitArg], org.KindGlue, usd, l.now().Add(timeout))
 	if err != nil {
 		return nil, fmt.Errorf("start %s: %w", job, err)
 	}
-	next := *in
 	if id != "" {
 		next.Arguments = maps.Clone(in.Arguments)
 		next.Arguments[reservationArg] = id
 	}
-	out, err := l.client.StartJobRun(ctx, &next, opts...)
+	out, err := l.client.StartJobRun(ctx, next, opts...)
 	if err != nil {
 		return nil, errors.Join(err, l.limits.Release(ctx, id))
 	}
 	return out, nil
 }
 
-// Settle moves a finished run's real cost to spent: DPU seconds times the Glue price.
+// Settle moves a finished run's real cost to spent, DPU seconds times the Glue price, and writes it on the item the
+// gate named.
 func (l *limitedGlue) Settle(ctx context.Context, job, runID string) error {
 	got, err := l.client.GetJobRun(ctx, &glue.GetJobRunInput{JobName: aws.String(job), RunId: aws.String(runID)})
 	if err != nil {
@@ -104,7 +127,15 @@ func (l *limitedGlue) Settle(ctx context.Context, job, runID string) error {
 	if seconds == 0 {
 		seconds = float64(run.ExecutionTime) * aws.ToFloat64(run.MaxCapacity)
 	}
-	return l.limits.Settle(ctx, id, seconds/3600*org.USDPerDPUHour)
+	usd := seconds / 3600 * org.USDPerDPUHour
+	if err := l.limits.Settle(ctx, id, usd); err != nil {
+		return err
+	}
+	pk, sk, step := run.Arguments[costPKArg], run.Arguments[costSKArg], run.Arguments[costStepArg]
+	if l.costs == nil || pk == "" || step == "" {
+		return nil
+	}
+	return l.costs.RecordActual(ctx, pk, sk, step, usd, seconds)
 }
 
 // StartScores starts the daily score job once per ranked program, each with the program's unit.

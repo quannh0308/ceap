@@ -284,7 +284,7 @@ func mapOrgError(err error, body gen.Error) (int, gen.Error, bool) {
 		return http.StatusForbidden, body, true
 	case errors.As(err, &limit):
 		body.Code, body.Message = "limit_reached", limit.Error()
-		body.Details = []any{map[string]string{"kind": limit.Kind, "unit": limit.Unit}}
+		body.Details = []any{map[string]any{"kind": limit.Kind, "unit": limit.Unit, "unitName": limit.UnitName, "limit": limit.Limit, "used": limit.Used, "estimate": limit.Estimate}}
 		return http.StatusConflict, body, true
 	case errors.Is(err, org.ErrNoPerson):
 		body.Code = "unauthorized"

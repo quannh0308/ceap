@@ -89,9 +89,9 @@ func TestSetDataOwnerTakesUnitAndSteward(t *testing.T) {
 }
 
 func TestALimitRefusalIsAConflictThatNamesTheUnit(t *testing.T) {
-	err := fmt.Errorf("start ceap-dev-checks: %w", &org.LimitError{Kind: org.KindGlue, Unit: "u_payments", UnitName: "Payments", Limit: 0.5, Used: 0.44})
+	err := fmt.Errorf("start ceap-dev-checks: %w", &org.LimitError{Kind: org.KindGlue, Unit: "u_payments", UnitName: "Payments", Limit: 0.5, Used: 0.44, Estimate: 0.44})
 	code, body, ok := mapOrgError(err, gen.Error{})
-	if !ok || code != http.StatusConflict || body.Code != "limit_reached" || !strings.Contains(body.Message, "Glue budget of Payments") {
+	if !ok || code != http.StatusConflict || body.Code != "limit_reached" || !strings.Contains(body.Message, "Data jobs budget of Payments") || body.Details[0].(map[string]any)["estimate"] != 0.44 {
 		t.Fatalf("%d %+v", code, body)
 	}
 }

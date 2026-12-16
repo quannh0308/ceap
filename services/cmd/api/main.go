@@ -197,8 +197,8 @@ func main() {
 
 func buildLimits(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, orgs *store.Orgs) (*org.Manager, *org.Limiter, *limitedGlue) {
 	m := store.NewOrgManager(db, cfg.TableName, cfg.Stage)
-	limits := &org.Limiter{Resolver: m.Resolver, Budgets: orgs, Now: time.Now, NewID: gap.NewRunID}
-	return m, limits, newLimitedGlue(glue.NewFromConfig(awsCfg), limits)
+	limits := &org.Limiter{Resolver: m.Resolver, Budgets: orgs, Now: time.Now, NewID: gap.NewRunID, StageGlueUSD: readDataJobsUSD(os.Getenv)}
+	return m, limits, newLimitedGlue(glue.NewFromConfig(awsCfg), limits, store.NewCosts(db, cfg.TableName))
 }
 
 func buildReadoutDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, athenaClient *athena.Client) api.ReadoutDeps {

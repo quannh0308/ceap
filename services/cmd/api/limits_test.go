@@ -46,7 +46,7 @@ func limitedFixture(t *testing.T, glueLimit float64) (*limitedGlue, *fakeGlue, *
 	n := 0
 	limits := &org.Limiter{Resolver: org.NewResolver(m, nil), Budgets: r, Now: time.Now, NewID: func() string { n++; return "res" + string(rune('0'+n)) }}
 	f := &fakeGlue{runs: map[string]map[string]string{}}
-	return newLimitedGlue(f, limits), f, r
+	return newLimitedGlue(f, limits, nil), f, r
 }
 
 func TestScoresStartOncePerProgramWithItsUnit(t *testing.T) {
@@ -71,6 +71,37 @@ func TestScoresStartOncePerProgramWithItsUnit(t *testing.T) {
 	b, _ = r.ReadBudgets(context.Background(), []string{"u_retail"}, org.KindGlue, time.Now().UTC().Format(org.MonthLayout))
 	if b["u_retail"].Reserved != 0 || b["u_retail"].Spent < 0.0439 || b["u_retail"].Spent > 0.0441 {
 		t.Fatalf("settled %+v", b)
+	}
+}
+
+type actuals map[string]float64
+
+func (a actuals) RecordActual(_ context.Context, pk, sk, step string, usd, _ float64) error {
+	a[pk+sk+step] = usd
+	return nil
+}
+
+func TestAStartReservesFromTheRunsOwnWorkersAndTimeout(t *testing.T) {
+	l, f, r := limitedFixture(t, 10)
+	a := actuals{}
+	l.costs = a
+	in := &glue.StartJobRunInput{JobName: aws.String("ceap-dev-gaps"), WorkerType: gluetypes.WorkerTypeG2x, NumberOfWorkers: aws.Int32(4), Timeout: aws.Int32(90),
+		Arguments: map[string]string{"--unit": "u_care", "--programs_json": "x", costPKArg: "PROGRAM#p", costSKArg: "RUN#1", costStepArg: "gaps"}}
+	if _, err := l.StartJobRun(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	if aws.ToInt32(f.in.NumberOfWorkers) != 4 || f.in.Arguments["--reservation"] == "" {
+		t.Fatalf("run %+v", f.in)
+	}
+	b, _ := r.ReadBudgets(context.Background(), []string{"u_care"}, org.KindGlue, time.Now().UTC().Format(org.MonthLayout))
+	if b["u_care"].Reserved < 5.279 || b["u_care"].Reserved > 5.281 {
+		t.Fatalf("4 G.2X workers for 90 minutes reserve 5.28 USD, not the job default: %+v", b)
+	}
+	if err := l.Settle(context.Background(), "ceap-dev-gaps", "jr_x"); err != nil || a["PROGRAM#pRUN#1gaps"] < 0.0439 || a["PROGRAM#pRUN#1gaps"] > 0.0441 {
+		t.Fatalf("actual %+v %v", a, err)
+	}
+	if got := readDataJobsUSD(func(string) string { return "20" }); got != 20 || readDataJobsUSD(func(string) string { return "" }) != 0 {
+		t.Fatalf("stage limit %v", got)
 	}
 }
 
