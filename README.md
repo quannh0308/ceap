@@ -41,7 +41,6 @@ Not for:
 - A person approves the first real run of every program version. ([source](services/internal/gap/live.go))
 - Budgets cap every action, for example asks per person per day. ([source](services/internal/arbiter/budget.go))
 - App changes, accepted checks and agent proposals are written to an audit log. ([source](services/internal/store/audit.go))
-- One tree of teams: each person gets one role on a unit, and the role holds on the units below it. A role change holds within 60 seconds. ([source](services/internal/org/resolver.go))
 - Every program keeps a control group that CEAP leaves alone on purpose. ([source](services/internal/chooser/holdout.go))
 <!-- story:end -->
 
