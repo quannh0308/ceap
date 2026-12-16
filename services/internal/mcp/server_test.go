@@ -217,9 +217,12 @@ func withClaims(t *testing.T, claims map[string]string) context.Context {
 	return req.Context()
 }
 
-func TestReadUserPrefersTheUserName(t *testing.T) {
-	if readUser(withClaims(t, map[string]string{"sub": "s1", "username": "mia"})) != "mia" {
-		t.Fatal("expected mia")
+func TestReadUserIsTheSubOnly(t *testing.T) {
+	if readUser(withClaims(t, map[string]string{"sub": "s1", "username": "mia"})) != "s1" {
+		t.Fatal("expected s1")
+	}
+	if readUser(withClaims(t, map[string]string{"username": "mia", "client_id": "c1"})) != "" {
+		t.Fatal("a token without sub names nobody")
 	}
 	if readUser(withClaims(t, map[string]string{})) != "" || readUser(context.Background()) != "" {
 		t.Fatal("expected no user")

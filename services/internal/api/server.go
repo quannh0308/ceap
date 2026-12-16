@@ -9,6 +9,7 @@ import (
 
 	"github.com/awslabs/aws-lambda-go-api-proxy/core"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/audit"
@@ -137,12 +138,32 @@ func NewServer(cfg config.Config, deps Deps) *Server {
 	return &Server{cfg: cfg, deps: deps}
 }
 
-func NewHandler(cfg config.Config, deps Deps) http.Handler {
+// Guard builds the server and puts the guard in front of it; every caller that acts for a person takes the result.
+func Guard(cfg config.Config, deps Deps, d *access.Decider, owners access.Owners) access.Guarded {
+	srv := NewServer(cfg, deps)
+	return access.Wrap(srv, access.Config{Decider: d, Owners: owners, Parents: srv, Listed: deps.Approvers, Person: srv.deps.Person})
+}
+
+// OrgRecords reads owner items and grants, and writes the owner item of a new object.
+type OrgRecords interface {
+	access.Records
+	access.Owners
+}
+
+// StageGuard builds the guard of one stage over its state table; the decider shares the org manager's resolver.
+func StageGuard(cfg config.Config, deps Deps, orgs OrgRecords) access.Guarded {
+	if deps.Org == nil || orgs == nil {
+		return Guard(cfg, deps, nil, nil)
+	}
+	return Guard(cfg, deps, access.NewDecider(deps.Org.Resolver, orgs, nil), orgs)
+}
+
+func NewHandler(g access.Guarded) http.Handler {
 	options := gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  writeRequestError,
 		ResponseErrorHandlerFunc: writeError,
 	}
-	strict := gen.NewStrictHandlerWithOptions(NewServer(cfg, deps), nil, options)
+	strict := gen.NewStrictHandlerWithOptions(g, nil, options)
 	return gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{ErrorHandlerFunc: writeRequestError})
 }
 

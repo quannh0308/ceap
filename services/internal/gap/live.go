@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -79,6 +80,9 @@ func ApproveRun(ctx context.Context, deps Deps, runID, person, via, decision str
 }
 
 func checkApprover(ctx context.Context, executors ExecutorConfigs, programID, person string) error {
+	if org.Decided(ctx) {
+		return nil
+	}
 	cfg, err := executors.GetExecutorConfig(ctx, programID, askKind)
 	if errors.Is(err, store.ErrExecutorNotConnected) {
 		return nil

@@ -17,6 +17,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 
 	"github.com/quannh0308/ceap/apps"
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/agent"
 	"github.com/quannh0308/ceap/services/internal/api"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
@@ -24,6 +25,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/config"
 	"github.com/quannh0308/ceap/services/internal/llm"
 	"github.com/quannh0308/ceap/services/internal/mcp"
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -58,13 +60,26 @@ func runAgentLambda(ctx context.Context, log *slog.Logger) error {
 	svc := &agent.Service{
 		Agent: &agent.Agent{
 			Model: llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "agent", log), ModelID: cfg.BedrockModelID, Budget: agents, Now: time.Now,
-			Tools:  buildAgentTools(api.NewServer(cfg, readOnlyDeps(buildRunDeps(awsCfg, cfg, catalog)))),
+			Tools:  buildAgentTools(agentGuard(cfg, readOnlyDeps(buildRunDeps(awsCfg, cfg, catalog)), store.NewOrgs(db, cfg.TableName))),
 			Prices: agent.Prices{InputPerMillion: readFloat(os.Getenv("AGENT_PRICE_IN"), novaLiteIn), OutputPerMillion: readFloat(os.Getenv("AGENT_PRICE_OUT"), novaLiteOut)},
 		},
 		Store: agents, Audit: proposalAudit{log: store.NewAudit(db, cfg.TableName, cfg.Stage)},
 	}
 	lambda.StartWithOptions(handleAttention(svc, log), lambda.WithContext(ctx))
 	return nil
+}
+
+// AgentPerson is the principal the ops agent acts as: a viewer of the root unit, so it reads every object and changes none.
+const AgentPerson = "agent"
+
+func agentGuard(cfg config.Config, deps api.Deps, orgs api.OrgRecords) access.Guarded {
+	deps.Person = func(context.Context) string { return AgentPerson }
+	if deps.Org == nil {
+		return api.Guard(cfg, deps, nil, nil)
+	}
+	d := access.NewDecider(deps.Org.Resolver, orgs, nil)
+	d.Fixed = map[string][]org.Member{AgentPerson: {{Sub: AgentPerson, Unit: org.RootUnit, Role: org.Viewer}}}
+	return api.Guard(cfg, deps, d, orgs)
 }
 
 func readOnlyDeps(d api.Deps) api.Deps {
@@ -104,7 +119,7 @@ func handleAttention(svc itemHandler, log *slog.Logger) func(context.Context, ev
 	}
 }
 
-func buildAgentTools(h gen.StrictServerInterface) []agent.Tool {
+func buildAgentTools(h access.Guarded) []agent.Tool {
 	tools := []agent.Tool{getRunTool(h), listRunsTool(h)}
 	for i := range mcp.Tools {
 		t := mcp.Tools[i]

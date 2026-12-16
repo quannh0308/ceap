@@ -106,7 +106,9 @@ func main() {
 		log.Fatalf("start scorer: %v", err)
 	}
 	checker := buildChecker(awsCfg, cfg)
-	online := buildOnline(dynamodb.NewFromConfig(awsCfg), cfg, checker)
-	handler := api.NewHandler(cfg, api.Deps{Checker: checker, Scorer: online})
+	db := dynamodb.NewFromConfig(awsCfg)
+	online := buildOnline(db, cfg, checker)
+	deps := api.Deps{Checker: checker, Scorer: online, Org: store.NewOrgManager(db, cfg.TableName, cfg.Stage)}
+	handler := api.NewHandler(api.StageGuard(cfg, deps, store.NewOrgs(db, cfg.TableName)))
 	lambda.Start(httpadapter.NewV2(handler).ProxyWithContext)
 }

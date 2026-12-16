@@ -86,7 +86,7 @@ func TestGetProgramReadoutAsksToRetryWhenPending(t *testing.T) {
 	deps := readoutDeps(t, cannedQueries{err: readout.ErrPending}, cannedExtras{})
 	deps.Now = func() time.Time { return fixedNow }
 	rec := httptest.NewRecorder()
-	NewHandler(config.Config{Stage: "dev"}, deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/programs/review-request/readout", http.NoBody))
+	newTestHandler(config.Config{Stage: "dev"}, deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/programs/review-request/readout", http.NoBody))
 	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") != "10" {
 		t.Fatalf("code %d headers %v", rec.Code, rec.Header())
 	}

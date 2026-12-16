@@ -39,7 +39,7 @@ func serveCandidates(t *testing.T, path string, reader CandidateReader, programs
 	t.Helper()
 	deps := Deps{Programs: programs, Candidates: reader}
 	rec := httptest.NewRecorder()
-	NewHandler(config.Config{}, deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
+	newTestHandler(config.Config{}, deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}

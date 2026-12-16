@@ -54,7 +54,7 @@ type Guard struct {
 func (*Guard) guarded() {}
 
 // Wrap puts the guard in front of a server.
-func Wrap(inner gen.StrictServerInterface, cfg Config) Guarded {
+func Wrap(inner gen.StrictServerInterface, cfg Config) *Guard {
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()
 	}
@@ -80,14 +80,6 @@ const (
 	FormNew    = "new"
 	FormSpec   = "spec"
 )
-
-type decidedKey struct{}
-
-// Decided says the guard allowed this call in mode on, so a handler's own group check is no longer needed.
-func Decided(ctx context.Context) bool {
-	ok, _ := ctx.Value(decidedKey{}).(bool)
-	return ok
-}
 
 type call struct {
 	ctx     context.Context
@@ -136,7 +128,7 @@ func (g *Guard) check(ctx context.Context, op string, refs ...Ref) (*call, error
 		}
 	}
 	if mode == org.ModeOn {
-		c.ctx = context.WithValue(ctx, decidedKey{}, true)
+		c.ctx = org.WithDecided(ctx)
 	}
 	return c, nil
 }

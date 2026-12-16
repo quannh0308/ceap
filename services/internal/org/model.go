@@ -2,6 +2,7 @@
 package org
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"time"
@@ -127,4 +128,17 @@ type Grant struct {
 	Level      string
 	JoinHashed bool
 	Expires    time.Time
+}
+
+type decidedKey struct{}
+
+// WithDecided marks a call the guard allowed in mode on, so a handler's own group or list check is no longer needed.
+func WithDecided(ctx context.Context) context.Context {
+	return context.WithValue(ctx, decidedKey{}, true)
+}
+
+// Decided says the guard allowed this call in mode on.
+func Decided(ctx context.Context) bool {
+	ok, _ := ctx.Value(decidedKey{}).(bool)
+	return ok
 }

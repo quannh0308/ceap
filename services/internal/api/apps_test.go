@@ -107,7 +107,7 @@ func callApps(t *testing.T, deps Deps, method, path string) (code int, out map[s
 	t.Helper()
 	deps.Now = func() time.Time { return fixedNow }
 	rec := httptest.NewRecorder()
-	NewHandler(config.Config{Stage: "dev"}, deps).ServeHTTP(rec, httptest.NewRequest(method, path, http.NoBody))
+	newTestHandler(config.Config{Stage: "dev"}, deps).ServeHTTP(rec, httptest.NewRequest(method, path, http.NoBody))
 	out = map[string]any{}
 	if rec.Body.Len() > 0 {
 		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
@@ -297,7 +297,7 @@ func callCodeApps(t *testing.T, deps Deps, method, path string) (code int, out m
 	deps.Now = func() time.Time { return fixedNow }
 	cfg := config.Config{Stage: "dev", ArtifactsBucket: "art", Region: "us-east-1", AppDeployerRole: "arn:role/deployer", AppCodePrefix: "apps/abc/"}
 	rec := httptest.NewRecorder()
-	NewHandler(cfg, deps).ServeHTTP(rec, httptest.NewRequest(method, path, http.NoBody))
+	newTestHandler(cfg, deps).ServeHTTP(rec, httptest.NewRequest(method, path, http.NoBody))
 	out = map[string]any{}
 	if rec.Body.Len() > 0 {
 		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {

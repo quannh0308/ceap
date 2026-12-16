@@ -16,6 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 )
@@ -41,7 +42,7 @@ type ToolError struct {
 	Message string `json:"message"`
 }
 
-func NewServer(h gen.StrictServerInterface, tools []Tool, version string, log *slog.Logger) *sdk.Server {
+func NewServer(h access.Guarded, tools []Tool, version string, log *slog.Logger) *sdk.Server {
 	srv := sdk.NewServer(&sdk.Implementation{Name: "ceap", Version: version}, &sdk.ServerOptions{Logger: log})
 	for i := range tools {
 		t := tools[i]
@@ -153,11 +154,5 @@ func readUser(ctx context.Context) string {
 	if !ok || rc.Authorizer == nil || rc.Authorizer.JWT == nil {
 		return ""
 	}
-	claims := rc.Authorizer.JWT.Claims
-	for _, key := range []string{"username", "cognito:username", "client_id", "sub"} {
-		if claims[key] != "" {
-			return claims[key]
-		}
-	}
-	return ""
+	return rc.Authorizer.JWT.Claims["sub"]
 }

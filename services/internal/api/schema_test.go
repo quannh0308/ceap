@@ -121,7 +121,7 @@ func TestGetDatasetIncludesTheSchemaBlock(t *testing.T) {
 func TestTheTokenSubjectComesFromTheJWTClaims(t *testing.T) {
 	deps := schemaDeps(proposedRetail(), "")
 	deps.Actor = nil
-	adapter := httpadapter.NewV2(NewHandler(config.Config{Stage: "dev"}, deps))
+	adapter := httpadapter.NewV2(newTestHandler(config.Config{Stage: "dev"}, deps))
 	event := events.APIGatewayV2HTTPRequest{
 		RawPath: "/datasets/online_retail/schema", Body: confirmBody,
 		Headers: map[string]string{"content-type": "application/json"},

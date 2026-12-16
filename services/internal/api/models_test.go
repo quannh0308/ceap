@@ -49,7 +49,7 @@ func serveModel(t *testing.T, method, path string, busy bool) (status int, body 
 	}}
 	deps := Deps{Models: ModelDeps{Registry: reg, Trainer: fakeTrainer{busy: busy}}, Catalog: catalog}
 	rec := httptest.NewRecorder()
-	NewHandler(config.Config{}, deps).ServeHTTP(rec, httptest.NewRequest(method, path, http.NoBody))
+	newTestHandler(config.Config{}, deps).ServeHTTP(rec, httptest.NewRequest(method, path, http.NoBody))
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}

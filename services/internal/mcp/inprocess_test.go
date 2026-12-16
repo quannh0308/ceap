@@ -12,6 +12,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"pgregory.net/rapid"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 )
 
@@ -34,7 +35,7 @@ var fixtureCalls = map[string]map[string]any{
 func connectClient(t failer, h gen.StrictServerInterface) *sdk.ClientSession {
 	ctx := context.Background()
 	serverSide, clientSide := sdk.NewInMemoryTransports()
-	if _, err := NewServer(h, Tools, "test", slog.New(slog.DiscardHandler)).Connect(ctx, serverSide, nil); err != nil {
+	if _, err := NewServer(access.Wrap(h, access.Config{}), Tools, "test", slog.New(slog.DiscardHandler)).Connect(ctx, serverSide, nil); err != nil {
 		t.Fatalf("%v", err)
 	}
 	cs, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx, clientSide, nil)

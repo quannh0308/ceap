@@ -12,6 +12,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/app"
 	"github.com/quannh0308/ceap/services/internal/appkit"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/org"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -43,7 +44,7 @@ func (s *Server) checkAppApprover(ctx context.Context) (string, error) {
 	if person == "" {
 		return "", dataset.ErrNoActor
 	}
-	if !s.deps.IsAppApprover(ctx) {
+	if !org.Decided(ctx) && !s.deps.IsAppApprover(ctx) {
 		return "", ErrNotAppApprover
 	}
 	return person, nil

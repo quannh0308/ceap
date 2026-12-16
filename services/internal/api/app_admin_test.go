@@ -47,7 +47,7 @@ func (a *adminTest) call(t testing.TB, method, path, body string) (code int, out
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	NewHandler(config.Config{Stage: "dev"}, a.deps).ServeHTTP(rec, req)
+	newTestHandler(config.Config{Stage: "dev"}, a.deps).ServeHTTP(rec, req)
 	out = map[string]any{}
 	if rec.Body.Len() > 0 {
 		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {

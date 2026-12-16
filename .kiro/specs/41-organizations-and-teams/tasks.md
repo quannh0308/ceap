@@ -74,9 +74,9 @@ Risks that could double a part:
   - [x] 1.2 `x-ceap-right`, `x-ceap-object` and `x-ceap-also` on every operation; `services/internal/access/gen` writes `table_gen.go` and `guard_gen.go`; test first: an operation with no row fails; a strict-server method with no guard method fails; only `getAnswerPage` and `postResults` are `public`
   - _Requirements: 4.1, 4.7_
 
-- [ ] 41b1.2 Every caller through the guard (1 day)
-  - [ ] 2.1 Test first: `NewHandler`, `mcp.NewServer` and `buildAgentTools` take `access.Guarded`; the MCP server built as in `lambda.go` returns 404 for a Fraud tool call as an Orders scientist; `readUser` uses `sub` only and a token without `sub` gets 401
-  - [ ] 2.2 `RouteEvents` keeps the raw server as `system`; `off`, `log` and `on`; the 11 `checkAppApprover` calls become rows
+- [x] 41b1.2 Every caller through the guard (1 day)
+  - [x] 2.1 Test first: `NewHandler`, `mcp.NewServer` and `buildAgentTools` take `access.Guarded`; the MCP server built as in `lambda.go` returns 404 for a Fraud tool call as an Orders scientist; `readUser` uses `sub` only and a token without `sub` gets 401
+  - [x] 2.2 `RouteEvents` keeps the raw server as `system`; `off`, `log` and `on`; the 11 `checkAppApprover` calls become rows
   - _Requirements: 4.6, 3.9, 6.3_
 
 - [ ] 41b1.3 Body ids and the run approval rule (1-1.5 days)

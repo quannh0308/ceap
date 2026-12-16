@@ -24,7 +24,7 @@ import (
 const initialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`
 
 func newTestHandler() http.Handler {
-	srv := mcp.NewServer(api.NewServer(config.Config{Stage: "dev"}, api.Deps{}), mcp.Tools, "v1", slog.New(slog.DiscardHandler))
+	srv := mcp.NewServer(api.Guard(config.Config{Stage: "dev"}, api.Deps{}, nil, nil), mcp.Tools, "v1", slog.New(slog.DiscardHandler))
 	return newHTTPHandler(srv)
 }
 

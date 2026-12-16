@@ -79,7 +79,7 @@ func serve(t *testing.T, deps Deps, method, path, body string) (code int, out ma
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	NewHandler(config.Config{Stage: "dev"}, deps).ServeHTTP(rec, req)
+	newTestHandler(config.Config{Stage: "dev"}, deps).ServeHTTP(rec, req)
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatalf("body %q: %v", rec.Body.String(), err)
 	}

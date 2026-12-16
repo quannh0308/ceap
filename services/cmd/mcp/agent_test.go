@@ -11,6 +11,7 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 
+	"github.com/quannh0308/ceap/services/internal/access"
 	"github.com/quannh0308/ceap/services/internal/agent"
 	"github.com/quannh0308/ceap/services/internal/api"
 	"github.com/quannh0308/ceap/services/internal/api/gen"
@@ -32,7 +33,7 @@ func (r runReader) ListProgramRuns(_ context.Context, _ gen.ListProgramRunsReque
 
 func TestAgentToolsAreReadOnly(t *testing.T) {
 	var names []string
-	for _, tool := range buildAgentTools(runReader{}) {
+	for _, tool := range buildAgentTools(access.Wrap(runReader{}, access.Config{})) {
 		names = append(names, tool.Name)
 	}
 	for _, write := range []string{api.ToolStartRun, api.ToolApproveRun, "draft_program", "preview_actions"} {
@@ -46,7 +47,7 @@ func TestAgentToolsAreReadOnly(t *testing.T) {
 }
 
 func TestGetRunToolReadsTheRun(t *testing.T) {
-	tools := buildAgentTools(runReader{})
+	tools := buildAgentTools(access.Wrap(runReader{}, access.Config{}))
 	out, err := tools[0].Call(context.Background(), json.RawMessage(`{"id":"R1"}`))
 	if err != nil || !strings.Contains(out, `"runId":"R1"`) {
 		t.Fatalf("%s %v", out, err)
@@ -54,7 +55,7 @@ func TestGetRunToolReadsTheRun(t *testing.T) {
 	if _, err := tools[1].Call(context.Background(), json.RawMessage(`{"id":"p"}`)); err != nil {
 		t.Fatal(err)
 	}
-	failing := buildAgentTools(runReader{err: errors.New("boom")})
+	failing := buildAgentTools(access.Wrap(runReader{err: errors.New("boom")}, access.Config{}))
 	if out, _ := failing[0].Call(context.Background(), json.RawMessage(`{"id":"R1"}`)); !strings.Contains(out, "message") {
 		t.Fatalf("got %s", out)
 	}

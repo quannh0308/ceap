@@ -56,7 +56,7 @@ func newListCatalog() *fakeCatalog {
 func serveList(t *testing.T, catalog *fakeCatalog, path string) (code int, body map[string]any) {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	NewHandler(config.Config{}, Deps{Catalog: catalog}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
+	newTestHandler(config.Config{}, Deps{Catalog: catalog}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, http.NoBody))
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode %s: %v", rec.Body.String(), err)
 	}
@@ -126,7 +126,7 @@ func TestListDatasetsNamesTheFamilyOfLinkedTables(t *testing.T) {
 	catalog := &fakeCatalog{datasets: []dataset.Dataset{{ID: "shop_orders", UpdatedAt: at}, {ID: "shop_items", UpdatedAt: at}, {ID: "paysim", UpdatedAt: at}}}
 	rec := httptest.NewRecorder()
 	deps := Deps{Catalog: catalog, Groups: memGroups{"shop_orders": {"shop_items", "gone"}}}
-	NewHandler(config.Config{}, deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/datasets", http.NoBody))
+	newTestHandler(config.Config{}, deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/datasets", http.NoBody))
 	var body struct {
 		Items []struct {
 			ID     string            `json:"id"`

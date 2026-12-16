@@ -34,3 +34,8 @@ test('the scorer reads only the models prefix of the artifacts bucket', () => {
   expect(text).toContain('scheduler:CreateSchedule');
   expect(text).toContain('lambda:InvokeFunction');
 });
+
+test('the scorer may query gsi1, so its guard reads the unit tree', () => {
+  const policies = template.findResources('AWS::IAM::Policy', { Properties: { Roles: [{ Ref: Match.stringLikeRegexp('ScorerRole') }] } });
+  expect(JSON.stringify(policies)).toMatch(/dynamodb:Query.*\/index\/gsi1/);
+});

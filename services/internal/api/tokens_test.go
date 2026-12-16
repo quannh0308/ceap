@@ -222,7 +222,7 @@ func serveTokens(t *testing.T, tokens *memTokens, approvers fixedApprovers, meth
 	rec := httptest.NewRecorder()
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
-	NewHandler(config.Config{}, deps).ServeHTTP(rec, r)
+	newTestHandler(config.Config{}, deps).ServeHTTP(rec, r)
 	return rec
 }
 

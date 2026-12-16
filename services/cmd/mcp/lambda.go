@@ -51,10 +51,15 @@ func runLambda(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("start mcp: %w", err)
 	}
-	deps := buildRunDeps(awsCfg, cfg, catalog)
-	srv := mcp.NewServer(api.NewServer(cfg, deps), buildTools(deps), cfg.Version, log)
+	db := dynamodb.NewFromConfig(awsCfg)
+	srv := buildServer(cfg, buildRunDeps(awsCfg, cfg, catalog), store.NewOrgs(db, cfg.TableName), log)
 	lambda.StartWithOptions(httpadapter.NewV2(newHTTPHandler(srv)).ProxyWithContext, lambda.WithContext(ctx))
 	return nil
+}
+
+// buildServer is the MCP server as the Lambda builds it: every tool calls the guarded API server.
+func buildServer(cfg config.Config, deps api.Deps, orgs api.OrgRecords, log *slog.Logger) *sdk.Server {
+	return mcp.NewServer(api.StageGuard(cfg, deps, orgs), buildTools(deps), cfg.Version, log)
 }
 
 func newHTTPHandler(srv *sdk.Server) http.Handler {
