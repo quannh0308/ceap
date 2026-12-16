@@ -93,9 +93,10 @@ function describeRun(pin: Pin): string {
   return `${id || 'not recorded'}${started}`;
 }
 
-function JobSql({ sql }: { sql?: string }) {
-  if (!sql) return <p className="muted">This job ran no SQL that CEAP keeps. It wrote the number from the data versions below; open its run to see what it read.</p>;
-  return <><h3 className="source-heading">SQL the job ran</h3><pre className="source-sql"><code>{sql}</code></pre></>;
+function JobSql({ sql, evidence }: { sql?: string; evidence?: string }) {
+  if (sql) return <><h3 className="source-heading">SQL the job ran</h3><pre className="source-sql"><code>{sql}</code></pre></>;
+  if (evidence) return <><h3 className="source-heading">Query behind the suggestion</h3><pre className="source-sql"><code>{evidence}</code></pre><p className="muted">CEAP did not pin this number to the query: the query gives another number, or it reads a personal column. The number is the one the job wrote.</p></>;
+  return <p className="muted">This job ran no SQL that CEAP keeps. It wrote the number from the data versions below; open its run to see what it read.</p>;
 }
 
 function JobSource({ pin }: { pin: Pin }) {
@@ -108,7 +109,7 @@ function JobSource({ pin }: { pin: Pin }) {
         <div><dt>What it wrote</dt><dd>{pin.output}</dd></div>
       </dl>
       {runLink && <p><Link to={runLink.to}>Open the run: {runLink.label}</Link></p>}
-      <JobSql sql={pin.params?.sql || pin.params?.evidence} />
+      <JobSql sql={pin.params?.sql} evidence={pin.params?.evidence} />
     </>
   );
 }
