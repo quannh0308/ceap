@@ -242,7 +242,7 @@ export function statusJobName(config: StageConfig): string {
 }
 
 export const HOME_PREFIXES = ['ROLLUP#*', 'STATUS#*', 'BRAIN#*', 'MODEL#*@*'];
-export const HEALTH_PREFIXES = ['HEALTH#*', 'HEALTHSTATE#*'];
+export const HEALTH_PREFIXES = ['HEALTH#*', 'HEALTHSTATE#*', 'GAPS#*', 'REMEDY#*@*'];
 export const MONITOR_COST_PREFIX = 'MONITORCOST#';
 
 export function monitorJobName(config: StageConfig): string {

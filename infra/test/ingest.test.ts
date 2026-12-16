@@ -223,7 +223,7 @@ test('the checks job writes only finding items and the API may start only the ch
     expect.objectContaining({
       Action: ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
       Resource: 'arn:aws:dynamodb:eu-west-1:123456789012:table/ceap-test-state',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'DATASET#taxi_trips', 'FEATURES#*', 'AGREEMENT#*', 'DRIFT#*', 'ROLLUP#*', 'STATUS#*', 'BRAIN#*', 'MODEL#*@*', 'HEALTH#*', 'HEALTHSTATE#*'] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'DATASET#taxi_trips', 'FEATURES#*', 'AGREEMENT#*', 'DRIFT#*', 'ROLLUP#*', 'STATUS#*', 'BRAIN#*', 'MODEL#*@*', 'HEALTH#*', 'HEALTHSTATE#*', 'GAPS#*', 'REMEDY#*@*'] } },
     }),
     expect.objectContaining({
       Action: 'dynamodb:PutItem',
