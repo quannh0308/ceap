@@ -303,7 +303,7 @@ def monitor_model(ctx: dict[str, Any], model: dict[str, Any]) -> dict[str, Any] 
 
 
 def raise_change(ctx: dict[str, Any], name: str, state: str, reason: str) -> None:
-    old = health.settle_state(ctx["db"], ctx["table"], name, state, reason)
+    old = health.settle_state(ctx["db"], ctx["table"], name, state, reason, ctx["version"])
     if old is not None and ctx.get("events") is not None and ctx.get("bus"):
         event = health.drift_event(ctx["bus"], name, old, state, reason, ctx["version"])
         ctx["events"].put_events(Entries=[event])

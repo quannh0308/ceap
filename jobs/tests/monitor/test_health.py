@@ -41,3 +41,11 @@ def test_one_change_raises_one_event() -> None:
     assert health.settle_state(db, "t", "m@d", "attention", "x") == "healthy"
     assert health.settle_state(db, "t", "m@d", "attention", "x") is None
     assert health.settle_state(db, "t", "m@d", "healthy", "ok") == "attention"
+
+
+def test_an_older_data_version_does_not_move_the_state() -> None:
+    db = FakeDb()
+    assert health.settle_state(db, "t", "m@d", "watch", "x", 107) == "not_monitored"
+    assert health.settle_state(db, "t", "m@d", "not_monitored", "no reference", 1) is None
+    assert db.items[("HEALTHSTATE#m@d", "STATE")]["state"]["S"] == "watch"
+    assert health.settle_state(db, "t", "m@d", "not_monitored", "too few", 108) is None

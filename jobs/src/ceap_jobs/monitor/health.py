@@ -81,14 +81,17 @@ def read_previous(db: Items, table: str, ref: str, data_version: int) -> dict[st
     return json.loads(older[0]["body"]["S"]) if older else None
 
 
-def settle_state(db: Items, table: str, ref: str, state: str, reason: str) -> str | None:
+def settle_state(
+    db: Items, table: str, ref: str, state: str, reason: str, version: int = 0
+) -> str | None:
     key = {"pk": {"S": f"HEALTHSTATE#{ref}"}, "sk": {"S": STATE_SK}}
     got = db.get_item(TableName=table, Key=key).get("Item")
     old = got["state"]["S"] if got else None
-    if old == state:
+    if old == state or (got and int(got.get("version", {}).get("N", "0")) > version):
         return None
-    db.put_item(TableName=table, Item=key | {"state": {"S": state}, "reason": {"S": reason}})
-    if old is None and state in (HEALTHY, NOT_MONITORED):
+    item = key | {"state": {"S": state}, "reason": {"S": reason}, "version": {"N": str(version)}}
+    db.put_item(TableName=table, Item=item)
+    if state == NOT_MONITORED or (old is None and state == HEALTHY):
         return None
     return old or NOT_MONITORED
 
