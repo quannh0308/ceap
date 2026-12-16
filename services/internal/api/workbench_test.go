@@ -13,6 +13,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/audit"
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/config"
+	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/store"
 )
 
@@ -167,5 +168,29 @@ func TestArchiveCopiesAuditEntriesOnly(t *testing.T) {
 	}
 	if handled, _ := s.ArchiveAudit(context.Background(), json.RawMessage(`{"learnBrains":"x"}`)); handled {
 		t.Fatal("a schedule event is not a stream event")
+	}
+}
+
+func TestActionCountKeepsASQLPinOnlyWhenTheQueryGivesTheSameCount(t *testing.T) {
+	h, pins := newPipelineFixture(t)
+	h.deps.Readouts.Queries = pinQueries{homeQueries: h.queries, rows: [][]string{{"2965"}}}
+	h.deps.Now = func() time.Time { return fixedNow }
+	s := NewServer(config.Config{Stage: "dev"}, h.deps)
+	f := home.Family{ID: "shop_orders"}
+	w := s.pinWriter(f)
+	kindOf := func(id string) string {
+		p, err := w.Read(context.Background(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.Kind
+	}
+	other, err := s.pinActionCount(context.Background(), w, f, "watch", `SELECT count(*) FROM "score_x" WHERE chance > 0.1`, 52)
+	if err != nil || kindOf(other) != "job" {
+		t.Fatalf("a different count keeps a job pin: %v", err)
+	}
+	same, err := s.pinActionCount(context.Background(), w, f, "watch", `SELECT count(*) FROM "score_x" WHERE chance > 0.1`, 2965)
+	if err != nil || kindOf(same) != "sql" || len(pins.items) < 2 {
+		t.Fatalf("the same count gives the sql pin: %v", err)
 	}
 }

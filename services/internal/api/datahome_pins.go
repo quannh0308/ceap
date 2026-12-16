@@ -111,18 +111,24 @@ func (s *Server) pinCustomers(ctx context.Context, w *pin.Writer, f home.Family,
 	return p.ID, err
 }
 
-// pinActionCount pins an action's count: a sql pin of its evidence query when that is a read-only query, counted once per
+// pinActionCount pins an action's count: a sql pin of its evidence query when that query gives the same count, counted once per
 // family version; else a job pin that keeps the evidence.
 func (s *Server) pinActionCount(ctx context.Context, w *pin.Writer, f home.Family, title, evidence string, value float64) (string, error) {
 	params := map[string]string{"family": f.ID, "unit": "count"}
 	if evidence != "" {
 		params["evidence"] = evidence
 	}
-	if evidence == "" || pin.Check(evidence, w.Personal) != nil || w.Runner == nil || s.deps.Home.Blobs == nil {
-		p, err := w.Job(ctx, title, "home", runOf(f), "count of the action "+title, familyReads(f), params, value)
-		return p.ID, err
+	if evidence != "" && pin.Check(evidence, w.Personal) == nil && w.Runner != nil && s.deps.Home.Blobs != nil {
+		id, err := s.pinQuery(ctx, w, f, title, evidence)
+		if err != nil {
+			return "", err
+		}
+		if p, err := w.Read(ctx, id); err != nil || pin.Number(&p) == value {
+			return id, err
+		}
 	}
-	return s.pinQuery(ctx, w, f, title, evidence)
+	p, err := w.Job(ctx, title, "home", runOf(f), "count of the action "+title, familyReads(f), params, value)
+	return p.ID, err
 }
 
 // pinQuery runs a count query once per family version and finds its sql pin again by a PINREF item.

@@ -199,7 +199,13 @@ func (mp *memoPins) action(a *home.Action) (*memo.Action, error) {
 		return nil, err
 	}
 	treated := memo.NewNumber(treatedPin, memo.UnitCount)
-	treated.Value, treated.Text = float64(home.Treated(a.Count, a.Holdout)), memo.FormatValue(float64(home.Treated(a.Count, a.Holdout)), memo.UnitCount)
+	if n := float64(home.Treated(a.Count, a.Holdout)); n != treated.Value {
+		p, err := mp.w.Derived(mp.ctx, "records treated by "+a.Title, fmt.Sprintf("%d records less the %.0f%% control group", a.Count, 100*a.Holdout), []string{id}, n)
+		if err != nil {
+			return nil, err
+		}
+		treated = memo.NewNumber(p, memo.UnitCount)
+	}
 	out := &memo.Action{ID: a.ID, Title: a.Title, Unit: a.Unit, Treated: treated, Holdout: a.Holdout > 0, Blocked: portfolio.Blocked(a)}
 	if a.Chance != nil {
 		out.Chance = mp.job("chance of each record of "+a.Title, "chance of the action's records", *a.Chance, memo.UnitShare)
