@@ -1,4 +1,4 @@
-import { RemovalPolicy, Validations } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Validations } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3tables from 'aws-cdk-lib/aws-s3tables';
@@ -92,6 +92,92 @@ export function buildPersonalReadStatements(config: StageConfig): iam.PolicyStat
     new iam.PolicyStatement({
       actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable'],
       resources: [arn(`catalog/${catalog}`), arn(`database/${catalog}/*`), arn(`table/${catalog}/*`)],
+    }),
+  ];
+}
+
+export const PERSONAL_READ_TAG = 'dataset';
+export const PERSONAL_READ_ACTIONS = ['s3tables:GetTable', 's3tables:GetTableMetadataLocation', 's3tables:GetTableData'];
+
+export function personalReadRoleName(config: StageConfig): string {
+  return `ceap-${config.stage}-personal-read`;
+}
+
+export function personalReadRoleArn(config: StageConfig): string {
+  return `arn:aws:iam::${config.account}:role/${personalReadRoleName(config)}`;
+}
+
+export function personalRunSecretPrefix(config: StageConfig): string {
+  return `ceap/${config.stage}/personal-run/`;
+}
+
+export function buildAssumePersonalReadStatement(config: StageConfig): iam.PolicyStatement {
+  return new iam.PolicyStatement({ actions: ['sts:AssumeRole', 'sts:TagSession'], resources: [personalReadRoleArn(config)] });
+}
+
+export function buildTaggedPersonalReadStatements(config: StageConfig, dataKeyArn: string): iam.PolicyStatement[] {
+  const bucketArn = `arn:aws:s3tables:${config.region}:${config.account}:bucket/${personalBucketName(config)}`;
+  const arn = (resource: string) => `arn:aws:glue:${config.region}:${config.account}:${resource}`;
+  const catalog = personalCatalog(config);
+  const table = `ds_\${aws:PrincipalTag/${PERSONAL_READ_TAG}}`;
+  return [
+    new iam.PolicyStatement({
+      actions: PERSONAL_READ_ACTIONS,
+      resources: [`${bucketArn}/table/*`],
+      conditions: { StringEquals: { 's3tables:namespace': PERSONAL_NAMESPACE, 's3tables:tableName': table } },
+    }),
+    new iam.PolicyStatement({ actions: ['s3tables:GetTableBucket', 's3tables:GetNamespace'], resources: [bucketArn] }),
+    new iam.PolicyStatement({
+      actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable'],
+      resources: [arn(`catalog/${catalog}`), arn(`database/${catalog}/${PERSONAL_NAMESPACE}`), arn(`table/${catalog}/${PERSONAL_NAMESPACE}/${table}`)],
+    }),
+    new iam.PolicyStatement({ actions: ['kms:Decrypt'], resources: [dataKeyArn] }),
+  ];
+}
+
+export interface PersonalReadRoleProps {
+  config: StageConfig;
+  dataKey: kms.IKey;
+  trusted: string[];
+}
+
+export class PersonalReadRole extends Construct {
+  readonly role: iam.Role;
+
+  constructor(scope: Construct, id: string, props: PersonalReadRoleProps) {
+    super(scope, id);
+    const { config } = props;
+    const conditions = {
+      Null: { [`aws:RequestTag/${PERSONAL_READ_TAG}`]: 'false' },
+      'ForAllValues:StringEquals': { 'aws:TagKeys': [PERSONAL_READ_TAG] },
+    };
+    const principals = props.trusted.map((arn) => new iam.ArnPrincipal(arn));
+    this.role = new iam.Role(this, 'Role', {
+      roleName: personalReadRoleName(config),
+      description: 'Reads one personal table, the one named by the session tag dataset that trusted code sets.',
+      assumedBy: new iam.PrincipalWithConditions(new iam.SessionTagsPrincipal(new iam.CompositePrincipal(...principals)), conditions),
+      maxSessionDuration: Duration.hours(1),
+    });
+    buildTaggedPersonalReadStatements(config, props.dataKey.keyArn).forEach((st) => this.role.addToPolicy(st));
+    Validations.of(this.role).acknowledge({
+      id: 'AwsSolutions-IAM5',
+      reason: 'The table wildcard is narrowed by the s3tables:tableName condition to ds_<the session tag dataset>.',
+    });
+  }
+}
+
+export function buildPersonalProbeStatements(config: StageConfig): iam.PolicyStatement[] {
+  const arn = (resource: string) => `arn:aws:glue:${config.region}:${config.account}:${resource}`;
+  const catalog = personalCatalog(config);
+  return [
+    new iam.PolicyStatement({
+      actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable'],
+      resources: [arn(`catalog/${catalog}`), arn(`database/${catalog}/*`), arn(`table/${catalog}/*`)],
+    }),
+    buildAssumePersonalReadStatement(config),
+    new iam.PolicyStatement({
+      actions: ['secretsmanager:CreateSecret', 'secretsmanager:GetSecretValue', 'secretsmanager:DeleteSecret'],
+      resources: [`arn:aws:secretsmanager:${config.region}:${config.account}:secret:${personalRunSecretPrefix(config)}*`],
     }),
   ];
 }

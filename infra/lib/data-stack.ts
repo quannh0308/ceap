@@ -6,11 +6,11 @@ import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import { Construct } from 'constructs';
 import { AnomalyJob } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
-import { IngestJobs, TABLE_CATALOG } from './ingest-jobs';
+import { IngestJobs, PersonalAccess, TABLE_CATALOG } from './ingest-jobs';
 import { JOB_DATABASE_PERMISSIONS, JOB_TABLE_PERMISSIONS, READER_TABLE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
 import { LakeTables } from './lake-tables';
 import { OutcomeSchedules } from './outcome-schedules';
-import { PersonalStore, buildPersonalStatements, personalCatalogId, personalKeyName } from './personal-grants';
+import { PersonalStore, buildPersonalProbeStatements, buildPersonalStatements, personalBucketName, personalCatalogId, personalKeyName, personalReadRoleArn, personalRunSecretPrefix } from './personal-grants';
 import { StageConfig } from './stage-config';
 
 export const NAMESPACE = 'ceap';
@@ -21,6 +21,21 @@ export interface DataStackProps extends StackProps {
   key: kms.IKey;
   landing: s3.IBucket;
   artifacts: s3.IBucket;
+}
+
+function buildPersonalAccess(config: StageConfig, personal: PersonalStore): PersonalAccess {
+  return {
+    statements: buildPersonalStatements(config, personal),
+    args: { '--personal_catalog_id': personalCatalogId(config), '--personal_key_name': personalKeyName(config) },
+    probeStatements: buildPersonalProbeStatements(config),
+    probeArgs: {
+      '--personal_catalog_id': personalCatalogId(config),
+      '--personal_bucket_arn': `arn:aws:s3tables:${config.region}:${config.account}:bucket/${personalBucketName(config)}`,
+      '--read_role_arn': personalReadRoleArn(config),
+      '--run_secret_prefix': personalRunSecretPrefix(config),
+      '--region': config.region,
+    },
+  };
 }
 
 export class DataStack extends Stack {
@@ -56,10 +71,7 @@ export class DataStack extends Stack {
       artifacts,
       tableBucketArn: this.tableBucketArn,
       tableBucketName,
-      personal: {
-        statements: buildPersonalStatements(config, personal),
-        args: { '--personal_catalog_id': personalCatalogId(config), '--personal_key_name': personalKeyName(config) },
-      },
+      personal: buildPersonalAccess(config, personal),
     });
     this.anomaly = new AnomalyJob(this, 'AnomalyJob', { config, key, tableBucketArn: this.tableBucketArn, tableBucketName, securityConfiguration: this.jobs.securityConfiguration });
     this.grantJobs(config, tableBucketName, namespace);
@@ -80,6 +92,9 @@ export class DataStack extends Stack {
     const ingestDatabase = grantDatabase(this, 'IngestDatabaseGrant', { ...ingestGrant, permissions: JOB_DATABASE_PERMISSIONS });
     ingestDatabase.addResourceDependency(namespace);
     grantTables(this, 'IngestTablesGrant', { ...ingestGrant, permissions: JOB_TABLE_PERMISSIONS }).addResourceDependency(ingestDatabase);
+    const probeGrant = { ...jobGrant, roleArn: this.jobs.probeRole.roleArn };
+    grantDatabase(this, 'ProbeDatabaseGrant', { ...probeGrant, permissions: ['DESCRIBE'] }).addResourceDependency(namespace);
+    grantTables(this, 'ProbeTablesGrant', { ...probeGrant, permissions: READER_TABLE_PERMISSIONS }).addResourceDependency(namespace);
     const anomalyGrant = { config, tableBucketName, database: NAMESPACE, roleArn: this.anomaly.role.roleArn };
     grantDatabase(this, 'AnomalyDatabaseGrant', { ...anomalyGrant, permissions: ['DESCRIBE'] }).addResourceDependency(namespace);
     grantTables(this, 'AnomalyTablesGrant', { ...anomalyGrant, permissions: READER_TABLE_PERMISSIONS }).addResourceDependency(namespace);

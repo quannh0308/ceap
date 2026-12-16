@@ -39,8 +39,13 @@ test('the personal key is a generated secret encrypted with the stage key', () =
   });
 });
 
-test('only the ingest role can reach the personal bucket, its catalog and the key; the executor only reads it to send', () => {
-  expect(findRolesNaming('ceap-test-personal').sort()).toEqual(['ceap-test-executor-eu-west-1', 'ceap-test-glue-ingest-eu-west-1']);
+test('only the ingest role can reach the personal bucket, its catalog and the key; the executor, the read role and the probe only read it', () => {
+  expect(findRolesNaming('ceap-test-personal').sort()).toEqual([
+    'ceap-test-executor-eu-west-1',
+    'ceap-test-glue-ingest-eu-west-1',
+    'ceap-test-glue-probe-eu-west-1',
+    'ceap-test-personal-read',
+  ]);
   const secret = Object.keys(data.findResources('AWS::SecretsManager::Secret', { Properties: { Name: personalKeyName(testConfig) } }))[0];
   expect(findRolesNaming(secret)).toEqual(['ceap-test-glue-ingest-eu-west-1']);
   const bucket = Object.keys(data.findResources('AWS::S3Tables::TableBucket', { Properties: { TableBucketName: 'ceap-test-personal' } }))[0];
@@ -66,7 +71,9 @@ test('the ingest job runs as the ingest role and gets the personal arguments', (
 
 test('the executor reads the personal bucket to send and never writes it or reads the key', () => {
   const control = Template.fromStack(stacks.control);
-  const policies = Object.values(control.findResources('AWS::IAM::Policy')).filter((p) => JSON.stringify(p.Properties.PolicyDocument).includes('ceap-test-personal'));
+  const policies = Object.values(control.findResources('AWS::IAM::Policy')).filter(
+    (p) => JSON.stringify(p.Properties.PolicyDocument).includes('ceap-test-personal') && JSON.stringify(p.Properties.Roles).includes('Executor'),
+  );
   expect(policies).toHaveLength(1);
   const text = JSON.stringify(policies[0].Properties.PolicyDocument);
   expect(text).toContain('s3tables:GetTableData');
@@ -74,5 +81,46 @@ test('the executor reads the personal bucket to send and never writes it or read
   control.hasResourceProperties('AWS::Lambda::Function', {
     FunctionName: 'ceap-test-executor',
     Environment: { Variables: Match.objectLike({ CEAP_PERSONAL_CATALOG: 's3tablescatalog/ceap-test-personal' }) },
+  });
+});
+
+test('the read role trusts only named roles, only with the tag dataset, and reads only ds_<tag>', () => {
+  const control = Template.fromStack(stacks.control);
+  control.hasResourceProperties('AWS::IAM::Role', {
+    RoleName: 'ceap-test-personal-read',
+    MaxSessionDuration: 3600,
+    AssumeRolePolicyDocument: {
+      Statement: [
+        {
+          Action: ['sts:AssumeRole', 'sts:TagSession'],
+          Effect: 'Allow',
+          Principal: { AWS: 'arn:aws:iam::123456789012:role/ceap-test-glue-probe-eu-west-1' },
+          Condition: { Null: { 'aws:RequestTag/dataset': 'false' }, 'ForAllValues:StringEquals': { 'aws:TagKeys': ['dataset'] } },
+        },
+      ],
+    },
+  });
+  const role = Object.keys(control.findResources('AWS::IAM::Role', { Properties: { RoleName: 'ceap-test-personal-read' } }))[0];
+  const policy = Object.values(control.findResources('AWS::IAM::Policy')).find((p) => JSON.stringify(p.Properties.Roles).includes(role))!;
+  const statements = policy.Properties.PolicyDocument.Statement as { Action: string | string[]; Condition?: Record<string, Record<string, string>> }[];
+  const tableReads = statements.filter((st) => [st.Action].flat().some((a) => ['s3tables:GetTable', 's3tables:GetTableData', 's3tables:GetTableMetadataLocation'].includes(a)));
+  expect(tableReads).toHaveLength(1);
+  expect(tableReads[0].Condition).toEqual({ StringEquals: { 's3tables:namespace': 'ceap', 's3tables:tableName': 'ds_${aws:PrincipalTag/dataset}' } });
+  expect(JSON.stringify(statements)).not.toMatch(/s3tables:\*|Put|Create|Delete|secretsmanager/);
+});
+
+test('the probe job holds no s3tables right on the personal bucket and assumes the read role', () => {
+  const probe = Object.values(data.findResources('AWS::IAM::Policy')).filter((p) => JSON.stringify(p.Properties.Roles).includes('ProbeRole'));
+  const text = JSON.stringify(probe.map((p) => p.Properties.PolicyDocument));
+  expect(text).toContain('arn:aws:iam::123456789012:role/ceap-test-personal-read');
+  expect(text).toContain('secret:ceap/test/personal-run/*');
+  expect(text).not.toContain('personal-key');
+  const statements = probe.flatMap((p) => p.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[]);
+  const personalTables = statements.filter((st) => [st.Action].flat().some((a) => a.startsWith('s3tables:')) && JSON.stringify(st.Resource).includes('ceap-test-personal'));
+  expect(personalTables).toEqual([]);
+  data.hasResourceProperties('AWS::Glue::Job', {
+    Name: 'ceap-test-personal-probe',
+    GlueVersion: '5.0',
+    DefaultArguments: Match.objectLike({ '--read_role_arn': 'arn:aws:iam::123456789012:role/ceap-test-personal-read', '--run_secret_prefix': 'ceap/test/personal-run/' }),
   });
 });

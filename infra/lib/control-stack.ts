@@ -21,7 +21,7 @@ import { NAMESPACE } from './data-stack';
 import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
 import { addBrainSchedule } from './brain-schedule';
-import { brainJobName, busName, checksJobName, monitorJobName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
+import { brainJobName, busName, checksJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { MonitorGate } from './monitor-job';
 import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
@@ -35,7 +35,7 @@ import { OpsDashboard } from './ops-dashboard';
 import { WorkQueue, buildQueueSendStatement } from './work-queue';
 import { SloAlarms, buildAlarmReadStatement } from './slo-alarms';
 import { OpsAgent } from './ops-agent';
-import { buildPersonalReadStatements, personalCatalog } from './personal-grants';
+import { PersonalReadRole, buildPersonalReadStatements, personalCatalog } from './personal-grants';
 import { StageConfig } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
 
@@ -535,6 +535,7 @@ export class ControlStack extends Stack {
   private createExecutorFunction(props: ControlStackProps): lambda.Function {
     const { config } = props;
     const name = `ceap-${config.stage}-executor`;
+    new PersonalReadRole(this, 'PersonalRead', { config, dataKey: props.key, trusted: [`arn:aws:iam::${config.account}:role/${probeRoleName(config)}`] });
     const logGroup = this.createLogGroup('ExecutorLogs', `/aws/lambda/${name}`, config);
     const statements = buildExecutorStatements({
       ...props,

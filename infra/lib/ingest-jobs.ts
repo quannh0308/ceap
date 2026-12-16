@@ -39,11 +39,14 @@ export interface IngestJobsProps {
 export interface PersonalAccess {
   statements: iam.PolicyStatement[];
   args: Record<string, string>;
+  probeStatements: iam.PolicyStatement[];
+  probeArgs: Record<string, string>;
 }
 
 export class IngestJobs extends Construct {
   readonly role: iam.Role;
   readonly ingestRole: iam.Role;
+  readonly probeRole: iam.Role;
   readonly ingestJobName: string;
   readonly profileJobName: string;
   readonly gapsJobName: string;
@@ -76,12 +79,8 @@ export class IngestJobs extends Construct {
     };
     this.ingestJobName = this.createJob(config, 'ingest', { ...args, ...props.personal.args }, security, GLUE_TIMEOUT_MINUTES, this.ingestRole).ref;
     this.profileJobName = this.createJob(config, 'profile', args, security).ref;
-    const gapsArgs = {
-      ...args,
-      '--state_table': stateTableName(config),
-      '--bus_name': busName(config),
-      '--additional-python-modules': PROGRAM_MODULES,
-    };
+    this.probeRole = this.createProbeJob(props, args, security, library);
+    const gapsArgs = { ...args, '--state_table': stateTableName(config), '--bus_name': busName(config), '--additional-python-modules': PROGRAM_MODULES };
     this.gapsJobName = this.createJob(config, 'gaps', gapsArgs, security, GAPS_TIMEOUT_MINUTES).ref;
     this.outcomesJobName = this.createJob(config, 'outcomes', gapsArgs, security).ref;
     const stateArgs = { ...args, '--state_table': stateTableName(config) };
@@ -97,6 +96,13 @@ export class IngestJobs extends Construct {
     this.scoreJobName = this.createJob(config, 'score', { ...scoreArgs, '--bus_name': busName(config) }, security).ref;
     const taxiArgs = { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY), '--state_table': stateTableName(config) };
     this.taxiLoadJobName = this.createJob(config, 'taxi-load', taxiArgs, security).ref;
+  }
+
+  private createProbeJob(props: IngestJobsProps, args: Record<string, string>, security: string, library: assets.Asset): iam.Role {
+    const role = this.createRole(props, 'ProbeRole', probeRoleName(props.config), props.personal.probeStatements);
+    library.grantRead(role);
+    this.createJob(props.config, 'personal-probe', { ...args, ...props.personal.probeArgs }, security, GLUE_TIMEOUT_MINUTES, role);
+    return role;
   }
 
   private createJob(config: StageConfig, name: string, args: Record<string, string>, security: string, timeout = GLUE_TIMEOUT_MINUTES, role = this.role): glue.CfnJob {
@@ -205,6 +211,10 @@ export function buildCatalogStatements(props: IngestJobsProps): iam.PolicyStatem
       conditions: { StringEquals: { 'cloudwatch:namespace': 'Glue' } },
     }),
   ];
+}
+
+export function probeRoleName(config: StageConfig): string {
+  return `ceap-${config.stage}-glue-probe-${config.region}`;
 }
 
 export function stateTableName(config: StageConfig): string {
