@@ -62,7 +62,7 @@ lifecycle, whether or not it has its own row.
 | **Model** | a trained scorer for one program decision | name, target, features | `response-propensity` |
 | **Model version** | one trained copy with its metrics: the champion model or a challenger | version, metrics, status (`candidate`, `champion`, `rejected`, `retired`, `failed_checks`, `no_labels`), reason, recipe, trust (milestone 38) | v5, champion |
 
-### Organize: who owns what and who may do what (milestones 41a and 41b1)
+### Organize: who owns what and who may do what (milestones 41a, 41b1 and 41b2)
 
 | Entity | What it is | Key fields | Example (invented) |
 |---|---|---|---|
@@ -80,6 +80,10 @@ lifecycle, whether or not it has its own row.
 | **Guard** | the code generated from the declarations that every caller acting for a person goes through: the web app, the MCP tools and the ops agent; it answers 404 outside reach, 403 inside reach without the right | operation, person (`sub`), objects | `services/internal/access/guard_gen.go` |
 | **Shadow refusal** | a refusal the guard logs in mode `log` without refusing, so an admin sees what `on` would refuse | operation, person, object, right, status | `access_denied_shadow`, `GetDataBrain`, `dataset:paysim`, 404 |
 | **Run approval rule** | who may approve a program's live run: `approve` on its owning unit, or a place on its run approver list together with `build` there; checked again at each use of an approval token | program, person | a listed scientist of Fraud approves; a listed viewer does not |
+| **Unit filter** | the `unit` query parameter of a list; it keeps the objects owned in that unit's subtree, and a unit outside reach answers 404; milestone 41b2 | unit id | `GET /datasets?unit=u_fraud` |
+| **Unit reach** | the reach of the unit that owns an object, used when the system works for that object: question mining, link discovery, the data home and the brain of a family use the reach of the family's owning unit | unit, as a scientist of it | mining `olist_orders` uses Orders and delivery's reach |
+| **Link grant rule** | a family takes a dataset of another unit only through a `use` grant, and joins on a hashed personal key (`__h`) only when that grant has `joinHashed` | grant level, `joinHashed` | `paysim` joins Olist only with a `use` grant to Orders and delivery |
+| **Hidden personal fields** | a person who holds a dataset only through a grant gets its responses without the personal column findings (`schema.personal`, `roles.personalData`) and with `personalHidden: true` | `personalHidden` | a Payments analyst reading Customer care's reviews |
 | **Fixed principal** | a caller that is not a person and whose role is set in code: the ops agent is a viewer of the root unit, so it reads every object and changes none | name, role | `agent`, viewer of `u_root` |
 
 ## 2. Lifecycles

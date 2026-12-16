@@ -86,23 +86,23 @@ Risks that could double a part:
 
 ## Part 41b2: Reach inside lists, mining and responses (4-5 days)
 
-- [ ] 41b2.1 `access.InReach` in every catalog read (1.5-2 days)
-  - [ ] 1.1 Test first: a grep test fails when code in `services/internal` reads `CATALOG#DATASET` or `CATALOG#PROGRAM` without a reach; mining on `olist_*` while `paysim` exists finds no PaySim link
-  - [ ] 1.2 Reach in `readCatalog`, `Discover`, the home refresh, `LearnBrains` family assembly, lineage and search; a link candidate of another unit needs a `use` grant, and `joinHashed` on a `__h` key
+- [x] 41b2.1 `access.InReach` in every catalog read (1.5-2 days)
+  - [x] 1.1 Test first: a grep test fails when code in `services/internal` reads `CATALOG#DATASET` or `CATALOG#PROGRAM` without a reach; mining on `olist_*` while `paysim` exists finds no PaySim link
+  - [x] 1.2 Reach in `readCatalog`, `Discover`, the home refresh, `LearnBrains` family assembly, lineage and search; a link candidate of another unit needs a `use` grant, and `joinHashed` on a `__h` key
   - _Requirements: 5.2, 5.3, 6.4_
 
-- [ ] 41b2.2 Lists and pins (1 day)
-  - [ ] 2.1 Test first: every list returns only objects in reach and takes `unit`; `listProposals` drops datasets outside reach; alarms and agent settings need a role on the root; a pin needs `read` on each dataset it names
+- [x] 41b2.2 Lists and pins (1 day)
+  - [x] 2.1 Test first: every list returns only objects in reach and takes `unit`; `listProposals` drops datasets outside reach; alarms and agent settings need a role on the root; a pin needs `read` on each dataset it names
   - _Requirements: 5.1, 5.4, 5.5_
 
-- [ ] 41b2.3 Personal fields for grant holders (0.5-1 day)
-  - [ ] 3.1 Test first: list every response type with a `personal` field; through a grant each comes back without it and with `personalHidden`; through a role it is unchanged
+- [x] 41b2.3 Personal fields for grant holders (0.5-1 day)
+  - [x] 3.1 Test first: list every response type with a `personal` field; through a grant each comes back without it and with `personalHidden`; through a role it is unchanged
   - _Requirements: 7.2_
 
-- [ ] 41b2.4 Isolation tests (1 day)
-  - [ ] 4.1 Test: every guard method as a scientist of Orders and delivery on a Fraud object gives 404; as a viewer of Retail gives the role's answer; as a root admin gives 200
-  - [ ] 4.2 The named case: dataset `paysim`, its models, its personal findings and its memo, each 404; smoke `org_test.go` on dev with two users
-  - [ ] 4.3 Shadow refusal log in `log` mode; the 7-day count on Settings > Organization
+- [x] 41b2.4 Isolation tests (1 day)
+  - [x] 4.1 Test: every guard method as a scientist of Orders and delivery on a Fraud object gives 404; as a viewer of Retail gives the role's answer; as a root admin gives 200
+  - [x] 4.2 The named case: dataset `paysim`, its models, its personal findings and its memo, each 404; smoke `org_test.go` on dev with two users
+  - [x] 4.3 Shadow refusal log in `log` mode; the 7-day count on Settings > Organization
   - _Requirements: 6.1, 6.2, 6.5, 6.6_
 
 ## Part 41c: Jobs and personal data by unit (4.5-5.5 days)

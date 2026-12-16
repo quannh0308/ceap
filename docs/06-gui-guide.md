@@ -525,10 +525,21 @@ member count and your role. Units above your reach show as names only,
 with "Above your reach: name only", and sibling teams are not shown. An
 admin adds a unit below a unit they administer, with any kind. A line at
 the bottom says what the access checks do now: Off, Log (CEAP records what
-it would refuse and refuses nothing) or On. **Members** lists the roles on
+it would refuse and refuses nothing) or On. In Log and On the same line
+counts the calls that On would have refused in the last 7 days and names
+the operations refused most often (milestone 41b2). **Members** lists the roles on
 the picked unit and the roles held above it as "from <unit>". An admin of
 the unit adds a person with a role, changes a role in its row and removes
 it. A change holds on the person's next request, within 60 seconds.
+
+Since milestone 41b2 every list shows only what you reach: datasets,
+programs, models, memos, reports, proposals and search hits. A dataset that
+your unit reads through a grant shows "Your unit reads this table through
+a grant, so which columns hold personal data is not shown" above its
+columns. A lineage strip leaves out source tables of another unit and says
+"2 sources in another unit". A memo number whose pin reads a dataset you
+may not read shows its value with "(source in another unit)" and no
+source button.
 
 The gear in the top bar opens Settings with **Agent access**,
 **Operations agent**, **Organization** and **About**.

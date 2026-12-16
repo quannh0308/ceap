@@ -555,7 +555,7 @@ the same record from `score/online.py`. No action role, lake grant or
 program SQL may read a `shadow_` table. Routes: `GET /models/{name}/health`,
 `GET /models/{name}/drift`. MCP read tool: `get_model_health`.
 
-### Organizations and teams (milestones 41a and 41b1)
+### Organizations and teams (milestones 41a, 41b1 and 41b2)
 
 CEAP keeps one tree of **org units** per deployment. The root is the
 **organization**. Full rules: `docs/15-company-data.md`, section
@@ -595,7 +595,28 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   at each use of an approval token. The ops agent is a viewer of the root
   unit. In mode `log` each refusal is logged as `access_denied_shadow` and
   nothing is refused; in mode `on` the handlers' own approver checks give
-  way to the guard. Scheduled events (`RouteEvents`) run as the system.
+  way to the guard. Scheduled events (`RouteEvents`) pass no guard; since
+  41b2 they work with the reach of the object's owning unit.
+- **Reach inside lists, mining and responses (milestone 41b2).** The
+  guard puts the person's reach (`access.InReach`) on each call. Every
+  catalog read takes a reach: `Catalog.ListDatasets` and `ListPrograms`
+  have a reach argument, and a test fails when code in `services/internal`
+  names `CATALOG#DATASET` or `CATALOG#PROGRAM` outside the store. Lists
+  (datasets, programs, models, memos, reports, proposals, search) keep
+  only objects in reach and take `unit` to keep one subtree. Mining,
+  link discovery, the data home and the brain of a family use the reach
+  of the family's owning unit (`access.ObjectReach`), so a scheduled event
+  no longer runs over every dataset. A dataset of another unit joins a
+  family only through a `use` grant, and on a `__h` key only with
+  `joinHashed`. A grant holder gets `getDataset` and
+  `getDatasetInsights` without personal column findings and with
+  `personalHidden`. Lineage drops sources outside reach and counts them
+  (`otherUnitSources`); a memo number over such a source shows its value
+  with `otherUnit`. Alarms and agent settings need a role on the root
+  unit. In mode `log` each of these filters keeps the object and logs
+  `access_denied_shadow`; a log metric filter counts them per operation
+  (`ceap-<stage>/access`, `ShadowRefusals`), and `GET /org/enforce`
+  returns the last 7 days.
 - **Routes.** `GET/POST /org/units`, `GET/PUT/DELETE /org/units/{id}`,
   `POST /org/units/{id}/move`, `GET /org/units/{id}/members`,
   `PUT/DELETE /org/units/{id}/members/{sub}`, `GET /me/units`,

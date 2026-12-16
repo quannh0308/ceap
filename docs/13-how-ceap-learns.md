@@ -251,6 +251,8 @@ The learning parts above act on objects that a unit owns (`docs/05-entities.md`,
 
 **Run approval rule.** A live run of a program, and an approval token for it, needs `approve` on the program's owning unit, or a place on the program's run approver list with `build` there. A token is checked again at each use, so it stops within 60 seconds of its granter losing the right. In CEAP: `access.Guard.RunApprovers` in `services/internal/access/rules.go`.
 
+**Unit reach (milestone 41b2).** Mining a family's questions, finding its links, refreshing its data home and relearning its brain run for the unit that owns the family's main dataset. They read only datasets in that unit's reach, so mining `olist_*` in Orders and delivery never finds `paysim` in Fraud. A dataset of another unit joins the family only through a `use` grant, and on a hashed personal key (`__h`) only when the grant has `joinHashed`. In CEAP: `access.Decider.ObjectReach` and `Reach.Linkable` in `services/internal/access/reach.go`, used by `admitIn` in `services/internal/api/reach.go`.
+
 ## Known limits (milestone 38)
 
 - **Training-serving skew in the bad-review rule.** The band "not delivered when reviewed" (59.8% on Olist, `docs/12-real-data.md`) uses the delivery state at the review time. At prediction time an open order has no review, so its review time is unknown. Open orders get this band rate, which comes from reviewed orders that may differ from them. The bad-review features have the same gap (`gate_delivery`).
