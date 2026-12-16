@@ -73,8 +73,9 @@ def test_a_planted_bad_slice_is_confirmed_first() -> None:
     got = slices.analyse(rows, chances, KINDS, draws=300)
     top = got["confirmed"][0]
     assert (top["feature"], top["value"]) == ("state", "RJ")
-    assert top["low"] > 0
+    assert top["low"] >= slices.MIN_LOW
     assert top["examples"] > 1000
+    assert got["held"] >= len(got["confirmed"]) >= 1
 
 
 def test_one_hundred_null_slices_confirm_none() -> None:
@@ -109,3 +110,4 @@ def test_drift_impact_counts_only_features_above_noise() -> None:
     assert [g["feature"] for g in got] == ["days", "items"]
     assert abs(sum(g["impact"] for g in got) - 1) < 1e-3
     assert got[0]["impact"] == 0.8
+

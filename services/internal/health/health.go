@@ -155,6 +155,8 @@ type Point struct {
 	Challenger        Side    `json:"challenger"`
 	Gap               *Bound  `json:"gap"`
 	ChallengerGain    float64 `json:"challengerGainAtTop"`
+	ChampionCalib     *float64 `json:"championCalibration,omitempty"`
+	ChallengerCalib   *float64 `json:"challengerCalibration,omitempty"`
 }
 
 type Shadow struct {

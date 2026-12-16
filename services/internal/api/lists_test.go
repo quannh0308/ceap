@@ -79,7 +79,7 @@ func TestListRoutesReturnTheirItems(t *testing.T) {
 		path string
 		want []any
 	}{
-		{"/datasets", []any{map[string]any{"id": "online_retail", "version": 2.0, "status": "READY", "rowCount": 3000.0, "updatedAt": "2026-12-09T08:00:00Z"}}},
+		{"/datasets", []any{map[string]any{"id": "online_retail", "version": 2.0, "status": "READY", "rowCount": 3000.0, "updatedAt": "2026-12-09T08:00:00Z", "confirmed": false}}},
 		{"/programs", []any{
 			map[string]any{"id": "review-request", "version": 3.0, "dataset": "online_retail", "lastRunStatus": "awaiting_approval"},
 			map[string]any{"id": "catalog-fill", "version": 1.0, "dataset": "catalog"},

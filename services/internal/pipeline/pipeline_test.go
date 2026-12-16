@@ -13,6 +13,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/business"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/health"
 	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/packs"
 	"github.com/quannh0308/ceap/services/internal/pin"
@@ -245,5 +246,19 @@ func TestLineageRunsFromTheRecipeToTheActionsThatUseTheModel(t *testing.T) {
 	}
 	if m, ok := FindModel(in.Brain, "repurchase@orders"); !ok || m.Version != 2 {
 		t.Fatal("find by ref")
+	}
+}
+
+func TestRemedyCardNamesTheModelsThatWaitAndLinksToThem(t *testing.T) {
+	in := olist()
+	in.Health = map[string]*health.Record{"review-writer@olist": {Gaps: &health.GapsLine{Confirmed: 1}}, "goal@olist": {}}
+	in.Waiting = map[string]int{"review-writer@olist": 4, "goal@olist": 4}
+	p := read(t, in)
+	c := p.Production[3]
+	if c.State != Attention || !strings.HasPrefix(c.Text, "2 models wait for a person: goal (rung 4), review-writer (rung 4).") || c.Link != "/models/goal@olist/remedy" {
+		t.Fatalf("remedy %+v", c)
+	}
+	if g := p.Production[2]; g.Link != "/models/review-writer@olist/gaps" {
+		t.Fatalf("gaps %+v", g)
 	}
 }

@@ -1,5 +1,7 @@
 import { screen, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers } from '../../demo/handlers';
+import { DEMO_HEALTH } from '../../demo/health';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
 import { scaleOf } from './healthQueries';
@@ -51,4 +53,14 @@ test('the portfolio health column links to the model health page', async () => {
 test('the drift scale always shows the 0.2 line', () => {
   expect(scaleOf([])).toBe(0.3);
   expect(scaleOf([{ psi: 0.9, nullPsi: 0.01 } as never])).toBe(0.9);
+});
+
+test('the health page says which version the check measured, which weights it shows and what the gate reads', async () => {
+  server.use(http.get(`${API}/models/:name/health`, () => HttpResponse.json({ ...DEMO_HEALTH, champion: 23, previous: 22, weightsVersion: 23,
+    measured: 'This check measured version 21, not the champion, version 23.', barText: 'The gate reads the test set, not these rows.' })));
+  renderApp(`/models/${DEMO_HEALTH.ref}/health`);
+  expect(await screen.findByText('This check measured version 21, not the champion, version 23.')).toBeInTheDocument();
+  expect(screen.getByText('The gate reads the test set, not these rows.')).toBeInTheDocument();
+  expect(screen.getByText(/Each weight in the model is that of version 23./)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'How CEAP learns' })).toHaveAttribute('href', expect.stringContaining('docs/13-how-ceap-learns.md'));
 });

@@ -31,6 +31,7 @@ type Input struct {
 	RowPins  map[string]string
 	Runs     map[string]Run
 	Health   map[string]*health.Record
+	Waiting  map[string]int
 }
 
 // Run is the job run that made a number: its id and start time, when CEAP keeps them.

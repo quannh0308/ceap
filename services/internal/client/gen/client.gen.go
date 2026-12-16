@@ -2452,6 +2452,9 @@ type DatasetStatus string
 
 // DatasetSummary defines model for DatasetSummary.
 type DatasetSummary struct {
+	// Confirmed Whether a person confirmed what the columns mean; a data home exists only then
+	Confirmed *bool `json:"confirmed,omitempty"`
+
 	// Family The family a table belongs to - its main dataset and the name every page shows
 	Family    *FamilyRef    `json:"family,omitempty"`
 	Id        string        `json:"id"`
@@ -3016,8 +3019,11 @@ type LabelDelay struct {
 	HorizonDays *int    `json:"horizonDays,omitempty"`
 	Late        bool    `json:"late"`
 	NewestLabel *string `json:"newestLabel,omitempty"`
-	Pin         string  `json:"pin"`
-	Waiting     int     `json:"waiting"`
+
+	// Note Why the waiting count is not counted
+	Note    *string `json:"note,omitempty"`
+	Pin     *string `json:"pin,omitempty"`
+	Waiting int     `json:"waiting"`
 }
 
 // LearnedModel defines model for LearnedModel.
@@ -3377,6 +3383,9 @@ type ModelGaps struct {
 	Examples int           `json:"examples"`
 	Features []DriftImpact `json:"features"`
 
+	// Held How many of the top 10 on half A held on half B
+	Held *int `json:"held,omitempty"`
+
 	// ModelVersion The version whose chances the slices score
 	ModelVersion *int   `json:"modelVersion,omitempty"`
 	Name         string `json:"name"`
@@ -3406,7 +3415,10 @@ type ModelGaps struct {
 // ModelHealth defines model for ModelHealth.
 type ModelHealth struct {
 	// Attention Why the model needs attention outside the monitor
-	Attention  *string `json:"attention,omitempty"`
+	Attention *string `json:"attention,omitempty"`
+
+	// BarText What the champion bar measured on the newest version's own test set
+	BarText    *string `json:"barText,omitempty"`
 	Challenger *int    `json:"challenger,omitempty"`
 
 	// ChallengerRole What the challenger is
@@ -3458,6 +3470,9 @@ type ModelHealth struct {
 
 	// Verdict Example: Healthy on data version 5: no feature moved beyond noise.
 	Verdict string `json:"verdict"`
+
+	// WeightsVersion The version whose feature weights the drift rows show
+	WeightsVersion *int `json:"weightsVersion,omitempty"`
 }
 
 // ModelHealthLine defines model for ModelHealthLine.
@@ -4755,14 +4770,20 @@ type ShadowCount struct {
 type ShadowPoint struct {
 	ChallengerAuc float64 `json:"challengerAuc"`
 
+	// ChallengerCalibration Calibration error of the challenger on these records
+	ChallengerCalibration *float64 `json:"challengerCalibration,omitempty"`
+
 	// ChallengerGain How many more positives the challenger finds in the top 10% than what decides
 	ChallengerGain    *float64 `json:"challengerGain,omitempty"`
 	ChallengerHigh    float64  `json:"challengerHigh"`
 	ChallengerLow     float64  `json:"challengerLow"`
 	ChallengerVersion int      `json:"challengerVersion"`
 	ChampionAuc       float64  `json:"championAuc"`
-	ChampionHigh      float64  `json:"championHigh"`
-	ChampionLow       float64  `json:"championLow"`
+
+	// ChampionCalibration Calibration error of what decides on these records
+	ChampionCalibration *float64 `json:"championCalibration,omitempty"`
+	ChampionHigh        float64  `json:"championHigh"`
+	ChampionLow         float64  `json:"championLow"`
 
 	// ChampionVersion Absent when the rule decides
 	ChampionVersion *int    `json:"championVersion,omitempty"`

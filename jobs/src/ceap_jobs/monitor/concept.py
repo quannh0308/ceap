@@ -104,6 +104,8 @@ def compare_shadow(
             "interval": bound(aucs["challenger"]),
         },
         "challengerGainAtTop": round(gain, 4),
+        "championCalibration": round(calibration_fast(c, y), 4),
+        "challengerCalibration": round(calibration_fast(h, y), 4),
         "gap": bound(aucs["gap"]),
         "championGainOverChallenger": round(
             measure_gain(count_top_fast(c, y), count_top_fast(h, y)), 4

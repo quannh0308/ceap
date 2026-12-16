@@ -36,7 +36,8 @@ func (s *Server) ListDatasets(ctx context.Context, req gen.ListDatasetsRequestOb
 	items := make([]gen.DatasetSummary, 0, len(datasets))
 	for i := range datasets {
 		d := &datasets[i]
-		item := gen.DatasetSummary{Id: d.ID, Version: d.Version, Status: gen.DatasetStatus(d.Status), RowCount: d.RowCount, UpdatedAt: d.UpdatedAt.UTC()}
+		confirmed := !d.Schema.ConfirmedAt.IsZero()
+		item := gen.DatasetSummary{Id: d.ID, Version: d.Version, Status: gen.DatasetStatus(d.Status), RowCount: d.RowCount, UpdatedAt: d.UpdatedAt.UTC(), Confirmed: &confirmed}
 		if p, ok := places[d.ID]; ok {
 			item.Family = &gen.FamilyRef{Id: p.Main, Name: p.Name}
 		}

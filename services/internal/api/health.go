@@ -113,7 +113,10 @@ func (s *Server) GetModelHealth(ctx context.Context, req gen.GetModelHealthReque
 	}
 	out.Steps, out.Attention, out.Next, out.ChallengerRole = loop.steps, optional(loop.attention), optional(loop.next), optional(loop.role)
 	out.Champion, out.Previous, out.Measured = positive(loop.champion), positive(loop.previous), optional(loop.measured)
-	out.GateText = optional(gateText(r))
+	out.GateText, out.BarText = optional(gateText(r)), optional(barText(m))
+	if m != nil && len(m.Drivers) > 0 {
+		out.WeightsVersion = positive(m.Version)
+	}
 	if r == nil {
 		out.State, out.Reason, out.Verdict = health.NotMonitored, health.NotYet, health.NotYet
 		if loop.attention != "" {
@@ -188,6 +191,9 @@ func (s *Server) pinHealth(ctx context.Context, w *pin.Writer, r *health.Record,
 	if r.Replay != "" {
 		params["replay"] = r.Replay
 	}
+	if r.At != "" {
+		params["runStarted"] = r.At
+	}
 	p, err := w.Job(ctx, label, monitorJobLabel, cmpText(r.RunID == "", "weekly check "+r.Day, r.RunID), output, healthReads(r), params, value)
 	return p.ID, err
 }
@@ -224,11 +230,16 @@ func (s *Server) fillHealth(ctx context.Context, w *pin.Writer, out *gen.ModelHe
 }
 
 func (s *Server) fillLabels(ctx context.Context, w *pin.Writer, out *gen.ModelHealth, r *health.Record) error {
-	id, err := s.pinHealth(ctx, w, r, "predictions that wait for a label", "records of the newest 60 days with no label yet", "count", float64(r.Labels.Waiting))
-	if err != nil {
-		return err
+	if strings.HasPrefix(out.Name, "goal-") {
+		out.Labels = &gen.LabelDelay{NewestLabel: r.Labels.NewestLabel, HorizonDays: r.Labels.HorizonDays, Late: r.Labels.Late,
+			Note: optional("Not counted: a goal model's label joins several outcomes, and the monitor does not build goal labels yet, so it cannot tell which records still wait.")}
+	} else {
+		id, err := s.pinHealth(ctx, w, r, "predictions that wait for a label", "records of the newest 60 days with no label yet", "count", float64(r.Labels.Waiting))
+		if err != nil {
+			return err
+		}
+		out.Labels = &gen.LabelDelay{NewestLabel: r.Labels.NewestLabel, Waiting: r.Labels.Waiting, HorizonDays: r.Labels.HorizonDays, Late: r.Labels.Late, Pin: &id}
 	}
-	out.Labels = &gen.LabelDelay{NewestLabel: r.Labels.NewestLabel, Waiting: r.Labels.Waiting, HorizonDays: r.Labels.HorizonDays, Late: r.Labels.Late, Pin: id}
 	if c, err := s.convertConcept(ctx, w, r); err != nil {
 		return err
 	} else if c != nil {
@@ -242,7 +253,8 @@ func (s *Server) fillLabels(ctx context.Context, w *pin.Writer, out *gen.ModelHe
 		}
 		out.Points = append(out.Points, gen.ShadowPoint{DataVersion: p.DataVersion, ChampionVersion: p.ChampionVersion, ChallengerVersion: derefInt(p.ChallengerVersion),
 			Records: p.Records, Positives: p.Positives, ChampionAuc: p.Champion.AUC, ChampionLow: p.Champion.Interval.Low, ChampionHigh: p.Champion.Interval.High,
-			ChallengerAuc: p.Challenger.AUC, ChallengerLow: p.Challenger.Interval.Low, ChallengerHigh: p.Challenger.Interval.High, Pin: pid, ChallengerGain: &p.ChallengerGain})
+			ChallengerAuc: p.Challenger.AUC, ChallengerLow: p.Challenger.Interval.Low, ChallengerHigh: p.Challenger.Interval.High, Pin: pid, ChallengerGain: &p.ChallengerGain,
+			ChampionCalibration: p.ChampionCalib, ChallengerCalibration: p.ChallengerCalib})
 	}
 	return nil
 }

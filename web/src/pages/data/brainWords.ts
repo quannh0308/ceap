@@ -141,7 +141,8 @@ export function findModel(action: SuggestedAction, models: LearnedModel[]): Lear
 }
 
 export function listUsers(model: LearnedModel, actions: SuggestedAction[]): SuggestedAction[] {
-  return actions.filter((a) => (model.actionIds ?? []).includes(a.id) || findModel(a, [model])?.name === model.name);
+  if (model.actionIds) return actions.filter((a) => model.actionIds?.includes(a.id));
+  return actions.filter((a) => findModel(a, [model])?.name === model.name);
 }
 
 function nameList(action: SuggestedAction): string {
@@ -196,7 +197,7 @@ export function describeLearned(model: LearnedModel, action?: SuggestedAction): 
 }
 
 export function countInUse(brain?: DataBrain): string | undefined {
-  const n = brain?.models.filter((m) => m.state === 'champion').length ?? 0;
+  const n = brain?.models.filter((m) => m.state === 'champion' && (!m.use || m.use.state === 'in_use')).length ?? 0;
   return n > 0 ? `${count(n)} in use` : undefined;
 }
 

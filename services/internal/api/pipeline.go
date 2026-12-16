@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -11,9 +12,11 @@ import (
 	"github.com/quannh0308/ceap/services/internal/api/gen"
 	"github.com/quannh0308/ceap/services/internal/brain"
 	"github.com/quannh0308/ceap/services/internal/dataset"
+	"github.com/quannh0308/ceap/services/internal/health"
 	"github.com/quannh0308/ceap/services/internal/home"
 	"github.com/quannh0308/ceap/services/internal/pin"
 	"github.com/quannh0308/ceap/services/internal/pipeline"
+	"github.com/quannh0308/ceap/services/internal/remedy"
 )
 
 const maxHits = 20
@@ -87,6 +90,7 @@ func (s *Server) readPipelineInput(ctx context.Context, id string) (pipeline.Inp
 	}
 	in.Mode, in.Goals, in.Runs = st.Mode(), len(st.Read.Goals), runsOf(x, in.Brain)
 	in.Health = s.newestHealth(ctx, x.Family.ID, in.Brain)
+	in.Waiting = s.waitingRungs(ctx, in.Health)
 	findings, err := s.listFamilyFindings(ctx, x.Family)
 	for _, all := range findings {
 		in.Findings += len(all)
@@ -236,4 +240,23 @@ func (s *Server) listBrainModels(ctx context.Context, reach access.Reach) ([]gen
 		}
 	}
 	return out, nil
+}
+
+// waitingRungs names the models whose picked rung waits for a person, with that rung.
+func (s *Server) waitingRungs(ctx context.Context, records map[string]*health.Record) map[string]int {
+	out := map[string]int{}
+	for ref, r := range records {
+		if r == nil {
+			continue
+		}
+		f, _, err := s.remedyFacts(ctx, ref)
+		if err != nil {
+			slog.WarnContext(ctx, "remedy read failed", "ref", ref, "error", err)
+			continue
+		}
+		if d := remedy.Decide(remedy.InputOf(f, false)); d.Rung != remedy.None && d.Action != remedy.ActRun {
+			out[ref] = d.Rung
+		}
+	}
+	return out
 }

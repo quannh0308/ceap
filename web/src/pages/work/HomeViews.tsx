@@ -40,7 +40,7 @@ export function ViewAs({ view, onChange }: { view: View; onChange: (v: View) => 
 export function useFamilyMains(unit?: string): string[] {
   const datasets = useDatasets(unit).data?.items ?? [];
   const programs = useProgramList(unit).data?.items ?? [];
-  const ready = datasets.filter((d) => d.status === 'READY');
+  const ready = datasets.filter((d) => d.status === 'READY' && d.confirmed !== false);
   return groupFamilies(ready, programs).flatMap((g) => (g.main ? [g.main] : g.members.map((m) => m.id)));
 }
 

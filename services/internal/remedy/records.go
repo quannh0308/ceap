@@ -19,6 +19,7 @@ type Gaps struct {
 	Positives    int      `json:"positives"`
 	Slices       int      `json:"slices"`
 	TooSmall     int      `json:"tooSmall"`
+	Held         *int     `json:"held,omitempty"`
 	Draws        int      `json:"draws"`
 	Confirmed    []Slice  `json:"confirmed"`
 	Features     []Impact `json:"features"`

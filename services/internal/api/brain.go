@@ -144,6 +144,13 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 			if st.Models[i].Name == o.Name && st.Models[i].Version > 0 {
 				use := brain.UseOf(&st.Models[i], actions)
 				lm.Use = &gen.ModelUse{State: use.State, Text: use.Text}
+				ids := []string{}
+				for j := range actions {
+					if brain.UsesModel(&actions[j], &st.Models[i]) {
+						ids = append(ids, actions[j].ID)
+					}
+				}
+				lm.ActionIds = &ids
 			}
 		}
 		out.Models = append(out.Models, lm)

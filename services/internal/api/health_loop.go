@@ -111,6 +111,24 @@ func gateText(r *health.Record) string {
 	return text
 }
 
+// barLift is the champion bar's top-10% gain over the rule, as the learn job judges it (MIN_LIFT in brain/judge.py).
+const barLift = 0.10
+
+// barText says what the champion bar measured on the newest version's own test set; the shadow rows are other records and do not decide it.
+func barText(m *brain.Model) string {
+	if m == nil || m.LiftAtTop == nil || m.Calibration == nil {
+		return ""
+	}
+	verdict := "so it passes the bar"
+	switch {
+	case *m.LiftAtTop < barLift:
+		verdict = "under the 10% bar"
+	case *m.Calibration > remedy.MaxCalibError:
+		verdict = "but its calibration error is above 0.05"
+	}
+	return fmt.Sprintf("The gate reads the test set, not these rows: on its own test set, version %d finds %+.1f%% positives against the rule in the top 10%%, with calibration error %.3f, %s. The shadow rows are newly labelled open records.", m.Version, 100**m.LiftAtTop, *m.Calibration, verdict)
+}
+
 // plantedNote says why a planted data version shows its state, from the drift of the planted feature.
 func plantedNote(h *health.Record) string {
 	if !strings.HasPrefix(h.Replay, "planted") {

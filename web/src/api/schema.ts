@@ -2084,6 +2084,8 @@ export interface components {
             items: components["schemas"]["DatasetSummary"][];
         };
         DatasetSummary: {
+            /** @description Whether a person confirmed what the columns mean; a data home exists only then */
+            confirmed?: boolean;
             id: string;
             version: number;
             status: components["schemas"]["DatasetStatus"];
@@ -4372,12 +4374,16 @@ export interface components {
             previous?: number;
             /** @description Which version this check measured when it is not the champion */
             measured?: string;
+            /** @description The version whose feature weights the drift rows show */
+            weightsVersion?: number;
             /** @description Why the model needs attention outside the monitor */
             attention?: string;
             /** @description The next step from the remedy ladder */
             next?: string;
             /** @description The bar a version must pass and how it differs from AUC */
             gateText?: string;
+            /** @description What the champion bar measured on the newest version's own test set */
+            barText?: string;
             ref: string;
             name: string;
             family?: string;
@@ -4436,6 +4442,8 @@ export interface components {
             checked: number;
             /** @description Slices under 200 examples or 20 positives */
             tooSmall: number;
+            /** @description How many of the top 10 on half A held on half B */
+            held?: number;
             draws?: number;
             slices: components["schemas"]["GapSlice"][];
             features: components["schemas"]["DriftImpact"][];
@@ -4600,7 +4608,9 @@ export interface components {
             waiting: number;
             horizonDays?: number;
             late: boolean;
-            pin: string;
+            /** @description Why the waiting count is not counted */
+            note?: string;
+            pin?: string;
         };
         ConceptDrift: {
             state: string;
@@ -4641,6 +4651,16 @@ export interface components {
             challengerLow: number;
             /** Format: double */
             challengerHigh: number;
+            /**
+             * Format: double
+             * @description Calibration error of what decides on these records
+             */
+            championCalibration?: number;
+            /**
+             * Format: double
+             * @description Calibration error of the challenger on these records
+             */
+            challengerCalibration?: number;
             pin: string;
         };
         HealthPoint: {

@@ -2,6 +2,9 @@ package pipeline
 
 import (
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/brain"
@@ -49,7 +52,9 @@ func (r *reader) gaps(s Step) Card {
 	case ran == 0 || analysed == 0:
 		return card(s, NotRun, "No slice error analysis has run yet: it runs when the monitor flags drift.", "")
 	case found > 0:
-		return card(s, Attention, fmt.Sprintf("%d of %d models have a slice that holds more error than its base rate explains.", found, ran), "Open a model's Where the error comes from page.")
+		c := card(s, Attention, fmt.Sprintf("%d of %d models have a slice that holds more error than its base rate explains.", found, ran), "Open its Where the error comes from page.")
+		c.Link = "/models/" + r.firstRef(func(h *health.Record) bool { return h.Gaps != nil && h.Gaps.Confirmed > 0 }) + "/gaps"
+		return c
 	}
 	return card(s, Done, fmt.Sprintf("%d models checked: no slice holds more error than its base rate explains.", ran), "")
 }
@@ -62,7 +67,27 @@ func (r *reader) remedy(s Step) Card {
 	if r.in.Now.Sub(at) > relearnWindow {
 		return card(s, Attention, "The weekly relearn has not run since "+at.Format("2 Jan 2006")+".", "Press Learn again on What CEAP learned.")
 	}
+	if len(r.in.Waiting) > 0 {
+		refs := slices.Sorted(maps.Keys(r.in.Waiting))
+		names := make([]string, 0, len(refs))
+		for _, ref := range refs {
+			name, _, _ := strings.Cut(ref, "@")
+			names = append(names, fmt.Sprintf("%s (rung %d)", name, r.in.Waiting[ref]))
+		}
+		c := card(s, Attention, fmt.Sprintf("%s for a person: %s. The weekly relearn, the retrain rung, ran on %s.", plural(len(refs), "model waits", "models wait"), strings.Join(names, ", "), at.Format("2 Jan 2006")), "Open its Remedies page.")
+		c.Link = "/models/" + refs[0] + "/remedy"
+		return c
+	}
 	return card(s, Done, "The weekly relearn, the retrain rung, ran on "+at.Format("2 Jan 2006")+". Each model's Remedies page shows the rung CEAP picks now.", "")
+}
+
+func (r *reader) firstRef(match func(*health.Record) bool) string {
+	for _, ref := range slices.Sorted(maps.Keys(r.in.Health)) {
+		if h := r.in.Health[ref]; h != nil && match(h) {
+			return ref
+		}
+	}
+	return ""
 }
 
 func (r *reader) gate(s Step) Card {

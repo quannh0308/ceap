@@ -194,7 +194,7 @@ func convertEvents(events []remedy.Event) []gen.RemedyEvent {
 	out := make([]gen.RemedyEvent, 0, len(events))
 	for i := len(events) - 1; i >= 0; i-- {
 		e := events[i]
-		g := gen.RemedyEvent{At: e.At, Rung: e.Rung, Action: e.Action, Text: e.Text}
+		g := gen.RemedyEvent{At: e.At, Rung: e.Rung, Action: e.Action, Text: strings.ReplaceAll(e.Text, "is kept in PREV", "is the version kept for roll back")}
 		if e.Version > 0 {
 			g.Version = intPtr(e.Version)
 		}
@@ -219,6 +219,12 @@ func (s *Server) PutModelRemedy(ctx context.Context, req gen.PutModelRemedyReque
 	}
 	if err := s.recordRemedy(ctx, req.Name, "set", fmt.Sprintf("set the remedy mode of %s to %s", req.Name, req.Body.Mode), old, req.Body.Mode); err != nil {
 		return nil, err
+	}
+	if old != req.Body.Mode {
+		e := remedy.Event{Rung: remedy.None, Action: "mode", Text: fmt.Sprintf("A person set the mode from %s to %s.", cmpText(old == "", remedy.Propose, old), req.Body.Mode)}
+		if err := s.deps.Health.Remedy.AddEvent(ctx, req.Name, e); err != nil {
+			return nil, err
+		}
 	}
 	out, err := s.remedyView(ctx, req.Name)
 	return gen.PutModelRemedy200JSONResponse(out), err

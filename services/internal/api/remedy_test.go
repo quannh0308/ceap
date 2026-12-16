@@ -127,6 +127,9 @@ func TestRemedyModeIsSetAndRecorded(t *testing.T) {
 	if code != http.StatusOK || body["mode"] != "auto" || rem.modes[lowRef] != "auto" {
 		t.Fatalf("code %d body %v", code, body)
 	}
+	if e := body["history"].([]any)[0].(map[string]any); e["action"] != "mode" || e["text"] != "A person set the mode from propose to auto." {
+		t.Fatalf("history %v", body["history"])
+	}
 	if code, _ = serve(t, h.deps, http.MethodPut, "/models/"+lowRef+"/remedy", `{"mode":"always"}`); code != http.StatusBadRequest {
 		t.Fatalf("bad mode gives %d", code)
 	}
@@ -260,7 +263,8 @@ func TestModelGapsMergesSlicesWithTheSameExamplesAndPinsEachOnItsOwn(t *testing.
 	rem.gaps[lowRef] = &remedy.Gaps{Ref: lowRef, DataVersion: 108, ModelVersion: 21, Replay: "planted: +5 days", Source: "test set", Examples: 19852, Positives: 2000, Slices: 100, Draws: 2000, RunID: "jr_9",
 		Confirmed: []remedy.Slice{{Feature: "region", Value: "SP", Examples: 8938, ExcessB: 0.474, Low: 0.448, High: 0.504},
 			{Feature: "days_late", Value: "missing", Examples: 9194, ExcessB: 0.449, Low: 0.42, High: 0.48},
-			{Feature: "days_to_delivery", Value: "missing", Examples: 9194, ExcessB: 0.449, Low: 0.42, High: 0.48}}}
+			{Feature: "days_to_delivery", Value: "missing", Examples: 9194, ExcessB: 0.449, Low: 0.42, High: 0.48},
+			{Feature: "category", Value: "toys", Examples: 900, ExcessB: 0.005, Low: 0.0003, High: 0.043}}}
 	mem.records[lowRef] = []health.Record{{Ref: lowRef, DataVersion: 108, Decider: "rule", ModelVersion: 21}}
 	_, body := serve(t, h.deps, http.MethodGet, "/models/"+lowRef+"/gaps", "")
 	rows := body["slices"].([]any)
@@ -269,5 +273,16 @@ func TestModelGapsMergesSlicesWithTheSameExamplesAndPinsEachOnItsOwn(t *testing.
 	}
 	if !strings.HasPrefix(body["scored"].(string), "The slices score the chances of the rule (its band rates, saved with version 21) on the test set of version 21") || body["decider"] != "rule" {
 		t.Fatalf("scored %v", body["scored"])
+	}
+}
+
+func TestBarTextSaysTheGateReadsTheTestSet(t *testing.T) {
+	lift, calib := 0.028, 0.021
+	got := barText(&brain.Model{Version: 24, LiftAtTop: &lift, Calibration: &calib})
+	if got != "The gate reads the test set, not these rows: on its own test set, version 24 finds +2.8% positives against the rule in the top 10%, with calibration error 0.021, under the 10% bar. The shadow rows are newly labelled open records." {
+		t.Fatal(got)
+	}
+	if barText(&brain.Model{Version: 1}) != "" {
+		t.Fatal("no test set numbers, no text")
 	}
 }

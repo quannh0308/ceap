@@ -5,6 +5,7 @@ import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../../ui/Surface
 import { OwnerLine } from '../../components/OwnerLine';
 import { HEALTH_WORDS } from './docQueries';
 import { DRIFT_WORDS, PSI_DRIFTED, PSI_WATCH, scaleOf, share, useModelHealth, type HealthFeature, type ModelHealth, type ShadowPoint } from './healthQueries';
+import { sourceUrl } from '../../content/story';
 import { PinnedValue, SourceButton, useOpenSource } from './SourcePanel';
 import { type StepCard } from './queries';
 
@@ -72,7 +73,7 @@ function DriftPanel({ h }: { h: ModelHealth }) {
   const scale = scaleOf(h.features);
   return (
     <Card title="Data drift per feature">
-      <p className="muted">PSI of each feature on today&apos;s scoring records against the reference scoring records of the training data. The thin line is 0.1 (watch), the thick line 0.2 (drifted); these are a common rule of thumb, not values CEAP measured. The tick is what noise alone gives for {h.records ? count(h.records.value) : 'this many'} records. A feature is flagged only above both.</p>
+      <p className="muted">PSI of each feature on today&apos;s scoring records against the reference scoring records of the training data. The thin line is 0.1 (watch), the thick line 0.2 (drifted); these are a common rule of thumb, not values CEAP measured. The tick is what noise alone gives for {h.records ? count(h.records.value) : 'this many'} records. A feature is flagged only above both.{h.weightsVersion ? ` Each weight in the model is that of version ${h.weightsVersion}.` : ''}</p>
       <ol className="drift-list" aria-label="Features, most drifted first">{h.features.map((f) => <DriftRow key={f.feature} f={f} scale={scale} />)}</ol>
       <table className="visually-hidden">
         <caption>PSI per feature</caption>
@@ -138,7 +139,7 @@ function LabelsPanel({ h }: { h: ModelHealth }) {
     <Card title="Labels">
       <ul className="plain-list">
         <li>Newest label: {l.newestLabel ? dateTime(l.newestLabel) : 'none yet'}</li>
-        <li><PinnedValue value={l.waiting} unit="count" pin={l.pin} label="predictions that wait for a label" /> predictions of the newest 60 days still wait for a label{waitNote(h)}.</li>
+        {l.note ? <li>{l.note}</li> : <li><PinnedValue value={l.waiting} unit="count" pin={l.pin ?? ''} label="predictions that wait for a label" /> predictions of the newest 60 days still wait for a label{waitNote(h)}.</li>}
         {l.late && <li>No new label within the horizon.</li>}
         {h.concept && <li>{h.concept.text} {h.concept.pin && <SourceButton pin={h.concept.pin} label="Source" />}{earlierConcept(h)}</li>}
       </ul>
@@ -161,6 +162,7 @@ function PointRow({ p }: { p: ShadowPoint }) {
       <td>{p.championVersion ? `version ${p.championVersion}` : 'the rule (band rates)'}: AUC {p.championAuc.toFixed(3)} ({p.championLow.toFixed(3)} to {p.championHigh.toFixed(3)})</td>
       <td>version {p.challengerVersion}: AUC <Score value={p.challengerAuc} pin={p.pin} label="challenger AUC" /> ({p.challengerLow.toFixed(3)} to {p.challengerHigh.toFixed(3)})</td>
       <td>{gainText(p.challengerGain)}</td>
+      <td>{p.challengerCalibration === undefined ? 'not measured' : `${p.challengerCalibration.toFixed(3)} (what decides ${p.championCalibration?.toFixed(3) ?? 'not measured'})`}</td>
       <td className="ci-cell" aria-hidden="true">
         <span className="ci ci-champion" style={span(p.championLow, p.championHigh)} />
         <span className="ci ci-challenger" style={span(p.challengerLow, p.challengerHigh)} />
@@ -177,10 +179,11 @@ function ShadowPanel({ h }: { h: ModelHealth }) {
       )}
       {h.points.length === 0 ? <p>No labels have arrived yet for shadow-scored records.</p> : (
         <table className="stack">
-          <thead><tr><th scope="col">Scored on</th><th scope="col">Labels</th><th scope="col">What decides</th><th scope="col">Challenger</th><th scope="col">Top-10% gain of the challenger</th><th scope="col"><span className="visually-hidden">Intervals</span></th></tr></thead>
+          <thead><tr><th scope="col">Scored on</th><th scope="col">Labels</th><th scope="col">What decides</th><th scope="col">Challenger</th><th scope="col">Top-10% gain of the challenger</th><th scope="col">Calibration error of the challenger</th><th scope="col"><span className="visually-hidden">Intervals</span></th></tr></thead>
           <tbody>{h.points.map((p) => <PointRow key={p.dataVersion} p={p} />)}</tbody>
         </table>
       )}
+      {h.barText && <p>{h.barText}</p>}
       {h.gateText && <p className="muted" id="gate">{h.gateText}</p>}
     </Card>
   );
@@ -193,7 +196,7 @@ function Series({ h }: { h: ModelHealth }) {
       <ol className="series-list">
         {h.series.map((s) => <li key={s.dataVersion}><Chip tone={HEALTH_TONES[s.state]}>{HEALTH_WORDS[s.state]}</Chip> Data version {s.dataVersion}{s.replay ? ` (${s.replay})` : ''}: {s.reason}{s.note && <span className="muted"> {s.note}</span>}</li>)}
       </ol>
-      <p className="muted">Concept drift is a change in how the features relate to the label; CEAP measures it only on new labels (doc 13, How CEAP learns).</p>
+      <p className="muted">Concept drift is a change in how the features relate to the label; CEAP measures it only on new labels (<a href={sourceUrl('docs/13-how-ceap-learns.md#model-health-milestone-40b')} target="_blank" rel="noreferrer">How CEAP learns</a>).</p>
     </Card>
   );
 }
@@ -216,7 +219,12 @@ function Reference({ h }: { h: ModelHealth }) {
   if (!h.referenceDataVersion) return null;
   const replay = h.referenceReplay ? ` (${h.referenceReplay})` : '';
   const built = h.referenceBuiltAt ? ` on ${dateTime(h.referenceBuiltAt)}` : '';
-  return <p className="muted">Compared with the reference of model version {h.modelVersion}, built on data version {h.referenceDataVersion}{replay}{built}.</p>;
+  return (
+    <>
+      <p className="muted">Compared with the reference of model version {h.modelVersion}, built on data version {h.referenceDataVersion}{replay}{built}.</p>
+      {h.measured && <p className="measured-note">{h.measured}</p>}
+    </>
+  );
 }
 
 function BackLinks({ family }: { family?: string }) {

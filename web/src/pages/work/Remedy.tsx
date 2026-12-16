@@ -8,7 +8,7 @@ import { SourceButton } from './SourcePanel';
 
 const GATE_WORDS: Record<string, string> = { passed: 'Gate passed', failed: 'Gate failed', not_run: 'Gate not run', person: 'A person decides' };
 const GATE_TONES: Record<string, Tone> = { passed: 'success', failed: 'error', not_run: 'neutral', person: 'neutral' };
-const ACTION_WORDS: Record<string, string> = { proposed: 'Proposed', applied: 'Applied', accepted: 'Accepted', rolled_back: 'Rolled back', capped: 'Stopped by a cap', failed: 'Failed its gate' };
+const ACTION_WORDS: Record<string, string> = { proposed: 'Proposed', applied: 'Applied', accepted: 'Accepted', rolled_back: 'Rolled back', capped: 'Stopped by a cap', failed: 'Failed its gate', mode: 'Mode changed' };
 const MODES: { id: string; label: string; text: string }[] = [
   { id: 'off', label: 'Off', text: 'CEAP runs no rung and the weekly relearn trains nothing.' },
   { id: 'propose', label: 'Propose', text: 'Rung 0 runs on its own; every other passed gate waits for you.' },
@@ -28,7 +28,7 @@ function SliceRows({ g }: { g: ModelGaps }) {
       <tbody>
         {g.slices.map((s) => (
           <tr key={`${s.feature}=${s.value}`}>
-            <th scope="row" data-l="Slice">{s.label} = {s.value}</th>
+            <th scope="row" data-l="Slice">{s.label} = {s.value}{s.also?.length ? <span className="muted"> (the same examples as {s.also.join(' and ')})</span> : null}</th>
             <td data-l="Examples">{count(s.examples)}, {count(s.positives)} positive</td>
             <td data-l="Excess">{s.excess.toFixed(3)} ({s.low.toFixed(3)} to {s.high.toFixed(3)}) <SourceButton pin={s.pin} label="Source" /></td>
             <td data-l="AUC">{s.auc === undefined ? 'not measured' : s.auc.toFixed(3)}</td>
@@ -57,6 +57,22 @@ function Impacts({ g }: { g: ModelGaps }) {
   );
 }
 
+function heldText(g: ModelGaps): string {
+  const shown = g.slices.reduce((n, s) => n + 1 + (s.also?.length ?? 0), 0);
+  const held = g.held ?? shown;
+  const rows = held > shown ? ` The page shows the top ${shown}.` : '';
+  return `${held} of the top 10 held on half B: the lower bound of their excess stays above 0.${rows}`;
+}
+
+function SlicesCard({ g }: { g: ModelGaps }) {
+  return (
+    <Card title="Slices">
+      <p className="muted">CEAP split the {count(g.examples)} {g.source} examples ({count(g.positives)} positive) into two random halves. It ranked {count(g.checked)} slices by excess log loss on half A and checked the top 10 on half B, at the 99.5% level from {count(g.draws ?? 0)} draws. {heldText(g)} Excess log loss is the log loss in the slice minus that of a constant at the slice&apos;s own base rate; above 0 means the chances do worse there than knowing only the base rate. {count(g.tooSmall)} slices had fewer than 200 examples or 20 positives and were skipped. {g.note}</p>
+      <SliceRows g={g} />
+    </Card>
+  );
+}
+
 export function GapsPage() {
   const { name = '' } = useParams();
   const gaps = useModelGaps(name);
@@ -69,17 +85,14 @@ export function GapsPage() {
         <p className="verdict">{g.verdict}</p>
       </PageHeader>
       {g.replay && <Banner tone="info" icon="info">Data version {g.dataVersion}: {g.replay}. The labels are real; only the arrival of versions is replayed{g.replay.startsWith('planted') ? ', and the shift is planted' : ''}.</Banner>}
-      {g.state !== 'not_run' && (
-        <>
-          <Card title="Slices">
-            <p className="muted">CEAP split the {count(g.examples)} {g.source} examples ({count(g.positives)} positive) into two random halves. It ranked {count(g.checked)} slices by excess log loss on half A and confirmed the top 10 on half B, at the 99.5% level from {count(g.draws ?? 0)} draws. Excess log loss is the model&apos;s log loss in the slice minus that of a constant at the slice&apos;s own base rate; above 0 means the model does worse there than knowing only the base rate. {count(g.tooSmall)} slices had fewer than 200 examples or 20 positives and were skipped. {g.note}</p>
-            <SliceRows g={g} />
-          </Card>
-          <Card title="Features by drift impact">
-            <p className="muted">Drift impact is the feature&apos;s weight in the model times its PSI, for features above their noise limit, as a share of all such features.</p>
-            <Impacts g={g} />
-          </Card>
-        </>
+      {g.scored && <p className="scored-note">{g.scored}</p>}
+      {g.state === 'not_run' && g.reason && <Banner tone="info" icon="info">{g.reason}</Banner>}
+      {g.state !== 'not_run' && <SlicesCard g={g} />}
+      {(g.state !== 'not_run' || g.features.length > 0) && (
+        <Card title="Features by drift impact">
+          <p className="muted">Drift impact is the feature&apos;s weight in the model times its PSI, for features above their noise limit, as a share of all such features.{g.modelVersion ? ` Each weight is that of version ${g.modelVersion}, the version the slices score.` : ''}</p>
+          <Impacts g={g} />
+        </Card>
       )}
       <p><Link to={`/models/${name}/remedy`}>What CEAP does about it: the remedy ladder</Link></p>
       <Back name={name} />
@@ -91,7 +104,8 @@ type Actions = ReturnType<typeof useRemedyActions>;
 
 function costText(r: RemedyRung): string {
   const run = r.costUsd !== undefined ? `about USD ${r.costUsd.toFixed(2)} a run` : 'none beyond the monitor run';
-  return `Runs it: ${r.who}. Cost ${run}; cap USD ${r.capUsd.toFixed(2)} a month, USD ${r.usedUsd.toFixed(2)} used.`;
+  const cap = r.capUsd > 0 ? `; cap USD ${r.capUsd.toFixed(2)} a month, USD ${r.usedUsd.toFixed(2)} used` : '';
+  return `Runs it: ${r.who}. Cost ${run}${cap}.`;
 }
 
 function canAccept(r: RemedyRung, mode: string): boolean {
@@ -135,14 +149,20 @@ function ModeSwitch({ v, actions }: { v: ModelRemedy; actions: Actions }) {
         <span className="segmented-label muted">Mode</span>
         {MODES.map((m) => <button key={m.id} type="button" aria-pressed={v.mode === m.id} className="segmented-item" disabled={actions.mode.isPending} onClick={() => actions.mode.mutate(m.id)}>{m.label}</button>)}
       </div>
-      <p className="muted">{MODES.find((m) => m.id === v.mode)?.text}</p>
+      <p className="muted">{MODES.find((m) => m.id === v.mode)?.text}{v.path === 'brain' && v.champion === undefined && v.mode !== 'off' ? ' With no champion yet, nothing waits for your Accept: the weekly relearn makes a version that passes the champion bar the champion.' : ''}</p>
     </div>
   );
 }
 
+function eventSubject(e: ModelRemedy['history'][number]): string {
+  if (e.action === 'rolled_back') return 'roll back';
+  if (e.action === 'mode') return 'mode';
+  return `rung ${e.rung}`;
+}
+
 function History({ v }: { v: ModelRemedy }) {
   if (v.history.length === 0) return <p>No rung has run yet.</p>;
-  return <ol className="series-list">{v.history.map((e) => <li key={`${e.at}-${e.rung}-${e.action}`}><Chip tone="neutral">{ACTION_WORDS[e.action] ?? e.action}</Chip> {dateTime(e.at)}, rung {e.rung}: {e.text}</li>)}</ol>;
+  return <ol className="series-list">{v.history.map((e) => <li key={`${e.at}-${e.rung}-${e.action}`}><Chip tone="neutral">{ACTION_WORDS[e.action] ?? e.action}</Chip> {dateTime(e.at)}, {eventSubject(e)}: {e.text}</li>)}</ol>;
 }
 
 function Failure({ actions }: { actions: Actions }) {
@@ -165,7 +185,7 @@ export function RemediesPage() {
       <Failure actions={actions} />
       <Card title="Mode"><ModeSwitch v={v} actions={actions} /></Card>
       <Card title="The ladder">
-        <p className="muted">{v.verdict} CEAP picks the lowest rung whose trigger holds and that applies on this path. Each rung has its own gate, judged on records the repair did not see.</p>
+        <p className="muted">{v.verdict} CEAP picks the lowest rung whose trigger holds and that applies on this path. Each rung has its own gate, judged on records the repair did not see. Rung 3&apos;s gate: the new version must pass the champion bar against the rule and beat the champion&apos;s AUC, with the whole 95% interval of the gain above 0.</p>
         <ol className="rung-list">{v.rungs.map((r) => <RungRow key={r.rung} r={r} current={v.rung} actions={actions} mode={v.mode} />)}</ol>
       </Card>
       <Card title="Roll back">

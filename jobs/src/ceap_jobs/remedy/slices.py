@@ -13,6 +13,7 @@ DRAWS = 2000
 CONFIRM = 10
 SHOW = 5
 LOWER = 0.005
+MIN_LOW = 0.0005
 MIN_EXAMPLES = 200
 MIN_POSITIVES = 20
 QUANTILE_BINS = 5
@@ -131,7 +132,7 @@ def confirm_slices(
     chances: Floats,
     labels: Floats,
     draws: int,
-) -> tuple[list[dict[str, Any]], int]:
+) -> tuple[list[dict[str, Any]], int, int]:
     rng = np.random.default_rng(SEED)
     half_a = rng.permutation(len(labels)) < len(labels) // 2
     loss = log_loss(chances, labels)
@@ -149,13 +150,13 @@ def confirm_slices(
             continue
         spread = bootstrap_excess(loss[b], labels[b], rng, draws)
         low, high = float(np.quantile(spread, LOWER)), float(np.quantile(spread, 1 - LOWER))
-        if low > 0:
+        if low >= MIN_LOW:
             row = describe_slice(s, chances, labels, loss)
             row |= {"excessA": round(excess_a, 4), "low": round(low, 4), "high": round(high, 4)}
             row["excessB"] = round(measure_excess(loss[b], labels[b]), 4)
             shown.append(row)
     shown.sort(key=lambda r: (-r["excessB"], r["feature"], r["value"]))
-    return shown[:SHOW], len(slices) - len(eligible)
+    return shown[:SHOW], len(slices) - len(eligible), len(shown)
 
 
 def rank_drift_impact(
@@ -188,13 +189,14 @@ def analyse(
     labels = np.asarray([float(r["label"]) for r in rows], float)
     p = np.asarray(chances, float)
     slices = build_slices(rows, kinds)
-    shown, small = confirm_slices(slices, p, labels, draws)
+    shown, small, held = confirm_slices(slices, p, labels, draws)
     return {
         "examples": len(rows),
         "positives": int(labels.sum()),
         "slices": len(slices),
         "tooSmall": small,
         "confirmed": shown,
+        "held": held,
         "draws": draws,
         "level": 1 - LOWER,
     }

@@ -13,6 +13,12 @@ const LINK_WORDS: Record<string, string> = {
   brief: 'Brief', 'details/tables': 'Tables and links', quality: 'Quality', '': 'Summary', brain: 'What CEAP learned', actions: 'Actions', '/models': 'Models',
 };
 
+function linkWords(link: string): string {
+  if (link.endsWith('/gaps')) return `Where the error comes from: ${link.split('/')[2]?.split('@')[0]}`;
+  if (link.endsWith('/remedy')) return `Remedies: ${link.split('/')[2]?.split('@')[0]}`;
+  return LINK_WORDS[link] ?? 'detail';
+}
+
 export function tallyStates(cards: StepCard[]): { state: string; n: number }[] {
   const order = ['done', 'attention', 'failed', 'blocked', 'routed', 'not_run'];
   return order.map((state) => ({ state, n: cards.filter((c) => c.state === state).length })).filter((t) => t.n > 0);
@@ -46,7 +52,7 @@ function StepCardView({ id, card }: { id: string; card: StepCard }) {
       {card.next && <p className="step-next"><strong>Next:</strong> {card.next}</p>}
       <div className="step-foot">
         <Chip tone={STATE_TONES[card.state]}>{STATE_WORDS[card.state]}</Chip>
-        <Link to={linkOf(id, link)} className="step-link">Open {LINK_WORDS[link] ?? 'detail'}</Link>
+        <Link to={linkOf(id, link)} className="step-link">Open {linkWords(link)}</Link>
       </div>
     </li>
   );

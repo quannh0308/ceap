@@ -20,6 +20,7 @@ import { Quality } from './pages/data/Quality';
 import { StatusColumns } from './pages/data/StatusColumns';
 import { Summary } from './pages/data/Summary';
 import { HomePage } from './pages/HomePage';
+import { NotFound } from './pages/NotFound';
 import { NewProgramPage } from './pages/NewProgramPage';
 import { ProgramPage } from './pages/ProgramPage';
 import { ProgramsPage } from './pages/ProgramsPage';
@@ -103,7 +104,7 @@ export function AppRoutes() {
         <Route path="/reports/:id" element={<ReportPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/tokens" element={<Navigate to="/settings/agents" replace />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
   );

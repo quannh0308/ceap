@@ -69,5 +69,8 @@ func convertPin(p *pin.Pin) gen.Pin {
 	if page, ok := jobPages[p.Job]; ok && p.Params["family"] != "" {
 		out.Links = &[]gen.PinLink{{Label: page[0], To: fmt.Sprintf("/data/%s/%s", p.Params["family"], page[1])}}
 	}
+	if p.Job == monitorJobLabel && p.Params["ref"] != "" {
+		out.Links = &[]gen.PinLink{{Label: "the model health this monitor run wrote", To: "/models/" + p.Params["ref"] + "/health"}}
+	}
 	return out
 }

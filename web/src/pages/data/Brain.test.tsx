@@ -127,6 +127,8 @@ test('expected value and chance read as plain sentences, and stay empty without 
 test('the brain helpers count models in use, see learning, list measures and grade risk', () => {
   expect(countInUse({ id: 'd', state: 'ready', models: [MODEL, { ...MODEL, state: 'rejected' }], loop: [] })).toBe('1 in use');
   expect(countInUse(undefined)).toBeUndefined();
+  expect(countInUse({ id: 'd', state: 'ready', models: [{ ...MODEL, use: { state: 'test_only', text: 'x' } }, { ...MODEL, use: { state: 'not_used', text: 'y' } }], loop: [] })).toBeUndefined();
+  expect(listUsers({ ...MODEL, actionIds: [] }, [ACTION])).toEqual([]);
   expect(isLearning({ id: 'd', state: 'ready', models: [{ ...MODEL, state: 'training' }], loop: [] })).toBe(true);
   expect(isLearning(undefined)).toBe(false);
   expect(listMeasures(MODEL).map((r) => r[0])).toEqual(['All examples', 'With the outcome']);

@@ -48,7 +48,8 @@ function DataVersions({ pin }: { pin: Pin }) {
   if (!scored) return null;
   const ref = pin.params?.referenceDataVersion;
   const replay = pin.params?.replay ? ` (${pin.params.replay})` : '';
-  return <p>Data version {scored}{replay}{ref ? `, compared with the reference from data version ${ref}` : ''}. Each table below is read at its own table version and cut to that data version.</p>;
+  const tables = pin.reads?.length ? ' Each table below is read at its own table version and cut to that data version.' : '';
+  return <p>Data version {scored}{replay}{ref ? `, compared with the reference from data version ${ref}` : ''}.{tables}</p>;
 }
 
 function Reads({ pin }: { pin: Pin }) {
@@ -177,7 +178,7 @@ export function unitOf(pin: Pin): string {
 }
 
 function describeKind(pin: Pin): string {
-  const when = pin.ranAt ? `, pinned ${dateTime(pin.ranAt)}` : '';
+  const when = pin.ranAt ? `, pinned ${dateTime(pin.ranAt)}, the first time a page showed it` : '';
   return `${KIND_WORDS[pin.kind]}${when}. A pin never changes after CEAP stores it.`;
 }
 
