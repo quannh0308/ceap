@@ -553,3 +553,62 @@ The two gated runs billed 269 and 298 DPU-seconds, but the job booked only
 its own run time, about half of that, because Glue also bills its start-up.
 The job now adds 90 seconds per run (69 to 80 seconds measured), so the
 USD 5.00 cap counts what Glue bills.
+
+## Slice error analysis and the remedy ladder (milestone 40c)
+
+**Summary:** on the planted SP version, slice error analysis names buyer
+region = SP as the slice with the most error beyond its base rate, for
+both the bad-review and the review-writer model. The weekly relearn ran as
+the retrain rung: both champions' gates failed, so no model changed, and
+the ladder moved up to a feature fix proposal. Measured on dev on
+2026-12-16 (`GAPS#`, `REMEDY#` and audit items; monitor run
+`jr_af22865d...`, learn run `jr_19d554ca...`).
+
+Slice error analysis on version 108 (planted: +5 days on delivery for
+orders in SP). No version has new labels after its test set, so CEAP used
+the test set of the version 106 model, 19,852 examples. It ranked 76 slices
+on half A (42 had fewer than 200 examples or 20 positives) and confirmed
+on half B, 2,000 draws at 99.5%:
+
+| Model | Top confirmed slice | Examples | Excess log loss on half B | Calibration gap | Error share | Row share |
+|---|---|---|---|---|---|---|
+| low-score-risk | buyer region = SP | 8,938 (1,003 bad reviews) | 0.474 (0.448 to 0.504) | +0.445 | 66.7% | 45.0% |
+| review-writer | buyer region = SP | 8,938 (3,393 writers) | 0.033 (0.021 to 0.046) | +0.125 | 46.1% | 45.0% |
+| repurchase | buyer's earlier orders = 1 | 384 (31 repeat orders) | 0.005 (0.000 to 0.043) | +0.035 | 6.3% | 3.2% |
+
+- The planted shift moves SP orders to longer deliveries, so the
+  bad-review model gives them a chance 0.445 above their observed rate.
+  The next slices on low-score-risk, days late and days to delivery =
+  missing (orders not delivered when reviewed), share most of their
+  examples with SP; slices of one feature are not independent of another.
+- Drift impact puts days from purchase to delivery first: 89.0% of the
+  drift impact for low-score-risk (PSI 0.390, weight 54.3%) and 77.4% for
+  review-writer.
+- goal-more-good-reviews has no test-set rows in the monitor (a goal
+  outcome), so only its drift impact is shown.
+
+The weekly relearn as rung 3. CEAP sent the Monday schedule's own event
+(`{"learnBrains":"weekly"}`) to the API function at 06:58Z, with
+review-writer in Propose mode and goal-more-good-reviews in Auto mode. The
+learn run trained each champion outcome on the newest 180 days plus a 30%
+replay sample of older examples, and judged it on the newest 20% of the
+window:
+
+| Model | Mode | New version | AUC new vs champion | Gain, 95% interval | Bar vs rule | Result |
+|---|---|---|---|---|---|---|
+| review-writer | propose | 24 | 0.584 vs 0.588 (version 23) | −0.011 to 0.004 | passed (top-10% gain 15%) | gate failed, champion stays |
+| goal-more-good-reviews | auto | 14 | 0.720 vs 0.717 (version 13) | −0.006 to 0.013 | passed (top-10% gain 16%) | gate failed, champion stays |
+
+- Both new versions beat the rule but not the champion beyond noise, so
+  neither became a proposal or a champion. The run took 287 s (574
+  DPU-seconds, about USD 0.07).
+- The ladder then picked rung 4 (fix features) for both, because the
+  retrain failed its gate. A person accepted it for review-writer through
+  the Remedies page (audit entry 07:12:03Z); CEAP changed no model.
+- Roll back on goal-more-good-reviews moved the champion from 13 to 12 and
+  back to 13, each with `PREV#` and an audit entry.
+- low-score-risk and repurchase have no champion, so the same run learned
+  them as before (loop 1).
+- No rung 0 to 2 ran: those gates need labels after the champion's test
+  set, and every live Olist model's test set ends on 2018-08-31, the last
+  label in the data.
