@@ -1005,6 +1005,8 @@ paths:
           $ref: "#/components/responses/NotFound"
     delete:
       operationId: deleteReport
+      x-ceap-right: analyse
+      x-ceap-object: report:path.id
       summary: Take a report off the list; its stored versions stay, and the delete is an audit entry
       responses:
         "204":

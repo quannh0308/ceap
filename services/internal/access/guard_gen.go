@@ -88,6 +88,16 @@ func (g *Guard) DecideProposal(ctx context.Context, req gen.DecideProposalReques
 	return resp, err
 }
 
+func (g *Guard) DeleteReport(ctx context.Context, req gen.DeleteReportRequestObject) (gen.DeleteReportResponseObject, error) {
+	c, err := g.check(ctx, "DeleteReport",
+		Ref{Kind: "report", Right: "analyse", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.DeleteReport(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) DeleteToken(ctx context.Context, req gen.DeleteTokenRequestObject) (gen.DeleteTokenResponseObject, error) {
 	c, err := g.check(ctx, "DeleteToken",
 		Ref{Kind: "self", Right: "read"})

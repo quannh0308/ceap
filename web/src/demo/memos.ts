@@ -68,6 +68,14 @@ function record(state: DocState, verb: string, text: string, to: string) {
     happenedAfter: { kind: 'none', text: 'Nothing yet. CEAP shows it here once it exists.' } });
 }
 
+function applyMemoAction(m: Memo, body: { action: string; decision?: string }, entry: string): Memo {
+  if (body.action === 'decide') {
+    const decision = body.decision ?? 'approve';
+    return { ...m, state: 'decided', decision, decided: { verb: `${decision}_memo`, text: `Decided on the memo: ${decision}`, at: new Date().toISOString(), who: 'demo@example.com', entry, version: m.version } };
+  }
+  return { ...m, state: body.action === 'share' && m.state !== 'decided' ? 'shared' : m.state };
+}
+
 function memoHandlers(base: string, state: DocState): HttpHandler[] {
   const summary = (m: Memo) => ({ id: m.id, title: m.title, state: m.state, version: m.version, frozenAt: m.frozenAt, line: m.summary });
   return [
@@ -82,8 +90,7 @@ function memoHandlers(base: string, state: DocState): HttpHandler[] {
     http.put(`${base}/memos/:id`, async ({ params, request }) => {
       const m = state.memos[String(params.id)];
       const body = (await request.json()) as { action: string; decision?: string };
-      const next: Memo = { ...m, state: body.action === 'share' && m.state !== 'decided' ? 'shared' : body.action === 'decide' ? 'decided' : m.state, decision: body.decision ?? m.decision };
-      if (body.action === 'decide') next.decided = { verb: `${body.decision ?? 'approve'}_memo`, text: `Decided on the memo: ${body.decision ?? 'approve'}`, at: new Date().toISOString(), who: 'demo@example.com', entry: `a${state.audit.length + 1}`, version: m.version };
+      const next = applyMemoAction(m, body, `a${state.audit.length + 1}`);
       state.memos[m.id] = body.action === 'refresh' ? { ...next, version: m.version + 1, versions: m.versions + 1 } : next;
       record(state, body.action, `${body.action} the memo ${m.title}`, `/reports/memos/${m.id}`);
       return HttpResponse.json(state.memos[m.id]);

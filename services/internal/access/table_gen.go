@@ -11,6 +11,7 @@ var Rows = map[string]Row{
 	"CreateUnit":              {Operation: "createUnit", Right: "administer", Object: "unit:body.parent"},
 	"DecideDataProposal":      {Operation: "decideDataProposal", Right: "approve", Object: "dataset:path.id"},
 	"DecideProposal":          {Operation: "decideProposal", Right: "approve", Object: "org"},
+	"DeleteReport":            {Operation: "deleteReport", Right: "analyse", Object: "report:path.id"},
 	"DeleteToken":             {Operation: "deleteToken", Right: "read", Object: "self"},
 	"DeleteUnit":              {Operation: "deleteUnit", Right: "administer", Object: "unit:path.id"},
 	"DeleteUnitMember":        {Operation: "deleteUnitMember", Right: "administer", Object: "unit:path.id"},
