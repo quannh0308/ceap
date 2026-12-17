@@ -22,7 +22,8 @@ const definition = readDefinition();
 
 test('the checks workflow clears the old note, then runs checks and anomaly', () => {
   expect(definition.StartAt).toBe('ReadInput');
-  expect(definition.States.ReadOwnerUnit.Next).toBe('ClearSkipped');
+  expect(definition.States.ReadOwnerUnit.Next).toBe('ReadRows');
+  expect(definition.States.ReadRows.Next).toBe('ClearSkipped');
   expect(definition.States.ClearSkipped.Next).toBe('GateChecks');
   expect(definition.States.RunChecks.Next).toBe('GateAnomaly');
   expect(definition.States.RunAnomaly.Next).toBe('Done');

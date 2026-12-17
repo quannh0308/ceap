@@ -69,7 +69,7 @@ export interface GateInput {
   job?: string;
   workers?: number | string;
   workerType?: string;
-  timeoutMinutes: number;
+  timeoutMinutes: number | string;
   usd?: string;
   record?: { pk: string; sk: string };
 }

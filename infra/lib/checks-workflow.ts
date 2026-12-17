@@ -6,7 +6,8 @@ import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
 import { anomalyJobName } from './anomaly-job';
-import { GLUE_TIMEOUT_MINUTES, GLUE_WORKERS, checksJobName } from './ingest-jobs';
+import { checksJobName } from './ingest-jobs';
+import { grantGlueRuns, sizedRun, tableMinutes, tableWorkers } from './glue-run';
 import { gateState, gatedArgs } from './gate-state';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { UNIT_ARG, readOwnerUnit } from './owner-unit';
@@ -33,17 +34,21 @@ export function checksMachineArn(config: StageConfig): string {
   return `arn:aws:states:${config.region}:${config.account}:stateMachine:${checksMachineName(config)}`;
 }
 
-/** skippedReason is why a step did not run; a budget refusal gives the gate's own sentence. */
-export function skippedReason(step: string): string {
+/** skippedReason is why a step did not run; a budget refusal gives the gate's own sentence, a run Glue stopped gives its timeout. */
+export function skippedReason(step: string, minutes?: string): string {
+  const timedOut = minutes
+    ? ` $contains($cause, 'TIMEOUT') or $states.input.Error = 'States.Timeout' ? '${step} did not run: timed out after ' & $string(${minutes}) & ' minutes' :`
+    : '';
   return [
     "{% ($cause := $exists($states.input.Cause) ? $string($states.input.Cause) : '';",
     " $refused := $states.input.Error = 'BudgetRefused' and $contains($cause, '\"errorMessage\"');",
-    ` $substring($refused ? $string($parse($cause).errorMessage) : '${step} did not run: ' & $states.input.Error & ($cause = '' ? '' : ': ' & $cause), 0, 500)) %}`,
+    ` $substring($refused ? $string($parse($cause).errorMessage) :${timedOut} '${step} did not run: ' & $states.input.Error & ($cause = '' ? '' : ': ' & $cause), 0, 500)) %}`,
   ].join('');
 }
 
-/** recordChecksSkipped writes why a checks or anomaly job did not run on the version item, then goes on. */
-export function recordChecksSkipped(scope: Construct, id: string, table: dynamodb.ITableV2, step: string): tasks.CallAwsService {
+/** recordChecksSkipped writes why a checks or anomaly job did not run on the version item, adds it to the version's skipped steps, then goes on. */
+export function recordChecksSkipped(scope: Construct, id: string, table: dynamodb.ITableV2, step: string, minutes?: string): tasks.CallAwsService {
+  const name = step.replace(/^the /, '');
   return tasks.CallAwsService.jsonata(scope, id, {
     service: 'dynamodb',
     action: 'updateItem',
@@ -52,9 +57,13 @@ export function recordChecksSkipped(scope: Construct, id: string, table: dynamod
     parameters: {
       TableName: table.tableName,
       Key: VERSION_KEY,
-      UpdateExpression: 'SET checksSkipped = :r',
+      UpdateExpression: 'SET checksSkipped = :r, skipped = list_append(if_not_exists(skipped, :none), :one)',
       ConditionExpression: 'attribute_exists(pk)',
-      ExpressionAttributeValues: { ':r': { S: skippedReason(step) } },
+      ExpressionAttributeValues: {
+        ':r': { S: skippedReason(step, minutes) },
+        ':none': { L: [] },
+        ':one': { L: [{ M: { step: { S: name }, reason: { S: skippedReason(step, minutes) } } }] },
+      },
     },
     outputs: '{% $states.input %}',
   });
@@ -88,6 +97,7 @@ export class ChecksWorkflow extends Construct {
       logs: { destination: logGroup, level: sfn.LogLevel.ALL, includeExecutionData: true },
     });
     props.key.grantEncryptDecrypt(this.stateMachine);
+    grantGlueRuns(this.stateMachine.role, props.config, [checksJobName(props.config), anomalyJobName(props.config)]);
     Validations.of(this.stateMachine.role).acknowledge({
       id: 'AwsSolutions-IAM5',
       reason: 'CDK grants KMS key actions with wildcards on the stage key only, and X-Ray and log delivery need *.',
@@ -103,30 +113,39 @@ export class ChecksWorkflow extends Construct {
       action: 'updateItem',
       iamResources: [props.table.tableArn],
       iamAction: 'dynamodb:UpdateItem',
-      parameters: { TableName: props.table.tableName, Key: VERSION_KEY, UpdateExpression: 'REMOVE checksSkipped', ConditionExpression: 'attribute_exists(pk)' },
+      parameters: { TableName: props.table.tableName, Key: VERSION_KEY, UpdateExpression: 'REMOVE checksSkipped, skipped', ConditionExpression: 'attribute_exists(pk)' },
     });
     const start = sfn.Pass.jsonata(this, 'ReadInput', { assign: { id: '{% $states.input.id %}', version: '{% $number($states.input.version) %}' } });
     return start
       .next(readOwnerUnit(this, 'ReadOwnerUnit', props.table.tableName, props.table.tableArn, "'DATASET#' & $id"))
+      .next(this.readRows(props))
       .next(clear)
       .next(checks);
   }
 
-  private runJob(props: ChecksWorkflowProps, job: string, id: string, skippedId: string, step: string, next: sfn.IChainable): sfn.TaskStateBase {
-    const cost = id.replace(/^Run/, '').toLowerCase();
-    const run = tasks.GlueStartJobRun.jsonata(this, id, {
-      glueJobName: job,
-      integrationPattern: sfn.IntegrationPattern.RUN_JOB,
-      workerConfiguration: { workerTypeV2: tasks.WorkerTypeV2.G_1X, numberOfWorkers: GLUE_WORKERS },
-      taskTimeout: sfn.Timeout.duration(Duration.minutes(GLUE_TIMEOUT_MINUTES)),
-      arguments: sfn.TaskInput.fromObject({ '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}', '--unit': UNIT_ARG, ...gatedArgs(cost, VERSION_RECORD) }),
+  private readRows(props: ChecksWorkflowProps): tasks.CallAwsService {
+    return tasks.CallAwsService.jsonata(this, 'ReadRows', {
+      service: 'dynamodb',
+      action: 'getItem',
+      iamResources: [props.table.tableArn],
+      iamAction: 'dynamodb:GetItem',
+      parameters: { TableName: props.table.tableName, Key: VERSION_KEY, ConsistentRead: true },
+      assign: { rows: '{% $exists($states.result.Item.rowCount) ? $number($states.result.Item.rowCount.N) : 0 %}' },
+      outputs: '{% $states.input %}',
     });
+  }
+
+  private runJob(props: ChecksWorkflowProps, job: string, id: string, skippedId: string, step: string, next: sfn.IChainable): sfn.IChainable {
+    const cost = id.replace(/^Run/, '').toLowerCase();
+    const [workers, minutes] = [tableWorkers(props.config, '$rows'), tableMinutes(props.config, '$rows')];
+    const run = sizedRun(this, id, { job, workers, minutes,
+      args: { '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}', '--unit': UNIT_ARG, ...gatedArgs(cost, VERSION_RECORD) } });
     run.addRetry(CHECKS_QUEUE_RETRY);
-    const skipped = recordChecksSkipped(this, skippedId, props.table, step);
+    const skipped = recordChecksSkipped(this, skippedId, props.table, step, minutes);
     skipped.next(next);
     run.addCatch(skipped, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     run.next(next);
-    const gate = gateState(this, id.replace(/^Run/, ''), props.gate, { step: cost, job, workers: GLUE_WORKERS, timeoutMinutes: GLUE_TIMEOUT_MINUTES, record: VERSION_RECORD });
+    const gate = gateState(this, id.replace(/^Run/, ''), props.gate, { step: cost, job, workers: `{% ${workers} %}`, timeoutMinutes: `{% ${minutes} %}`, record: VERSION_RECORD });
     gate.addCatch(skipped, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     gate.next(run);
     return gate;

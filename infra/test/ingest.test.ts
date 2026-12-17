@@ -12,6 +12,8 @@ const foundation = Template.fromStack(stacks.foundation);
 interface State {
   Type: string;
   Next?: string;
+  Default?: string;
+  TimeoutSeconds?: string;
   Catch?: { ErrorEquals: string[]; Next: string }[];
   Arguments?: Record<string, unknown>;
   Retry?: { ErrorEquals: string[]; MaxAttempts?: number }[];
@@ -120,13 +122,15 @@ test('the ingest state machine is JSONata with logs and tracing', () => {
 
 test('the workflow walks INGESTING, PROFILING and READY in order', () => {
   const order: string[] = [];
-  for (let name: string | undefined = 'ParseUpload'; name; name = definition.States[name].Next) {
+  for (let name: string | undefined = 'ParseUpload'; name; name = definition.States[name].Next ?? definition.States[name].Default) {
     order.push(name);
   }
   expect(order).toEqual([
     'ParseUpload',
     'ReadOwnerUnit',
     'MarkIngesting',
+    'SizeInput',
+    'CheckCeiling',
     'GateIngest',
     'RunIngest',
     'MarkProfiling',
@@ -293,9 +297,26 @@ test.each(['RunIngest', 'RunProfile', 'RunChecks', 'RunAnomaly'])('%s waits and 
   ]);
 });
 
-test('the Glue tasks keep the 30 minute job timeout', () => {
-  expect(definition.States.RunIngest.Arguments?.Timeout).toBe(30);
-  expect(definition.States.RunProfile.Arguments?.Timeout).toBe(30);
+test('the Glue tasks take their workers and timeout from the size of the input', () => {
+  const ingest = definition.States.RunIngest.Arguments as Record<string, unknown>;
+  expect([ingest.NumberOfWorkers, ingest.Timeout]).toEqual(['{% $size.ingest.workers %}', '{% $size.ingestMinutes %}']);
+  expect(definition.States.RunIngest.TimeoutSeconds).toBe('{% $size.ingestMinutes * 60 + 600 %}');
+  expect((definition.States.RunProfile.Arguments as Record<string, unknown>).NumberOfWorkers).toBe('{% $size.profile.workers %}');
+  expect((ingest.Arguments as Record<string, string>)['--manifest_uri']).toBe('{% $manifestUri %}');
+  const size = definition.States.SizeInput.Arguments as { FunctionName: string; Payload: Record<string, string> };
+  expect(size.Payload.op).toBe('size');
+  const checks = (definition.States.RunChecks.Arguments as Record<string, string>).NumberOfWorkers;
+  expect(checks).toContain('$summary.rowCount');
+});
+
+test('an estimate above the stage ceiling is refused before the gate with both numbers', async () => {
+  const choice = definition.States.CheckCeiling as unknown as { Choices: { Condition: string; Next: string }[]; Default: string };
+  expect(choice.Choices[0]).toEqual({ Condition: '{% $size.ingestMinutes + $size.profileMinutes > 720 %}', Next: 'RefuseCeiling' });
+  expect(choice.Default).toBe('GateIngest');
+  expect(definition.States.RefuseCeiling.Next).toBe('RecordFailure');
+  const cause = (definition.States.RefuseCeiling as unknown as { Output: { Cause: string } }).Output.Cause;
+  const text = await jsonata(cause.replace(/^\{%/, '').replace(/%\}$/, '')).evaluate({}, { size: { ingestMinutes: 700, profileMinutes: 400 } });
+  expect(text).toBe('the ingest and profile may take 19 hours with their timeouts, above the stage ceiling ingest.maxHours of 12 hours');
 });
 
 const glueCause = JSON.stringify({ JobRunState: 'FAILED', ErrorMessage: 'IngestError: the file has no data rows' });

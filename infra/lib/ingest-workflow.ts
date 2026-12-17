@@ -14,7 +14,8 @@ import { anomalyJobName } from './anomaly-job';
 import { ChecksWorkflow, recordChecksSkipped } from './checks-workflow';
 import { ImportWorkflow } from './import-workflow';
 import { NAMESPACE } from './data-stack';
-import { GLUE_TIMEOUT_MINUTES, GLUE_WORKERS, SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName } from './ingest-jobs';
+import { SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName, verifyName } from './ingest-jobs';
+import { grantGlueRuns, sizedRun, tableMinutes, tableWorkers } from './glue-run';
 import { gateState, gatedArgs } from './gate-state';
 import { StageConfig } from './stage-config';
 
@@ -80,15 +81,16 @@ export class IngestWorkflow extends Construct {
       stateMachineName: `ceap-${config.stage}-ingest`,
       queryLanguage: sfn.QueryLanguage.JSONATA,
       definitionBody: sfn.DefinitionBody.fromChainable(this.buildDefinition(props)),
-      timeout: Duration.minutes(80),
+      timeout: Duration.hours(config.ingest.maxHours),
       tracingEnabled: true,
       logs: { destination: logGroup, level: sfn.LogLevel.ALL, includeExecutionData: true },
     });
     props.key.grantEncryptDecrypt(this.stateMachine);
+    grantGlueRuns(this.stateMachine.role, config, [props.ingestJobName, props.profileJobName, checksJobName(config), anomalyJobName(config)]);
     Validations.of(this.stateMachine.role).acknowledge({
       id: 'AwsSolutions-IAM5',
       reason:
-        'CDK grants KMS key actions with wildcards on the stage key only, X-Ray and log delivery need *, the summary read is limited to the ingest/ prefix, and the proposer invoke covers its versions.',
+        'CDK grants KMS key actions with wildcards on the stage key only, X-Ray and log delivery need *, the summary read is limited to the ingest/ prefix, and the proposer and verify invokes cover their versions.',
     });
     this.rule = new events.Rule(this, 'UploadRule', {
       ruleName: `ceap-${config.stage}-upload`,
@@ -109,8 +111,8 @@ export class IngestWorkflow extends Construct {
     const checks = this.runGlueStep(props, checksJobName(props.config), 'RunChecks', 'ChecksFailed', 'the checks', anomaly);
     const failed = this.markStatus(props, 'RecordFailure', 'FAILED', { reason: FAILURE_REASON });
     failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: '{% $states.input.Error %}' }));
-    const catchInto = (task: sfn.TaskStateBase): sfn.TaskStateBase =>
-      task.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    const catchInto = <T extends sfn.TaskStateBase | sfn.CustomState>(task: T): T =>
+      task.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' }) as T;
     const ingesting = this.markStatus(props, 'MarkIngesting', 'INGESTING', {}, '#s IN (:pending, :copying)');
     ingesting.addCatch(sfn.Fail.jsonata(this, 'NotPending', { error: 'NotPending' }), {
       errors: ['DynamoDb.ConditionalCheckFailedException'],
@@ -121,12 +123,21 @@ export class IngestWorkflow extends Construct {
     const pick = sfn.Choice.jsonata(this, 'PickInput')
       .when(sfn.Condition.jsonata('{% $exists($states.input.import) %}'), this.parseImport().next(owner))
       .otherwise(this.parseUpload().next(owner));
+    const sized = catchInto(this.gateJob(props, 'Ingest', props.ingestJobName, 'ingest', '$size.ingest.workers', '$size.ingestMinutes'));
+    const refuse = sfn.Pass.jsonata(this, 'RefuseCeiling', { outputs: { Error: 'OverCeiling', Cause: ceilingReason(props.config) } });
+    refuse.next(failed);
     owner.next(ingesting)
-      .next(catchInto(this.gateJob(props, 'Ingest', props.ingestJobName, 'ingest')))
-      .next(catchInto(this.runJob(props.ingestJobName, 'RunIngest', gatedArgs('ingest', VERSION_RECORD))))
+      .next(catchInto(this.sizeInput(props)))
+      .next(sfn.Choice.jsonata(this, 'CheckCeiling')
+        .when(sfn.Condition.jsonata(`{% $size.ingestMinutes + $size.profileMinutes > ${props.config.ingest.maxHours * 60} %}`), refuse)
+        .otherwise(sized));
+    sized
+      .next(catchInto(this.runJob(props.ingestJobName, 'RunIngest', '$size.ingest.workers', '$size.ingestMinutes', {
+        '--manifest_uri': '{% $manifestUri %}', '--schemas_uri': buildSchemasUri(props.artifacts), ...gatedArgs('ingest', VERSION_RECORD),
+      })))
       .next(catchInto(this.markStatus(props, 'MarkProfiling', 'PROFILING', {})))
-      .next(catchInto(this.gateJob(props, 'Profile', props.profileJobName, 'profile')))
-      .next(catchInto(this.runJob(props.profileJobName, 'RunProfile', { '--summary_uri': buildSummaryUri(props.artifacts), ...gatedArgs('profile', VERSION_RECORD) })))
+      .next(catchInto(this.gateJob(props, 'Profile', props.profileJobName, 'profile', '$size.profile.workers', '$size.profileMinutes')))
+      .next(catchInto(this.runJob(props.profileJobName, 'RunProfile', '$size.profile.workers', '$size.profileMinutes', { '--summary_uri': buildSummaryUri(props.artifacts), ...gatedArgs('profile', VERSION_RECORD) })))
       .next(catchInto(this.readSummary(props)))
       .next(catchInto(this.keepSnapshots(props)))
       .next(catchInto(this.markStatus(props, 'MarkReady', 'READY', READY_COUNTS)))
@@ -134,25 +145,35 @@ export class IngestWorkflow extends Construct {
     return pick;
   }
 
-  private gateJob(props: IngestWorkflowProps, id: string, job: string, step: string): tasks.LambdaInvoke {
-    return gateState(this, id, props.gate, { step, job, workers: GLUE_WORKERS, timeoutMinutes: GLUE_TIMEOUT_MINUTES, record: VERSION_RECORD });
+  private gateJob(props: IngestWorkflowProps, id: string, job: string, step: string, workers: string, minutes: string): tasks.LambdaInvoke {
+    return gateState(this, id, props.gate, { step, job, workers: `{% ${workers} %}`, timeoutMinutes: `{% ${minutes} %}`, record: VERSION_RECORD });
   }
 
-  private runGlueStep(props: IngestWorkflowProps, job: string, id: string, failedId: string, step: string, next: sfn.IChainable): sfn.TaskStateBase {
-    const cost = id.replace(/^Run/, '').toLowerCase();
-    const checks = tasks.GlueStartJobRun.jsonata(this, id, {
-      glueJobName: job,
-      integrationPattern: sfn.IntegrationPattern.RUN_JOB,
-      workerConfiguration: { workerTypeV2: tasks.WorkerTypeV2.G_1X, numberOfWorkers: GLUE_WORKERS },
-      taskTimeout: sfn.Timeout.duration(Duration.minutes(GLUE_TIMEOUT_MINUTES)),
-      arguments: sfn.TaskInput.fromObject({ '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}', '--unit': UNIT_ARG, ...gatedArgs(cost, VERSION_RECORD) }),
+  // sizeInput counts the rows the ingest reads, from Parquet footers or CSV bytes, as the ingest role, the only role that reads landed bytes.
+  private sizeInput(props: IngestWorkflowProps): tasks.LambdaInvoke {
+    const verify = lambda.Function.fromFunctionName(this, 'Verify', verifyName(props.config));
+    const prefix = `$substringAfter($sourceUri, 's3://${props.landing.bucketName}/')`;
+    return tasks.LambdaInvoke.jsonata(this, 'SizeInput', {
+      lambdaFunction: verify,
+      payload: sfn.TaskInput.fromObject({ op: 'size', prefix: `{% ${prefix} %}`, format: '{% $format %}' }),
+      taskTimeout: sfn.Timeout.duration(Duration.seconds(900)),
+      assign: { size: '{% $states.result.Payload.sizing %}' },
+      outputs: '{% $states.input %}',
     });
+  }
+
+  private runGlueStep(props: IngestWorkflowProps, job: string, id: string, failedId: string, step: string, next: sfn.IChainable): sfn.IChainable {
+    const cost = id.replace(/^Run/, '').toLowerCase();
+    const rows = '$summary.rowCount';
+    const [workers, minutes] = [tableWorkers(props.config, rows), tableMinutes(props.config, rows)];
+    const checks = sizedRun(this, id, { job, workers, minutes,
+      args: { '--dataset_id': '{% $id %}', '--dataset_version': '{% $string($version) %}', '--unit': UNIT_ARG, ...gatedArgs(cost, VERSION_RECORD) } });
     checks.addRetry(GLUE_BUSY_RETRY);
-    const failed = recordChecksSkipped(this, failedId, props.table, step);
+    const failed = recordChecksSkipped(this, failedId, props.table, step, minutes);
     failed.next(next);
     checks.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     checks.next(next);
-    const gate = this.gateJob(props, id.replace(/^Run/, ''), job, cost);
+    const gate = this.gateJob(props, id.replace(/^Run/, ''), job, cost, workers, minutes);
     gate.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     gate.next(checks);
     return gate;
@@ -258,6 +279,7 @@ export class IngestWorkflow extends Construct {
         id: '{% $states.input.import.id %}',
         version: '{% $number($states.input.import.version) %}',
         sourceUri: '{% $states.input.import.sourceUri %}',
+        manifestUri: "{% $replace($states.input.import.sourceUri, /data\\/$/, '_manifest.json') %}",
       },
     });
   }
@@ -269,6 +291,7 @@ export class IngestWorkflow extends Construct {
         id: `{% $split(${key}, '/')[1] %}`,
         version: `{% $number($split(${key}, '/')[2]) %}`,
         sourceUri: `{% 's3://' & $states.input.detail.bucket.name & '/' & ${key} %}`,
+        manifestUri: 'none',
       },
     });
   }
@@ -309,21 +332,15 @@ export class IngestWorkflow extends Construct {
     return task.addRetry({ errors: ['DynamoDb.ProvisionedThroughputExceededException', 'DynamoDb.InternalServerErrorException'] });
   }
 
-  private runJob(jobName: string, id: string, extra: Record<string, string>): tasks.GlueStartJobRun {
-    const run = tasks.GlueStartJobRun.jsonata(this, id, {
-      glueJobName: jobName,
-      integrationPattern: sfn.IntegrationPattern.RUN_JOB,
-      workerConfiguration: { workerTypeV2: tasks.WorkerTypeV2.G_1X, numberOfWorkers: GLUE_WORKERS },
-      taskTimeout: sfn.Timeout.duration(Duration.minutes(GLUE_TIMEOUT_MINUTES)),
-      arguments: sfn.TaskInput.fromObject({
-        '--dataset_id': '{% $id %}',
-        '--dataset_version': '{% $string($version) %}',
-        '--source_uri': '{% $sourceUri %}',
-        '--format': '{% $format %}',
-        '--unit': UNIT_ARG,
-        ...extra,
-      }),
-    });
+  private runJob(jobName: string, id: string, workers: string, minutes: string, extra: Record<string, string>): sfn.CustomState {
+    const run = sizedRun(this, id, { job: jobName, workers, minutes, args: {
+      '--dataset_id': '{% $id %}',
+      '--dataset_version': '{% $string($version) %}',
+      '--source_uri': '{% $sourceUri %}',
+      '--format': '{% $format %}',
+      '--unit': UNIT_ARG,
+      ...extra,
+    } });
     run.addRetry(GLUE_BUSY_RETRY);
     return run;
   }
@@ -341,6 +358,15 @@ export class IngestWorkflow extends Construct {
       assign: { summary: '{% $parse($states.result.Body) %}' },
     });
   }
+}
+
+function buildSchemasUri(artifacts: s3.IBucket): string {
+  return `{% 's3://${artifacts.bucketName}/ingest/' & $id & '/' & $string($version) & '/schemas.json' %}`;
+}
+
+/** ceilingReason names both numbers when the estimate is above the state machine's fixed ceiling. */
+export function ceilingReason(config: StageConfig): string {
+  return `{% 'the ingest and profile may take ' & $string($ceil(($size.ingestMinutes + $size.profileMinutes) / 60)) & ' hours with their timeouts, above the stage ceiling ingest.maxHours of ${config.ingest.maxHours} hours' %}`;
 }
 
 function buildSummaryUri(artifacts: s3.IBucket): string {

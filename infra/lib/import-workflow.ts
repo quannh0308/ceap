@@ -139,7 +139,7 @@ export class ImportWorkflow extends Construct {
       timeout: Duration.seconds(900),
       logGroup,
       tracing: lambda.Tracing.ACTIVE,
-      environment: { CEAP_LANDING_BUCKET: props.landing.bucketName, CEAP_ACCOUNT: props.config.account },
+      environment: { CEAP_LANDING_BUCKET: props.landing.bucketName, CEAP_ACCOUNT: props.config.account, CEAP_GLUE_RATES: glueRates(props.config) },
     });
   }
 
@@ -345,6 +345,12 @@ function failStates(table: dynamodb.ITableV2, copier: string): Record<string, St
     RecordFailure: updateItem(table, { key: VERSION_KEY, update: 'SET #s = :s, reason = :r, updatedAt = :t', names: STATUS, values: failed }, 'ImportFailed'),
     ImportFailed: { Type: 'Fail', Error: 'ImportFailed' },
   };
+}
+
+/** glueRates are the rows per worker-second the verify Lambda sizes ingest and profile runs with. */
+export function glueRates(config: StageConfig): string {
+  const g = config.glue;
+  return JSON.stringify({ parquet: g.parquetRowsPerWorkerSecond, csv: g.csvRowsPerWorkerSecond, table: g.tableRowsPerWorkerSecond, targetHours: g.targetHours, maxWorkers: g.maxWorkers });
 }
 
 /** buildImportDefinition writes the import state machine in JSONata: list and estimate, or copy, complete and hand off. */

@@ -9,7 +9,7 @@ import { DataStack } from '../lib/data-stack';
 import { FoundationStack } from '../lib/foundation-stack';
 import { listRankedPrograms } from '../lib/ml-programs';
 import { MlStack } from '../lib/ml-stack';
-import { StageConfig } from '../lib/stage-config';
+import { DEFAULT_GLUE, StageConfig } from '../lib/stage-config';
 import { WebStack } from '../lib/web-stack';
 import { buildWebAccess } from '../lib/app';
 
@@ -24,7 +24,8 @@ export const testConfig: StageConfig = {
   proposerModelId: 'anthropic.claude-3-haiku-20240307-v1:0',
   anomalyRowCap: 10_000_000,
   run: { maxBatchConcurrency: 10, batchSize: 500 },
-  glue: { maxWorkers: 10, rowsPerWorker: 2_000_000 },
+  glue: { ...DEFAULT_GLUE },
+  ingest: { maxHours: 12 },
   imports: { maxObjects: 100_000, copyConcurrency: 8 },
   limits: { dataJobsUsd: 20 },
   athena: { heavyCutoffBytes: 200 * 1024 ** 3 },

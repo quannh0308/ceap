@@ -19,12 +19,23 @@ export interface StageConfig {
   proposerModelId: string;
   anomalyRowCap: number;
   run: { maxBatchConcurrency: number; batchSize: number };
-  glue: { maxWorkers: number; rowsPerWorker: number };
+  glue: GlueConfig;
+  ingest: { maxHours: number };
   imports: { maxObjects: number; copyConcurrency: number };
   limits: { dataJobsUsd: number };
   athena: { heavyCutoffBytes: number };
   openBuckets: OpenBucket[];
   sourceAccounts: string[];
+}
+
+/** GlueConfig sizes Glue runs: rows per worker-second for each read (estimates until measured), the hours a run aims at, the worker cap. */
+export interface GlueConfig {
+  maxWorkers: number;
+  rowsPerWorker: number;
+  parquetRowsPerWorkerSecond: number;
+  csvRowsPerWorkerSecond: number;
+  tableRowsPerWorkerSecond: number;
+  targetHours: number;
 }
 
 export interface OpenBucket {
@@ -33,7 +44,15 @@ export interface OpenBucket {
 }
 
 export const DEFAULT_RUN = { maxBatchConcurrency: 10, batchSize: 500 };
-export const DEFAULT_GLUE = { maxWorkers: 10, rowsPerWorker: 2_000_000 };
+export const DEFAULT_GLUE: GlueConfig = {
+  maxWorkers: 10,
+  rowsPerWorker: 2_000_000,
+  parquetRowsPerWorkerSecond: 50_000,
+  csvRowsPerWorkerSecond: 4_900,
+  tableRowsPerWorkerSecond: 25_000,
+  targetHours: 2,
+};
+export const DEFAULT_INGEST_MAX_HOURS = 12;
 export const DEFAULT_IMPORTS = { maxObjects: 100_000, copyConcurrency: 8 };
 const BUCKET_RULE = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const REGION_RULE = /^[a-z]{2}(-[a-z]+)+-\d$/;
@@ -149,7 +168,12 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
     glue: {
       maxWorkers: readCount(raw, 'glue', 'maxWorkers', DEFAULT_GLUE.maxWorkers),
       rowsPerWorker: readCount(raw, 'glue', 'rowsPerWorker', DEFAULT_GLUE.rowsPerWorker),
+      parquetRowsPerWorkerSecond: readCount(raw, 'glue', 'parquetRowsPerWorkerSecond', DEFAULT_GLUE.parquetRowsPerWorkerSecond),
+      csvRowsPerWorkerSecond: readCount(raw, 'glue', 'csvRowsPerWorkerSecond', DEFAULT_GLUE.csvRowsPerWorkerSecond),
+      tableRowsPerWorkerSecond: readCount(raw, 'glue', 'tableRowsPerWorkerSecond', DEFAULT_GLUE.tableRowsPerWorkerSecond),
+      targetHours: readCount(raw, 'glue', 'targetHours', DEFAULT_GLUE.targetHours),
     },
+    ingest: { maxHours: readCount(raw, 'ingest', 'maxHours', DEFAULT_INGEST_MAX_HOURS) },
     imports: {
       maxObjects: readCount(raw, 'imports', 'maxObjects', DEFAULT_IMPORTS.maxObjects),
       copyConcurrency: readCount(raw, 'imports', 'copyConcurrency', DEFAULT_IMPORTS.copyConcurrency),
