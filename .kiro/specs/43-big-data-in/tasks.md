@@ -111,10 +111,10 @@ Risks that could double a part:
   - [x] 4.2 The `skipped` field in the version item, the API and the dataset page
   - _Requirements: 10.4_
 
-- [ ] 43c.5 Billion-row proof (1.5 days)
-  - [ ] 5.1 On dev: the TLC months to about 1 billion rows as `nyc_yellow`; import, ingest, profile, checks, anomaly, GUI walk; no data file on the host
+- [ ] 43c.5 Billion-row proof (5.1 and 5.3 done 2026-12-17 with 962,681,221 rows; in 5.2 the gate refusal is done, the rerun, the 412 and day 9 are left) (1.5 days)
+  - [x] 5.1 On dev: the TLC months to about 1 billion rows as `nyc_yellow`; import, ingest, profile, checks, anomaly, GUI walk; no data file on the host
   - [ ] 5.2 Rerun the import (nothing copied); an object changed during an import (`412`, key named); a gate refusal of a state-machine-started ingest; on day 9, no landing versions left
-  - [ ] 5.3 Numbers in doc 10 section 7 and doc 12; the docs say no local repack step is needed; `make check` green
+  - [x] 5.3 Numbers in doc 10 section 7 and doc 12; the docs say no local repack step is needed; `make check` green
   - _Requirements: 11.1-11.6_
 
 ## Part 43d: Multipart upload (3-5 days)

@@ -172,6 +172,35 @@ workers. The stage defaults are the slower measured rates:
 `glue.parquetRowsPerWorkerSecond` 30,000 and `glue.csvRowsPerWorkerSecond`
 7,700.
 
+### About a billion rows, 2026-12-17 (milestone 43c.5)
+
+Dataset `nyc_yellow`: TLC yellow trips 2011-01 to 2016-12, one URL source
+of 72 monthly files (12,544,285,247 bytes), imported, ingested, profiled
+and checked on dev with no data file on the host. No local repack step is
+needed: the ingest reads the 72 files as they are, in four schema groups.
+
+| Step | Workers | Time | DPU-s | Cost (actual / estimate) | Result |
+|---|---|---|---|---|---|
+| Copy, 144 ranged parts | Lambda, 8 at a time | 56 s | | 0.08 / 0.08 USD | |
+| Size from footers | Lambda | 3 s | | | 962,681,221 rows |
+| Ingest | 5 | 1,759 s | 8,797 | 1.08 / 4.14 USD (held 8.29) | 962,681,221 rows in the table, the footer count; 4 schema groups; 6 year partitions of 12 files each (141-176 MB on average); sample of 9,633,592 rows |
+| Profile (metadata, one pass, sample) | 3 | 1,226 s | 3,679 | 0.45 / 2.49 USD | rows and nulls exact; distinct counts within 1%; top values and charts from the sample |
+| Checks (sample plan, counts over all rows) | 3 | 304 s | 914 | 0.11 USD | 28 checks; `fare_amount` below zero on 128,603 rows, and its pin SQL returned 128,603 in Athena (942 MB scanned, 3.1 s) |
+| Anomaly (sample thinned to 10,000,000) | 3 | 240 s | 722 | 0.09 USD | 9,638 rows flagged on the sample |
+| Whole flow, start to checks done | | 72 min | | about 1.8 USD | |
+
+Ingest ran at 109,000 rows per worker-second, faster than the
+30,000 default, so the default stays a safe upper bound on time and cost.
+Step Functions saw each Glue run end up to 5 minutes after Glue did, from
+the polling of the `.sync` integration. The dataset pages answered in 0.3
+to 0.5 s; the Columns read is 172 KB and took 2.2 s, and the first Summary
+read took 5.2 s, then 0.5 s.
+
+A state machine ingest of the same 72 files under a team with a 1 USD
+data jobs limit stopped at `GateIngest` with "the Data jobs budget of
+Fraud has 0.09 USD of 1.00 USD used this month and this job may cost 8.29
+USD"; no Glue run started.
+
 ### Game days
 
 Each script is `scripts/gameday/<name>.sh dev start|undo`. Every change

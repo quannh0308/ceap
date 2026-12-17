@@ -632,3 +632,21 @@ dev on 2026-12-15 and 2026-12-16, these parts ran on their own:
   [Model health on replayed versions](#model-health-on-replayed-versions-milestone-40b)).
 - **The brain relearns every Monday** (see
   [Slice error analysis and the remedy ladder](#slice-error-analysis-and-the-remedy-ladder-milestone-40c)).
+
+## About a billion taxi trips (milestone 43c)
+
+- **Data:** NYC TLC yellow taxi trips, January 2011 to December 2016,
+  from the [TLC trip record data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
+  files ([AWS Open Data registry](https://registry.opendata.aws/nyc-tlc-trip-records-pds/)),
+  under the [NYC terms of use](http://www1.nyc.gov/home/terms-of-use.page).
+- **How it got in:** one URL source of 72 monthly Parquet files, copied
+  server side into the landing bucket in 56 s. Nothing came to the host,
+  and no file was repacked: the ingest read the files in four schema groups.
+- **Size:** 962,681,221 rows, 19 columns, 12.5 GB in, from 2011 (176,887,259
+  rows) to 2016 (131,131,805 rows).
+- **What CEAP found:** 128,603 trips with a negative fare and 128,614 with
+  a negative total; tips up to 3,950,588.8 and drop-off times from 1900 to
+  2253, which are errors in the source; `congestion_surcharge` and
+  `airport_fee` are empty before 2017, as the TLC columns started later.
+- **Time and cost:** 72 minutes from the import start to the checks, about
+  1.8 USD (doc 10, section 7).
